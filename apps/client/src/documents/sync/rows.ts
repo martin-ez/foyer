@@ -1,4 +1,9 @@
-import { type ItemHolds, itemsLinkedIn } from "@foyer/shared/documents";
+import {
+  type ItemHolds,
+  itemsLinkedIn,
+  nameClashProblem,
+  spaceNameProblem,
+} from "@foyer/shared/documents";
 import type { DebtStatement } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type {
   BudgetDraft,
@@ -93,6 +98,21 @@ export function rowsWithin(rows: Rows, id: string): KeptAt[] {
 export function budgetSpaceOf({ item }: Rows): Item | undefined {
   for (const each of item.values()) if (each.space?.kind === SpaceKind.BUDGET) return each;
   return undefined;
+}
+
+/** The spaces people made that the member sees, archived ones among them. */
+export function madeSpaces({ item }: Rows): Item[] {
+  return [...item.values()].filter(({ space }) => space?.kind === SpaceKind.ORDINARY);
+}
+
+/** Why what's called `id` can't take a name, as a sentence, or null when it can. Only a space needs a
+ *  name, and one no other space the member sees has. */
+export function nameProblem(rows: Rows, id: string, name: string): string | null {
+  if (!rows.item.get(id)?.space) return null;
+  const others = madeSpaces(rows)
+    .filter((space) => space.id !== id)
+    .map(({ title, space }) => ({ name: title, archived: space?.archived ?? false }));
+  return spaceNameProblem(name.trim()) ?? nameClashProblem(name.trim(), others);
 }
 
 /** What's in the Budget: its items, its lines, at its top and in its items, and all statements. */

@@ -14,7 +14,7 @@ import {
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { budgetSpaceOf, type Rows } from "../sync/rows";
+import { budgetSpaceOf, madeSpaces, type Rows } from "../sync/rows";
 import type { OpenDraft } from "./drafted";
 
 export type { Clock } from "@foyer/shared/documents";
@@ -108,12 +108,14 @@ export class HouseholdView implements DatedHousehold {
     return undefined;
   }
 
-  /** The spaces people made, as the member ordered them. */
+  /** The spaces people made, as the member ordered them, without the archived ones. */
   get spaces(): Item[] {
-    const spaces = [...this.rows.item.values()].filter(
-      ({ space }) => space?.kind === SpaceKind.ORDINARY && !space.archived,
-    );
-    return spaces
+    return this.everySpace.filter(({ space }) => !space?.archived);
+  }
+
+  /** The spaces people made, as the member ordered them, archived ones in their places too. */
+  get everySpace(): Item[] {
+    return madeSpaces(this.rows)
       .map((space) => ({
         space,
         id: space.id,

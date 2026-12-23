@@ -7,8 +7,9 @@ import type { Trail } from "./trail";
  *  shapes of its watercolour, and whether it's a place of the menu or an item in one. */
 export type PageFacts = { name: string; hue: Hue; seed: string; kind: "place" | "item" };
 
-/** A space in the menu. `mine` says nobody else sees it. */
-export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean };
+/** A space in the menu. `mine` says nobody else sees it, and `stays`, that it's always in the same
+ *  place there. */
+export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean; stays?: boolean };
 
 /** What the menu lists besides what's always there. `settingsNeeds` says what in Settings needs a
  *  look, such as "close to today’s limit", which puts a dot on it. */
@@ -16,6 +17,7 @@ export type MenuContents = {
   leftToday: number;
   inInbox: number;
   spaces: MenuSpace[];
+  archived: MenuSpace[];
   settingsNeeds?: string | null;
 };
 
@@ -36,6 +38,13 @@ export type Library = {
   search: (words: string) => string[];
   /** Starts something new on the page `id`. */
   add: (id: string) => void;
+  /** Starts a new space, and opens its page. */
+  addSpace: () => void;
+  /** Puts a space after another one in this person's menu, or first for null. Says whether it
+   *  could. */
+  orderSpace: (id: string, after: string | null) => boolean;
+  /** Brings an archived space back to the menu. */
+  bringBack: (id: string) => void;
   /** The tools for whoever is writing on a page, over everything on it. */
   Tools: ComponentType;
   /** What covers the whole screen, such as a picture someone opened. */

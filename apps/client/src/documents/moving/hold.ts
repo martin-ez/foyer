@@ -1,6 +1,6 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
-import { fingerHolds } from "../frame/finger";
+import { fingerHolds, holdTakes, staysWithin } from "../frame/finger";
 import type { HeldViews, Holding } from "./holding";
 import { type PageRows, placeUnder } from "./place-under";
 
@@ -13,10 +13,6 @@ export type HoldHost = PageRows & {
   top: number;
 };
 
-/** How long a finger rests on a row before it takes hold of it, in milliseconds. */
-export const holdTakes = 380;
-
-const staysWithin = 8;
 const nearEdge = 70;
 const scrollsPerSecond = 360;
 const card = { above: 62, left: -20, right: 46, follows: 0.6, inside: 34, clear: 66, leans: -1.2 };

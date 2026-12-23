@@ -36,6 +36,8 @@ export function PlacePage({
   beside,
   wears = "band",
   end,
+  field,
+  nameless,
   children,
 }: {
   seed: string;
@@ -45,6 +47,10 @@ export function PlacePage({
   wears?: "band" | "dab";
   /** What's at the end of its bar. */
   end?: ReactNode;
+  /** What lies over the name, for someone to change it. */
+  field?: ReactNode;
+  /** What the title says in place of a name while there's none. */
+  nameless?: string;
   children: ReactNode;
 }) {
   const fading = useFading();
@@ -57,7 +63,7 @@ export function PlacePage({
       end={end}
       behind={wears === "band" ? <PlacePaint {...paint} /> : <ItemDab {...paint} done={false} />}
     >
-      <PlaceTitle name={name} beside={beside} />
+      <PlaceTitle name={name} beside={beside} field={field} nameless={nameless} />
       <View ref={fading} style={styles.rest}>
         {children}
       </View>
@@ -66,7 +72,17 @@ export function PlacePage({
 }
 
 /** The name of a place in large letters, with what's beside it. */
-export function PlaceTitle({ name, beside }: { name: string; beside?: string | undefined }) {
+export function PlaceTitle({
+  name,
+  beside,
+  field,
+  nameless,
+}: {
+  name: string;
+  beside?: string | undefined;
+  field?: ReactNode;
+  nameless?: string | undefined;
+}) {
   const parts = use(PagePartsContext);
   const styles = useStyles();
   return (
@@ -79,9 +95,14 @@ export function PlaceTitle({ name, beside }: { name: string; beside?: string | u
         role="heading"
         aria-level={1}
         tabIndex={-1}
-        style={[styles.quiet, fromCorner]}
+        style={[styles.quiet, fromCorner, field !== undefined && styles.whole]}
       >
-        <Words kind="placeTitle">{name}</Words>
+        <View aria-hidden={field ? true : undefined} style={styles.under}>
+          <Words kind="placeTitle" tone={name === "" ? "faint" : "ink"}>
+            {name || nameless}
+          </Words>
+        </View>
+        {field}
       </View>
       {beside ? <Words kind="besideTitle">{beside}</Words> : null}
     </View>
@@ -289,6 +310,7 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     paddingHorizontal: spacing.page,
     paddingBottom: spacing.heading,
   },
+  whole: { width: "100%" },
   quiet: { outlineWidth: 0 },
   itemTitle: {
     flexDirection: "row",

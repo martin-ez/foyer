@@ -155,7 +155,7 @@ function Ready({
 }: {
   household: Household;
   sync: Sync;
-  pages: Omit<Library, "add">;
+  pages: Omit<Library, "add" | "addSpace">;
 }) {
   wayTo = pages.wayTo;
   places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
@@ -164,7 +164,11 @@ function Ready({
   const [holding] = useState(() => new Holding(editor, household));
   const [sorting] = useState(() => new Sorting(editor, household, at));
   const library = useMemo(
-    () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
+    () => ({
+      ...pages,
+      add: (id: string) => editor.addTo(id),
+      addSpace: () => editor.addSpace(),
+    }),
     [pages, editor],
   );
   useLayoutEffect(() => {

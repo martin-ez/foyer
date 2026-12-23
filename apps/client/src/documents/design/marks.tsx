@@ -121,8 +121,8 @@ export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
   );
 }
 
-/** The tab of a space, in its colour: as small as beside a detail, as tall as in the menu, or as
- *  large as where something is sent to a space. */
+/** The tab of a space, in its colour, as large as where it's used: beside a detail, in the menu, on a
+ *  tool, where something is sent to a space, or where its colour is picked. */
 export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeof tabs }) {
   const { colours } = useDesign();
   const { grow } = useDesign();
@@ -146,7 +146,9 @@ export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeo
 const tabs = {
   small: { width: 7, height: 11, round: 1.5 },
   tall: { width: 12, height: 18, round: 1.5 },
+  tool: { width: 10, height: 15, round: 1.5 },
   large: { width: 17, height: 25, round: 2 },
+  swatch: { width: 24, height: 36, round: 3 },
 };
 
 /** The square of a kind of the Budget, in its colour, `size` points wide. */

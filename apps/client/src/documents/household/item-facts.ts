@@ -130,11 +130,15 @@ export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
   return icon in itemIcons ? (icon as ItemIcon) : null;
 }
 
+/** What a space without a name goes by. */
+export const nameless = "New space";
+
 /** The name of a space, or of the Inbox or the Budget, whose names are the app's. */
 export function spaceName(view: HouseholdView, spaceId: string): string {
   const { title = "", space } = view.item(spaceId) ?? {};
   if (space?.kind === SpaceKind.INBOX) return "Inbox";
-  return space?.kind === SpaceKind.BUDGET ? "Budget" : title;
+  if (space?.kind === SpaceKind.BUDGET) return "Budget";
+  return space && title === "" ? nameless : title;
 }
 
 function shownDate(

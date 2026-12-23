@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { Motion } from "../design/motion";
+import { moveOnce } from "../design/motion";
 import { track } from "../design/moved-look";
 import { movesAreInstant } from "../design/reduced-motion";
 import { paces } from "../design/tokens";
@@ -44,9 +44,9 @@ export class Gliding extends Component<GlidingProps> {
       if (from === undefined) {
         const isMore = appended && added.length > fewRows;
         if (id === typed || isMore) continue;
-        run(element, paces.newRow, { translateY: track(-rises, 0), opacity: track(0, 1) });
+        moveOnce(element, paces.newRow, { translateY: track(-rises, 0), opacity: track(0, 1) });
       } else if (Math.abs(from - top) > 1) {
-        run(element, paces.row, { translateY: track(from - top, 0) });
+        moveOnce(element, paces.row, { translateY: track(from - top, 0) });
       }
     }
   }
@@ -67,13 +67,3 @@ export class Gliding extends Component<GlidingProps> {
 }
 
 const fewRows = 12;
-
-function run(
-  element: HTMLElement,
-  pace: (typeof paces)["row"],
-  look: Parameters<Motion["bind"]>[1],
-) {
-  const motion = new Motion(0);
-  const release = motion.bind(element, look);
-  motion.to(1, pace, release);
-}

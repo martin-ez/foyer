@@ -31,6 +31,8 @@ import {
   putOnPage,
   type RepeatRule,
   type RowKind,
+  type SpaceColour,
+  spaceNameLimit,
   stopTask,
   textLimit,
   textOf,
@@ -58,11 +60,12 @@ import { spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
 import type { Photos } from "../pictures/photos";
 import { Pictures } from "../pictures/pictures";
-import { holdsOf } from "../sync/rows";
+import { holdsOf, nameProblem } from "../sync/rows";
 import type { PictureFiles, Sync } from "../sync/sync";
 import type { Writing } from "../sync/writing";
 import { WritingInDraft } from "../sync/writing-in-draft";
 import { Moves } from "./moves";
+import { makeSpace, type NewSpace, startSpace } from "./new-space";
 import type { ListRules, Paper } from "./paper";
 import { type SlashChoice, slashChoices, slashWord } from "./slash";
 import { type Done, type Typed, Undo } from "./undo";
@@ -81,12 +84,15 @@ import {
   withStyle,
 } from "./words";
 
-/** What a tool opens in the keyboard's place. Those from `budgetKind` on are the Budget's. */
+/** What a tool opens in the keyboard's place. Those from `budgetKind` on are the Budget's, and
+ *  `colour` and `who` are a space's. */
 export type Panel =
   | "kind"
   | "date"
   | "space"
   | "icon"
+  | "colour"
+  | "who"
   | "budgetKind"
   | "amount"
   | "often"
@@ -158,6 +164,7 @@ export class Editor {
   #writing: Writing | WritingInDraft | null = null;
   #row: Draft | null = null;
   #opened: Draft | null = null;
+  #newSpace: NewSpace | null = null;
   #nameBefore = "";
   #redated: Redated | null = null;
   #addsOn: string | null = null;
@@ -167,6 +174,7 @@ export class Editor {
   #typesOn = false;
   #typing: readonly ChangeValue[] = [];
   #becomes: string | null = null;
+  #isMakingSpace = false;
 
   constructor(household: Household, sync: Sync, places: Places, photos: Photos) {
     this.#household = household;
@@ -216,9 +224,15 @@ export class Editor {
 
   /** Whether this row, or a page's title, can be written in now. When it can't, `why` says so. */
   canWrite(id: string): boolean {
-    if (this.#isDraft(id)) return true;
+    if (this.#isDraft(id) || this.isNewSpace(id)) return true;
+    if (this.#household.isArchived(id)) return false;
     if (!this.#household.isDrafted(id)) return this.#sync.canWrite(id);
     return this.#household.connection.online.get() && !this.#household.isTakenOut(id);
+  }
+
+  /** Whether this is a space that was just made, and has no name yet. */
+  isNewSpace(id: string): boolean {
+    return this.#newSpace?.id === id;
   }
 
   /** Whether something was started at an hour of a day, where it's named, and not as a row. */
@@ -228,7 +242,7 @@ export class Editor {
 
   /** Says why something can't be written in. */
   sayWhyNot(id: string) {
-    messages.say(this.#household.whyNot(id));
+    this.#household.sayWhyNot(id);
   }
 
   /** Starts typing where the caret came in. Gives false when nobody can write there now. */
@@ -295,7 +309,11 @@ export class Editor {
     const edited = item
       ? { text: value, caret }
       : editedTo(this.piecesOn(on), value, Math.min(caret, value.length));
-    const fits = item ? limitTitle(value) === value : Array.from(edited.text).length <= textLimit;
+    const fits = item?.space
+      ? Array.from(value.trim()).length <= spaceNameLimit
+      : item
+        ? limitTitle(value) === value
+        : Array.from(edited.text).length <= textLimit;
     if (!fits) {
       this.wanted.set({ id: on.id, from: on.from, to: on.to });
       return;
@@ -409,6 +427,10 @@ export class Editor {
     const on = this.on.get();
     if (on && on.id === rowId && !on.isTitle) this.#leaveToPicture(on);
     if (!this.#view.item(parentId)) return null;
+    if (this.#household.isArchived(parentId)) {
+      this.sayWhyNot(parentId);
+      return null;
+    }
     const rows = this.#rowsIn(parentId);
     const isThere = (id: string | null) => rows.some((row) => row.id === id);
     const isFirst = rowId === null || aboveId === null;
@@ -680,6 +702,7 @@ export class Editor {
 
   /** Opens a panel for an item nobody is typing in, such as its icon from its mark. */
   openFor(at: At, panel: Panel) {
+    if (this.#household.isArchived(at.id)) return this.sayWhyNot(at.id);
     if (this.on.get()?.id !== at.id) {
       this.#leave(at.id);
       const text = this.#storedAt(at);
@@ -687,6 +710,30 @@ export class Editor {
       this.on.set({ ...at, text, from: text.length, to: text.length, typing: false, panel: null });
     }
     this.openPanel(panel);
+  }
+
+  /** Makes a space, whose page opens waiting for its name. */
+  addSpace() {
+    this.stop();
+    const space = startSpace(this.#view, "ochre");
+    this.#newSpace = space;
+    this.#showDrafts();
+    this.#waitingFor = { pageId: space.id, rowId: null };
+    this.#places.goTo([{ id: space.id, way: "place" }]);
+  }
+
+  /** Gives a space another colour, for everyone who sees it. */
+  setSpaceColour(spaceId: string, colour: SpaceColour) {
+    if (this.#changeNewSpace(spaceId, { colour })) return;
+    this.#household.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
+  }
+
+  /** Shares a space with everyone, or while it holds nothing, makes it private again. */
+  setSpaceShared(spaceId: string, shared: boolean) {
+    const does = change({ case: "spaceSetShared", value: { spaceId, shared } });
+    if (this.isNewSpace(spaceId) && this.#household.connection.online.get()) {
+      this.#changeNewSpace(spaceId, { shared });
+    } else this.#household.make(does);
   }
 
   /** Closes the panel, and goes back to typing if that's what it was opened from. */
@@ -728,6 +775,7 @@ export class Editor {
   /** Starts a new row at the end of a page, or goes to the empty one there. Where a page lists what's
    *  on a day, it's a task for that day, in the Inbox. */
   add(paper: Paper) {
+    if (this.#household.isArchived(paper.id)) return this.sayWhyNot(paper.id);
     if (paper.day !== null) return this.#addForDay(paper, paper.day);
     if (paper.rules) return this.#addBy(paper, ({ atEnd }) => atEnd(this.#view));
     const rows = this.#rowsIn(paper.id);
@@ -776,7 +824,8 @@ export class Editor {
     const waiting = this.#waitingFor;
     if (waiting?.pageId !== paper.id) return;
     this.#waitingFor = null;
-    this.goTo({ paper, id: waiting.rowId, parentId: paper.id, isTitle: false }, 0);
+    if (waiting.rowId === null) this.goTo({ paper, id: paper.id, parentId: "", isTitle: true }, 0);
+    else this.goTo({ paper, id: waiting.rowId, parentId: paper.id, isTitle: false }, 0);
   }
 
   /** Notes that someone left a page. One they left with nothing in it is text again. */
@@ -823,7 +872,7 @@ export class Editor {
     if (on && this.#row?.id !== on.id) this.#goOnAs(on.id);
   }
 
-  #waitingFor: { pageId: string; rowId: string } | null = null;
+  #waitingFor: { pageId: string; rowId: string | null } | null = null;
 
   #addBy(paper: Paper, start: (rules: ListRules) => Written | null) {
     const on = this.on.get();
@@ -880,6 +929,13 @@ export class Editor {
   }
 
   #write(id: string): Writing | WritingInDraft | null {
+    if (this.isNewSpace(id)) {
+      const text = this.#newSpace?.name ?? "";
+      return new WritingInDraft({ id, text, isItem: true }, (does) => {
+        const name = does.case === "itemSetTitle" ? does.value.title : "";
+        return this.#changeNewSpace(id, { name });
+      });
+    }
     if (!this.#household.isDrafted(id)) return this.#household.act(() => this.#sync.write(id));
     const { item, line } = this.#view.rows;
     const text = item.get(id)?.title ?? line.get(id)?.text;
@@ -909,6 +965,7 @@ export class Editor {
     const on = this.on.get();
     if (on && this.#row?.id === on.id) this.#commit(on.text);
     this.#household.act(() => this.#writing?.save());
+    if (this.#newSpace?.name.trim()) this.#makeSpace();
     this.keepTyped();
   }
 
@@ -938,6 +995,14 @@ export class Editor {
 
   #withOpened(changes: ChangeValue[], make: (all: ChangeValue[]) => boolean): boolean {
     if (changes.length === 0) return true;
+    const spaceId = this.#newSpace?.id;
+    const goesInNew = spaceId && changes.some((change) => buildsOn(change, new Set([spaceId])));
+    if (goesInNew) {
+      this.#isMakingSpace = true;
+      const isMade = this.#makeSpace();
+      this.#isMakingSpace = false;
+      if (!isMade) return false;
+    }
     const opened = this.#opened;
     const all = opened && changes.some((change) => buildsOn(change, new Set([opened.id])));
     if (opened && all) this.#opened = null;
@@ -945,6 +1010,27 @@ export class Editor {
     if (opened && all && !made) this.#opened = opened;
     const on = this.on.get();
     if (made && on) this.#changedPages.add(on.paper.id);
+    this.#showDrafts();
+    return made;
+  }
+
+  #changeNewSpace(id: string, values: Partial<NewSpace>): boolean {
+    if (this.#newSpace?.id !== id) return false;
+    this.#newSpace = { ...this.#newSpace, ...values };
+    this.#showDrafts();
+    return true;
+  }
+
+  #makeSpace(): boolean {
+    const space = this.#newSpace;
+    if (!space) return true;
+    const online = this.#household.connection.online.get();
+    this.#newSpace = null;
+    const kept = { ...space, shared: space.shared && online };
+    const made = this.#household.make(...makeSpace(kept, true));
+    if (!made) this.#newSpace = space;
+    else if (space.shared && !online) this.#household.saySharingWaits();
+    if (made && this.#writing?.id === space.id) this.#writing = this.#write(space.id);
     this.#showDrafts();
     return made;
   }
@@ -1004,6 +1090,11 @@ export class Editor {
       this.sayWhyNot(at.id);
       return false;
     }
+    const problem = nameProblem(this.#view.rows, at.id, before ?? "");
+    if (problem !== null) {
+      messages.say(problem);
+      return false;
+    }
     if (before === null) {
       return this.#household.make(change({ case: "delete", value: { id: at.id } }));
     }
@@ -1017,6 +1108,7 @@ export class Editor {
 
   #showDrafts() {
     const changes = [
+      ...(this.#newSpace ? makeSpace(this.#newSpace) : []),
       ...(this.#opened?.changes ?? []),
       ...(this.#row?.changes ?? []),
       ...this.#typing,
@@ -1245,7 +1337,8 @@ export class Editor {
   }
 
   #returnInTitle(on: On) {
-    const rest = on.text.slice(on.to).trimStart();
+    const isSpace = this.item(on)?.space !== undefined;
+    const rest = isSpace ? "" : on.text.slice(on.to).trimStart();
     const rows = this.#rowsIn(on.paper.id);
     const [first] = rows;
     if (rest === "" && first?.is === "line" && holdsWords(first.line) && first.line.text === "") {
@@ -1332,7 +1425,7 @@ export class Editor {
       if (!isEmpty || !this.item({ ...on, id: paper.id })) return false;
       this.#dropRow(on);
       const page = this.#view.item(paper.id);
-      if (!page || page.space) this.stop();
+      if (!page || (page.space && page.space.kind !== SpaceKind.ORDINARY)) this.stop();
       else {
         const title = { paper, id: paper.id, parentId: page.parentId, isTitle: true };
         this.goTo(title, page.title.length);
@@ -1436,6 +1529,7 @@ export class Editor {
     this.#household.act(() => this.#writing?.leave());
     this.#writing = null;
     if (on.isTitle || on.paper.rules) {
+      if (this.#newSpace?.name.trim()) this.#makeSpace();
       if (wrote || draft) this.#leaveBudgetRow(on);
       this.#keepTitle(on);
       return;
@@ -1494,6 +1588,14 @@ export class Editor {
 
   #keepTitle(on: On) {
     const title = this.#nameBefore;
+    const problem = on.isTitle ? nameProblem(this.#view.rows, on.id, on.text) : null;
+    if (problem !== null && !this.isNewSpace(on.id)) {
+      if (on.text.trim() !== "") messages.say(problem);
+      if (title !== "" && this.#storedAt(on) !== title && this.canWrite(on.id)) {
+        this.#follow(change({ case: "itemSetTitle", value: { itemId: on.id, title } }));
+      }
+      return;
+    }
     if (this.#storedAt(on) !== "" || title === "" || !this.canWrite(on.id)) return;
     const { item, line } = this.#view.rows;
     if (item.has(on.id)) {
@@ -1506,7 +1608,7 @@ export class Editor {
 
   #viewChanged() {
     const on = this.on.get();
-    if (!on || this.#becomes !== null) return;
+    if (!on || this.#becomes !== null || this.#isMakingSpace) return;
     const { item, line } = this.#view.rows;
     const writing = this.#writing;
     if (writing && writing.id !== on.id && line.has(writing.id)) {
@@ -1551,6 +1653,14 @@ export class Editor {
     const { trail } = this.#places.place.get();
     const on = this.on.get();
     if (on && trail.at(-1)?.id !== on.paper.pageId) this.stop();
+    const space = this.#newSpace;
+    if (space && !this.#isOpen(space.id)) {
+      whenStill(() => {
+        if (this.#newSpace?.id !== space.id || this.#isOpen(space.id)) return;
+        this.#newSpace = null;
+        this.#showDrafts();
+      });
+    }
     const opened = this.#opened;
     if (!opened || trail.some(({ id }) => id === opened.id)) return;
     whenStill(() => {

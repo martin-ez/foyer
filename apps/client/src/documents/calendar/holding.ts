@@ -3,6 +3,7 @@ import type { Hue } from "../design/colours";
 import { Motion } from "../design/motion";
 import { holdMoving } from "../design/stillness";
 import { leftEdge } from "../design/turning";
+import { staysWithin } from "../frame/finger";
 import { Store } from "../frame/store";
 import { heldLength, heldStart } from "./day-layout";
 
@@ -39,7 +40,6 @@ export type Ground = {
 };
 
 const takesHold = 340;
-const staysWithin = 8;
 const mouseTakes = 4;
 const carriesAfter = 30;
 const scrollsBy = 6;

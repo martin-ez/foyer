@@ -10,8 +10,12 @@ import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
 import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";
+import { useFrame } from "../frame/frame-context";
+import { archiveSpace } from "../household/archiving";
+import { useHousehold } from "../household/household-context";
 import type { On } from "./editor";
 import { useEditor } from "./editor-context";
+import { colourName } from "./panels/colour-panel";
 import { kindName } from "./slash";
 import { MarkTool, PictureMark, Tool, useToolColour } from "./tool";
 
@@ -20,6 +24,9 @@ export type OnFacts = {
   /** The kind of line, or null on an item. */
   kind: RowKind | null;
   isPicture: boolean;
+  /** Whether it's the name of a space, and whether everyone sees that. */
+  isSpace: boolean;
+  isShared: boolean;
   task: boolean;
   /** The date in few words, or null without one. */
   date: string | null;
@@ -29,7 +36,7 @@ export type OnFacts = {
 };
 
 /** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
- *  or on those chosen in it, and on an item or a picture, on that. */
+ *  or on those chosen in it, and on an item, a space or a picture, on that. */
 export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
   const editor = useEditor();
   const styles = useStyles();
@@ -46,6 +53,8 @@ export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
           <BudgetTools on={on} facts={facts.budget} />
         ) : facts.isPicture ? (
           <OnPicture on={on} hue={facts.space.hue} />
+        ) : facts.isSpace ? (
+          <OnSpace on={on} facts={facts} />
         ) : facts.kind === null ? (
           <OnItem on={on} facts={facts} />
         ) : on.from === on.to ? (
@@ -58,6 +67,48 @@ export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
         <Picture icon="stopTyping" size={22} line="strong" tone="label" />
       </MarkTool>
     </View>
+  );
+}
+
+function OnSpace({ on, facts: { isShared, space } }: { on: On; facts: OnFacts }) {
+  const editor = useEditor();
+  const household = useHousehold();
+  const { places } = useFrame();
+  const { panel } = on;
+  const { hue } = space;
+  const who = isShared ? "Shared" : "Only you";
+  return (
+    <>
+      <Tool
+        mark={<SpaceTab hue={hue} size="tool" />}
+        word={colourName(hue)}
+        label={`Colour: ${colourName(hue)}`}
+        isSet
+        isOpen={panel === "colour"}
+        hue={hue}
+        onPress={() => editor.openPanel("colour")}
+      />
+      <Tool
+        mark={
+          <PictureMark icon={isShared ? "everyone" : "onlyYou"} isSet isOpen={panel === "who"} />
+        }
+        word={who}
+        label={`Who sees it: ${who}`}
+        isSet
+        isOpen={panel === "who"}
+        hue={hue}
+        onPress={() => editor.openPanel("who")}
+      />
+      {editor.isNewSpace(on.id) && on.text.trim() === "" ? null : (
+        <Tool
+          mark={<PictureMark icon="archive" />}
+          word="Archive"
+          label="Archive this space"
+          hue={hue}
+          onPress={() => archiveSpace(household, places, on.id)}
+        />
+      )}
+    </>
   );
 }
 

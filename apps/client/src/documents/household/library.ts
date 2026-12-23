@@ -6,6 +6,7 @@ import { Tools } from "../moving/tools";
 import { OpenedPictures } from "../pictures/opened-picture";
 import { settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
+import { bringBack } from "./archiving";
 import { calendarMonth } from "./calendar-month";
 import { clock } from "./clock";
 import { dayTitle, monthName } from "./date-words";
@@ -14,6 +15,7 @@ import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
 import { hueOf, spaceName } from "./item-facts";
+import { orderSpace } from "./space-order";
 import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
 
@@ -25,7 +27,7 @@ const places: Record<string, PageFacts> = {
 
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
  *  the places everyone has and Settings' own pages. */
-export function libraryOf(household: Household): Omit<Library, "add"> {
+export function libraryOf(household: Household): Omit<Library, "add" | "addSpace"> {
   const { view, connection } = household;
   return {
     connection,
@@ -41,18 +43,26 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
             .length,
           inInbox: toSort(now, clock.get()).length,
           spaces: [
-            ...(now.budget ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const }] : []),
+            ...(now.budget
+              ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const, stays: true }]
+              : []),
             ...now.spaces.map((space) => ({
               id: space.id,
-              name: space.title,
+              name: spaceName(now, space.id),
               hue: hueOf(now, space.id),
               mine: !space.space?.shared,
+              stays: space.title === "",
             })),
           ],
+          archived: now.everySpace
+            .filter(({ space }) => space?.archived)
+            .map(({ id }) => ({ id, name: spaceName(now, id), hue: hueOf(now, id) })),
         };
       });
       return { ...contents, settingsNeeds };
     },
+    orderSpace: (id, after) => orderSpace(household, id, after),
+    bringBack: (id) => bringBack(household, id),
     opened: () => household.opened.filter((id) => wayTo(view.get(), id)),
     search: (words) => {
       const asked = words.toLowerCase();
@@ -94,7 +104,8 @@ function factsOf(view: HouseholdView, id: string): PageFacts | null {
   if (!item || view.wayTo(id) === null) return null;
   const hue = item.budget ? factsOfKind(item.budget.kind).hue : hueOf(view, item.spaceId);
   const kind = item.space ? "place" : "item";
-  return { name: item.title || "No name", hue, seed: id, kind };
+  const name = item.space ? spaceName(view, id) : item.title || "No name";
+  return { name, hue, seed: id, kind };
 }
 
 function wayTo(view: HouseholdView, id: string): Trail | null {
