@@ -2,6 +2,7 @@ import { reset } from "cloudflare:test";
 import { newId } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { question } from "../../../client/src/documents/frame/questions";
 import { clock } from "../../../client/src/documents/household/clock";
 import { onToday } from "../../../client/src/documents/household/today";
 import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
@@ -9,6 +10,7 @@ import type { On } from "../../../client/src/documents/writing/editor";
 import { itemCreate, lineCreate } from "./device";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { linkTo, OpenEditor } from "./open-editor";
+import { drawAs } from "./stored-ink";
 
 let alex: SignedIn;
 let sam: SignedIn;
@@ -74,6 +76,17 @@ describe("Return", () => {
   });
 });
 
+describe("the button that adds", () => {
+  it("adds to the page someone is on, and says so where it can't", async () => {
+    const page = await pageWith("Milk");
+    page.editor.addTo(home);
+    page.type("Bread");
+    expect(page.page).toEqual(["Milk", "Bread"]);
+    page.editor.addTo("calendar");
+    expect(page.said).toBe("Adding things here isn’t built yet");
+  });
+});
+
 describe("leaving a row", () => {
   it("drops a new one with nothing in it", async () => {
     const page = await pageWith("Milk");
@@ -135,8 +148,10 @@ describe("a task inside another", () => {
   it("goes in and out by the toolbar, and shows in the one it's in", async () => {
     const page = await pageWith("[ ] Shop", "[ ] Milk");
     page.tap("Milk");
+    expect(page.editor.placesFor(page.editor.on.get())).toEqual({ inside: true, out: false });
     page.editor.putInside();
     expect(page.page).toEqual(["[ ] Shop", "  [ ] Milk"]);
+    expect(page.editor.placesFor(page.editor.on.get())).toEqual({ inside: false, out: true });
     page.editor.takeOut();
     expect(page.page).toEqual(["[ ] Shop", "[ ] Milk"]);
   });
@@ -175,7 +190,47 @@ describe("words and items", () => {
   });
 });
 
+describe("opening a line of text", () => {
+  it("makes it an item once something is written there", async () => {
+    const page = await pageWith("Plan the party. It's in May.");
+    page.tap("Plan");
+    const opened = page.open();
+    expect(phone.words(home)).toEqual(["Plan the party. It's in May."]);
+    opened.type("Ask Marta");
+    opened.editor.stop();
+    expect(page.page).toEqual(["[] Plan the party."]);
+    expect(opened.page).toEqual(["It's in May.", "Ask Marta"]);
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
+  });
+
+  it("leaves it as text when nothing is", async () => {
+    const page = await pageWith("Plan the party");
+    page.tap("Plan");
+    const opened = page.open();
+    opened.places.goTo([{ id: home, way: "place" }]);
+    opened.editor.left(opened.paper);
+    await page.shows(phone, ["Plan the party"]);
+    await phone.sent();
+    expect(phone.words(home)).toEqual(["Plan the party"]);
+  });
+});
+
 describe("the toolbar", () => {
+  it("opens a panel for something nobody types in, and closes with it", async () => {
+    const page = await pageWith("[ ] Dinner");
+    page.tap("Dinner");
+    const { id, parentId, paper } = page.editor.on.get() as On;
+    page.editor.openPanel("date");
+    page.editor.closePanel();
+    expect(page.editor.on.get()).toMatchObject({ id, panel: null, typing: true });
+    page.editor.stop();
+    page.editor.openFor({ paper, id, parentId, isTitle: false }, "icon");
+    expect(page.editor.on.get()).toMatchObject({ id, panel: "icon", typing: false });
+    page.editor.closePanel();
+    expect(page.editor.on.get()).toBeNull();
+  });
+
   it("makes the chosen words bold, and plain again", async () => {
     const page = await pageWith("Buy milk soon");
     page.tap("Buy milk");
@@ -391,6 +446,24 @@ describe("a tick", () => {
     await laptop.shows(({ rows }) => expect([...rows.tick.values()]).toHaveLength(1));
     theirs.editor.tick(milk, "", false);
     await phone.shows(({ rows }) => expect([...rows.tick.values()]).toHaveLength(0));
+  });
+});
+
+describe("deleting something with handwriting in it", () => {
+  it("asks first, and only then deletes it", async () => {
+    const page = await pageWith("[ ] Beds");
+    const beds = page.household.view.get().rowsIn(home)[0]?.id ?? "";
+    await drawAs(alex.memberId, home, beds);
+    phone.goOffline();
+    phone.goOnline();
+    await phone.shows(() => expect(page.household.view.get().hasInk(beds)).toBe(true));
+
+    page.editor.delete(beds);
+    expect(question.get()?.title).toBe("Delete “Beds”?");
+    expect(page.page).toEqual(["[ ] Beds"]);
+    question.get()?.go.onPress();
+    expect(page.page).toEqual([]);
+    question.set(null);
   });
 });
 

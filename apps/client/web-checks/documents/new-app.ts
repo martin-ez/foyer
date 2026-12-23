@@ -14,6 +14,8 @@ export async function openNewApp(page: Page): Promise<PageConnection> {
   await signIn(page, member, newAppAddress);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await addMadeUpPages(page);
+  const waiting = () => page.evaluate(() => globalThis.foyerDocuments?.sync.state.waiting.count);
+  await expect.poll(waiting, { timeout: 20_000 }).toBe(0);
   return connection;
 }
 

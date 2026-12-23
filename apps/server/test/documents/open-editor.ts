@@ -17,20 +17,36 @@ const today = "2026-12-22";
 /** A page of the new app someone writes on, on a device with a keyboard: the household, the page's
  *  paper and the editor, without the views. */
 export class OpenEditor {
+  readonly #app: OpenApp;
   readonly household: Household;
   readonly editor: Editor;
   readonly paper: Paper;
   readonly places: Places;
 
-  constructor(app: OpenApp, pageId: string) {
+  constructor(app: OpenApp, pageId: string, from?: OpenEditor) {
+    this.#app = app;
+    this.paper = new Paper(pageId, pageId);
+    if (from) {
+      ({ household: this.household, editor: this.editor, places: this.places } = from);
+      this.editor.shown(this.paper);
+      return;
+    }
     clock.set({ today, timeZone: "Europe/Madrid" });
     this.household = new Household(app.sync, () => {});
     this.household.follow();
     this.places = new Places(browserAt(`/new/${pageId}`), new OpenThings(), (id) => wayTo(id));
     this.editor = new Editor(this.household, app.sync, this.places);
     this.editor.follow();
-    this.paper = new Paper(pageId, pageId);
     this.editor.shown(this.paper);
+  }
+
+  /** Opens the page of the row someone is on, over this one. */
+  open(): OpenEditor {
+    const { id = "" } = this.editor.on.get() ?? {};
+    this.editor.open();
+    const opened = new OpenEditor(this.#app, id, this);
+    opened.#focus();
+    return opened;
   }
 
   /** The words of each row on the page as someone sees them, with a mark before what isn't text. */
