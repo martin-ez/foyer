@@ -23,6 +23,8 @@ import { HouseholdContext, useView } from "./household/household-context";
 import { libraryOf } from "./household/library";
 import { Holding } from "./moving/holding";
 import { HoldingContext } from "./moving/holding-context";
+import { Sorting } from "./moving/sorting";
+import { SortingContext } from "./moving/sorting-context";
 import { browserPhotos } from "./pictures/browser-photos";
 import { signInWithGoogle, useSession } from "./session";
 import { googleCalendar } from "./settings/google-of-household";
@@ -160,6 +162,7 @@ function Ready({
   const at = places;
   const [editor] = useState(() => new Editor(household, sync, at, browserPhotos));
   const [holding] = useState(() => new Holding(editor, household));
+  const [sorting] = useState(() => new Sorting(editor, household, at));
   const library = useMemo(
     () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
     [pages, editor],
@@ -169,6 +172,7 @@ function Ready({
       editor.follow(),
       editor.pictures.follow(),
       holding.follow(),
+      sorting.follow(),
       followPages(household, at),
       followDraft(household, at),
       whenHidden(() => editor.save()),
@@ -176,11 +180,13 @@ function Ready({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [editor, holding, household]);
+  }, [editor, holding, sorting, household]);
   return (
     <EditorContext value={editor}>
       <HoldingContext value={holding}>
-        <Frame library={library} places={at} />
+        <SortingContext value={sorting}>
+          <Frame library={library} places={at} />
+        </SortingContext>
       </HoldingContext>
     </EditorContext>
   );

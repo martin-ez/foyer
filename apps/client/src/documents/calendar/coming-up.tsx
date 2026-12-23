@@ -9,12 +9,14 @@ import { ItemRow } from "../frame/item-row";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
 import { itemFacts } from "../household/item-facts";
+import { SortedRow } from "../moving/lit-row";
 import { useEditor } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 
 /** What was made on the calendar for the space a page is about, above its lines: what's next, and
- *  the rest once it's unfolded. */
-export function ComingUp({ paper }: { paper: Paper }) {
+ *  the rest once it's unfolded. In the Inbox, all of it waits `asRows` like any other, to be
+ *  sorted. */
+export function ComingUp({ paper, asRows = false }: { paper: Paper; asRows?: boolean }) {
   const clock = useClock();
   const editor = useEditor();
   const household = useHousehold();
@@ -26,6 +28,21 @@ export function ComingUp({ paper }: { paper: Paper }) {
     ),
   );
   if (coming.length === 0) return null;
+  const rows = (asRows || unfolded ? coming : coming.slice(0, 1)).map((item) => (
+    <SortedRow key={item.id} paper={paper} id={item.id}>
+      <ItemRow
+        id={item.id}
+        name={item.name}
+        hue={item.hue}
+        mark={item.mark}
+        details={item.details}
+        aside={item.inside === "nothing" ? null : <MoreInside />}
+        {...(item.tickedBy === null ? {} : { tickedBy: household.penOf(item.tickedBy) })}
+        {...(item.task ? { onTick: () => editor.tick(item.id, item.occurrence, true) } : {})}
+      />
+    </SortedRow>
+  ));
+  if (asRows) return <View>{rows}</View>;
   return (
     <View style={styles.coming}>
       <View style={styles.header}>
@@ -45,19 +62,7 @@ export function ComingUp({ paper }: { paper: Paper }) {
           </Pressable>
         ) : null}
       </View>
-      {(unfolded ? coming : coming.slice(0, 1)).map((item) => (
-        <ItemRow
-          key={item.id}
-          id={item.id}
-          name={item.name}
-          hue={item.hue}
-          mark={item.mark}
-          details={item.details}
-          aside={item.inside === "nothing" ? null : <MoreInside />}
-          {...(item.tickedBy === null ? {} : { tickedBy: household.penOf(item.tickedBy) })}
-          {...(item.task ? { onTick: () => editor.tick(item.id, item.occurrence, true) } : {})}
-        />
-      ))}
+      {rows}
     </View>
   );
 }

@@ -11,6 +11,7 @@ import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
+import { SortAll } from "../moving/sort-all";
 import { LimitsPage } from "../settings/limits-page";
 import { OtherCalendarsPage } from "../settings/other-calendars-page";
 import { settingsIds } from "../settings/pages";
@@ -76,12 +77,13 @@ function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
 function SpacePage({ paper }: { paper: Paper }) {
   const space = useView((view) => {
     const name = spaceName(view, paper.id) || "No name";
-    return { name, hue: hueOf(view, paper.id) };
+    return { name, hue: hueOf(view, paper.id), isInbox: paper.id === view.inbox?.id };
   });
   const seed = paper.pageId;
   return (
     <PlacePage seed={seed} name={space.name} hue={space.hue}>
-      <ComingUp paper={paper} />
+      {space.isInbox ? <SortAll paper={paper} /> : null}
+      <ComingUp paper={paper} asRows={space.isInbox} />
       <Document paper={paper} />
     </PlacePage>
   );

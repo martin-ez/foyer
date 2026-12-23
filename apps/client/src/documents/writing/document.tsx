@@ -13,6 +13,7 @@ import { useRead, useView } from "../household/household-context";
 import type { HouseholdView } from "../household/view";
 import { LandingMark } from "../moving/landing-mark";
 import { useHolds } from "../moving/use-holds";
+import { useSorts } from "../moving/use-sorts";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
 import { Gliding } from "./gliding";
@@ -39,8 +40,9 @@ export function Document({ paper }: { paper: Paper }) {
   const hasInk = useView((view) => view.hasInk(paper.id));
   const [count, setCount] = useState(atFirst);
   const wanted = useRead(editor.wanted, (caret) => caret?.id ?? null);
-  const wantedAt = rows.findIndex(({ id }) => id === wanted);
-  const shown = Math.max(count, wantedAt + 1);
+  const sorted = useSorts(paper, parts);
+  const neededAt = rows.findLastIndex(({ id }) => id === wanted || id === sorted);
+  const shown = Math.max(count, neededAt + 1);
   const isMore = rows.length > shown;
   useEffect(() => {
     if (isMore) return whenStill(() => setCount(shown + atATime));

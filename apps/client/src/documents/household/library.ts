@@ -1,5 +1,4 @@
 import { isIsoDate, onToday, plainText } from "@foyer/shared/documents";
-import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
@@ -14,7 +13,8 @@ import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
-import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { hueOf, spaceName } from "./item-facts";
+import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
 
 const places: Record<string, PageFacts> = {
@@ -27,8 +27,6 @@ const places: Record<string, PageFacts> = {
  *  the places everyone has and Settings' own pages. */
 export function libraryOf(household: Household): Omit<Library, "add"> {
   const { view, connection } = household;
-  const isLeft = (item: Item, now: HouseholdView) =>
-    item.task && itemFacts(now, item, { clock: clock.get(), since: Date.now() }).tickedBy === null;
   return {
     connection,
     factsOf: (id, below) =>
@@ -38,11 +36,10 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
       const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, (shown) => {
         const now = shown.asPlanned;
-        const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
         return {
           leftToday: onToday(now, clock.get()).filter(({ item, tick }) => item.task && !tick)
             .length,
-          inInbox: inInbox.filter((row) => row.is === "item" && isLeft(row.item, now)).length,
+          inInbox: toSort(now, clock.get()).length,
           spaces: [
             ...(now.budget ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const }] : []),
             ...now.spaces.map((space) => ({

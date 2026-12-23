@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { SpaceTab } from "../design/marks";
@@ -44,34 +44,66 @@ export function SpacesRow({
         { backgroundColor: colours.hues[hue].panel, borderColor: colours.hues[hue].panelEdge },
       ]}
     >
-      <View style={styles.spaces}>
+      <SpaceTiles>
         {spaces.map((id) => (
           <Tile key={id} spaceId={id} onPress={() => onChoose(id)} />
         ))}
-      </View>
+      </SpaceTiles>
     </View>
   );
 }
 
 function Tile({ spaceId, onPress }: { spaceId: string; onPress: () => void }) {
   const { views, over } = useHolding();
-  const styles = useStyles();
-  const { name, hue } = useView((view) => ({
-    name: spaceName(view, spaceId) || "No name",
-    hue: hueOf(view, spaceId),
-  }));
   const isUnder = useRead(
     over,
     (now) => now !== null && "spaceId" in now && now.spaceId === spaceId,
   );
   return (
-    <Pressable
-      ref={(view: HostInstance | null) => {
+    <SpaceTile
+      ref={(view) => {
         if (view) views.tiles.set(spaceId, elementOf(view));
         else views.tiles.delete(spaceId);
       }}
+      spaceId={spaceId}
+      isUnder={isUnder}
+      onPress={onPress}
+    />
+  );
+}
+
+/** Spaces to send something to, a few in a row. */
+export function SpaceTiles({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.spaces}>{children}</View>;
+}
+
+/** A space to send something to, which turns dark while something held `isUnder` a finger over
+ *  it. */
+export function SpaceTile({
+  spaceId,
+  isUnder = false,
+  says = (name) => name,
+  onPress,
+  ref,
+}: {
+  spaceId: string;
+  isUnder?: boolean;
+  /** What screen readers say of the space with this name. */
+  says?: (name: string) => string;
+  onPress: () => void;
+  ref?: Ref<HostInstance>;
+}) {
+  const styles = useStyles();
+  const { name, hue } = useView((view) => ({
+    name: spaceName(view, spaceId) || "No name",
+    hue: hueOf(view, spaceId),
+  }));
+  return (
+    <Pressable
+      ref={ref}
       role="button"
-      aria-label={name}
+      aria-label={says(name)}
       onPress={onPress}
       style={styles.tile}
     >

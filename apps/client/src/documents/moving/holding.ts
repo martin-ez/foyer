@@ -153,7 +153,7 @@ export class Holding {
   /** Deletes the chosen rows. */
   delete() {
     const chosen = this.chosen.get();
-    if (chosen) this.#editor.moves.delete(chosen.ids, () => this.#choose(null));
+    if (chosen) this.#editor.moves.delete(chosen.ids, { deleted: () => this.#choose(null) });
   }
 
   get #view(): HouseholdView {

@@ -638,8 +638,10 @@ export class Editor {
   /** Deletes what someone is on, and stops typing there. */
   deleteOn(on: On) {
     if (on.paper.rules) this.stop();
-    this.moves.delete([on.id], () => {
-      if (this.on.get()?.id === on.id) this.stop();
+    this.moves.delete([on.id], {
+      deleted: () => {
+        if (this.on.get()?.id === on.id) this.stop();
+      },
     });
   }
 
