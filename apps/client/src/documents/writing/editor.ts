@@ -67,7 +67,7 @@ import {
   withStyle,
 } from "./words";
 
-/** What a tool opens in the keyboard's place. The last four are the Budget's. */
+/** What a tool opens in the keyboard's place. Those from `budgetKind` on are the Budget's. */
 export type Panel =
   | "kind"
   | "date"

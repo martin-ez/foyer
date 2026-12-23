@@ -13,67 +13,65 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 
 const { INCOME, EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
 
-/** A made-up budget item: its name, what it comes to each time, in cents, the day of the month it's
- *  due, and how often it comes when that isn't monthly. A day is one every month has. */
 type Item = {
   name: string;
-  amount: number;
-  day?: number;
+  cents: number;
+  dayOfMonth?: number;
   often?: BudgetOften;
   byHand?: boolean;
-  owes?: { balance: number; rate: number };
+  owes?: { cents: number; rate: number };
 };
 
-/** A heading, by its words, or an item. */
-type Row = string | Item;
+type HeadingWords = string;
+type Row = HeadingWords | Item;
 
 const plan: readonly [BudgetKind, readonly Row[]][] = [
   [
     INCOME,
     [
-      { name: "Salary", amount: 3400_00, day: 28 },
-      { name: "Marta’s salary", amount: 3150_00, day: 27 },
+      { name: "Salary", cents: 3400_00, dayOfMonth: 28 },
+      { name: "Marta’s salary", cents: 3150_00, dayOfMonth: 27 },
     ],
   ],
   [
     EXPENSE,
     [
-      { name: "Phone", amount: 85_00, day: 5 },
+      { name: "Phone", cents: 85_00, dayOfMonth: 5 },
       "Housing",
-      { name: "Rent", amount: 2100_00, day: 1, byHand: true },
-      { name: "Electric company", amount: 120_00, day: 12 },
-      { name: "Water", amount: 90_00, day: 20, often: "quarterly" },
+      { name: "Rent", cents: 2100_00, dayOfMonth: 1, byHand: true },
+      { name: "Electric company", cents: 120_00, dayOfMonth: 12 },
+      { name: "Water", cents: 90_00, dayOfMonth: 20, often: "quarterly" },
       "Kids",
-      { name: "Childcare", amount: 900_00, day: 3 },
+      { name: "Childcare", cents: 900_00, dayOfMonth: 3 },
       "Car",
-      { name: "Car insurance", amount: 1080_00, day: 14, often: "yearly" },
+      { name: "Car insurance", cents: 1080_00, dayOfMonth: 14, often: "yearly" },
     ],
   ],
   [
     DEBT,
     [
-      { name: "Credit card", amount: 250_00, day: 28, owes: { balance: 4120_00, rate: 19_90 } },
-      { name: "Car loan", amount: 380_00, day: 15, owes: { balance: 9600_00, rate: 5_40 } },
+      { name: "Credit card", cents: 250_00, dayOfMonth: 28, owes: { cents: 4120_00, rate: 19_90 } },
+      { name: "Car loan", cents: 380_00, dayOfMonth: 15, owes: { cents: 9600_00, rate: 5_40 } },
     ],
   ],
   [
     SUBSCRIPTION,
     [
-      { name: "Streaming", amount: 22_99, day: 8 },
-      { name: "Music", amount: 11_99, day: 17 },
-      { name: "Cloud storage", amount: 2_99, day: 22 },
-      { name: "Gym", amount: 36_99, day: 1 },
+      { name: "Streaming", cents: 22_99, dayOfMonth: 8 },
+      { name: "Music", cents: 11_99, dayOfMonth: 17 },
+      { name: "Cloud storage", cents: 2_99, dayOfMonth: 22 },
+      { name: "Gym", cents: 36_99, dayOfMonth: 1 },
     ],
   ],
   [
     BUDGET,
     [
-      { name: "Groceries", amount: 650_00 },
-      { name: "Eating out", amount: 200_00 },
-      { name: "Fuel", amount: 180_00 },
+      { name: "Groceries", cents: 650_00 },
+      { name: "Eating out", cents: 200_00 },
+      { name: "Fuel", cents: 180_00 },
       "Savings",
-      { name: "Holiday fund", amount: 300_00 },
-      { name: "Emergency fund", amount: 400_00 },
+      { name: "Holiday fund", cents: 300_00 },
+      { name: "Emergency fund", cents: 400_00 },
     ],
   ],
 ];
@@ -100,23 +98,23 @@ function headingOf(text: string, budgetKind: BudgetKind, place: Place): ChangeVa
 }
 
 function itemOf(
-  { name: title, amount, day, often = "monthly", byHand: task = false, owes }: Item,
+  { name: title, cents, dayOfMonth, often = "monthly", byHand: task = false, owes }: Item,
   kind: BudgetKind,
   place: Place,
   today: string,
 ): ChangeValue[] {
   const itemId = newId();
-  const thisMonth = `${today.slice(0, 7)}-${String(day ?? 1).padStart(2, "0")}`;
+  const thisMonth = `${today.slice(0, 7)}-${String(dayOfMonth ?? 1).padStart(2, "0")}`;
   const due = thisMonth < today ? addMonths(thisMonth, 1) : thisMonth;
   const repeat = budgetRepeat(often, due);
   const value = {
     ...{ ...place, itemId, title, task, repeat, repeatFrom: RepeatFrom.SCHEDULE },
-    ...(day === undefined ? {} : { when: { starts: due } }),
-    budget: { kind, amount: BigInt(amount) },
+    ...(dayOfMonth === undefined ? {} : { when: { starts: due } }),
+    budget: { kind, amount: BigInt(cents) },
   };
   const statement = owes && {
     ...{ statementId: newId(), itemId, on: today },
-    ...{ balance: BigInt(owes.balance), rate: owes.rate },
+    ...{ balance: BigInt(owes.cents), rate: owes.rate },
   };
   return [
     change({ case: "itemCreate", value }),

@@ -28,8 +28,7 @@ import { TickButton } from "./tick-button";
 
 /** The page of a place or a space, or one of Settings' own: its name in large letters under its
  *  watercolour, whose shapes `seed` decides, with what's beside the name, such as the day, and
- *  what's on the page. One that `wears` a dab has only that in its corner. `end` is at the end of
- *  its bar. */
+ *  what's on the page. One that `wears` a dab has only that in its corner. */
 export function PlacePage({
   seed,
   name,
@@ -44,6 +43,7 @@ export function PlacePage({
   hue: Hue;
   beside?: string;
   wears?: "band" | "dab";
+  /** What's at the end of its bar. */
   end?: ReactNode;
   children: ReactNode;
 }) {

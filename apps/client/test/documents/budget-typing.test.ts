@@ -110,6 +110,18 @@ describe("typing in the Budget", () => {
     expect(device.waiting).toBe(waiting + 1);
   });
 
+  it("saves what's typed without leaving it, as when the browser is hidden", () => {
+    const phone = device.item(EXPENSE, "Phone", 85_00);
+    device.tap(device.paper(), phone);
+    device.type("s");
+    const { waiting } = device;
+    device.editor.save();
+
+    expect(device.names()).toEqual(["Phones"]);
+    expect(device.waiting).toBe(waiting + 1);
+    expect(device.editor.on.get()).toMatchObject({ id: phone, from: 6 });
+  });
+
   it("changes only the draft that's open", () => {
     const phone = device.item(EXPENSE, "Phone", 85_00);
     device.draft();

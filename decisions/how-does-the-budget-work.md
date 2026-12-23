@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032 and #1036
+Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046 and #1087
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -90,6 +90,12 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032 and #1036
 - **A budget item is an item at the top of the Budget,** with a kind and an amount. Being a task is what says it's paid by hand. An amount of 0 means nobody has given one yet.
 - **Turning into another kind** changes everything that kind implies in one change, `BudgetSetKind {item_id, kind, due}`, with a due date for a Budget that needs one.
 - **A draft** still holds only its changes, each value the one set last. Making it the plan applies them all or none, but for changes to what was deleted since, and keeps the plan before as an earlier plan.
+- **What's left each month is shown,** under a strip of what comes in, cut by where it goes, or by how much too much goes out.
+- **Inside a kind, the list is the chart:** each heading, and each item outside one, has its share, its sum and a bar that starts where the one above ended, in the list's own order. A heading carries a sum there, and none on the Budget's first page.
+- **An item due on the 29th, 30th or 31st comes on a shorter month's last day,** rather than skipping that month, with the rule `repeatOn` makes. Only the new app makes and takes those rules in the Budget: today's app still refuses them.
+- **A budget item still never ends** on a day or after a number of times. When a Debt ends is worked out.
+- **A new due date holds from then on,** not once, wherever it's changed.
+- **While a draft is open, whatever someone changes in the Budget goes in the draft,** but for ticking a bill, which was paid whatever the household tries out. Leaving the Budget closes the draft, and throws it away if it changes nothing and that member made it.
 
 **Why:**
 - The household wants to see where its money is meant to go each month, not keep accounts; tracking what was spent is a different, heavier job.

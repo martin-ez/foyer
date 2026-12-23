@@ -21,6 +21,7 @@ import {
 } from "../../src/documents/budget/budget-now";
 import { moveTo } from "../../src/documents/budget/moving";
 import { sentenceOf } from "../../src/documents/budget/sentence";
+import { followPages } from "../../src/documents/household/follow-pages";
 import { PretendBudget, today } from "./pretend-budget";
 
 const { INCOME, EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
@@ -173,6 +174,20 @@ describe("a kind's page", () => {
     expect(typedMonthly(device.view, water, "Water 90")).toBe("$30");
     expect(typedMonthly(device.view, water, "Water")).toBeNull();
     expect(typedMonthly(device.view, phone, "Phone 4")).toBeNull();
+  });
+});
+
+describe("a heading's page", () => {
+  it("closes once its heading is deleted", () => {
+    const housing = device.heading(EXPENSE, "Housing");
+    device.places.open("expenses", "row");
+    device.places.open(housing, "row");
+    const stop = followPages(device.household, device.places);
+    expect(device.places.place.get().trail.at(-1)?.id).toBe(housing);
+    device.make(deletes(housing));
+
+    expect(device.places.place.get().trail.at(-1)?.id).toBe("expenses");
+    stop();
   });
 });
 
