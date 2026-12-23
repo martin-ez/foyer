@@ -123,6 +123,19 @@ describe("motionsIn", () => {
     expect(motionsIn(events, "motion #")).toEqual([expect.objectContaining({ longestGap: 17 })]);
   });
 
+  it("leaves out of its stutters a short task after a pause, before the next frame was wanted", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_300_000),
+      ...frame(1_016_000, shown),
+      ...frame(1_033_000, idle),
+      onMain("RunTask", 1_150_000, 49_000),
+      ...frame(1_220_000, shown),
+      ...frame(1_237_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([expect.objectContaining({ longestGap: 17 })]);
+  });
+
   it("gives the wait for the first frame as its response, and not as a stutter", () => {
     const events = [
       ...measure("motion #1", 1_000_000, 1_300_000),
@@ -150,6 +163,19 @@ describe("motionsIn", () => {
 
     expect(motionsIn(events, "motion #")).toEqual([
       expect.objectContaining({ response: 180, duration: 240, shown: 2, longestGap: 17 }),
+    ]);
+  });
+
+  it.each(["pointerdown", "pointermove", "keydown"])("starts at the %s that starts it", (type) => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_300_000),
+      touch("pointerover", 1_020_000),
+      touch(type, 1_060_000),
+      ...frame(1_240_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #")).toEqual([
+      expect.objectContaining({ response: 180, duration: 240 }),
     ]);
   });
 
