@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indexAfter, rowBefore } from "../../src/documents/frame/ordering";
+import { indexAfter, rowBefore } from "../../src/documents/frame/row-order";
 
 describe("where a dragged row goes", () => {
   it("changes once it's over half of the next row", () => {

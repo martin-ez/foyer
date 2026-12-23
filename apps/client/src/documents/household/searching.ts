@@ -7,8 +7,7 @@ import { descriptionOver } from "./from-google";
 import { linkedName, spaceName } from "./item-facts";
 import type { Clock, HouseholdView } from "./view";
 
-/** The fewest letters search looks for. */
-export const fewestLetters = 2;
+const fewestLetters = 2;
 
 /** What has the words someone typed, the best first: those whose names start with them, then those
  *  with them further on, and then those that say them inside. What's done comes after that, and
