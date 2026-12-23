@@ -1,5 +1,5 @@
 import { BudgetKind } from "./gen/foyer/item/v1/item_pb";
-import { formatRepeat, parseRepeat, type RepeatRule } from "./repeat";
+import { formatRepeat, parseRepeat, type RepeatRule, type SeriesRule } from "./repeat";
 
 /** What a budget item is, as the household stores it. */
 export type BudgetKindName = "income" | "expense" | "debt" | "subscription" | "budget";
@@ -61,7 +61,12 @@ export const budgetRule = "FREQ=MONTHLY";
  *  monthly; anything else weekly or every few weeks on its due date's weekday, monthly, twice a
  *  month, every few months up to 12, or yearly. */
 export function budgetRepeatProblem(kind: BudgetKindName, repeat: string): string | null {
-  const rule = parseRepeat(repeat);
+  return budgetRuleProblem(kind, parseRepeat(repeat));
+}
+
+/** Why a budget item of this kind can't come by a rule already read, as `budgetRepeatProblem` says,
+ *  or null if it can. Null is for a rule that couldn't be read. */
+export function budgetRuleProblem(kind: BudgetKindName, rule: SeriesRule | null): string | null {
   if (!rule) return "Foyer can't count a budget item by this rule.";
   if (kind === "budget") {
     return formatRepeat(rule) === budgetRule ? null : "A Budget always comes monthly.";
@@ -88,7 +93,12 @@ export function budgetRepeatProblem(kind: BudgetKindName, repeat: string): strin
  *  Null for a rule a budget item can't have, such as a daily one. */
 export function monthlyAmount(amount: number | bigint, repeat: string): number | null {
   const rule = parseRepeat(repeat);
-  const perYear = rule ? timesAYear(rule) : null;
+  return rule && monthlyAmountBy(rule, amount);
+}
+
+/** What an amount that comes by a rule already read comes to in a month, as `monthlyAmount` says. */
+export function monthlyAmountBy(rule: RepeatRule, amount: number | bigint): number | null {
+  const perYear = timesAYear(rule);
   if (!perYear) return null;
   return dividedRounded(Number(amount) * perYear.times, perYear.years * 12);
 }
@@ -109,10 +119,20 @@ export type CountedBudgetItem = {
 
 /** Adds up what budget items come to in a month, by kind, as `BudgetSums` describes. */
 export function budgetSums(items: Iterable<CountedBudgetItem>): BudgetSums {
+  return addUpBudget(
+    [...items].map(({ budgetKind, amount, repeat, paidOff }) => ({
+      budgetKind,
+      monthly: budgetKind === "debt" && paidOff ? 0 : (monthlyAmount(amount, repeat) ?? 0),
+    })),
+  );
+}
+
+/** Adds up what's already been worked out for a month, by kind, as `BudgetSums` describes. */
+export function addUpBudget(
+  items: Iterable<{ budgetKind: BudgetKindName; monthly: number }>,
+): BudgetSums {
   const sums: BudgetSums = { income: 0, expense: 0, debt: 0, subscription: 0, budget: 0, out: 0 };
-  for (const { budgetKind, amount, repeat, paidOff } of items) {
-    if (budgetKind === "debt" && paidOff) continue;
-    const monthly = monthlyAmount(amount, repeat) ?? 0;
+  for (const { budgetKind, monthly } of items) {
     sums[budgetKind] += monthly;
     if (budgetKind !== "income") sums.out += monthly;
   }

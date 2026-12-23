@@ -1,0 +1,224 @@
+import {
+  change,
+  changeAmount,
+  changeOwed,
+  changePaidByHand,
+  changeTick,
+  newId,
+} from "@foyer/shared/documents";
+import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  closeDraft,
+  draftsListed,
+  followDraft,
+  goBackTo,
+  goOnWith,
+  makeThePlan,
+  putBackInDraft,
+  rename,
+  throwAway,
+  tryChanges,
+} from "../../src/documents/budget/drafts";
+import { moveTo } from "../../src/documents/budget/moving";
+import { messages } from "../../src/documents/frame/messages";
+import { PretendBudget, today } from "./pretend-budget";
+
+const { EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
+
+let device: PretendBudget;
+let phone: string;
+let gym: string;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
+  device = await new PretendBudget().open();
+  phone = device.item(EXPENSE, "Phone", 85_00);
+  gym = device.item(SUBSCRIPTION, "Gym", 36_99);
+});
+afterEach(async () => {
+  await device.close();
+  vi.useRealTimers();
+});
+
+const amountOf = (id: string, view = device.view) => Number(view.item(id)?.budget?.amount);
+const said = () => messages.shown.get()?.words;
+const listed = () => draftsListed(device.household, device.view, today);
+const start = (name: string) => {
+  tryChanges(device.household);
+  rename(device.household, name);
+};
+
+describe("a draft of the Budget", () => {
+  it("shows its changes over the plan, which stays as it was", () => {
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+    device.make(change({ case: "delete", value: { id: gym } }));
+
+    expect(amountOf(phone)).toBe(60_00);
+    expect(amountOf(phone, device.view.asPlanned)).toBe(85_00);
+    expect(device.view.draft).toMatchObject({ changes: 2 });
+    expect([...(device.view.draft?.marks ?? [])]).toEqual([
+      [phone, "changed"],
+      [gym, "removed"],
+    ]);
+
+    closeDraft(device.household);
+    expect(amountOf(phone)).toBe(85_00);
+    expect(device.names()).toEqual(["Phone", "Gym"]);
+    expect(said()).toBe("“Tighter” is kept in Drafts");
+  });
+
+  it("is in the list with what it changes, and goes on from there", () => {
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+    expect(listed().drafts).toEqual([]);
+    closeDraft(device.household);
+
+    const [draft] = listed().drafts;
+    expect(draft).toMatchObject({ name: "Tighter", says: "By Alex · 1 change" });
+    goOnWith(device.household, draft?.id ?? "");
+    expect(amountOf(phone)).toBe(60_00);
+  });
+
+  it("isn't kept when it changes nothing", () => {
+    start("Tighter");
+    messages.drop();
+    closeDraft(device.household);
+
+    expect(listed().drafts).toEqual([]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("closes once someone leaves the Budget, and not on its own pages", () => {
+    const stop = followDraft(device.household, device.places);
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+
+    device.places.open("expenses", "row");
+    expect(device.view.draft).not.toBeNull();
+    device.places.goTo([{ id: "today", way: "place" }]);
+    expect(device.view.draft).toBeNull();
+    expect(listed().drafts).toHaveLength(1);
+    stop();
+  });
+
+  it("goes away for good when it's thrown away", () => {
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+    throwAway(device.household);
+
+    expect(device.view.draft).toBeNull();
+    expect(listed().drafts).toEqual([]);
+    expect(amountOf(phone)).toBe(85_00);
+  });
+
+  it("keeps its name when it's given a blank one", () => {
+    start("Tighter");
+    rename(device.household, "  ");
+    device.make(...changeAmount(phone, 60_00));
+    closeDraft(device.household);
+
+    expect(listed().drafts[0]?.name).toBe("Tighter");
+  });
+
+  it("puts one item back as the plan has it", () => {
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+    device.make(change({ case: "delete", value: { id: gym } }));
+    putBackInDraft(device.household, gym);
+
+    expect(device.view.draft?.changes).toBe(1);
+    expect(device.view.draft?.marks.has(gym)).toBe(false);
+  });
+
+  it("holds a Debt's statement, a moved item and a new one until it's the plan", () => {
+    const card = device.item(DEBT, "Credit card", 250_00);
+    const item = device.found(card);
+    if (!item) throw new Error("There's no card.");
+    start("Tighter");
+    device.make(...changeOwed(item, [], { balance: 4000_00, rate: 19_90 }, today).changes);
+    moveTo(device.household, gym, BUDGET);
+    device.item(EXPENSE, "Dentist", 40_00);
+
+    expect(device.view.asPlanned.rows.debtStatement.size).toBe(0);
+    makeThePlan(device.household);
+    expect(device.view.draft).toBeNull();
+    expect([...device.view.rows.debtStatement.values()]).toMatchObject([{ balance: 400000n }]);
+    expect(device.found(gym)?.budget?.kind).toBe(BUDGET);
+    expect(device.names()).toEqual(["Phone", "Dentist", "Credit card", "Gym"]);
+  });
+
+  it("leaves ticking a bill to the plan", () => {
+    const item = device.found(phone);
+    if (!item) throw new Error("There's no phone.");
+    device.make(...changePaidByHand(item, true, today));
+    start("Tighter");
+    device.make(changeTick(phone, "2027-01-01", true, today));
+
+    expect(device.view.draft?.changes).toBe(0);
+    expect(device.view.asPlanned.item(phone)?.when?.starts).toBe("2027-02-01");
+  });
+
+  it("changes what isn't in the Budget as always", () => {
+    const itemId = newId();
+    start("Tighter");
+    const place = { itemId, parentId: device.home, position: "a0" };
+    device.make(change({ case: "itemCreate", value: { ...place, title: "Milk" } }));
+
+    expect(device.view.asPlanned.item(itemId)?.title).toBe("Milk");
+    expect(device.view.draft?.changes).toBe(0);
+  });
+});
+
+describe("undoing in a draft", () => {
+  it("puts back what the draft had, not the plan", () => {
+    start("Tighter");
+    device.make(...changeAmount(gym, 20_00));
+    moveTo(device.household, gym, BUDGET);
+    expect(said()).toBe("“Gym” is in Budgets");
+    messages.take();
+
+    expect(device.found(gym)?.budget?.kind).toBe(SUBSCRIPTION);
+    expect(amountOf(gym)).toBe(20_00);
+    expect(device.found(gym)?.when?.starts).toBe("2027-01-01");
+  });
+});
+
+describe("making a draft the plan", () => {
+  it("does nothing while it changes nothing", () => {
+    start("Tighter");
+    makeThePlan(device.household);
+
+    expect(device.view.draft).not.toBeNull();
+  });
+
+  it("keeps the plan before, which can be gone back to", () => {
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+    makeThePlan(device.household);
+    expect(said()).toBe("“Tighter” is the plan now");
+    expect(amountOf(phone)).toBe(60_00);
+
+    const madeAt = { seconds: BigInt(Date.UTC(2026, 11, 22, 9) / 1000) };
+    const version = { id: newId(), draftName: "Tighter", madeBy: device.alex, madeAt };
+    device.send({ case: "budgetVersion", value: version });
+    expect(listed().earlier).toEqual([
+      { id: version.id, name: "Before “Tighter”", says: "The plan until today" },
+    ]);
+
+    goBackTo(device.household, version.id);
+    expect(device.view.rows.budgetDraft.get(device.view.draft?.id ?? "")?.name).toBe(
+      "Back to earlier today",
+    );
+  });
+
+  it("says where the plan before is when it can't be put back yet", () => {
+    start("Tighter");
+    device.make(...changeAmount(phone, 60_00));
+    makeThePlan(device.household);
+    messages.take();
+
+    expect(said()).toBe("The plan before is in Drafts, once this is saved");
+  });
+});

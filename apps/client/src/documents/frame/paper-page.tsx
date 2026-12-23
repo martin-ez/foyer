@@ -35,6 +35,7 @@ export function PlacePage({
   hue,
   beside,
   wears = "band",
+  end,
   children,
 }: {
   seed: string;
@@ -42,6 +43,8 @@ export function PlacePage({
   hue: Hue;
   beside?: string;
   wears?: "band" | "dab";
+  /** What's at the end of its bar. */
+  end?: ReactNode;
   children: ReactNode;
 }) {
   const parts = use(PagePartsContext);
@@ -52,6 +55,7 @@ export function PlacePage({
     <Page
       name={name}
       paint={wears === "band" ? paint : null}
+      end={end}
       behind={wears === "band" ? <PlacePaint {...paint} /> : <ItemDab {...paint} done={false} />}
     >
       <View style={styles.placeTitle}>
@@ -82,18 +86,22 @@ export function ItemPage({
   id,
   name,
   hue,
+  dab = hue,
   mark,
   tickedBy,
   onTick,
   onMark,
   field,
   nameless,
+  pencilled = false,
   facts,
   children,
 }: {
   id: string;
   name: string;
   hue: Hue;
+  /** The colour of the dab, when that isn't the mark's. */
+  dab?: Hue;
   mark: Mark;
   tickedBy?: Pen;
   /** Ticks the item, or unticks it, when it's a task. */
@@ -104,6 +112,8 @@ export function ItemPage({
   field?: ReactNode;
   /** What the title says in place of a name while there's none. */
   nameless?: string;
+  /** Whether a draft writes the name. */
+  pencilled?: boolean;
   facts?: ReactNode;
   children: ReactNode;
 }) {
@@ -115,7 +125,7 @@ export function ItemPage({
     <Page
       name={name}
       paint={null}
-      behind={<ItemDab seed={id} hue={hue} done={tickedBy !== undefined} />}
+      behind={<ItemDab seed={id} hue={dab} done={tickedBy !== undefined} />}
     >
       <View style={styles.itemTitle}>
         <View style={styles.titleMark}>
@@ -163,6 +173,7 @@ export function ItemPage({
               name={name}
               kind="itemTitle"
               ticking={ticking}
+              pencilled={pencilled}
               {...(nameless ? { nameless } : {})}
               {...(tickedBy ? { tickedBy } : {})}
             />
@@ -184,11 +195,13 @@ function Page({
   name,
   paint,
   behind,
+  end,
   children,
 }: {
   name: string;
   paint: { seed: string; hue: Hue } | null;
   behind: ReactNode;
+  end?: ReactNode;
   children: ReactNode;
 }) {
   const parts = use(PagePartsContext);
@@ -237,6 +250,7 @@ function Page({
           name={name}
           paint={paint}
           titleGone={titleGone}
+          end={end}
           onTop={() => scroller.current?.scrollTo({ y: 0, animated: !movesAreInstant() })}
         />
       </View>

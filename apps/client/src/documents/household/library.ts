@@ -1,4 +1,6 @@
+import { plainText } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { settingsFacts, wayInSettings } from "../settings/pages";
@@ -9,7 +11,7 @@ import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
-import { hueOf, itemFacts } from "./item-facts";
+import { hueOf, itemFacts, spaceName } from "./item-facts";
 import { isOnToday } from "./today";
 import type { HouseholdView } from "./view";
 
@@ -17,6 +19,7 @@ const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
   calendar: { name: "Calendar", hue: "calendar", seed: "cal", kind: "place" },
   inbox: { name: "Inbox", hue: "inbox", seed: "inbox", kind: "place" },
+  budget: { name: "Budget", hue: "ochre", seed: budgetPageId, kind: "place" },
 };
 
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
@@ -31,7 +34,8 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     useMenu: (open) => {
       const settingsNeeds = useSettingsNeeds(connection, open);
-      const contents = useRead(view, (now) => {
+      const contents = useRead(view, (shown) => {
+        const now = shown.asPlanned;
         const items = [...now.rows.item.values()];
         const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
         return {
@@ -39,12 +43,15 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
             (item) => item.task && isOnToday(now, item, clock.get()) && isLeft(item, now),
           ).length,
           inInbox: inInbox.filter((row) => row.is === "item" && isLeft(row.item, now)).length,
-          spaces: now.spaces.map((space) => ({
-            id: space.id,
-            name: space.title,
-            hue: hueOf(now, space.id),
-            mine: !space.space?.shared,
-          })),
+          spaces: [
+            ...(now.budget ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const }] : []),
+            ...now.spaces.map((space) => ({
+              id: space.id,
+              name: space.title,
+              hue: hueOf(now, space.id),
+              mine: !space.space?.shared,
+            })),
+          ],
         };
       });
       return { ...contents, settingsNeeds };
@@ -52,8 +59,9 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
     opened: () => household.opened.filter((id) => wayTo(view.get(), id)),
     search: (words) => {
       const asked = words.toLowerCase();
-      const found = [...view.get().rows.item.values()].filter(({ title }) =>
-        title.toLowerCase().includes(asked),
+      const now = view.get();
+      const found = [...now.rows.item.values()].filter(({ id, title, space }) =>
+        (space ? spaceName(now, id) : title).toLowerCase().includes(asked),
       );
       return found.slice(0, longestSearch).map(({ id }) => id);
     },
@@ -67,17 +75,36 @@ const longestSearch = 50;
 
 function factsOf(view: HouseholdView, id: string): PageFacts | null {
   if (id in places) return places[id] ?? null;
+  const kindOfBudget = kindAt(id);
+  if (kindOfBudget) return { ...kindOfBudget, seed: id, kind: "item" };
+  const line = view.rows.line.get(id);
+  if (line?.budgetKind) {
+    const { hue } = factsOfKind(line.budgetKind);
+    return { name: plainText(line.text) || "Heading", hue, seed: id, kind: "item" };
+  }
   const item = view.item(id);
   if (!item || view.wayTo(id) === null) return null;
-  const hue = hueOf(view, item.spaceId);
+  const hue = item.budget ? factsOfKind(item.budget.kind).hue : hueOf(view, item.spaceId);
   const kind = item.space ? "place" : "item";
   return { name: item.title || "No name", hue, seed: id, kind };
 }
 
 function wayTo(view: HouseholdView, id: string): Trail | null {
+  if (id === budgetPageId || kindAt(id)) return view.budget ? wayInBudget(view, id) : null;
   if (id in places) return [{ id, way: "place" }];
   const [root, ...above] = view.wayTo(id) ?? [];
   if (root === undefined) return null;
+  if (root === view.budget?.id) return wayInBudget(view, above[0] ?? budgetPageId);
   const place: Step = { id: root === view.inbox?.id ? "inbox" : root, way: "place" };
   return [place, ...above.map((each): Step => ({ id: each, way: "row" }))];
+}
+
+function wayInBudget({ rows }: HouseholdView, id: string): Trail {
+  const { budgetKind = 0 } = rows.line.get(id) ?? {};
+  const kind = everyKind.find((each) => each.kind === budgetKind);
+  const steps = [...(kind ? [kind.id] : []), ...(id === budgetPageId ? [] : [id])];
+  return [
+    { id: budgetPageId, way: "place" },
+    ...steps.map((each): Step => ({ id: each, way: "row" })),
+  ];
 }

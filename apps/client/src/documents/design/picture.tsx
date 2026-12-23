@@ -15,7 +15,7 @@ export function Picture({
   icon: Icon;
   size?: number;
   line?: keyof typeof lines;
-  tone?: Extract<keyof Colours, "ink" | "onInk" | "label" | "faint">;
+  tone?: Extract<keyof Colours, "ink" | "onInk" | "label" | "faint" | "pencil">;
 }) {
   const design = useDesign();
   const width = design.grow(size);

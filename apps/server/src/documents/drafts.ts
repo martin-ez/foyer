@@ -1,12 +1,13 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import {
-  asBudgetKind,
   type BudgetItemValue,
   budgetItemProblem,
   changesBackTo,
+  draftedValue,
   draftNameProblem,
   dueFrom,
   formatRepeat,
+  impliedByKind,
   isId,
   isIsoDate,
   isPosition,
@@ -35,7 +36,7 @@ import {
   type DraftUndoChange,
   type DraftUndoStatement,
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
-import { ItemCreateSchema, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { ItemCreateSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import {
   LineCreateSchema,
   LineKind,
@@ -149,7 +150,7 @@ export function changeDraft(act: Act, change: DraftChange): void {
     const before = existing ? itemFields(existing) : create(BudgetDraftItemSchema);
     const item = planned?.item ?? null;
     const won = winning(act, setAt, valuesSet(target.value));
-    const implied = impliedByKind(act, item, before, won);
+    const implied = impliedByKind(item && budgetValueOf(act.sql, item), before, won);
     winning(act, setAt, implied);
     const merged = create(BudgetDraftItemSchema, { ...before, ...won, ...implied });
     refuseFor(itemProblem(act, item, merged));
@@ -414,24 +415,7 @@ function valueWith(
   item: StoredItem | null,
   fields: Partial<BudgetDraftItem>,
 ): BudgetItemValue {
-  const planned: BudgetItemValue = item
-    ? budgetValueOf(sql, item)
-    : {
-        kind: BudgetKind.UNSPECIFIED,
-        amount: 0,
-        task: false,
-        when: null,
-        repeat: "",
-        repeatFrom: RepeatFrom.SCHEDULE,
-      };
-  const { kind, amount, task, repeat, due } = fields;
-  return {
-    ...(kind === undefined ? planned : asBudgetKind(planned, kind, "")),
-    ...(amount === undefined ? {} : { amount: Number(amount) }),
-    ...(task === undefined ? {} : { task }),
-    ...(repeat === undefined ? {} : { repeat }),
-    ...(due === undefined ? {} : { when: whenDue(due) }),
-  };
+  return draftedValue(item && budgetValueOf(sql, item), fields);
 }
 
 function whenDue(due: string): BudgetItemValue["when"] {
@@ -447,22 +431,6 @@ function valuesSet(incoming: BudgetDraftItem): Partial<BudgetDraftItem> {
   const rule = values.repeat === undefined ? null : parseRepeat(values.repeat);
   if (rule) values.repeat = formatRepeat(rule);
   return values;
-}
-
-function impliedByKind(
-  act: Act,
-  item: StoredItem | null,
-  before: BudgetDraftItem,
-  won: Partial<BudgetDraftItem>,
-): Partial<BudgetDraftItem> {
-  if (won.kind === undefined) return {};
-  const was = valueWith(act.sql, item, before);
-  const now = asBudgetKind(was, won.kind, "");
-  const implied: Partial<BudgetDraftItem> = {};
-  if (won.task === undefined && was.task !== now.task) implied.task = now.task;
-  if (won.due === undefined && was.when && !now.when) implied.due = "";
-  if (won.repeat === undefined && was.repeat !== now.repeat) implied.repeat = now.repeat;
-  return implied;
 }
 
 function itemProblem(act: Act, item: StoredItem | null, fields: BudgetDraftItem): string | null {

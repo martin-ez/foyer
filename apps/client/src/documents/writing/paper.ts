@@ -1,9 +1,20 @@
-import type { DocumentRow } from "@foyer/shared/documents";
+import type { DocumentRow, Written } from "@foyer/shared/documents";
 import { Store } from "../frame/store";
 import type { HouseholdView } from "../household/view";
 
 /** A row as a page shows it, with what's inside it when it's unfolded. */
 export type ShownRow = { row: DocumentRow; parentId: string; inside: readonly ShownRow[] };
+
+/** What writing does on a page whose rows aren't like those of other documents, such as one of the
+ *  Budget's. */
+export type ListRules = {
+  /** Starts a row at the end of the page. */
+  atEnd: (view: HouseholdView) => Written | null;
+  /** Starts a row right after another. */
+  after: (view: HouseholdView, id: string) => Written | null;
+  /** Makes what starts with "# " a heading, when it can be one. */
+  asHeading: (view: HouseholdView, id: string) => Written | null;
+};
 
 /** One page while it's open: which of its items are unfolded, and what was typed on it. */
 export class Paper {
@@ -17,10 +28,15 @@ export class Paper {
   readonly unfolded = new Store<ReadonlySet<string>>(new Set());
   /** The rows typed or moved here since the page opened, by their ids. */
   readonly typed = new Set<string>();
+  /** The page's own rules for its rows, or null for those of any document. */
+  readonly rules: ListRules | null = null;
+  /** Whether only words go here, and no items. */
+  readonly onlyWords: boolean;
 
-  constructor(id: string, pageId: string) {
+  constructor(id: string, pageId: string, { onlyWords = false } = {}) {
     this.id = id;
     this.pageId = pageId;
+    this.onlyWords = onlyWords;
   }
 
   /** Shows what's inside an item under it. */

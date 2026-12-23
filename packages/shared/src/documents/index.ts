@@ -1,6 +1,6 @@
 export { budgetKinds, budgetRule } from "../budget";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../dates";
-export { debtBalanceProblem, debtRateProblem } from "../debt";
+export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
 export { byPosition, isPosition, orderBetween, positionAtEnd } from "../order";
@@ -20,7 +20,46 @@ export {
   turnsIntoText,
 } from "./actions";
 export { isNewAppAddress, newAppAddress } from "./address";
-export { asBudgetKind, type BudgetItemValue, budgetItemProblem, budgetKindName } from "./budget";
+export {
+  asBudgetKind,
+  type BudgetItemValue,
+  budgetItemProblem,
+  budgetItemValue,
+  budgetKindName,
+  everyBudgetKind,
+  isDated,
+  isPayable,
+  monthlyAmount,
+  showsOnDays,
+} from "./budget";
+export {
+  changeAmount,
+  changeDue,
+  changeOften,
+  changeOwed,
+  changePaidByHand,
+  headingToItem,
+  itemToHeading,
+  type KindRows,
+  leaveBudgetItem,
+  moveBack,
+  moveToKind,
+  newBudgetHeading,
+  newBudgetItem,
+} from "./budget-actions";
+export {
+  type BudgetPart,
+  type BudgetReading,
+  type BudgetSection,
+  billsInOrder,
+  budgetStrip,
+  nextDue,
+  type PlanValue,
+  partsOf,
+  placeInBudget,
+  readBudget,
+  workOutDebt,
+} from "./budget-plan";
 export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
 export {
   changesBackTo,
@@ -29,6 +68,16 @@ export {
   dueFrom,
   latestStatements,
 } from "./draft";
+export {
+  type DraftMark,
+  draftedValue,
+  impliedByKind,
+  inDraft,
+  type LaidDraft,
+  layDraft,
+  openDrafts,
+  undoInDraft,
+} from "./drafting";
 export {
   defaultMemberColour,
   defaultPaint,
@@ -51,6 +100,21 @@ export {
   type WhenValue,
   whenProblem,
 } from "./item";
+export {
+  amountTyped,
+  amountWords,
+  minorDigits,
+  readAmount,
+  roundAmountWords,
+  titleAndAmount,
+} from "./money";
+export {
+  type BudgetOften,
+  budgetOftens,
+  budgetRepeat,
+  oftenOf,
+  repeatOnceDue,
+} from "./often";
 export {
   type PictureFile,
   pictureFilesProblem,
