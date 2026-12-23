@@ -39,6 +39,8 @@ export type Library = {
   /** The page `id`, or null when there's none. Above the page `below`, the calendar goes by that
    *  day's month. */
   factsOf: (id: string, below?: string) => PageFacts | null;
+  /** The same as a hook, which follows it as it changes. */
+  useFacts: (id: string, below?: string) => PageFacts | null;
   /** The way to a page through the places it lives in, or null when there's none. */
   wayTo: (id: string) => Trail | null;
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
@@ -62,8 +64,12 @@ export type Library = {
   bringBack: (id: string) => void;
   /** The tools for whoever is writing on a page, over everything on it. */
   Tools: ComponentType;
+  /** What someone writes with across a wide screen, over the menu beside the columns too. */
+  Across: ComponentType;
   /** What covers the whole screen, such as a picture someone opened. */
   Over: ComponentType;
+  /** The mark a page is known by, as large as in a list. */
+  PageMark: ComponentType<{ id: string }>;
   /** What's on the page `id`. */
   Page: ComponentType<{ id: string }>;
   /** The row of something search found. */

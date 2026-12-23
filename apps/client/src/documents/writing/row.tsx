@@ -1,10 +1,9 @@
 import { holdsWords, linkAlone, type PictureValue, type RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { type GestureResponderEvent, Pressable, StyleSheet, View } from "react-native";
 import { Money } from "../budget/money";
 import { stylesFrom } from "../design/design";
-import { hasMouse } from "../design/device";
 import { ItemName } from "../design/item-name";
 import { ItemMark, MoreInside, UnfoldMark } from "../design/marks";
 import { Picture } from "../design/picture";
@@ -14,6 +13,7 @@ import { keepsCaret, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { DetailsLine } from "../frame/item-row";
+import { useIsOpened } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
@@ -22,14 +22,16 @@ import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-fa
 import { pictureOf } from "../pictures/picture-of";
 import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
+import { useClickOnItem } from "./clicks";
+import { usesMouse } from "./desk";
 import type { At } from "./editor";
-import { useEditor, useOn } from "./editor-context";
+import { useEditor, useOn, useTyped } from "./editor-context";
 import { LineWords, useLineWords, useNamesIn } from "./line-words";
 import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
-import { OpenArrow, useRowParts } from "./row-pieces";
+import { useRowParts } from "./row-pieces";
 import { RowPlace } from "./row-place";
-import { kindName } from "./slash";
+import { kindName, slashWord } from "./slash";
 import { TypingField } from "./typing-field";
 import { piecesOf } from "./words";
 import { WrittenWords } from "./written-words";
@@ -65,8 +67,8 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone, place
     const itemId = found ? linkAlone(found) : null;
     return itemId !== null && view.item(itemId) ? itemId : null;
   });
-  const isOn = useOn(id) !== null;
   const at = { paper, id, parentId, isTitle: false };
+  const isOn = useOn(at) !== null;
   const isInner = parentId !== paper.id;
   if (item) return <ItemOf at={at} item={item} writer={writer} place={place} isInner={isInner} />;
   if (!line) return null;
@@ -109,9 +111,10 @@ function ItemOf({
   const { paper, id } = at;
   const editor = useEditor();
   const household = useHousehold();
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
-  const on = useOn(id);
+  const on = useOn(at);
+  const typed = useTyped(id);
   const unfolded = useRead(paper.unfolded, (all) => all.has(place));
   const isListed = paper.day !== null;
   const isTypingHere = useRead(editor.on, (now) => now?.paper === paper);
@@ -122,18 +125,30 @@ function ItemOf({
   const pen = item.tickedBy === null ? null : household.penOf(item.tickedBy);
   const ticking = useTicking(pen !== null);
   const parts = useRowParts(id, place);
-  const name = on?.text ?? writer?.typed?.text ?? item.name;
+  const name = typed ?? writer?.typed?.text ?? item.name;
   const spoken = name || "No name";
-  const way = isListed ? "link" : "row";
-  const open = () => {
+  const way = isListed ? "listed" : "row";
+  const clicked = useClickOnItem(at, parts, way, place);
+  const isOpened = useIsOpened(id, place);
+  const openAlone = () => openPage(id, way, place);
+  const open = (event?: GestureResponderEvent) => {
+    if (event && clicked(event.nativeEvent as unknown as MouseEvent)) return;
     if (isTyping && !canWrite) editor.sayWhyNot(id);
-    else places.open(id, way, place);
+    else openAlone();
   };
-  const folds = item.inside === "tasks" && !isInner;
-  const opens = on !== null && name !== "";
+  const folds = item.inside === "tasks" && !isInner && !isOpened;
+  const openThis = () => (on ? editor.open() : openAlone());
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
-    <RowPlace at={at} parts={parts} writer={writer} isInner={isInner}>
+    <RowPlace
+      at={at}
+      place={place}
+      parts={parts}
+      writer={writer}
+      isInner={isInner}
+      opens={name === "" ? null : { name: spoken, beside: folds, onPress: openThis }}
+      {...clicksOf(clicked)}
+    >
       <View style={styles.item}>
         <ItemMark
           ref={parts.mark}
@@ -142,7 +157,7 @@ function ItemOf({
           ticking={ticking.motion}
           {...(pen ? { tickedBy: pen } : {})}
         />
-        <View style={[styles.words, folds && opens && styles.besideArrow]}>
+        <View style={[styles.words, folds && (on || usesMouse()) && styles.besideArrow]}>
           <View>
             <View aria-hidden={canWrite || undefined} style={styles.drawn}>
               <ItemName
@@ -163,7 +178,7 @@ function ItemOf({
         {item.amount ? <Money two={{ now: item.amount, was: null }} kind="amount" /> : null}
         {folds ? (
           <View style={styles.foldPlace} />
-        ) : item.inside === "nothing" ? null : (
+        ) : isOpened || item.inside === "nothing" ? null : (
           <MoreInside />
         )}
       </View>
@@ -174,7 +189,7 @@ function ItemOf({
           aria-label={spoken}
           onPressIn={isTyping ? undefined : () => prepare(id, way)}
           onPress={open}
-          {...opensWithEnter(open)}
+          {...opensWithEnter(() => open())}
           style={StyleSheet.absoluteFill}
         />
       )}
@@ -207,9 +222,12 @@ function ItemOf({
           <UnfoldMark unfolded={unfolded} />
         </Pressable>
       ) : null}
-      {opens ? <OpenArrow name={spoken} beside={folds} /> : null}
     </RowPlace>
   );
+}
+
+function clicksOf(clicked: (event: MouseEvent) => boolean) {
+  return { onClick: clicked } as object;
 }
 
 function LinkOf({ at, itemId, writer }: { at: At; itemId: string; writer: Writer | null }) {
@@ -241,6 +259,7 @@ function LineOf({
   alone: boolean;
 }) {
   const { paper } = at;
+  const editor = useEditor();
   const styles = useStyles();
   const parts = useRowParts(at.id);
   const now = useLineWords(at, line.text, writer, parts);
@@ -248,7 +267,7 @@ function LineOf({
   const kind = textKinds[line.kind] ?? "text";
   const isPlain = line.kind === LineKind.TEXT;
   const hint =
-    isPlain && alone ? "Write anything here" : isPlain && on && hasMouse() ? moreHint : "";
+    isPlain && alone ? "Write anything here" : isPlain && on && usesMouse() ? moreHint : "";
   const top = {
     heading: styles.headingTop,
     smallHeading: styles.smallHeadingTop,
@@ -261,6 +280,11 @@ function LineOf({
       parts={parts}
       writer={writer}
       style={now.canWrite && styles.writable}
+      opens={
+        words === "" || paper.onlyWords || !now.canWrite || (on && slashWord(words) !== null)
+          ? null
+          : { name: words, top, onPress: () => editor.open(at) }
+      }
       {...now.startsWhereTapped}
     >
       <View style={[styles.line, top]}>
@@ -286,9 +310,6 @@ function LineOf({
           />
         </View>
       </View>
-      {on && words !== "" && !paper.onlyWords ? (
-        <OpenArrow name={words} beside={false} at={top} />
-      ) : null}
       {on && isPlain && words === "" && !paper.onlyWords ? <AddPicture /> : null}
     </RowPlace>
   );

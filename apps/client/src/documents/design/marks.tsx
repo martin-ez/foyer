@@ -144,6 +144,7 @@ export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeo
 }
 
 const tabs = {
+  strip: { width: 13, height: 20, round: 1.5 },
   small: { width: 7, height: 11, round: 1.5 },
   tall: { width: 12, height: 18, round: 1.5 },
   tool: { width: 10, height: 15, round: 1.5 },

@@ -22,7 +22,7 @@ A run that's stopped can leave its backend running on port 8788, and the next ru
 
 Add one only for a flow that's easy to break unnoticed and hard to confirm any other way, such as a change reaching another device. Every check is code to keep up to date as the views change, so most changes add none.
 
-- **Viewports:** a check whose behaviour doesn't depend on the screen, such as how a change syncs or what a form refuses, takes the tag `oneViewport` from `browser.ts` and runs in the iPad's only. One of layout, gestures or anything the phone does differently runs in both.
+- **Viewports:** a check whose behaviour doesn't depend on the screen, such as how a change syncs or what a form refuses, takes the tag `oneViewport` from `browser.ts` and runs in the iPad's only. One of layout, gestures or anything the phone does differently runs in both. A check of what only one of them does, such as the new app's columns or a swipe from a phone's edge, takes `onlyWide` or `onlyPhone`.
 - **Signing in:** sign in with `signIn` from `sign-in.ts`, as one of the members listed there, the only ones the checks' backend at `http://localhost:8788` lets in. It signs in to a household of the check's own, named by `checksHousehold()` after the check's id. A check that needs two people signs both in to the same household.
 - **A check expects only what it made.** Its household starts empty, with the members' first spaces, and nothing else changes it. A check that depends on a date, such as a week some weeks ahead, works whichever month that week falls in.
 - **Tasks:** a check that adds tasks can work on a personal space of its own, made by `openSpaceOfItsOwn` from `tasks.ts`. `sameMemberOnAnotherDevice` opens the same space in another tab.

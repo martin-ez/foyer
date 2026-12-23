@@ -1,21 +1,33 @@
 import type { RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type HostInstance, ScrollView, View } from "react-native";
+import {
+  type HostInstance,
+  ScrollView,
+  type StyleProp,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { BudgetPanel, onBudget } from "../budget/budget-tools";
 import { factsOfKind } from "../budget/kinds";
+import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
+import { lastKeyboardHeight, useKeyboardHeight } from "../design/keyboard";
 import { elementOf } from "../design/moved-view";
+import { clipped } from "../design/views";
+import { fitOf } from "../frame/columns";
 import { useCovers } from "../frame/covered";
 import { useOpenThing } from "../frame/open-things";
+import { OverPage } from "../frame/over-page";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
 import { useView } from "../household/household-context";
 import { hueOf, iconOf, itemFacts, spaceName } from "../household/item-facts";
+import { useAtDesk } from "./desk";
 import type { On, Panel } from "./editor";
 import { useEditor } from "./editor-context";
-import { lastKeyboardHeight, useKeyboardHeight } from "./keyboard";
 import { LinkList } from "./link-list";
 import { ColourPanel } from "./panels/colour-panel";
 import { DatePanel } from "./panels/date-panel";
@@ -29,55 +41,136 @@ import { useUndoKey } from "./undo-key";
 
 const keyboardTakes = 600;
 
-/** The toolbar for what someone is writing, over the keyboard, and what its tools open, in the
- *  keyboard's place. */
+/** The toolbar for what someone is writing, over a phone's keyboard, and what its tools open, in the
+ *  keyboard's place. On a wide screen it floats at the foot of the column they write in, with what
+ *  it opens standing on it, unless a keyboard is over that: `ToolsAcross` has them then. */
 export function WritingTools() {
   const editor = useEditor();
   const on = useStore(editor.on);
   useUndoKey();
   useOpenThing("writing", on !== null, () => editor.stop());
   useOpenThing("panel", on?.panel != null, () => editor.closePanel());
-  return on ? <Tools on={on} /> : null;
+  const stands = useToolsStand();
+  return on && stands !== "across" ? <Tools on={on} stands={stands} /> : null;
 }
 
-function Tools({ on }: { on: On }) {
+/** The toolbar of a wide screen with a keyboard over it, as `WritingTools` has it on a phone: across
+ *  the whole screen, over the menu beside the columns too. */
+export function ToolsAcross() {
+  const on = useStore(useEditor().on);
+  const stands = useToolsStand();
+  return on && stands === "across" ? <Tools on={on} stands={stands} /> : null;
+}
+
+type Stands = "on phone" | "in column" | "across";
+
+function useToolsStand(): Stands {
+  const isWide = fitOf(useWindowDimensions().width) > 1;
+  const isAtDesk = useAtDesk();
+  const hasKeyboardOver = useKeyboardHeight() > 0;
+  if (!isWide) return "on phone";
+  return isAtDesk && !hasKeyboardOver ? "in column" : "across";
+}
+
+function Tools({ on, stands }: { on: On; stands: Stands }) {
+  const facts = useFactsOf(on);
+  if (!facts) return null;
+  if (stands !== "in column") return <OverKeyboard on={on} facts={facts} />;
+  return (
+    <OverPage id={on.paper.pageId}>
+      <AtFoot on={on} facts={facts} />
+    </OverPage>
+  );
+}
+
+type Facts = NonNullable<ReturnType<typeof useFactsOf>>;
+
+function OverKeyboard({ on, facts }: { on: On; facts: Facts }) {
   const editor = useEditor();
   const slash = useStore(editor.slash);
   const linking = useStore(editor.linking);
   const { edges, colours } = useDesign();
   const styles = useStyles();
-  const facts = useFactsOf(on);
   const under = useHeightUnderToolbar(on.panel);
   const tools = useRef<HostInstance>(null);
   useCovers(tools, under);
-  if (!facts) return null;
-  const { hue, id } = facts.space;
   return (
     <View style={styles.place}>
       <View ref={tools} style={under === 0 && { paddingBottom: edges.bottom, ...styles.paper }}>
-        {slash ? <SlashList slash={slash} /> : null}
-        {linking ? <LinkList linking={linking} /> : null}
+        {slash || linking ? (
+          <View style={styles.listOver}>
+            {slash ? <SlashList slash={slash} /> : null}
+            {linking ? <LinkList linking={linking} /> : null}
+          </View>
+        ) : null}
         <Toolbar on={on} facts={facts} />
       </View>
-      <View style={{ height: under, backgroundColor: colours.hues[hue].panel }}>
+      <View style={{ height: under, backgroundColor: colours.hues[facts.space.hue].panel }}>
         {on.panel ? (
-          <PanelPlace key={on.panel} panel={on.panel}>
-            {facts.budget ? <BudgetPanel panel={on.panel} facts={facts.budget} /> : null}
-            {on.panel === "kind" ? <KindPanel kind={facts.kind} /> : null}
-            {on.panel === "date" ? (
-              <DatePanel when={facts.when} repeat={facts.repeat} hue={hue} />
-            ) : null}
-            {on.panel === "space" ? <SpacePanel spaceId={facts.space.id} /> : null}
-            {on.panel === "colour" ? <ColourPanel spaceId={id} colour={hue} /> : null}
-            {on.panel === "who" ? <WhoPanel spaceId={id} /> : null}
-            {on.panel === "icon" ? (
-              <IconPanel icon={facts.icon} plain={facts.plain} hue={hue} />
-            ) : null}
+          <PanelPlace key={on.panel} panel={on.panel} style={styles.panel}>
+            <PanelOf on={on} facts={facts} />
           </PanelPlace>
         ) : null}
       </View>
     </View>
   );
+}
+
+function AtFoot({ on, facts }: { on: On; facts: Facts }) {
+  const editor = useEditor();
+  const slash = useStore(editor.slash);
+  const linking = useStore(editor.linking);
+  const { beside, colours } = useDesign();
+  const styles = useStyles();
+  const tools = useRef<HostInstance>(null);
+  useCovers(tools, beside.bottom + beside.foot);
+  const { panel } = colours.hues[facts.space.hue];
+  return (
+    <View style={styles.foot}>
+      <View ref={tools} style={styles.standing}>
+        {slash ? (
+          <Card style={[styles.listCard, clipped]}>
+            <SlashList slash={slash} />
+          </Card>
+        ) : null}
+        {linking ? (
+          <Card style={[styles.listCard, clipped]}>
+            <LinkList linking={linking} />
+          </Card>
+        ) : null}
+        {on.panel ? (
+          <Card style={[styles.panelCard, clipped, { backgroundColor: panel }]}>
+            <PanelPlace key={on.panel} panel={on.panel} style={styles.panelInCard}>
+              <PanelOf on={on} facts={facts} />
+            </PanelPlace>
+          </Card>
+        ) : null}
+        <Toolbar on={on} facts={facts} floats />
+      </View>
+    </View>
+  );
+}
+
+function PanelOf({ on: { panel }, facts }: { on: On; facts: Facts }) {
+  const { id, hue } = facts.space;
+  switch (panel) {
+    case "kind":
+      return <KindPanel kind={facts.kind} />;
+    case "date":
+      return <DatePanel when={facts.when} repeat={facts.repeat} hue={hue} />;
+    case "space":
+      return <SpacePanel spaceId={id} />;
+    case "colour":
+      return <ColourPanel spaceId={id} colour={hue} />;
+    case "who":
+      return <WhoPanel spaceId={id} />;
+    case "icon":
+      return <IconPanel icon={facts.icon} plain={facts.plain} hue={hue} />;
+    case null:
+      return null;
+    default:
+      return facts.budget && <BudgetPanel panel={panel} facts={facts.budget} />;
+  }
 }
 
 const names: Record<Panel, string> = {
@@ -96,7 +189,15 @@ const names: Record<Panel, string> = {
   rate: "What’s owed",
 };
 
-function PanelPlace({ panel, children }: { panel: Panel; children: ReactNode }) {
+function PanelPlace({
+  panel,
+  style,
+  children,
+}: {
+  panel: Panel;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
   const { edges } = useDesign();
   const styles = useStyles();
   const place = useRef<HostInstance>(null);
@@ -104,8 +205,17 @@ function PanelPlace({ panel, children }: { panel: Panel; children: ReactNode }) 
     if (place.current) elementOf(place.current).focus({ preventScroll: true });
   }, []);
   return (
-    <View ref={place} role="dialog" aria-label={names[panel]} tabIndex={-1} style={styles.panel}>
-      <ScrollView contentContainerStyle={[styles.inPanel, { paddingBottom: edges.bottom }]}>
+    <View
+      ref={place}
+      role="dialog"
+      aria-label={names[panel]}
+      tabIndex={-1}
+      style={[styles.quiet, style]}
+    >
+      <ScrollView
+        style={styles.scrolled}
+        contentContainerStyle={[styles.inPanel, { paddingBottom: edges.bottom }]}
+      >
         {children}
       </ScrollView>
     </View>
@@ -170,9 +280,35 @@ function useFactsOf(on: On) {
   });
 }
 
-const useStyles = stylesFrom(({ colours, grow }) => ({
+const useStyles = stylesFrom(({ beside, colours, grow, lines, radii }) => ({
   place: { position: "absolute", left: 0, right: 0, bottom: 0 },
   paper: { backgroundColor: colours.paper },
-  panel: { flex: 1, outlineWidth: 0 },
+  foot: {
+    position: "absolute",
+    top: beside.edge,
+    bottom: beside.foot,
+    left: beside.aroundFoot,
+    right: beside.aroundFoot,
+    justifyContent: "flex-end",
+    pointerEvents: "box-none",
+  },
+  standing: {
+    flexShrink: 1,
+    minHeight: 0,
+    alignItems: "center",
+    gap: beside.betweenFoot,
+    pointerEvents: "box-none",
+  },
+  listOver: {
+    borderTopWidth: lines.hair,
+    borderTopColor: colours.edge,
+    backgroundColor: colours.paper,
+  },
+  listCard: { width: beside.card, maxWidth: "100%", borderRadius: radii.listCard },
+  panelCard: { flexShrink: 1, minHeight: 0, width: beside.card, maxWidth: "100%" },
+  quiet: { outlineWidth: 0 },
+  panel: { flex: 1 },
+  panelInCard: { flexShrink: 1, minHeight: 0 },
+  scrolled: { flexGrow: 0, flexShrink: 1 },
   inPanel: { width: "100%", maxWidth: grow(520), alignSelf: "center" },
 }));

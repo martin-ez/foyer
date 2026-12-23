@@ -1,12 +1,29 @@
-import { useLayoutEffect } from "react";
+import { use, useLayoutEffect } from "react";
 import type { HostInstance } from "react-native";
+import { useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
-import { Store } from "./store";
+import { useColumn } from "./column";
+import { PageTrailContext, useFrame } from "./frame-context";
+import { Store, useStore } from "./store";
+import { lastOf } from "./trail";
 
 /** How much of the screen's bottom is covered by what someone is doing there, in points: the
  *  keyboard, or what's in its place, with the toolbar over it, or what can be done with the rows
  *  they hold or chose. */
 export const covered = new Store(0);
+
+/** How much of the foot of the page a view is on is covered so, in points. On a wide screen, that's
+ *  only so of the column someone uses. */
+export function useCovered(): number {
+  const { places } = useFrame();
+  const { beside } = useDesign();
+  const isColumn = useColumn() !== null;
+  const { id } = lastOf(use(PageTrailContext));
+  const isInUse = useStore(places.inUse) === id;
+  const height = useStore(covered);
+  if (!isColumn) return height;
+  return isInUse ? Math.max(0, height - beside.bottom) : 0;
+}
 
 /** Whether something covers the whole screen, such as an opened picture, and nothing under it can be
  *  reached. */

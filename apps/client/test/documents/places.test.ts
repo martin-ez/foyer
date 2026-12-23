@@ -186,6 +186,40 @@ describe("Places", () => {
     expect(places.place.get().instant).toBe(true);
   });
 
+  it("opens a page from any page on the way, closing what was open after it", async () => {
+    const { browser, places, at } = opened("/new");
+    places.open("goose", "row");
+    places.open("tin", "row");
+    await settled();
+
+    places.open("boiler", "row", undefined, "today");
+    await settled();
+
+    expect(at()).toEqual(["today", "boiler"]);
+    browser.go(-1);
+    expect(at()).toEqual(["today"]);
+  });
+
+  it("closes a page with all that was opened from it", async () => {
+    const { places, at } = opened("/new");
+    places.open("goose", "row");
+    places.open("tin", "row");
+
+    places.closeFrom(1);
+
+    expect(at()).toEqual(["today"]);
+  });
+
+  it("turns a page that others were opened from, and closes them", async () => {
+    const { places, at } = opened("/new");
+    places.open("2026-12-21", "row");
+    places.open("goose", "listed");
+
+    places.turnTo("2026-12-22", "2026-12-21");
+
+    expect(at()).toEqual(["today", "2026-12-22"]);
+  });
+
   it("opens an address on the way to where the page lives, with each page to go back to", () => {
     const { browser, at } = opened("/new/tin");
 
@@ -239,5 +273,68 @@ describe("Places", () => {
     expect(at()).toEqual(["inbox"]);
     browser.leaveFor(61 * minutes);
     expect(at()).toEqual(["today"]);
+  });
+});
+
+describe("Places on a screen that shows two pages side by side", () => {
+  function openedWide() {
+    const wide = opened("/new");
+    wide.places.fits(2);
+    return wide;
+  }
+
+  it("goes up to a level with the one after it, and closes what's deeper", async () => {
+    const { places, at } = openedWide();
+    for (const id of ["goose", "tin", "shelf"]) places.open(id, "row");
+
+    places.goUpTo(1);
+
+    expect(at()).toEqual(["today", "goose", "tin"]);
+    expect(places.inUse.get()).toBe("goose");
+  });
+
+  it("goes back up to the place in the menu someone is deep inside", async () => {
+    const { places, at } = openedWide();
+    places.open("goose", "row");
+    places.open("tin", "row");
+
+    places.goToPlace("today");
+    expect(at()).toEqual(["today", "goose"]);
+    places.goToPlace("today");
+    expect(at()).toEqual(["today"]);
+    places.goToPlace("inbox");
+    expect(at()).toEqual(["inbox"]);
+  });
+
+  it("shows the last two pages, and none of those above", () => {
+    const { places } = openedWide();
+    places.open("goose", "row");
+    places.open("tin", "row");
+
+    expect(["today", "goose", "tin"].map((id) => places.isShown(id))).toEqual([false, true, true]);
+  });
+
+  it("adds to the page someone touched last, while it shows", () => {
+    const { places } = openedWide();
+    places.open("goose", "row", undefined, "today", true);
+    expect(places.inUse.get()).toBe("today");
+    places.use("goose");
+    expect(places.inUse.get()).toBe("goose");
+
+    places.use("today");
+    places.open("tin", "row", undefined, "goose");
+    expect(places.inUse.get()).toBe("tin");
+    places.use("today");
+    expect(places.inUse.get()).toBe("tin");
+  });
+
+  it("keeps every page open when the window gets narrower, and adds to the one that shows", () => {
+    const { places, at } = openedWide();
+    places.open("goose", "row", undefined, "today", true);
+
+    places.fits(1);
+
+    expect(at()).toEqual(["today", "goose"]);
+    expect(places.inUse.get()).toBe("goose");
   });
 });

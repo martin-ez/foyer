@@ -3,7 +3,6 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { Store } from "../frame/store";
-import { lastOf } from "../frame/trail";
 import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
 import type { Household } from "../household/household";
@@ -132,7 +131,7 @@ export class Sorting {
   }
 
   #lightAgain(lit: Lit) {
-    const isHere = lastOf(this.#places.place.get().trail).id === lit.paper.pageId;
+    const isHere = this.#places.isShown(lit.paper.pageId);
     const isFree = this.#editor.on.get() === null;
     if (isHere && isFree && this.#left.includes(lit.id)) this.#light(lit);
   }

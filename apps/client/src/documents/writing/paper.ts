@@ -114,6 +114,7 @@ export class Paper {
 
   /** These rows in the order the page shows them, without those it doesn't. */
   inOrder(view: HouseholdView, ids: readonly string[]): string[] {
+    if (this.day !== null) return [...ids];
     const shown = this.rows(view).flatMap(({ row, inside }) => [
       row,
       ...inside.map((each) => each.row),

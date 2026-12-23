@@ -11,6 +11,7 @@ import {
   openNewApp,
   titleOf,
   untilNothingMoves,
+  wayBackFrom,
 } from "./new-app";
 
 test.beforeEach(() => {
@@ -67,6 +68,8 @@ test("near a daily limit the bars turn red, and the gear in the menu says so", a
       },
     });
   });
+  await page.reload();
+  await expect(titleOf(page, "Today")).toBeVisible();
   await openMenu(page);
   const gear = menuOf(page).getByRole("button", { name: /^Settings.*close to today’s limit/ });
   await expect(gear).toBeVisible();
@@ -207,7 +210,7 @@ test("a sign-in that runs out comes back to where someone was", {
   await signIn(page, member, searchParams.get("return") ?? "");
 
   await expect(titleOf(page, "Paint")).toBeVisible({ timeout: bundleBuildTimeout });
-  await expect(page.getByRole("button", { name: "Back to Settings" }).first()).toBeVisible();
+  await expect(wayBackFrom(page, "Paint", "Settings")).toBeVisible();
 });
 
 test("a household that has nothing yet says what goes in each place", async ({

@@ -1,6 +1,12 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
-import { addMadeUpPages, goTo, tapIn, titleOf } from "../../web-checks/documents/new-app";
+import {
+  addMadeUpPages,
+  goTo,
+  hasColumns,
+  tapIn,
+  titleOf,
+} from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -14,11 +20,14 @@ test("starts and stops typing in a document", async ({ page, measure }) => {
   await goTo(page, "Christmas");
   const tools = page.getByRole("toolbar", { name: "Tools" });
   const add = page.getByRole("button", { name: "Add something" });
-  const stop = page.getByRole("button", { name: "Stop typing" });
+  const stop = () =>
+    hasColumns(page)
+      ? page.keyboard.press("Escape")
+      : page.getByRole("button", { name: "Stop typing" }).tap();
 
   await measure("adds a line to a document in the new app", {
     prepare: async () => {
-      if (await tools.isVisible()) await stop.tap();
+      if (await tools.isVisible()) await stop();
       await expect(tools).toBeHidden();
     },
     act: () => add.tap(),
@@ -29,7 +38,7 @@ test("starts and stops typing in a document", async ({ page, measure }) => {
       if (await tools.isHidden()) await add.tap();
       await expect(tools).toBeVisible();
     },
-    act: () => stop.tap(),
+    act: stop,
     arrived: () => expect(tools).toBeHidden(),
   });
 });

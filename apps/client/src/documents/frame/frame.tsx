@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { grain } from "../design/grain";
@@ -8,6 +16,7 @@ import { MovedView } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
+import { fitOf, wideLayout } from "./columns";
 import { covered, coveredWhole } from "./covered";
 import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts } from "./frame-context";
@@ -16,6 +25,7 @@ import { Menu } from "./menu";
 import { MessageView } from "./message-view";
 import { messages } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
+import { OverPageInUse } from "./over-page";
 import { PageCards } from "./page-card";
 import { Pages, type PagesHandle } from "./pages";
 import type { Places } from "./places";
@@ -25,17 +35,26 @@ import { Search } from "./search";
 import { useStore } from "./store";
 import { type Swiped, useSwipes } from "./swipes";
 import { lastOf } from "./trail";
+import { WideMenu } from "./wide-menu";
 
-/** Foyer on a phone: the page someone is on, the menu under it, and what opens over both. Back,
- *  Escape and a swipe from the left edge close what's open one thing at a time. */
+/** Everything of Foyer: the page someone is on with the menu under it on a phone, or on a wider
+ *  screen, the pages side by side with the menu beside them, and what opens over either. Back,
+ *  Escape and a swipe from the left edge of a phone close what's open one thing at a time. */
 export function Frame({ library, places }: { library: Library; places: Places }) {
-  const { sizes } = useDesign();
+  const { beside, sizes } = useDesign();
   const styles = useStyles();
   const { width } = useWindowDimensions();
+  const fit = fitOf(width);
+  const isWide = fit > 1;
+  useLayoutEffect(() => places.fits(fit), [places, fit]);
   const pages = useRef<PagesHandle>(null);
   const [searching, setSearching] = useState(false);
   const searched = useRef({ words: "", at: 0 });
   const menu = useMenu(sizes.menu);
+  const { close: closeMenu } = menu;
+  useLayoutEffect(() => {
+    if (isWide) closeMenu();
+  }, [isWide, closeMenu]);
   const { trail } = useStore(places.place);
   const asking = useStore(question) !== null;
   const isCovered = useStore(coveredWhole);
@@ -63,6 +82,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
     (): FrameParts => ({
       library,
       places,
+      open: (id, way, row) => places.open(id, way, row),
       prepare: () => {},
       openMenu: menu.open,
       openSearch: () => setSearching(true),
@@ -71,7 +91,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   );
   const swipes = useSwipes(
     ({ edge, right }): Swiped | null => {
-      if (fingerHolds.get()) return null;
+      if (fingerHolds.get() || isWide) return null;
       if (menu.shown) return right ? null : menu.pull();
       if (!edge || !right || searching || asking) return null;
       if (openThings.open.get().length > 0) {
@@ -86,25 +106,38 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
   const [root] = trail;
   const adds = root.id !== "settings";
+  const isHolding = useStore(fingerHolds);
   const isWriting = useSyncExternalStore(covered.follow, () => covered.get() > 0);
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
-          <Menu open={menu.shown} seen={menu.inSight} onClose={menu.close} />
+          {isWide ? (
+            <View style={styles.beside}>
+              <WideMenu shows={wideLayout(trail, width, beside).menu} />
+            </View>
+          ) : (
+            <Menu open={menu.shown} seen={menu.inSight} onClose={menu.close} />
+          )}
           <MovedView
             motion={menu.pageAside}
             look={aside}
-            style={[styles.aside, clipped, menu.inSight && styles.slid]}
+            style={[
+              styles.aside,
+              !isWide && [styles.paper, clipped],
+              menu.inSight && !isWide && styles.slid,
+            ]}
           >
             <View {...inertWhen(menu.shown)} style={StyleSheet.absoluteFill}>
               <Pages ref={pages}>
-                <AddButton
-                  shown={adds && !menu.inSight && !isWriting}
-                  onPress={() => library.add(lastOf(trail).id)}
-                />
+                <OverPageInUse>
+                  <AddButton
+                    shown={adds && !menu.inSight && !isWriting && !isHolding}
+                    onPress={() => library.add(places.inUse.get())}
+                  />
+                </OverPageInUse>
                 <library.Tools />
-                <PageCards />
+                <PageCards onPages />
               </Pages>
             </View>
             {menu.shown ? (
@@ -116,6 +149,10 @@ export function Frame({ library, places }: { library: Library; places: Places })
               />
             ) : null}
           </MovedView>
+          <View style={styles.cards}>
+            <library.Across />
+            <PageCards onPages={false} />
+          </View>
         </View>
         <library.Over />
         {searching ? (
@@ -179,7 +216,10 @@ function useMenu(width: number): MenuState {
 
 const useStyles = stylesFrom(({ colours, lines, radii }) => ({
   desk: { flex: 1, backgroundColor: colours.desk },
-  aside: { ...StyleSheet.absoluteFill, backgroundColor: colours.paper },
+  beside: { ...StyleSheet.absoluteFill, zIndex: 1, pointerEvents: "box-none" },
+  cards: { ...StyleSheet.absoluteFill, zIndex: 2, pointerEvents: "box-none" },
+  aside: StyleSheet.absoluteFill,
+  paper: { backgroundColor: colours.paper },
   slid: {
     borderRadius: radii.page,
     outlineWidth: lines.hair,

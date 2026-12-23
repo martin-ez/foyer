@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   backFrom,
+  levelAt,
   moveBetween,
   namedAbove,
+  openedFrom,
   type Step,
   sheetOf,
   type Trail,
@@ -24,6 +26,36 @@ describe("withOpened", () => {
 
   it("goes back to a page that's already open instead of opening it twice", () => {
     expect(withOpened([today, goose, tin], { id: "goose", way: "link" })).toEqual([today, goose]);
+  });
+});
+
+describe("openedFrom", () => {
+  it("closes what was open after the page it's opened from", () => {
+    expect(openedFrom([today, goose, tin], 0, boiler)).toEqual([today, boiler]);
+    expect(openedFrom([today, goose], 1, tin)).toEqual([today, goose, tin]);
+  });
+
+  it("closes nothing when it's what's open there already", () => {
+    expect(openedFrom([today, goose, tin], 0, goose)).toEqual([today, goose, tin]);
+  });
+
+  it("goes back up to a page it was opened from", () => {
+    expect(openedFrom([today, goose, tin], 2, { id: "goose", way: "link" })).toEqual([
+      today,
+      goose,
+    ]);
+  });
+});
+
+describe("levelAt", () => {
+  it("counts from the place in the menu down", () => {
+    const trail: Trail = [today, goose, tin];
+    expect(trail.map((_, index) => levelAt(trail, index))).toEqual([0, 1, 2]);
+  });
+
+  it("starts over from the page a link led to", () => {
+    const trail: Trail = [today, goose, manual, boiler];
+    expect(trail.map((_, index) => levelAt(trail, index))).toEqual([0, 1, 1, 2]);
   });
 });
 
@@ -72,6 +104,12 @@ describe("namedAbove", () => {
 
   it("starts over from the page a link led to", () => {
     expect(names([today, boiler, manual, tin])).toEqual(["manual"]);
+  });
+
+  it("names only the day whose list it was opened from", () => {
+    const day: Step = { id: "2026-12-21", way: "row" };
+    const listed: Step = { id: "goose", way: "listed" };
+    expect(namedAbove([today, day, listed]).map(({ id }) => id)).toEqual(["2026-12-21"]);
   });
 
   it("says where in the trail each name is", () => {

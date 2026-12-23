@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { track } from "../design/moved-look";
 import { paces } from "../design/tokens";
 import { Words } from "../design/words";
+import { fitOf, wideLayout } from "./columns";
 import { covered } from "./covered";
+import { useFrame } from "./frame-context";
 import { type Message, messages } from "./messages";
 import { useStore } from "./store";
 
@@ -21,6 +23,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   const { spacing } = useDesign();
   const styles = useStyles();
   const under = useStore(covered);
+  const beside = usePlaceOnWideScreen(under);
   useEffect(() => {
     if (message) setDrawn(message);
   }, [message]);
@@ -33,6 +36,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
         styles.place,
         aboveAdd && styles.aboveAdd,
         under > 0 && { bottom: under + spacing.beside },
+        beside,
       ]}
     >
       {drawn ? (
@@ -42,7 +46,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
           pace={paces.message}
           leaving={leaving}
           left={() => setDrawn(null)}
-          style={styles.wide}
+          style={beside ? styles.fits : styles.wide}
         >
           <View style={styles.message}>
             <Words kind="message" style={styles.words}>
@@ -67,7 +71,24 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   );
 }
 
-const useStyles = stylesFrom(({ colours, edges, grow, radii, sizes, spacing }) => ({
+function usePlaceOnWideScreen(under: number) {
+  const { beside, spacing } = useDesign();
+  const { width } = useWindowDimensions();
+  const { places } = useFrame();
+  const { trail } = useStore(places.place);
+  const inUse = useStore(places.inUse);
+  if (fitOf(width) === 1) return null;
+  const { columns, first, blocksLeft } = wideLayout(trail, width, beside);
+  const other = columns.length === 2 && trail[first]?.id === inUse ? columns[1] : undefined;
+  const isOver = under > 0 && !other;
+  return {
+    left: other?.left ?? blocksLeft,
+    right: beside.edge,
+    bottom: isOver ? under + spacing.beside : beside.message,
+  };
+}
+
+const useStyles = stylesFrom(({ beside, colours, edges, grow, radii, sizes, spacing }) => ({
   place: {
     position: "absolute",
     left: 0,
@@ -79,6 +100,7 @@ const useStyles = stylesFrom(({ colours, edges, grow, radii, sizes, spacing }) =
   },
   aboveAdd: { bottom: edges.bottom + sizes.add + spacing.beside * 2 },
   wide: { width: "100%", maxWidth: grow(440) },
+  fits: { minWidth: beside.leastMessage, maxWidth: beside.mostMessage },
   message: {
     flexDirection: "row",
     alignItems: "center",

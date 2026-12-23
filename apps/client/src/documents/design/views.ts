@@ -23,6 +23,13 @@ export const onlySpoken = {
   whiteSpace: "nowrap",
 } as unknown as ViewStyle;
 
+/** Writes words down the page instead of across it. */
+export const writtenDown = { writingMode: "vertical-rl" } as unknown as ViewStyle;
+
+/** Rounds a view's corners by less than anyone can see. Without it, a browser takes a view in one
+ *  colour as solid, and can draw a black line under it while it changes size. */
+export const hardlyRounded: ViewStyle = { borderRadius: 0.5 };
+
 /** Grows and shrinks a view from its top-left corner. */
 export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
 

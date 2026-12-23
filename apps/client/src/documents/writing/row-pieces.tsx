@@ -1,15 +1,19 @@
 import { use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { hasMouse } from "../design/device";
+import { Drawing } from "../design/drawing";
+import { Entering } from "../design/entering";
 import { WriterMark } from "../design/marks";
+import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { Picture } from "../design/picture";
+import { paces } from "../design/tokens";
 import { keepsCaret } from "../design/views";
 import { PagePartsContext } from "../frame/parts";
 import { useHousehold } from "../household/household-context";
 import type { Writer } from "../sync/sync";
-import { useEditor } from "./editor-context";
+import { usesMouse } from "./desk";
+import type { Opens } from "./row-place";
 
 /** Says who else is writing in a row, or nothing while nobody is. */
 export function WriterChip({ writer }: { writer: Writer | null }) {
@@ -24,18 +28,8 @@ export function WriterChip({ writer }: { writer: Writer | null }) {
   );
 }
 
-/** Opens the page of the row someone is typing in, called `name`. `beside` leaves room for what
- *  shows what's inside it, and `at` is how far down its words start. */
-export function OpenArrow({
-  name,
-  beside,
-  at,
-}: {
-  name: string;
-  beside: boolean;
-  at?: { paddingTop: number };
-}) {
-  const editor = useEditor();
+/** The arrow that opens the page of a row. */
+export function OpenArrow({ name, beside = false, top, onPress }: Opens) {
   const { grow } = useDesign();
   const styles = useStyles();
   return (
@@ -43,17 +37,52 @@ export function OpenArrow({
       role="button"
       aria-label={`Open ${name}`}
       {...keepsCaret}
-      onPress={() => editor.open()}
+      onPress={onPress}
       style={[
         styles.arrow,
-        hasMouse() && styles.narrowArrow,
+        usesMouse() && styles.narrowArrow,
         beside && styles.arrowBeside,
-        at && { top: at.paddingTop - grow(7) },
+        top && { top: top.paddingTop - grow(7) },
       ]}
     >
-      <Picture icon="open" size={16} line="strong" tone="faint" />
+      {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+        <Picture icon="open" size={16} line="strong" tone={hovered ? "ink" : "faint"} />
+      )}
     </Pressable>
   );
+}
+
+const fades = { opacity: track(0, 1) };
+
+/** The dots at the left of the row a mouse is over, to take hold of it by. */
+export function Dots({ isInner, top }: { isInner: boolean; top?: Opens["top"] }) {
+  const { colours, grow } = useDesign();
+  const styles = useStyles();
+  const place = [
+    styles.dots,
+    isInner && styles.innerDots,
+    top && { top: top.paddingTop - grow(7) },
+  ];
+  return (
+    <Entering look={fades} pace={paces.small} style={place}>
+      <View {...{ dataSet: { [dotsData]: "" } }} {...keepsCaret} aria-hidden style={styles.grip}>
+        <Drawing width={grow(8)} height={grow(14)} box={[8, 14]}>
+          {[2, 7, 12].flatMap((y) =>
+            [1.7, 6.3].map((x) => (
+              <circle key={`${x} ${y}`} cx={x} cy={y} r={1.4} fill={colours.grip} />
+            )),
+          )}
+        </Drawing>
+      </View>
+    </Entering>
+  );
+}
+
+const dotsData = "dots";
+
+/** Whether something is part of the dots of a row. */
+export function isDots(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(`[data-${dotsData}]`) !== null;
 }
 
 /** Refs for a row and its parts, which moves between pages take hold of by the row's `id`, or by its
@@ -101,6 +130,16 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
     paddingRight: grow(3),
   },
   narrowArrow: { width: grow(26) },
+  dots: { position: "absolute", zIndex: 2, left: 0, top: 0 },
+  innerDots: { left: grow(34) },
+  grip: {
+    width: grow(22),
+    height: grow(40),
+    alignItems: "center",
+    justifyContent: "center",
+    cursor: "grab",
+    touchAction: "none",
+  } as object,
   arrowBeside: { right: grow(36) },
   writer: {
     position: "absolute",

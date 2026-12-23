@@ -21,7 +21,7 @@ import { PaintPage } from "../settings/paint-page";
 import { SettingsPage } from "../settings/settings-page";
 import { ShortcutPage } from "../settings/shortcut-page";
 import { Document } from "../writing/document";
-import { useEditor, useOn } from "../writing/editor-context";
+import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { useClock } from "./clock";
@@ -87,11 +87,10 @@ function SpacePage({ paper }: { paper: Paper }) {
     const name = isInbox ? spaceName(view, id) : (view.item(id)?.title ?? "");
     return { name, hue: hueOf(view, id), isInbox };
   });
-  const on = useOn(id);
-  const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
-  const isOn = on?.isTitle === true;
-  const name = isOn ? on.text : (writer?.typed?.text ?? space.name);
   const at = { paper, id, parentId: "", isTitle: true };
+  const typed = useTyped(id);
+  const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
+  const name = typed ?? writer?.typed?.text ?? space.name;
   return (
     <PlacePage
       seed={paper.pageId}
@@ -129,15 +128,15 @@ function OneItem({ paper }: { paper: Paper }) {
   });
   const last = useRef(found);
   last.current = found ?? last.current;
-  const on = useOn(id);
+  const isOn = useOn({ paper, id, isTitle: true }) !== null;
+  const typed = useTyped(id);
   const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
   const isOnline = useStore(household.connection.online);
   const item = last.current;
   if (!item) return null;
   const { hue, mark, task, occurrence, space } = item;
   const at = { paper, id, parentId: item.parentId, isTitle: true };
-  const isOn = on?.isTitle === true;
-  const name = isOn ? on.text : (writer?.typed?.text ?? item.name);
+  const name = typed ?? writer?.typed?.text ?? item.name;
   const canWrite = found !== null && (isOn || writer === null) && (isOnline || editor.canWrite(id));
   return (
     <ItemPage

@@ -2,12 +2,14 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
+  edgesOf,
   fingerOn,
   menuOf,
   openAddress,
   openAddressOf,
   openMenu,
   openNewApp,
+  pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
@@ -27,13 +29,15 @@ test("the month turns with a swipe, and a day opens from it and turns too", asyn
   await goToCalendar(page, today.month);
   await saveScreenshot(page, testInfo, "new-app-month");
 
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const { left, right } = await edgesOf(page);
+  const middle = (page.viewportSize()?.height ?? 0) / 2;
   const finger = await fingerOn(page);
-  await finger.down(width - 60, height / 2);
-  await finger.slideTo(60, height / 2);
+  await finger.down(right - 60, middle);
+  await finger.slideTo(left + 60, middle);
   await finger.up();
   await expect(titleOf(page, today.month)).toBeHidden();
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  const back = pageOf(page, "Calendar").getByRole("button", { name: "Today", exact: true });
+  await back.click();
   await expect(titleOf(page, today.month)).toBeVisible();
   await untilNothingMoves(page);
 
@@ -60,7 +64,7 @@ test("something held goes with the finger, to the next day too, and once when it
   await swimming.scrollIntoViewIfNeeded();
   await untilNothingMoves(page);
   const { x, y } = await middleOf(swimming);
-  const { width } = page.viewportSize() ?? { width: 0 };
+  const { right } = await edgesOf(page);
 
   const finger = await fingerOn(page);
   await finger.down(x, y);
@@ -75,7 +79,7 @@ test("something held goes with the finger, to the next day too, and once when it
 
   await finger.down(x, y);
   await page.waitForTimeout(400);
-  await finger.slideTo(width - 6, y);
+  await finger.slideTo(right - 6, y);
   await expect(titleOf(page, after.title)).toBeVisible();
   await saveScreenshot(page, testInfo, "new-app-held");
   await finger.slideTo(x, y);
@@ -159,12 +163,12 @@ test("a task carried to the next day goes there without a time, let go above its
   await plumber.scrollIntoViewIfNeeded();
   await untilNothingMoves(page);
   const { x, y } = await middleOf(plumber);
-  const { width } = page.viewportSize() ?? { width: 0 };
+  const { right } = await edgesOf(page);
 
   const finger = await fingerOn(page);
   await finger.down(x, y);
   await page.waitForTimeout(400);
-  await finger.slideTo(width - 6, y);
+  await finger.slideTo(right - 6, y);
   await expect(titleOf(page, tomorrow.title)).toBeVisible();
   await finger.slideTo(x, aboveHours.y);
   await finger.up();
@@ -186,12 +190,12 @@ test("a bill carried to the next day is due then from then on, and never at an h
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-bill-on-its-day");
   const { x, y } = await middleOf(rent);
-  const { width } = page.viewportSize() ?? { width: 0 };
+  const { right } = await edgesOf(page);
 
   const finger = await fingerOn(page);
   await finger.down(x, y);
   await page.waitForTimeout(400);
-  await finger.slideTo(width - 6, y + 5 * hourTall);
+  await finger.slideTo(right - 6, y + 5 * hourTall);
   await expect(titleOf(page, after.title)).toBeVisible();
   await finger.slideTo(x, y + 5 * hourTall);
   await saveScreenshot(page, testInfo, "new-app-bill-held");

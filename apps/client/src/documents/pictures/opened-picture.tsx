@@ -53,7 +53,7 @@ function Opened({ at, leaving, left }: { at: At; leaving: boolean; left: () => v
   const { pictures } = useEditor();
   const styles = useStyles();
   const dialog = useRef<HostInstance>(null);
-  useFocusWhile(dialog);
+  useFocusWhile(dialog, !leaving);
   const found = useView((view) => {
     const item = view.item(at.parentId);
     if (!item || !view.rows.line.has(at.id)) return null;
@@ -76,7 +76,7 @@ function Opened({ at, leaving, left }: { at: At; leaving: boolean; left: () => v
       pace={paces.picture}
       leaving={leaving}
       left={left}
-      style={[StyleSheet.absoluteFill, leaving && styles.passes]}
+      style={StyleSheet.absoluteFill}
     >
       <View
         ref={dialog}
@@ -230,7 +230,6 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
 }
 
 const useStyles = stylesFrom(({ colours, edges, grow, radii, sizes, spacing }) => ({
-  passes: { pointerEvents: "none" },
   desk: { flex: 1, backgroundColor: colours.desk, outlineWidth: 0 },
   top: {
     flexDirection: "row",

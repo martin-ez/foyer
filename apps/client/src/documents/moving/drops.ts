@@ -8,17 +8,18 @@ const nothingHeld = { ids: [], wereInside: false, hasHeading: false };
  *  called. Elsewhere on the screen, and on a page that takes no pictures, nothing happens to them. */
 export function followDrops(
   page: PageRows,
-  { over, dropping }: Holding,
+  holding: Holding,
   drop: (place: Place, files: File[]) => void,
 ): () => void {
+  const { over, dropping } = holding;
   const has = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes("Files") === true;
-  const takesPictures = !page.paper.onlyWords && !page.paper.rules;
+  const takesPictures = !page.paper.onlyWords && !page.paper.rules && page.paper.day === null;
   const isHere = ({ target }: DragEvent) =>
     takesPictures && target instanceof Node && page.parts.scroll?.contains(target) === true;
   const leave = () => {
     if (dropping.get() !== page.paper) return;
     dropping.set(null);
-    over.set(null);
+    holding.hover(null);
   };
   const drag = (event: DragEvent) => {
     if (!has(event)) return;
@@ -26,8 +27,7 @@ export function followDrops(
     if (!isHere(event)) return leave();
     const place = placeUnder(page, nothingHeld, { y: event.clientY, across: 0 });
     dropping.set(page.paper);
-    const now = over.get();
-    if (JSON.stringify(now) !== JSON.stringify(place && { place })) over.set(place && { place });
+    holding.hover(place && { paper: page.paper, place });
   };
   const dropped = (event: DragEvent) => {
     if (!has(event)) return;

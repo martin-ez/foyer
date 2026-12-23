@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useDesign } from "../design/design";
 import { afterMoves } from "../design/stillness";
-import { covered } from "../frame/covered";
+import { useCovered } from "../frame/covered";
 import type { PageParts } from "../frame/parts";
-import { useStore } from "../frame/store";
 import { foundLine } from "../household/found-line";
 import { useRead } from "../household/household-context";
 import type { Paper } from "../writing/paper";
@@ -16,7 +15,7 @@ export function useSorts(paper: Paper, parts: PageParts): string | null {
   const sorting = useSorting();
   const { edges, sizes, grow } = useDesign();
   const id = useRead(sorting.lit, (lit) => (lit?.paper === paper ? lit.id : null));
-  const under = useStore(covered);
+  const under = useCovered();
   const isSorting = id !== null;
   useEffect(() => {
     const page = parts.scroll;

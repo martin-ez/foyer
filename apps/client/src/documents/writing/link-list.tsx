@@ -41,13 +41,10 @@ export function LinkList({ linking: { choices, lit } }: { linking: Linking }) {
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
   list: {
     paddingVertical: spacing.close,
     paddingHorizontal: grow(8),
-    borderTopWidth: lines.hair,
-    borderTopColor: colours.edge,
-    backgroundColor: colours.paper,
   },
   choice: {
     flexDirection: "row",

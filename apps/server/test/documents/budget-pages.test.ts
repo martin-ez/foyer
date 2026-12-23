@@ -202,7 +202,7 @@ describe("lines dragged on the Budget's page", () => {
     const id = lines.find(({ text }) => text === title)?.id ?? itemOf(title).id;
     holding.lift(page.paper, id);
     const place = { parentId: page.paper.id, after, isInside: false, y: 0 };
-    holding.hover({ place });
+    holding.hover({ paper: page.paper, place });
     holding.letGo(true);
   };
 

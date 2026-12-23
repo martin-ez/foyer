@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useDesign } from "../design/design";
+import { useColumn } from "../frame/column";
 import { openThings } from "../frame/open-things";
 import type { PageParts } from "../frame/parts";
 import { question } from "../frame/questions";
@@ -10,23 +11,31 @@ import { followDrops } from "./drops";
 import { followHolds } from "./hold";
 import { useHolding } from "./holding-context";
 import type { PageRows } from "./place-under";
+import { useSorting } from "./sorting-context";
 
 /** Lets someone take hold of the rows of a page while nothing else is open: a row they rest on
  *  lifts, and letting go of it where it is chooses it. Pictures dragged from outside Foyer drop
- *  between them. */
-export function useHolds(paper: Paper, parts: PageParts) {
+ *  between them. None of it happens while it isn't `on`. */
+export function useHolds(paper: Paper, parts: PageParts, on = true) {
   const holding = useHolding();
   const editor = useEditor();
   const household = useHousehold();
   const { edges, sizes, scale } = useDesign();
+  const sorting = useSorting();
+  const isBeside = useColumn() !== null;
   const top = edges.top + sizes.bar;
   useEffect(() => {
+    if (!on) return;
     const rowsIn = (id: string) => household.view.get().rowsIn(id);
     const page: PageRows = {
       paper,
       parts,
       scale,
-      rows: () => paper.landingRows(household.view.get()),
+      rows: () => {
+        const opened = parts.opened.get()?.id;
+        const rows = paper.landingRows(household.view.get());
+        return rows.map((row) => (row.id === opened ? { ...row, isItem: false } : row));
+      },
       lastIn: (itemId) => {
         const isHeld = (id: string) => holding.held.get()?.ids.includes(id);
         return rowsIn(itemId).findLast(({ id }) => !isHeld(id))?.id ?? null;
@@ -37,6 +46,9 @@ export function useHolds(paper: Paper, parts: PageParts) {
         ...page,
         holding,
         top,
+        isBeside,
+        canTake: () => question.get() === null && sorting.lit.get() === null,
+        stopTyping: () => editor.stop(),
         isFree: () =>
           editor.on.get() === null &&
           question.get() === null &&
@@ -49,5 +61,5 @@ export function useHolds(paper: Paper, parts: PageParts) {
     return () => {
       for (const stop of stops) stop();
     };
-  }, [paper, parts, holding, editor, household, scale, top]);
+  }, [on, paper, parts, holding, sorting, editor, household, scale, top, isBeside]);
 }

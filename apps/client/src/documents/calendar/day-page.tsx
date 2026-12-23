@@ -64,7 +64,9 @@ export function DayPage({ day: opened }: { day: string }) {
   const { today } = useClock();
   const { places } = useFrame();
   const [unfolded, setUnfolded] = useState(false);
-  const turning = useTurning(day, (by) => places.turnTo(addDays(day, by)), 0.15);
+  const turning = useTurning(day, (by) => places.turnTo(addDays(day, by), day), {
+    past: 0.15,
+  });
   const days = useAround(day, addDays);
   const ground = useRef<{ hours: HTMLElement | null; firstHour: number }>({
     hours: null,
@@ -82,7 +84,7 @@ export function DayPage({ day: opened }: { day: string }) {
   const goToday = () => {
     const by = [-1, 1].find((each) => addDays(day, each) === today);
     if (by) turning.turn(by);
-    else places.turnTo(today);
+    else places.turnTo(today, day);
   };
   return (
     <TurningPage
@@ -330,14 +332,14 @@ function Name({
 }: {
   name: NameFacts;
 }) {
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
-  const open = () => places.open(id, "link", place);
+  const open = () => openPage(id, "listed", place);
   return (
     <Pressable
       role="link"
       aria-label={spoken}
-      onPressIn={() => prepare(id, "link")}
+      onPressIn={() => prepare(id, "listed")}
       onPress={open}
       {...opensWithEnter(open)}
       style={styles.name}

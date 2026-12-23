@@ -7,6 +7,7 @@ import {
   openMenu,
   openNewApp,
   type PageConnection,
+  pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
@@ -34,7 +35,9 @@ test("a message can be undone, and leaves on its own", { tag: oneViewport }, asy
   await expect(message).toContainText("“Order the goose” is in Home");
   await message.getByRole("button", { name: "Undo" }).click();
   await expect(message).toHaveText("", { timeout: 8000 });
-  await expect(page.getByRole("button", { name: "Christmas" }).first()).toBeVisible();
+  await expect(
+    pageOf(page, "Order the goose").getByRole("button", { name: "Christmas" }).first(),
+  ).toBeVisible();
 });
 
 test("ticking counts, and being offline says how many changes wait", async ({ page }, testInfo) => {
@@ -65,8 +68,9 @@ test("an item ticked on its page is ticked in its list, and counts no more in th
   await rowOf(page, "Order the goose").click();
   await expect(titleOf(page, "Order the goose")).toBeVisible();
   await untilNothingMoves(page);
-  await page.getByRole("button", { name: "Tick Order the goose" }).click();
-  await expect(page.getByRole("button", { name: "Untick Order the goose" })).toBeVisible();
+  const goose = pageOf(page, "Order the goose");
+  await goose.getByRole("button", { name: "Tick Order the goose" }).click();
+  await expect(goose.getByRole("button", { name: "Untick Order the goose" })).toBeVisible();
   await page.goBack();
   const untick = page.getByRole("button", { name: "Untick Order the goose" });
   await expect(titleOf(page, "Today")).toBeVisible();

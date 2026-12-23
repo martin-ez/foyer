@@ -97,11 +97,11 @@ test("an address opens the page it names, with the pages above it to go back to"
   await openNewApp(page);
   await openAddressOf(page, "Roast goose");
   await expect(titleOf(page, "Roast goose")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Back to Christmas" })).toBeVisible();
-
   await page.goBack();
+  await expect(titleOf(page, "Roast goose")).toHaveCount(0);
   await expect(titleOf(page, "Dinner menu")).toBeVisible();
   await page.goBack();
+  await expect(titleOf(page, "Dinner menu")).toHaveCount(0);
   await expect(titleOf(page, "Christmas")).toBeVisible();
 });
 

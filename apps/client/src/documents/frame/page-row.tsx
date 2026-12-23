@@ -22,7 +22,7 @@ export function PageRow({
   says?: string;
   leads?: boolean;
 }) {
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const { rows } = use(PagePartsContext);
   const styles = useStyles();
   const row = useRef<HostInstance>(null);
@@ -35,7 +35,7 @@ export function PageRow({
       rows.delete(id);
     };
   }, [rows, id]);
-  const open = () => places.open(id, "row");
+  const open = () => openPage(id, "row");
   return (
     <Pressable
       ref={row}
@@ -62,7 +62,7 @@ const useStyles = stylesFrom(({ sizes, spacing }) => ({
     gap: spacing.beside,
     paddingHorizontal: spacing.page,
   },
-  leading: { paddingTop: spacing.page + spacing.close, paddingBottom: spacing.close },
+  leading: { marginTop: spacing.page, paddingVertical: spacing.close },
   following: { minHeight: sizes.menuRow },
   name: { marginRight: "auto" },
 }));

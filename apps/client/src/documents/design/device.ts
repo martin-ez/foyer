@@ -60,8 +60,3 @@ function measured(): Device {
 function onAppleTouchScreen(): boolean {
   return navigator.maxTouchPoints > 1 && CSS.supports("font", "-apple-system-body");
 }
-
-/** Whether someone points with a mouse or a trackpad, rather than a finger. */
-export function hasMouse(): boolean {
-  return matchMedia("(hover: hover) and (pointer: fine)").matches;
-}

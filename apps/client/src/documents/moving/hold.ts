@@ -1,31 +1,42 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
 import { fingerHolds, holdTakes, staysWithin } from "../frame/finger";
-import type { HeldViews, Holding } from "./holding";
-import { type PageRows, placeUnder } from "./place-under";
+import { usesMouse } from "../writing/desk";
+import { isDots } from "../writing/row-pieces";
+import { carriedAcross, carriedOnPage, type Point } from "./carried";
+import type { Holding } from "./holding";
+import type { PageRows } from "./place-under";
 
 /** What a hold needs of the page it's on, and of what shows over it while something is held. */
 export type HoldHost = PageRows & {
   holding: Holding;
   /** Whether a finger on a row can take hold of it now. */
   isFree: () => boolean;
+  /** Whether a row can be held by its dots, or chosen, even while someone types. */
+  canTake: () => boolean;
+  stopTyping: () => void;
   /** How far down the screen the page can scroll something up to, clear of the bar. */
   top: number;
+  /** Whether the page is a column, so that what's held can go to the others and to what's beside
+   *  them, and a mouse takes hold of rows by their dots alone. */
+  isBeside: boolean;
 };
 
-const nearEdge = 70;
 const scrollsPerSecond = 360;
-const card = { above: 62, left: -20, right: 46, follows: 0.6, inside: 34, clear: 66, leans: -1.2 };
+const dotsStay = 4;
 
-type Point = { x: number; y: number };
+const hosts = new Set<HoldHost>();
 
 /** Lets a finger, or a mouse, take hold of the rows of a page, until what it gives is called. A row
- *  that's held follows it, and the page scrolls when it's near an edge. */
+ *  that's held follows it, and the page scrolls when it's near an edge. A row whose dots are only
+ *  clicked is chosen, and so is one that's right-clicked. */
 export function followHolds(host: HoldHost): () => void {
   const { holding, parts } = host;
   const page = parts.scroll;
   if (!page) return () => {};
-  let pressed: { id: string; at: Point; pointer: number } | null = null;
+  hosts.add(host);
+  holding.papers.add(host.paper);
+  let pressed: { id: string; at: Point; pointer: number; byDots: boolean } | null = null;
   let point: Point = { x: 0, y: 0 };
   let wasMoved = false;
   let swallows = false;
@@ -39,6 +50,7 @@ export function followHolds(host: HoldHost): () => void {
     }
     return null;
   };
+  const isAllowed = (byDots: boolean) => (byDots ? host.canTake() : host.isFree());
   const release = () => {
     clearTimeout(timer);
     pressed = null;
@@ -46,7 +58,8 @@ export function followHolds(host: HoldHost): () => void {
     stopFollowing = null;
   };
   const lift = () => {
-    if (!pressed || !host.isFree()) return release();
+    if (!pressed || !isAllowed(pressed.byDots)) return release();
+    if (pressed.byDots) host.stopTyping();
     holding.lift(host.paper, pressed.id);
     if (!holding.held.get()) return release();
     swallows = true;
@@ -63,28 +76,38 @@ export function followHolds(host: HoldHost): () => void {
   };
   const press = (event: PointerEvent) => {
     swallows = false;
-    if (!event.isPrimary || event.button !== 0 || pressed || !host.isFree()) return;
-    const id = rowAt(event.target);
+    if (!event.isPrimary || event.button !== 0 || pressed) return;
+    const byDots = isDots(event.target);
+    const isForWords = !byDots && host.isBeside && event.pointerType === "mouse";
+    const id = isForWords || !isAllowed(byDots) ? null : rowAt(event.target);
     if (id === null) return;
     point = { x: event.clientX, y: event.clientY };
-    pressed = { id, at: point, pointer: event.pointerId };
-    timer = setTimeout(lift, holdTakes);
+    pressed = { id, at: point, pointer: event.pointerId, byDots };
+    if (!byDots) timer = setTimeout(lift, holdTakes);
   };
   const move = (event: PointerEvent) => {
     if (event.pointerId !== pressed?.pointer) return;
-    const { at } = pressed;
-    const isFar = Math.hypot(event.clientX - at.x, event.clientY - at.y) > staysWithin;
+    const { at, byDots } = pressed;
+    const far = Math.hypot(event.clientX - at.x, event.clientY - at.y);
     if (!stopFollowing) {
-      if (isFar) release();
-      return;
+      if (far <= (byDots ? dotsStay : staysWithin)) return;
+      if (!byDots) return release();
+      lift();
+      wasMoved = true;
     }
-    wasMoved ||= isFar;
+    wasMoved ||= far > staysWithin;
     point = { x: event.clientX, y: event.clientY };
   };
   const end = (event: PointerEvent) => {
     if (event.pointerId !== pressed?.pointer) return;
     const isHeld = stopFollowing !== null;
+    const { id, byDots } = pressed;
     release();
+    if (!isHeld && byDots && event.type === "pointerup") {
+      swallows = true;
+      host.stopTyping();
+      holding.pick(host.paper, id);
+    }
     if (!isHeld) return;
     if (event.type === "pointerup") holding.letGo(wasMoved);
     else holding.stop();
@@ -99,14 +122,25 @@ export function followHolds(host: HoldHost): () => void {
       return;
     }
     const id = rowAt(event.target);
-    if (id === null) holding.stop();
+    if (id === null || chosen?.paper !== host.paper) holding.stop();
     else holding.toggle(id);
   };
   const keepStill = (event: Event) => {
     if (stopFollowing && event.cancelable) event.preventDefault();
   };
-  const noMenu = (event: Event) => {
-    if (pressed || holding.held.get()) event.preventDefault();
+  const asked = (event: Event) => {
+    if (pressed || holding.held.get()) return event.preventDefault();
+    const id = rowToAskFor(event);
+    if (id === null) return;
+    event.preventDefault();
+    host.stopTyping();
+    if (!holding.chosen.get()?.ids.includes(id)) holding.choose(host.paper, id);
+  };
+  const rowToAskFor = ({ target }: Event) =>
+    usesMouse() && host.canTake() && target !== document.activeElement ? rowAt(target) : null;
+  const keepCaret = (event: MouseEvent) => {
+    const asks = event.button === 2 && rowToAskFor(event) !== null;
+    if (asks || holding.chosen.get()) event.preventDefault();
   };
   const stopFollowingHeld = holding.held.follow(() => {
     if (stopFollowing && !holding.held.get()) release();
@@ -114,17 +148,21 @@ export function followHolds(host: HoldHost): () => void {
   page.addEventListener("pointerdown", press);
   page.addEventListener("click", click, true);
   page.addEventListener("touchmove", keepStill, { passive: false });
-  page.addEventListener("contextmenu", noMenu);
+  page.addEventListener("mousedown", keepCaret);
+  page.addEventListener("contextmenu", asked);
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
   return () => {
     release();
     stopFollowingHeld();
+    hosts.delete(host);
+    holding.papers.delete(host.paper);
     page.removeEventListener("pointerdown", press);
     page.removeEventListener("click", click, true);
     page.removeEventListener("touchmove", keepStill);
-    page.removeEventListener("contextmenu", noMenu);
+    page.removeEventListener("mousedown", keepCaret);
+    page.removeEventListener("contextmenu", asked);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", end);
     window.removeEventListener("pointercancel", end);
@@ -132,9 +170,8 @@ export function followHolds(host: HoldHost): () => void {
 }
 
 function follow(host: HoldHost, from: Point, pointer: () => Point): () => void {
-  const { holding, scale, top } = host;
-  const { views } = holding;
-  const { scroll } = host.parts;
+  const { holding, scale } = host;
+  const carried = host.isBeside ? carriedAcross(host, from, hosts) : carriedOnPage(host, from);
   let frame = 0;
   let before = performance.now();
   let looked = "";
@@ -143,45 +180,16 @@ function follow(host: HoldHost, from: Point, pointer: () => Point): () => void {
     const point = pointer();
     const passed = Math.min(50, now - before);
     before = now;
-    const spacesTop = window.innerHeight - (views.spaces?.offsetHeight ?? 0);
-    const wereInside = holding.held.get()?.wereInside ?? false;
-    if (views.card) placeCard(views.card, { point, from, wereInside, spacesTop, scale });
-    if (scroll) {
-      const [high, low] = [top + nearEdge * scale, spacesTop - nearEdge * scale];
-      const way = point.y < high ? -1 : point.y > low && point.y < spacesTop ? 1 : 0;
-      if (way !== 0) scroll.scrollTop += (way * scrollsPerSecond * scale * passed) / 1000;
-    }
-    const looks = `${point.x} ${point.y} ${scroll?.scrollTop}`;
+    if (holding.views.card) carried.placeCard(holding.views.card, point);
+    const { page, way } = carried.scrolls(point);
+    if (page && way !== 0) page.scrollTop += (way * scrollsPerSecond * scale * passed) / 1000;
+    const looks = `${point.x} ${point.y} ${page?.scrollTop}`;
     if (looks === looked) return;
     looked = looks;
-    const had = JSON.stringify(holding.over.get());
-    const held = holding.held.get();
-    const place = held && placeUnder(host, held, { y: point.y, across: point.x - from.x });
-    holding.hover(point.y > spacesTop ? spaceUnder(views, point) : place && { place });
-    if (had !== "null" && had !== JSON.stringify(holding.over.get())) tapFinger();
+    const had = holding.over.get();
+    holding.hover(carried.over(point));
+    if (had && had !== holding.over.get()) tapFinger();
   };
   frame = requestAnimationFrame(each);
   return () => cancelAnimationFrame(frame);
-}
-
-function placeCard(
-  view: HTMLElement,
-  held: { point: Point; from: Point; wereInside: boolean; spacesTop: number; scale: number },
-) {
-  const { point, from, wereInside, spacesTop, scale } = held;
-  const across = (point.x - from.x + (wereInside ? card.inside * scale : 0)) * card.follows;
-  const left = Math.max(card.left * scale, Math.min(card.right * scale, across));
-  const down = Math.min(point.y - card.above * scale, spacesTop - card.clear * scale);
-  view.style.transform = `translate(${left}px, ${down}px) rotate(${card.leans}deg)`;
-  view.style.opacity = "1";
-}
-
-function spaceUnder({ tiles }: HeldViews, { x, y }: Point) {
-  let nearest: { spaceId: string; far: number } | null = null;
-  for (const [spaceId, tile] of tiles) {
-    const { left, right, top, bottom } = tile.getBoundingClientRect();
-    const far = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
-    if (!nearest || far < nearest.far) nearest = { spaceId, far };
-  }
-  return nearest && { spaceId: nearest.spaceId };
 }

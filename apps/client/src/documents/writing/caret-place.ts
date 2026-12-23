@@ -31,6 +31,24 @@ export function placeIn(words: HTMLElement, x: number, y: number): number {
   return nearest.at;
 }
 
+/** Where the caret is on the screen before the character `at` of the words of a view. */
+export function boxAt(words: HTMLElement, at: number): DOMRect {
+  const walker = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+  let left = at;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0;
+    if (left > length) {
+      left -= length;
+      continue;
+    }
+    const range = document.createRange();
+    range.setStart(node, left);
+    const box = range.getClientRects()[0];
+    return box ?? words.getBoundingClientRect();
+  }
+  return words.getBoundingClientRect();
+}
+
 function distance(at: number, from: number, to: number): number {
   return Math.max(from - at, 0, at - to);
 }

@@ -122,7 +122,7 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
 
   await page.reload();
   await openMenu(page);
-  expect(await spacesInMenu(page)).toEqual(after);
+  await expect.poll(() => spacesInMenu(page)).toEqual(after);
   await menuOf(page).getByRole("button", { name: first }).click();
   await expect(titleOf(page, first)).toBeVisible();
   await goTo(page, "Garden");

@@ -15,6 +15,11 @@ export const curves = {
   open: [0.3, 0.15, 0.1, 1],
   /** For what fades or is drawn, and stays where it is. */
   fade: [0, 0, 0.58, 1],
+  /** Soft at both ends, for a colour running along a row, and for a column going back into one. */
+  run: [0.42, 0, 0.58, 1],
+  retreat: [0.5, 0, 0.5, 1],
+  /** For a move whose parts each keep a pace of their own. */
+  even: [0, 0, 1, 1],
 } satisfies Record<string, Curve>;
 
 /** How things move. */
@@ -25,6 +30,8 @@ export const paces = {
   back: { duration: 360, curve: curves.open },
   /** A page sliding over the one with the link to it, and off it again. */
   link: { duration: 320, curve: curves.settle },
+  /** The block of a level coming in at the left edge, once its column no longer fits. */
+  block: { duration: 300, curve: curves.settle },
   /** The page sliding aside for the menu. */
   menu: { duration: 300, curve: curves.settle },
   /** A card or a dialog coming or going. */
@@ -56,6 +63,43 @@ export const paces = {
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
+
+/** One part of a longer move: how long after the move starts it does, and its pace. */
+export type Part = { after: number; pace: Pace };
+
+/** How a document opens beside another, closes there, takes the place of another, or arrives by a
+ *  link and leaves again: the row's colour, then the column, then its words, one step `each` some
+ *  time after the last, while the other columns make room. */
+export const besideMoves = {
+  opening: {
+    lasts: 580,
+    row: { after: 0, pace: { duration: 190, curve: curves.run } },
+    room: { after: 40, pace: { duration: 300, curve: curves.settle } },
+    column: { after: 130, pace: { duration: 330, curve: curves.settle } },
+    words: { after: 235, pace: { duration: 200, curve: curves.fade } },
+  },
+  closing: {
+    lasts: 410,
+    words: { after: 0, pace: { duration: 110, curve: curves.fade } },
+    column: { after: 30, pace: { duration: 250, curve: curves.retreat } },
+    row: { after: 110, pace: { duration: 160, curve: curves.run } },
+    room: { after: 110, pace: { duration: 300, curve: curves.settle } },
+  },
+  replacing: {
+    lasts: 480,
+    gone: { after: 0, pace: { duration: 130, curve: curves.fade } },
+    row: { after: 0, pace: { duration: 190, curve: curves.run } },
+    room: { after: 40, pace: { duration: 300, curve: curves.settle } },
+    words: { after: 130, pace: { duration: 200, curve: curves.fade } },
+  },
+  arriving: { after: 60, pace: { duration: 320, curve: curves.settle } },
+  leaving: { after: 30, pace: { duration: 250, curve: curves.retreat } },
+  each: 24,
+  steps: 6,
+  /** How far the words come from, and a page that a link opens. */
+  wordsFrom: 10,
+  linkFrom: 120,
+} as const;
 
 const gabarito = { family: "Gabarito", grown: 0.51 / 0.488 };
 const shantell = { family: "Shantell Sans", grown: 0.49 / 0.494 };
@@ -121,6 +165,8 @@ const kinds = {
   smallChoice: { face: gabarito, size: 15, line: 20, weight: 500, colour: "ink" },
   /** The name of a draft of the Budget, on its card. */
   draftName: { face: gabarito, size: 17, line: 24, weight: 600, colour: "pencil" },
+  /** The name of a page above on a wide screen, down its block. */
+  block: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
   /** Under an item's name, and the smallest anything is written. */
   detail: { face: gabarito, size: 13, line: 20, weight: 400, colour: "label" },
   /** The line under an item's title, which says when it is and where it lives. */
@@ -210,10 +256,33 @@ const kinds = {
 /** A kind of words. */
 export type TextKind = keyof typeof kinds;
 
-/** How each kind of words is set, in `colours`, `scale` times as large as usual. Each
- *  family is drawn a little larger than its size says, so that both look the same size. */
-export function textIn(colours: Colours, scale: number): Record<TextKind, TextStyle> {
-  const styles = Object.entries(kinds).map(([kind, set]: [string, Set]) => [
+/** Where words can be on a wide screen: on a column, whose titles are larger, or in the list of the
+ *  places and the spaces beside the columns, whose rows are smaller. */
+export type Beside = "column" | "sidebar";
+
+const kindsBeside = {
+  column: {
+    placeTitle: { ...kinds.placeTitle, size: 40, line: 44 },
+    itemTitle: { ...kinds.itemTitle, size: 31, line: 36 },
+  },
+  sidebar: {
+    wordmark: { ...kinds.wordmark, size: 24, line: 28 },
+    menuRow: { ...kinds.menuRow, size: 15, line: 20 },
+    menuFold: { ...kinds.menuFold, size: 14, line: 20 },
+    above: { ...kinds.above, size: 14, line: 20, weight: 400 },
+  },
+} satisfies Record<Beside, Partial<Record<TextKind, Set>>>;
+
+/** How each kind of words is set, in `colours`, `scale` times as large as usual, on a page that fills
+ *  the screen or in a place of a wide one. Each family is drawn a little larger than its size says,
+ *  so that both look the same size. */
+export function textIn(
+  colours: Colours,
+  scale: number,
+  place?: Beside,
+): Record<TextKind, TextStyle> {
+  const all = { ...kinds, ...(place && kindsBeside[place]) };
+  const styles = Object.entries(all).map(([kind, set]: [string, Set]) => [
     kind,
     {
       fontFamily: set.face.family,
@@ -301,6 +370,7 @@ export const sizes = {
   menu: 306,
   /** The toolbar over the keyboard, and a tool on it. */
   toolbar: 46,
+  footToolbar: 48,
   tool: 36,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
@@ -315,6 +385,57 @@ export const sizes = {
   caption: 480,
 } as const;
 
+/** How wide a window is, in points, once it shows documents side by side: two of them, and three. */
+export const widths = { two: 700, three: 1280 } as const;
+
+/** The sizes and the space a column of a wide screen has in place of those of a page that fills a
+ *  phone. */
+export const columnSizes = { bar: 52, underBar: 12, add: 54 } as const;
+export const columnSpacing = { pageEnd: 92 } as const;
+
+/** The same for the list of the places and the spaces beside the columns. */
+export const sidebarSizes = { menuRow: 40 } as const;
+
+/** The columns of a wide screen, and what's beside them. */
+export const beside = {
+  /** From the window's edges to the columns, and from one to the next. */
+  edge: 12,
+  gap: 10,
+  /** How much further a page that a link opened stands. */
+  apart: 16,
+  /** The names of the places and the spaces, and their pictures alone. */
+  sidebar: 224,
+  icons: 62,
+  betweenIcons: 1,
+  /** The menu that opens over the page from the pictures. */
+  menu: 264,
+  /** The block of a level that no longer fits, how round it is, and from one to the next. */
+  block: 46,
+  blockCorner: 14,
+  blockGap: 6,
+  /** The widest the words of a page get, and how far they stay from its edges. */
+  words: 720,
+  aroundWords: 8,
+  /** What stays at a column's foot: how far from it the button that adds, what floats there and a
+   *  message are, and the widest a card or a bar there gets. */
+  add: 18,
+  foot: 14,
+  message: 22,
+  aroundFoot: 10,
+  betweenFoot: 8,
+  card: 380,
+  footBar: 520,
+  leastMessage: 260,
+  mostMessage: 560,
+  /** The card search opens in, and how far from the window's top. */
+  search: 600,
+  aboveSearch: 110,
+} as const;
+
+/** How many times the width of another column the calendar takes, with one document beside it and
+ *  with two, once the window is wide enough for it. */
+export const calendarShares = { from: 900, besideOne: 2.1, besideTwo: 1.6 } as const;
+
 /** How much of the screen's top and bottom stays clear on a device that draws nothing there. */
 export const edges = { top: 8, bottom: 20 } as const;
 
@@ -326,8 +447,9 @@ export const radii = {
   card: 20,
   /** Dialogs. */
   dialog: 22,
-  /** A short list over the page. */
+  /** A short list over the page, and one that stands on the toolbar at a column's foot. */
   list: 16,
+  listCard: 18,
   /** Rows of the menu. */
   row: 11,
   /** What's at an hour of the calendar. */

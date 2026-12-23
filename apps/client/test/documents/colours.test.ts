@@ -30,6 +30,16 @@ describe.each(looks)("the colours in the %s", (_, colours) => {
     }
   });
 
+  it("keep words easy to read on every level of a space, and on a link that's open", () => {
+    for (const { clicked, levels } of Object.values(colours.hues)) {
+      expect(contrast(colours.ink, clicked)).toBeGreaterThan(4.5);
+      for (const under of levels) {
+        expect(contrast(colours.ink, under)).toBeGreaterThan(7);
+        expect(contrast(colours.label, under)).toBeGreaterThan(4.5);
+      }
+    }
+  });
+
   it("make what's open in a panel stronger than the panel", () => {
     for (const { own, panel, open } of Object.values(colours.hues)) {
       expect(contrast(own, open)).toBeLessThan(contrast(own, panel));

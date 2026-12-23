@@ -14,6 +14,11 @@ export function lastKeyboardHeight(): number {
   return last;
 }
 
+/** Whether there's a keyboard on the screen now. */
+export function isKeyboardShown(): boolean {
+  return look() > 0;
+}
+
 function follow(changed: () => void): () => void {
   const view = window.visualViewport;
   view?.addEventListener("resize", changed);

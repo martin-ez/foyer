@@ -2,9 +2,9 @@ import { isIsoDate, onToday, plainText } from "@foyer/shared/documents";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
-import { Tools } from "../moving/tools";
-import { OpenedPictures } from "../pictures/opened-picture";
+import { OverAll, Tools } from "../moving/tools";
 import { useSettingsNeeds } from "../settings/settings-needs";
+import { ToolsAcross } from "../writing/writing-tools";
 import { bringBack } from "./archiving";
 import { calendarMonth } from "./calendar-month";
 import { clock } from "./clock";
@@ -17,6 +17,7 @@ import { HouseholdPage } from "./household-page";
 import { hueOf, spaceName } from "./item-facts";
 import type { OpenedLately } from "./opened-lately";
 import { ownPageFacts, wayToOwnPage } from "./own-pages";
+import { PageMark } from "./page-mark";
 import { searchIn } from "./searching";
 import { orderSpace } from "./space-order";
 import { toSort } from "./to-sort";
@@ -37,7 +38,8 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
   const { view, connection } = household;
   return {
     connection,
-    factsOf: (id, below) => ownPageFacts(id) ?? calendarFacts(id, below) ?? factsOf(view.get(), id),
+    factsOf: (id, below) => factsIn(view.get(), id, below),
+    useFacts: (id, below) => useRead(view, (now) => factsIn(now, id, below)),
     wayTo: (id) => wayToOwnPage(id) ?? wayTo(view.get(), id),
     useMenu: (open) => {
       const settingsNeeds = useSettingsNeeds(household, open);
@@ -72,10 +74,16 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     search: (words) => searchIn(view.get(), clock.get(), words),
     tintLine,
     Tools,
-    Over: OpenedPictures,
+    Across: ToolsAcross,
+    Over: OverAll,
+    PageMark,
     Page: HouseholdPage,
     FoundRow,
   };
+}
+
+function factsIn(view: HouseholdView, id: string, below?: string): PageFacts | null {
+  return ownPageFacts(id) ?? calendarFacts(id, below) ?? factsOf(view, id);
 }
 
 const calendar = { hue: "calendar", seed: "cal", kind: "place" } as const;

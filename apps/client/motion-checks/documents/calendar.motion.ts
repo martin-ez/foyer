@@ -2,10 +2,13 @@ import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import {
   addMadeUpPages,
+  edgesOf,
   fingerOn,
   menuOf,
   openMenu,
+  pageOf,
   titleOf,
+  wayBackFrom,
 } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
@@ -20,9 +23,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("turns the month", async ({ page, measure }) => {
-  const toToday = page.getByRole("button", { name: "Today", exact: true });
+  const month = pageOf(page, "Calendar");
+  const toToday = month.getByRole("button", { name: "Today", exact: true });
   const finger = await fingerOn(page);
-  const { width, height } = page.viewportSize() ?? { width: 390, height: 844 };
+  const { left, right } = await edgesOf(page);
+  const middle = (page.viewportSize()?.height ?? 0) / 2;
 
   await measure("turns the new app's month with a swipe", {
     prepare: async () => {
@@ -30,8 +35,8 @@ test("turns the month", async ({ page, measure }) => {
       await expect(titleOf(page, monthName(0))).toBeVisible();
     },
     act: async () => {
-      await finger.down(width - 60, height / 2);
-      await finger.slideTo(width / 3, height / 2);
+      await finger.down(right - 60, middle);
+      await finger.slideTo(left + (right - left) / 3, middle);
       await finger.up();
     },
     arrived: () => expect(titleOf(page, monthName(1))).toBeVisible(),
@@ -40,12 +45,13 @@ test("turns the month", async ({ page, measure }) => {
 
 test("opens a day from the month, and turns it", async ({ page, measure }) => {
   const [today, tomorrow] = [dayTitle(0), dayTitle(1)];
-  const isOnMonth = () => titleOf(page, monthName(0)).isVisible();
+  const isOnMonth = () => titleOf(page, today).isHidden();
   const open = () => page.getByRole("link", { name: new RegExp(`^${today} `) }).tap();
 
   await measure("opens a day from the new app's month", {
     prepare: async () => {
       if (!(await isOnMonth())) await page.goBack();
+      await expect(titleOf(page, today)).toBeHidden();
       await expect(titleOf(page, monthName(0))).toBeVisible();
     },
     act: open,
@@ -56,12 +62,11 @@ test("opens a day from the month, and turns it", async ({ page, measure }) => {
       if (await isOnMonth()) await open();
       await expect(titleOf(page, today)).toBeVisible();
     },
-    act: () =>
-      page
-        .getByRole("button", { name: `Back to ${monthName(0)}` })
-        .first()
-        .tap(),
-    arrived: () => expect(titleOf(page, monthName(0))).toBeVisible(),
+    act: () => wayBackFrom(page, today, monthName(0)).tap(),
+    arrived: async () => {
+      await expect(titleOf(page, today)).toBeHidden();
+      await expect(titleOf(page, monthName(0))).toBeVisible();
+    },
   });
   if (await isOnMonth()) await open();
   await measure("turns the new app's day", {

@@ -90,6 +90,15 @@ export class OpenEditor {
     return opened;
   }
 
+  /** Opens the page of the row someone is on, over this one, and goes on typing there. */
+  goInto(): OpenEditor {
+    const { id = "" } = this.editor.on.get() ?? {};
+    this.editor.goInto();
+    const opened = new OpenEditor(this.#app, id, this);
+    opened.#focus();
+    return opened;
+  }
+
   /** The words of each row on the page as someone sees them, with a mark before what isn't text. */
   get page(): string[] {
     const view = this.household.view.get();

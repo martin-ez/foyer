@@ -10,20 +10,21 @@ import { elementOf, MovedView } from "../design/moved-view";
 import { PlacePaint } from "../design/paint";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
-import { clipped } from "../design/views";
+import { clipped, fromCorner } from "../design/views";
 import { Words } from "../design/words";
+import { useColumn } from "./column";
 import { PageTrailContext, useFrame } from "./frame-context";
 import { NamesAbove } from "./names-above";
 import { OfflineSign } from "./offline-sign";
-import { PagePartsContext } from "./parts";
+import { PagePartsContext, usePart } from "./parts";
 import { type Store, useStore } from "./store";
 
 const arriving = { opacity: track(0, 1) };
 const leaving = { opacity: track(1, 0) };
 
-/** The bar along the top of a page: the menu on a place, or the way back and the names of the pages
- *  above. Once the page's title has scrolled out of sight, which `titleGone` says, the bar shows it
- *  instead of the names, over the page's own paint, and a tap on it goes back to the top. */
+/** The bar along the top of a page: the menu or the way back and the names of the pages above, or on
+ *  a column, what closes it. Once the page's title has scrolled out of sight, which `titleGone`
+ *  says, the bar shows it, and a tap on it goes back to the top. */
 export function Bar({
   name,
   paint,
@@ -39,43 +40,37 @@ export function Bar({
   /** What's at the end of the bar, such as a button of the page's own. */
   end?: ReactNode;
 }) {
-  const { places, openMenu, library } = useFrame();
-  const trail = use(PageTrailContext);
+  const column = useColumn();
   const parts = use(PagePartsContext);
   const { edges, grow, sizes } = useDesign();
+  const behindBar = usePart(parts, "behindBar");
+  const barEnd = usePart(parts, "barEnd");
   const styles = useStyles();
   const gone = useStore(titleGone);
   const kept = useRef<Motion>(null);
   kept.current ??= new Motion(gone ? 1 : 0);
   const title = kept.current;
   useLayoutEffect(() => title.to(gone ? 1 : 0, paces.bar), [title, gone]);
-  const above = trail.at(-2);
   return (
     <View
       ref={(view) => {
         parts.bar = view && elementOf(view);
       }}
-      style={[styles.bar, { paddingTop: edges.top + grow(5), height: edges.top + sizes.bar }]}
+      style={[
+        styles.bar,
+        { height: edges.top + sizes.bar },
+        column ? styles.onColumn : { paddingTop: edges.top + grow(5) },
+      ]}
     >
-      <MovedView motion={title} look={arriving} style={[styles.behind, grain, clipped]}>
-        {paint ? <PlacePaint {...paint} /> : null}
+      <MovedView motion={title} look={arriving} style={StyleSheet.absoluteFill}>
+        <View ref={behindBar} style={[styles.behind, grain, clipped, fromCorner]}>
+          {paint ? <PlacePaint {...paint} /> : null}
+        </View>
       </MovedView>
-      {above ? (
-        <PictureButton
-          label={`Back to ${nameOf(above.id)}`}
-          onPress={() => places.back()}
-          style={styles.back}
-        >
-          <Picture icon="back" size={20} line="strong" />
-        </PictureButton>
-      ) : (
-        <PictureButton label="Open the menu" onPress={openMenu}>
-          <Picture icon="menu" />
-        </PictureButton>
-      )}
+      {column ? null : <BackOrMenu />}
       <View style={styles.middle}>
         <MovedView motion={title} look={leaving} inert={gone} style={styles.names}>
-          <NamesAbove />
+          {column ? null : <NamesAbove />}
         </MovedView>
         <MovedView motion={title} look={arriving} inert={!gone} style={styles.title}>
           <Pressable
@@ -90,14 +85,37 @@ export function Bar({
           </Pressable>
         </MovedView>
       </View>
-      <OfflineSign />
-      {end}
+      {column ? null : <OfflineSign />}
+      <View ref={barEnd} style={styles.end}>
+        {end}
+        {column?.onClose ? (
+          <PictureButton label={`Close ${name}`} onPress={column.onClose}>
+            <Picture icon="close" size={20} />
+          </PictureButton>
+        ) : null}
+      </View>
     </View>
   );
+}
 
-  function nameOf(id: string): string {
-    return library.factsOf(id, trail.at(-1)?.id)?.name ?? "";
+function BackOrMenu() {
+  const { places, openMenu, library } = useFrame();
+  const trail = use(PageTrailContext);
+  const styles = useStyles();
+  const above = trail.at(-2);
+  if (!above) {
+    return (
+      <PictureButton label="Open the menu" onPress={openMenu}>
+        <Picture icon="menu" />
+      </PictureButton>
+    );
   }
+  const { name = "" } = library.factsOf(above.id, trail.at(-1)?.id) ?? {};
+  return (
+    <PictureButton label={`Back to ${name}`} onPress={() => places.back()} style={styles.back}>
+      <Picture icon="back" size={20} line="strong" />
+    </PictureButton>
+  );
 }
 
 const useStyles = stylesFrom(({ colours, grow, lines, sizes, spacing }) => ({
@@ -110,12 +128,14 @@ const useStyles = stylesFrom(({ colours, grow, lines, sizes, spacing }) => ({
     alignItems: "center",
     paddingHorizontal: spacing.beside,
   },
+  onColumn: { paddingLeft: spacing.page + spacing.close + 2, paddingRight: spacing.close + 2 },
   behind: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colours.paper,
     borderBottomWidth: lines.hair,
     borderBottomColor: colours.rule,
   },
+  end: { flexDirection: "row", alignItems: "center" },
   back: { minWidth: grow(40) },
   middle: { flex: 1, height: sizes.touch, justifyContent: "center" },
   names: { ...StyleSheet.absoluteFill, justifyContent: "center" },

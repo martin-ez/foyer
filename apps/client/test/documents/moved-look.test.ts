@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { keyframesOf, styleAt, track, trackAt } from "../../src/documents/design/moved-look";
+import {
+  keyframesOf,
+  styleAt,
+  track,
+  trackAt,
+  trackThrough,
+} from "../../src/documents/design/moved-look";
 import { paces } from "../../src/documents/design/tokens";
 
 describe("trackAt", () => {
@@ -16,12 +22,22 @@ describe("trackAt", () => {
   });
 });
 
+describe("trackThrough", () => {
+  it("goes through each value on the way", () => {
+    const squares = trackThrough((value) => value ** 2, 4);
+    for (const value of [0, 0.25, 0.5, 0.75, 1]) {
+      expect(trackAt(squares, value)).toBeCloseTo(value ** 2);
+    }
+  });
+});
+
 describe("styleAt", () => {
   it("writes only what the look moves", () => {
     expect(styleAt({ opacity: track(0, 1) }, 0.5)).toEqual({ opacity: "0.5" });
     expect(styleAt({ scale: track(1, 2), widen: track(1, 1.5) }, 1)).toEqual({
       transform: "scale(3, 2)",
     });
+    expect(styleAt({ heighten: track(1, 1.5) }, 1)).toEqual({ transform: "scale(1, 1.5)" });
   });
 });
 

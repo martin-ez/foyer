@@ -18,7 +18,7 @@ import { PaintQueue } from "./paint-queue";
 import { paces, watercolour } from "./tokens";
 import { type Mix, type Painting, type Picture, paint, paintInSteps } from "./watercolour";
 
-const { band, dab, open, ticked, under } = watercolour;
+const { band, dab, open, ticked } = watercolour;
 const richer = { opacity: track(0, 1) };
 
 const MixContext = createContext<Mix | null>(mixOf(defaultPaint));
@@ -97,7 +97,7 @@ function Painted({ painting, style }: { painting: Painting; style?: StyleProp<Vi
   const size: StyleProp<ViewStyle> = {
     width: painting.dab ? grow(painting.width) : "100%",
     height: grow(painting.height),
-    top: Math.min(0, edges.top - under),
+    top: edges.paint,
   };
   return (
     <View aria-hidden style={[styles.paint, size, style]}>

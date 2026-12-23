@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { beside } from "../../src/documents/design/tokens";
+import { wideLayout } from "../../src/documents/frame/columns";
+import type { Step, Trail } from "../../src/documents/frame/trail";
+
+const place = (id: string): Step => ({ id, way: "place" });
+const rows = (...ids: string[]): Step[] => ids.map((id) => ({ id, way: "row" }));
+const besidePages = { ...beside, top: beside.edge, bottom: beside.edge };
+
+const layoutOf = (trail: Trail, width: number) => wideLayout(trail, width, besidePages);
+
+describe("wideLayout", () => {
+  it.each([
+    [700, 2],
+    [1279, 2],
+    [1280, 3],
+  ])("shows, in a window %d wide, up to %d pages", (width, count) => {
+    const { columns, first } = layoutOf([place("xmas"), ...rows("menu", "goose", "tin")], width);
+    expect(columns).toHaveLength(count);
+    expect(first).toBe(4 - count);
+  });
+
+  it("names the places and the spaces until three pages need the room", () => {
+    const [menu, goose] = rows("menu", "goose") as [Step, Step];
+    expect(layoutOf([place("xmas"), menu], 1440).menu).toBe("names");
+    expect(layoutOf([place("xmas"), menu, goose], 1440).menu).toBe("pictures");
+    expect(layoutOf([place("xmas")], 1279).menu).toBe("pictures");
+  });
+
+  it("stacks the levels that don't fit at the left, but never the space's own", () => {
+    const { blocks, blocksLeft, columns } = layoutOf(
+      [place("xmas"), ...rows("menu", "goose", "tin", "shelf")],
+      1194,
+    );
+    expect(blocks).toEqual([
+      { index: 1, id: "menu" },
+      { index: 2, id: "goose" },
+    ]);
+    expect(columns[0]?.left).toBeGreaterThan(blocksLeft);
+    expect(layoutOf([place("xmas"), ...rows("menu", "goose")], 1194).blocks).toEqual([]);
+  });
+
+  it("shares the window between the pages, to its edge", () => {
+    const { columns } = layoutOf([place("xmas"), ...rows("menu", "goose")], 1440);
+    const [first, second, third] = columns;
+    expect(second?.width).toBeCloseTo(first?.width ?? 0);
+    expect(third?.width).toBeCloseTo(first?.width ?? 0);
+    expect((third?.left ?? 0) + (third?.width ?? 0)).toBeCloseTo(1440 - beside.edge);
+  });
+
+  it("stands a page that a link opened further apart", () => {
+    const between = (way: Step["way"]) => {
+      const [first, second] = layoutOf([place("xmas"), { id: "manual", way }], 1194).columns;
+      return (second?.left ?? 0) - (first?.left ?? 0) - (first?.width ?? 0);
+    };
+    expect(between("link")).toBeGreaterThan(between("row"));
+  });
+
+  it("gives the calendar more room than what's open beside it", () => {
+    const day: Step = { id: "2026-12-21", way: "row" };
+    const [month, beside] = layoutOf([place("calendar"), day], 1440).columns;
+    expect(month?.width).toBeGreaterThan(beside?.width ?? 0);
+  });
+});

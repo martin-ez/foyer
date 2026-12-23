@@ -16,6 +16,8 @@ Each move is made once to warm up, then five times while Chrome traces it. A mov
 - **longest task:** the longest the page's main thread was busy without a break. Moves driven from JavaScript can't draw a frame meanwhile.
 - **script, style and layout, paint:** the main thread's time on each while it moved.
 
+The browser's window is made taller than the page it holds. At the page's own height, the window leaves the strip along the page's foot undrawn, and anything that moves only there counts as dropped frames.
+
 Each move's trace is kept in `results/<viewport>/<move>.json`: load it in Chrome's DevTools, in the Performance panel, to see what ran. `MOTION_PROFILE=1` adds JavaScript's call stacks to the traces, which slows the page a little, and `MOTION_REPEATS=10` makes each move ten times. Arguments go to `playwright test`, such as a file name or `--grep "lays the week"`.
 
 ## Budgets

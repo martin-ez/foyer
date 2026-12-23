@@ -1,0 +1,155 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { onlyWide } from "../browser";
+import { saveScreenshot } from "../screenshot";
+import {
+  bundleBuildTimeout,
+  goTo,
+  menuOf,
+  openNewApp,
+  pageOf,
+  rowOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
+
+const [iPad, computer] = [
+  { width: 1194, height: 834 },
+  { width: 1440, height: 900 },
+];
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 30_000);
+  await openNewApp(page);
+});
+
+test(
+  "pages open side by side, and the levels that don't fit are blocks to go back up by",
+  {
+    tag: onlyWide,
+  },
+  async ({ page }, testInfo) => {
+    await goTo(page, "Christmas");
+    await openFrom(page, "Christmas", "Dinner menu");
+    await openFrom(page, "Dinner menu", "Roast goose");
+    await openFrom(page, "Roast goose", "Apple and sage stuffing");
+    await expect.poll(() => columnsOf(page)).toEqual(["Roast goose", "Apple and sage stuffing"]);
+    await saveScreenshot(page, testInfo, "new-app-levels");
+
+    await page.getByRole("button", { name: "Go to Dinner menu" }).click();
+    await expect.poll(() => columnsOf(page)).toEqual(["Dinner menu", "Roast goose"]);
+    await page.goBack();
+    await expect.poll(() => columnsOf(page)).toEqual(["Christmas", "Dinner menu"]);
+    await page.getByRole("button", { name: "Close Dinner menu" }).click();
+    await expect.poll(() => columnsOf(page)).toEqual(["Christmas"]);
+  },
+);
+
+test("another row opens in the place of what was open beside", { tag: onlyWide }, async ({
+  page,
+}) => {
+  await openFrom(page, "Today", "Order the goose");
+  await openFrom(page, "Today", "Boiler service");
+  await expect.poll(() => columnsOf(page)).toEqual(["Today", "Boiler service"]);
+  await pageOf(page, "Boiler service").getByRole("link", { name: "House manual" }).tap();
+  await expect.poll(() => columnsOf(page)).toEqual(["Boiler service", "House manual"]);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => columnsOf(page)).toEqual(["Today", "Boiler service"]);
+});
+
+test(
+  "the window's width says how many pages show, and all stay open",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    await page.setViewportSize(computer);
+    await expect(page.getByRole("button", { name: "Open the menu" })).toBeHidden();
+    await goTo(page, "Christmas");
+    await openFrom(page, "Christmas", "Dinner menu");
+    await openFrom(page, "Dinner menu", "Roast goose");
+    const all = ["Christmas", "Dinner menu", "Roast goose"];
+    await expect.poll(() => columnsOf(page)).toEqual(all);
+    await saveScreenshot(page, testInfo, "new-app-three-columns");
+    await page.setViewportSize(iPad);
+    await expect.poll(() => columnsOf(page)).toEqual(all.slice(1));
+    await page.setViewportSize({ width: 390, height: 780 });
+    await expect(page.getByRole("button", { name: "Back to Dinner menu" }).first()).toBeVisible();
+    await page.setViewportSize(computer);
+    await expect.poll(() => columnsOf(page)).toEqual(all);
+  },
+);
+
+test("a click with a mouse writes in a line and opens it beside, and Escape undoes one at a time", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  await rowOf(page, "Order seeds for spring").click({ position: { x: 60, y: 12 } });
+  await expect(titleOf(page, "Order seeds for spring")).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and summer");
+  await expect(titleOf(page, "Order seeds for spring and summer")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
+  await expect(titleOf(page, "Order seeds for spring and summer")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => columnsOf(page)).toEqual(["Garden"]);
+});
+
+test(
+  "a line dragged by its dots lands on the page beside, or in a space or on Today",
+  {
+    tag: onlyWide,
+  },
+  async ({ page }, testInfo) => {
+    const says = page.getByRole("status");
+    const undo = page.getByRole("button", { name: "Undo" });
+    const shelf = "Clear a shelf in the fridge";
+    await goTo(page, "Christmas");
+    await openFrom(page, "Christmas", "Dinner menu");
+    const goose = pageOf(page, "Dinner menu").getByRole("link", { name: "Roast goose" });
+    await dragByDots(page, "Wrap the small presents", goose);
+    await expect(says).toContainText("“Wrap the small presents” is inside “Roast goose”");
+    await undo.click();
+    await openFrom(page, "Christmas", "Order the goose");
+
+    const strip = menuOf(page);
+    await dragByDots(page, shelf, strip.getByRole("button", { name: "Home" }), () =>
+      saveScreenshot(page, testInfo, "new-app-dragged-to-a-space"),
+    );
+    await expect(says).toContainText(/“Clear a shelf.*” is in Home/);
+    await undo.click();
+    await expect(rowOf(page, shelf)).toBeVisible();
+    await dragByDots(page, shelf, strip.getByRole("button", { name: "Today" }));
+    await expect(says).toContainText(/“Clear a shelf.*” is on Today/);
+  },
+);
+
+async function openFrom(page: Page, name: string, row: string) {
+  await pageOf(page, name).getByRole("link", { name: row }).first().tap();
+  await expect(titleOf(page, row)).toBeVisible();
+  await untilNothingMoves(page);
+}
+
+function columnsOf(page: Page): Promise<(string | null)[]> {
+  return page
+    .getByRole("region")
+    .evaluateAll((all) =>
+      all
+        .toSorted((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+        .map((column) => column.ariaLabel),
+    );
+}
+
+async function dragByDots(page: Page, name: string, to: Locator, whileHeld = async () => {}) {
+  const row = rowOf(page, name);
+  await row.scrollIntoViewIfNeeded();
+  await row.hover();
+  const [dots, there] = [
+    await page.locator("[data-dots]").last().boundingBox(),
+    await to.boundingBox(),
+  ];
+  if (!dots || !there) throw new Error("There's nothing to drag there.");
+  await page.mouse.move(dots.x + dots.width / 2, dots.y + dots.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(there.x + there.width / 2, there.y + there.height / 2, { steps: 12 });
+  await whileHeld();
+  await page.mouse.up();
+}

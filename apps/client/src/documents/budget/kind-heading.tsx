@@ -19,7 +19,7 @@ import { Money } from "./money";
 export function KindHeading({ kind }: { kind: BudgetKind }) {
   const { id, name, hue } = factsOfKind(kind);
   const { today } = useClock();
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
   const parts = useRowParts(id);
   const sum = useView((view) => {
@@ -28,7 +28,7 @@ export function KindHeading({ kind }: { kind: BudgetKind }) {
   });
   const isHolding = useRead(useHolding().held, (held) => held !== null);
   if (!sum) return null;
-  const open = () => places.open(id, "row");
+  const open = () => openPage(id, "row");
   const ofAll = sum.share && ` · ${sum.share}`;
   return (
     <View ref={parts.row} role="heading" aria-level={2} style={isHolding && styles.stays}>

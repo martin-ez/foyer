@@ -74,7 +74,8 @@ export const test = base.extend<
     await use(tab);
     await tab.close();
   },
-  measure: async ({ page, cpuSlowdown }, use, testInfo) => {
+  measure: async ({ page, cpuSlowdown, phoneOverUsb }, use, testInfo) => {
+    if (!phoneOverUsb) await showWholePage(page);
     await use(async (name, move) => {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuSlowdown });
@@ -117,6 +118,17 @@ export const test = base.extend<
     });
   },
 });
+
+const browserBars = 200;
+
+async function showWholePage(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { width, height } = await sizeOf(page);
+  const { windowId } = await cdp.send("Browser.getWindowForTarget");
+  const bounds = { width: Math.max(width, 500), height: height + browserBars };
+  await cdp.send("Browser.setWindowBounds", { windowId, bounds });
+  await cdp.detach();
+}
 
 function rendererOfWebGl(): string {
   const gl = document.createElement("canvas").getContext("webgl2");

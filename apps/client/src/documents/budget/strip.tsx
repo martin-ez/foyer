@@ -14,7 +14,7 @@ const whole = 100;
  *  it, or how much too much goes out. A tap on a part opens its kind. */
 export function Strip() {
   const { today } = useClock();
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
   const facts = useView((view) => {
     const now = budgetOf(view, today);
@@ -29,7 +29,7 @@ export function Strip() {
       {parts.length > 0 ? (
         <View role="group" aria-label="Where it goes" style={styles.strip}>
           {parts.map(({ id, hue, share, says }) => {
-            const open = () => places.open(id, "row");
+            const open = () => openPage(id, "row");
             return (
               <Pressable
                 key={id}
