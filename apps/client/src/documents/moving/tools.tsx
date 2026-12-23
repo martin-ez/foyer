@@ -1,4 +1,8 @@
+import { useStore } from "../frame/store";
+import { OpenedPictures } from "../pictures/opened-picture";
 import { WritingTools } from "../writing/writing-tools";
+import { HeldCard } from "./held-card";
+import { useHolding } from "./holding-context";
 import { MovingTools } from "./moving-tools";
 import { SortingTools } from "./sorting-tools";
 
@@ -10,6 +14,17 @@ export function Tools() {
       <WritingTools />
       <MovingTools />
       <SortingTools />
+    </>
+  );
+}
+
+/** What shows over the whole screen: the row someone holds, and the picture they opened. */
+export function OverAll() {
+  const held = useStore(useHolding().held);
+  return (
+    <>
+      {held ? <HeldCard held={held} /> : null}
+      <OpenedPictures />
     </>
   );
 }

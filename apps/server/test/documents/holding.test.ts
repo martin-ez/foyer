@@ -22,6 +22,7 @@ async function holdingOn(...rows: string[]) {
   const holding = new Holding(page.editor, page.household);
   holding.follow();
   const place = (after: string | null, parentId = home) => ({
+    paper: page.paper,
     place: { parentId, after, isInside: parentId !== home, y: 0 },
   });
   return { page, holding, ids: page.ids(), place };

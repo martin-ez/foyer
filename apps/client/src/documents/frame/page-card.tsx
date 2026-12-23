@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, use, useLayoutEffect, useRef } from "react";
 import {
   type HostInstance,
   Pressable,
@@ -9,13 +9,17 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Card } from "../design/card";
-import { useDesign } from "../design/design";
+import { type Design, OwnDesign, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { useFocusWhile } from "../design/focus";
 import { track } from "../design/moved-look";
 import { paces } from "../design/tokens";
+import { useColumn } from "./column";
+import { PageTrailContext } from "./frame-context";
 import { useOpenThing } from "./open-things";
+import { OverPage } from "./over-page";
 import { Store, useStore } from "./store";
+import { lastOf } from "./trail";
 
 type CardProps = {
   role: Role;
@@ -27,20 +31,28 @@ type CardProps = {
   children: ReactNode;
 };
 
-const open = new Store<ReactNode>(null);
+type Open = { card: ReactNode; page: string | null; design: Design };
+
+const open = new Store<Open | null>(null);
 
 /** A card that opens under the bar or at the foot of the screen, over the page and the button that
- *  adds, where `style` puts it to the sides. It closes with a tap beside it, with Back and with
- *  Escape. */
+ *  adds, where `style` puts it to the sides. On a wide screen that's over the column it's from. It
+ *  closes with a tap beside it, with Back and with Escape. */
 export function PageCard(props: CardProps) {
-  useLayoutEffect(() => open.set(<OpenCard {...props} />));
+  const design = useDesign();
+  const { id } = lastOf(use(PageTrailContext));
+  const page = useColumn() ? id : null;
+  useLayoutEffect(() => open.set({ card: <OpenCard {...props} />, page, design }));
   useLayoutEffect(() => () => open.set(null), []);
   return null;
 }
 
-/** Where cards open. */
-export function PageCards() {
-  return useStore(open);
+/** Where cards open: those of a column over it, `onPages`, and the others over the whole screen. */
+export function PageCards({ onPages }: { onPages: boolean }) {
+  const { card, page, design } = useStore(open) ?? {};
+  if (!design || page === undefined || onPages !== (page !== null)) return null;
+  const drawn = <OwnDesign design={design}>{card}</OwnDesign>;
+  return page === null ? drawn : <OverPage id={page}>{drawn}</OverPage>;
 }
 
 const overBar = 4;
@@ -72,7 +84,16 @@ function OpenCard({ role, label, atFoot = false, style, onClose, children }: Car
   );
 }
 
+const everywhere = -9999;
+
 const styles = StyleSheet.create({
-  beside: { ...StyleSheet.absoluteFill, cursor: "auto" },
+  beside: {
+    position: "absolute",
+    left: everywhere,
+    right: everywhere,
+    top: everywhere,
+    bottom: everywhere,
+    cursor: "auto",
+  },
   card: { position: "absolute" },
 });

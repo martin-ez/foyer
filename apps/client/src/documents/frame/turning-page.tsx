@@ -26,6 +26,7 @@ export function TurningPage({
   turning,
   buttons,
   over,
+  isWhole = false,
   children,
 }: {
   seed: string;
@@ -38,13 +39,21 @@ export function TurningPage({
   buttons: ReactNode;
   /** What stays over the sheets while they turn, such as something someone holds. */
   over?: ReactNode;
+  /** Whether its sheets are as wide as its column. */
+  isWhole?: boolean;
   children: (id: string, isShown: boolean) => ReactNode;
 }) {
   const styles = useStyles();
   const shown = sheets.find(({ id }) => id === at);
   const paint = { seed, hue };
   return (
-    <Page name={shown?.name ?? ""} paint={paint} behind={<PlacePaint {...paint} />} end={buttons}>
+    <Page
+      name={shown?.name ?? ""}
+      paint={paint}
+      behind={<PlacePaint {...paint} />}
+      end={buttons}
+      isWhole={isWhole}
+    >
       <View
         ref={turning.view as RefObject<never>}
         {...turning.swipes}

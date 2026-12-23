@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { type GestureResponderEvent, Pressable, StyleSheet, View } from "react-native";
 import { ChartPart } from "../design/chart-part";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
@@ -11,8 +11,9 @@ import { messages, named } from "../frame/messages";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
-import { useEditor, useOn } from "../writing/editor-context";
-import { OpenArrow, useRowParts } from "../writing/row-pieces";
+import { useClickOnItem } from "../writing/clicks";
+import { useEditor, useOn, useTyped } from "../writing/editor-context";
+import { useRowParts } from "../writing/row-pieces";
 import { RowPlace } from "../writing/row-place";
 import { TypingField } from "../writing/typing-field";
 import { budgetOf, type RowFacts, rowFacts, typedMonthly } from "./budget-now";
@@ -46,10 +47,12 @@ export const BudgetRow = memo(function BudgetRow({
 function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: RowFacts }) {
   const editor = useEditor();
   const household = useHousehold();
-  const { places, prepare } = useFrame();
+  const { open: openRow, prepare } = useFrame();
   const { grow } = useDesign();
   const styles = useStyles();
-  const on = useOn(id);
+  const at = { paper, id, parentId: paper.id, isTitle: false };
+  const on = useOn(at);
+  const typedName = useTyped(id);
   const parts = useRowParts(id);
   const ticking = useTicking(false);
   const isTyping = useRead(editor.on, (now) => now?.paper === paper);
@@ -59,17 +62,31 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
   const isHeading = facts.is === "heading";
   const mayType = isHeading || isTyping;
   const canWrite = mayType && (writer === null || on !== null) && (isOnline || editor.canWrite(id));
-  const name = on?.text ?? writer?.typed?.text ?? facts.name;
+  const name = typedName ?? writer?.typed?.text ?? facts.name;
   const typed = useView((view) => (on ? typedMonthly(view, id, name) : null));
   const spoken = name || (isHeading ? "Heading" : "No name");
-  const at = { paper, id, parentId: paper.id, isTitle: false };
   const { bar } = facts;
   const { hue } = factsOfKind(facts.kind);
-  const openPage = () => places.open(id, "row");
-  const pressed = () => (mayType && !canWrite ? editor.sayWhyNot(id) : openPage());
+  const openPage = () => openRow(id, "row");
+  const clicked = useClickOnItem(at, parts, "row", id);
+  const pressed = (event?: GestureResponderEvent) => {
+    if (event && clicked(event.nativeEvent as unknown as MouseEvent)) return;
+    if (mayType && !canWrite) editor.sayWhyNot(id);
+    else openPage();
+  };
   const kind = isHeading ? "smallHeading" : "item";
   return (
-    <RowPlace at={at} parts={parts} writer={writer}>
+    <RowPlace
+      at={at}
+      parts={parts}
+      writer={writer}
+      opens={
+        name === "" || isHeading
+          ? null
+          : { name: spoken, onPress: () => (on ? editor.open() : openPage()) }
+      }
+      {...({ onClick: clicked } as object)}
+    >
       <View
         style={[
           styles.row,
@@ -142,11 +159,10 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
           aria-label={isHeading ? "Why this can’t change now" : spoken}
           onPressIn={mayType ? undefined : () => prepare(id, "row")}
           onPress={pressed}
-          {...opensWithEnter(pressed)}
+          {...opensWithEnter(() => pressed())}
           style={[StyleSheet.absoluteFill, styles.opens]}
         />
       )}
-      {on && name !== "" && !isHeading ? <OpenArrow name={spoken} beside={false} /> : null}
     </RowPlace>
   );
 }

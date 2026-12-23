@@ -8,6 +8,7 @@ import { hatched, onlyShown } from "../design/only-shown";
 import { useAround, useTurning } from "../design/turning";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
+import { useColumn } from "../frame/column";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
@@ -42,6 +43,7 @@ export function MonthPage() {
       at={month}
       sheets={sheets.map((id) => ({ id, ...monthName(id, today) }))}
       turning={turning}
+      isWhole
       buttons={
         <TurnButtons
           before="The month before"
@@ -62,7 +64,8 @@ const Month = memo(function Month({ month }: { month: string }) {
   const clock = useClock();
   const styles = useStyles();
   const { edges, sizes, spacing, text, grow, scale } = useDesign();
-  const { height } = useWindowDimensions();
+  const { height: whole } = useWindowDimensions();
+  const height = useColumn()?.height ?? whole;
   const weeks = useView(({ asPlanned }) => monthFacts(asPlanned, clock, month));
   const title = edges.top + sizes.bar + sizes.underBar + Number(text.placeTitle.lineHeight);
   const top = title + spacing.heading - grow(aboveWeekdays) + grow(weekdaysTall);
@@ -127,7 +130,7 @@ function Day({
   day: MonthDay;
   row: { readonly current: HostInstance | null };
 } & Omit<WeekProps, "week">) {
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const { rows } = use(PagePartsContext);
   const { grow } = useDesign();
   const styles = useStyles();
@@ -143,6 +146,7 @@ function Day({
       },
       mark: null,
       name: null,
+      standsApart: true,
     });
     return () => {
       rows.delete(day);
@@ -152,7 +156,7 @@ function Day({
   const room = Math.floor((tall - grow(taken)) / grow(nameTall));
   const shown = showsNames ? namesThatFit(names.length, room) : 0;
   const more = names.length - shown;
-  const open = () => places.open(day, "row");
+  const open = () => openPage(day, "row");
   return (
     <Pressable
       ref={opens}

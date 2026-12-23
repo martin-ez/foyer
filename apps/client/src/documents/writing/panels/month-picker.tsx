@@ -15,8 +15,8 @@ export type Beside = { title: string; isSo: boolean; onPress: () => void };
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** A month to pick a day in, whose name is always there. A swipe to the side turns to the month
- *  before or after, and a tap on the name lists the months. `first` and `last` are the days chosen,
+/** A month to pick a day in, whose name is always there. A swipe to the side or a turn of
+ *  the wheel turns to the month before or after, and a tap on the name lists the months. `first` and `last` are the days chosen,
  *  and `today` is in red. */
 export function MonthPicker({
   first,
@@ -43,7 +43,9 @@ export function MonthPicker({
     if (chosen) setMonth(`${chosen.slice(0, 7)}-01`);
   }
   const drawn = useAround(month, addMonths);
-  const { view, shift, swipes, turn } = useTurning(month, (by) => setMonth(addMonths(month, by)));
+  const { view, shift, swipes, turn } = useTurning(month, (by) => setMonth(addMonths(month, by)), {
+    byWheel: true,
+  });
   const pick = useLatest(onPick);
   return (
     <View

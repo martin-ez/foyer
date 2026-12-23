@@ -1,7 +1,7 @@
 import { linkAlone } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemMark } from "../design/marks";
 import { elementOf } from "../design/moved-view";
@@ -9,6 +9,7 @@ import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
 import { clipped } from "../design/views";
 import { Words } from "../design/words";
+import { fitOf } from "../frame/columns";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
 import { itemFacts } from "../household/item-facts";
@@ -32,6 +33,7 @@ export function HeldCard({ held }: { held: Held }) {
   const clock = useClock();
   const styles = useStyles();
   const { sizes } = useDesign();
+  const isWide = fitOf(useWindowDimensions().width) > 1;
   const { id, ids, paper } = held;
   const hasMarks = paper.rules === null;
   const row = useView((view) => {
@@ -59,7 +61,7 @@ export function HeldCard({ held }: { held: Held }) {
         views.card = view && elementOf(view);
       }}
       aria-hidden
-      style={styles.card}
+      style={[styles.card, isWide && styles.carried]}
     >
       {row.item ? (
         <ItemMark
@@ -99,6 +101,13 @@ const useStyles = stylesFrom(({ colours, grow, radii, sizes, spacing }) => ({
     boxShadow: `0 ${grow(14)}px ${grow(28)}px ${grow(-8)}px ${colours.heldShadow}, 0 ${grow(2)}px ${grow(5)}px ${colours.closeShadow}`,
     opacity: 0,
     pointerEvents: "none",
+  },
+  carried: {
+    left: 0,
+    width: grow(300),
+    paddingVertical: spacing.mark,
+    paddingHorizontal: grow(14),
+    transformOrigin: "top left",
   },
   picture: { width: sizes.touch, height: sizes.touch, borderRadius: radii.openedPicture },
   name: { flex: 1, minWidth: 0 },

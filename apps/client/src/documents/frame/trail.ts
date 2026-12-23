@@ -1,9 +1,9 @@
 import { isIsoDate } from "@foyer/shared/documents";
 
 /** One page of the way someone came: the page, and how they opened it, as a place of the menu,
- *  from its row on the page before, or by following a link there. `row` is that row, where the
- *  same page has more than one on the page before. */
-export type Step = { id: string; way: "place" | "row" | "link"; row?: string };
+ *  from its row on the page it lives on, from its row on a list of a day, or by following a link
+ *  there. `row` is that row, where the same page has more than one on the page before. */
+export type Step = { id: string; way: "place" | "row" | "listed" | "link"; row?: string };
 
 /** The way someone came to the page they're on, from a place of the menu to the page itself. */
 export type Trail = readonly [Step, ...Step[]];
@@ -24,6 +24,20 @@ export function withOpened(trail: Trail, step: Step): Trail {
   return open < 0 ? [...trail, step] : upTo(trail, open);
 }
 
+/** `trail` after opening `step` from its page at `index`, which closes what was open after that
+ *  page, unless it's what's there already. */
+export function openedFrom(trail: Trail, index: number, step: Step): Trail {
+  if (trail[index + 1]?.id === step.id) return trail;
+  return withOpened(upTo(trail, index), step);
+}
+
+/** How many levels inside its space the page at `index` is. A link leads somewhere else, so the
+ *  levels start over from the page it opens. */
+export function levelAt(trail: Trail, index: number): number {
+  const link = trail.slice(0, index + 1).findLastIndex(({ way }) => way === "link");
+  return link < 0 ? index : index - link + 1;
+}
+
 /** The first pages of `trail`, up to the one at `index`. */
 export function upTo(trail: Trail, index: number): Trail {
   const [first, ...rest] = trail;
@@ -35,11 +49,11 @@ export function backFrom(trail: Trail): Trail | null {
   return trail.length > 1 ? upTo(trail, trail.length - 2) : null;
 }
 
-/** The pages above the last one that its bar names, each with its place in the trail. A link leads
- *  somewhere else, so past one only the page with the link is named. */
+/** The pages above the last one that its bar names, each with its place in the trail. A link and a
+ *  list of a day lead somewhere else, so past one only the page it's on is named. */
 export function namedAbove(trail: Trail): { id: string; index: number }[] {
   const above = trail.slice(0, -1).map(({ id }, index) => ({ id, index }));
-  const link = trail.findLastIndex(({ way }) => way === "link");
+  const link = trail.findLastIndex(({ way }) => way === "link" || way === "listed");
   return link < 0 ? above : above.slice(link === trail.length - 1 ? -1 : link);
 }
 

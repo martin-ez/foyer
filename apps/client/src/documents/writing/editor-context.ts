@@ -1,5 +1,5 @@
-import { createContext, use, useCallback, useSyncExternalStore } from "react";
-import type { Editor, On, WantedCaret } from "./editor";
+import { createContext, use, useSyncExternalStore } from "react";
+import type { At, Editor, On, WantedCaret } from "./editor";
 
 export const EditorContext = createContext<Editor>(null as unknown as Editor);
 
@@ -8,22 +8,36 @@ export function useEditor(): Editor {
   return use(EditorContext);
 }
 
-/** Where someone is, for the row or the title `id` alone, or null while they're elsewhere. */
-export function useOn(id: string): On | null {
+/** What tells the field of a row or a title from others, even when two pages in sight have the same. */
+export type Field = Pick<At, "paper" | "id" | "isTitle">;
+
+/** Where someone is, for one row or title alone, or null while they're elsewhere. */
+export function useOn(at: Field): On | null {
   const { on } = useEditor();
-  const look = () => {
+  return useSyncExternalStore(on.follow, () => {
     const now = on.get();
-    return now?.id === id ? now : null;
-  };
-  return useSyncExternalStore(on.follow, look);
+    return now && isAt(now, at) ? now : null;
+  });
 }
 
-/** The caret the field of `id` has to take, or null. */
-export function useWanted(id: string): WantedCaret | null {
-  const { wanted } = useEditor();
-  const look = useCallback(() => {
-    const now = wanted.get();
-    return now?.id === id ? now : null;
-  }, [wanted, id]);
-  return useSyncExternalStore(wanted.follow, look);
+/** What someone is typing here in the item or the line `id`, on whichever page they do, or null. */
+export function useTyped(id: string): string | null {
+  const { on } = useEditor();
+  return useSyncExternalStore(on.follow, () => {
+    const now = on.get();
+    return now?.id === id ? now.text : null;
+  });
+}
+
+/** The caret the field of one row or title has to take, or null. */
+export function useWanted(at: Field): WantedCaret | null {
+  const { wanted, on } = useEditor();
+  return useSyncExternalStore(wanted.follow, () => {
+    const [caret, now] = [wanted.get(), on.get()];
+    return caret?.id === at.id && now && isAt(now, at) ? caret : null;
+  });
+}
+
+function isAt(on: On, { paper, id, isTitle }: Field): boolean {
+  return on.id === id && on.paper === paper && on.isTitle === isTitle;
 }

@@ -9,6 +9,7 @@ import { movesAreInstant } from "../design/reduced-motion";
 import { paces } from "../design/tokens";
 import { useFrame } from "./frame-context";
 import type { MenuSpace } from "./library";
+import type { usePlaces } from "./menu-list";
 import { MenuRow } from "./menu-row";
 import { followOrder } from "./ordering";
 
@@ -16,10 +17,12 @@ import { followOrder } from "./ordering";
  *  another place among them, which only changes their own menu. */
 export function MenuSpaces({
   spaces,
+  brief,
   place,
 }: {
   spaces: MenuSpace[];
-  place: (id: string) => { chosen: boolean; onPress: () => void };
+  brief: boolean;
+  place: ReturnType<typeof usePlaces>;
 }) {
   const { library } = useFrame();
   const { scale } = useDesign();
@@ -80,7 +83,7 @@ export function MenuSpaces({
           <MenuRow
             icon={<SpaceTab hue={hue} size="tall" />}
             name={name}
-            {...(mine ? { note: "Only you" } : {})}
+            {...(mine ? { note: "Only you", brief } : {})}
             {...place(id)}
           />
         </View>

@@ -21,9 +21,10 @@ import { useTicking } from "../design/ticking";
 import { fromCorner, keepsCaret, scrollsDown } from "../design/views";
 import { Words } from "../design/words";
 import { Bar } from "./bar";
-import { covered } from "./covered";
-import { PagePartsContext, useFading } from "./parts";
-import { Store, useStore } from "./store";
+import { useColumn } from "./column";
+import { useCovered } from "./covered";
+import { PagePartsContext, useFading, usePart } from "./parts";
+import { Store } from "./store";
 import { TickButton } from "./tick-button";
 
 /** The page of a place or a space, or one of Settings' own: its name in large letters under its
@@ -218,7 +219,7 @@ export function ItemPage({
   );
 }
 
-const titleGoneAfter = 44;
+const titleGoneAfter = { onPhone: 44, onColumn: 60 };
 
 /** Any page: what scrolls, over what's painted `behind` it and under the bar, which says its `name`
  *  over its `paint` once the title is out of sight. */
@@ -227,6 +228,7 @@ export function Page({
   paint,
   behind,
   end,
+  isWhole = false,
   children,
 }: {
   name: string;
@@ -234,11 +236,24 @@ export function Page({
   behind: ReactNode;
   /** What's at the end of the bar. */
   end?: ReactNode;
+  /** Whether what's on it is as wide as its column, however wide that is, as a month is. */
+  isWhole?: boolean;
   children: ReactNode;
 }) {
+  const column = useColumn();
+  const styles = useStyles();
   const parts = use(PagePartsContext);
   const { edges, grow, sizes, spacing } = useDesign();
+  const words = usePart(parts, "words");
   const fadingPaint = useFading();
+  const isPainted = paint !== null;
+  const behindPage = useCallback(
+    (view: HostInstance | null) => {
+      parts.paint = isPainted && view ? elementOf(view) : null;
+      return fadingPaint(view);
+    },
+    [parts, isPainted, fadingPaint],
+  );
   const fadingBar = useFading();
   const scroller = useRef<ScrollViewInstance>(null);
   const titleGone = useRef(new Store(false)).current;
@@ -249,8 +264,9 @@ export function Page({
     },
     [parts],
   );
+  const goneAfter = grow(column ? titleGoneAfter.onColumn : titleGoneAfter.onPhone);
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
-    titleGone.set(nativeEvent.contentOffset.y > grow(titleGoneAfter));
+    titleGone.set(nativeEvent.contentOffset.y > goneAfter);
   const paper = {
     flexGrow: 1,
     paddingTop: edges.top + sizes.bar + sizes.underBar,
@@ -271,13 +287,15 @@ export function Page({
         style={[StyleSheet.absoluteFill, scrollsDown]}
         contentContainerStyle={paper}
       >
-        <View ref={fadingPaint} style={styles.behind}>
+        <View ref={behindPage} style={[places.behind, fromCorner]}>
           {behind}
         </View>
-        {children}
-        <RoomForCover />
+        <View ref={words} style={[styles.rest, column !== null && !isWhole && styles.words]}>
+          {children}
+          <RoomForCover />
+        </View>
       </ScrollView>
-      <View ref={fadingBar} style={styles.bar}>
+      <View ref={fadingBar} style={places.bar}>
         <Bar
           name={name}
           paint={paint}
@@ -292,16 +310,22 @@ export function Page({
 
 function RoomForCover() {
   const { edges, spacing } = useDesign();
-  const height = Math.max(0, useStore(covered) - edges.bottom - spacing.pageEnd);
+  const height = Math.max(0, useCovered() - edges.bottom - spacing.pageEnd);
   return <View style={{ height }} />;
 }
 
-const styles = StyleSheet.create({
+const places = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
   bar: { position: "absolute", left: 0, right: 0, top: 0 },
 });
 
-const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
+const useStyles = stylesFrom(({ beside, grow, sizes, spacing }) => ({
+  words: {
+    width: "100%",
+    maxWidth: beside.words,
+    marginHorizontal: "auto",
+    paddingHorizontal: beside.aroundWords,
+  },
   placeTitle: {
     flexDirection: "row",
     flexWrap: "wrap",

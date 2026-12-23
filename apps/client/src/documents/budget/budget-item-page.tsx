@@ -5,7 +5,7 @@ import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
 import { itemFacts } from "../household/item-facts";
 import { Document } from "../writing/document";
-import { useEditor, useOn } from "../writing/editor-context";
+import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { ItemSentence } from "./item-sentence";
@@ -38,15 +38,15 @@ export function BudgetItemPage({ id }: { id: string }) {
   });
   const last = useRef(found);
   last.current = found ?? last.current;
-  const on = useOn(id);
+  const isOn = useOn({ paper, id, isTitle: true }) !== null;
+  const typed = useTyped(id);
   const writer = useRead(household.writers, () => household.writerOf(id));
   const isOnline = useStore(household.connection.online);
   const item = last.current;
   if (!item) return null;
   const { mark, hue, tickedBy, occurrence, sentence, mayTick, isNew } = item;
   const at = { paper, id, parentId: item.parentId, isTitle: true };
-  const isOn = on?.isTitle === true;
-  const name = isOn ? on.text : (writer?.typed?.text ?? item.name);
+  const name = typed ?? writer?.typed?.text ?? item.name;
   const canWrite = found !== null && (isOn || writer === null) && (isOnline || editor.canWrite(id));
   return (
     <ItemPage

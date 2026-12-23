@@ -18,7 +18,7 @@ import { TickButton } from "./tick-button";
 
 /** An item in a list. A tap on it opens its page, which grows from here, and a tap on a task's ring
  *  ticks it. `place` tells it apart when the same item is on a page twice, and `way` says how its
- *  page is above this one: from its row, or by a link to where it lives. */
+ *  page is above this one: as one it holds, or as one that a list of a day only shows. */
 export function ItemRow({
   id,
   place = id,
@@ -47,11 +47,11 @@ export function ItemRow({
   said?: Said | undefined;
   /** What's at the end of the row, such as an amount. */
   aside?: ReactNode;
-  way?: "row" | "link";
+  way?: "row" | "listed";
   /** Opens the page some other way than over this one, as search does. */
   onOpen?: () => void;
 }) {
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const { rows } = use(PagePartsContext);
   const styles = useStyles();
   const ticking = useTicking(tickedBy !== undefined);
@@ -73,7 +73,7 @@ export function ItemRow({
     };
   }, [rows, place, id]);
   const ticked = tickedBy ? { tickedBy } : {};
-  const open = onOpen ?? (() => places.open(id, way, place));
+  const open = onOpen ?? (() => openPage(id, way, place));
   return (
     <View ref={row}>
       <Pressable

@@ -13,7 +13,7 @@ export function SortingTools() {
   useOpenThing("panel", dating, () => sorting.dating.set(false));
   if (!lit) return null;
   return (
-    <AlongBottom>
+    <AlongBottom page={lit.paper.pageId}>
       <SortingBar lit={lit} />
     </AlongBottom>
   );

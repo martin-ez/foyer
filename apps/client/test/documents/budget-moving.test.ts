@@ -52,7 +52,8 @@ const takesOut = (id: string) => device.make(change({ case: "delete", value: { i
 
 function drag(id: string, after: string | null, pageId?: string) {
   holding.lift(device.paper(pageId), id);
-  holding.hover({ place: { parentId: device.budget, after, isInside: false, y: 0 } });
+  const place = { parentId: device.budget, after, isInside: false, y: 0 };
+  holding.hover({ paper: device.paper(pageId), place });
   holding.letGo(true);
 }
 

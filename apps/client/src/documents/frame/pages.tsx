@@ -1,5 +1,4 @@
 import {
-  memo,
   type ReactNode,
   useCallback,
   useImperativeHandle,
@@ -8,14 +7,24 @@ import {
   useRef,
   useState,
 } from "react";
-import { type HostInstance, StyleSheet, View } from "react-native";
-import { stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
+import { type HostInstance, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { movesAreInstant } from "../design/reduced-motion";
-import { clipped, inertWhen, unseen } from "../design/views";
-import { FrameContext, PageTrailContext, useFrame } from "./frame-context";
-import { emptyParts, type PageParts, PagePartsContext, rowOf } from "./parts";
+import {
+  type BesideStage,
+  bandOn,
+  besideStage,
+  joinOf,
+  type LeftRow,
+  type MovingColumn,
+} from "./beside-stage";
+import { Blocks } from "./blocks";
+import { type ColumnBox, fitOf, type WideLayout, wideLayout } from "./columns";
+import { FrameContext, type FrameParts, useFrame } from "./frame-context";
+import { Layer, type LayerProps } from "./layer";
+import { ColumnsContext } from "./over-page";
+import { emptyParts, type PageParts, rowOf } from "./parts";
 import type { Place } from "./places";
 import { linkStage, openingStage, type Stage } from "./stage";
 import {
@@ -24,10 +33,11 @@ import {
   lastOf,
   type Move,
   moveBetween,
+  openedFrom,
+  type Step,
   sheetOf,
   type Trail,
   upTo,
-  withOpened,
 } from "./trail";
 
 /** Moves the page back with a finger. `pull` puts it `share` of the way off, and `letGo` lets it
@@ -43,7 +53,9 @@ type Drawn = { trail: Trail; other: Trail | null; prepared: Trail | null };
 type Running = { stage: Stage; move: Move };
 
 /** The pages on the way to the one someone is on, each kept as they left it, and the moves between
- *  them. A move changes course from wherever it is, and nothing waits for one. */
+ *  them. On a phone the last one fills the screen, a move changes course from wherever it is, and
+ *  nothing waits for one. On a wide screen as many as fit stand side by side, and the levels above
+ *  those are blocks. */
 export function Pages({
   ref,
   children,
@@ -54,7 +66,11 @@ export function Pages({
 }) {
   const frame = useFrame();
   const { places } = frame;
-  const { colours } = useDesign();
+  const design = useDesign();
+  const { colours, grow, beside } = design;
+  const { width, height: windowHeight } = useWindowDimensions();
+  const isWide = fitOf(width) > 1;
+  const height = windowHeight - beside.top - beside.bottom;
   const [drawn, setDrawn] = useState<Drawn>(() => ({
     trail: places.place.get().trail,
     other: null,
@@ -63,8 +79,11 @@ export function Pages({
   const cover = useRef<HostInstance>(null);
   const parts = useRef(new Map<string, PageParts>());
   const running = useRef<Running | null>(null);
+  const runningBeside = useRef<BesideStage | null>(null);
+  const leftRows = useRef<LeftRow[]>([]);
   const pulling = useRef<{ share: number } | null>(null);
   const shown = useRef(drawn.trail);
+  const boxes = useRef(new Map<string, ColumnBox>());
 
   const partsOf = useCallback((key: string) => {
     const kept = parts.current.get(key) ?? emptyParts();
@@ -75,7 +94,9 @@ export function Pages({
   const land = useCallback(() => {
     running.current?.stage.finish();
     running.current = null;
-    setDrawn((before) => ({ ...before, other: null }));
+    runningBeside.current?.finish();
+    runningBeside.current = null;
+    setDrawn((before) => (before.other ? { ...before, other: null } : before));
   }, []);
 
   const change = useCallback(
@@ -84,6 +105,15 @@ export function Pages({
       if (keyOf(from) === keyOf(trail)) return;
       shown.current = trail;
       pulling.current = null;
+      if (isWide) {
+        runningBeside.current?.finish();
+        runningBeside.current = null;
+        const isSame = sheetOf(from) === sheetOf(trail) || from[0].id !== trail[0].id;
+        const moves = !instant && !isSame && !movesAreInstant();
+        leftRows.current = moves ? rowsLeft(from, trail, partsOf) : [];
+        setDrawn({ trail, other: moves ? from : null, prepared: null });
+        return;
+      }
       const move = moveBetween(from, trail);
       const now = running.current;
       if (now && move && !instant && sameMove(now.move, move)) {
@@ -98,13 +128,15 @@ export function Pages({
       const moves = move !== null && !instant && !movesAreInstant();
       setDrawn({ trail, other: moves ? from : null, prepared: null });
     },
-    [land],
+    [land, isWide, partsOf],
   );
   useLayoutEffect(() => {
     const look = () => change(places.place.get());
     look();
     return places.place.follow(look);
   }, [places, change]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Runs when the window's width changes.
+  useLayoutEffect(() => land, [width, land]);
 
   const stageFor = useCallback(
     (move: Move): Stage | null => {
@@ -121,14 +153,30 @@ export function Pages({
         up,
         far: deeper.length > shallower.length + 1,
       };
-      return opened?.way === "link" ? linkStage(setting) : openingStage(setting);
+      const isElsewhere = opened?.way === "link" || opened?.way === "listed";
+      return isElsewhere ? linkStage(setting) : openingStage(setting);
     },
     [partsOf, colours],
   );
 
   useLayoutEffect(() => {
     const { trail, other } = drawn;
-    if (!other || running.current) return;
+    if (!other || running.current || runningBeside.current) return;
+    if (isWide) {
+      const columns = movingColumns(other, trail, partsOf, (each) =>
+        wideLayout(each, width, design),
+      );
+      const stage = besideStage({
+        columns,
+        leftRows: leftRows.current,
+        height,
+        grow,
+        aroundWords: (wide) => Math.max(0, (wide - beside.words) / 2),
+      });
+      runningBeside.current = stage;
+      stage.motion.to(1, stage.pace, land);
+      return;
+    }
     const pulled = pulling.current;
     const move = pulled ? moveBetween(trail, other) : moveBetween(other, trail);
     const stage = move && stageFor(move);
@@ -136,15 +184,20 @@ export function Pages({
     running.current = { stage, move };
     if (pulled) stage.motion.set(1 - pulled.share);
     else stage.motion.to(move.up ? 0 : 1, move.up ? stage.going : stage.coming, land);
-  }, [drawn, stageFor, land]);
+  }, [drawn, stageFor, land, isWide, width, height, design, grow, beside, partsOf]);
 
   const inFront = useRef(drawn.trail);
   useLayoutEffect(() => {
     const from = inFront.current;
     inFront.current = drawn.trail;
     if (keyOf(from) === keyOf(drawn.trail)) return;
-    focusOnRowOfOrTitle(lastOf(from).id, partsOf(sheetOf(drawn.trail)));
-  }, [drawn.trail, partsOf]);
+    const isOnPage = pagesOf(drawn.trail).some(
+      (page) =>
+        places.isShown(lastOf(page).id) &&
+        partsOf(sheetOf(page)).page?.contains(document.activeElement),
+    );
+    if (!isOnPage) focusOnRowOfOrTitle(lastOf(from).id, partsOf(sheetOf(drawn.trail)));
+  }, [drawn.trail, partsOf, places]);
 
   useImperativeHandle(
     ref,
@@ -152,7 +205,7 @@ export function Pages({
       pullBack: () => {
         const from = shown.current;
         const to = backFrom(from);
-        if (!to) return null;
+        if (!to || isWide) return null;
         running.current?.stage.finish();
         running.current = null;
         const pull = { share: 0 };
@@ -176,86 +229,167 @@ export function Pages({
         };
       },
     }),
-    [places, land],
+    [places, land, isWide],
   );
 
-  const prepare = useCallback((id: string, way: "row" | "link") => {
-    if (running.current) return;
-    const prepared = withOpened(shown.current, { id, way });
-    if (prepared.length <= shown.current.length) return;
+  const prepare = useCallback<FrameParts["prepare"]>((id, way, from) => {
+    if (running.current || runningBeside.current) return;
+    const at = shown.current.findIndex((step) => step.id === from);
+    const index = at < 0 ? shown.current.length - 1 : at;
+    const prepared = openedFrom(shown.current, index, { id, way });
+    if (prepared.length <= index + 1 || prepared === shown.current) return;
     setDrawn((before) => ({ ...before, prepared }));
   }, []);
-  const parentFrame = useMemo(() => ({ ...frame, prepare }), [frame, prepare]);
+  const open = useCallback<FrameParts["open"]>(
+    (id, way, row) => places.open(id, way, row),
+    [places],
+  );
+  const parentFrame = useMemo(() => ({ ...frame, prepare, open }), [frame, prepare, open]);
 
-  const layers = new Map<string, Trail>();
-  for (const trail of [drawn.trail, drawn.other, drawn.prepared]) {
-    trail?.forEach((_, index) => {
-      const page = upTo(trail, index);
-      layers.set(sheetOf(page), page);
-    });
+  const layers = isWide
+    ? columnLayers(drawn, boxes.current, (trail) => wideLayout(trail, width, design))
+    : screenLayers(drawn);
+  for (const key of layers.keys()) partsOf(key);
+  const columns = new Map<string, ColumnBox>();
+  for (const { trail, front, box } of layers.values()) {
+    if (front && box) columns.set(lastOf(trail).id, box);
   }
   useLayoutEffect(() => {
     for (const key of parts.current.keys()) if (!layers.has(key)) parts.current.delete(key);
+    boxes.current = new Map(
+      [...layers].flatMap(([key, { box }]) => (box ? [[key, box] as const] : [])),
+    );
   });
-  const front = sheetOf(drawn.trail);
-  const behind = drawn.other && sheetOf(drawn.other);
   return (
     <FrameContext value={parentFrame}>
-      {[...layers].map(([key, trail]) => (
-        <Layer
-          key={key}
-          trail={trail}
-          front={key === front}
-          seen={key === front || key === behind}
-          parts={partsOf(key)}
-        />
-      ))}
-      <View ref={cover} aria-hidden style={styles.cover} />
-      {children}
+      <ColumnsContext value={isWide ? columns : null}>
+        {isWide ? (
+          <Blocks trail={drawn.trail} layout={wideLayout(drawn.trail, width, design)} />
+        ) : null}
+        {[...parts.current].map(([key, partsOfPage]) => {
+          const layer = layers.get(key);
+          return layer ? (
+            <Layer key={key} {...layer} parts={partsOfPage} height={height} prepare={prepare} />
+          ) : null;
+        })}
+        <View ref={cover} aria-hidden style={styles.cover} />
+        {children}
+      </ColumnsContext>
     </FrameContext>
   );
 }
 
-const PageOf = memo(function PageOf({ id }: { id: string }) {
-  const { library } = useFrame();
-  return <library.Page id={id} />;
-});
+type LayerOf = Omit<LayerProps, "parts" | "height" | "prepare">;
 
-const Layer = memo(
-  function Layer({
-    trail,
-    front,
-    seen,
-    parts,
-  }: {
-    trail: Trail;
-    front: boolean;
-    seen: boolean;
-    parts: PageParts;
-  }) {
-    const styles = useStyles();
-    const page = useCallback(
-      (view: HostInstance | null) => {
-        parts.page = view && elementOf(view);
-      },
-      [parts],
+function screenLayers({ trail, other, prepared }: Drawn): Map<string, LayerOf> {
+  const front = sheetOf(trail);
+  const behind = other && sheetOf(other);
+  const layers = new Map<string, LayerOf>();
+  for (const page of [trail, other, prepared].flatMap((each) => (each ? pagesOf(each) : []))) {
+    const key = sheetOf(page);
+    const isFront = key === front;
+    layers.set(key, {
+      trail: page,
+      front: isFront,
+      seen: isFront || key === behind,
+      box: null,
+      above: 0,
+      opened: null,
+    });
+  }
+  return layers;
+}
+
+function columnLayers(
+  { trail, other, prepared }: Drawn,
+  lastBoxes: ReadonlyMap<string, ColumnBox>,
+  layoutOf: (trail: Trail) => WideLayout,
+): Map<string, LayerOf> {
+  const drawingsOf = (each: Trail | null): Drawings => {
+    const layout = each && layoutOf(each);
+    return new Map(
+      (each ? pagesOf(each) : []).map((page, index) => {
+        const box = layout?.columns[index - layout.first] ?? null;
+        return [sheetOf(page), { page, index, box, opened: each?.[index + 1] ?? null }];
+      }),
     );
-    return (
-      <View ref={page} {...inertWhen(!front)} style={[styles.page, !seen && unseen]}>
-        <PagePartsContext value={parts}>
-          <PageTrailContext value={trail}>
-            <PageOf id={lastOf(trail).id} />
-          </PageTrailContext>
-        </PagePartsContext>
-      </View>
+  };
+  const [now, was, next] = [drawingsOf(trail), drawingsOf(other), drawingsOf(prepared)];
+  const [first] = layoutOf(trail).columns;
+  const layers = new Map<string, LayerOf>();
+  for (const key of new Set([...now.keys(), ...was.keys(), ...next.keys()])) {
+    const [isNow, wasOne, isNext] = [now.get(key), was.get(key), next.get(key)];
+    const { page, index } = (isNow ?? wasOne ?? isNext) as Drawing;
+    const inSight = isNow?.box ? isNow : wasOne?.box ? wasOne : null;
+    const front = isNow?.box != null;
+    layers.set(key, {
+      trail: page,
+      front,
+      seen: inSight !== null,
+      box: inSight?.box ?? lastBoxes.get(key) ?? isNext?.box ?? first ?? null,
+      above: isNow && !front ? 0 : 20 - index * 2 + (front ? 0 : 1),
+      opened: inSight?.opened ?? null,
+    });
+  }
+  return layers;
+}
+
+type Drawing = { page: Trail; index: number; box: ColumnBox | null; opened: Step | null };
+
+type Drawings = ReadonlyMap<string, Drawing>;
+
+function pagesOf(trail: Trail): Trail[] {
+  return trail.map((_, index) => upTo(trail, index));
+}
+
+function movingColumns(
+  from: Trail,
+  to: Trail,
+  partsOf: (key: string) => PageParts,
+  layoutOf: (trail: Trail) => WideLayout,
+): MovingColumn[] {
+  const boxesOf = (trail: Trail) => {
+    const { columns, first } = layoutOf(trail);
+    return new Map(
+      pagesOf(trail).map((page, index) => [sheetOf(page), columns[index - first] ?? null]),
     );
-  },
-  (before, after) =>
-    JSON.stringify(before.trail) === JSON.stringify(after.trail) &&
-    before.front === after.front &&
-    before.seen === after.seen &&
-    before.parts === after.parts,
-);
+  };
+  const [before, after] = [boxesOf(from), boxesOf(to)];
+  const pages = [...pagesOf(to), ...pagesOf(from).filter((page) => !after.has(sheetOf(page)))];
+  return pages.flatMap((page): MovingColumn[] => {
+    const key = sheetOf(page);
+    const was = before.get(key) ?? null;
+    const now = after.get(key) ?? null;
+    if (!was && !now) return [];
+    const isLinked = lastOf(page).way === "link";
+    const change = now
+      ? was
+        ? "stays"
+        : before.has(key)
+          ? "unfolds"
+          : "arrives"
+      : after.has(key)
+        ? "folds"
+        : "leaves";
+    return [{ parts: partsOf(key), change, was, now, isLinked }];
+  });
+}
+
+function rowsLeft(from: Trail, to: Trail, partsOf: (key: string) => PageParts): LeftRow[] {
+  return pagesOf(from).flatMap((page, index): LeftRow[] => {
+    if (from[index + 1]?.id === to[index + 1]?.id) return [];
+    const on = partsOf(sheetOf(page));
+    const band = bandOn(on);
+    if (!band) return [];
+    const join = joinOf(on);
+    const copy = join && (join.cloneNode(true) as HTMLElement);
+    if (join && copy) {
+      copy.style.right = "auto";
+      copy.style.width = `${join.offsetWidth}px`;
+    }
+    return [{ on, band, copy }];
+  });
+}
 
 function sameMove(one: Move, other: Move): boolean {
   return (
@@ -272,7 +406,3 @@ function focusOnRowOfOrTitle(left: string, { page, rows, heading }: PageParts) {
 const styles = StyleSheet.create({
   cover: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
 });
-
-const useStyles = stylesFrom(({ colours }) => ({
-  page: { ...StyleSheet.absoluteFill, ...clipped, ...grain, backgroundColor: colours.paper },
-}));

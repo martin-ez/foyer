@@ -51,12 +51,12 @@ export const BlockOf = memo(function BlockOf({
   const { id, place, name, hue, task, parentId, column, columns, minutes, hours, isToCome } = block;
   const editor = useEditor();
   const household = useHousehold();
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const { colours, grow } = useDesign();
   const styles = useStyles();
-  const on = useOn(id);
-  const isNamed = on?.paper === paper && editor.isAtHour(id);
   const at: At = { paper, id, parentId, isTitle: false };
+  const on = useOn(at);
+  const isNamed = on !== null && editor.isAtHour(id);
   const parts = useBlockParts(id, place);
   const pen = block.tickedBy === null ? null : household.penOf(block.tickedBy);
   const ticking = useTicking(pen !== null);
@@ -67,7 +67,7 @@ export const BlockOf = memo(function BlockOf({
   const away = useRead(holding.held, (held) =>
     held?.place === place && held.from === paper.day ? (held.sized ? "sized" : "moved") : null,
   );
-  const open = () => places.open(id, "link", place);
+  const open = () => openPage(id, "listed", place);
   return (
     <View
       ref={parts.row}
@@ -111,7 +111,7 @@ export const BlockOf = memo(function BlockOf({
           ref={parts.opens}
           role="link"
           aria-label={block.spoken}
-          onPressIn={() => prepare(id, "link")}
+          onPressIn={() => prepare(id, "listed")}
           onPress={open}
           {...opensWithEnter(open)}
           style={StyleSheet.absoluteFill}

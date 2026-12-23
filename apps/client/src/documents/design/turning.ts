@@ -17,7 +17,7 @@ export const leftEdge = 28;
 
 const takesHold = 10;
 const flick = { points: 24, speed: 0.3 };
-const wheelTurns = 30;
+const wheel = { turns: 30, restsAfter: 160 };
 
 /** What turns something such as a month to the one before or after it. */
 export type Turning = {
@@ -34,13 +34,18 @@ export type Turning = {
 
 /** Turns something by a swipe to the side: `at` says which one is shown, and `onTurned` shows the
  *  one after, or the one before for -1. A swipe turns once it's `past` that share of the width, or
- *  quick enough. */
-export function useTurning(at: string, onTurned: (by: number) => void, past = 0.3): Turning {
+ *  quick enough. So does each swipe on a trackpad, and where nothing scrolls, `byWheel` lets a
+ *  mouse's wheel turn it too. */
+export function useTurning(
+  at: string,
+  onTurned: (by: number) => void,
+  { past = 0.3, byWheel = false } = {},
+): Turning {
   const view = useRef<HostInstance>(null);
   const [motion] = useState(() => new Motion(0));
   const [width, setWidth] = useState(0);
-  const latest = useRef({ onTurned, width, past });
-  latest.current = { onTurned, width, past };
+  const latest = useRef({ onTurned, width, past, byWheel });
+  latest.current = { onTurned, width, past, byWheel };
   useLayoutEffect(() => {
     if (!view.current) return;
     const element = elementOf(view.current);
@@ -56,7 +61,7 @@ export function useTurning(at: string, onTurned: (by: number) => void, past = 0.
     let going: number | null = null;
     let isLanding = false;
     const waiting: number[] = [];
-    let wheel = 0;
+    let rolled = { by: 0, at: 0, hasTurned: false };
     let swiped = false;
     const land = () => {
       const by = going;
@@ -107,11 +112,15 @@ export function useTurning(at: string, onTurned: (by: number) => void, past = 0.
       onClickCapture: (event: { stopPropagation: () => void }) => {
         if (swiped) event.stopPropagation();
       },
-      onWheel: ({ deltaX }: { deltaX: number }) => {
-        wheel += deltaX;
-        if (Math.abs(wheel) < wheelTurns || motion.value !== 0) return;
-        turn(wheel > 0 ? 1 : -1);
-        wheel = 0;
+      onWheel: ({ deltaX, deltaY, timeStamp }: WheelEvent) => {
+        const isRested = timeStamp - rolled.at > wheel.restsAfter;
+        const isAside = Math.abs(deltaX) > Math.abs(deltaY);
+        const by = isAside ? deltaX : latest.current.byWheel ? deltaY : 0;
+        const { by: before, hasTurned } = isRested ? { by: 0, hasTurned: false } : rolled;
+        rolled = { by: before + by, at: timeStamp, hasTurned };
+        if (hasTurned || Math.abs(rolled.by) < wheel.turns) return;
+        rolled.hasTurned = true;
+        turn(rolled.by > 0 ? 1 : -1);
       },
     } as ViewProps;
     const drop = () => {

@@ -1,4 +1,5 @@
 import { dayOf, lastDayOf, shownIn } from "@foyer/shared/documents";
+import { useEffect, useEffectEvent } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { useStore } from "../frame/store";
@@ -27,6 +28,10 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
   const line = useView((view) => {
     const item = view.item(id);
     return { isItem: item !== undefined, when: item ? view.currentOf(item, clock)?.when : null };
+  });
+  useNumberKeys((number) => {
+    const space = spaces[number - 1];
+    if (space && !isDating) sorting.send(space.id);
   });
   const shown = line.when && shownIn(line.when, clock.timeZone);
   const first = shown ? dayOf(shown.starts) : null;
@@ -77,6 +82,18 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
       </View>
     </BottomBar>
   );
+}
+
+function useNumberKeys(pressed: (number: number) => void) {
+  const press = useEffectEvent(pressed);
+  useEffect(() => {
+    const down = ({ key, metaKey, ctrlKey, altKey, repeat, defaultPrevented }: KeyboardEvent) => {
+      if (metaKey || ctrlKey || altKey || repeat || defaultPrevented) return;
+      if (/^[1-9]$/.test(key)) press(Number(key));
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
 }
 
 const useStyles = stylesFrom(({ grow, lines, spacing }) => ({

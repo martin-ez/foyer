@@ -1,13 +1,13 @@
-import { type ReactNode, useRef } from "react";
-import { type HostInstance, Pressable, View } from "react-native";
+import type { ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
-import { stylesFrom, useDesign } from "../design/design";
+import { stylesFrom } from "../design/design";
 import type { Icon } from "../design/icons";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
-import { useCovers } from "../frame/covered";
+import { Bar } from "./along-bottom";
 
-/** What can be done with rows of a page, along the bottom of the screen in the colour of the page's
+/** What can be done with rows of a page, along the bottom in the colour of the page's
  *  space, under what it `says` of them and what ends it. */
 export function BottomBar({
   label,
@@ -22,30 +22,19 @@ export function BottomBar({
   onDone: () => void;
   children: ReactNode;
 }) {
-  const { colours } = useDesign();
   const styles = useStyles();
-  const place = useRef<HostInstance>(null);
-  useCovers(place);
-  const { panel, panelEdge } = colours.hues[hue];
   return (
-    <View
-      ref={place}
-      role="toolbar"
-      aria-label={label}
-      style={[styles.place, { backgroundColor: panel, borderColor: panelEdge }]}
-    >
-      <View style={styles.inside}>
-        <View style={styles.top}>
-          <Words kind="chosenCount" role="status">
-            {says}
-          </Words>
-          <Pressable role="button" onPress={onDone} style={styles.done}>
-            <Words kind="button">Done</Words>
-          </Pressable>
-        </View>
-        {children}
+    <Bar role="toolbar" label={label} hue={hue}>
+      <View style={styles.top}>
+        <Words kind="chosenCount" role="status">
+          {says}
+        </Words>
+        <Pressable role="button" onPress={onDone} style={styles.done}>
+          <Words kind="button">Done</Words>
+        </Pressable>
       </View>
-    </View>
+      {children}
+    </Bar>
   );
 }
 
@@ -83,16 +72,7 @@ export function BarAction({
   );
 }
 
-const useStyles = stylesFrom(({ edges, grow, lines, radii, sizes, spacing }) => ({
-  place: {
-    borderTopWidth: lines.hair,
-    borderTopLeftRadius: radii.card,
-    borderTopRightRadius: radii.card,
-    paddingTop: grow(4),
-    paddingHorizontal: grow(8),
-    paddingBottom: edges.bottom + spacing.close,
-  },
-  inside: { width: "100%", maxWidth: grow(520), alignSelf: "center" },
+const useStyles = stylesFrom(({ radii, sizes, spacing }) => ({
   top: {
     flexDirection: "row",
     alignItems: "center",

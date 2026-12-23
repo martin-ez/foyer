@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
+  use,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -12,9 +13,11 @@ import { useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import type { TextKind } from "../design/tokens";
 import { fieldOver } from "../design/typed";
+import { PagePartsContext } from "../frame/parts";
 import { useHousehold } from "../household/household-context";
 import type { At } from "./editor";
 import { useEditor, useOn, useWanted } from "./editor-context";
+import { lineBeside } from "./line-beside";
 import { isUndo } from "./undo-key";
 
 const ours = "data-writes";
@@ -54,8 +57,9 @@ export function TypingField({
   const household = useHousehold();
   const { text, colours } = useDesign();
   const field = useRef<HTMLTextAreaElement>(null);
-  const wanted = useWanted(at.id);
-  const on = useOn(at.id);
+  const parts = use(PagePartsContext);
+  const wanted = useWanted(at);
+  const on = useOn(at);
   const hasPanel = on?.panel != null;
   const isOn = on !== null;
 
@@ -102,6 +106,11 @@ export function TypingField({
       isDone();
       return editor.takeBack();
     }
+    const asked = { d: "date", enter: "page" }[key.toLowerCase()];
+    if ((metaKey || ctrlKey) && !altKey && !shiftKey && asked) {
+      isDone();
+      return asked === "date" ? editor.giveDate() : editor.goInto();
+    }
     if (metaKey || ctrlKey) {
       const style = { b: "bold", i: "italic" }[key.toLowerCase()];
       if (style !== "bold" && style !== "italic") return;
@@ -117,8 +126,17 @@ export function TypingField({
       isDone();
       return editor.step(key === "ArrowUp" ? "up" : "down");
     }
-    if (altKey || (shiftKey && key !== "Enter") || !editor.press(key, repeat)) return;
+    if (altKey || (shiftKey && key !== "Enter")) return;
+    if (editor.press(key, repeat)) return isDone();
+    const way = { ArrowUp: "up", ArrowDown: "down" }[key];
+    if (way !== "up" && way !== "down") return;
+    if (element.selectionStart !== element.selectionEnd) return;
+    const caret = element.selectionStart;
+    const from = { id: at.isTitle ? null : at.id, caret };
+    const next = lineBeside(parts, from, way, (id) => editor.canWriteRow(id));
+    if (!next) return;
     isDone();
+    editor.goToRow(at.paper, next.id, next.caret);
   };
   const pasted = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const { files, types } = event.clipboardData;

@@ -18,12 +18,15 @@ export type OtherCaret = { at: number; pen: Pen };
  *  links open what they lead to, unless someone types there: `linksOpen` says which. One to
  *  something the person can't see is only grey words. */
 export function WrittenWords({
+  row,
   pieces,
   kind,
   hint = "",
   caret,
   linksOpen,
 }: {
+  /** The row they're on, for the page a link opens to come back to. */
+  row?: string;
   pieces: readonly Piece[];
   kind: TextKind;
   /** What it says while there are no words. */
@@ -49,7 +52,7 @@ export function WrittenWords({
     const item = piece.whole ? linkedItem(piece.marks.at(-1) ?? "") : null;
     // biome-ignore-start lint/suspicious/noArrayIndexKey: a stretch of words is only its place.
     return item ? (
-      <ItemLink key={index} id={item} opens={linksOpen}>
+      <ItemLink key={index} id={item} row={row} opens={linksOpen}>
         {words}
       </ItemLink>
     ) : piece.bold || piece.italic ? (
@@ -75,7 +78,17 @@ export function WrittenWords({
   );
 }
 
-function ItemLink({ id, opens, children }: { id: string; opens: boolean; children: ReactNode }) {
+function ItemLink({
+  id,
+  row,
+  opens,
+  children,
+}: {
+  id: string;
+  row: string | undefined;
+  opens: boolean;
+  children: ReactNode;
+}) {
   const { colours } = useDesign();
   const hue = useView((view) => {
     const item = view.item(id);
@@ -83,7 +96,7 @@ function ItemLink({ id, opens, children }: { id: string; opens: boolean; childre
   });
   if (!hue) return <Text style={{ color: colours.label }}>{children}</Text>;
   return (
-    <PageLink id={id} hue={hue} opens={opens}>
+    <PageLink id={id} row={row} hue={hue} opens={opens}>
       {children}
     </PageLink>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Pressable, type StyleProp, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
 import { Picture } from "../design/picture";
@@ -16,20 +16,15 @@ const narrowestTablet = 600;
 /** Says Foyer is offline, at the top right of every page, for as long as it is. It opens a card
  *  with what still works, how many changes wait on this device, and a way to try again. */
 export function OfflineSign() {
-  const { connection } = useFrame().library;
-  const online = useStore(connection.online);
-  const [open, setOpen] = useState(false);
+  const offline = useOffline();
   const styles = useStyles();
-  useEffect(() => {
-    if (online) setOpen(false);
-  }, [online]);
-  if (online) return null;
+  if (!offline) return null;
   return (
     <>
       <Pressable
         role="button"
-        aria-expanded={open}
-        onPress={() => setOpen(!open)}
+        aria-expanded={offline.isOpen}
+        onPress={offline.onPress}
         style={styles.sign}
       >
         <Picture icon="offline" size={20} line="strong" tone="label" />
@@ -37,12 +32,33 @@ export function OfflineSign() {
           Offline
         </Words>
       </Pressable>
-      {open ? <OfflineCard onClose={() => setOpen(false)} /> : null}
+      {offline.isOpen ? <OfflineCard style={styles.underSign} onClose={offline.onClose} /> : null}
     </>
   );
 }
 
-function OfflineCard({ onClose }: { onClose: () => void }) {
+/** Whether the card about being offline is open, and what opens and closes it, or null while Foyer
+ *  is online. */
+export function useOffline() {
+  const online = useStore(useFrame().library.connection.online);
+  const [isOpen, setOpen] = useState(false);
+  useEffect(() => {
+    if (online) setOpen(false);
+  }, [online]);
+  if (online) return null;
+  return { isOpen, onPress: () => setOpen(!isOpen), onClose: () => setOpen(false) };
+}
+
+/** The card about being offline, where `style` puts it: under the bar, or `atFoot` of the screen. */
+export function OfflineCard({
+  atFoot = false,
+  style,
+  onClose,
+}: {
+  atFoot?: boolean;
+  style: StyleProp<ViewStyle>;
+  onClose: () => void;
+}) {
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const { connection } = useFrame().library;
@@ -51,7 +67,13 @@ function OfflineCard({ onClose }: { onClose: () => void }) {
   const trying = useStore(connection.trying);
   const title = limited ? "Today’s limit is reached" : "You’re offline";
   return (
-    <PageCard role="dialog" label={title} style={styles.card} onClose={onClose}>
+    <PageCard
+      role="dialog"
+      label={title}
+      atFoot={atFoot}
+      style={[styles.card, style]}
+      onClose={onClose}
+    >
       <Words kind="smallHeading">{title}</Words>
       <Words kind="text" tone="ink" style={styles.words}>
         {limited ? "Foyer is back in step once the limit starts again. Until then, you" : "You"} can
@@ -82,8 +104,8 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     height: sizes.touch,
     paddingHorizontal: spacing.close,
   },
+  underSign: { right: spacing.beside },
   card: {
-    right: spacing.beside,
     width: grow(306),
     maxWidth: "94%",
     padding: spacing.card,

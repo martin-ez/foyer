@@ -11,7 +11,7 @@ import { PagePartsContext } from "./parts";
 /** A row that leads to a page which isn't an item, such as one of Settings' own, by its name, with
  *  what it `says` at the end. The page grows from here. */
 export function PageRow({ id, name, says }: { id: string; name: string; says?: string }) {
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const { rows } = use(PagePartsContext);
   const styles = useStyles();
   const row = useRef<HostInstance>(null);
@@ -24,7 +24,7 @@ export function PageRow({ id, name, says }: { id: string; name: string; says?: s
       rows.delete(id);
     };
   }, [rows, id]);
-  const open = () => places.open(id, "row");
+  const open = () => openPage(id, "row");
   return (
     <Pressable
       ref={row}

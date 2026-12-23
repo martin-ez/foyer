@@ -1,6 +1,7 @@
 import type { RowKind } from "@foyer/shared/documents";
 import { ScrollView, View } from "react-native";
 import { BudgetTools, type OnBudget } from "../budget/budget-tools";
+import { Card } from "../design/card";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { Drawing } from "../design/drawing";
@@ -36,10 +37,39 @@ export type OnFacts = {
 };
 
 /** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
- *  or on those chosen in it, and on an item, a space or a picture, on that. */
-export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
+ *  or on those chosen in it, and on an item, a space or a picture, on that. One that `floats` is
+ *  only as wide as its tools. */
+export function Toolbar({
+  on,
+  facts,
+  floats = false,
+}: {
+  on: On;
+  facts: OnFacts;
+  floats?: boolean;
+}) {
   const editor = useEditor();
   const styles = useStyles();
+  const tools = facts.budget ? (
+    <BudgetTools on={on} facts={facts.budget} />
+  ) : facts.isPicture ? (
+    <OnPicture on={on} hue={facts.space.hue} />
+  ) : facts.isSpace ? (
+    <OnSpace on={on} facts={facts} />
+  ) : facts.kind === null ? (
+    <OnItem on={on} facts={facts} />
+  ) : on.from === on.to ? (
+    <OnLine on={on} kind={facts.kind} hue={facts.space.hue} />
+  ) : (
+    <OnChosenWords on={on} hue={facts.space.hue} />
+  );
+  if (floats) {
+    return (
+      <Card role="toolbar" aria-label="Tools" style={styles.floating}>
+        {tools}
+      </Card>
+    );
+  }
   return (
     <View role="toolbar" aria-label="Tools" style={styles.toolbar}>
       <ScrollView
@@ -49,19 +79,7 @@ export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
         style={styles.tools}
         contentContainerStyle={styles.inRow}
       >
-        {facts.budget ? (
-          <BudgetTools on={on} facts={facts.budget} />
-        ) : facts.isPicture ? (
-          <OnPicture on={on} hue={facts.space.hue} />
-        ) : facts.isSpace ? (
-          <OnSpace on={on} facts={facts} />
-        ) : facts.kind === null ? (
-          <OnItem on={on} facts={facts} />
-        ) : on.from === on.to ? (
-          <OnLine on={on} kind={facts.kind} hue={facts.space.hue} />
-        ) : (
-          <OnChosenWords on={on} hue={facts.space.hue} />
-        )}
+        {tools}
       </ScrollView>
       <MarkTool label="Stop typing" onPress={() => editor.stop()}>
         <Picture icon="stopTyping" size={22} line="strong" tone="label" />
@@ -292,6 +310,16 @@ const useStyles = stylesFrom(({ colours, grow, lines, sizes }) => ({
     borderTopWidth: lines.hair,
     borderTopColor: colours.edge,
     backgroundColor: colours.paper,
+  },
+  floating: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 0,
+    maxWidth: "100%",
+    height: sizes.footToolbar,
+    gap: grow(2),
+    paddingHorizontal: grow(5),
+    borderRadius: sizes.footToolbar,
   },
   tools: { flex: 1, minWidth: 0 },
   inRow: { alignItems: "center", width: "100%", gap: grow(4), paddingLeft: grow(8) },

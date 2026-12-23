@@ -1,0 +1,39 @@
+import { createContext, type ReactNode, use } from "react";
+import { StyleSheet, View } from "react-native";
+import { designOnColumn, OwnDesign, useDesign } from "../design/design";
+import type { ColumnBox } from "./columns";
+import { useFrame } from "./frame-context";
+import { useStore } from "./store";
+
+/** Where the column of each page in sight stands on a wide screen, by the page's id, or null on a
+ *  phone. */
+export const ColumnsContext = createContext<ReadonlyMap<string, ColumnBox> | null>(null);
+
+/** Lies over the page `id`, wherever that is, so that what's in it stands on that page without
+ *  scrolling with it. Touches beside what's in it reach the page. */
+export function OverPage({ id, children }: { id: string; children: ReactNode }) {
+  const columns = use(ColumnsContext);
+  const design = useDesign();
+  const { beside } = design;
+  const box = columns?.get(id);
+  const place = box && {
+    left: box.left,
+    width: box.width,
+    right: "auto" as const,
+    top: beside.top,
+    bottom: beside.bottom,
+  };
+  return (
+    <OwnDesign design={box ? designOnColumn(design, "inbox", 0) : design}>
+      <View style={[StyleSheet.absoluteFill, styles.over, place]}>{children}</View>
+    </OwnDesign>
+  );
+}
+
+/** Lies over the page someone touched last. */
+export function OverPageInUse({ children }: { children: ReactNode }) {
+  const { places } = useFrame();
+  return <OverPage id={useStore(places.inUse)}>{children}</OverPage>;
+}
+
+const styles = StyleSheet.create({ over: { zIndex: 40, pointerEvents: "box-none" } });

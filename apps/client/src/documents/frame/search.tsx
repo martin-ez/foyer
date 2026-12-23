@@ -6,18 +6,22 @@ import {
   StyleSheet,
   TextInput,
   type TextInputInstance,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { grain } from "../design/grain";
 import type { Icon } from "../design/icons";
+import { useKeyboardHeight } from "../design/keyboard";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
-import { opensWithEnter } from "../design/views";
+import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
+import { fitOf } from "./columns";
 import { useFrame } from "./frame-context";
 import type { Found } from "./library";
 import { named } from "./messages";
@@ -30,9 +34,9 @@ const shownFirst = 5;
 const shownAtMost = 50;
 const fewestToAdd = 2;
 
-/** Search, over the whole page: what was opened lately, and then what has the words someone types.
- *  What's found opens on the page where it lives, at the line that says it. `words` is what it
- *  starts with, and `onWords` hears what's typed as it changes. */
+/** Search, over the whole page, or on a wide screen, as a card over it: what was opened lately, and
+ *  then what has the `words` someone types, which `onWords` hears. What's found opens on the page
+ *  where it lives, at the line that says it. */
 export function Search({
   words: atFirst,
   onWords,
@@ -44,6 +48,7 @@ export function Search({
 }) {
   const { library, places } = useFrame();
   const { colours, text } = useDesign();
+  const isWide = fitOf(useWindowDimensions().width) > 1;
   const styles = useStyles();
   const [words, setWords] = useState(atFirst);
   const [showsAll, setShowsAll] = useState(false);
@@ -117,8 +122,8 @@ export function Search({
   };
   return (
     <Entering look={shown} pace={paces.small} style={StyleSheet.absoluteFill}>
-      <View role="dialog" aria-label="Search" style={[styles.search, grain]}>
-        <View style={styles.top}>
+      <SearchPlace onClose={onClose}>
+        <View style={[styles.top, !isWide && styles.underEdge]}>
           <View style={styles.field}>
             <Picture icon="search" size={20} tone="label" />
             <TextInput
@@ -141,7 +146,10 @@ export function Search({
             <Words kind="button">Close</Words>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.found} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.found, !isWide && styles.overEdge]}
+          keyboardShouldPersistTaps="handled"
+        >
           {isOnline ? null : (
             <Words kind="detail" role="status" style={styles.says}>
               You’re offline, so this searches what’s on this device.
@@ -163,8 +171,40 @@ export function Search({
             </Pickable>
           ))}
         </ScrollView>
-      </View>
+      </SearchPlace>
     </Entering>
+  );
+}
+
+function SearchPlace({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const { beside } = useDesign();
+  const styles = useStyles();
+  const { width, height } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
+  const it = { role: "dialog", "aria-label": "Search" } as const;
+  if (fitOf(width) === 1) {
+    return (
+      <View {...it} style={[styles.search, grain]}>
+        {children}
+      </View>
+    );
+  }
+  const room = height - keyboard - beside.bottom;
+  const top = Math.min(beside.aboveSearch, Math.max(beside.top, room - beside.search));
+  return (
+    <View style={styles.behind}>
+      <Pressable aria-hidden tabIndex={-1} onPress={onClose} style={StyleSheet.absoluteFill} />
+      <Card
+        {...it}
+        style={[
+          styles.card,
+          clipped,
+          { marginTop: top, height: Math.min(beside.search, room - top) },
+        ]}
+      >
+        {children}
+      </Card>
+    </View>
   );
 }
 
@@ -202,17 +242,19 @@ function OfferRow({ icon, title, onPress }: { icon: Icon; title: string; onPress
   );
 }
 
-const useStyles = stylesFrom(({ colours, edges, grow, lines, radii, sizes, spacing }) => ({
+const useStyles = stylesFrom(({ beside, colours, edges, grow, lines, radii, sizes, spacing }) => ({
   search: { ...StyleSheet.absoluteFill, backgroundColor: colours.paper },
   top: {
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: edges.top + spacing.close,
-    paddingBottom: spacing.close,
+    paddingVertical: spacing.close,
     paddingLeft: spacing.edge,
     borderBottomWidth: lines.hair,
     borderBottomColor: colours.rule,
   },
+  underEdge: { paddingTop: edges.top + spacing.close },
+  behind: { ...StyleSheet.absoluteFill, alignItems: "center", backgroundColor: colours.lightDim },
+  card: { width: beside.search, maxWidth: "100%", borderRadius: radii.dialog },
   field: {
     flex: 1,
     minWidth: 0,
@@ -228,7 +270,8 @@ const useStyles = stylesFrom(({ colours, edges, grow, lines, radii, sizes, spaci
   },
   input: { flex: 1, minWidth: 0, height: "100%", outlineWidth: 0 },
   close: { height: sizes.touch, justifyContent: "center", paddingHorizontal: spacing.edge },
-  found: { paddingTop: spacing.close, paddingBottom: edges.bottom + spacing.heading },
+  found: { paddingTop: spacing.close, paddingBottom: spacing.heading },
+  overEdge: { paddingBottom: edges.bottom + spacing.heading },
   says: { paddingHorizontal: spacing.page, paddingVertical: spacing.close },
   nothing: { paddingHorizontal: spacing.page, paddingVertical: spacing.edge },
   picked: {

@@ -55,16 +55,13 @@ function KindMark({ kind }: { kind: SlashChoice["kind"] }) {
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
   list: {
     flexDirection: "row",
     flexWrap: "wrap",
     rowGap: grow(2),
     paddingVertical: spacing.close,
     paddingHorizontal: grow(8),
-    borderTopWidth: lines.hair,
-    borderTopColor: colours.edge,
-    backgroundColor: colours.paper,
   },
   choice: {
     flexDirection: "row",

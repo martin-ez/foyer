@@ -11,10 +11,10 @@ import {
 import { type ReactNode, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { stylesFrom, useDesign } from "../../design/design";
-import { hasMouse } from "../../design/device";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { dayWords, lengthWords, shortDayWords, timeWords } from "../../household/date-words";
+import { usesMouse } from "../desk";
 import { lengthFrom, timeFrom } from "../typed-time";
 import { Wheel } from "./wheel";
 
@@ -193,7 +193,7 @@ function Half({
     <View style={styles.half}>
       <View style={styles.title}>
         <Words kind="part">{title}</Words>
-        {hasMouse() ? (
+        {usesMouse() ? (
           <TextInput
             aria-label={`${title}, typed`}
             value={typing ?? typed}

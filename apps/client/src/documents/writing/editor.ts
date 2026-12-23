@@ -168,6 +168,7 @@ export class Editor {
   #nameBefore = "";
   #redated: Redated | null = null;
   #addsOn: string | null = null;
+  #justAdded: string | null = null;
   #slashLeft = false;
   #linkLeftAt: number | null = null;
   #wordsToLink: { from: number; to: number } | null = null;
@@ -198,6 +199,7 @@ export class Editor {
       this.#household.view.follow(() => this.#viewChanged()),
       this.#household.writers.follow(() => this.#viewChanged()),
       this.#places.place.follow(() => this.#pageChanged()),
+      this.#places.inUse.follow(() => this.#pageUsed()),
     ];
     return () => {
       this.stop();
@@ -237,6 +239,11 @@ export class Editor {
     return this.#madeAtHours.has(id);
   }
 
+  /** Whether someone just added this row, and hasn't left it since. */
+  isAdded(id: string): boolean {
+    return this.#justAdded === id;
+  }
+
   /** Says why something can't be written in. */
   sayWhyNot(id: string) {
     this.#household.sayWhyNot(id);
@@ -245,7 +252,8 @@ export class Editor {
   /** Starts typing where the caret came in. Gives false when nobody can write there now. */
   enter(at: At, from: number, to: number): boolean {
     const on = this.on.get();
-    if (on && on.id === at.id && on.paper === at.paper && this.#isWriting(at.id)) {
+    const isSamePlace = on?.paper === at.paper && on.isTitle === at.isTitle;
+    if (on && on.id === at.id && isSamePlace && this.#isWriting(at.id)) {
       this.on.set({ ...on, from, to, typing: true, panel: null });
       return true;
     }
@@ -253,7 +261,7 @@ export class Editor {
       this.sayWhyNot(at.id);
       return false;
     }
-    this.#leave(at.id);
+    this.#leave(isSamePlace ? at.id : null);
     const draft = this.#isDraft(at.id);
     this.#writing = draft ? null : this.#write(at.id);
     if (!draft && !this.#writing) return false;
@@ -268,6 +276,21 @@ export class Editor {
   /** Puts the caret in a row or a title, or somewhere else in the one it's in. */
   goTo(at: At, from: number, to = from) {
     if (this.enter(at, from, to)) this.wanted.set({ id: at.id, from, to });
+  }
+
+  /** Whether this is a row, and can be written in now. */
+  canWriteRow(id: string): boolean {
+    const { item, line } = this.#view.rows;
+    return (item.has(id) || line.has(id)) && this.canWrite(id);
+  }
+
+  /** Puts the caret in a row a page shows, or for null, in its title. */
+  goToRow(paper: Paper, id: string | null, caret: number) {
+    const { item, line } = this.#view.rows;
+    const rowId = id ?? paper.id;
+    const { parentId = "" } = item.get(rowId) ?? line.get(rowId) ?? {};
+    const at = { paper, id: rowId, parentId, isTitle: id === null };
+    this.goTo(at, Math.min(caret, this.#lengthAt(at)));
   }
 
   /** Notes that a field took the caret it was asked to. */
@@ -697,6 +720,13 @@ export class Editor {
     this.#closeLists();
   }
 
+  /** Opens the panel for the date of what someone is on, when it's something that can have one. */
+  giveDate() {
+    const on = this.on.get();
+    if (!on || on.paper.rules || on.paper.onlyWords || this.#isPicture(on)) return;
+    if (!this.item(on)?.space) this.openPanel("date");
+  }
+
   /** Opens a panel for an item nobody is typing in, such as its icon from its mark. */
   openFor(at: At, panel: Panel) {
     if (this.#household.isArchived(at.id)) return this.sayWhyNot(at.id);
@@ -715,7 +745,7 @@ export class Editor {
     const space = startSpace(this.#view, "ochre");
     this.#newSpace = space;
     this.#showDrafts();
-    this.#waitingFor = { pageId: space.id, rowId: null };
+    this.#waitingFor = { pageId: space.id, goes: (paper) => this.goToRow(paper, null, 0) };
     this.#places.goTo([{ id: space.id, way: "place" }]);
   }
 
@@ -750,7 +780,7 @@ export class Editor {
       const { today } = clock.get();
       const first = calendarMonth.get() ?? today;
       this.#addsOn = monthOf(first) === monthOf(today) ? today : `${monthOf(first)}-01`;
-      return this.#places.open(this.#addsOn, "row");
+      return this.#places.open(this.#addsOn, "row", undefined, pageId);
     }
     const paper = [...this.#papers].findLast((each) => each.pageId === pageId);
     if (paper) this.add(paper);
@@ -789,26 +819,38 @@ export class Editor {
     );
   }
 
-  /** Opens the page of what someone is on. A line of text opens too, with its first sentence as the
-   *  title, and stays text if nothing is written there. */
-  open() {
-    const on = this.on.get();
-    if (!on) return;
-    if (this.#row?.id === on.id) this.#commit(on.text);
+  /** Opens the page of a row, or of what someone is on. A line of text opens too, with its first
+   *  sentence as the title, and stays text if nothing is written there. */
+  open(at: At | null = this.on.get()) {
+    if (!at) return;
+    const { id, paper } = at;
     this.#save();
-    const row = this.row();
-    if (row?.is !== "line" || on.paper.rules) {
-      this.stop();
-      this.#places.open(on.id, on.paper.day === null ? "row" : "link");
+    const row = this.row(at);
+    this.stop();
+    if (row?.is !== "line" || paper.rules) {
+      this.#places.open(id, paper.day === null ? "row" : "listed", undefined, paper.pageId);
       return;
     }
+    if (!this.canWrite(id)) return this.sayWhyNot(id);
     const { id: rowId, changes } = openLine(row.line);
-    this.stop();
-    this.#opened = { id: on.id, changes: changes.slice(0, -1) };
+    this.#opened = { id, changes: changes.slice(0, -1) };
     this.#row = { id: rowId, changes: changes.slice(-1) };
     this.#showDrafts();
-    this.#places.open(on.id, "row");
-    this.#waitingFor = { pageId: on.id, rowId };
+    this.#places.open(id, "row", undefined, paper.pageId);
+    this.#waitingFor = { pageId: id, goes: (opened) => this.goToRow(opened, rowId, 0) };
+  }
+
+  /** Opens the page of the row someone is on, and goes on typing there: in its first line, or in a
+   *  new one when it has none. */
+  goInto() {
+    const on = this.on.get();
+    if (!on || on.isTitle || this.#isPicture(on)) return;
+    const isLine = this.row(on)?.is === "line";
+    this.open(on);
+    if (isLine) return;
+    const opened = [...this.#papers].find((paper) => paper.pageId === on.id);
+    if (opened) this.#goToFirst(opened);
+    else this.#waitingFor = { pageId: on.id, goes: (paper) => this.#goToFirst(paper) };
   }
 
   /** Notes that a page is on the screen. When a line was just opened as it, the caret goes there. */
@@ -821,8 +863,7 @@ export class Editor {
     const waiting = this.#waitingFor;
     if (waiting?.pageId !== paper.id) return;
     this.#waitingFor = null;
-    if (waiting.rowId === null) this.goTo({ paper, id: paper.id, parentId: "", isTitle: true }, 0);
-    else this.goTo({ paper, id: waiting.rowId, parentId: paper.id, isTitle: false }, 0);
+    waiting.goes(paper);
   }
 
   /** Notes that someone left a page. One they left with nothing in it is text again. */
@@ -869,7 +910,17 @@ export class Editor {
     if (on && this.#row?.id !== on.id) this.#goOnAs(on.id);
   }
 
-  #waitingFor: { pageId: string; rowId: string | null } | null = null;
+  #waitingFor: { pageId: string; goes: (paper: Paper) => void } | null = null;
+
+  #goToFirst(paper: Paper) {
+    const first = paper
+      .rows(this.#view)
+      .find(({ row: { id }, parentId }) =>
+        this.#takesWords({ paper, id, parentId, isTitle: false }),
+      );
+    if (first) this.goToRow(paper, first.row.id, 0);
+    else this.add(paper);
+  }
 
   #addBy(paper: Paper, start: (rules: ListRules) => Written | null) {
     const on = this.on.get();
@@ -1208,6 +1259,7 @@ export class Editor {
       this.#row = { id, changes };
       this.#showDrafts();
     }
+    this.#justAdded = id;
     this.goTo({ paper, id, parentId, isTitle: false }, 0);
   }
 
@@ -1515,6 +1567,7 @@ export class Editor {
   #leave(next: string | null) {
     const on = this.on.get();
     if (!on || on.id === next) return;
+    if (this.#justAdded === on.id) this.#justAdded = null;
     this.keepTyped();
     const draft = this.#isDraft(on.id) ? this.#row : null;
     if (draft && on.text !== "") this.#commit(on.text);
@@ -1646,10 +1699,15 @@ export class Editor {
     if (on.typing) this.#keepCaret();
   }
 
+  #pageUsed() {
+    const { pageId } = this.on.get()?.paper ?? {};
+    if (pageId !== undefined && pageId !== this.#places.inUse.get()) this.stop();
+  }
+
   #pageChanged() {
     const { trail } = this.#places.place.get();
     const on = this.on.get();
-    if (on && trail.at(-1)?.id !== on.paper.pageId) this.stop();
+    if (on && !this.#places.isShown(on.paper.pageId)) this.stop();
     const space = this.#newSpace;
     if (space && !this.#isOpen(space.id)) {
       whenStill(() => {

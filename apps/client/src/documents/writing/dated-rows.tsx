@@ -1,5 +1,5 @@
 import type { DatedItem } from "@foyer/shared/documents";
-import { use, useLayoutEffect } from "react";
+import { use, useLayoutEffect, useRef } from "react";
 import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
@@ -20,8 +20,9 @@ export function useAddsHere(paper: Paper) {
   }, [editor, paper]);
 }
 
-/** What a list of the day a page shows has: what `read` gives, and at its end the row someone is
- *  adding, which stays there until they stop typing even when it's for another day by then. */
+/** What a list of the day a page shows has: what `read` gives, with the row someone is adding at its
+ *  end. A row they type in stays where it is until they stop, even when it's for another day by
+ *  then. */
 export function useDatedRows(
   paper: Paper,
   read: (view: HouseholdView, clock: Clock) => readonly DatedItem[],
@@ -32,18 +33,27 @@ export function useDatedRows(
     on?.paper === paper && !editor.isAtHour(on.id) ? on.id : null,
   );
   const day = paper.day ?? clock.today;
-  return useView(({ asPlanned: view }) => {
+  const last = useRef<readonly DatedFacts[]>([]);
+  const rows = useView(({ asPlanned: view }) => {
     const dates = read(view, clock);
-    const others = dates.filter(({ item }) => item.id !== typed);
-    const rows = others.map((date) => datedFacts(view, date, { clock, day }));
+    const shown = dates.map((date) => datedFacts(view, date, { clock, day }));
     const item = typed === null ? undefined : view.item(typed);
-    if (!item) return rows;
-    const date = dates.find((each) => each.item === item);
-    const facts = date
-      ? datedFacts(view, date, { clock, day })
-      : itemFacts(view, item, { clock, since: paper.since, list: "mixed" });
-    return [...rows, { ...facts, place: item.id, parentId: item.parentId }];
+    if (!item) return shown;
+    const isAdded = editor.isAdded(item.id);
+    const wasAt = last.current.findIndex(({ id }) => id === item.id);
+    if (!isAdded && wasAt < 0) return shown;
+    const facts =
+      shown.find(({ id }) => id === item.id) ??
+      itemFacts(view, item, { clock, since: paper.since, list: "mixed" });
+    const place = isAdded ? item.id : (last.current[wasAt]?.place ?? item.id);
+    const others = shown.filter(({ id }) => id !== item.id);
+    const at = isAdded ? others.length : wasAt;
+    return others.toSpliced(at, 0, { ...facts, place, parentId: item.parentId });
   });
+  useLayoutEffect(() => {
+    last.current = rows;
+  }, [rows]);
+  return rows;
 }
 
 /** The rows of a list of a day, each with the tasks inside it under it once it's unfolded. */

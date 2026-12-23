@@ -7,6 +7,7 @@ import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
+import { useIsOpened } from "../frame/parts";
 import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
@@ -30,8 +31,9 @@ export function LinkedItem({
   const editor = useEditor();
   const household = useHousehold();
   const clock = useClock();
-  const { places, prepare } = useFrame();
+  const { open: openPage, prepare } = useFrame();
   const { colours } = useDesign();
+  const isOpened = useIsOpened(id, row ?? "", true);
   const styles = useStyles();
   const item = useView((view) => {
     const found = view.item(id);
@@ -49,7 +51,7 @@ export function LinkedItem({
   const ticking = useTicking(pen !== null);
   if (!item) return null;
   const spoken = item.name || "No name";
-  const open = () => places.open(id, "link", row);
+  const open = () => openPage(id, "link", row);
   const ticked = pen ? { tickedBy: pen } : {};
   return (
     <View>
@@ -67,6 +69,7 @@ export function LinkedItem({
             kind="item"
             ticking={ticking}
             underline={colours.hues[item.hue].link}
+            tint={isOpened ? colours.hues[item.hue].clicked : undefined}
             {...ticked}
           />
           {item.isSpace ? null : <Words kind="detail">{`in ${item.space}`}</Words>}

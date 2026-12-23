@@ -46,7 +46,7 @@ export function followPages(
     }
     const by = household.goneBy(id);
     if (gone === 0) places.goTo([{ id: "today", way: "place" }]);
-    else places.goUpTo(gone - 1);
+    else places.closeFrom(gone);
     if (by === null || by === household.memberId) return;
     const name = named(names.get(id) || "No name");
     messages.say(

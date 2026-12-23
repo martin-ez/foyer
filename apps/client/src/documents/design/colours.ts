@@ -60,6 +60,8 @@ const paperAndInk = {
   onlyShown: ["#F6F2E9", "#262320"],
   hatching: ["rgba(90,80,62,.11)", "rgba(214,198,162,.11)"],
   dashes: ["#A79E8F", "#7C7365"],
+  /** The dots a line is taken hold of by. */
+  grip: ["#8C8477", "#958B7B"],
   /** What a draft of the Budget changes, as in blue pencil, and around the draft itself. */
   pencil: ["#2255AA", "#8DB2EE"],
   pencilEdge: ["#C5D0E4", "#3B4A65"],
@@ -84,8 +86,9 @@ const paperAndInk = {
   closeShadow: ["rgba(60,48,30,.14)", "rgba(0,0,0,.14)"],
   /** Around a picture. */
   pictureEdge: ["rgba(60,48,30,.10)", "rgba(0,0,0,.10)"],
-  /** Over the page behind a question. */
+  /** Over the page behind a question, and behind the menu or search on a wide screen. */
   dim: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
+  lightDim: ["rgba(60,48,30,.18)", "rgba(0,0,0,.24)"],
 } satisfies Record<string, Pair>;
 
 const paints: Record<Hue, Pair> = {
@@ -113,12 +116,14 @@ const pens: Record<Pen, Pair> = {
   green: ["#5A9A44", "#84BD6E"],
 };
 
-/** The colours of a hue: its own, those of thin lines in it and under a link there, and those of a
- *  panel that's about it, of a block of the calendar and of a painted part of a chart. */
+/** The colours of a hue: its own, those of thin lines in it, under a link there and behind one
+ *  `clicked` that's open beside, and those of a panel that's about it, of a block of the calendar
+ *  and of a painted part of a chart. */
 export type HueColours = {
   own: string;
   mark: string;
   link: string;
+  clicked: string;
   panel: string;
   open: string;
   panelEdge: string;
@@ -130,7 +135,13 @@ export type HueColours = {
   partEdge: string;
   /** The shade inside a painted part. */
   partShade: string;
+  /** The paper of a column, by how many levels it's inside its space, and the line around one that's
+   *  inside it at all. */
+  levels: readonly string[];
+  levelEdge: string;
 };
+
+const levelShares = [0, 0.045, 0.07, 0.09];
 
 /** Every colour, in the light or in the dark. */
 export type Colours = Record<keyof typeof paperAndInk, string> & {
@@ -159,6 +170,7 @@ export function coloursIn(dark: boolean): Colours {
       own,
       mark: pick(deeperMarks[hue] ?? paint),
       link: mixed(plain.paper, own, 0.85),
+      clicked: mixed(plain.paper, own, 0.3),
       panel: mixed(under, own, dark ? 0.08 : 0.14),
       open: mixed(under, own, 0.28),
       panelEdge: mixed(under, own, dark ? 0.28 : 0.4),
@@ -168,6 +180,8 @@ export function coloursIn(dark: boolean): Colours {
       part: mixed(plain.paper, own, 0.46),
       partEdge: mixed(plain.paper, own, 0.7),
       partShade: mixed(plain.paper, own, 0.62),
+      levels: levelShares.map((share) => mixed(plain.paper, own, share)),
+      levelEdge: mixed(plain.edge, own, 0.24),
     };
   });
   return { ...plain, hues, pens: eachOf(pens, pick) };

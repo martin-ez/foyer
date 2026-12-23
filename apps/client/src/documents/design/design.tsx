@@ -1,8 +1,20 @@
 import { createContext, type ReactNode, use, useMemo } from "react";
 import { type ImageStyle, StyleSheet, type TextStyle, type ViewStyle } from "react-native";
-import { coloursIn } from "./colours";
+import { coloursIn, type Hue } from "./colours";
 import { type Device, useDevice } from "./device";
-import { edges, lines, radii, sizes, spacing, textIn } from "./tokens";
+import {
+  beside,
+  columnSizes,
+  columnSpacing,
+  edges,
+  lines,
+  radii,
+  sidebarSizes,
+  sizes,
+  spacing,
+  textIn,
+  watercolour,
+} from "./tokens";
 
 /** Everything views are drawn with, as this device has it: in the light or the dark, as large as
  *  the person has text set, and clear of what the device draws at the screen's edges. */
@@ -23,12 +35,78 @@ export function designFor(dark: boolean, { textScale: scale, top, bottom }: Devi
     sizes: grown(sizes, grow),
     radii: grown(radii, grow),
     lines: { ...grown(lines, grow), hair: lines.hair },
-    /** How much of the screen's top and bottom to keep clear. */
-    edges: { top: Math.max(top, edges.top), bottom: Math.max(bottom, edges.bottom) },
+    /** How much of the page's top and bottom to keep clear, and where its paint starts. */
+    edges: {
+      top: Math.max(top, edges.top),
+      bottom: Math.max(bottom, edges.bottom),
+      paint: Math.min(0, Math.max(top, edges.top) - watercolour.under),
+    },
+    /** The columns of a wide screen, and how much of its top and bottom stays clear around them. */
+    beside: {
+      ...grown(beside, grow),
+      top: Math.max(top, beside.edge),
+      bottom: Math.max(bottom, beside.edge),
+    },
   };
 }
 
 const DesignContext = createContext(designFor(false, { textScale: 1, top: 0, bottom: 0 }));
+
+/** Gives the views in it a design of their own, such as that of the column they're on. */
+export function OwnDesign({ design, children }: { design: Design; children: ReactNode }) {
+  return <DesignContext value={design}>{children}</DesignContext>;
+}
+
+const onColumns = new WeakMap<Design, Map<string, Design>>();
+
+/** The design on a column of a wide screen: larger titles, a lower bar, nothing of the device's at
+ *  its edges, and the paper of what's `level` levels inside a space of colour `hue`. */
+export function designOnColumn(design: Design, hue: Hue, level: number): Design {
+  const made = onColumns.get(design) ?? new Map<string, Design>();
+  onColumns.set(design, made);
+  const { colours, grow, scale } = design;
+  const paper = colours.hues[hue].levels[level] ?? colours.paper;
+  const known = made.get(paper);
+  if (known) return known;
+  const onColumn: Design = {
+    ...design,
+    colours: { ...colours, paper },
+    text: textIn(colours, scale, "column"),
+    sizes: { ...design.sizes, ...grown(columnSizes, grow) },
+    spacing: { ...design.spacing, ...grown(columnSpacing, grow) },
+    edges: { top: 0, bottom: design.beside.add, paint: 0 },
+  };
+  made.set(paper, onColumn);
+  return onColumn;
+}
+
+const onInks = new WeakMap<Design, Design>();
+
+/** The design of what lies on ink, such as the name of somewhere that something held would go. */
+export function designOnInk(design: Design): Design {
+  const { colours } = design;
+  const { onInk } = colours;
+  const made = onInks.get(design) ?? {
+    ...design,
+    colours: { ...colours, ink: onInk, label: onInk },
+  };
+  onInks.set(design, made);
+  return made;
+}
+
+const inSidebars = new WeakMap<Design, Design>();
+
+/** The design in the list of the places and the spaces of a wide screen, whose rows are smaller. */
+export function designInSidebar(design: Design): Design {
+  const { colours, grow, scale } = design;
+  const inSidebar = inSidebars.get(design) ?? {
+    ...design,
+    text: textIn(colours, scale, "sidebar"),
+    sizes: { ...design.sizes, ...grown(sidebarSizes, grow) },
+  };
+  inSidebars.set(design, inSidebar);
+  return inSidebar;
+}
 
 /** Gives the views in it the design, `dark` or light, at the size and shape the device has now. */
 export function DesignProvider({ dark, children }: { dark: boolean; children: ReactNode }) {

@@ -16,10 +16,10 @@ import {
   backFrom,
   keyOf,
   lastOf,
+  openedFrom,
   type Step,
   type Trail,
   upTo,
-  withOpened,
   withTurned,
 } from "./trail";
 
@@ -32,9 +32,12 @@ const browserTakes = 1000;
 
 /** Where someone is in Foyer and how they got there. It keeps the browser's address and history in
  *  step, so its Back closes what's open one thing at a time, and remembers where they left off on
- *  this device. */
+ *  this device. A wide screen shows the last few pages of the way there side by side. */
 export class Places {
   readonly place: Store<Place>;
+  /** The page someone touched last of those they see, which is where they add something. */
+  readonly inUse: Store<string>;
+  #fit = 1;
   /** Whether the address Foyer opened at names a page there isn't. */
   readonly openedAtNothing: boolean;
   #browser: Browser;
@@ -67,6 +70,7 @@ export class Places {
     this.#entries = tab && kept ? kept : [];
     this.#at = tab ? tab.length - 1 : 0;
     this.place = new Store<Place>({ trail: this.#wantedTrail(), instant: true });
+    this.inUse = new Store(lastOf(this.#wantedTrail()).id);
     browser.whenPopped((shownAlready) => this.#popped(shownAlready));
     browser.whenSeen({ left: () => this.#remember(), back: () => this.#seenAgain() });
     open.open.follow(() => this.#layersChanged());
@@ -74,22 +78,51 @@ export class Places {
     this.#remember();
   }
 
-  /** Opens a page from the one someone is on, from its row or by a link. */
-  open(id: string, way: "row" | "link", row?: string) {
-    const { trail } = this.place.get();
-    const step: Step = row ? { id, way, row } : { id, way };
-    const next = withOpened(trail, step);
-    if (next.length <= trail.length) return this.#goUp(next);
-    this.#wanted = entriesOpening(this.#wanted, next);
-    this.#show(next);
+  /** Says how many pages the window shows side by side. */
+  fits(pages: number) {
+    this.#fit = pages;
+    this.use(this.inUse.get());
   }
 
-  /** Turns the page someone is on into another, such as a day into the next. It takes the page's
-   *  place on the way there and in the browser's history. */
-  turnTo(id: string) {
-    const next = withTurned(this.place.get().trail, id);
-    this.#wanted = entriesTurning(this.#wanted, next);
-    this.#show(next, true);
+  /** Whether someone sees the page `id`. */
+  isShown(id: string): boolean {
+    const { trail } = this.place.get();
+    return trail.slice(-this.#fit).some((step) => step.id === id);
+  }
+
+  /** Says that someone touched the page `id`, or the last one when they don't see it. */
+  use(id: string) {
+    const used = this.isShown(id) ? id : lastOf(this.place.get().trail).id;
+    if (this.inUse.get() !== used) this.inUse.set(used);
+  }
+
+  /** Opens a page from the page `from`, from its `row` there or by a link, closing what was open
+   *  after that page. Without one, it's from the last page. Someone who `stays` goes on with the
+   *  page they opened it from, where both show. */
+  open(id: string, way: Exclude<Step["way"], "place">, row?: string, from?: string, stays = false) {
+    const { trail } = this.place.get();
+    const step: Step = row ? { id, way, row } : { id, way };
+    const at = from === undefined ? -1 : trail.findIndex((each) => each.id === from);
+    const index = at < 0 ? trail.length - 1 : at;
+    const next = openedFrom(trail, index, step);
+    const used = stays ? (trail[index]?.id ?? id) : id;
+    if (next === trail) return this.use(used);
+    if (next.length <= index + 1) return this.#goUp(next);
+    const above = index < trail.length - 1 ? this.#entriesUpTo(index) : this.#wanted;
+    this.#wanted = entriesOpening(above, next);
+    this.#show(next, { used });
+  }
+
+  /** Turns the page `from`, or the last one, into another, such as a day into the next, closing what
+   *  was open after it. It takes the page's place on the way there and in the browser's history. */
+  turnTo(id: string, from?: string) {
+    const { trail } = this.place.get();
+    const at = trail.findIndex((step) => step.id === from);
+    const index = at < 0 ? trail.length - 1 : at;
+    const next = withTurned(upTo(trail, index), id);
+    const above = index < trail.length - 1 ? this.#entriesUpTo(index) : this.#wanted;
+    this.#wanted = entriesTurning(above, next);
+    this.#show(next, { instant: true });
   }
 
   /** Goes to a page by the way that leads to it, as from the menu or from search, closing what's
@@ -101,9 +134,27 @@ export class Places {
     this.#show(trail);
   }
 
-  /** Goes up to the page at `index` of the way someone came. */
+  /** Goes to a place of the menu. From deep inside that place on a wide screen it goes back up to
+   *  it, and what fits after it stays open. */
+  goToPlace(id: string) {
+    const { trail } = this.place.get();
+    const isDeepInside = this.#fit > 1 && trail[0].id === id && trail.length > this.#fit;
+    if (!isDeepInside || this.#open.open.get().length > 0) return this.goTo([{ id, way: "place" }]);
+    this.goUpTo(0);
+  }
+
+  /** Goes up to the page at `index` of the way someone came, with as many after it as the window
+   *  shows. What's deeper closes. */
   goUpTo(index: number) {
-    this.#goUp(upTo(this.place.get().trail, index));
+    const { trail } = this.place.get();
+    if (index + this.#fit < trail.length) this.#goUp(upTo(trail, index + this.#fit - 1));
+    const step = trail[index];
+    if (step) this.use(step.id);
+  }
+
+  /** Closes the page at `index` of the way someone came, and those after it. */
+  closeFrom(index: number) {
+    this.#goUp(upTo(this.place.get().trail, index - 1));
   }
 
   /** Closes what's open over the page, one thing at a time, and then the page itself. On a place of
@@ -120,9 +171,14 @@ export class Places {
     this.#show(trail);
   }
 
-  #show(trail: Trail, instant = false) {
+  #entriesUpTo(index: number): Entry[] {
+    return entriesGoingUp(this.#wanted, upTo(this.place.get().trail, index));
+  }
+
+  #show(trail: Trail, { instant = false, used = lastOf(trail).id } = {}) {
     this.#syncOncePerTouch();
     this.place.set({ trail, instant });
+    this.use(used);
     this.#remember();
   }
 
@@ -147,7 +203,7 @@ export class Places {
     const staysOpen = elsewhere ? 0 : entry.layers;
     while (this.#open.open.get().length > staysOpen) this.#open.closeFirst();
     this.#layersChanged();
-    if (elsewhere) this.#show(entry.trail, shownAlready);
+    if (elsewhere) this.#show(entry.trail, { instant: shownAlready });
   }
 
   #seenAgain() {
@@ -156,7 +212,7 @@ export class Places {
       this.#open.closeAll();
       if (keyOf(this.place.get().trail) !== keyOf(today)) {
         this.#wanted = entriesOpening(this.#wanted, today);
-        this.#show(today, true);
+        this.#show(today, { instant: true });
       }
     }
     this.#remember();
