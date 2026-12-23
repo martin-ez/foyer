@@ -88,6 +88,21 @@ test("an opened picture turns to the others by a swipe, and a pull down puts it 
   await expect(titleOf(page, "Garden")).toBeAttached();
 });
 
+test("a swipe while the pictures still turn goes on to the one after", async ({ page }) => {
+  await addPictures(page, moss, clay, slate);
+  await picturesOn(page).first().click();
+  await expect(openedPicture(page).getByText("1 of 3")).toBeVisible();
+  await untilNothingMoves(page);
+  const finger = await fingerOn(page);
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  for (const _ of ["to the second", "to the third"]) {
+    await finger.press({ x: width * 0.7, y: height / 2 });
+    await finger.drag({ x: width * 0.7 - 100, y: height / 2 }, 64);
+    await finger.lift();
+  }
+  await expect(openedPicture(page).getByText("3 of 3")).toBeVisible();
+});
+
 test("two taps enlarge an opened picture, and a trackpad's pinch does too", async ({ page }) => {
   await addPictures(page, moss);
   await page.getByRole("button", { name: "Stop typing" }).click();
@@ -123,12 +138,7 @@ test("files dropped between two lines go there", async ({ page }) => {
   const [file] = await photosOf(page, slate);
   const row = page.getByRole("link", { name: "Order seeds for spring" }).first();
   const { x, y, height } = await boxOf(row);
-  const files = await page.evaluateHandle((data) => {
-    const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
-    const transfer = new DataTransfer();
-    transfer.items.add(new File([bytes], "dropped.jpg", { type: "image/jpeg" }));
-    return transfer;
-  }, file?.buffer.toString("base64") ?? "");
+  const files = await transferOf(page, file?.buffer);
   const at = { dataTransfer: files, clientX: x + 20, clientY: y + height };
   await row.dispatchEvent("dragover", at);
   await row.dispatchEvent("drop", at);
@@ -141,6 +151,25 @@ test("files dropped between two lines go there", async ({ page }) => {
   expect(await top(picture)).toBeGreaterThan(await top(row));
   expect(await top(next)).toBeGreaterThan(await top(picture));
 });
+
+test("a pasted picture takes the place of an empty line", async ({ page }) => {
+  const [file] = await photosOf(page, clay);
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.locator("textarea:focus").dispatchEvent("paste", {
+    clipboardData: await transferOf(page, file?.buffer),
+  });
+  await expect(picturesOn(page)).toHaveCount(1);
+  await expect(page.getByRole("textbox", { name: "Caption" })).toBeFocused();
+});
+
+function transferOf(page: Page, photo = Buffer.alloc(0)) {
+  return page.evaluateHandle((data) => {
+    const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], "photo.jpg", { type: "image/jpeg" }));
+    return transfer;
+  }, photo.toString("base64"));
+}
 
 function shownIn(page: Page): Promise<boolean> {
   return page.evaluate(() => {

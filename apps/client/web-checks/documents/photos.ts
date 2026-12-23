@@ -37,9 +37,7 @@ export async function addPictures(page: Page, ...colours: string[]) {
   await page.getByRole("button", { name: "Add a picture" }).click();
   await (await chooser).setFiles(files);
   await expect(picturesOn(page)).toHaveCount(before + files.length);
-  const unsent = () =>
-    page.evaluate(() => globalThis.foyerDocuments?.sync.state.pictures.size ?? null);
-  await expect.poll(unsent).toBe(0);
+  await expect(page.getByText(/^(Waiting to send|Sending…)$/)).toHaveCount(0);
 }
 
 /** The pictures on the page someone is on. A tap on one opens it large. */

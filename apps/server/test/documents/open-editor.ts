@@ -17,9 +17,7 @@ import type { OpenApp } from "./open-app";
 
 const today = "2026-12-22";
 
-/** A browser where files whose names end in ".jpg" are pictures, and no others are. Someone who's
- *  asked to pick some picks one. */
-const photos: Photos = {
+const jpgsArePictures: Photos = {
   pick: async () => [new File([], "picked.jpg")],
   prepare: async (file) =>
     file.name.endsWith(".jpg")
@@ -50,7 +48,7 @@ export class OpenEditor {
     this.household = new Household(app.sync, () => {});
     this.household.follow();
     this.places = new Places(browserAt(`/new/${pageId}`), new OpenThings(), (id) => wayTo(id));
-    this.editor = new Editor(this.household, app.sync, this.places, photos);
+    this.editor = new Editor(this.household, app.sync, this.places, jpgsArePictures);
     this.editor.follow();
     this.editor.pictures.follow();
     this.editor.shown(this.paper);

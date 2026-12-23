@@ -28,9 +28,9 @@ test("a held line goes where it's dragged, and Undo brings it back", async ({ pa
   await finger.drag({ x: from.x, y: to.y - 30 }, 320);
   await saveScreenshot(page, testInfo, "new-app-held");
   await finger.lift();
-  await expect.poll(() => order(page)).toEqual([seeds, pots, beds]);
+  await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => order(page)).toEqual([pots, seeds, beds]);
+  await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 
 test("a held line dragged to a space along the bottom goes there", async ({ page }) => {
@@ -61,9 +61,9 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
 
   await tools.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("status")).toContainText("2 lines deleted");
-  expect(await order(page)).toEqual([pots]);
+  expect(await itemsInOrder(page)).toEqual([pots]);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(() => order(page)).toEqual([pots, seeds, beds]);
+  await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 
 test("an item is linked by its name, and says where it's mentioned", async ({ page }, testInfo) => {
@@ -91,8 +91,7 @@ async function middleOf(page: Page, name: string): Promise<Place> {
   return { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
 }
 
-/** The items on the page, top to bottom. */
-function order(page: Page): Promise<string[]> {
+function itemsInOrder(page: Page): Promise<string[]> {
   const rows = page.getByRole("link", { name: new RegExp(`^(${[seeds, pots, beds].join("|")})`) });
   return rows.evaluateAll(
     (all, names) => {

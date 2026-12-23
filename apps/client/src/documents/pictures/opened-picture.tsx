@@ -141,8 +141,12 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
   const latest = useRef({ all, index, room });
   latest.current = { all, index, room };
   const shownId = all[index]?.id;
+  const startsAt = useRef(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another picture starts in its place.
-  useLayoutEffect(() => across.set(0), [across, shownId]);
+  useLayoutEffect(() => {
+    across.set(startsAt.current);
+    startsAt.current = 0;
+  }, [across, shownId]);
   useLayoutEffect(() => {
     if (!stage.current) return;
     const element = elementOf(stage.current);
@@ -167,7 +171,10 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
         return { shown, room, most: mostOf(picture, shown) };
       },
       canTurn: (by) => latest.current.all[latest.current.index + by] !== undefined,
-      turned: (by) => pictures.turn(by),
+      turned: (by, at) => {
+        startsAt.current = at;
+        pictures.turn(by);
+      },
       close: () => pictures.close(),
     });
     const press = ({ key }: KeyboardEvent) => {

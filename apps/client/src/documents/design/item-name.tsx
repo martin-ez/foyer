@@ -11,10 +11,9 @@ import { underlined } from "./typed";
 import { fromCorner } from "./views";
 import { Words } from "./words";
 
-/** The name of an item, in a list or as its page's title. Once it's ticked, the pen of whoever
- *  ticked it crosses out each line of its words, and then they turn grey. An item without a name
- *  says so in pale letters, or whatever `nameless` says. The name of something that lives elsewhere
- *  is underlined in the colour `underline` gives. */
+/** The name of an item, crossed out by the pen of whoever ticked it, before it turns grey. Without
+ *  a name it says so in pale letters, or what `nameless` says. `underline` gives the colour under
+ *  the name of something that lives elsewhere. */
 export function ItemName({
   name,
   kind,

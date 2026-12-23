@@ -18,10 +18,9 @@ export type Place = Landing & { isInside: boolean; y: number };
 
 const asideTakes = 40;
 
-/** Where held rows would land in the page `pageId`, among its other `rows`, with a finger at `y`
- *  that went `across` to the right since it took hold: between the rows above and below it, and
- *  inside the item above when it went far enough, or when the row below is inside. Null where they
- *  can't. `lastIn` gives the last row in an item. */
+/** Where held rows would land among a page's other `rows`, with a finger at `y` that went `across`
+ *  to the right since it took hold: inside the item above when it went far enough, or when the row
+ *  below is. Null where they can't. `lastIn` gives the last row in an item. */
 export function placeFor(
   pageId: string,
   rows: readonly LaidRow[],

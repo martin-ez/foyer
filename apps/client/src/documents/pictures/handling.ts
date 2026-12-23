@@ -18,7 +18,8 @@ export type Handled = {
   picture: () => HTMLElement | null;
   bounds: () => Bounds;
   canTurn: (by: 1 | -1) => boolean;
-  turned: (by: 1 | -1) => void;
+  /** Told once another picture takes the place of this one, `at` that far to the side of it. */
+  turned: (by: 1 | -1, at: number) => void;
   close: () => void;
 };
 
@@ -42,7 +43,8 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
   let zoom: Zoom = unzoomed;
   let gliding: (() => void) | null = null;
   let way: Way | null = null;
-  let from = { point: { x: 0, y: 0 }, apart: 1, zoom, atEdge: false };
+  let from = { point: { x: 0, y: 0 }, apart: 1, zoom, atEdge: false, across: 0, down: 0 };
+  let turning: 1 | -1 | null = null;
   let lately: (Point & { at: number })[] = [];
   let tapped: (Point & { at: number }) | null = null;
   let isStill: (() => void) | null = null;
@@ -75,7 +77,21 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
   const turn = (by: 1 | -1) => {
     if (!canTurn(by)) return across.to(0, paces.turn);
     show(unzoomed);
-    across.to(-by, paces.turn, () => handled.turned(by));
+    turning = by;
+    across.to(-by, paces.turn, () => {
+      turning = null;
+      handled.turned(by, 0);
+    });
+  };
+  const caught = () => {
+    down.set(down.value);
+    const at = across.value;
+    across.set(at);
+    if (turning === null) return at;
+    const by = turning;
+    turning = null;
+    handled.turned(by, at + by);
+    return at + by;
   };
   const inStage = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => {
     const { left, top, width, height } = stage.getBoundingClientRect();
@@ -87,12 +103,12 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     return { point, apart: Math.max(1, Math.hypot(one.x - two.x, one.y - two.y)) };
   };
   const begin = (atEdge: boolean) => {
-    from = { ...between(), zoom, atEdge };
+    from = { ...between(), zoom, atEdge, across: caught(), down: down.value };
     way = fingers.size > 1 ? "pinch" : null;
     lately = [];
     if (way !== "pinch") return;
-    across.set(0);
-    down.set(0);
+    across.to(0, paces.turn);
+    down.to(0, paces.turn);
     isStill ??= holdMoving();
   };
   const wayOf = (x: number, y: number): Way => {
@@ -125,10 +141,10 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     lately.push({ ...point, at: event.timeStamp });
     if (way === "around")
       show(keptIn({ ...from.zoom, x: from.zoom.x + x, y: from.zoom.y + y }, bounds()));
-    if (way === "down") down.set(Math.max(0, y));
+    if (way === "down") down.set(Math.max(0, from.down + y));
     if (way !== "across") return;
-    const share = x / (stage.offsetWidth || 1);
-    across.set(canTurn(x < 0 ? 1 : -1) ? Math.max(-1, Math.min(1, share)) : share / resists);
+    const share = from.across + x / (stage.offsetWidth || 1);
+    across.set(canTurn(share < 0 ? 1 : -1) ? Math.max(-1, Math.min(1, share)) : share / resists);
   };
   const speed = (axis: "x" | "y", now: number): number => {
     const [first, last] = [lately.find(({ at }) => now - at < speedOver), lately.at(-1)];
@@ -146,19 +162,19 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     isStill?.();
     isStill = null;
     const isGone = event.type === "pointercancel";
-    if (went === null && !isGone) tap(point, now);
-    if (went === "across") {
+    if (went === "down" && !isGone) {
+      const fast = speed("y", now);
+      if (fast > quick || (y > closesPast && fast > -quick)) return close();
+    }
+    if (down.value !== 0) down.to(0, paces.turn);
+    if (went === "across" && !isGone) {
       const side = Math.sign(x);
       const fast = speed("x", now) * side;
-      const goes = !isGone && (fast > quick || (Math.abs(x) > turnsPast && fast > -quick));
-      if (goes) turn(side < 0 ? 1 : -1);
-      else across.to(0, paces.turn);
+      if (fast > quick || (Math.abs(x) > turnsPast && fast > -quick))
+        return turn(side < 0 ? 1 : -1);
     }
-    if (went === "down") {
-      const fast = speed("y", now);
-      if (!isGone && (fast > quick || (y > closesPast && fast > -quick))) close();
-      else down.to(0, paces.turn);
-    }
+    if (across.value !== 0) across.to(0, paces.turn);
+    if (went === null && !isGone) tap(point, now);
   };
   const tap = (point: Point, at: number) => {
     const before = tapped;
