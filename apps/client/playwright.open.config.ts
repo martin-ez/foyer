@@ -1,6 +1,6 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { openChecksBackend } from "./open-checks/measure";
+import { versions } from "./open-checks/versions";
 import { browser } from "./web-checks/browser";
 import { checksHouseholdMembers } from "./web-checks/sign-in";
 
@@ -24,7 +24,7 @@ export default defineConfig({
   globalTeardown: "./open-checks/report.ts",
   reporter: "list",
   workers: 1,
-  timeout: 1_200_000,
+  timeout: 1_200_000 * versions.length,
   use: {
     ...browser,
     launchOptions: {
@@ -32,14 +32,13 @@ export default defineConfig({
       channel: "chromium",
       args: ["--enable-gpu", "--ignore-gpu-blocklist"],
     },
-    baseURL: openChecksBackend,
   },
   projects: [{ name: "phone", use: { ...devices["iPhone 15"], browserName: "chromium" } }],
-  webServer: {
-    command: `rm -rf ${storage} && pnpm exec wrangler dev --port ${new URL(openChecksBackend).port} --persist-to ${storage} --assets '${path.join(__dirname, "open-checks/export")}' ${vars}`,
-    cwd: path.join(__dirname, "../server"),
-    url: openChecksBackend,
+  webServer: versions.map(({ checkout, webApp, backend }) => ({
+    command: `rm -rf ${storage} && pnpm exec wrangler dev --port ${new URL(backend).port} --persist-to ${storage} --assets '${webApp}' ${vars}`,
+    cwd: path.join(checkout, "apps/server"),
+    url: backend,
     reuseExistingServer: false,
     timeout: 120_000,
-  },
+  })),
 });
