@@ -25,6 +25,8 @@ describe("the rows of Google Calendar", () => {
     expect(lost).toEqual(["otherCalendar:work", "otherEvent:standup"]);
     expect([...editor.rows.otherCalendar.keys()]).toEqual(["football"]);
     expect([...editor.rows.otherEvent.keys()]).toEqual(["match"]);
+    editor.take({ case: "gone", value: gone(RowKind.OTHER_EVENT, "match") });
+    expect(editor.rows.otherEvent.size).toBe(0);
   });
 
   it("keeps one connection for each member, under the key that says it's gone", () => {

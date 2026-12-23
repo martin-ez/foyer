@@ -17,7 +17,6 @@ import {
 import { whatNeedsALook } from "../../src/documents/settings/needs";
 import { noRows, type Rows } from "../../src/documents/sync/rows";
 
-/** The backend and a person's Google account, as far as this device sees them. */
 class PretendGoogle {
   readonly shown = new Map<string, string>();
   names = new Map([
@@ -30,14 +29,13 @@ class PretendGoogle {
   #held: Promise<void> | null = null;
   #letGo = () => {};
 
-  /** Holds every answer from now on, until `letGo`. */
-  hold(): void {
+  holdAnswers(): void {
     this.#held = new Promise((letGo) => {
       this.#letGo = letGo;
     });
   }
 
-  letGo(): void {
+  letAnswersGo(): void {
     this.#held = null;
     this.#letGo();
   }
@@ -102,6 +100,11 @@ describe("turning Google Calendar on and off", () => {
     const connecting = calendar.connect("Europe/Madrid");
     expect(calendar.turning.get()).toBe(true);
     await connecting;
+    expect(google.leftFor).toBe("https://google.example/Europe/Madrid");
+  });
+
+  it("asks Google only once, however often the switch is tapped", async () => {
+    await Promise.all([calendar.connect("Europe/Madrid"), calendar.connect("Europe/Lisbon")]);
     expect(google.leftFor).toBe("https://google.example/Europe/Madrid");
   });
 
@@ -185,9 +188,11 @@ describe("a person's other calendars", () => {
 
   it("puts a switch back when it didn't work", async () => {
     await calendar.read();
+    await calendar.show("football", true);
     google.fails = new Error("offline");
     expect(await calendar.show("work", true)).toBe(false);
-    expect(shownNames()).toEqual([]);
+    expect(await calendar.show("football", false)).toBe(false);
+    expect(shownNames()).toEqual(["Football"]);
   });
 
   it.each([
@@ -202,19 +207,19 @@ describe("a person's other calendars", () => {
 
   it("isn't put back by a list read before the change", async () => {
     await calendar.read();
-    google.hold();
+    google.holdAnswers();
     const reading = calendar.read();
     const showing = calendar.show("work", true);
-    google.letGo();
+    google.letAnswersGo();
     await Promise.all([reading, showing]);
     expect(shownNames()).toEqual(["Ana’s work"]);
   });
 
   it("is forgotten once the person signs out, whatever was still being read", async () => {
-    google.hold();
+    google.holdAnswers();
     const reading = calendar.read();
     calendar.signedOut();
-    google.letGo();
+    google.letAnswersGo();
     await reading;
     expect(calendar.others.get().calendars).toBeNull();
     await calendar.read();

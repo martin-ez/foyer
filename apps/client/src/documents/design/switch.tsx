@@ -2,6 +2,7 @@ import { Pressable, View } from "react-native";
 import { stylesFrom } from "./design";
 import { movesAreInstant } from "./reduced-motion";
 import { paces } from "./tokens";
+import { turnsWithSpace } from "./views";
 import { Words } from "./words";
 
 /** Something that's on or off, by its name, with a switch at the end of the row. One that `leads`
@@ -18,12 +19,14 @@ export function Switch({
   onChange: (on: boolean) => void;
 }) {
   const styles = useStyles();
+  const turn = () => onChange(!on);
   return (
     <Pressable
       role="switch"
       aria-label={name}
       aria-checked={on}
-      onPress={() => onChange(!on)}
+      onPress={turn}
+      {...turnsWithSpace(turn)}
       style={leads ? styles.leading : styles.row}
     >
       <Words kind={leads ? "heading" : "item"} style={styles.name}>

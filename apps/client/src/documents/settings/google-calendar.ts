@@ -88,7 +88,6 @@ export class GoogleCalendar {
     }
   }
 
-  /** Turns it off. */
   async turnOff(): Promise<void> {
     this.problem.set(null);
     this.turning.set(false);

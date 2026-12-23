@@ -14,6 +14,7 @@ import { googleCalendar } from "./google-of-household";
 export function OtherCalendarsPage() {
   const isConnected = useGoogleConnection() !== null;
   const { calendars, problem } = useStore(googleCalendar.others);
+  const didNotConnect = useStore(googleCalendar.problem);
   const styles = useStyles();
   useEffect(() => {
     if (isConnected) googleCalendar.read();
@@ -30,7 +31,7 @@ export function OtherCalendarsPage() {
         <Quiet words="Google Calendar is off. Turn it on in Settings." />
       ) : isRefused ? (
         <Problem
-          words="Google doesn’t let Foyer see them"
+          words={didNotConnect ?? "Google doesn’t let Foyer see them"}
           offers={{ title: "Connect again", onPress: connect }}
         />
       ) : calendars ? (
