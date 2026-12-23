@@ -19,6 +19,7 @@ import { OtherCalendarsPage } from "../settings/other-calendars-page";
 import { settingsIds } from "../settings/pages";
 import { PaintPage } from "../settings/paint-page";
 import { SettingsPage } from "../settings/settings-page";
+import { ShortcutPage } from "../settings/shortcut-page";
 import { Document } from "../writing/document";
 import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
@@ -40,6 +41,7 @@ export function HouseholdPage({ id }: { id: string }) {
   if (id === settingsIds.settings) return <SettingsPage />;
   if (id === settingsIds.paint) return <PaintPage />;
   if (id === settingsIds.otherCalendars) return <OtherCalendarsPage />;
+  if (id === settingsIds.shortcut) return <ShortcutPage />;
   if (id === settingsIds.limits) return <LimitsPage />;
   if (id === notSentId) return <NotSentPage />;
   if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;

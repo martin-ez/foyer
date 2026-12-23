@@ -25,9 +25,12 @@ const signingIn = [
   "apps/server/src/capture-keys",
   "apps/server/src/sessions",
   "apps/server/src/signed-in",
+  "packages/shared/proto/foyer/capture",
   "packages/shared/proto/foyer/member",
   "packages/shared/proto/foyer/session",
 ];
+
+const readingLanguages = ["apps/server/src/currency"];
 
 const readingCloudflaresUsage = ["apps/server/src/usage"];
 
@@ -39,6 +42,12 @@ const askingGoogle = [
   "apps/server/src/html-text",
   "apps/server/src/local",
   "apps/server/src/secrets",
+];
+
+const copyingAndRestoring = [
+  "apps/server/src/backups",
+  "apps/server/src/load-copy",
+  "apps/server/src/rollback",
 ];
 
 const runningTheChecks = [
@@ -54,8 +63,10 @@ const runningTheChecks = [
 const shared = [
   ...rulesOfBoth,
   ...signingIn,
+  ...readingLanguages,
   ...readingCloudflaresUsage,
   ...askingGoogle,
+  ...copyingAndRestoring,
   ...runningTheChecks,
 ];
 
@@ -66,6 +77,7 @@ const usesBoth = [
   "apps/client/web-checks/switch",
   "apps/server/src/index",
   "apps/server/src/conversion",
+  "apps/server/src/restore",
   "apps/server/src/switch",
   "apps/server/test/conversion",
   "apps/server/test/switch",

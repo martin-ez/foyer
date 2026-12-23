@@ -246,3 +246,89 @@ async function boxOf(shown: Locator) {
   if (!box) throw new Error("Not shown");
   return box;
 }
+
+test("a Shortcut's key is made, copied and shown once, adds tasks, and is replaced and removed", async ({
+  page,
+}, testInfo) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await goTo(page, "Settings");
+  await page.getByRole("link", { name: "Shortcut" }).click();
+  await expect(titleOf(page, "Shortcut")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make a key" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-shortcut");
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  const answerTo = async (address: string, key: string) => {
+    const headers = { Authorization: `Bearer ${key}` };
+    return (await page.request.post(address, { headers, data: { title: "Buy milk" } })).status();
+  };
+
+  await page.getByRole("button", { name: "Copy address" }).click();
+  await expect(page.getByRole("status")).toHaveText("The address is copied");
+  const address = await copied();
+  await page.getByRole("button", { name: "Make a key" }).click();
+  await page.getByRole("button", { name: "Copy key" }).click();
+  await expect(page.getByRole("status")).toHaveText("The key is copied");
+  const first = await copied();
+  await expect(page.getByRole("group", { name: "Key" })).toHaveText(first);
+  await saveScreenshot(page, testInfo, "new-app-shortcut-new-key");
+  expect(await answerTo(address, first)).toBe(200);
+
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("Its key was made today, and not used yet.")).toBeVisible();
+  await expect(page.getByText(first)).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("Its key was made today, and last used today.")).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-shortcut-key");
+
+  await page.getByRole("button", { name: "Replace key" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Replace the key?" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-shortcut-replacing");
+  await page.getByRole("button", { name: "Replace it" }).click();
+  const second = (await page.getByRole("group", { name: "Key" }).textContent()) ?? "";
+  expect(await answerTo(address, first)).toBe(401);
+  expect(await answerTo(address, second)).toBe(200);
+
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Remove key" }).click();
+  await page.getByRole("button", { name: "Remove it" }).click();
+  await expect(page.getByRole("button", { name: "Make a key" })).toBeVisible();
+  expect(await answerTo(address, second)).toBe(401);
+});
+
+test("a Shortcut's key that can't be read, made or copied says so, and can be tried again", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const calls = "**/foyer.capture.v1.CaptureService/*";
+  const problem = page.getByRole("alert");
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await goTo(page, "Settings");
+  await page.route(calls, (route) => route.abort());
+  await page.getByRole("link", { name: "Shortcut" }).click();
+  await expect(problem).toContainText("Foyer couldn’t read your key");
+  await page.unroute(calls);
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  const make = page.getByRole("button", { name: "Make a key" });
+  await expect(make).toBeVisible();
+  await page.route(calls, (route) => route.abort());
+  await make.click();
+  await expect(problem).toHaveText("Making a key didn’t work. Try again.");
+  await page.unroute(calls);
+  await make.click();
+  await expect(page.getByRole("group", { name: "Key" })).toBeVisible();
+  await expect(problem).toBeHidden();
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("Not allowed"));
+  });
+  await page.getByRole("button", { name: "Copy key" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Copying didn’t work. Select the key and copy it yourself",
+  );
+});

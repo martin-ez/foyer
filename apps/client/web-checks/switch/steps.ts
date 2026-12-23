@@ -13,7 +13,10 @@ async function ask(page: Page, path: string, asked: object) {
 }
 
 /** Takes a step of the switch for the household `page` is signed in to, as the owner's script does. */
-export async function takeStep(page: Page, step: "freeze" | "unfreeze" | "switch" | "go-back") {
+export async function takeStep(
+  page: Page,
+  step: "freeze" | "unfreeze" | "switch" | "google" | "go-back",
+) {
   await ask(page, "/switch", { step });
 }
 

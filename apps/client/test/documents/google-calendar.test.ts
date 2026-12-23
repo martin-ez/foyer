@@ -118,6 +118,14 @@ describe("turning Google Calendar on and off", () => {
     expect(calendar.problem.get()).toBeNull();
   });
 
+  it("says that a preview with a copy of the household's data doesn't connect", async () => {
+    google.fails = new ConnectError("no", Code.PermissionDenied);
+    await calendar.connect("Europe/Madrid");
+    expect(google.leftFor).toBeNull();
+    expect(calendar.turning.get()).toBeNull();
+    expect(calendar.problem.get()).toMatch(/copy of your household’s data/);
+  });
+
   it("switches off at once, and forgets the other calendars", async () => {
     await calendar.read();
     const turning = calendar.turnOff();

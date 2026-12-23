@@ -74,7 +74,7 @@ function deploy(token) {
   const args = ["preview", "--name", "preview"];
   if (token) {
     writeFileSync(secrets, JSON.stringify({ RESTORE_TOKEN: token }), { mode: 0o600 });
-    args.push("--secrets-file", secrets);
+    args.push("--secrets-file", secrets, "--var", "HOLDS_COPY:1");
   }
   const deployed = wrangler(args);
   rmSync(folder, { recursive: true });

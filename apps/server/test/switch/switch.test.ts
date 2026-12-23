@@ -111,6 +111,10 @@ describe("asking for a step of the switch", () => {
       wentBackAt: null,
       devices: 2,
       owesGoogle: false,
+      google: {
+        ...{ on: false, people: 0, toConnectAgain: 0 },
+        ...{ calendarsToMake: 0, toWrite: 0, calendarsToDelete: 0 },
+      },
       notReady: "Nothing has been converted yet.",
     });
     expect(await take("status")).toMatchObject({
@@ -292,6 +296,30 @@ describe("switching", () => {
     expect(spaces.map(({ space }) => space?.ownerId)).toContain(flatmate.memberId);
   });
 
+  it("keeps the household's currency, whoever signs in since", async () => {
+    await theHousehold().joinWithoutGoogle("member@example.com", "en-CA");
+    await moveToTheNewApp();
+
+    await signInWithGoogle(member, { acceptLanguage: "es-MX" });
+
+    expect((await openNewApp(alex)).household?.currency).toBe("CAD");
+  });
+
+  it.each([
+    ["with Google", () => signInWithGoogle(member, { acceptLanguage: "es-MX" })],
+    ["without it", () => theHousehold().joinWithoutGoogle("member@example.com", "es-MX")],
+  ])(
+    "takes a currency from someone signing in %s, for a household without one",
+    async (_, signIn) => {
+      await moveToTheNewApp();
+      expect((await openNewApp(alex)).household?.currency).toBe("");
+
+      await signIn();
+
+      expect((await openNewApp(alex)).household?.currency).toBe("MXN");
+    },
+  );
+
   it("adds what a Shortcut captures to the new app's Inbox", async () => {
     const key = await keyOf(alex);
     await moveToTheNewApp();
@@ -406,6 +434,14 @@ describe("going back", () => {
     const { wentBackAt } = await take("go-back");
 
     expect((await take("go-back")).wentBackAt).toBe(wentBackAt);
+  });
+
+  it("leaves today's store frozen for another switch when it's asked for again", async () => {
+    await moveToTheNewApp();
+    await take("go-back");
+    await take("freeze");
+
+    expect((await take("go-back")).frozenAt).toEqual(expect.any(Number));
   });
 
   it("can switch again, after another conversion", async () => {

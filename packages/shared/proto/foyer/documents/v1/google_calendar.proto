@@ -8,9 +8,9 @@ import "foyer/documents/v1/item.proto";
 // shows them their other calendars. Fails as unauthenticated when nobody is signed in, and as a
 // failed precondition while the household can't turn on Google Calendar.
 service GoogleCalendarService {
-  // Returns the address the app opens to ask Google for access, in the account the member signs in
-  // with: to a calendar Foyer makes, and to read their other ones. Also used to connect again. Fails
-  // as an invalid argument for a time zone the backend doesn't know.
+  // Returns the address that asks Google for access to a calendar Foyer makes, and to read the others
+  // in the account the member signs in with, the first time or again. Fails as an invalid argument
+  // for an unknown time zone, and as permission denied on a preview that holds a copy of the data.
   rpc StartConnecting(StartConnectingRequest) returns (StartConnectingResponse);
   // Turns Google Calendar off for the member: the Foyer calendar goes from their account, Foyer's
   // access ends, and nothing in Foyer changes but their other calendars, which are forgotten. Does

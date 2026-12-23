@@ -1,4 +1,4 @@
-import type { CalendarAnswer } from "../../google-calendar";
+import { type CalendarAnswer, readListedCalendar } from "../../google-calendar";
 import { finds } from "../act";
 import type { Access, CallBudget, Connection } from "./access";
 
@@ -60,6 +60,17 @@ export class FoyerCalendar implements Whose {
     if ("outOfCalls" in answer) throw new Stop("out-of-calls");
     if ("revoked" in answer) throw new Stop("access-stopped");
     return answer;
+  }
+
+  /** Whether the calendar is there, to ask before deleting what Google calls deleted, or false when
+   *  Google can't say. Throws a `Stop` when it's gone: for about a minute, Google still answers for
+   *  it as if only its events were, and just the account's list leaves it out at once. */
+  async isStillThere(): Promise<boolean> {
+    const listed = await this.ask(readListedCalendar);
+    if ("gone" in listed) throw new Stop("calendar-gone");
+    if ("ok" in listed) return true;
+    console.error(`Finding a Foyer calendar failed: ${problemIn(listed)}`);
+    return false;
   }
 }
 

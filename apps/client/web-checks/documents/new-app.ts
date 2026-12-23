@@ -30,13 +30,18 @@ export async function addMadeUpPages(page: Page) {
   await expect(rowOf(page, "Pay the plumber")).toBeVisible();
 }
 
-/** Opens the page of the item or the space `name` by its address, as in a tab of its own. */
-export async function openAddressOf(page: Page, name: string) {
+/** The id of the item or the space `name`, which its address ends with. */
+export async function idOf(page: Page, name: string): Promise<string> {
   const id = await page.evaluate((title) => {
     const items = globalThis.foyerDocuments?.sync.state.rows.item.values() ?? [];
     return [...items].find((item) => item.title === title)?.id;
   }, name);
-  await openAddress(page, id ?? "");
+  return id ?? "";
+}
+
+/** Opens the page of the item or the space `name` by its address, as in a tab of its own. */
+export async function openAddressOf(page: Page, name: string) {
+  await openAddress(page, await idOf(page, name));
 }
 
 /** Opens an address of the new app in a tab that was never anywhere. */

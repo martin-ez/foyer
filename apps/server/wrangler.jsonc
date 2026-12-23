@@ -10,8 +10,9 @@
   "observability": { "enabled": true },
   // Deploys fail without these. The local backend takes the optional ones from scripts/dev.mjs.
   "secrets": { "required": ["HOUSEHOLD_MEMBERS", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"] },
-  // Off when deployed. The local backend turns them on in .dev.vars, which overrides them.
-  "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "" },
+  // Off when deployed. The local backend turns the first two on in .dev.vars, which overrides them,
+  // and scripts/preview.mjs turns on HOLDS_COPY for a preview it loads one of the copies into.
+  "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "", "HOLDS_COPY": "0" },
   "durable_objects": {
     "bindings": [
       { "name": "HOUSEHOLD", "class_name": "Household" },
@@ -26,7 +27,7 @@
   },
   "previews": {
     "observability": { "enabled": true },
-    "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "" },
+    "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "", "HOLDS_COPY": "0" },
     // The household's copies, to load one into a preview. The backend only reads this binding, and
     // makes copies only with BACKUPS, which previews don't have.
     "r2_buckets": [{ "binding": "COPIES", "bucket_name": "foyer-backups" }],

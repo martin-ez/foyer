@@ -10,6 +10,7 @@ import {
   refreshAccess,
   revokeAccess,
 } from "../../google-calendar";
+import type { MovedGoogle } from "../../switch/new-store";
 import { finds, first, insert } from "../act";
 import { nextSeq } from "../spaces";
 
@@ -66,7 +67,8 @@ export function connectionsOf(sql: SqlStorage): Connection[] {
 }
 
 /** Turns Google Calendar off for a member, forgetting what Foyer kept of it. Their access is ended
- *  later, once the calendar Foyer made is deleted, unless `keepCalendar`. */
+ *  later, once the calendar Foyer made is deleted, unless `keepCalendar`. A restored copy holds no
+ *  access, so until they connect again there's none to end, and their calendar stays. */
 export function turnOff(
   sql: SqlStorage,
   memberId: string,
@@ -78,13 +80,15 @@ export function turnOff(
     memberId,
   );
   if (!known) return;
-  sql.exec(
-    `INSERT OR REPLACE INTO google_revocations
-       (refresh_token, member_id, calendar_id, tries, next_attempt_at) VALUES (?, ?, ?, 0, 0)`,
-    known.refresh_token,
-    memberId,
-    keepCalendar ? null : known.calendar_id,
-  );
+  if (known.refresh_token !== "") {
+    sql.exec(
+      `INSERT OR REPLACE INTO google_revocations
+         (refresh_token, member_id, calendar_id, tries, next_attempt_at) VALUES (?, ?, ?, 0, 0)`,
+      known.refresh_token,
+      memberId,
+      keepCalendar ? null : known.calendar_id,
+    );
+  }
   for (const table of ["google_connections", "google_copies", "google_writes"]) {
     sql.exec(`DELETE FROM ${table} WHERE member_id = ?`, memberId);
   }
@@ -120,10 +124,32 @@ export function turnOffForAll(sql: SqlStorage): void {
 export class Access {
   readonly #storage: DurableObjectStorage;
   readonly #sql: SqlStorage;
+  readonly #todaysAppUses: (memberId: string) => Promise<boolean>;
 
-  constructor(storage: DurableObjectStorage) {
+  /** `todaysAppUses` says whether today's app goes on using the access a member gave, so that it
+   *  mustn't be ended. */
+  constructor(
+    storage: DurableObjectStorage,
+    todaysAppUses: (memberId: string) => Promise<boolean>,
+  ) {
     this.#storage = storage;
     this.#sql = storage.sql;
+    this.#todaysAppUses = todaysAppUses;
+  }
+
+  /** Takes the access members gave in today's app, and the other calendars they show there, as if
+   *  each turned Google Calendar on now. */
+  take({ connections, otherCalendars }: MovedGoogle): void {
+    const seq = nextSeq(this.#sql);
+    for (const { connected, ...connection } of connections) {
+      const { CONNECTED, NEEDS_CONNECTING_AGAIN } = GoogleConnectionState;
+      const state = connected === 1 ? CONNECTED : NEEDS_CONNECTING_AGAIN;
+      const row = { ...connection, state, connected_at: Date.now(), seq };
+      insert(this.#sql, "google_connections", row);
+    }
+    for (const calendar of otherCalendars) {
+      insert(this.#sql, "other_calendars", { ...calendar, seq });
+    }
   }
 
   /** Exchanges what Google sent back for access to a member's calendars, and keeps it. One who
@@ -281,7 +307,7 @@ export class Access {
         refresh_token,
       );
     }
-    if (this.scopesOf(member_id)) return { ok: null };
+    if (this.scopesOf(member_id) || (await this.#todaysAppUses(member_id))) return { ok: null };
     return spend(budget, () => revokeAccess(refresh_token));
   }
 

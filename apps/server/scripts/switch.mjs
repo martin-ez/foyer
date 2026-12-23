@@ -1,6 +1,6 @@
 // Takes a step of the household's move to the new app, or of its way back, through the backend at
-// FOYER_BACKEND_URL with RESTORE_TOKEN: status, copy, freeze, unfreeze, switch or go-back. Each can
-// be taken again. `freeze --anyway` doesn't wait for what Google is still owed.
+// FOYER_BACKEND_URL with RESTORE_TOKEN: status, copy, freeze, unfreeze, switch, google or go-back.
+// Each can be taken again. `freeze --anyway` doesn't wait for what Google is still owed.
 import { parseArgs } from "node:util";
 import { ask, confirm, fail, householdAddress } from "./ask.mjs";
 
@@ -24,9 +24,13 @@ const steps = {
     take(
       `Open the new app at ${backend} for everyone, with the last conversion? Today's Foyer stays frozen.`,
     ),
+  google: () =>
+    take(
+      `Turn on Google Calendar in the new app at ${backend}? Everyone connected today gets a new calendar called Foyer in their Google account, with a copy of each event they see.`,
+    ),
   "go-back": async () => {
     await take(
-      `Open today's Foyer at ${backend} for everyone again? It won't have what was written in the new app since the switch.`,
+      `Open today's Foyer at ${backend} for everyone again? It won't have what was written in the new app since the switch, and the calendars called Foyer are deleted from Google.`,
     );
     console.log(
       `Sign in, then open ${backend}/since-the-switch.html for what was written since. Each member sees their own.`,
@@ -46,7 +50,7 @@ async function take(question, options = {}) {
 
 async function copy() {
   let made = await ask("/switch", { step, start: true });
-  console.log(`Copying today's Foyer as ${made.copying}…`);
+  console.log(`Copying the household as ${made.copying}…`);
   while (made.copying) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     made = await ask("/switch", { step });
@@ -55,7 +59,7 @@ async function copy() {
 }
 
 async function say(standing) {
-  const { frozenAt, switchedAt, wentBackAt, devices, owesGoogle, notReady } =
+  const { frozenAt, switchedAt, wentBackAt, devices, owesGoogle, google, notReady } =
     standing ?? (await ask("/switch", { step: "status" }));
   if (switchedAt !== null) {
     console.log(`The household switched to the new app at ${timeOf(switchedAt)}.`);
@@ -74,9 +78,34 @@ async function say(standing) {
       : `${devices} devices have today's Foyer open.`,
   );
   if (owesGoogle) console.log("Something still waits to be written to Google.");
+  if (switchedAt !== null) sayGoogle(google);
+  if (google.calendarsToDelete > 0) {
+    console.log(`${count(google.calendarsToDelete, "calendar")} called Foyer still to delete.`);
+  }
   if (switchedAt === null) {
     console.log(notReady ?? "The last conversion passed every check, and nothing changed since.");
   }
+}
+
+function sayGoogle({ on, people, toConnectAgain, calendarsToMake, toWrite }) {
+  if (!on) {
+    console.log("Google Calendar is off in the new app. Turn it on last, with the google step.");
+    return;
+  }
+  console.log(`Google Calendar is on in the new app, for ${count(people, "person", "people")}.`);
+  if (toConnectAgain > 0) {
+    console.log(
+      `${count(toConnectAgain, "person has", "people have")} to connect again in Settings.`,
+    );
+  }
+  if (calendarsToMake > 0) {
+    console.log(`${count(calendarsToMake, "calendar")} called Foyer still to make.`);
+  }
+  if (toWrite > 0) console.log(`${count(toWrite, "event")} still to write to Google.`);
+}
+
+function count(number, one, more = `${one}s`) {
+  return `${number} ${number === 1 ? one : more}`;
 }
 
 function timeOf(at) {

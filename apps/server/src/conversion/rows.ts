@@ -45,6 +45,7 @@ export type NewItem = {
   space_id: string;
   position: string;
   title: string;
+  google_description: string;
   task: number;
   starts: string;
   ends: string;

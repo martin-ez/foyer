@@ -1,6 +1,3 @@
-import { inkReplyLimits } from "./ink";
-import { latestSeq, pullReplyRowLimit } from "./rows";
-
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
 
@@ -14,18 +11,23 @@ export const keptCopies = 4;
  *  without one. */
 export const quietHour = 3;
 
-/** The most a chunk of a copy holds, as for a pull reply: rows, and bytes of JSON lines and of the
- *  files its rows name. A chunk always holds at least one row, whatever its files take. */
-export const chunkLimits = { rows: pullReplyRowLimit, bytes: inkReplyLimits.bytes };
+/** The most a chunk of a copy holds: rows, and bytes of JSON lines and of the files its rows name.
+ *  A chunk always holds at least one row, whatever its files take. */
+export const chunkLimits = { rows: 500, bytes: 512 * 1024 };
 
 /** The largest blob a row holds in base64. A larger one, such as a picture, is a file of its own. */
 export const inlineBlobLimit = 64 * 1024;
 
-/** How long the household waits to try a step of a copy again after one fails. */
+/** How long a store waits to try a step of a copy again after one fails. */
 export const copyRetryDelay = 15 * 60 * 1000;
 
-/** What a finished copy holds, written last as `<name>/manifest.json`: the household's latest
- *  change and storage change, each table's number of chunks, and when the copy was made. */
+/** What copying needs to know of a store: the folder of the bucket that its copies are in, ending in
+ *  a slash, or empty for the bucket itself, and the number of its latest change. A copy's name starts
+ *  with its store's folder, so the stores' copies are never mistaken for each other. */
+export type CopiedStore = { folder: string; latestSeq: (sql: SqlStorage) => number };
+
+/** What a finished copy holds, written last as `<name>/manifest.json`: the store's latest change and
+ *  storage change, each table's number of chunks, and when the copy was made. */
 export type Manifest = {
   seq: number;
   migration: number;
@@ -67,8 +69,20 @@ const rowidColumn = "rowid_in_copy";
 
 const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations", "other_events"]);
 
-/** The household's tables, by name, leaving out SQLite's and Cloudflare's own. */
-export function householdTables(sql: SqlStorage): string[] {
+/** Whether this is a preview that was deployed to hold a copy of the household's data. */
+export function holdsCopy(bindings: Env): boolean {
+  return bindings.HOLDS_COPY === "1";
+}
+
+/** The buckets a backend was given: the one it copies to, which previews don't have, and the one it
+ *  loads copies from, which only a preview deployed to hold a copy has. */
+export function copyBuckets(bindings: Env): { copyTo?: R2Bucket; loadFrom?: CopiesReader } {
+  const { BACKUPS, COPIES } = bindings as { BACKUPS?: R2Bucket; COPIES?: CopiesReader };
+  return { copyTo: BACKUPS, loadFrom: BACKUPS ?? (holdsCopy(bindings) ? COPIES : undefined) };
+}
+
+/** A store's tables, by name, leaving out SQLite's and Cloudflare's own. */
+export function tablesIn(sql: SqlStorage): string[] {
   return sql
     .exec<{ name: string }>(
       `SELECT name FROM sqlite_master WHERE type = 'table'
@@ -78,7 +92,7 @@ export function householdTables(sql: SqlStorage): string[] {
     .map(({ name }) => name);
 }
 
-/** The number of the last storage change the household ran. */
+/** The number of the last storage change a store ran. */
 export function lastMigration(sql: SqlStorage): number {
   return (
     sql.exec<{ number: number | null }>("SELECT max(number) AS number FROM migrations").one()
@@ -101,49 +115,66 @@ export function manifestKey(name: string): string {
   return `${name}/manifest.json`;
 }
 
-/** The names of the finished copies in the bucket, newest first. */
-export async function finishedCopies(bucket: CopiesReader): Promise<string[]> {
-  return (await copiesIn(bucket)).finished;
+/** Whether a name is one that a store's copies have: its folder, then the day the copy started, with
+ *  a number when it isn't that day's first. */
+export function isCopyIn(folder: string, name: string): boolean {
+  return name.startsWith(folder) && /^\d{4}-\d{2}-\d{2}(-\d+)?$/.test(name.slice(folder.length));
 }
 
-/** Copies the household to R2 every `copyInterval`, at the quiet hour, a chunk at each run of its
- *  alarm, then deletes the copies no longer kept. Without a bucket to write to, as on previews,
- *  it does nothing. */
+/** The names of a store's finished copies in the bucket, newest first. */
+export async function finishedCopies(bucket: CopiesReader, folder: string): Promise<string[]> {
+  return (await copiesIn(bucket, folder)).finished;
+}
+
+/** Copies a store to R2 every `copyInterval`, at the quiet hour, a chunk at each run of its alarm,
+ *  then deletes its copies no longer kept. Without a bucket to write to, as on previews, it does
+ *  nothing. The store runs `work` when `nextAt` says. */
 export class Backups {
   readonly #storage: DurableObjectStorage;
   readonly #bucket: R2Bucket | undefined;
-  readonly #wake: (at: number) => void;
+  readonly #store: CopiedStore;
+  #notBefore = 0;
 
-  /** `wake` asks for the household's alarm, which runs `work`, at a time. */
-  constructor(
-    storage: DurableObjectStorage,
-    bucket: R2Bucket | undefined,
-    wake: (at: number) => void,
-  ) {
+  constructor(storage: DurableObjectStorage, bucket: R2Bucket | undefined, store: CopiedStore) {
     this.#storage = storage;
     this.#bucket = bucket;
-    this.#wake = wake;
+    this.#store = store;
   }
 
-  /** Asks for the alarm when the next step of copying is due. */
-  schedule(): void {
-    if (!this.#bucket) return;
-    const state = this.#state();
-    this.#wake(state.copying || state.cleaning ? Date.now() : state.nextAt);
+  /** When the next step of copying is due, in milliseconds since 1970, or null when nothing is ever
+   *  copied. */
+  nextAt(): number | null {
+    if (!this.#bucket) return null;
+    const { copying, cleaning, nextAt } = this.#state();
+    return Math.max(this.#notBefore, copying || cleaning ? Date.now() : nextAt);
   }
 
   /** Takes the next step, if one is due: copies one chunk, writes a copy's manifest, or deletes a
    *  batch of copies no longer kept. A step that fails is tried again later. */
   async work(): Promise<void> {
     const bucket = this.#bucket;
-    if (!bucket) return;
+    if (!bucket || Date.now() < this.#notBefore) return;
     try {
       await this.#step(bucket);
-      this.schedule();
     } catch (error) {
       console.error(`Copying the household failed: ${error}`);
-      this.#wake(Date.now() + copyRetryDelay);
+      this.#notBefore = Date.now() + copyRetryDelay;
     }
+  }
+
+  /** Has a copy that's being made start again, as once the store holds something else. */
+  startAgain(): void {
+    const state = this.#storage.kv.get<CopyState>(stateKey);
+    if (!state?.copying) return;
+    const { name, startedAt } = state.copying;
+    const copying = startCopy(this.#storage.sql, name, startedAt);
+    this.#storage.kv.put(stateKey, { ...state, copying } satisfies CopyState);
+  }
+
+  /** Forgets any copy that's being made and when the next is due, so that the next one is the first
+   *  again, as when the household starts to use the store. */
+  forget(): void {
+    this.#storage.kv.delete(stateKey);
   }
 
   /** Starts a copy now, whenever the next one is due, unless one asked for is still being made. It's
@@ -154,15 +185,17 @@ export class Backups {
     const { asked, copying } = this.#state();
     if (asked !== undefined && copying?.name === asked) return { copying: asked };
     const now = Date.now();
-    const day = new Date(now).toISOString().slice(0, 10);
-    let name = day;
-    for (let number = 2; await bucket.head(manifestKey(name)); number++) name = `${day}-${number}`;
+    const first = this.#nameAt(now);
+    let name = first;
+    for (let number = 2; await bucket.head(manifestKey(name)); number++) {
+      name = `${first}-${number}`;
+    }
     this.#storage.kv.put(stateKey, {
       nextAt: this.#state().nextAt,
       copying: startCopy(this.#storage.sql, name, now),
       asked: name,
     } satisfies CopyState);
-    this.schedule();
+    this.#notBefore = 0;
     return { copying: name };
   }
 
@@ -187,14 +220,14 @@ export class Backups {
     const state = this.#state();
     const now = Date.now();
     if (state.cleaning) {
-      const more = await deleteOneBatchNotKept(bucket);
+      const more = await deleteOneBatchNotKept(bucket, this.#store.folder);
       this.#storage.kv.put(stateKey, more ? state : { ...state, cleaning: false });
       return;
     }
     let copying = state.copying;
     if (!copying) {
       if (now < state.nextAt) return;
-      const name = new Date(now).toISOString().slice(0, 10);
+      const name = this.#nameAt(now);
       if (await bucket.head(manifestKey(name))) {
         this.#storage.kv.put(stateKey, { ...state, nextAt: this.#nextAfter(now) });
         return;
@@ -230,7 +263,7 @@ export class Backups {
 
     const finished = copying;
     const manifest: Manifest = {
-      seq: latestSeq(sql),
+      seq: this.#store.latestSeq(sql),
       migration: finished.migration,
       tables: Object.fromEntries(finished.tables.map((name) => [name, finished.chunks[name] ?? 0])),
       startedAt: new Date(finished.startedAt).toISOString(),
@@ -242,6 +275,10 @@ export class Backups {
       cleaning: true,
       ...(state.asked === finished.name ? { asked: state.asked } : {}),
     });
+  }
+
+  #nameAt(startedAt: number): string {
+    return `${this.#store.folder}${new Date(startedAt).toISOString().slice(0, 10)}`;
   }
 
   #nextAfter(startedAt: number): number {
@@ -282,7 +319,7 @@ function startCopy(sql: SqlStorage, name: string, startedAt: number): Copying {
     name,
     startedAt,
     migration: lastMigration(sql),
-    tables: householdTables(sql).filter((table) => !leftOutOfCopies.has(table)),
+    tables: tablesIn(sql).filter((table) => !leftOutOfCopies.has(table)),
     table: 0,
     afterRowid: 0,
     chunks: {},
@@ -378,14 +415,16 @@ export function fromBase64(text: string): Uint8Array {
 
 async function copiesIn(
   bucket: CopiesReader,
+  folder: string,
 ): Promise<{ finished: string[]; unfinished: string[] }> {
   const finished: string[] = [];
   const unfinished: string[] = [];
   let cursor: string | undefined;
   do {
-    const listed = await bucket.list({ delimiter: "/", cursor });
-    for (const folder of listed.delimitedPrefixes) {
-      const name = folder.slice(0, -1);
+    const listed = await bucket.list({ prefix: folder, delimiter: "/", cursor });
+    for (const prefix of listed.delimitedPrefixes) {
+      const name = prefix.slice(0, -1);
+      if (!isCopyIn(folder, name)) continue;
       ((await bucket.head(manifestKey(name))) ? finished : unfinished).push(name);
     }
     cursor = listed.truncated ? listed.cursor : undefined;
@@ -393,8 +432,8 @@ async function copiesIn(
   return { finished: finished.sort().reverse(), unfinished };
 }
 
-async function deleteOneBatchNotKept(bucket: R2Bucket): Promise<boolean> {
-  const { finished, unfinished } = await copiesIn(bucket);
+async function deleteOneBatchNotKept(bucket: R2Bucket, folder: string): Promise<boolean> {
+  const { finished, unfinished } = await copiesIn(bucket, folder);
   const [name] = [...unfinished, ...finished.slice(keptCopies)];
   if (name === undefined) return false;
   await bucket.delete(manifestKey(name));
