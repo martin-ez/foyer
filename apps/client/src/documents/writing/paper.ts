@@ -45,6 +45,10 @@ export class Paper {
   readonly pageId: string;
   /** The day whose things the page lists, or null on an item's own page. */
   readonly day: string | null;
+  /** The days it shows with that one, as the calendar does, or null when it only shows that. */
+  readonly around: "week" | "month" | null;
+  /** The column that what's over the page lies on while someone types there, by its page's id. */
+  readonly toolsOver: string;
   /** When it opened, in milliseconds since 1970. */
   readonly since = Date.now();
   /** The items whose rows show under them. */
@@ -59,11 +63,23 @@ export class Paper {
   constructor(
     id: string,
     pageId: string,
-    { day = null, onlyWords = false }: { day?: string | null; onlyWords?: boolean } = {},
+    {
+      day = null,
+      around = null,
+      toolsOver = pageId,
+      onlyWords = false,
+    }: {
+      day?: string | null;
+      around?: "week" | "month" | null;
+      toolsOver?: string;
+      onlyWords?: boolean;
+    } = {},
   ) {
     this.id = id;
     this.pageId = pageId;
     this.day = day;
+    this.around = around;
+    this.toolsOver = toolsOver;
     this.onlyWords = onlyWords;
   }
 

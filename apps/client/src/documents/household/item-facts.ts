@@ -43,8 +43,9 @@ export type ItemFacts = {
   inside: "nothing" | "something" | "tasks";
 };
 
-/** What a list shows of one of an item's dates, with what tells it from the item's others there. */
-export type DatedFacts = ItemFacts & { place: string; parentId: string };
+/** What a list shows of one of an item's dates, with what tells it from the item's others there, and
+ *  whether it's a later one than the item is on now. */
+export type DatedFacts = ItemFacts & { place: string; parentId: string; isToCome: boolean };
 
 /** What a list or a page shows of an item, `since` it opened, in milliseconds since 1970: a task
  *  that repeats stays ticked there, on the day it was ticked for, until someone leaves. */
@@ -75,7 +76,7 @@ export function datedFacts(
   date: DatedItem,
   { clock, day }: { clock: Clock; day: string },
 ): DatedFacts {
-  const { item, occurrence, when, shown, first, last, ticksFor, tick } = date;
+  const { item, occurrence, when, shown, first, last, ticksFor, tick, isToCome } = date;
   const words =
     last < day
       ? whenWords(when, clock)
@@ -86,6 +87,7 @@ export function datedFacts(
     ...unchangingFacts(view, item),
     place: placeOf(item.id, occurrence),
     parentId: item.parentId,
+    isToCome,
     mark: markOf(item, when, clock),
     tickedBy: tick?.doneBy ?? null,
     occurrence: ticksFor,
@@ -130,10 +132,11 @@ export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
   return icon in itemIcons ? (icon as ItemIcon) : null;
 }
 
-/** What a link to an item says. */
+/** What a link to an item says. A device can't tell an item that was deleted from one its member
+ *  can't see, so the words are true of both. */
 export function linkedName(view: HouseholdView, itemId: string): string {
   const item = view.item(itemId);
-  return item ? item.title || "No name" : "Something private";
+  return item ? item.title || "No name" : "Private or deleted";
 }
 
 /** What a space without a name goes by. */

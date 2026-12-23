@@ -1,11 +1,12 @@
 import {
   changesOneDate,
+  dayOf,
+  lastDayOf,
   moveAll,
   moveDate,
   shownIn,
   type WhenValue,
 } from "@foyer/shared/documents";
-import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { dueWords } from "../budget/budget-words";
 import { messages, named } from "../frame/messages";
 import type { Doing } from "../writing/moves";
@@ -32,7 +33,12 @@ export function moveOnCalendar(
   const done = doing.make(...moveDate(item, { occurrence, when: before }, when));
   if (!done) return;
   const name = named(item.title || "No name");
-  const words = wordsOnceMoved(household.view.get().item(id) ?? item, when, ends);
+  const moved = household.view.get().item(id) ?? item;
+  const words = moved.budget
+    ? dueWords(moved, clock.get().today)
+    : ends
+      ? endWords(when, clock.get(), isOnDays(before))
+      : movedWords(when, clock.get());
   const undo = () => doing.takeBack(done);
   if (!changesOneDate(item)) return messages.say(`${name} ${words}`, undo);
   const moveThemAll = () => {
@@ -54,10 +60,9 @@ export function moveOnCalendar(
   );
 }
 
-function wordsOnceMoved(item: Item, when: WhenValue, ends: boolean): string {
-  const now = clock.get();
-  if (item.budget) return dueWords(item, now.today);
-  return ends ? endWords(when, now) : movedWords(when, now);
+function isOnDays(when: WhenValue): boolean {
+  const shown = shownIn(when, clock.get().timeZone);
+  return lastDayOf(shown) !== dayOf(shown.starts);
 }
 
 function isSame(one: WhenValue, other: WhenValue): boolean {

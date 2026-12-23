@@ -40,6 +40,32 @@ test("a held heading of the Budget takes its lines along, and reads as moved in 
   await saveScreenshot(page, testInfo, "new-app-budget-moved");
 });
 
+test("a draft offers to take back only the statement it sets for a Debt", async ({
+  page,
+}, testInfo) => {
+  await page.getByRole("button", { name: "Drafts and earlier plans" }).last().click();
+  await page.getByRole("button", { name: "Try some changes" }).click();
+  await untilNothingMoves(page);
+  await rowNamed(page, "Credit card").click();
+  const sentence = page.getByText(/from the statement of/);
+  const takeBack = page.getByRole("button", { name: /^Take back the statement of/ });
+  const openOwed = async () => {
+    await sentence.getByRole("button").first().click();
+    await expect(page.getByRole("tab", { name: /^Still owed/ })).toBeVisible();
+    await untilNothingMoves(page);
+  };
+  await openOwed();
+  await expect(takeBack).toBeHidden();
+  await saveScreenshot(page, testInfo, "new-app-budget-plans-statement");
+  for (const key of ["3", "5", "0", "0", "Enter"]) await page.keyboard.press(key);
+  await expect(sentence).toContainText("$3,500");
+  await openOwed();
+  await expect(takeBack).toBeVisible();
+  await saveScreenshot(page, testInfo, "new-app-budget-drafts-statement");
+  await takeBack.click();
+  await expect(sentence).toContainText("$4,120");
+});
+
 test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {
   const finger = await holdingFingerOn(page);
   await finger.hold(await placeOf(page, "Salary"));
@@ -53,6 +79,22 @@ test("chosen lines of the Budget go to the kind picked for them", async ({ page 
   await expect(page.getByRole("status")).toContainText("“Salary” is in Expenses");
   const order = ["Expenses", "Phone", "Salary", "Housing"];
   await expect.poll(() => inOrder(page, ...order)).toEqual(order);
+});
+
+test("an amount being typed is taken back by Undo, and its keys start over", async ({ page }) => {
+  await page.getByRole("button", { name: /^Amount of Phone/ }).click();
+  const panel = page.getByRole("dialog", { name: "Amount" });
+  const amount = page.getByRole("toolbar", { name: "Tools" }).getByRole("button", {
+    name: /^Amount: /,
+  });
+  const before = (await amount.getAttribute("aria-label")) ?? "";
+  await panel.getByRole("button", { name: "7", exact: true }).click();
+  await expect(amount).toHaveAccessibleName("Amount: $7");
+  await page.getByRole("button", { name: "Undo the last thing" }).click();
+  await expect(amount).toHaveAccessibleName(before);
+
+  await panel.getByRole("button", { name: "8", exact: true }).click();
+  await expect(amount).toHaveAccessibleName("Amount: $8");
 });
 
 test("a photo dropped on the Budget goes nowhere, and doesn't open", async ({ page }) => {

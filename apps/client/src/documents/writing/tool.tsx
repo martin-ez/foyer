@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { Drawing } from "../design/drawing";
@@ -85,27 +85,32 @@ export function Tool({
   );
 }
 
-/** A tool that's only a mark, such as an arrow. */
+/** A tool that's only a mark, such as an arrow. One that can't be used now is pale, and a press on it
+ *  leaves the caret where it is. */
 export function MarkTool({
   label,
+  can = true,
   onPress,
   children,
 }: {
   label: string;
+  can?: boolean;
   onPress: () => void;
   children: ReactNode;
 }) {
   const styles = useStyles();
   return (
-    <Pressable
-      role="button"
-      aria-label={label}
-      {...keepsCaret}
-      onPress={onPress}
-      style={styles.markTool}
-    >
-      {children}
-    </Pressable>
+    <View {...keepsCaret}>
+      <Pressable
+        role="button"
+        aria-label={label}
+        disabled={!can}
+        onPress={onPress}
+        style={[styles.markTool, !can && styles.pale]}
+      >
+        {children}
+      </Pressable>
+    </View>
   );
 }
 
@@ -128,4 +133,5 @@ const useStyles = stylesFrom(({ grow, radii, sizes, spacing }) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  pale: { opacity: 0.35, pointerEvents: "none" },
 }));

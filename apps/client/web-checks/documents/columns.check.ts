@@ -1,8 +1,9 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
+  dragByDots,
   goTo,
   menuOf,
   openNewApp,
@@ -93,6 +94,28 @@ test("a click with a mouse writes in a line and opens it beside, and Escape undo
   await expect.poll(() => columnsOf(page)).toEqual(["Garden"]);
 });
 
+test("a message on the page beside leaves the line someone types where it is", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await goTo(page, "Christmas");
+  await openFrom(page, "Christmas", "Dinner menu");
+  await pageOf(page, "Christmas").getByRole("button", { name: "Write at the end" }).click();
+  for (let line = 1; line <= 14; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("Lametta");
+  await page.keyboard.press("Shift+Home");
+  await untilNothingMoves(page);
+  const typed = page.locator("textarea:focus");
+  const before = await typed.boundingBox();
+
+  await page.getByRole("button", { name: "Link something" }).click();
+  await expect(page.getByRole("status")).toContainText("Nothing is called");
+  await untilNothingMoves(page);
+  expect(await typed.boundingBox()).toEqual(before);
+});
+
 test(
   "a line dragged by its dots lands on the page beside, or in a space or on Today",
   {
@@ -136,20 +159,4 @@ function columnsOf(page: Page): Promise<(string | null)[]> {
         .toSorted((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
         .map((column) => column.ariaLabel),
     );
-}
-
-async function dragByDots(page: Page, name: string, to: Locator, whileHeld = async () => {}) {
-  const row = rowOf(page, name);
-  await row.scrollIntoViewIfNeeded();
-  await row.hover();
-  const [dots, there] = [
-    await page.locator("[data-dots]").last().boundingBox(),
-    await to.boundingBox(),
-  ];
-  if (!dots || !there) throw new Error("There's nothing to drag there.");
-  await page.mouse.move(dots.x + dots.width / 2, dots.y + dots.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(there.x + there.width / 2, there.y + there.height / 2, { steps: 12 });
-  await whileHeld();
-  await page.mouse.up();
 }

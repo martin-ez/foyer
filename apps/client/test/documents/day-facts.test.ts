@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { dayFacts } from "../../src/documents/calendar/day-facts";
+import { dayFacts, daysFacts, eventsOfDay } from "../../src/documents/calendar/day-facts";
+import { eventCardOf } from "../../src/documents/calendar/other-events";
 import { clock, lasting, on, PretendHousehold } from "./pretend-household";
 
 const event = { task: false, position: "" };
@@ -156,5 +157,70 @@ describe("the events of a person's other Google calendars", () => {
 
     expect(facts("2026-12-23").hours).toEqual([]);
     expect(facts("2026-12-24").hours).toMatchObject([{ hours: "4:30 to 5:30" }]);
+  });
+});
+
+describe("days side by side", () => {
+  const days = ["2026-12-22", "2026-12-23", "2026-12-24"];
+  const several = () => daysFacts(household.view, clock, days);
+
+  it("each have what's on them, with when it starts", () => {
+    household.item("Haircut", { ...event, when: on("2026-12-23", "16:00") });
+    household.item("Clara’s birthday", { ...event, when: on("2026-12-24") });
+    household.item("Buy bread", { when: on("2026-12-24") });
+
+    expect(several().days).toMatchObject([
+      { day: "2026-12-22", hours: [], names: [], toDo: 0 },
+      { day: "2026-12-23", hours: [{ name: "Haircut", starts: "16:00" }], names: [], toDo: 0 },
+      { day: "2026-12-24", hours: [], names: [{ name: "Clara’s birthday" }], toDo: 1 },
+    ]);
+  });
+
+  it("keep what lasts more than one apart, with all its days, Google's after Foyer's", () => {
+    household.otherCalendar("Ana’s work", { "Office closed": lasting("2026-12-24", "2027-01-02") });
+    household.item("Cabin", {
+      ...event,
+      when: { ...lasting("2026-12-20T09:00", "2026-12-22T18:00"), timeZone: clock.timeZone },
+    });
+
+    const { days: each, lasting: long } = several();
+
+    expect(long).toMatchObject([
+      { name: "Cabin", first: "2026-12-20", last: "2026-12-22", starts: "9:00" },
+      { name: "Office closed", first: "2026-12-24", last: "2027-01-02", starts: "" },
+    ]);
+    expect(each.flatMap(({ names }) => names)).toEqual([]);
+  });
+});
+
+describe("the events of a day in its list", () => {
+  it("say when they are that day and whose they are, those at an hour first", () => {
+    household.otherCalendar("Ana’s work", {
+      "Office closed": lasting("2026-12-22", "2026-12-24"),
+      "Team day": on("2026-12-23"),
+      "Call with Lisbon": on("2026-12-23", "17:30"),
+    });
+
+    const events = eventsOfDay(household.view, clock, "2026-12-23");
+
+    expect(events.map(({ name, says }) => [name, says])).toEqual([
+      ["Call with Lisbon", "17:30 to 18:30 · Ana’s work calendar"],
+      ["Team day", "Ana’s work calendar"],
+      ["Office closed", "Day 2 of 3 · Ana’s work calendar"],
+    ]);
+  });
+});
+
+describe("the card of an event", () => {
+  it("says all there is of it, until it's gone", () => {
+    household.otherCalendar("Ana’s work", { "Call with Lisbon": on("2026-12-23", "17:30") });
+    const [{ place = "" } = {}] = eventsOfDay(household.view, clock, "2026-12-23");
+
+    expect(eventCardOf(household.view, clock, place)).toMatchObject({
+      name: "Call with Lisbon",
+      calendar: "Ana’s work calendar",
+      from: "Ana’s work",
+    });
+    expect(eventCardOf(household.view, clock, "gone")).toBeNull();
   });
 });

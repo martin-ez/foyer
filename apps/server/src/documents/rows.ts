@@ -16,7 +16,7 @@ import {
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import {
   GoogleConnectionSchema,
-  type GoogleConnectionState,
+  GoogleConnectionState,
   OtherCalendarSchema,
   OtherEventSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
@@ -448,14 +448,17 @@ const sources: readonly Source[] = [
     live: "items.deleted_at IS NULL",
     toRow: (drawing) => ({ case: "drawing", value: drawingOf(drawing) }),
   }),
-  source<{ member_id: string; state: GoogleConnectionState }>({
+  source<StoredConnection>({
     table: "google_connections",
-    columns: "member_id, state",
+    columns: "member_id, state, calendar_id, read_at",
     key: "google_connections.member_id",
     seen: "google_connections.member_id = ?1",
-    toRow: ({ member_id, state }) => ({
+    toRow: (connection) => ({
       case: "googleConnection",
-      value: create(GoogleConnectionSchema, { memberId: member_id, state }),
+      value: create(GoogleConnectionSchema, {
+        memberId: connection.member_id,
+        state: stateSentOf(connection),
+      }),
     }),
   }),
   source<{ id: string; name: string }>({
@@ -497,6 +500,19 @@ const sources: readonly Source[] = [
     toRow: ({ kind, id }) => gone(kind, id, ""),
   }),
 ];
+
+type StoredConnection = {
+  member_id: string;
+  state: GoogleConnectionState;
+  calendar_id: string | null;
+  read_at: number | null;
+};
+
+function stateSentOf({ state, calendar_id, read_at }: StoredConnection): GoogleConnectionState {
+  const { CONNECTED, CALENDAR_REFUSED } = GoogleConnectionState;
+  const wasRefused = calendar_id === null && read_at !== null;
+  return state === CONNECTED && wasRefused ? CALENDAR_REFUSED : state;
+}
 
 function source<Values extends Stored>(
   values: { table: string; columns: string; toRow: (stored: Values) => Row["row"] } & Partial<

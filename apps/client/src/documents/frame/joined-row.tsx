@@ -33,7 +33,11 @@ export function JoinedRow({
     const { scroll, words } = parts;
     const joined = view.current && elementOf(view.current);
     const page = joined?.parentElement;
-    if (!page || !scroll || !words) return;
+    if (!page) return;
+    if (!scroll || !words) {
+      joined.style.visibility = "hidden";
+      return;
+    }
     parts.joined = joined;
     const lie = () => {
       const { row, standsApart } = rowOf(parts, id, key) ?? {};

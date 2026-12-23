@@ -50,7 +50,7 @@ const query = `query FreePlanUsage($account: String!, $today: Time!, $storageSin
       }
       storage: durableObjectsSqlStorageGroups(limit: 10000, filter: { datetime_geq: $storageSince }, orderBy: [datetime_DESC]) {
         max { storedBytes }
-        dimensions { namespaceId }
+        dimensions { namespaceId datetime }
       }
     }
   }

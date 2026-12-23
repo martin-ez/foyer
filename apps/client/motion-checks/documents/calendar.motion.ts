@@ -2,11 +2,10 @@ import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import {
   addMadeUpPages,
-  edgesOf,
   fingerOn,
+  hasColumns,
   menuOf,
   openMenu,
-  pageOf,
   titleOf,
   wayBackFrom,
 } from "../../web-checks/documents/new-app";
@@ -14,6 +13,7 @@ import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
+  test.skip(hasColumns(page), "Only a phone has a month that opens a day's hours");
   await signIn(page, undefined, newAppAddress);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
@@ -23,11 +23,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("turns the month", async ({ page, measure }) => {
-  const month = pageOf(page, "Calendar");
-  const toToday = month.getByRole("button", { name: "Today", exact: true });
+  const toToday = page.getByRole("button", { name: "Today", exact: true });
   const finger = await fingerOn(page);
-  const { left, right } = await edgesOf(page);
-  const middle = (page.viewportSize()?.height ?? 0) / 2;
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const middle = height / 2;
 
   await measure("turns the new app's month with a swipe", {
     prepare: async () => {
@@ -35,8 +34,8 @@ test("turns the month", async ({ page, measure }) => {
       await expect(titleOf(page, monthName(0))).toBeVisible();
     },
     act: async () => {
-      await finger.down(right - 60, middle);
-      await finger.slideTo(left + (right - left) / 3, middle);
+      await finger.down(width - 60, middle);
+      await finger.slideTo(width / 3, middle);
       await finger.up();
     },
     arrived: () => expect(titleOf(page, monthName(1))).toBeVisible(),

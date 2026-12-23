@@ -20,10 +20,11 @@ const ways: Record<string, Trail> = {
   ],
 };
 const wayTo = (id: string) => ways[id] ?? null;
+const besideOf = (id: string) => (id === "today" ? "hours" : null);
 
 function opened(address: string, browser = new PretendBrowser(address)) {
   const open = new OpenThings();
-  const places = new Places(browser.load(), open, wayTo);
+  const places = new Places(browser.load(), open, wayTo, besideOf);
   const at = () => places.place.get().trail.map(({ id }) => id);
   return { browser, open, places, at };
 }
@@ -336,5 +337,20 @@ describe("Places on a screen that shows two pages side by side", () => {
 
     expect(at()).toEqual(["today", "goose"]);
     expect(places.inUse.get()).toBe("goose");
+  });
+
+  it("shows what stands beside a place until something opens from it", () => {
+    const { places } = openedWide();
+    expect(places.isShown("hours")).toBe(true);
+    places.use("hours");
+    expect(places.inUse.get()).toBe("hours");
+
+    places.open("goose", "row");
+    expect(places.isShown("hours")).toBe(false);
+
+    places.goToPlace("today");
+    places.fits(1);
+    expect(places.isShown("hours")).toBe(false);
+    expect(places.inUse.get()).toBe("today");
   });
 });

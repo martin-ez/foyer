@@ -2,23 +2,21 @@ import { addMonths } from "@foyer/shared/documents";
 import { memo, use, useDeferredValue, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { Drawing } from "../design/drawing";
 import { elementOf } from "../design/moved-view";
 import { hatched, onlyShown } from "../design/only-shown";
 import { useAround, useTurning } from "../design/turning";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
-import { useColumn } from "../frame/column";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
-import { useStore } from "../frame/store";
 import { TurnButtons, TurningPage } from "../frame/turning-page";
-import { calendarMonth, firstOf } from "../household/calendar-month";
+import { calendarAt, firstOf, showCalendarAt } from "../household/calendar-at";
 import { useClock } from "../household/clock";
 import { countWords, longDayWords, monthName } from "../household/date-words";
-import { isSame, useView } from "../household/household-context";
+import { isSame, useRead, useView } from "../household/household-context";
 import { type Bar, type MonthDay, type MonthWeek, monthFacts } from "./month-facts";
 import { namesThatFit } from "./month-layout";
+import { TodayCircle } from "./today-circle";
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -27,8 +25,8 @@ const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 export function MonthPage() {
   const { today } = useClock();
   const thisMonth = firstOf(today);
-  const month = useDeferredValue(useStore(calendarMonth) ?? thisMonth);
-  const show = (next: string) => calendarMonth.set(next === thisMonth ? null : next);
+  const month = useDeferredValue(useRead(calendarAt, ({ day }) => firstOf(day ?? today)));
+  const show = (next: string) => showCalendarAt(next === thisMonth ? today : next, today);
   const turning = useTurning(month, (by) => show(addMonths(month, by)));
   const sheets = useAround(month, addMonths);
   const goToday = () => {
@@ -64,8 +62,7 @@ const Month = memo(function Month({ month }: { month: string }) {
   const clock = useClock();
   const styles = useStyles();
   const { edges, sizes, spacing, text, grow, scale } = useDesign();
-  const { height: whole } = useWindowDimensions();
-  const height = useColumn()?.height ?? whole;
+  const { height } = useWindowDimensions();
   const weeks = useView(({ asPlanned }) => monthFacts(asPlanned, clock, month));
   const title = edges.top + sizes.bar + sizes.underBar + Number(text.placeTitle.lineHeight);
   const top = title + spacing.heading - grow(aboveWeekdays) + grow(weekdaysTall);
@@ -258,22 +255,6 @@ function BarOf({ bar }: { bar: Bar }) {
   );
 }
 
-function TodayCircle() {
-  const { colours, grow, lines } = useDesign();
-  const styles = useStyles();
-  return (
-    <View style={styles.circle}>
-      <Drawing width={grow(40)} height={grow(36)} box={[40, 36]}>
-        <path
-          d="M31 6 C22 1.5 7 4 4.5 15 C2.5 26 13 33.5 23 32 C34 30.5 38.5 20 34 11.5 C31.5 6.5 25 3.8 18 5"
-          stroke={colours.red}
-          strokeWidth={lines.mark}
-        />
-      </Drawing>
-    </View>
-  );
-}
-
 const aboveWeekdays = 14;
 const weekdaysTall = 22;
 const underMonth = 12;
@@ -296,7 +277,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   day: { flex: 1, minWidth: 0, borderTopWidth: lines.hair, borderTopColor: colours.rule },
   outside: { opacity: 0.42 },
   number: { height: grow(28), alignItems: "center", justifyContent: "center" },
-  circle: { position: "absolute", left: "50%", top: grow(-4), marginLeft: grow(-20) },
   name: {
     height: grow(15),
     marginHorizontal: spacing.names,

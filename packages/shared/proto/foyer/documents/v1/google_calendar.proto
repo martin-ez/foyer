@@ -102,6 +102,9 @@ enum GoogleConnectionState {
   // Google stopped letting Foyer in, as when the person removes its access in their account. What
   // changed since is kept, and goes both ways once they connect again.
   GOOGLE_CONNECTION_STATE_NEEDS_CONNECTING_AGAIN = 2;
+  // Google hasn't let Foyer make its calendar in the account yet, from the first refused try until
+  // the calendar is made. Foyer keeps trying, and can still read their other calendars.
+  GOOGLE_CONNECTION_STATE_CALENDAR_REFUSED = 3;
 }
 
 // One of a member's own Google calendars that they show in Foyer, only to read. Only they receive

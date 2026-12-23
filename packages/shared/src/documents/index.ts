@@ -32,6 +32,7 @@ export {
   documentRows,
   type ItemHolds,
   newRow,
+  placeAfter,
   titleAndRest,
   turnIntoItem,
   turnsIntoText,
@@ -153,6 +154,7 @@ export {
 } from "./picture";
 export {
   addAt,
+  addOver,
   addTaskOn,
   inTimeZone,
   moveDate,

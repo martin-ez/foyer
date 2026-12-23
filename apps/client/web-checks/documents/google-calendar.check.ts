@@ -99,7 +99,22 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await expect(others).toHaveCount(0);
   await inGoogle(page, async (google) => {
     await expect(google.getByRole("region", { name: `Foyer (${account})` })).toHaveCount(0);
+    await google.getByRole("button", { name: "Refuse new calendars" }).click();
+    await expect(google.getByRole("button", { name: "Make new calendars" })).toBeVisible();
   });
+
+  await theSwitch.click();
+  await continueAtGoogle(page);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Google hasn’t let Foyer make its calendar yet. Foyer keeps trying.",
+  );
+  await expect(theSwitch).toBeChecked();
+  await expect(others).toContainText("0 of 3 shown");
+  await untilNothingMoves(page);
+  await theSwitch.scrollIntoViewIfNeeded();
+  await saveScreenshot(page, testInfo, "new-app-google-refused");
+  await openMenu(page);
+  await expect(menuOf(page).getByRole("button", { name: "Settings", exact: true })).toBeVisible();
 });
 
 test("the calendar shows events from other Google calendars, only to read", async ({
@@ -127,10 +142,10 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await saveScreenshot(page, testInfo, "new-app-month-other-calendars");
   await openAddress(page, iso);
   await expect(titleOf(page, title)).toBeVisible();
-  const call = page.getByRole("button", {
-    name: /^Call with Lisbon, .* from Ana’s work calendar$/,
-  });
-  const closed = page.getByRole("button", { name: /^Office closed, day 1 of 3/ });
+  const call = page
+    .getByRole("button", { name: /^Call with Lisbon, .* from Ana’s work calendar$/ })
+    .first();
+  const closed = page.getByRole("button", { name: /^Office closed, day 1 of 3/i });
   await expect(closed).toBeVisible();
   await call.scrollIntoViewIfNeeded();
   await untilNothingMoves(page);
@@ -143,7 +158,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await page.waitForTimeout(400);
   await finger.slideTo(x + 80, y - 80);
   await finger.up();
-  await expect(page.getByRole("button", { name: spoken, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: spoken, exact: true }).first()).toBeVisible();
   await expect(page.getByRole("status")).toBeEmpty();
 
   await call.click();
