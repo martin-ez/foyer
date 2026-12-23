@@ -28,6 +28,16 @@ const signingIn = [
 
 const readingCloudflaresUsage = ["apps/server/src/usage"];
 
+const askingGoogle = [
+  "apps/server/src/fake-google",
+  "apps/server/src/fake-series",
+  "apps/server/src/google",
+  "apps/server/src/google-calendar",
+  "apps/server/src/html-text",
+  "apps/server/src/local",
+  "apps/server/src/secrets",
+];
+
 const runningTheChecks = [
   "apps/client/motion-checks/frames",
   "apps/client/motion-checks/measure",
@@ -38,7 +48,13 @@ const runningTheChecks = [
   "apps/client/web-checks/sign-in",
 ];
 
-const shared = [...rulesOfBoth, ...signingIn, ...readingCloudflaresUsage, ...runningTheChecks];
+const shared = [
+  ...rulesOfBoth,
+  ...signingIn,
+  ...readingCloudflaresUsage,
+  ...askingGoogle,
+  ...runningTheChecks,
+];
 
 const usesBoth = [
   "apps/client/index",

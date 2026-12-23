@@ -4,6 +4,7 @@ import { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { handleCall, isCall } from "./calls";
 import { handleConversion } from "./conversion/service";
 import { handleDocumentsCall } from "./documents/calls";
+import { handleGoogleCalendar } from "./documents/google/connecting";
 import { handlePictureFiles } from "./documents/picture-service";
 import { documentsOf, handleDocumentsSync } from "./documents/sync";
 import { serveImageFile } from "./image-service";
@@ -21,7 +22,9 @@ const signOutPath = `/${SessionService.typeName}/${SessionService.method.signOut
 export default {
   async fetch(request) {
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith("/auth/")) return handleSignIn(request);
+    if (pathname.startsWith("/auth/")) {
+      return (await handleGoogleCalendar(request)) ?? handleSignIn(request);
+    }
     if (pathname === signOutPath) return signOut(request);
     if (isCall(pathname)) return handleCall(request);
     if (pathname === syncPath) return handleSyncConnection(request);

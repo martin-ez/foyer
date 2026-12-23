@@ -101,13 +101,14 @@ export function titleAndRest(
 export type ItemHolds = { rows: boolean; ticks: boolean; ink: boolean; links: boolean };
 
 /** Whether an item turns back into a line of text once a person leaves it: it isn't a task, a space
- *  or a budget item, has no date or icon, and holds nothing. A device can't see every link to it, so
- *  only the household knows for sure. */
+ *  or a budget item, has no date, icon or description from Google, and holds nothing. A device can't
+ *  see every link to it, so only the household knows for sure. */
 export function turnsIntoText(
-  item: Pick<Item, "task" | "when" | "icon" | "space" | "budget">,
+  item: Pick<Item, "task" | "when" | "icon" | "googleDescription" | "space" | "budget">,
   holds: ItemHolds,
 ): boolean {
-  if (item.task || item.when || item.icon !== "" || item.space || item.budget) return false;
+  if (item.task || item.when || item.icon !== "" || item.googleDescription !== "") return false;
+  if (item.space || item.budget) return false;
   return !(holds.rows || holds.ticks || holds.ink || holds.links);
 }
 

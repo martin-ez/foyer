@@ -164,6 +164,7 @@ export {
   type RepeatFrom,
   type RepeatRule,
   repeatIntervalLimit,
+  type SeriesRule,
   type Weekday,
   weekdayOn,
   weekdays,

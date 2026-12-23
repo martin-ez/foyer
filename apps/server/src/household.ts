@@ -14,7 +14,7 @@ import {
   HouseholdMessageSchema,
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
-import { isOnAllowlist, removeFromAllowlistLocally } from "./allowlist";
+import { hasLeftAllowlist, isOnAllowlist, removeFromAllowlistLocally } from "./allowlist";
 import { Backups, type CopiesReader, finishedCopies } from "./backups";
 import { placeAllCalendarStickers } from "./calendar-stickers";
 import { Calendars, type ConnectingAnswer, type ConnectingResult } from "./calendars";
@@ -403,6 +403,26 @@ export class Household extends DurableObject<Env> {
       .exec<{ google_subject: string }>("SELECT google_subject FROM members WHERE id = ?", memberId)
       .toArray();
     return member?.google_subject ?? null;
+  }
+
+  /** Which of these members have left the household, being off its allowlist. */
+  whoLeft(memberIds: string[]): string[] {
+    return this.ctx.storage.sql
+      .exec<{ id: string; email: string }>(
+        "SELECT id, email FROM members WHERE id IN (SELECT value FROM json_each(?))",
+        JSON.stringify(memberIds),
+      )
+      .toArray()
+      .filter(({ email }) => hasLeftAllowlist(email, this.#id))
+      .map(({ id }) => id);
+  }
+
+  /** Google's ids for the calendars Foyer made for the household's spaces. */
+  spaceCalendars(): string[] {
+    return this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT google_calendar_id AS id FROM space_calendars")
+      .toArray()
+      .map(({ id }) => id);
   }
 
   /** Connects a member's Google account with what Google sent back after they allowed access to

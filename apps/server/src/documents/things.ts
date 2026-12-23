@@ -62,6 +62,7 @@ export type StoredItem = Thing & {
   series_id: string;
   occurrence: string;
   icon: string;
+  google_description: string;
 };
 
 /** A line as it's stored, with what its space says about it. */
