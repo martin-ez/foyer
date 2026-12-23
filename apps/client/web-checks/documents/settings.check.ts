@@ -43,11 +43,12 @@ test("Settings says who is in the household, and its own pages open from their r
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(titleOf(page, "All limits")).toBeVisible();
   await expect(page.getByText(/^[\d,]+ of 33,333$/)).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Pictures" })).toContainText("0 KB of 1.5 GB");
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-limits");
 });
 
-test("near a daily limit the bars turn red, and the gear in the menu says so", async ({
+test("near a daily limit and the pictures' own, the bars turn red, and the gear in the menu says so", async ({
   page,
 }, testInfo) => {
   await openNewApp(page);
@@ -61,7 +62,8 @@ test("near a daily limit the bars turn red, and the gear in the menu says so", a
         requests: { used: "92400", limit: "100000" },
         saves: { used: "9400", limit: "100000" },
         reads: { used: "640000", limit: "5000000" },
-        storage: { used: "5000000000", limit: "5000000000" },
+        storage: { used: "1540000000", limit: "5000000000" },
+        pictures: { used: "1260000000", limit: "1500000000" },
         liveUpdates: { used: "6900", limit: "33333" },
         readAt: new Date().toISOString(),
         limitsLiftAt: nextMidnight.toISOString(),
@@ -79,12 +81,14 @@ test("near a daily limit the bars turn red, and the gear in the menu says so", a
   await gear.click();
   await expect(page.getByText("92%")).toBeVisible();
   await expect(page.getByText(/^Close to today’s limit\./)).toBeVisible();
-  await expect(page.getByText(/^The storage is full\. Pictures can’t be added\./)).toBeVisible();
+  await expect(page.getByRole("meter", { name: "Storage" })).toContainText("84%");
+  await expect(page.getByText(/^The storage for pictures is nearly full\./)).toBeVisible();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-settings-near-limit");
 
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(page.getByText("92,400 of 100,000")).toBeVisible();
+  await expect(page.getByText("1.3 GB of 1.5 GB")).toBeVisible();
   await expect(page.getByText(/^Read at \d+:\d\d, a few minutes behind\./)).toBeVisible();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-limits-near-limit");

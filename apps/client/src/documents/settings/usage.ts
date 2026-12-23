@@ -1,10 +1,11 @@
-import { limitsLiftAt } from "@foyer/shared/documents";
+import { limitsLiftAt, pictureLimits } from "@foyer/shared/documents";
 
 /** How much of one of the free plan's limits is used. */
 export type Used = { used: number; limit: number };
 
-/** The limits that start again every day, and the one that doesn't. */
-export type Limit = "requests" | "liveUpdates" | "saves" | "reads" | "storage";
+/** The limits that start again every day, and those that don't: everything stored, and the
+ *  pictures alone. */
+export type Limit = "requests" | "liveUpdates" | "saves" | "reads" | "storage" | "pictures";
 
 /** How much of each limit is used, but for those that can't be read here, when that was read and
  *  when the daily ones start again, in milliseconds since 1970. */
@@ -26,21 +27,28 @@ const names: Record<Limit, string> = {
   saves: "Saves",
   reads: "Reads",
   storage: "Storage",
+  pictures: "Pictures",
 };
-const daily = ["requests", "liveUpdates", "saves", "reads"] as const;
+const daily: Limit[] = ["requests", "liveUpdates", "saves", "reads"];
+const lasting: Limit[] = ["storage", "pictures"];
 
-function closestToday(usage: Usage | null, now: number): { limit: Limit; share: number } | null {
-  if (!usage || usage.liftAt <= now) return null;
-  const known = daily.flatMap((limit) => {
-    const used = usage.limits[limit];
-    return used ? [{ limit, share: shareOf(used) }] : [];
+type Closest = { limit: Limit; share: number };
+
+function closestOf(among: Limit[], { limits }: Usage): Closest | null {
+  const known = among.flatMap((limit) => {
+    const share = shareOf(limit, limits);
+    return share === null ? [] : [{ limit, share }];
   });
-  const closest = known.reduce<(typeof known)[number] | null>(
+  const closest = known.reduce<Closest | null>(
     (most, each) => (most && most.share >= each.share ? most : each),
     null,
   );
-  const allKnown = known.length === daily.length;
+  const allKnown = known.length === among.length;
   return closest && (allKnown || closest.share >= closeFrom) ? closest : null;
+}
+
+function closestToday(usage: Usage | null, now: number): Closest | null {
+  return usage && usage.liftAt > now ? closestOf(daily, usage) : null;
 }
 
 /** Today's syncing in one bar: the daily limit that's closest to its end, or not known when one
@@ -51,19 +59,22 @@ export function syncingToday(usage: Usage | null, stopped: boolean, now: number)
   return shown("Syncing today", share, percent(share));
 }
 
-/** The storage in one bar. */
+/** The storage in one bar: everything stored or the pictures alone, whichever is closer to its
+ *  limit, or not known when one that can't be read could be closer. The pictures are full once the
+ *  largest one wouldn't fit, since the household refuses it. */
 export function storageUsed(usage: Usage | null): ShownLimit {
-  const share = usage?.limits.storage ? shareOf(usage.limits.storage) : null;
+  const share = (usage && closestOf(lasting, usage)?.share) ?? null;
   return shown(names.storage, share, percent(share));
 }
 
 /** Every limit, with how much of it is used. */
 export function allLimits({ limits }: Usage): ShownLimit[] {
-  return [...daily, "storage" as const].map((limit) => {
+  return [...daily, ...lasting].map((limit) => {
     const used = limits[limit];
     if (!used) return shown(names[limit], null, unknown);
-    const amount = limit === "storage" ? bytes : count;
-    return shown(names[limit], shareOf(used), `${amount(used.used)} of ${amount(used.limit)}`);
+    const amount = lasting.includes(limit) ? bytes : count;
+    const says = `${amount(used.used)} of ${amount(used.limit)}`;
+    return shown(names[limit], shareOf(limit, limits), says);
   });
 }
 
@@ -85,18 +96,20 @@ export function syncingWords(usage: Usage | null, stopped: boolean, now: number)
   return `Close to today’s limit. If it’s reached, changes wait on each device until ${until}.`;
 }
 
-/** What to say about the storage when it's nearly full or full, or null when it isn't. */
+/** What to say about the storage when it or the pictures' part of it is nearly full or full, or
+ *  null when neither is. */
 export function storageWords(usage: Usage | null): string | null {
-  const used = usage?.limits.storage;
-  if (!used || shareOf(used) < closeFrom) return null;
-  return shareOf(used) < 1
-    ? "The storage is nearly full. Once it is, pictures can’t be added. Everything else works."
-    : "The storage is full. Pictures can’t be added. Everything else works.";
+  const closest = usage && closestOf(lasting, usage);
+  if (!closest || closest.share < closeFrom) return null;
+  const what = closest.limit === "pictures" ? "The storage for pictures" : "The storage";
+  return closest.share < 1
+    ? `${what} is nearly full. Once it is, pictures can’t be added. Everything else works.`
+    : `${what} is full. Pictures can’t be added. Everything else works.`;
 }
 
 /** When the limits were read, and when the daily ones start again, in the device's own time. */
 export function whenWords({ readAt, liftAt }: Usage): string {
-  return `Read at ${clock(readAt)}, a few minutes behind. All but storage start again at ${clock(liftAt)}.`;
+  return `Read at ${clock(readAt)}, a few minutes behind. All but storage and pictures start again at ${clock(liftAt)}.`;
 }
 
 const unknown = "Not known here";
@@ -105,7 +118,17 @@ function shown(name: string, share: number | null, says: string): ShownLimit {
   return { name, says, share, close: share !== null && share >= closeFrom };
 }
 
-function shareOf({ used, limit }: Used): number {
+const largestPicture = pictureLimits.picture.bytes + pictureLimits.thumbnail.bytes;
+
+function fitsLargestPicture({ used, limit }: Used): boolean {
+  return used + largestPicture <= limit;
+}
+
+function shareOf(which: Limit, limits: Usage["limits"]): number | null {
+  const use = limits[which];
+  if (!use) return null;
+  if (which === "pictures" && !fitsLargestPicture(use)) return 1;
+  const { used, limit } = use;
   return limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0;
 }
 
