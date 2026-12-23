@@ -1,7 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
 import { holdingFingerOn, type Place } from "./fingers";
-import { bundleBuildTimeout, goTo, openNewApp, untilNothingMoves } from "./new-app";
+import {
+  bundleBuildTimeout,
+  goTo,
+  openNewApp,
+  pageOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
 
 const housing = ["Housing", "Rent", "Electric company", "Water"];
 
@@ -81,6 +88,24 @@ test("chosen lines of the Budget go to the kind picked for them", async ({ page 
   await expect.poll(() => inOrder(page, ...order)).toEqual(order);
 });
 
+test("a tap on a heading's name puts the caret where it lands", async ({ page }, testInfo) => {
+  await goInto(page, "Expenses");
+  const heading = pageOf(page, "Expenses").getByRole("textbox", { name: "Heading" }).first();
+  await expect(heading).toHaveValue("Housing");
+  const box = await heading.boundingBox();
+  await page.touchscreen.tap((box?.x ?? 0) + 4, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  await expect(heading).toBeFocused();
+  await page.keyboard.type("Our ");
+  await expect(heading).toHaveValue("Our Housing");
+  await saveScreenshot(page, testInfo, "new-app-budget-heading-typed");
+});
+
+test("a tap on a heading's sum opens it", async ({ page }) => {
+  await goInto(page, "Expenses");
+  await page.getByRole("link", { name: /^Open Housing/ }).tap();
+  await expect(titleOf(page, "Housing")).toBeVisible();
+});
+
 test("an amount being typed is taken back by Undo, and its keys start over", async ({ page }) => {
   await page.getByRole("button", { name: /^Amount of Phone/ }).click();
   const panel = page.getByRole("dialog", { name: "Amount" });
@@ -110,6 +135,12 @@ test("a photo dropped on the Budget goes nowhere, and doesn't open", async ({ pa
   await expect(page.getByRole("textbox", { name: "Caption" })).toHaveCount(0);
   await expect(page.getByRole("status")).toBeEmpty();
 });
+
+async function goInto(page: Page, kind: string) {
+  await page.getByRole("link", { name: new RegExp(`^Open ${kind},`) }).tap();
+  await expect(titleOf(page, kind)).toBeVisible();
+  await untilNothingMoves(page);
+}
 
 async function drag(page: Page, name: string, under: string, whileHeld = async () => {}) {
   const finger = await holdingFingerOn(page);

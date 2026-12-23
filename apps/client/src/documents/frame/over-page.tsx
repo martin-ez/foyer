@@ -10,6 +10,9 @@ import { lastOf } from "./trail";
  *  phone. */
 export const ColumnsContext = createContext<ReadonlyMap<string, ColumnBox> | null>(null);
 
+/** The page of a wide screen that a view lies over, by its id, or null when it lies over none. */
+export const PageUnderContext = createContext<string | null>(null);
+
 /** Lies over the page `id`, wherever that is, so that what's in it stands on that page without
  *  scrolling with it. Touches beside what's in it reach the page. */
 export function OverPage({ id, children }: { id: string; children: ReactNode }) {
@@ -26,7 +29,9 @@ export function OverPage({ id, children }: { id: string; children: ReactNode }) 
   };
   return (
     <OwnDesign design={box ? designOnColumn(design, "inbox", 0) : design}>
-      <View style={[StyleSheet.absoluteFill, styles.over, place]}>{children}</View>
+      <PageUnderContext value={box ? id : null}>
+        <View style={[StyleSheet.absoluteFill, styles.over, place]}>{children}</View>
+      </PageUnderContext>
     </OwnDesign>
   );
 }

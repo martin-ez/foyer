@@ -11,7 +11,7 @@ import { messages, named } from "../frame/messages";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
-import { useClickOnItem } from "../writing/clicks";
+import { useClickOnItem, useTapOnWords } from "../writing/clicks";
 import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { useRowParts } from "../writing/row-pieces";
 import { RowPlace } from "../writing/row-place";
@@ -69,6 +69,10 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
   const { hue } = factsOfKind(facts.kind);
   const openPage = () => openRow(id, "row");
   const clicked = useClickOnItem(at, parts, "row", id);
+  const tapOnWords = useTapOnWords(at, parts);
+  const tapped = (event: MouseEvent) => {
+    if (!clicked(event) && canWrite) tapOnWords(event, name.length);
+  };
   const pressed = (event?: GestureResponderEvent) => {
     if (event && clicked(event.nativeEvent as unknown as MouseEvent)) return;
     if (mayType && !canWrite) editor.sayWhyNot(id);
@@ -85,7 +89,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
           ? null
           : { name: spoken, onPress: () => (on ? editor.open() : openPage()) }
       }
-      {...({ onClick: clicked } as object)}
+      {...({ onClick: tapped } as object)}
     >
       <View
         style={[

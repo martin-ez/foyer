@@ -108,6 +108,125 @@ describe("taking back what was done", () => {
 
     expect(names()).toEqual(["Rake"]);
   });
+
+  describe("with a / typed on a new line", () => {
+    const list = () => device.editor.slash.get();
+
+    it.each(["/", "/hea", "/ding"])("takes %j away first, and leaves the line empty", (typed) => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      device.type(typed);
+      device.editor.takeBack();
+
+      expect(typing()).toBe("");
+      expect(list()).toBeNull();
+      device.editor.takeBack();
+      device.editor.stop();
+      expect(names()).toEqual([]);
+    });
+
+    it("can be done when nothing was done before", () => {
+      device.editor.add(paper);
+      device.type("/");
+      expect(canTakeBack()).toBe(true);
+
+      device.editor.takeBack();
+      expect(canTakeBack()).toBe(false);
+      expect(typing()).toBe("");
+      expect(device.waiting).toBe(0);
+      device.editor.stop();
+      expect(names()).toEqual([]);
+    });
+
+    it("opens the list again for another /, in a new task too", () => {
+      device.editor.add(paper);
+      device.editor.makeTask(true);
+      device.type("/");
+      device.editor.takeBack();
+      device.type("/");
+
+      expect(list()).not.toBeNull();
+    });
+
+    it("takes it away once the list was closed", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      device.type("/");
+      device.editor.press("Escape", false);
+      device.editor.takeBack();
+      device.editor.stop();
+
+      expect(names()).toEqual(["Rake"]);
+    });
+
+    it("takes it away once the caret is elsewhere", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      device.type("/");
+      device.editor.stop();
+      expect(names()).toEqual(["Rake", "/"]);
+
+      device.editor.takeBack();
+      expect(names()).toEqual(["Rake"]);
+    });
+
+    it("takes it away after the line that Return started under it", () => {
+      write("Rake", "/ding", "Oil");
+      device.editor.takeBack();
+      device.editor.takeBack();
+      device.editor.stop();
+
+      expect(names()).toEqual(["Rake"]);
+    });
+
+    it("puts it back together when Return parted it", () => {
+      write("Rake", "/ding");
+      const { id = "" } = device.editor.on.get() ?? {};
+      device.editor.choose(id, 3, 3);
+      device.editor.press("Enter", false);
+      expect(names()).toEqual(["Rake", "/di", "ng"]);
+
+      device.editor.takeBack();
+      device.editor.stop();
+      expect(names()).toEqual(["Rake", "/ding"]);
+    });
+
+    it("leaves it there when a message's Undo takes back something else", () => {
+      write("Rake");
+      const on = device.editor.on.get();
+      if (on) device.editor.deleteOn(on);
+      device.editor.add(paper);
+      device.type("/");
+      messages.take();
+
+      expect(typing()).toBe("/");
+      device.editor.stop();
+      expect(names()).toEqual(["Rake", "/"]);
+    });
+
+    it("goes with the rest of the line when it turns out to be words", () => {
+      write("Rake", "/2 of the leaves");
+      device.editor.takeBack();
+      device.editor.stop();
+
+      expect(names()).toEqual(["Rake"]);
+    });
+  });
+
+  it("takes a / away from an empty line that was there already, and closes the list", () => {
+    write("Rake", "Oil");
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.type(id, "", 0);
+    vi.advanceTimersByTime(pause);
+    device.type("/hea");
+    expect(device.editor.slash.get()).not.toBeNull();
+    device.editor.takeBack();
+
+    expect(typing()).toBe("");
+    expect(device.editor.slash.get()).toBeNull();
+    device.editor.takeBack();
+    expect(typing()).toBe("Oil");
+  });
 });
 
 describe("taking back a space's colour and who sees it", () => {
@@ -239,6 +358,23 @@ describe("taking back a space's colour and who sees it", () => {
     device.editor.takeBack();
     expect(spaceOf(garden)?.shared).toBe(false);
     expect(typing()).toBe("");
+  });
+
+  it.each([
+    ["a space", () => garden],
+    ["a new space", start],
+  ])("takes a / on a new line of %s away first, and then who sees it", (_, spaceShown) => {
+    const id = spaceShown();
+    device.editor.setSpaceShared(id, true);
+    device.editor.add(page);
+    device.type("/hea");
+
+    device.editor.takeBack();
+    expect(typing()).toBe("");
+    expect(spaceOf(id)?.shared).toBe(true);
+    device.editor.takeBack();
+
+    expect(spaceOf(id)?.shared).toBe(false);
   });
 
   it("waits for a connection to change who sees it, and says so", () => {

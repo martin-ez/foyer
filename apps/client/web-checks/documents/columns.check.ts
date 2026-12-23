@@ -12,6 +12,7 @@ import {
   titleOf,
   untilNothingMoves,
 } from "./new-app";
+import { showTouchKeyboard } from "./touch-keyboard";
 
 const [iPad, computer] = [
   { width: 1194, height: 834 },
@@ -115,6 +116,30 @@ test("a message on the page beside leaves the line someone types where it is", {
   await untilNothingMoves(page);
   expect(await typed.boundingBox()).toEqual(before);
 });
+
+test(
+  "a message on the page beside stays in sight over the keyboard, clear of the toolbar",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    await goTo(page, "Christmas");
+    await openFrom(page, "Christmas", "Dinner menu");
+    await pageOf(page, "Christmas").getByRole("button", { name: "Write at the end" }).tap();
+    const keyboardHeight = 340;
+    await showTouchKeyboard(page, keyboardHeight);
+    await page.keyboard.type("Lametta");
+    await page.keyboard.press("Shift+Home");
+    await page.getByRole("button", { name: "Link something" }).tap();
+    const message = page.getByRole("status").getByText("Nothing is called");
+    await expect(message).toBeVisible();
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "new-app-message-over-keyboard");
+
+    const { y = 0, height = 0 } = (await message.boundingBox()) ?? {};
+    expect(y + height).toBeLessThan((page.viewportSize()?.height ?? 0) - keyboardHeight);
+    const stop = page.getByRole("button", { name: "Stop typing" });
+    await stop.click({ trial: true, timeout: 1000 });
+  },
+);
 
 test(
   "a line dragged by its dots lands on the page beside, or in a space or on Today",

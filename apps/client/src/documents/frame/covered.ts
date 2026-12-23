@@ -4,6 +4,7 @@ import { useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { useColumn } from "./column";
 import { PageTrailContext, useFrame } from "./frame-context";
+import { PageUnderContext } from "./over-page";
 import { Store, useStore } from "./store";
 import { lastOf } from "./trail";
 
@@ -11,6 +12,10 @@ import { lastOf } from "./trail";
  *  keyboard, or what's in its place, with the toolbar over it, or what can be done with the rows
  *  they hold or chose. */
 export const covered = new Store(0);
+
+/** The page whose column alone is covered so on a wide screen, by its id, or null while it's all
+ *  across the screen. */
+export const coveredPage = new Store<string | null>(null);
 
 /** How much of the foot of the page a view is on is covered so, in points. On a wide screen, that's
  *  only so of the column someone uses. */
@@ -43,6 +48,8 @@ export const coveredWhole = new Store(false);
 /** Counts a view along the bottom as covering the screen while it's there, with `under` more points
  *  below it. */
 export function useCovers(view: { current: HostInstance | null }, under = 0) {
+  const page = use(PageUnderContext);
+  useLayoutEffect(() => coveredPage.set(page), [page]);
   useLayoutEffect(() => {
     if (!view.current) return;
     const element = elementOf(view.current);
