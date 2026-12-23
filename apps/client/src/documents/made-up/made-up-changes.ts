@@ -18,11 +18,15 @@ import {
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import type { Clock } from "../household/view";
+import { madeUpBudget } from "./budget";
 import { contents, done, type Item, items, type Line, onCalendar, spaces, today } from "./pages";
 
-/** The changes that add the made-up spaces and pages to a household, as groups to make one after
- *  another. Their days are as far from today as on the pages they're from. */
-export function madeUpChanges(inboxId: string, clock: Clock): ChangeValue[][] {
+/** The changes that add the made-up spaces, pages and plan to a household, as groups to make one
+ *  after another. The pages' days are as far from today as on the pages they're from. */
+export function madeUpChanges(
+  { inboxId, budgetId }: { inboxId: string; budgetId: string | null },
+  clock: Clock,
+): ChangeValue[][] {
   const ids = new Map([...spaces, ...items].map(({ id }) => [id, newId()]));
   ids.set("inbox", inboxId);
   const idOf = (name: string) => ids.get(name) ?? "";
@@ -55,6 +59,7 @@ export function madeUpChanges(inboxId: string, clock: Clock): ChangeValue[][] {
       return itemOf(item, newId(), place, clock);
     }),
     ...ticks.map((tick) => [tick]),
+    ...(budgetId === null ? [] : [madeUpBudget(budgetId, clock.today)]),
   ];
 }
 

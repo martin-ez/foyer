@@ -62,7 +62,7 @@ const Month = memo(function Month({ month }: { month: string }) {
   const styles = useStyles();
   const { edges, sizes, spacing, text, grow, scale } = useDesign();
   const { height } = useWindowDimensions();
-  const weeks = useView((view) => monthFacts(view, clock, month));
+  const weeks = useView(({ asPlanned }) => monthFacts(asPlanned, clock, month));
   const title = edges.top + sizes.bar + sizes.underBar + Number(text.placeTitle.lineHeight);
   const top = title + spacing.heading - grow(aboveWeekdays) + grow(weekdaysTall);
   const room = height - top - edges.bottom - grow(underMonth);

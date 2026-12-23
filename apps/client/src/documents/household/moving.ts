@@ -1,8 +1,8 @@
 import {
   changesOneDate,
   moveAll,
-  moveBack,
   moveDate,
+  moveDateBack,
   shownIn,
   type WhenValue,
 } from "@foyer/shared/documents";
@@ -29,7 +29,7 @@ export function moveOnCalendar(
   if (!household.make(...moveDate(item, { occurrence, when: before }, when))) return;
   const name = named(item.title || "No name");
   const words = ends ? endWords(when, clock.get()) : movedWords(when, clock.get());
-  const undo = () => household.make(...moveBack(item, changed, occurrence));
+  const undo = () => household.make(...moveDateBack(item, changed, occurrence));
   if (!changesOneDate(item)) return messages.say(`${name} ${words}`, undo);
   const moveThemAll = () => {
     const now = household.view.get();
@@ -38,7 +38,7 @@ export function moveOnCalendar(
     if (!series || !household.make(...moveAll(series, known, occurrence, when))) return;
     const { repeat = "" } = household.view.get().item(id) ?? {};
     messages.say(`${name} ${movedAllWords(when, repeat, clock.get())}`, () =>
-      household.make(...moveBack(item, changed, occurrence, true)),
+      household.make(...moveDateBack(item, changed, occurrence, true)),
     );
   };
   messages.say(

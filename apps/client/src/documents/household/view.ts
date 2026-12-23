@@ -13,7 +13,8 @@ import {
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import type { Rows } from "../sync/rows";
+import { budgetSpaceOf, type Rows } from "../sync/rows";
+import type { OpenDraft } from "./drafted";
 
 export type { Clock } from "@foyer/shared/documents";
 
@@ -21,6 +22,8 @@ export type { Clock } from "@foyer/shared/documents";
  *  the same as in the view `before` is the same object. */
 export class HouseholdView implements DatedHousehold {
   readonly rows: Rows;
+  /** The draft of the Budget laid over the plan, or null when this is the plan. */
+  readonly draft: OpenDraft | null;
   readonly #before: ReadonlyMap<string, readonly DocumentRow[]>;
   readonly #documents = new Map<string, readonly DocumentRow[]>();
   readonly #histories = new Map<string, SeriesHistory>();
@@ -28,9 +31,11 @@ export class HouseholdView implements DatedHousehold {
   readonly #ticks: ReadonlyMap<string, readonly Tick[]>;
   readonly #changed: ReadonlyMap<string, readonly ChangedDate[]>;
   readonly #withInk: ReadonlySet<string>;
+  #budget: Item | undefined;
 
-  constructor(rows: Rows, before: HouseholdView | null = null) {
+  constructor(rows: Rows, before: HouseholdView | null = null, draft: OpenDraft | null = null) {
     this.rows = rows;
+    this.draft = draft;
     this.#before = before ? before.#documents : new Map();
     const same = before?.rows;
     this.#inside =
@@ -63,6 +68,17 @@ export class HouseholdView implements DatedHousehold {
     const rows = last && isSameRows(last, made) ? last : made;
     this.#documents.set(itemId, rows);
     return rows;
+  }
+
+  /** The household as it is, without the draft someone is trying out. */
+  get asPlanned(): HouseholdView {
+    return this.draft?.plan ?? this;
+  }
+
+  /** The Budget's space, once the device has it. */
+  get budget(): Item | undefined {
+    this.#budget ??= budgetSpaceOf(this.rows);
+    return this.#budget;
   }
 
   /** The member's own Inbox, once the device has it. */
@@ -126,13 +142,15 @@ export class HouseholdView implements DatedHousehold {
   }
 
   /** The ids of what a page is in, from the space down to the page itself, or null when some of it
-   *  isn't there, or it's in the Budget, which has no pages here yet. */
+   *  isn't there. In the Budget, a heading has a page too. */
   wayTo(id: string): string[] | null {
+    const line = this.rows.line.get(id);
+    if (line) return line.budgetKind ? [line.parentId, id] : null;
     const way: string[] = [];
     for (let at = this.item(id); at; at = this.item(at.parentId)) {
       if (way.includes(at.id)) return null;
       way.unshift(at.id);
-      if (at.space) return at.space.kind === SpaceKind.BUDGET ? null : way;
+      if (at.space) return way;
     }
     return null;
   }

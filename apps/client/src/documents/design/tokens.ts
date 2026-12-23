@@ -37,6 +37,8 @@ export const paces = {
   bar: { duration: 200, curve: curves.fade },
   /** A tick being drawn. */
   tick: { duration: 220, curve: curves.fade },
+  /** The parts of the Budget's strip taking their new sizes. */
+  strip: { duration: 360, curve: curves.settle },
   /** One line of words being crossed out. */
   crossOut: { duration: 160, curve: curves.fade },
   /** A row gliding to its place once others came or went above it. */
@@ -62,7 +64,7 @@ type Set = {
   size: number;
   line: number;
   weight: 400 | 450 | 500 | 600 | 700;
-  colour: keyof Colours & ("ink" | "onInk" | "strong" | "label");
+  colour: keyof Colours & ("ink" | "onInk" | "strong" | "label" | "pencil");
   closerLetters?: number;
 };
 
@@ -97,10 +99,29 @@ const kinds = {
   item: { face: gabarito, size: 16, line: 22, weight: 500, colour: "ink" },
   /** An amount of money, at the end of an item's row. */
   amount: { face: gabarito, size: 16, line: 22, weight: 400, colour: "ink" },
+  /** What a kind of the Budget or a heading comes to: on a row, beside a kind's name, and under a
+   *  page's title. */
+  sum: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  besideHeading: { face: gabarito, size: 14, line: 20, weight: 400, colour: "label" },
+  underTitle: { face: gabarito, size: 16, line: 20, weight: 400, colour: "label" },
+  /** What's left each month, under the strip of the Budget, and how much that is. */
+  left: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
+  leftAmount: { face: gabarito, size: 15, line: 20, weight: 600, colour: "ink" },
+  /** An amount as someone types it on a panel's keys, and what's on a key. */
+  typedAmount: { face: gabarito, size: 28, line: 34, weight: 600, colour: "ink" },
+  key: { face: gabarito, size: 22, line: 28, weight: 500, colour: "ink" },
+  /** What a Debt owes, or its rate, as someone types it. */
+  typedOwed: { face: gabarito, size: 18, line: 23, weight: 600, colour: "ink" },
+  /** One of a few short choices in a panel. */
+  smallChoice: { face: gabarito, size: 15, line: 20, weight: 500, colour: "ink" },
+  /** The name of a draft of the Budget, on its card. */
+  draftName: { face: gabarito, size: 17, line: 24, weight: 600, colour: "pencil" },
   /** Under an item's name, and the smallest anything is written. */
   detail: { face: gabarito, size: 13, line: 20, weight: 400, colour: "label" },
   /** The line under an item's title, which says when it is and where it lives. */
   facts: { face: gabarito, size: 15, line: 24, weight: 400, colour: "label" },
+  /** What an item of the Budget is, in one sentence. */
+  sentence: { face: gabarito, size: 15, line: 28, weight: 400, colour: "label" },
   /** Longer text, as someone wrote it. */
   text: { face: shantell, size: 16, line: 26, weight: 450, colour: "strong" },
   /** The menu's rows. */
@@ -222,6 +243,9 @@ export const sizes = {
   /** What slides along a slider, and the groove it slides in, which a bar fills too. */
   knob: 16,
   groove: 8,
+  /** The strip of what comes in each month, and the bar of how much of a whole something is. */
+  strip: 62,
+  shareBar: 14,
   /** The dot that says something needs a look. */
   dot: 9,
   /** The dot at the start of the line that says when it is now. */
@@ -266,6 +290,12 @@ export const radii = {
   message: 14,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
+  /** The strip of the Budget, its parts, and the bars of its rows. */
+  strip: 12,
+  part: 7,
+  shareBar: 5,
+  /** The keys of a panel. */
+  key: 8,
   /** Buttons, which are fully round. */
   button: 26,
 } as const;

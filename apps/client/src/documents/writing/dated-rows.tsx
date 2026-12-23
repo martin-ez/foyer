@@ -32,7 +32,7 @@ export function useDatedRows(
     on?.paper === paper && !editor.isAtHour(on.id) ? on.id : null,
   );
   const day = paper.day ?? clock.today;
-  return useView((view) => {
+  return useView(({ asPlanned: view }) => {
     const dates = read(view, clock);
     const others = dates.filter(({ item }) => item.id !== typed);
     const rows = others.map((date) => datedFacts(view, date, { clock, day }));

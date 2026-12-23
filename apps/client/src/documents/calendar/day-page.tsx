@@ -206,8 +206,8 @@ const Day = memo(function Day({
   const editor = useEditor();
   const parts = use(PagePartsContext);
   const styles = useStyles();
-  const [paper] = useState(() => new Paper(day, day, day));
-  const facts = useView((view) => dayFacts(view, now, day));
+  const [paper] = useState(() => new Paper(day, day, { day }));
+  const facts = useView(({ asPlanned }) => dayFacts(asPlanned, now, day));
   const { firstHour } = facts;
   const grid = useRef<HostInstance>(null);
   useLayoutEffect(() => {
@@ -254,6 +254,7 @@ function Adds({ paper }: { paper: Paper }) {
 function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Holding }) {
   const parts = use(PagePartsContext);
   const editor = useEditor();
+  const household = useHousehold();
   const read = useCallback(
     (view: HouseholdView, now: Clock): DatedItem[] =>
       holdsOn(datesBetween(view, now, day, day), day).tasks,
@@ -275,7 +276,8 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
     const row = rows.find(({ place }) =>
       parts.rows.get(place)?.row?.contains(event.target as Element),
     );
-    if (!row?.when || row.amount !== null || editor.on.get()?.id === row.id) return;
+    if (!row?.when || editor.on.get()?.id === row.id) return;
+    if (household.view.get().item(row.id)?.budget) return;
     const { id, place, occurrence, when, name, hue } = row;
     const held = { id, place, occurrence, when, name, hue, minutes: usualLength, on: null };
     holding.press(event, held, false);

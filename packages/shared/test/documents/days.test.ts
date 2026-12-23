@@ -11,6 +11,7 @@ import {
   onToday,
   type WhenValue,
 } from "@foyer/shared/documents";
+import { BudgetItemSchema } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import {
   type Item,
   ItemSchema,
@@ -26,7 +27,11 @@ const at = (starts: string, ends = "", timeZone = ""): WhenValue => ({ starts, e
 const weekly = { repeat: "FREQ=WEEKLY;BYDAY=TU", repeatFrom: RepeatFrom.SCHEDULE };
 const daily = { repeat: "FREQ=DAILY", repeatFrom: RepeatFrom.SCHEDULE };
 
-type Values = Partial<Pick<Item, "task" | "position" | "repeat" | "repeatFrom" | "spaceId">> & {
+const ofBudget = { spaceId: "budget", budget: create(BudgetItemSchema) };
+
+type Values = Partial<
+  Pick<Item, "task" | "position" | "repeat" | "repeatFrom" | "spaceId" | "budget">
+> & {
   parentId?: string;
 };
 
@@ -106,7 +111,7 @@ describe("what's on Today", () => {
   it("is late tasks from the oldest, what has a time, tasks by space, and what isn't one", () => {
     household.add("Inbox task", at("2026-12-22"), { spaceId: "inbox" });
     household.add("Birthday", at("2026-12-22"), { task: false, spaceId: "garden" });
-    household.add("Bill", at("2026-12-22"), { spaceId: "budget" });
+    household.add("Bill", at("2026-12-22"), ofBudget);
     household.add("Home task", at("2026-12-22"));
     household.add("Garden task", at("2026-12-22"), { spaceId: "garden" });
     household.add("Dentist", at("2026-12-22T16:00", "2026-12-22T17:00"), { task: false });
@@ -182,7 +187,7 @@ describe("what's on Today", () => {
 
   it("leaves out archived spaces, and what the Budget pays on its own", () => {
     household.add("Archived", at("2026-12-22"), { spaceId: "old" });
-    household.add("Rent", at("2026-12-22"), { spaceId: "budget", task: false });
+    household.add("Rent", at("2026-12-22"), { ...ofBudget, task: false });
 
     expect(today()).toEqual([]);
   });

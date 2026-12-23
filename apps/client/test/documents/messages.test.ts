@@ -52,6 +52,17 @@ describe("Messages", () => {
     expect(moveAll).not.toHaveBeenCalled();
     expect(messages.shown.get()).toBeNull();
   });
+
+  it("can be taken away with what it offers", () => {
+    const messages = new Messages();
+    const undo = vi.fn();
+    messages.say("It's in Home", undo);
+    messages.drop();
+    messages.take();
+
+    expect(messages.shown.get()).toBeNull();
+    expect(undo).not.toHaveBeenCalled();
+  });
 });
 
 describe("named", () => {

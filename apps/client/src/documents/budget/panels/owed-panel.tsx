@@ -1,0 +1,136 @@
+import {
+  amountTyped,
+  amountWords,
+  type ChangeValue,
+  change,
+  changeOwed,
+  minorDigits,
+} from "@foyer/shared/documents";
+import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { stylesFrom } from "../../design/design";
+import { keepsCaret } from "../../design/views";
+import { WordButton } from "../../design/word-button";
+import { Words } from "../../design/words";
+import { useClock } from "../../household/clock";
+import { useHousehold, useView } from "../../household/household-context";
+import { useEditor } from "../../writing/editor-context";
+import { debtOf } from "../budget-now";
+import { rateTyped, statementDay } from "../budget-words";
+import { amountIn, amountSoFar, type Key, rateIn, rateSoFar, typedWith } from "../keypad";
+import { Keypad } from "./keypad";
+
+type Box = "owed" | "rate";
+
+const rateDigits = 2;
+
+/** What a Debt owes and its yearly rate, as a statement of today says, typed on keys in the
+ *  keyboard's place, with the way to take back the statement before. */
+export function OwedPanel({ item, currency, box }: { item: Item; currency: string; box: Box }) {
+  const editor = useEditor();
+  const household = useHousehold();
+  const { today } = useClock();
+  const styles = useStyles();
+  const facts = useView((view) => debtOf(view, item, today));
+  const [before] = useState(() => ({
+    owed: facts.worked?.balance ?? (facts.statement && Number(facts.statement.balance)),
+    rate: facts.rate,
+    statement: facts.statement,
+    all: [...household.view.get().rows.debtStatement.values()],
+  }));
+  const [open, setOpen] = useState(box);
+  const [typed, setTyped] = useState<Record<Box, string | null>>({ owed: null, rate: null });
+  const digits = minorDigits(currency);
+  const press = (key: Key) => {
+    const was = open === "owed" ? amountTyped(before.owed ?? 0, currency) : ratesWas(before.rate);
+    const from = {
+      typed: typed[open],
+      before: was,
+      digits: open === "owed" ? digits : rateDigits,
+    };
+    const next = typedWith(from, key);
+    if (next === null || (open === "rate" && rateIn(next) === null)) return;
+    const now = { ...typed, [open]: next };
+    setTyped(now);
+    editor.typeChanges(changesFor(now));
+  };
+  const changesFor = ({ owed, rate }: Record<Box, string | null>): ChangeValue[] => {
+    if (owed === null && before.owed === null) return [];
+    const values = {
+      ...(owed === null ? {} : { balance: amountIn(owed, currency) }),
+      ...(rate === null ? {} : { rate: rateIn(rate) ?? 0 }),
+    };
+    return changeOwed(item, before.all, values, today).changes;
+  };
+  const takeBack = (statementId: string) => {
+    editor.typeChanges([]);
+    editor.change(() => [change({ case: "debtDeleteStatement", value: { statementId } })]);
+    editor.closePanel();
+  };
+  const boxes: { id: Box; name: string; value: string }[] = [
+    {
+      id: "owed",
+      name: "Still owed",
+      value:
+        typed.owed === null
+          ? amountWords(before.owed ?? 0, currency)
+          : amountSoFar(typed.owed, currency),
+    },
+    { id: "rate", name: "Yearly rate", value: rateSoFar(typed.rate ?? ratesWas(before.rate)) },
+  ];
+  return (
+    <View style={styles.panel}>
+      <View role="tablist" style={styles.boxes}>
+        {boxes.map(({ id, name, value }) => (
+          <Pressable
+            key={id}
+            role="tab"
+            aria-selected={open === id}
+            aria-label={`${name}: ${value}`}
+            {...keepsCaret}
+            onPress={() => setOpen(id)}
+            style={[styles.box, open === id && styles.openBox]}
+          >
+            <Words kind="detail">{name}</Words>
+            <Words kind="typedOwed">{value}</Words>
+          </Pressable>
+        ))}
+      </View>
+      <Keypad hasPoint={open === "rate" || digits > 0} onKey={press} />
+      {before.statement ? (
+        <Words kind="detail" style={styles.takeBack}>
+          <WordButton
+            words={`Take back the statement of ${statementDay(before.statement.on, today)}`}
+            onPress={() => before.statement && takeBack(before.statement.id)}
+          />
+        </Words>
+      ) : null}
+    </View>
+  );
+}
+
+function ratesWas(rate: number | null): string {
+  return rate === null ? "" : rateTyped(rate);
+}
+
+const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
+  panel: { paddingTop: grow(8), paddingHorizontal: spacing.close },
+  boxes: {
+    flexDirection: "row",
+    gap: grow(8),
+    paddingBottom: spacing.row,
+    paddingHorizontal: spacing.close,
+  },
+  box: {
+    flex: 1,
+    minWidth: 0,
+    height: grow(52),
+    justifyContent: "center",
+    paddingHorizontal: spacing.edge,
+    borderRadius: radii.tool,
+    backgroundColor: colours.card,
+  },
+  openBox: { boxShadow: `inset 0 0 0 ${lines.strong}px ${colours.ink}` },
+  takeBack: { paddingVertical: spacing.mark, textAlign: "center" },
+}));

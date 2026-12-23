@@ -51,7 +51,7 @@ export function moveDate(item: Item, date: OccurrenceValue, when: WhenValue): Ch
 
 /** Puts an item back to when it was, given it and its changed dates from before `moveDate` moved the
  *  date `occurrence`, or `moveAll` moved them `all`. */
-export function moveBack(
+export function moveDateBack(
   item: Item,
   changed: Iterable<ChangedDate>,
   occurrence: string,

@@ -29,15 +29,15 @@ export function Bar({
   paint,
   titleGone,
   onTop,
-  buttons,
+  end,
 }: {
   name: string;
   /** The watercolour behind the bar on a place, or null on an item's page. */
   paint: { seed: string; hue: Hue } | null;
   titleGone: Store<boolean>;
   onTop: () => void;
-  /** The page's own, at the end of the bar, such as those that turn a month. */
-  buttons?: ReactNode;
+  /** What's at the end of the bar, such as a button of the page's own. */
+  end?: ReactNode;
 }) {
   const { places, openMenu, library } = useFrame();
   const trail = use(PageTrailContext);
@@ -91,7 +91,7 @@ export function Bar({
         </MovedView>
       </View>
       <OfflineSign />
-      {buttons}
+      {end}
     </View>
   );
 

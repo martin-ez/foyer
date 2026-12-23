@@ -16,7 +16,7 @@ import { longDayWords } from "./date-words";
 export function TodayPage() {
   const { today } = useClock();
   const parts = use(PagePartsContext);
-  const paper = useMemo(() => new Paper("today", "today", today), [today]);
+  const paper = useMemo(() => new Paper("today", "today", { day: today }), [today]);
   useAddsHere(paper);
   const rows = useDatedRows(paper, onToday);
   const tasks = rows.filter(({ task }) => task);

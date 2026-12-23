@@ -26,12 +26,17 @@ export class Messages {
     this.#leaving = setTimeout(() => this.shown.set(null), messageStays);
   }
 
+  /** Takes the message away, when what it offers no longer makes sense. */
+  drop() {
+    clearTimeout(this.#leaving);
+    this.shown.set(null);
+  }
+
   /** Does one of the things the message offers, the first unless another is given, and takes the
    *  message away. */
   take(offer = this.shown.get()?.offers[0]) {
     const message = this.shown.get();
-    clearTimeout(this.#leaving);
-    this.shown.set(null);
+    this.drop();
     if (offer && message?.offers.includes(offer)) offer.go();
   }
 }

@@ -2,14 +2,16 @@ import {
   type BudgetKindName,
   budgetAmountProblem,
   budgetKinds,
-  budgetRepeatProblem,
   budgetRule,
+  budgetRuleProblem,
   canBePaidByHand,
   hasDueDate,
+  monthlyAmountBy,
 } from "../budget";
 import { BudgetKind } from "../gen/foyer/documents/v1/budget_pb";
-import { RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
+import { type Item, RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
 import { hasTime, type WhenValue } from "./item";
+import { budgetRuleOf } from "./often";
 
 const kindsByName: Record<BudgetKindName, BudgetKind> = {
   income: BudgetKind.INCOME,
@@ -25,6 +27,34 @@ export function budgetKindName(kind: BudgetKind): BudgetKindName | null {
   return budgetKinds.find((name) => kindsByName[name] === kind) ?? null;
 }
 
+/** Every kind of budget item, in the order the Budget shows them. */
+export const everyBudgetKind: readonly BudgetKind[] = budgetKinds.map((name) => kindsByName[name]);
+
+/** Whether a kind of budget item can be paid by hand. */
+export function isPayable(kind: BudgetKind): boolean {
+  const name = budgetKindName(kind);
+  return name !== null && canBePaidByHand(name);
+}
+
+/** Whether a kind of budget item is due on a day. */
+export function isDated(kind: BudgetKind): boolean {
+  const name = budgetKindName(kind);
+  return name !== null && hasDueDate(name);
+}
+
+/** Whether something shows on Today and the calendar: a budget item does only while it's a bill
+ *  paid by hand, and everything else always. */
+export function showsOnDays({ budget, task }: Pick<Item, "budget" | "task">): boolean {
+  return budget === undefined || task;
+}
+
+/** What a budget item comes to in a month, in its currency's minor units, or 0 when nothing can
+ *  be counted. */
+export function monthlyAmount({ budget, repeat }: Pick<Item, "budget" | "repeat">): number {
+  const rule = budgetRuleOf(repeat);
+  return (budget && rule && monthlyAmountBy(rule, budget.amount)) ?? 0;
+}
+
 /** What a budget item is, with the parts of its item that depend on its kind. */
 export type BudgetItemValue = {
   kind: BudgetKind;
@@ -34,6 +64,18 @@ export type BudgetItemValue = {
   repeat: string;
   repeatFrom: RepeatFrom;
 };
+
+/** What a budget item is now, as the rules of the Budget take it. */
+export function budgetItemValue(item: Item): BudgetItemValue {
+  return {
+    kind: item.budget?.kind ?? BudgetKind.UNSPECIFIED,
+    amount: Number(item.budget?.amount ?? 0n),
+    task: item.task,
+    when: item.when ?? null,
+    repeat: item.repeat,
+    repeatFrom: item.repeatFrom,
+  };
+}
 
 /** Why the Budget can't hold an item like this, as a sentence, or null if it can. An amount of 0
  *  is one nobody has given yet. */
@@ -51,7 +93,7 @@ export function budgetItemProblem(item: BudgetItemValue): string | null {
     return "A budget item comes on its rule's own dates.";
   return (
     (item.amount === 0 ? null : budgetAmountProblem(item.amount)) ??
-    budgetRepeatProblem(kind, item.repeat)
+    budgetRuleProblem(kind, budgetRuleOf(item.repeat))
   );
 }
 

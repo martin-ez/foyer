@@ -1,5 +1,7 @@
 import { itemMark } from "@foyer/shared/documents";
 import { expect } from "vitest";
+import { BudgetPaper } from "../../../client/src/documents/budget/budget-paper";
+import { budgetPageId, kindAt } from "../../../client/src/documents/budget/kinds";
 import type { Browser } from "../../../client/src/documents/frame/browser";
 import { messages } from "../../../client/src/documents/frame/messages";
 import { OpenThings } from "../../../client/src/documents/frame/open-things";
@@ -7,6 +9,7 @@ import { Places } from "../../../client/src/documents/frame/places";
 import type { Trail } from "../../../client/src/documents/frame/trail";
 import { clock } from "../../../client/src/documents/household/clock";
 import { Household } from "../../../client/src/documents/household/household";
+import { budgetSpaceOf } from "../../../client/src/documents/sync/rows";
 import { Editor } from "../../../client/src/documents/writing/editor";
 import { Paper } from "../../../client/src/documents/writing/paper";
 import { shownIn } from "../../../client/src/documents/writing/words";
@@ -25,7 +28,7 @@ export class OpenEditor {
 
   constructor(app: OpenApp, pageId: string, from?: OpenEditor, day: string | null = null) {
     this.#app = app;
-    this.paper = new Paper(pageId, pageId, day);
+    this.paper = day === null ? paperOf(app, pageId) : new Paper(pageId, pageId, { day });
     if (from) {
       ({ household: this.household, editor: this.editor, places: this.places } = from);
       this.editor.shown(this.paper);
@@ -186,4 +189,11 @@ function browserAt(address: string): Browser {
     lastPlace: kept,
     now: () => Date.now(),
   };
+}
+
+function paperOf({ state }: OpenApp, pageId: string): Paper {
+  const isBudgets = pageId === budgetPageId || kindAt(pageId) !== null;
+  return isBudgets
+    ? new BudgetPaper(budgetSpaceOf(state.rows)?.id ?? "", pageId)
+    : new Paper(pageId, pageId);
 }

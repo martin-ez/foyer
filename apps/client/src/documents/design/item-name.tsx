@@ -6,13 +6,14 @@ import { Drawing } from "./drawing";
 import { elementOf } from "./moved-view";
 import { Revealed } from "./revealed";
 import { lineDrawn, type Ticking, tickingTakes } from "./ticking";
-import { lines } from "./tokens";
+import { lines, type TextKind } from "./tokens";
 import { fromCorner } from "./views";
 import { Words } from "./words";
 
 /** The name of an item, in a list or as its page's title. Once it's ticked, the pen of whoever
  *  ticked it crosses out each line of its words, and then they turn grey, as those of a `pale` one
- *  are. An item without a name says so in pale letters, or whatever `nameless` says. */
+ *  are. An item without a name says so in pale letters, or whatever `nameless` says. One a draft
+ *  writes is `pencilled`. */
 export function ItemName({
   name,
   kind,
@@ -20,13 +21,15 @@ export function ItemName({
   ticking,
   nameless = "No name",
   pale = false,
+  pencilled = false,
   ref,
 }: {
   name: string;
-  kind: "item" | "itemTitle" | "atHour";
+  kind: Extract<TextKind, "item" | "itemTitle" | "smallHeading" | "atHour">;
   /** What it says in place of a name while there's none. */
   nameless?: string;
   pale?: boolean;
+  pencilled?: boolean;
   tickedBy?: Pen;
   ticking: Ticking;
   ref?: Ref<HostInstance>;
@@ -41,7 +44,7 @@ export function ItemName({
       <Words
         ref={words}
         kind={kind}
-        tone={name ? (tickedBy || pale ? "label" : "ink") : "faint"}
+        tone={name ? (tickedBy || pale ? "label" : pencilled ? "pencil" : "ink") : "faint"}
         style={[styles.words, { transitionDelay: `${greyAfter}ms` }]}
       >
         {name || nameless}

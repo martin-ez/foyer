@@ -51,6 +51,18 @@ const paperAndInk = {
   past: ["#7A7266", "#9E9484"],
   /** Behind the hours of today. */
   today: ["rgba(200,150,60,.05)", "rgba(200,150,60,.05)"],
+  /** What a draft of the Budget changes, as in blue pencil, and around the draft itself. */
+  pencil: ["#2255AA", "#8DB2EE"],
+  pencilEdge: ["#C5D0E4", "#3B4A65"],
+  /** An amount a draft makes another, crossed out. */
+  crossedOut: ["#7A7266", "#9E9484"],
+  /** Under each row of the Budget. */
+  rowRule: ["#EAE2D2", "#332E27"],
+  /** What comes in, as the strip of the Budget draws it, and around it. */
+  strip: ["rgba(255,253,248,.55)", "rgba(45,41,36,.55)"],
+  stripEdge: ["#DDD3C0", "#3C362E"],
+  /** Behind a bar that says how much of a whole something is. */
+  barGroove: ["rgba(110,90,50,.075)", "rgba(222,204,166,.075)"],
   /** What needs someone's attention. */
   red: ["#B0302A", "#E67C70"],
   /** Around what the keyboard is on. */
@@ -90,9 +102,8 @@ const pens: Record<Pen, Pair> = {
   green: ["#5A9A44", "#84BD6E"],
 };
 
-/** The colours of a hue: its own, that of thin lines drawn in it, those of a panel that's about it,
- *  what's open in the panel, and the panel's edge, and those of a block or a bar of the calendar, its
- *  edge, and one that's only to come. */
+/** The colours of a hue: its own, that of thin lines drawn in it, and those of a panel that's about
+ *  it, of a block of the calendar and of a painted part of a chart. */
 export type HueColours = {
   own: string;
   mark: string;
@@ -101,7 +112,12 @@ export type HueColours = {
   panelEdge: string;
   block: string;
   blockEdge: string;
+  /** A block of the calendar that's only to come. */
   toCome: string;
+  part: string;
+  partEdge: string;
+  /** The shade inside a painted part. */
+  partShade: string;
 };
 
 /** Every colour, in the light or in the dark. */
@@ -136,6 +152,9 @@ export function coloursIn(dark: boolean): Colours {
       block: mixed(plain.card, own, 0.17),
       blockEdge: mixed(plain.card, own, 0.34),
       toCome: mixed(plain.card, own, 0.07),
+      part: mixed(plain.paper, own, 0.46),
+      partEdge: mixed(plain.paper, own, 0.7),
+      partShade: mixed(plain.paper, own, 0.62),
     };
   });
   return { ...plain, hues, pens: eachOf(pens, pick) };

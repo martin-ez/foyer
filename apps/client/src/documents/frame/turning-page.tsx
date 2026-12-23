@@ -44,12 +44,7 @@ export function TurningPage({
   const shown = sheets.find(({ id }) => id === at);
   const paint = { seed, hue };
   return (
-    <Page
-      name={shown?.name ?? ""}
-      paint={paint}
-      behind={<PlacePaint {...paint} />}
-      buttons={buttons}
-    >
+    <Page name={shown?.name ?? ""} paint={paint} behind={<PlacePaint {...paint} />} end={buttons}>
       <View
         ref={turning.view as RefObject<never>}
         {...turning.swipes}

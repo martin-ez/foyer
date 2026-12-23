@@ -2,6 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { Item, Tick } from "../gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "../gen/foyer/documents/v1/space_pb";
 import { minutesIntoDay } from "../time";
+import { showsOnDays } from "./budget";
 import { dayOf, lastDayOf, movedTo, timeOf, type WhenValue } from "./item";
 import {
   currentOccurrence,
@@ -123,9 +124,8 @@ export function comingUp(household: DatedHousehold, clock: Clock, spaceId: strin
 
 function datedItems(household: DatedHousehold): Item[] {
   return [...household.items].filter((item) => {
-    const space = item.when && !item.space ? household.item(item.spaceId)?.space : undefined;
-    if (!space || space.archived) return false;
-    return space.kind !== SpaceKind.BUDGET || item.task;
+    if (!item.when || item.space || !showsOnDays(item)) return false;
+    return household.item(item.spaceId)?.space?.archived === false;
   });
 }
 
