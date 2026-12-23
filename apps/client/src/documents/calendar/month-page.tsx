@@ -3,7 +3,7 @@ import { memo, use, useDeferredValue, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
-import { hatched, onlyShown } from "../design/only-shown";
+import { dashedEdge, Hatching, hatched, onlyShown } from "../design/only-shown";
 import { useAround, useTurning } from "../design/turning";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
@@ -208,10 +208,12 @@ function NameIn({
   const alone = own ? [styles.alone, { backgroundColor: own.block }] : styles.aloneElsewhere;
   return (
     <View style={[styles.name, clipped, hasTime ? timed : alone, isToCome && styles.toCome]}>
+      {own || hasTime ? null : <Hatching />}
       <Words
         kind="inDay"
         tone={!name ? "faint" : hasTime && !own ? "label" : "ink"}
         numberOfLines={1}
+        ellipsizeMode="clip"
         style={[styles.unbroken, isDone && styles.done]}
       >
         {name || "No name"}
@@ -232,8 +234,10 @@ function BarOf({ bar }: { bar: Bar }) {
         styles.bar,
         clipped,
         {
-          left: `calc(${(bar.from / 7) * 100}% + ${left}px)`,
-          right: `calc(${((6 - bar.to) / 7) * 100}% + ${right}px)`,
+          left: `${(bar.from / 7) * 100}%`,
+          right: `${((6 - bar.to) / 7) * 100}%`,
+          marginLeft: left,
+          marginRight: right,
           top: grow(barsFrom + bar.lane * laneTall),
         },
         own
@@ -243,10 +247,12 @@ function BarOf({ bar }: { bar: Bar }) {
         after && styles.goesOnAfter,
       ]}
     >
+      {own ? null : <Hatching />}
       <Words
         kind="overDays"
         tone={!own || bar.isToCome || bar.isDone ? "label" : bar.name ? "ink" : "faint"}
         numberOfLines={1}
+        ellipsizeMode="clip"
         style={[styles.unbroken, bar.isDone && styles.done]}
       >
         {bar.name || "No name"}
@@ -286,7 +292,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     borderLeftColor: "transparent",
   },
   alone: { borderRadius: grow(3) },
-  timedElsewhere: { borderStyle: "dashed", borderLeftColor: colours.dashes },
+  timedElsewhere: { ...dashedEdge, borderLeftColor: colours.dashes },
   aloneElsewhere: hatched({ colours, grow, lines, radii }),
   toCome: { opacity: 0.6 },
   done: { textDecorationLine: "line-through" },

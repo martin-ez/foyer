@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { hatched } from "../design/only-shown";
+import { Hatching, hatched } from "../design/only-shown";
 import { Words } from "../design/words";
 import { OnSpot } from "../frame/drop-spots";
 import { useClock } from "../household/clock";
@@ -98,7 +98,9 @@ function Band({ long, lane, count }: { long: Long; lane: Lane; count: number }) 
           borderBottomRightRadius: atEnd,
         },
       ]}
-    />
+    >
+      {own ? null : <Hatching />}
+    </View>
   );
 }
 

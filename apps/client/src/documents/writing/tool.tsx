@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
-import { Drawing } from "../design/drawing";
+import { Drawing, Path } from "../design/drawing";
 import { type Icon, icons } from "../design/icons";
 import { lines } from "../design/tokens";
 import { keepsCaret } from "../design/views";
@@ -30,7 +30,7 @@ export function PictureMark({
   const colour = useToolColour(isSet, isOpen);
   return (
     <Drawing width={grow(size)} height={grow(size)} box={[24, 24]}>
-      <path d={icons[icon]} stroke={colour} strokeWidth={lines.icon} />
+      <Path d={icons[icon]} stroke={colour} strokeWidth={lines.icon} />
     </Drawing>
   );
 }

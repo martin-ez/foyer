@@ -1,5 +1,11 @@
 import { type ReactNode, type Ref, useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { type HostInstance, type StyleProp, View, type ViewStyle } from "react-native";
+import {
+  type HostInstance,
+  type ScrollViewInstance,
+  type StyleProp,
+  View,
+  type ViewStyle,
+} from "react-native";
 import type { Motion, MovedElement } from "./motion";
 import type { MovedLook } from "./moved-look";
 import { inertWhen } from "./views";
@@ -7,6 +13,12 @@ import { inertWhen } from "./views";
 /** The element on the page that `view` is, for a motion to move. */
 export function elementOf(view: HostInstance): MovedElement & HTMLElement {
   return view as unknown as MovedElement & HTMLElement;
+}
+
+/** The element that scrolls what's in `view`. */
+export function scrollerOf(view: ScrollViewInstance | null): HTMLElement | null {
+  const scroller = view?.getNativeScrollRef();
+  return scroller ? elementOf(scroller as unknown as HostInstance) : null;
 }
 
 /** A view that `motion` moves as `look` says. Its own `style` lays it out, and takes no transform

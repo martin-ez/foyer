@@ -5,7 +5,7 @@ import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { BlockRing, OutsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
-import { onlyShown } from "../design/only-shown";
+import { Hatching, onlyShown } from "../design/only-shown";
 import { useTicking } from "../design/ticking";
 import { clipped, keepsCaret, opensWithEnter, unseen } from "../design/views";
 import { Words } from "../design/words";
@@ -30,9 +30,12 @@ export const whileHeld = 0.3;
 /** Where a block lies across its day: at a share of its width, and as wide as another, but for the
  *  space between two. The day keeps so many points clear at its end. */
 export function liesOn(left: number, width: number, clear = 0): Lies {
+  const end = left + width;
   return {
-    left: `calc((100% - ${clear}px) * ${left} + ${betweenColumns}px)`,
-    width: `calc((100% - ${clear}px) * ${width} - ${2 * betweenColumns}px)`,
+    left: `${left * 100}%`,
+    right: `${(1 - end) * 100}%`,
+    marginLeft: betweenColumns - clear * left,
+    marginRight: betweenColumns + clear * end,
   };
 }
 
@@ -106,7 +109,7 @@ export const BlockOf = memo(function BlockOf({
           top,
           height: isNamed ? undefined : height,
           minHeight: height,
-          ...liesAt(lies),
+          ...lies,
           borderColor: blockEdge,
           backgroundColor: isToCome ? toCome : fill,
         },
@@ -202,11 +205,12 @@ export const EventBlock = memo(function EventBlock({
         clipped,
         small && styles.small,
         styles.onlyShown,
-        { top, height, ...liesAt(lies) },
+        { top, height, ...lies },
         overlaps && styles.over,
         isOpen && [styles.open, styles.openElsewhere],
       ]}
     >
+      <Hatching />
       <View style={[styles.words, !small && styles.wide]}>
         <View style={styles.arrow}>
           <OutsideArrow tone="label" />
@@ -255,7 +259,7 @@ export function HeldBlock({
         styles.held,
         clipped,
         small && styles.small,
-        { top, height, ...liesAt(lies), borderColor: blockEdge, backgroundColor: block },
+        { top, height, ...lies, borderColor: blockEdge, backgroundColor: block },
       ]}
     >
       <View style={[styles.words, !small && styles.wide]}>
@@ -272,10 +276,6 @@ export function HeldBlock({
 }
 
 const betweenColumns = 2;
-
-function liesAt(lies: Lies): object {
-  return lies;
-}
 
 function useTall(minutes: number): number {
   const { grow, sizes } = useDesign();

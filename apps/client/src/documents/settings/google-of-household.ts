@@ -1,17 +1,14 @@
 import { createClient } from "@connectrpc/connect";
-import { createConnectTransport } from "@connectrpc/connect-web";
-import {
-  ConnectingApp,
-  GoogleCalendarService,
-} from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
+import { GoogleCalendarService } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
+import { backendTransport, thisApp } from "../backend";
+import { followGoogle, goToGoogle } from "./going-to-google";
 import { connectingProblem, GoogleCalendar, type GoogleCalendarCalls } from "./google-calendar";
 
-const transport = createConnectTransport({ baseUrl: window.location.origin });
-const service = createClient(GoogleCalendarService, transport);
+const service = createClient(GoogleCalendarService, backendTransport());
 
 const calls: GoogleCalendarCalls = {
   startConnecting: async (timeZone) =>
-    (await service.startConnecting({ app: ConnectingApp.WEB, timeZone })).address,
+    (await service.startConnecting({ app: thisApp, timeZone })).address,
   turnOff: async () => {
     await service.turnOff({});
   },
@@ -23,13 +20,14 @@ const calls: GoogleCalendarCalls = {
   },
 };
 
+const backFromGoogle = {
+  failed: (error: string) => googleCalendar.problem.set(connectingProblem(error)),
+  back: () => googleCalendar.settled(),
+};
+
 /** Google Calendar, as whoever is signed in on this device turns it on and off. */
 export const googleCalendar = new GoogleCalendar(calls, (address) =>
-  window.location.assign(address),
+  goToGoogle(address, backFromGoogle),
 );
 
-const error = new URLSearchParams(window.location.search).get("google-calendar-error");
-if (error !== null) googleCalendar.problem.set(connectingProblem(error));
-window.addEventListener("pageshow", ({ persisted }) => {
-  if (persisted) googleCalendar.settled();
-});
+followGoogle(backFromGoogle);

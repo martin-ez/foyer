@@ -1,0 +1,74 @@
+import type { ViewProps, ViewStyle } from "react-native";
+
+/** Clips what's in a view to it. Unlike "hidden", nothing can scroll a view with it, not even the
+ *  browser bringing something inside it into sight. */
+export const clipped = { overflow: "clip" } as unknown as ViewStyle;
+
+/** Clips what's in a view at its sides alone. */
+export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
+
+/** Keeps a view laid out but out of sight. */
+export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
+
+/** Keeps a view as wide as what's in it, when an equal share of the room is less. */
+export const fitsWords = { minWidth: "min-content" } as unknown as ViewStyle;
+
+/** Leaves a view to screen readers alone. */
+export const onlySpoken = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "clip",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as unknown as ViewStyle;
+
+/** Rounds a view's corners by less than anyone can see. Without it, a browser takes a view in one
+ *  colour as solid, and can draw a black line under it while it changes size. */
+export const hardlyRounded: ViewStyle = { borderRadius: 0.5 };
+
+/** Grows and shrinks a view from its top-left corner. */
+export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
+
+/** Lets a finger scroll a view up and down, and leaves its moves to the sides to Foyer. */
+export const scrollsDown = { touchAction: "pan-y" } as unknown as ViewStyle;
+
+/** Props that keep a view and all inside it from taking touches, clicks and the focus, and screen
+ *  readers from reading it. */
+export function inertWhen(inert: boolean): { inert?: true } {
+  return inert ? { inert: true } : {};
+}
+
+/** Opens with Enter what has the role of a link. React Native for Web leaves the key to the
+ *  browser there, which only follows real links. */
+export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
+  return {
+    onKeyDown: ({ nativeEvent }) => {
+      if (nativeEvent.key === "Enter") open();
+    },
+  };
+}
+
+/** Turns with Space what has the role of a switch. React Native for Web leaves the key to the
+ *  browser there, which scrolls the page. */
+export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
+  return {
+    onKeyDown: (event) => {
+      if (event.nativeEvent.key !== " ") return;
+      event.preventDefault();
+      if (!(event.nativeEvent as unknown as KeyboardEvent).repeat) turn();
+    },
+  };
+}
+
+/** Takes a finger from what it pressed once a swipe holds it, which a browser does by the swipe's
+ *  own handlers. */
+export function takesFinger(_: () => boolean): ViewProps {
+  return {};
+}
+
+/** Keeps the caret where it is when a mouse or a finger presses a view, as a tool does that works on
+ *  the words someone is typing. */
+export const keepsCaret = {
+  onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(),
+} as ViewProps;

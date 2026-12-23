@@ -12,7 +12,8 @@ import {
 import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
-import { grain } from "../design/grain";
+import { typeIn } from "../design/focus";
+import { Grain, grain } from "../design/grain";
 import type { Icon } from "../design/icons";
 import { useKeyboardHeight } from "../design/keyboard";
 import { track } from "../design/moved-look";
@@ -56,10 +57,7 @@ export function Search({
   useOpenThing("layer", true, onClose);
   const field = useRef<TextInputInstance>(null);
   useLayoutEffect(() => {
-    if (!field.current) return;
-    const input = elementOf(field.current) as HTMLInputElement;
-    input.focus({ preventScroll: true });
-    input.select();
+    if (field.current) typeIn(field.current);
   }, []);
   const isOnline = useStore(library.connection.online);
   const asked = words.trim();
@@ -185,6 +183,7 @@ function SearchPlace({ onClose, children }: { onClose: () => void; children: Rea
   if (fitOf(width) === 1) {
     return (
       <View {...it} style={[styles.search, grain]}>
+        <Grain />
         {children}
       </View>
     );

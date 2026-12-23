@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { OutsideArrow, SpaceTab } from "../design/marks";
-import { elementOf } from "../design/moved-view";
+import { elementOf, scrollerOf } from "../design/moved-view";
 import { opensWithEnter, scrollsDown } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
@@ -62,7 +62,7 @@ export function TodayHours() {
     >
       <ScrollView
         ref={(view: ScrollViewInstance | null) => {
-          scroller.current = view && elementOf(view.getScrollableNode() as unknown as HostInstance);
+          scroller.current = scrollerOf(view);
           parts.scroll = scroller.current;
         }}
         showsVerticalScrollIndicator={false}

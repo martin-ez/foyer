@@ -1,6 +1,7 @@
-import { type CSSProperties, useEffect, useRef } from "react";
 import { View } from "react-native";
-import { stylesFrom, useDesign } from "./design";
+import { stylesFrom } from "./design";
+import { Knob } from "./knob";
+import type { Sliding } from "./sliding";
 import { Words } from "./words";
 
 /** Something set by sliding a knob from `least` to `most`, in steps, with what it's called beside
@@ -15,51 +16,23 @@ export function Slider({
   step,
   onSlide,
   onSet,
-}: {
-  name: string;
-  ends: readonly [least: string, most: string];
-  value: number;
-  least: number;
-  most: number;
-  step: number;
-  onSlide: (value: number) => void;
-  onSet: (value: number) => void;
-}) {
-  const { colours, sizes } = useDesign();
+}: Omit<Sliding, "says"> & { ends: readonly [least: string, most: string] }) {
   const styles = useStyles();
-  const input = useRef<HTMLInputElement>(null);
-  const told = useRef(onSet);
-  told.current = onSet;
-  useEffect(() => {
-    const slider = input.current;
-    const set = () => slider && told.current(Number(slider.value));
-    slider?.addEventListener("change", set);
-    return () => slider?.removeEventListener("change", set);
-  }, []);
-  const look = {
-    "--knob": `${sizes.knob}px`,
-    "--groove": `${sizes.groove}px`,
-    "--filled": (value - least) / (most - least),
-    "--fill": colours.ink,
-    "--empty": colours.groove,
-  } as CSSProperties;
   return (
     <View style={styles.slider}>
       <Words kind="item" aria-hidden style={styles.name}>
         {name}
       </Words>
       <View style={styles.sliding}>
-        <input
-          ref={input}
-          type="range"
-          aria-label={name}
-          aria-valuetext={`${Math.round(((value - least) / (most - least)) * 100)}%, from ${ends[0]} to ${ends[1]}`}
-          min={least}
-          max={most}
-          step={step}
+        <Knob
+          name={name}
+          says={`${Math.round(((value - least) / (most - least)) * 100)}%, from ${ends[0]} to ${ends[1]}`}
           value={value}
-          onChange={(event) => onSlide(Number(event.target.value))}
-          style={look}
+          least={least}
+          most={most}
+          step={step}
+          onSlide={onSlide}
+          onSet={onSet}
         />
         <View aria-hidden style={styles.ends}>
           <Words kind="detail">{ends[0]}</Words>

@@ -33,7 +33,7 @@ const swimming: HeldThing = {
   name: "Swimming",
   hue: "sage",
   minutes: 90,
-  on: { at: 1020, lies: { left: "0%", width: "50%" } },
+  on: { at: 1020, lies: { left: "0%", right: "50%", marginLeft: 2, marginRight: 2 } },
   first: tuesday,
   last: tuesday,
 };

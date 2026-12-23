@@ -4,6 +4,7 @@ import { ChartPart } from "../design/chart-part";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { useTicking } from "../design/ticking";
+import { lines } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
@@ -226,11 +227,13 @@ function amountSaid({ amount }: RowFacts): string {
 }
 
 function barPlace({ start, share }: { start: number; share: number }, least: number) {
-  const place = {
-    left: `min(${start * 100}%, calc(100% - ${least}px))`,
-    width: `max(${least}px, calc(${share * 100}% - 1px))`,
-  };
-  return place as object;
+  const end = 1 - start - share;
+  return {
+    left: `${start * 100}%`,
+    right: `${Math.max(0, end) * 100}%`,
+    marginRight: lines.hair,
+    minWidth: least,
+  } as const;
 }
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({

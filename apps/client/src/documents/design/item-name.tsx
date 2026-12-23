@@ -1,13 +1,14 @@
-import { type Ref, useLayoutEffect, useRef, useState } from "react";
+import type { Ref } from "react";
 import { type HostInstance, View } from "react-native";
 import type { Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
-import { Drawing } from "./drawing";
+import { Drawing, Path } from "./drawing";
+import { type Line, useLinesOf } from "./lines-of";
 import { MarkedWords } from "./marked-words";
-import { elementOf } from "./moved-view";
 import { Revealed } from "./revealed";
 import { lineDrawn, type Ticking, tickingTakes } from "./ticking";
 import { lines, type TextKind } from "./tokens";
+import { useTurnsGrey } from "./turns-grey";
 import { underlined } from "./typed";
 import { fromCorner } from "./views";
 import { Words } from "./words";
@@ -45,19 +46,18 @@ export function ItemName({
   ref?: Ref<HostInstance>;
 }) {
   const styles = useStyles();
-  const words = useRef<HostInstance>(null);
-  const rows = useLinesOf(words, name, tickedBy !== undefined);
+  const { lines: rows, words } = useLinesOf(name, tickedBy !== undefined);
   if (rows.length > 0) ticking.lines.current = rows.length;
   const greyAfter = tickedBy ? tickingTakes(ticking.lines.current) : 0;
+  const { isGrey, turns } = useTurnsGrey(tickedBy !== undefined || pale, greyAfter);
   return (
     <View ref={ref} style={styles.name}>
       <Words
-        ref={words}
+        {...words}
         kind={kind}
-        tone={name ? (tickedBy || pale ? "label" : pencilled ? "pencil" : "ink") : "faint"}
+        tone={name ? (isGrey ? "label" : pencilled ? "pencil" : "ink") : "faint"}
         style={[
-          styles.words,
-          { transitionDelay: `${greyAfter}ms` },
+          turns,
           underline !== undefined && underlined(underline),
           tint !== undefined && { backgroundColor: tint },
         ]}
@@ -100,7 +100,7 @@ function CrossedOut({
   return (
     <Revealed motion={ticking.motion} shown={lineDrawn(index)} width={width} style={place}>
       <Drawing width={width} height={tall} box={[100, 10]} stretched>
-        <path
+        <Path
           d="M0 5 C20 3.5 34 6.6 52 4.7 S84 3.8 100 5.3"
           stroke={colours.pens[pen]}
           strokeWidth={lines.crossOut}
@@ -111,46 +111,6 @@ function CrossedOut({
   );
 }
 
-type Line = { left: number; middle: number; width: number };
-
-function useLinesOf(words: { current: HostInstance | null }, name: string, on: boolean): Line[] {
-  const [found, setFound] = useState<Line[]>([]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another name takes other lines.
-  useLayoutEffect(() => {
-    if (!on || !words.current) return;
-    const element = elementOf(words.current);
-    const look = () => setFound((before) => unlessSame(before, unscaledLinesOf(element)));
-    look();
-    const sizes = new ResizeObserver(look);
-    sizes.observe(element);
-    return () => sizes.disconnect();
-  }, [words, name, on]);
-  return found;
-}
-
-function unscaledLinesOf(element: HTMLElement): Line[] {
-  const box = element.getBoundingClientRect();
-  const scale = box.width / element.offsetWidth || 1;
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  const lines: Line[] = [];
-  for (const rect of range.getClientRects()) {
-    const left = (rect.left - box.left) / scale;
-    const middle = ((rect.top + rect.bottom) / 2 - box.top) / scale;
-    const width = rect.width / scale;
-    const line = lines.at(-1);
-    if (line && Math.abs(line.middle - middle) < rect.height / scale / 2) {
-      line.width = left + width - line.left;
-    } else lines.push({ left, middle, width });
-  }
-  return lines;
-}
-
-function unlessSame(before: Line[], after: Line[]): Line[] {
-  return JSON.stringify(before) === JSON.stringify(after) ? before : after;
-}
-
 const useStyles = stylesFrom(() => ({
   name: { alignSelf: "flex-start", maxWidth: "100%", ...fromCorner },
-  words: { transitionProperty: "color", transitionDuration: "160ms" } as object,
 }));

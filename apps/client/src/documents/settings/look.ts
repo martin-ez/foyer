@@ -1,4 +1,5 @@
 import { Store } from "../frame/store";
+import { wholePage } from "../frame/whole-page";
 
 /** Whether Foyer is light or dark: as the device is, or always one of them. */
 export type Look = "device" | "light" | "dark";
@@ -8,7 +9,7 @@ const key = "foyer-look";
 /** How Foyer looks on this browser, whoever is signed in. */
 export const look = new Store<Look>(kept());
 
-window.addEventListener("storage", (event) => {
+wholePage()?.addEventListener("storage", (event) => {
   if (event.key === key) look.set(kept());
 });
 

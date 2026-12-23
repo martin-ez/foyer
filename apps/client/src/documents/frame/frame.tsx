@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { MovedView } from "../design/moved-view";
@@ -35,6 +35,7 @@ import { Search } from "./search";
 import { useStore } from "./store";
 import { type Swiped, useSwipes } from "./swipes";
 import { lastOf } from "./trail";
+import { nameTab, wholePage } from "./whole-page";
 import { WideMenu } from "./wide-menu";
 
 /** Everything of Foyer: the page someone is on with the menu under it on a phone, or on a wider
@@ -60,7 +61,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const isCovered = useStore(coveredWhole);
   const { name } = library.factsOf(lastOf(trail).id) ?? { name: "Foyer" };
   useEffect(() => {
-    document.title = `${name} · Foyer`;
+    nameTab(name);
   }, [name]);
   useEffect(() => {
     if (places.openedAtNothing) messages.say("There’s nothing at that address");
@@ -74,8 +75,9 @@ export function Frame({ library, places }: { library: Library; places: Places })
       openThings.closeAll();
       setSearching(true);
     };
-    window.addEventListener("keydown", pressed);
-    return () => window.removeEventListener("keydown", pressed);
+    const page = wholePage();
+    page?.addEventListener("keydown", pressed);
+    return () => page?.removeEventListener("keydown", pressed);
   }, [places]);
 
   const shared = useMemo(
@@ -111,6 +113,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
+        <Grain />
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           {isWide ? (
             <View style={styles.beside}>

@@ -4,6 +4,7 @@ import { stylesFrom } from "../../design/design";
 import { Picture } from "../../design/picture";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
+import { wholePage } from "../../frame/whole-page";
 import { useEditor } from "../../writing/editor-context";
 import { type Key, keyOf, keys } from "../keypad";
 
@@ -26,8 +27,9 @@ export function Keypad({ hasPoint, onKey }: { hasPoint: boolean; onKey: (key: Ke
       event.preventDefault();
       latest.current(key);
     };
-    document.addEventListener("keydown", pressed);
-    return () => document.removeEventListener("keydown", pressed);
+    const page = wholePage();
+    page?.addEventListener("keydown", pressed);
+    return () => page?.removeEventListener("keydown", pressed);
   }, [editor]);
   return (
     <View style={styles.keys}>

@@ -1,7 +1,6 @@
 import { addDays } from "@foyer/shared/documents";
 import { memo, use, useLayoutEffect, useMemo, useRef } from "react";
 import {
-  type HostInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
@@ -9,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { elementOf } from "../design/moved-view";
+import { scrollerOf } from "../design/moved-view";
 import { scrollsDown } from "../design/views";
 import { RoomForCover } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
@@ -109,7 +108,7 @@ export const Week = memo(function Week({
       />
       <ScrollView
         ref={(view: ScrollViewInstance | null) => {
-          scroller.current = view && elementOf(view.getScrollableNode() as unknown as HostInstance);
+          scroller.current = scrollerOf(view);
         }}
         onScroll={scroll}
         scrollEventThrottle={16}

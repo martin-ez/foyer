@@ -9,7 +9,7 @@ let asking: HTMLInputElement | null = null;
 
 /** The pictures of a browser: what its own dialog picks, made upright, small enough to keep, and
  *  with nothing in them but their pixels. */
-export const browserPhotos: Photos = {
+export const devicePhotos: Photos = {
   pick: () =>
     new Promise((resolve) => {
       const input = document.createElement("input");

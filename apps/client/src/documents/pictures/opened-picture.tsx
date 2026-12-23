@@ -5,7 +5,7 @@ import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { useFocusWhile } from "../design/focus";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf, MovedView } from "../design/moved-view";
@@ -16,6 +16,7 @@ import { Words } from "../design/words";
 import { coveredWhole } from "../frame/covered";
 import { useOpenThing } from "../frame/open-things";
 import { useStore } from "../frame/store";
+import { wholePage } from "../frame/whole-page";
 import { useView } from "../household/household-context";
 import { spaceName } from "../household/item-facts";
 import type { At } from "../writing/editor";
@@ -86,6 +87,7 @@ function Opened({ at, leaving, left }: { at: At; leaving: boolean; left: () => v
         tabIndex={-1}
         style={[styles.desk, grain, clipped]}
       >
+        <Grain />
         <View style={styles.top}>
           <Words kind="button" numberOfLines={1} style={styles.name}>
             {name}
@@ -181,9 +183,10 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
       if (key === "ArrowRight") turn(1);
       if (key === "ArrowLeft") turn(-1);
     };
-    window.addEventListener("keydown", press);
+    const page = wholePage();
+    page?.addEventListener("keydown", press);
     return () => {
-      window.removeEventListener("keydown", press);
+      page?.removeEventListener("keydown", press);
       stop();
     };
   }, [isOpen, across, down, pictures]);

@@ -1,0 +1,54 @@
+appId: io.github.martin-ez.foyer
+name: The new app opens, signs in and shows its pages
+---
+- runFlow: ../steps/open.yaml
+- takeScreenshot: new-app-sign-in-ipad
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 60000
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Add made-up pages
+- takeScreenshot: new-app-settings-ipad
+- tapOn: Add made-up pages
+- extendedWaitUntil:
+    visible: The made-up pages are in the menu
+    timeout: 30000
+- tapOn: Today
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-today-ipad
+- tapOn: Calendar
+- waitForAnimationToEnd
+- takeScreenshot: new-app-calendar-ipad
+- tapOn: Inbox
+- waitForAnimationToEnd
+- takeScreenshot: new-app-inbox-ipad
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-space-ipad
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
+- takeScreenshot: new-app-beside-ipad
+- tapOn: .*Roast goose.*
+- waitForAnimationToEnd
+- takeScreenshot: new-app-levels-ipad
+- stopApp
+- launchApp:
+    stopApp: false
+    arguments:
+      --initialUrl: ${EXPO_SERVER}
+      -EXDevMenuIsOnboardingFinished: true
+      -EXDevMenuShowsAtLaunch: false
+      -EXDevMenuShowFloatingActionButton: false
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-opened-again-ipad

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { openBrowserSocket, uploadFromBrowser } from "./browser-household";
-import { browserStorage } from "./browser-storage";
+import { followSight } from "../frame/sight";
+import { wholePage } from "../frame/whole-page";
+import { deviceStorage, openSocket, uploadPicture } from "./on-device";
 import { Sync, type SyncOptions } from "./sync";
 
-/** What a browser's sync tells of. */
+/** What a device's sync tells of. */
 export type SyncListeners = Pick<
   Required<SyncOptions>,
   "onEnded" | "onRefused" | "onPictureRefused" | "onGone"
 >;
 
-/** A member's household on this browser, in step while the calling component shows. Tells the latest
+/** A member's household on this device, in step while the calling component shows. Tells the latest
  *  `listeners` what happens, such as that their session ended. */
 export function useSync(memberId: string, listeners: Partial<SyncListeners>): Sync {
   const latest = useRef(listeners);
@@ -18,9 +19,9 @@ export function useSync(memberId: string, listeners: Partial<SyncListeners>): Sy
     () =>
       new Sync({
         memberId,
-        storage: browserStorage(memberId),
-        openSocket: openBrowserSocket,
-        uploadPicture: uploadFromBrowser,
+        storage: deviceStorage(memberId),
+        openSocket,
+        uploadPicture,
         onEnded: () => latest.current.onEnded?.(),
         onRefused: (refused) => latest.current.onRefused?.(refused),
         onPictureRefused: (why) => latest.current.onPictureRefused?.(why),
@@ -30,15 +31,15 @@ export function useSync(memberId: string, listeners: Partial<SyncListeners>): Sy
   useEffect(() => {
     sync.start();
     const online = () => sync.tryNow();
-    const sight = () => sync.setInSight(document.visibilityState === "visible");
     const hide = () => sync.setInSight(false);
-    window.addEventListener("online", online);
-    window.addEventListener("pagehide", hide);
-    document.addEventListener("visibilitychange", sight);
+    const stop = followSight((inSight) => sync.setInSight(inSight));
+    const page = wholePage();
+    page?.addEventListener("online", online);
+    page?.addEventListener("pagehide", hide);
     return () => {
-      window.removeEventListener("online", online);
-      window.removeEventListener("pagehide", hide);
-      document.removeEventListener("visibilitychange", sight);
+      page?.removeEventListener("online", online);
+      page?.removeEventListener("pagehide", hide);
+      stop();
       sync.stop();
     };
   }, [sync]);

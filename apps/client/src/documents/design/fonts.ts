@@ -1,22 +1,13 @@
 import { loadAsync } from "expo-font";
 import { useEffect, useState } from "react";
+import { gabaritoFaces, shantellFaces } from "./faces";
 import { families } from "./tokens";
 
 const waitForFontsMilliseconds = 1500;
 
 const fonts = [
-  {
-    fontFamily: families.gabarito,
-    fontDefinitions: [
-      { path: require("../../../assets/documents/Gabarito.woff2"), weight: "400 700" },
-    ],
-  },
-  {
-    fontFamily: families.shantell,
-    fontDefinitions: [
-      { path: require("../../../assets/documents/ShantellSans-Book.woff2"), weight: 450 },
-    ],
-  },
+  { fontFamily: families.gabarito, fontDefinitions: gabaritoFaces },
+  { fontFamily: families.shantell, fontDefinitions: shantellFaces },
 ];
 
 let loading: Promise<void> | null = null;

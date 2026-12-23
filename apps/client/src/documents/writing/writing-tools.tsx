@@ -13,6 +13,7 @@ import { BudgetPanel, onBudget } from "../budget/budget-tools";
 import { factsOfKind } from "../budget/kinds";
 import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
+import { focusOn } from "../design/focus";
 import { lastKeyboardHeight, useKeyboardHeight } from "../design/keyboard";
 import { elementOf } from "../design/moved-view";
 import { clipped } from "../design/views";
@@ -202,7 +203,7 @@ function PanelPlace({
   const styles = useStyles();
   const place = useRef<HostInstance>(null);
   useLayoutEffect(() => {
-    if (place.current) elementOf(place.current).focus({ preventScroll: true });
+    if (place.current) focusOn(elementOf(place.current));
   }, []);
   return (
     <View

@@ -1,6 +1,8 @@
 import { Pressable, View } from "react-native";
-import { stylesFrom } from "./design";
-import { movesAreInstant } from "./reduced-motion";
+import { stylesFrom, useDesign } from "./design";
+import { useMotionTo } from "./motion";
+import { track } from "./moved-look";
+import { MovedView } from "./moved-view";
 import { paces } from "./tokens";
 import { turnsWithSpace } from "./views";
 import { Words } from "./words";
@@ -19,6 +21,9 @@ export function Switch({
   onChange: (on: boolean) => void;
 }) {
   const styles = useStyles();
+  const { lines, sizes } = useDesign();
+  const slid = useMotionTo(on ? 1 : 0, paces.switch);
+  const slides = sizes.switchWidth - sizes.switchKnob - 2 * (sizes.switchInset + lines.switch);
   const turn = () => onChange(!on);
   return (
     <Pressable
@@ -33,7 +38,11 @@ export function Switch({
         {name}
       </Words>
       <View style={[styles.track, on && styles.on]}>
-        <View style={[styles.knob, movesAreInstant() && styles.atOnce, on && styles.knobOn]} />
+        <MovedView
+          motion={slid}
+          look={{ translateX: track(0, slides) }}
+          style={[styles.knob, on && styles.knobOn]}
+        />
       </View>
     </Pressable>
   );
@@ -70,16 +79,6 @@ const useStyles = stylesFrom(({ colours, lines, sizes, spacing }) => ({
     height: sizes.switchKnob,
     borderRadius: sizes.switchKnob / 2,
     backgroundColor: colours.faint,
-    transitionProperty: "transform",
-    transitionDuration: `${paces.switch.duration}ms`,
-  } as object,
-  atOnce: { transitionDuration: "0ms" } as object,
-  knobOn: {
-    backgroundColor: colours.onInk,
-    transform: [
-      {
-        translateX: sizes.switchWidth - sizes.switchKnob - 2 * (sizes.switchInset + lines.switch),
-      },
-    ],
   },
+  knobOn: { backgroundColor: colours.onInk },
 }));

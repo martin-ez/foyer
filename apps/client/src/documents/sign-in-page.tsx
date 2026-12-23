@@ -1,24 +1,28 @@
 import { View } from "react-native";
 import { Button } from "./design/button";
 import { stylesFrom } from "./design/design";
-import { grain } from "./design/grain";
+import { Grain, grain } from "./design/grain";
 import { OpeningPaint } from "./design/paint";
 import { Words } from "./design/words";
 
 /** What someone sees before Foyer opens: its name under a watercolour, what went wrong if anything
- *  did, and one button that goes on. */
+ *  did, and one button that goes on. In development builds of the iPad app, another signs in
+ *  without Google. */
 export function SignInPage({
   problem,
   goesOn,
   onPress,
+  onWithoutGoogle,
 }: {
   problem?: string | undefined;
   goesOn: string;
   onPress: () => void;
+  onWithoutGoogle?: (() => void) | undefined;
 }) {
   const styles = useStyles();
   return (
     <View role="main" style={[styles.page, grain]}>
+      <Grain />
       <OpeningPaint />
       <Words kind="appName" role="heading" aria-level={1} style={styles.name}>
         Foyer
@@ -29,6 +33,7 @@ export function SignInPage({
         </Words>
       ) : null}
       <Button title={goesOn} main large onPress={onPress} />
+      {onWithoutGoogle ? <Button title="Sign in without Google" onPress={onWithoutGoogle} /> : null}
     </View>
   );
 }

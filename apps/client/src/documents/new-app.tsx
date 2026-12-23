@@ -4,7 +4,7 @@ import { StyleSheet, useColorScheme, View } from "react-native";
 import { followDraft } from "./budget/drafts";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
-import { grain } from "./design/grain";
+import { Grain, grain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
 import { homeAt, pageAt } from "./frame/address";
@@ -12,6 +12,7 @@ import { Frame } from "./frame/frame";
 import { messages } from "./frame/messages";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
+import { followSight } from "./frame/sight";
 import { useStore } from "./frame/store";
 import { thisBrowser } from "./frame/this-browser";
 import type { Trail } from "./frame/trail";
@@ -27,11 +28,12 @@ import { Holding } from "./moving/holding";
 import { HoldingContext } from "./moving/holding-context";
 import { Sorting } from "./moving/sorting";
 import { SortingContext } from "./moving/sorting-context";
-import { browserPhotos } from "./pictures/browser-photos";
-import { signInWithGoogle, useSession } from "./session";
+import { devicePhotos } from "./pictures/device-photos";
+import { useSession } from "./session";
 import { googleCalendar } from "./settings/google-of-household";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
+import { signInHere, signInWithoutGoogle } from "./signing-in";
 import type { Sync } from "./sync/sync";
 import { useSync } from "./sync/use-sync";
 import { Editor } from "./writing/editor";
@@ -44,6 +46,7 @@ declare global {
 
 let places: Places | null = null;
 const openedLately = new OpenedLately(thisBrowser.openedLately);
+const withoutGoogle = signInWithoutGoogle;
 let wayTo: (id: string) => Trail | null = () => null;
 
 /** The new app: the household's pages for whoever is signed in, or the way to sign in. */
@@ -64,7 +67,7 @@ function LookOfBrowsersPage() {
 }
 
 function Opened() {
-  const { session, check, signOut } = useSession();
+  const { session, check, signIn, signOut } = useSession();
   const [round, setRound] = useState(0);
   const leave = useCallback(async () => {
     await signOut();
@@ -87,7 +90,8 @@ function Opened() {
         <SignInPage
           problem={session.problem}
           goesOn="Sign in with Google"
-          onPress={() => signInWithGoogle(whereToReturn())}
+          onPress={() => signIn(() => signInHere(whereToReturn()))}
+          onWithoutGoogle={withoutGoogle && (() => signIn(withoutGoogle))}
         />
       );
     case "signed-in":
@@ -168,7 +172,7 @@ function Ready({
   wayTo = pages.wayTo;
   places ??= new Places(thisBrowser, openThings, (id) => wayTo(id), besideOf);
   const at = places;
-  const [editor] = useState(() => new Editor(household, sync, at, browserPhotos));
+  const [editor] = useState(() => new Editor(household, sync, at, devicePhotos));
   const [holding] = useState(() => new Holding(editor, household));
   const [sorting] = useState(() => new Sorting(editor, household, at));
   const library = useMemo(
@@ -188,7 +192,7 @@ function Ready({
       sorting.follow(),
       followPages(household, at, openedLately),
       followDraft(household, at),
-      whenHidden(() => editor.save()),
+      followSight((inSight) => !inSight && editor.save(), { first: true }),
     ];
     return () => {
       for (const stop of stops) stop();
@@ -205,17 +209,13 @@ function Ready({
   );
 }
 
-function whenHidden(save: () => void): () => void {
-  const look = () => {
-    if (document.visibilityState === "hidden") save();
-  };
-  document.addEventListener("visibilitychange", look, { capture: true });
-  return () => document.removeEventListener("visibilitychange", look, { capture: true });
-}
-
 function Paper() {
   const styles = useStyles();
-  return <View style={[styles.paper, grain]} />;
+  return (
+    <View style={[styles.paper, grain]}>
+      <Grain />
+    </View>
+  );
 }
 
 const useStyles = stylesFrom(({ colours }) => ({

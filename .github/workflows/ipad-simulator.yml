@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 75
     env:
       EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_IPAD_APP: new
       MAESTRO_CLI_NO_ANALYTICS: 1
       DEVICE: iPad Pro 11-inch (M5)
     steps:
@@ -30,10 +31,10 @@ jobs:
         run: ./scripts/setup.sh
       - name: Find the built app
         id: app
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: apps/client/built
-          key: app-${{ hashFiles('pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/modules/**') }}
+          key: app-${{ hashFiles('pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/app.config.js', 'apps/client/modules/**') }}
       - name: Build the app
         if: steps.app.outputs.cache-hit != 'true'
         working-directory: apps/client
@@ -49,6 +50,11 @@ jobs:
             || { grep -nE "error:|BUILD FAILED" -A3 "$RUNNER_TEMP/build.log" | head -200; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
           mkdir -p built
           cp -R "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Foyer.app" built/
+      - uses: actions/cache/save@v6
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: apps/client/built
+          key: ${{ steps.app.outputs.cache-primary-key }}
       - name: Run the flows
         run: |
           export PATH="$HOME/.local/bin:$PATH"
@@ -60,11 +66,12 @@ jobs:
           xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
           until curl -sf -o /dev/null http://localhost:8081/status; do sleep 1; done
           until curl -s -o /dev/null http://localhost:8787; do sleep 1; done
-          pnpm --filter @foyer/client check-ios-simulator ios-checks/smoke.yaml
+          pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/look-around.yaml
       - name: Show the logs
         if: always()
         run: |
-          tail -80 "$RUNNER_TEMP/metro.log" || true
+          tail -300 "$RUNNER_TEMP/metro.log" || true
+          cp "$RUNNER_TEMP"/*.log apps/client/ios-checks/results/ || true
           tail -30 "$RUNNER_TEMP/backend.log" || true
       - uses: actions/upload-artifact@v7
         if: always()

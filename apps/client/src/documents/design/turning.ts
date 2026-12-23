@@ -11,6 +11,7 @@ import { Motion } from "./motion";
 import type { MovedLook } from "./moved-look";
 import { elementOf } from "./moved-view";
 import { paces } from "./tokens";
+import { takesFinger } from "./views";
 
 /** The part of the screen's left edge where a swipe is the frame's, for the way back or the menu. */
 export const leftEdge = 28;
@@ -90,6 +91,7 @@ export function useTurning(
       else motion.to(0, paces.turn);
     };
     const swipes = {
+      ...takesFinger(() => pull?.holds === true),
       onPointerDown: ({ nativeEvent: { pageX, pointerType }, timeStamp }) => {
         swiped = false;
         const isElsewhere = pageX < leftEdge;

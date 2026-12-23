@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { KindSquare } from "../design/marks";
+import { BeforeWord, Together, unbroken } from "../design/together";
 import { WordButton } from "../design/word-button";
 import { Words } from "../design/words";
 import type { At, Panel } from "../writing/editor";
@@ -99,20 +100,20 @@ function Changes({
   onPress: () => void;
 }) {
   return (
-    <span style={{ whiteSpace: "nowrap" }}>
+    <Together>
       {before}
-      <WordButton words={words} tone={isNew ? "pencil" : "label"} onPress={onPress} />
+      <WordButton words={unbroken(words)} tone={isNew ? "pencil" : "label"} onPress={onPress} />
       {after}
-    </span>
+    </Together>
   );
 }
 
 function Square({ hue }: { hue: Sentence["kind"]["hue"] }) {
   const { grow } = useDesign();
   return (
-    <span style={{ display: "inline-flex", verticalAlign: -1, marginRight: grow(5) }}>
+    <BeforeWord room={grow(5)}>
       <KindSquare hue={hue} size={11} />
-    </span>
+    </BeforeWord>
   );
 }
 
