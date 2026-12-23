@@ -155,13 +155,25 @@ describe("motionsIn", () => {
       ...measure("motion #1", 1_000_000, 1_900_000),
       touch("pointerdown", 1_010_000),
       ...frame(1_050_000, shown),
-      ...frame(1_390_000, shown),
+      ...frame(1_380_000, shown),
       ...frame(1_450_000, shown),
       ...frame(1_467_000, shown),
     ];
 
     expect(motionsIn(events, "motion #", 380)).toEqual([
       expect.objectContaining({ response: 60, duration: 890, shown: 4 }),
+    ]);
+  });
+
+  it("counts the response until the last change when nothing is shown after the hold", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_900_000),
+      touch("pointerdown", 1_010_000),
+      ...frame(1_050_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #", 380)).toEqual([
+      expect.objectContaining({ response: 510 }),
     ]);
   });
 

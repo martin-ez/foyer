@@ -41,18 +41,17 @@ export type Viewport = "phone" | "ipad";
 export const gapBudget = 50;
 
 /** The longest a move of the new app may take to show anything, in milliseconds, as the median of
- *  the times it's made: the time within which a tap feels answered, by the web's Interaction to
- *  Next Paint. */
+ *  the times it's made: past it, a tap no longer feels answered. */
 export const responseBudget = 200;
 
-/** One measured move, as `motionsFile` keeps it, with the worst gap and the response it may have,
- *  null for today's app's moves, whose response has no budget, and what drew it: the renderer WebGL
- *  reports, such as the computer's GPU, or SwiftShader drawing in software. */
+/** One measured move, as `motionsFile` keeps it, with the worst gap it may have and what drew it:
+ *  the renderer WebGL reports, such as the computer's GPU, or SwiftShader drawing in software. */
 export type Measured = {
   project: string;
   cpuSlowdown: number;
   move: string;
   budget: number;
+  /** The response it may have, or null for today's app's moves, whose response has no budget. */
   responseBudget: number | null;
   drawnBy: string;
   motions: Motion[];
