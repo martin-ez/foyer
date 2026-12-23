@@ -55,9 +55,14 @@ type Copying = {
   chunks: Record<string, number>;
 };
 
-type CopyState = { nextAt: number; copying?: Copying; cleaning?: boolean };
+type CopyState = { nextAt: number; copying?: Copying; cleaning?: boolean; asked?: string };
+
+/** What became of a copy the owner asked for: its name once it's finished, whether it's still being
+ *  made, or why there's none. */
+export type AskedCopy = { done: string } | { copying: string } | { problem: string };
 
 const stateKey = "backups";
+const noCopies = { problem: "This backend makes no copies." };
 const rowidColumn = "rowid_in_copy";
 
 const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations", "other_events"]);
@@ -141,6 +146,34 @@ export class Backups {
     }
   }
 
+  /** Starts a copy now, whenever the next one is due, unless one asked for is still being made. It's
+   *  named by the day, and numbered from 2 when that day has a finished copy already. */
+  async startNow(): Promise<AskedCopy> {
+    const bucket = this.#bucket;
+    if (!bucket) return noCopies;
+    const { asked, copying } = this.#state();
+    if (asked !== undefined && copying?.name === asked) return { copying: asked };
+    const now = Date.now();
+    const day = new Date(now).toISOString().slice(0, 10);
+    let name = day;
+    for (let number = 2; await bucket.head(manifestKey(name)); number++) name = `${day}-${number}`;
+    this.#storage.kv.put(stateKey, {
+      nextAt: this.#state().nextAt,
+      copying: startCopy(this.#storage.sql, name, now),
+      asked: name,
+    } satisfies CopyState);
+    this.schedule();
+    return { copying: name };
+  }
+
+  /** What became of the last copy that `startNow` started. */
+  asked(): AskedCopy {
+    if (!this.#bucket) return noCopies;
+    const { asked, copying } = this.#state();
+    if (asked === undefined) return { problem: "No copy was asked for." };
+    return copying?.name === asked ? { copying: asked } : { done: asked };
+  }
+
   #state(): CopyState {
     const kept = this.#storage.kv.get<CopyState>(stateKey);
     if (kept) return kept;
@@ -155,7 +188,7 @@ export class Backups {
     const now = Date.now();
     if (state.cleaning) {
       const more = await deleteOneBatchNotKept(bucket);
-      this.#storage.kv.put(stateKey, more ? state : { nextAt: state.nextAt });
+      this.#storage.kv.put(stateKey, more ? state : { ...state, cleaning: false });
       return;
     }
     let copying = state.copying;
@@ -163,7 +196,7 @@ export class Backups {
       if (now < state.nextAt) return;
       const name = new Date(now).toISOString().slice(0, 10);
       if (await bucket.head(manifestKey(name))) {
-        this.#storage.kv.put(stateKey, { nextAt: this.#nextAfter(now) });
+        this.#storage.kv.put(stateKey, { ...state, nextAt: this.#nextAfter(now) });
         return;
       }
       copying = startCopy(sql, name, now);
@@ -190,7 +223,7 @@ export class Backups {
         ? { ...copying, afterRowid: chunk.lastRowid, chunks }
         : { ...copying, table: copying.table + 1, afterRowid: 0, chunks };
       if (chunk.lines.length > 0) {
-        this.#storage.kv.put(stateKey, { nextAt: state.nextAt, copying });
+        this.#storage.kv.put(stateKey, { ...state, copying });
         return;
       }
     }
@@ -204,7 +237,11 @@ export class Backups {
       finishedAt: new Date(now).toISOString(),
     };
     await bucket.put(manifestKey(finished.name), JSON.stringify(manifest, null, 2));
-    this.#storage.kv.put(stateKey, { nextAt: this.#nextAfter(finished.startedAt), cleaning: true });
+    this.#storage.kv.put(stateKey, {
+      nextAt: this.#nextAfter(finished.startedAt),
+      cleaning: true,
+      ...(state.asked === finished.name ? { asked: state.asked } : {}),
+    });
   }
 
   #nextAfter(startedAt: number): number {

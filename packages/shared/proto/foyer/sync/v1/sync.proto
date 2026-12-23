@@ -139,7 +139,16 @@ message HouseholdMessage {
     LiveLimit live_limit = 7;
     Locks locks = 8;
     Typed typed = 9;
+    Frozen frozen = 10;
   }
+}
+
+// The household can be read but not changed, because it's moving to the new app or has moved. Sent
+// after Welcome, when that starts, and in answer to a push, which gets no Committed: the device keeps
+// its changes, and sends them again if it's welcomed without this. Unknown to older apps, which wait.
+message Frozen {
+  // Why, as a sentence to show.
+  string why = 1;
 }
 
 // Sent first, when the connection opens.

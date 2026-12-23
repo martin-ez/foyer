@@ -21,6 +21,9 @@ const rulesOfBoth = [
 const signingIn = [
   "apps/client/src/session/session",
   "apps/client/src/session/sign-in",
+  "apps/server/src/allowlist",
+  "apps/server/src/capture-keys",
+  "apps/server/src/sessions",
   "apps/server/src/signed-in",
   "packages/shared/proto/foyer/member",
   "packages/shared/proto/foyer/session",
@@ -60,7 +63,9 @@ const usesBoth = [
   "apps/client/index",
   "apps/server/src/index",
   "apps/server/src/conversion",
+  "apps/server/src/switch",
   "apps/server/test/conversion",
+  "apps/server/test/switch",
   "packages/shared/test/check-apps-apart.test",
 ];
 

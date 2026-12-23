@@ -1,6 +1,8 @@
 import { documentsOf } from "../documents/sync";
+import { householdOf } from "../households";
 import { refuseUnlessOwner } from "../restore";
 import { sessionIn } from "../signed-in";
+import { answerPage } from "./plain-page";
 import { reportPage } from "./report-page";
 
 /** Where the owner's script asks for a conversion, one step at a time. */
@@ -9,6 +11,9 @@ export const convertPath = "/convert";
 /** Where a member reads what the last conversion did. It ends as a file does, because the web app's
  *  service worker answers any other page's address with the app. */
 export const reportPath = "/conversion.html";
+
+const alreadySwitched =
+  "The household has switched to the new app. Converting would replace everything written since, so go back first.";
 
 const drawingPattern = /^\/conversion\/drawings\/([0-9a-f-]{36})\.svg$/;
 
@@ -34,10 +39,14 @@ export async function handleConversion(request: Request): Promise<Response | nul
   }
   const answer =
     drawingId === undefined
-      ? page(reportPage(await store.conversionReport(id)))
+      ? answerPage(reportPage(await store.conversionReport(id)))
       : picture(await store.drawingPicture(id, drawingId));
   if (session.cookie) answer.headers.append("Set-Cookie", session.cookie);
   return answer;
+}
+
+async function hasSwitched(request: Request): Promise<boolean> {
+  return (await householdOf(request.headers, new URL(request.url)).status()).hasSwitched;
 }
 
 async function convert(request: Request): Promise<Response> {
@@ -50,22 +59,13 @@ async function convert(request: Request): Promise<Response> {
     return new Response("Send JSON.", { status: 400 });
   }
   const { start } = body;
+  if (await hasSwitched(request)) return new Response(alreadySwitched, { status: 409 });
   const step = await documentsOf(request).convert(typeof start === "string" ? { start } : {});
   if ("problem" in step) return new Response(step.problem, { status: 409 });
   return Response.json(step);
 }
 
 const privately = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
-
-function page(html: string): Response {
-  const headers = {
-    ...privately,
-    "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy":
-      "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob:",
-  };
-  return new Response(html, { headers });
-}
 
 function picture(svg: string | null): Response {
   if (svg === null) return new Response(null, { status: 404, headers: privately });

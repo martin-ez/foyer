@@ -7,7 +7,7 @@ import { type Converted, convert } from "./convert";
 import type { SeriesInGoogle } from "./google-series";
 import { checkInk, sameBytes } from "./ink-check";
 import { forget, keep, kept } from "./kept";
-import { keepReport, lastChecks, reportOf } from "./report";
+import { keepReport, lastReport, reportOf } from "./report";
 import type { NewDrawing } from "./rows";
 import type { TodaysHousehold, TodaysPicture, TodaysSeries, TodaysStroke } from "./today";
 import { writeInk, writePicture, writeRows } from "./write";
@@ -73,6 +73,19 @@ export class Conversion {
   /** Whether the new store is only partly converted, so nobody can use it yet. */
   isUnfinished(): boolean {
     return this.#progress()?.replacedNewStore === true;
+  }
+
+  /** Why the household can't switch to the new store yet, or null when it can: the last conversion
+   *  finished, passed every check, and read today's store as it is now. */
+  async whyNotReady(): Promise<string | null> {
+    if (this.#progress()) return "The last conversion didn't finish. Convert again.";
+    const report = lastReport(this.#storage.kv);
+    if (!report) return "Nothing has been converted yet.";
+    const failed = report.checks.filter(({ wrong }) => wrong > 0).length;
+    if (failed > 0) return `${failed} of the conversion's ${report.checks.length} checks failed.`;
+    const digest = await digestOf(await this.#todays().readToday());
+    if (digest === report.digestOfToday) return null;
+    return "Today's Foyer changed since it was converted. Convert it again.";
   }
 
   /** Starts a conversion, forgetting any that didn't finish. `calendarSpace` names the shared space
@@ -269,15 +282,16 @@ export class Conversion {
       (name) => found.find((check) => check.name === name) ?? new Check(name).result,
     );
     this.#storage.transactionSync(() => {
-      keepReport(kv, reportOf(today, converted.ledger, checks, Date.now()));
+      const read = { at: Date.now(), digestOfToday: progress.digestOfToday };
+      keepReport(kv, reportOf(today, converted.ledger, checks, read));
       for (const name of Object.values(names)) forget(kv, name);
     });
     return doneWith(checks);
   }
 
   #alreadyDone(): Step | null {
-    const checks = lastChecks(this.#storage.kv);
-    return checks && doneWith(checks);
+    const report = lastReport(this.#storage.kv);
+    return report && doneWith(report.checks);
   }
 
   #convert(today: TodaysHousehold, { calendarSpaceId }: Progress): Promise<Converted> {

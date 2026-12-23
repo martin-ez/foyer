@@ -20,10 +20,12 @@ const sam: GoogleAccount = { subject: "2", email: "sam@example.com", name: "Sam"
 
 function join(account: GoogleAccount): Promise<string> {
   const allowlist = JSON.stringify([alex.email, sam.email]);
-  return runInDurableObject(theHousehold(), (household) => {
-    const joined = withEnv({ ...env, HOUSEHOLD_MEMBERS: allowlist }, () => household.join(account));
+  return runInDurableObject(theHousehold(), async (household) => {
+    const joined = await (withEnv({ ...env, HOUSEHOLD_MEMBERS: allowlist }, () =>
+      household.join(account),
+    ) as ReturnType<typeof household.join>);
     if (!joined) throw new Error(`${account.email} wasn't let in`);
-    return (joined as { id: string }).id;
+    return joined.id;
   });
 }
 
