@@ -56,19 +56,6 @@ export function newRow(
   return { id, changes };
 }
 
-/** Moves a row after another of a document, or to its start for null. The row can come from another
- *  document. Rows that share a position move too, when that's the only way to make room. */
-export function moveRow(
-  parentId: string,
-  rows: readonly DocumentRow[],
-  id: string,
-  after: string | null,
-): ChangeValue[] {
-  const others = rows.filter((row) => row.id !== id);
-  const { position, changes } = placeAfter(parentId, others, id, after);
-  return [...changes, change({ case: "move", value: { id, parentId, position } })];
-}
-
 /** Turns a line into an item. A task keeps all its words as its title if it can. Anything else
  *  keeps its first sentence. What a title can't hold, such as a link, goes inside as text. */
 export function turnIntoItem(line: Line, task: boolean): ChangeValue[] {

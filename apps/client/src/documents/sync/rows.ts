@@ -51,6 +51,31 @@ export const noRows: Rows = {
   drawing: new Map(),
 };
 
+/** A row with where a device keeps it. */
+export type KeptAt = { [Kind in Table]: { kind: Kind; key: string; row: Tables[Kind] } }[Table];
+
+/** A line, or an item with everything in it: each row a deletion of it takes. */
+export function rowsWithin(rows: Rows, id: string): KeptAt[] {
+  const line = rows.line.get(id);
+  if (line) return [{ kind: "line", key: id, row: line }];
+  const first = rows.item.get(id);
+  const items = first ? [first] : [];
+  for (const parent of items) {
+    for (const item of rows.item.values()) if (item.parentId === parent.id) items.push(item);
+  }
+  const ids = new Set(items.map((item) => item.id));
+  const found: KeptAt[] = items.map((row) => ({ kind: "item", key: row.id, row }));
+  for (const [key, row] of rows.line) {
+    if (ids.has(row.parentId)) found.push({ kind: "line", key, row });
+  }
+  for (const kind of ["tick", "occurrence", "debtStatement", "drawing"] as const) {
+    for (const [key, row] of rows[kind]) {
+      if (ids.has(row.itemId)) found.push({ kind, key, row } as KeptAt);
+    }
+  }
+  return found;
+}
+
 /** What an item holds that keeps it one, as far as a device can tell. */
 export function holdsOf(rows: Rows, itemId: string): ItemHolds {
   const { item, line, tick, drawing } = rows;

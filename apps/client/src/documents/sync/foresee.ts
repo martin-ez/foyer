@@ -27,15 +27,21 @@ import {
   SpacePositionSchema,
   SpaceSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { holdsOf, occurrenceId, type Rows, RowsEditor } from "./rows";
+import { holdsOf, type KeptAt, occurrenceId, type Rows, RowsEditor, rowsWithin } from "./rows";
 
 /** A change that waits for the household, with when it was made. */
 export type Foreseen = { change: ChangeValue; at: number };
 
-/** The rows as they'll be once the household has made these changes, as far as a device can tell. */
-export function foresee(rows: Rows, changes: readonly Foreseen[], memberId: string): Rows {
+/** The rows as they'll be once the household has made these changes, as far as a device can tell.
+ *  What an earlier deletion took, by the id of what was deleted, is in `deleted`. */
+export function foresee(
+  rows: Rows,
+  changes: readonly Foreseen[],
+  memberId: string,
+  deleted: ReadonlyMap<string, KeptAt[]> = new Map(),
+): Rows {
   if (changes.length === 0) return rows;
-  const foresight = new Foresight(rows, memberId);
+  const foresight = new Foresight(rows, memberId, deleted);
   for (const change of changes) foresight.make(change);
   return foresight.rows;
 }
@@ -43,10 +49,12 @@ export function foresee(rows: Rows, changes: readonly Foreseen[], memberId: stri
 class Foresight {
   readonly #editor: RowsEditor;
   readonly #memberId: string;
+  readonly #deleted: Map<string, KeptAt[]>;
 
-  constructor(rows: Rows, memberId: string) {
+  constructor(rows: Rows, memberId: string, deleted: ReadonlyMap<string, KeptAt[]>) {
     this.#editor = new RowsEditor(rows);
     this.#memberId = memberId;
+    this.#deleted = new Map(deleted);
   }
 
   get rows(): Rows {
@@ -194,7 +202,12 @@ class Foresight {
         this.#move(change.value.id, change.value.parentId, change.value.position);
         return;
       case "delete":
-        this.#delete(change.value.id);
+        this.#deleted.set(change.value.id, this.#delete(change.value.id));
+        return;
+      case "restore":
+        for (const { kind, key, row } of this.#deleted.get(change.value.id) ?? []) {
+          if (!this.rows[kind].has(key)) this.#editor.set(kind, key, row);
+        }
         return;
       case "spaceCreate": {
         const { spaceId, name, colour } = change.value;
@@ -320,27 +333,17 @@ class Foresight {
     else this.#setLine(id, place);
   }
 
-  #delete(id: string): void {
-    const { items, lines } = this.#inside(id);
-    for (const each of lines) this.#editor.delete("line", each);
-    for (const each of items) this.#editor.delete("item", each);
-    for (const kind of ["tick", "occurrence", "debtStatement", "drawing"] as const) {
-      for (const [key, row] of this.rows[kind]) {
-        if (items.includes(row.itemId)) this.#editor.delete(kind, key);
-      }
-    }
+  #delete(id: string): KeptAt[] {
+    const lost = rowsWithin(this.rows, id);
+    for (const { kind, key } of lost) this.#editor.delete(kind, key);
+    return lost;
   }
 
   #inside(id: string): { items: string[]; lines: string[] } {
-    if (this.rows.line.has(id)) return { items: [], lines: [id] };
-    const items = this.rows.item.has(id) ? [id] : [];
-    for (const parentId of items) {
-      for (const item of this.rows.item.values())
-        if (item.parentId === parentId) items.push(item.id);
-    }
-    const parents = new Set(items);
-    const lines = [...this.rows.line.values()].filter(({ parentId }) => parents.has(parentId));
-    return { items, lines: lines.map((line) => line.id) };
+    const inside = rowsWithin(this.rows, id);
+    const idsOf = (of: "item" | "line") =>
+      inside.filter(({ kind }) => kind === of).map(({ key }) => key);
+    return { items: idsOf("item"), lines: idsOf("line") };
   }
 }
 

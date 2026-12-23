@@ -1,0 +1,155 @@
+import { create } from "@bufbuild/protobuf";
+import {
+  type ChangeValue,
+  change,
+  changeTick,
+  newId,
+  type Things,
+  takesBack,
+} from "@foyer/shared/documents";
+import {
+  type Item,
+  ItemSchema,
+  type Occurrence,
+  OccurrenceSchema,
+  WhenSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { describe, expect, it } from "vitest";
+
+const [home, id, other] = [newId(), newId(), newId()];
+const today = "2026-12-22";
+const when = create(WhenSchema, { starts: today });
+
+const item = (values: Partial<Item> = {}) =>
+  Object.assign(create(ItemSchema, { id, parentId: home, position: "B", title: "Goose" }), values);
+const line = (values: Partial<Line> = {}) =>
+  Object.assign(
+    create(LineSchema, { id, parentId: home, position: "B", kind: LineKind.TEXT, text: "Goose" }),
+    values,
+  );
+
+function things(rows: (Item | Line)[], occurrences: Occurrence[] = []): Things {
+  const items = rows.filter((row): row is Item => "title" in row);
+  const lines = rows.filter((row): row is Line => "text" in row);
+  return {
+    item: new Map(items.map((row) => [row.id, row])),
+    line: new Map(lines.map((row) => [row.id, row])),
+    occurrence: new Map(occurrences.map((row) => [row.occurrence, row])),
+  };
+}
+
+const back = (before: Things, after: Things, ...changes: ChangeValue[]) =>
+  takesBack(before, after, changes, today);
+
+describe("taking back what someone did", () => {
+  it("brings back what they deleted", () => {
+    const deleted = change({ case: "delete", value: { id } });
+    expect(back(things([line()]), things([]), deleted).changes).toMatchObject([
+      { case: "restore", value: { id } },
+    ]);
+  });
+
+  it("deletes what they added, once for something with more in it", () => {
+    const inside = line({ id: other, parentId: id });
+    const { changes } = back(
+      things([]),
+      things([item(), inside]),
+      change({ case: "itemCreate", value: { itemId: id, parentId: home } }),
+      change({ case: "lineCreate", value: { lineId: other, parentId: id } }),
+    );
+    expect(changes).toMatchObject([{ case: "delete", value: { id } }]);
+  });
+
+  it("puts something back where it was", () => {
+    const moved = change({ case: "move", value: { id, parentId: other, position: "C" } });
+    const { changes } = back(
+      things([line()]),
+      things([line({ parentId: other, position: "C" })]),
+      moved,
+    );
+    expect(changes).toMatchObject([{ case: "move", value: { id, parentId: home, position: "B" } }]);
+  });
+
+  it("makes an item the text it was, without what they gave it", () => {
+    const { changes } = back(
+      things([line({ kind: LineKind.BULLET })]),
+      things([item({ task: true, when })]),
+      change({ case: "lineTurnIntoItem", value: { lineId: id, title: "Goose", task: true } }),
+    );
+    expect(changes.map((each) => each.case)).toEqual([
+      "itemSetTask",
+      "itemSetWhen",
+      "itemTurnIntoText",
+      "lineSetKind",
+    ]);
+  });
+
+  it("makes text the item it was", () => {
+    const { changes } = back(
+      things([item({ task: true })]),
+      things([line()]),
+      change({ case: "itemTurnIntoText", value: { itemId: id } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "lineTurnIntoItem", value: { lineId: id, title: "Goose", task: true } },
+    ]);
+  });
+
+  it("puts back a date with how it repeated, and an icon", () => {
+    const { changes } = back(
+      things([item({ when, repeat: "FREQ=WEEKLY", icon: "wine" })]),
+      things([item()]),
+      change({ case: "itemSetWhen", value: { itemId: id } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "itemSetWhen", value: { when: { starts: today } } },
+      { case: "itemSetRepeat", value: { repeat: "FREQ=WEEKLY" } },
+      { case: "itemSetIcon", value: { icon: "wine" } },
+    ]);
+  });
+
+  it("unticks what they ticked, though its date moved with the tick", () => {
+    const ticked = changeTick(id, today, true, today);
+    const later = item({ task: true, when: create(WhenSchema, { starts: "2026-12-29" }) });
+    const { changes } = back(things([item({ task: true, when })]), things([later]), ticked);
+    expect(changes).toMatchObject([
+      { case: "itemUntick", value: { itemId: id, occurrence: today } },
+    ]);
+  });
+
+  it("puts back one date of something that repeats", () => {
+    const [was, occurrence] = [create(WhenSchema, { starts: "2026-12-23" }), today];
+    const before = create(OccurrenceSchema, { itemId: id, occurrence, when: was });
+    const skips = change({
+      case: "occurrenceSet",
+      value: { itemId: id, occurrence, skipped: true },
+    });
+    const undone = (rows: Occurrence[]) =>
+      back(things([item()], rows), things([item()]), skips).changes;
+    expect(undone([before])).toMatchObject([
+      { case: "occurrenceSet", value: { occurrence, when: { starts: "2026-12-23" } } },
+    ]);
+    expect(undone([])).toMatchObject([
+      { case: "occurrenceSet", value: { occurrence, skipped: false } },
+    ]);
+  });
+});
+
+describe("whether something is still as someone left it", () => {
+  const moves = change({ case: "move", value: { id, parentId: home, position: "C" } });
+  const { isAsLeft } = back(things([line()]), things([line({ position: "C" })]), moves);
+
+  it("is only about what they changed", () => {
+    expect(isAsLeft(things([line({ position: "C", text: "Two geese" })]))).toBe(true);
+    expect(isAsLeft(things([line({ position: "D" })]))).toBe(false);
+    expect(isAsLeft(things([]))).toBe(false);
+  });
+
+  it("isn't so for something they added once someone wrote in it", () => {
+    const made = change({ case: "lineCreate", value: { lineId: id, parentId: home } });
+    const added = back(things([]), things([line()]), made);
+    expect(added.isAsLeft(things([line({ position: "D" })]))).toBe(true);
+    expect(added.isAsLeft(things([line({ text: "Two geese" })]))).toBe(false);
+  });
+});

@@ -12,7 +12,7 @@ import type { Holds, Typed, Updates, Welcome } from "@foyer/shared/gen/foyer/doc
 import { Connection, type ConnectionState, type OpenSocket, type Received } from "./connection";
 import { foresee } from "./foresee";
 import { type KeptDifference, Outbox, type RefusedChange } from "./outbox";
-import { keyOf, noRows, type Rows, RowsEditor } from "./rows";
+import { type KeptAt, keyOf, noRows, type Rows, RowsEditor, rowsWithin } from "./rows";
 import { type CopyState, emptyCopy, type KeptRow, type Storage, type Unsent } from "./storage";
 import { Writing } from "./writing";
 
@@ -80,6 +80,8 @@ export class Sync {
   readonly #seqs = new Map<string, number>();
   readonly #pictures = new Map<string, PictureState>();
   readonly #files = new Map<string, PictureFiles>();
+  readonly #deleted = new Map<string, KeptAt[]>();
+  readonly #neverMade = new Map<string, Promise<PictureFiles | null>>();
   readonly #listeners = new Set<() => void>();
   #copy: CopyState = emptyCopy("");
   #known: Rows = noRows;
@@ -451,11 +453,17 @@ export class Sync {
   }
 
   #put(changes: readonly ChangeValue[]): void {
+    for (const { case: kind, value } of changes) {
+      if (kind === "delete") this.#deleted.set(value.id, rowsWithin(this.#state.rows, value.id));
+    }
     this.#keepDifference(this.#outbox.add(changes, Date.now()));
     const shown = this.#outbox.pictures();
     for (const pictureId of [...this.#pictures.keys()]) {
-      if (!shown.has(pictureId)) this.#forgetPicture(pictureId);
+      if (shown.has(pictureId)) continue;
+      this.#neverMade.set(pictureId, this.pictureFiles(pictureId));
+      this.#forgetPicture(pictureId);
     }
+    for (const pictureId of shown.keys()) this.#bringBackPicture(pictureId);
     this.#publish();
     this.#next();
     this.#uploadNext();
@@ -536,6 +544,17 @@ export class Sync {
     }
     this.#next();
     this.#uploadNext();
+  }
+
+  #bringBackPicture(pictureId: string): void {
+    const kept = this.#neverMade.get(pictureId);
+    if (!kept || !this.#neverMade.delete(pictureId)) return;
+    this.#pictures.set(pictureId, "waiting");
+    kept.then((files) => {
+      if (!files || !this.#pictures.has(pictureId)) return;
+      this.#files.set(pictureId, files);
+      this.#storage.keepPicture({ ...files, uploaded: false });
+    });
   }
 
   #forgetPicture(pictureId: string): void {
@@ -619,7 +638,7 @@ export class Sync {
       ...this.#state,
       complete: this.#copy.complete,
       connection: this.#connection.state,
-      rows: foresee(this.#known, this.#outbox.foreseen(), this.memberId),
+      rows: foresee(this.#known, this.#outbox.foreseen(), this.memberId, this.#deleted),
       waiting: this.#outbox.waiting(),
       writers: this.#writers,
       pictures: new Map(this.#pictures),

@@ -1,10 +1,11 @@
-import { type FocusEvent, type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type FocusEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { useDesign } from "../design/design";
 import type { TextKind } from "../design/tokens";
 import { fieldOver } from "../design/typed";
 import { useHousehold } from "../household/household-context";
 import type { At } from "./editor";
 import { useEditor, useOn, useWanted } from "./editor-context";
+import { isUndo } from "./undo-key";
 
 const ours = "data-writes";
 
@@ -49,11 +50,30 @@ export function TypingField({
     if (hasPanel || (!isOn && editor.on.get() === null)) field.current?.blur();
   }, [editor, hasPanel, isOn]);
 
+  useEffect(() => {
+    const element = field.current;
+    const undo = (event: InputEvent) => {
+      if (event.inputType !== "historyUndo") return;
+      event.preventDefault();
+      editor.takeBack();
+    };
+    element?.addEventListener("beforeinput", undo);
+    return () => element?.removeEventListener("beforeinput", undo);
+  }, [editor]);
+
   const pressed = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const { key, metaKey, ctrlKey, altKey, shiftKey, repeat, nativeEvent } = event;
     if (nativeEvent.isComposing) return;
     const element = event.currentTarget;
     editor.choose(at.id, element.selectionStart, element.selectionEnd);
+    const isDone = () => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (isUndo(nativeEvent)) {
+      isDone();
+      return editor.takeBack();
+    }
     if (metaKey || ctrlKey) {
       const style = { b: "bold", i: "italic" }[key.toLowerCase()];
       if (style !== "bold" && style !== "italic") return;
@@ -61,9 +81,16 @@ export function TypingField({
       editor.setStyle(style);
       return;
     }
+    if (!at.isTitle && key === "Tab" && !altKey) {
+      isDone();
+      return shiftKey ? editor.takeOut() : editor.putInside();
+    }
+    if (!at.isTitle && altKey && !shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+      isDone();
+      return editor.step(key === "ArrowUp" ? "up" : "down");
+    }
     if (altKey || (shiftKey && key !== "Enter") || !editor.press(key, repeat)) return;
-    event.preventDefault();
-    event.stopPropagation();
+    isDone();
   };
   const left = ({ relatedTarget }: FocusEvent) => {
     const on = editor.on.get();

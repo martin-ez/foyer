@@ -19,6 +19,7 @@ import { KindPanel } from "./panels/kind-panel";
 import { SpacePanel } from "./panels/space-panel";
 import { SlashList } from "./slash-list";
 import { Toolbar } from "./toolbar";
+import { useUndoKey } from "./undo-key";
 
 const keyboardTakes = 600;
 
@@ -27,6 +28,7 @@ const keyboardTakes = 600;
 export function WritingTools() {
   const editor = useEditor();
   const on = useStore(editor.on);
+  useUndoKey();
   useOpenThing("writing", on !== null, () => editor.stop());
   useOpenThing("panel", on?.panel != null, () => editor.closePanel());
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { reset } from "cloudflare:test";
 import { newId } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { question } from "../../../client/src/documents/frame/questions";
 import { clock } from "../../../client/src/documents/household/clock";
 import { onToday } from "../../../client/src/documents/household/today";
@@ -26,6 +26,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await closeApps();
   await reset();
 });
@@ -34,9 +35,11 @@ async function pageWith(...rows: string[]): Promise<OpenEditor> {
   for (const [index, row] of rows.entries()) {
     const position = String.fromCharCode(97 + index);
     const task = row.match(/^\[ \] (.*)$/)?.[1];
+    const heading = row.match(/^# (.*)$/)?.[1];
+    const kind = heading === undefined ? LineKind.TEXT : LineKind.HEADING;
     phone.make(
       task === undefined
-        ? lineCreate(newId(), home, row, { position })
+        ? lineCreate(newId(), home, heading ?? row, { position, kind })
         : itemCreate(newId(), home, { position, title: task, task: true }),
     );
   }
@@ -375,6 +378,183 @@ describe("the space of an item", () => {
   });
 });
 
+describe("taking back", () => {
+  it("undoes what was typed, one stretch at a time, with the caret back where it was", async () => {
+    const page = await pageWith("Milk", "Bread");
+    page.tap("Milk");
+    page.type(" and eggs");
+    page.wait(1_500);
+    page.type(", six");
+    page.editor.takeBack();
+    expect(page.writing).toBe("Milk and eggs|");
+    page.editor.takeBack();
+    expect(page.writing).toBe("Milk|");
+    page.editor.stop();
+    await page.shows(phone, ["Milk", "Bread"]);
+  });
+
+  it("joins again a line that Return split", async () => {
+    const page = await pageWith("Milk and bread");
+    page.tap("Milk", " and");
+    page.press("Enter");
+    expect(page.page).toEqual(["Milk", " and bread"]);
+    page.editor.takeBack();
+    expect(page.page).toEqual(["Milk and bread"]);
+    expect(page.writing).toBe("Milk| and bread");
+  });
+
+  it("parts again two lines that Backspace joined", async () => {
+    const page = await pageWith("Milk", "Bread");
+    page.tap("Bread", "Bread");
+    page.press("Backspace");
+    expect(page.page).toEqual(["MilkBread"]);
+    page.editor.takeBack();
+    expect(page.page).toEqual(["Milk", "Bread"]);
+  });
+
+  it("makes a new kind what it was, with what was typed for it", async () => {
+    const page = await pageWith("Milk");
+    page.tap("Milk", "Milk");
+    page.type("- ");
+    expect(page.page).toEqual(["- Milk"]);
+    page.editor.takeBack();
+    expect(page.writing).toBe("- |Milk");
+    page.editor.takeBack();
+    expect(page.writing).toBe("|Milk");
+  });
+
+  it("brings back a line that went away because its words were erased", async () => {
+    const page = await pageWith("Eggs", "Milk");
+    page.tap("Eggs");
+    page.press(...Array(4).fill("Backspace"));
+    page.editor.stop();
+    expect(page.page).toEqual(["Milk"]);
+    page.editor.takeBack();
+    expect(page.page).toEqual(["Eggs", "Milk"]);
+  });
+
+  it("undoes all that was pasted at once", async () => {
+    const page = await pageWith("Buy: ");
+    page.tap("Buy");
+    page.paste("milk\nbread\nbutter");
+    page.editor.takeBack();
+    expect(page.page).toEqual(["Buy: "]);
+  });
+
+  it("leaves what someone else changed since, and says so", async () => {
+    const mine = await pageWith("Milk");
+    mine.tap("Milk");
+    mine.type(", oat");
+    mine.editor.stop();
+    const theirs = await samePageOnLaptop(["Milk, oat"]);
+    await laptop.shows(({ writers }) => expect(writers.size).toBe(0));
+    theirs.tap("Milk");
+    theirs.type(", two");
+    theirs.editor.stop();
+    await mine.shows(phone, ["Milk, oat, two"]);
+    await phone.shows(({ writers }) => expect(writers.size).toBe(0));
+    mine.editor.takeBack();
+    expect(mine.said).toBe("It has changed since, so it can’t be undone");
+    expect(mine.page).toEqual(["Milk, oat, two"]);
+  });
+
+  it("unticks a task, and does nothing once there's nothing left", async () => {
+    const page = await pageWith("[ ] Milk");
+    const [milk = ""] = page.ids();
+    page.editor.tick(milk, "", true);
+    expect(phone.state.rows.tick.size).toBe(1);
+    page.editor.takeBack();
+    expect(phone.state.rows.tick.size).toBe(0);
+    page.editor.takeBack();
+  });
+});
+
+describe("moving rows", () => {
+  it("puts one past the row above it or below, with an undo in the message", async () => {
+    const page = await pageWith("Milk", "Bread", "Eggs");
+    page.tap("Bread");
+    page.editor.step("up");
+    expect(page.page).toEqual(["Bread", "Milk", "Eggs"]);
+    expect(page.said).toBe("“Bread” moved up");
+    page.type(" rolls");
+    page.takeOffer();
+    expect(page.page).toEqual(["Milk", "Bread rolls", "Eggs"]);
+    expect(page.writing).toBe("Bread rolls|");
+  });
+
+  it("takes a heading's lines along with it", async () => {
+    const page = await pageWith("Milk", "# Trip", "Tickets", "# Later");
+    page.tap("Trip");
+    page.editor.step("up");
+    expect(page.page).toEqual(["# Trip", "Tickets", "Milk", "# Later"]);
+    expect(page.said).toBe("2 lines moved up");
+  });
+
+  it("sends several to a space together, and brings them back in order", async () => {
+    const plans = phone.makeSpace("Plans", false);
+    const page = await pageWith("[ ] Milk", "Bread", "Eggs");
+    const ids = page.ids().slice(0, 2);
+    page.editor.moves.send(ids, plans);
+    expect(page.page).toEqual(["Eggs"]);
+    expect(page.said).toBe("2 lines are in Plans, which only you see");
+    page.takeOffer();
+    expect(page.page).toEqual(["[ ] Milk", "Bread", "Eggs"]);
+  });
+
+  it("puts several inside the item above them, in order, and takes them out", async () => {
+    const page = await pageWith("[ ] Shopping", "Milk", "Bread");
+    const ids = page.ids().slice(1);
+    page.editor.moves.putInside(page.paper, ids);
+    expect(page.page).toEqual(["[ ] Shopping", "  Milk", "  Bread"]);
+    expect(page.said).toBe("2 lines are inside “Shopping”");
+    page.editor.moves.takeOut(ids);
+    expect(page.page).toEqual(["[ ] Shopping", "Milk", "Bread"]);
+    expect(page.said).toBe("2 lines are out of “Shopping”");
+  });
+
+  it("lands rows where they're dropped, inside an item or between rows", async () => {
+    const page = await pageWith("[ ] Shopping", "Milk", "Bread");
+    const [shopping = "", milk = "", bread = ""] = page.ids();
+    page.editor.moves.land(page.paper, [bread], { parentId: shopping, after: null });
+    expect(page.page).toEqual(["[ ] Shopping", "  Bread", "Milk"]);
+    expect(page.said).toBe("“Bread” is inside “Shopping”");
+    page.editor.moves.land(page.paper, [bread], { parentId: page.paper.id, after: milk });
+    expect(page.page).toEqual(["[ ] Shopping", "Milk", "Bread"]);
+    expect(page.said).toBe("“Bread” moved");
+  });
+
+  it("changes and says nothing when they're there already", async () => {
+    const page = await pageWith("Milk", "Bread");
+    const [milk = "", bread = ""] = page.ids();
+    const { moves } = page.editor;
+    page.quiet();
+    expect(moves.land(page.paper, [bread], { parentId: page.paper.id, after: milk })).toBe(false);
+    expect(moves.send([milk], page.paper.id)).toBe(false);
+    expect(moves.step([milk], "up")).toBe(false);
+    expect(moves.putInside(page.paper, [bread])).toBe(false);
+    expect(page.said).toBeNull();
+  });
+});
+
+describe("deleting rows", () => {
+  it("offers them back, with everything inside them", async () => {
+    const page = await pageWith("[ ] Trip", "Milk", "Bread");
+    const [trip = "", milk = ""] = page.ids();
+    page.editor.moves.land(page.paper, [milk], { parentId: trip, after: null });
+    await phone.sent();
+    page.editor.moves.delete([trip, milk]);
+    expect(page.page).toEqual(["Bread"]);
+    expect(page.said).toBe("“Trip” is deleted");
+    await phone.sent();
+    page.takeOffer();
+    expect(page.page).toEqual(["[ ] Trip", "  Milk", "Bread"]);
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
+    page.editor.moves.delete(page.ids());
+    expect(page.said).toBe("2 lines deleted");
+  });
+});
+
 describe("a page's title", () => {
   it("can't be left empty, and Return in it starts the first line", async () => {
     await pageWith("[ ] Shop");
@@ -428,7 +608,7 @@ describe("deleting", () => {
     const page = await pageWith("[ ] Shop");
     const shop = page.household.view.get().rowsIn(home)[0]?.id ?? "";
     phone.make(lineCreate(newId(), shop, "By the station"));
-    page.editor.delete(shop);
+    page.editor.moves.delete([shop]);
     expect(page.page).toEqual([]);
     page.takeOffer();
     await phone.sent();
@@ -458,7 +638,7 @@ describe("deleting something with handwriting in it", () => {
     phone.goOnline();
     await phone.shows(() => expect(page.household.view.get().hasInk(beds)).toBe(true));
 
-    page.editor.delete(beds);
+    page.editor.moves.delete([beds]);
     expect(question.get()?.title).toBe("Delete “Beds”?");
     expect(page.page).toEqual(["[ ] Beds"]);
     question.get()?.go.onPress();

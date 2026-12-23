@@ -1,5 +1,5 @@
 import { itemMark } from "@foyer/shared/documents";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import type { Browser } from "../../../client/src/documents/frame/browser";
 import { messages } from "../../../client/src/documents/frame/messages";
 import { OpenThings } from "../../../client/src/documents/frame/open-things";
@@ -70,6 +70,25 @@ export class OpenEditor {
     if (!on) return null;
     const words = shownIn(this.editor.piecesOn(on));
     return `${words.slice(0, on.to)}|${words.slice(on.to)}`;
+  }
+
+  /** The ids of the page's own rows, in order. */
+  ids(): string[] {
+    return this.household.view
+      .get()
+      .rowsIn(this.paper.id)
+      .map(({ id }) => id);
+  }
+
+  /** Lets time pass without anything typed. */
+  wait(time: number): void {
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + time);
+  }
+
+  /** Takes away what the app said last. */
+  quiet(): void {
+    messages.shown.set(null);
   }
 
   /** What the app said last. */

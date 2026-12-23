@@ -1,0 +1,146 @@
+import type { Item, Occurrence } from "../gen/foyer/documents/v1/item_pb";
+import { type Line, LineKind } from "../gen/foyer/documents/v1/line_pb";
+import { type ChangeValue, change } from "./actions";
+import { changeTick } from "./dating";
+import { idsChangedBy } from "./sync";
+import { textOf } from "./text";
+
+/** What a person can see of the household's items, lines and occurrences, by their ids. */
+export type Things = {
+  item: ReadonlyMap<string, Item>;
+  line: ReadonlyMap<string, Line>;
+  occurrence: ReadonlyMap<string, Occurrence>;
+};
+
+/** How to take back something a person did. */
+export type Undoing = {
+  /** The changes that take it back, and nothing anyone else did. */
+  changes: ChangeValue[];
+  /** Whether what they changed is still as they left it, so taking it back undoes nobody else's
+   *  change. */
+  isAsLeft: (now: Things) => boolean;
+};
+
+/** How to take back `changes` that a person made `today`, from what there was before and after them.
+ *  It leaves out what isn't about an item or a line, such as a space's colour, so there may be
+ *  nothing to take back. */
+export function takesBack(
+  before: Things,
+  after: Things,
+  changes: readonly ChangeValue[],
+  today: string,
+): Undoing {
+  const ids = [...new Set(changes.flatMap(idsChangedBy))];
+  const thingIn = (things: Things, id: string) => things.item.get(id) ?? things.line.get(id);
+  const [brought, turned, made]: [ChangeValue[], ChangeValue[], ChangeValue[]] = [[], [], []];
+  const left: ((now: Things) => boolean)[] = [];
+  for (const id of ids) {
+    const [was, is] = [thingIn(before, id), thingIn(after, id)];
+    if (was && !is) brought.push(change({ case: "restore", value: { id } }));
+    if (!was && is) {
+      if (!ids.includes(is.parentId) || thingIn(before, is.parentId)) {
+        made.push(change({ case: "delete", value: { id } }));
+      }
+      left.push((now) => wordsOf(thingIn(now, id)) === wordsOf(is));
+    }
+    if (!was || !is) continue;
+    const values = differences(was, is, ticksIt(changes, id));
+    turned.push(...values.flatMap(({ back }) => back));
+    left.push((now) => {
+      const current = thingIn(now, id);
+      return values.every(({ read }) => current && read(current) === read(is));
+    });
+  }
+  const ticks = changes.flatMap((each) => {
+    if (each.case !== "itemTick" && each.case !== "itemUntick") return [];
+    const { itemId, occurrence } = each.value;
+    return [changeTick(itemId, occurrence, each.case === "itemUntick", today)];
+  });
+  const occurrences = changes.flatMap((each) => {
+    if (each.case !== "occurrenceSet") return [];
+    const { itemId, occurrence } = each.value;
+    const same = (row: Occurrence) => row.itemId === itemId && row.occurrence === occurrence;
+    const { when, skipped = false } = [...before.occurrence.values()].find(same) ?? {};
+    const value = { itemId, occurrence, skipped, ...(when ? { when } : {}) };
+    return [change({ case: "occurrenceSet", value })];
+  });
+  return {
+    changes: [...brought, ...made.reverse(), ...turned, ...occurrences, ...ticks],
+    isAsLeft: (now) => left.every((isLeft) => isLeft(now)),
+  };
+}
+
+type Thing = Item | Line;
+
+type Difference = { back: ChangeValue[]; read: (thing: Thing) => string };
+
+function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
+  const { id } = was;
+  const found: Difference[] = [];
+  const add = (read: Difference["read"], ...back: ChangeValue[]) => {
+    if (read(was) !== read(is)) found.push({ back, read });
+  };
+  if (!isItem(was)) add(typeOf, ...backToText(was, is));
+  else if (!isItem(is)) {
+    const { title, task } = was;
+    add(typeOf, change({ case: "lineTurnIntoItem", value: { lineId: id, title, task } }));
+  } else {
+    const { title, task, when, repeat, repeatFrom, icon } = was;
+    add(wordsOf, change({ case: "itemSetTitle", value: { itemId: id, title } }));
+    add(isTask, change({ case: "itemSetTask", value: { itemId: id, task } }));
+    if (!isTicked) {
+      const setsWhen = change({
+        case: "itemSetWhen",
+        value: { itemId: id, ...(when && { when }) },
+      });
+      const setsRepeat = change({
+        case: "itemSetRepeat",
+        value: { itemId: id, repeat, repeatFrom },
+      });
+      if (repeatOf(was) === repeatOf(is)) add(whenOf, setsWhen);
+      else add(repeatOf, ...(repeat ? [setsWhen, setsRepeat] : [setsRepeat, setsWhen]));
+    }
+    add(iconOf, change({ case: "itemSetIcon", value: { itemId: id, icon } }));
+  }
+  const { parentId, position } = was;
+  add(placeOf, change({ case: "move", value: { id, parentId, position } }));
+  return found;
+}
+
+function backToText(was: Line, is: Thing): ChangeValue[] {
+  const { id: lineId, text, kind } = was;
+  const setsText = change({ case: "lineSetText", value: { lineId, text } });
+  const setsKind = change({ case: "lineSetKind", value: { lineId, kind } });
+  if (!isItem(is)) {
+    return [...(is.text === text ? [] : [setsText]), ...(is.kind === kind ? [] : [setsKind])];
+  }
+  const { task, when, repeat, icon, title } = is;
+  return [
+    ...(repeat ? [change({ case: "itemSetRepeat", value: { itemId: lineId } })] : []),
+    ...(task ? [change({ case: "itemSetTask", value: { itemId: lineId, task: false } })] : []),
+    ...(when ? [change({ case: "itemSetWhen", value: { itemId: lineId } })] : []),
+    ...(icon ? [change({ case: "itemSetIcon", value: { itemId: lineId, icon: "" } })] : []),
+    change({ case: "itemTurnIntoText", value: { itemId: lineId } }),
+    ...(textOf(title) === text ? [] : [setsText]),
+    ...(kind === LineKind.TEXT ? [] : [setsKind]),
+  ];
+}
+
+function ticksIt(changes: readonly ChangeValue[], id: string): boolean {
+  return changes.some(
+    (each) => (each.case === "itemTick" || each.case === "itemUntick") && each.value.itemId === id,
+  );
+}
+
+const isItem = (thing: Thing): thing is Item => "title" in thing;
+const typeOf = (thing: Thing) =>
+  isItem(thing) ? "item" : `${thing.kind} ${JSON.stringify(thing.text)}`;
+const wordsOf = (thing?: Thing) => (!thing ? "" : isItem(thing) ? thing.title : thing.text);
+const placeOf = ({ parentId, position }: Thing) => `${parentId} ${position}`;
+const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
+const iconOf = (thing: Thing) => (isItem(thing) ? thing.icon : "");
+const whenOf = (thing: Thing) => {
+  const when = isItem(thing) ? thing.when : undefined;
+  return when ? `${when.starts} ${when.ends} ${when.timeZone}` : "";
+};
+const repeatOf = (thing: Thing) => (isItem(thing) ? `${thing.repeat} ${thing.repeatFrom}` : "");
