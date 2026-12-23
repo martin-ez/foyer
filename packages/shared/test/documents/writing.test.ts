@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
   addPicture,
   addRow,
+  addTask,
   type ChangeValue,
   type DocumentRow,
   documentRows,
@@ -253,6 +254,26 @@ describe("adding a row", () => {
     expect(addRow({ id: home, rows: rowsOf(line("a")) }, true).changes).toMatchObject([
       { case: "lineCreate" },
     ]);
+  });
+});
+
+describe("adding a task", () => {
+  const added = (...rows: Row[]) => {
+    const { id, changes } = addTask({ id: home, rows: rowsOf(...rows) }, "Passport");
+    const [made] = changes;
+    if (made?.case !== "itemCreate") throw new Error("No task was made.");
+    expect(made.value).toMatchObject({ itemId: id, parentId: home, title: "Passport", task: true });
+    return made.value.position ?? "";
+  };
+
+  it("goes after the last row with words, before one still without", () => {
+    const rows = [line("a"), line("b", { text: "" })];
+    const [first, empty] = rowsOf(...rows).map(({ position }) => position);
+
+    expect(added()).not.toBe("");
+    expect(added(line("a")) > (first ?? "")).toBe(true);
+    expect(added(...rows) > (first ?? "")).toBe(true);
+    expect(added(...rows) < (empty ?? "")).toBe(true);
   });
 });
 

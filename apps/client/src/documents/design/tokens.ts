@@ -130,6 +130,8 @@ const kinds = {
   sentence: { face: gabarito, size: 15, line: 28, weight: 400, colour: "label" },
   /** Longer text, as someone wrote it. */
   text: { face: shantell, size: 16, line: 26, weight: 450, colour: "strong" },
+  /** A line of longer text in what search found. */
+  said: { face: shantell, size: 15, line: 22, weight: 450, colour: "strong" },
   /** The menu's rows. */
   menuRow: { face: gabarito, size: 17, line: 22, weight: 500, colour: "ink" },
   /** What unfolds the menu's archived spaces. */

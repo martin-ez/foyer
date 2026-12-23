@@ -9,6 +9,7 @@ import { OpenThings } from "../../src/documents/frame/open-things";
 import { Places } from "../../src/documents/frame/places";
 import { clock } from "../../src/documents/household/clock";
 import { Household } from "../../src/documents/household/household";
+import { OpenedLately } from "../../src/documents/household/opened-lately";
 import type { HouseholdView } from "../../src/documents/household/view";
 import type { Photos } from "../../src/documents/pictures/photos";
 import type { SocketEvents } from "../../src/documents/sync/connection";
@@ -42,6 +43,7 @@ export class PretendDevice {
   readonly places: Places;
   readonly household: Household;
   readonly editor: Editor;
+  readonly opened = new OpenedLately(new PretendBrowser("/new").load().openedLately);
   readonly #sync: Sync;
   readonly #rows: RowOf[] = [];
   #socket: SocketEvents | null = null;

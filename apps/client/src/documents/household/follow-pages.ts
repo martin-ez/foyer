@@ -4,12 +4,17 @@ import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
 import { settingsFacts } from "../settings/pages";
 import type { Household } from "./household";
+import type { OpenedLately } from "./opened-lately";
 
 /** Closes the page someone has open once it's gone, or one it's in, and says who took it away. It
  *  also leaves a space someone else archived, and notes what's opened, until the function it gives
  *  is called. */
-export function followPages(household: Household, places: Places): () => void {
-  const { view, opened } = household;
+export function followPages(
+  household: Household,
+  places: Places,
+  opened: OpenedLately,
+): () => void {
+  const { view } = household;
   const names = new Map<string, string>();
   let inSpace: { id: string; archived: boolean } | null = null;
   const leaveArchived = (id: string) => {
@@ -36,8 +41,7 @@ export function followPages(household: Household, places: Places): () => void {
     const { id } = trail[gone] ?? {};
     if (id === undefined) {
       const at = lastOf(trail).id;
-      if (opened[0] === at) return;
-      opened.splice(0, opened.length, at, ...opened.filter((each) => each !== at));
+      if (isOwnId(at)) opened.note(at);
       return;
     }
     const by = household.goneBy(id);

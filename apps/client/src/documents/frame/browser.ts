@@ -20,6 +20,8 @@ export type Browser = {
   entries: Kept<Entry[]>;
   /** Where someone last was on this device. */
   lastPlace: Kept<LastPlace>;
+  /** The pages someone opened lately on this device. */
+  openedLately: Kept<string[]>;
   now(): number;
 };
 

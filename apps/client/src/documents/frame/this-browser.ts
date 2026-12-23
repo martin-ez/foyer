@@ -21,6 +21,7 @@ export const thisBrowser: Browser = {
   },
   entries: keptIn(() => window.sessionStorage, "foyer-entries"),
   lastPlace: keptIn(() => window.localStorage, "foyer-last-place"),
+  openedLately: keptIn(() => window.localStorage, "foyer-opened-lately"),
   now: () => Date.now(),
 };
 

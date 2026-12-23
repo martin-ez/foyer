@@ -224,6 +224,7 @@ export {
 export {
   addPicture,
   addRow,
+  addTask,
   type DocumentRows,
   holdsWords,
   joinToAbove,

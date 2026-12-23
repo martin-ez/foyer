@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { type StyleProp, View, type ViewStyle } from "react-native";
 import { stylesFrom } from "../design/design";
 import { useRowHeld } from "../moving/holding-context";
-import { LitRow, useFadingStyle } from "../moving/lit-row";
+import { FoundTint, LitRow, useFadingStyle } from "../moving/lit-row";
 import { useSorted } from "../moving/sorting-context";
 import type { Writer } from "../sync/sync";
 import type { At } from "./editor";
@@ -47,6 +47,7 @@ export function RowPlace({
       ]}
     >
       {held === "chosen" || sorted === "lit" ? <LitRow /> : null}
+      <FoundTint paper={paper} id={id} />
       {children}
       <WriterChip writer={writer} />
     </View>

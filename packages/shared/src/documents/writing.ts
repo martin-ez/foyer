@@ -11,6 +11,7 @@ import {
   turnIntoItem,
   turnsIntoText,
 } from "./actions";
+import { limitTitle } from "./item";
 import { moveRows, moveRowsToEnd } from "./moving";
 import { joinTexts, plainText, textFrom, textLimit } from "./text";
 
@@ -143,6 +144,16 @@ export function addRow({ id, rows }: DocumentRows, isInbox: boolean): Written {
   const { position } = placeAfter(id, rows, itemId, null);
   const value = { itemId, parentId: id, position, task: true };
   return { id: itemId, changes: [change({ case: "itemCreate", value })] };
+}
+
+/** Adds a task with a title at the end of a document, before the line without words that may be its
+ *  last. */
+export function addTask({ id: parentId, rows }: DocumentRows, title: string): Written {
+  const id = newId();
+  const last = rows.findLast(hasWords);
+  const { position, changes } = placeAfter(parentId, rows, id, last?.id ?? null);
+  const value = { itemId: id, parentId, position, title: limitTitle(title), task: true };
+  return { id, changes: [...changes, change({ case: "itemCreate", value })] };
 }
 
 /** Adds a picture to a document, on a line of its own: in place of the row `at` when it's text

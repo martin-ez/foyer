@@ -182,7 +182,7 @@ describe("a heading's page", () => {
     const housing = device.heading(EXPENSE, "Housing");
     device.places.open("expenses", "row");
     device.places.open(housing, "row");
-    const stop = followPages(device.household, device.places);
+    const stop = followPages(device.household, device.places, device.opened);
     expect(device.places.place.get().trail.at(-1)?.id).toBe(housing);
     device.make(deletes(housing));
 

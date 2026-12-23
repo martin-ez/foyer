@@ -35,8 +35,6 @@ export class Household {
   readonly complete = new Store(false);
   /** Signs out, which loses what waits to be sent. */
   readonly signOut: () => void;
-  /** The pages opened since the app was, the last one first. */
-  readonly opened: string[] = [];
   /** The draft of the Budget laid over the plan, or null for the plan as it is. */
   readonly draft = new Store<string | null>(null);
   readonly #sync: Sync;

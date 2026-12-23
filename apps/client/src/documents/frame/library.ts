@@ -21,6 +21,17 @@ export type MenuContents = {
   settingsNeeds?: string | null;
 };
 
+/** Part of some words, from one letter up to another. */
+export type Stretch = { from: number; to: number };
+
+/** A page search found: the part of its name that has the words someone typed, or what one of its
+ *  lines says around them. That line has no id when it isn't one someone wrote. */
+export type Found = {
+  id: string;
+  inName?: Stretch;
+  line?: { id: string | null; words: string; at: Stretch };
+};
+
 /** Every page there is, for the frame to open, name and list. */
 export type Library = {
   /** The connection to the household, which the Offline sign shows. */
@@ -33,9 +44,13 @@ export type Library = {
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
    *  can be seen. */
   useMenu: (open: boolean) => MenuContents;
-  /** The pages opened lately, and those whose names hold `words`, for search. */
-  opened: () => string[];
-  search: (words: string) => string[];
+  /** The pages opened lately, and those that have the words someone typed, the best first. */
+  opened: () => Found[];
+  search: (words: string) => Found[];
+  /** Tints the line of a page that search found, for a moment. */
+  tintLine: (pageId: string, lineId: string) => void;
+  /** Adds a task to this person's Inbox, and says so. */
+  addToInbox: (title: string) => void;
   /** Starts something new on the page `id`. */
   add: (id: string) => void;
   /** Starts a new space, and opens its page. */
@@ -51,6 +66,6 @@ export type Library = {
   Over: ComponentType;
   /** What's on the page `id`. */
   Page: ComponentType<{ id: string }>;
-  /** An item's row in a list of what search found. */
-  Found: ComponentType<{ id: string; onOpen: () => void }>;
+  /** The row of something search found. */
+  FoundRow: ComponentType<{ found: Found; onOpen: () => void }>;
 };

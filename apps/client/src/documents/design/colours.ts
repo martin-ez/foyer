@@ -33,6 +33,8 @@ const paperAndInk = {
   chosen: ["#DAD3C2", "#3A342C"],
   /** Over the rows someone chose. */
   selected: ["rgba(110,90,50,.14)", "rgba(222,204,166,.14)"],
+  /** Behind the words someone searched for. */
+  match: ["rgba(110,90,50,.2)", "rgba(222,204,166,.24)"],
   /** Behind a few choices side by side. */
   choices: ["rgba(110,90,50,.12)", "rgba(222,204,166,.12)"],
   /** What a slider or a bar hasn't filled. */

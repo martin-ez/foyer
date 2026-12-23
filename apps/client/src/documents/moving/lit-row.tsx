@@ -3,6 +3,8 @@ import { View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { movesAreInstant } from "../design/reduced-motion";
 import { paces } from "../design/tokens";
+import { foundLine } from "../household/found-line";
+import { useRead } from "../household/household-context";
 import type { Paper } from "../writing/paper";
 import { useSorted } from "./sorting-context";
 
@@ -10,6 +12,16 @@ import { useSorted } from "./sorting-context";
 export function LitRow() {
   const styles = useStyles();
   return <View style={styles.lit} />;
+}
+
+/** Behind the line of a page that search opened it at, until it fades. */
+export function FoundTint({ paper, id }: { paper: Paper; id: string }) {
+  const styles = useStyles();
+  const isFound = useRead(foundLine, (at) => at?.pageId === paper.id && at.lineId === id);
+  const wasFound = useRef(false);
+  wasFound.current ||= isFound;
+  if (!wasFound.current) return null;
+  return <View style={[styles.lit, styles.leaves, !isFound && styles.left]} />;
 }
 
 /** A row that isn't one of a page's document, lit while someone sorts it and faded while they sort
@@ -51,6 +63,11 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii }) => ({
     borderRadius: radii.tool,
     backgroundColor: colours.selected,
   },
+  leaves: {
+    transitionProperty: "opacity",
+    transitionDuration: `${movesAreInstant() ? 0 : paces.small.duration}ms`,
+  } as object,
+  left: { opacity: 0 },
   fades: {
     transitionProperty: "opacity",
     transitionDuration: `${paces.small.duration}ms`,

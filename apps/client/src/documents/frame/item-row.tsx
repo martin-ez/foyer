@@ -4,6 +4,7 @@ import type { Hue, Pen } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
+import { MarkedWords } from "../design/marked-words";
 import { ItemMark, SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
@@ -11,6 +12,7 @@ import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import type { Details } from "./details";
 import { useFrame } from "./frame-context";
+import type { Stretch } from "./library";
 import { PagePartsContext } from "./parts";
 import { TickButton } from "./tick-button";
 
@@ -26,6 +28,8 @@ export function ItemRow({
   tickedBy,
   onTick,
   details,
+  marked,
+  said,
   aside,
   way = "row",
   onOpen,
@@ -38,6 +42,9 @@ export function ItemRow({
   tickedBy?: Pen;
   onTick?: () => void;
   details?: Details;
+  /** The part of its name someone searched for, and what a line inside it says with those words. */
+  marked?: Stretch | undefined;
+  said?: Said | undefined;
   /** What's at the end of the row, such as an amount. */
   aside?: ReactNode;
   way?: "row" | "link";
@@ -79,7 +86,15 @@ export function ItemRow({
       >
         <ItemMark ref={markView} mark={mark} hue={hue} ticking={ticking.motion} {...ticked} />
         <View style={styles.words}>
-          <ItemName ref={nameView} name={name} kind="item" ticking={ticking} {...ticked} />
+          <ItemName
+            ref={nameView}
+            name={name}
+            kind="item"
+            marked={marked}
+            ticking={ticking}
+            {...ticked}
+          />
+          {said ? <SaidLine {...said} /> : null}
           {details ? <DetailsLine {...details} /> : null}
         </View>
         {aside}
@@ -101,11 +116,15 @@ export function SpaceRow({
   name,
   hue,
   says,
+  marked,
+  said,
   onOpen,
 }: {
   name: string;
   hue: Hue;
   says: string;
+  marked?: Stretch | undefined;
+  said?: Said | undefined;
   onOpen: () => void;
 }) {
   const styles = useStyles();
@@ -115,27 +134,43 @@ export function SpaceRow({
         <SpaceTab hue={hue} size="tall" />
       </View>
       <View style={styles.words}>
-        <Words kind="item">{name}</Words>
+        <Words kind="item">
+          <MarkedWords words={name} marked={marked} />
+        </Words>
+        {said ? <SaidLine {...said} /> : null}
         <Words kind="detail">{says}</Words>
       </View>
     </Pressable>
   );
 }
 
+type Said = { words: string; at: Stretch };
+
+function SaidLine({ words, at }: Said) {
+  return (
+    <Words kind="said">
+      <MarkedWords words={words} marked={at} />
+    </Words>
+  );
+}
+
 /** The line under an item's name, or nothing when there's nothing to say. */
-export function DetailsLine({ when, late = false, space }: Details) {
+export function DetailsLine({ when, late = false, space, spaceFirst = false }: Details) {
   const styles = useStyles();
   if (!when && !space) return null;
+  const hasBoth = when && space;
+  const date = when ? (
+    <Words kind="detail">
+      {hasBoth && spaceFirst ? "·  " : null}
+      <Words kind="detail" tone={late ? "red" : "label"}>
+        {when}
+      </Words>
+      {hasBoth && !spaceFirst ? "  ·" : null}
+    </Words>
+  ) : null;
   return (
     <View style={styles.details}>
-      {when ? (
-        <Words kind="detail">
-          <Words kind="detail" tone={late ? "red" : "label"}>
-            {when}
-          </Words>
-          {space ? "  ·" : null}
-        </Words>
-      ) : null}
+      {spaceFirst ? null : date}
       {space ? (
         <View style={styles.space}>
           <SpaceTab hue={space.hue} />
@@ -144,6 +179,7 @@ export function DetailsLine({ when, late = false, space }: Details) {
           </Words>
         </View>
       ) : null}
+      {spaceFirst ? date : null}
     </View>
   );
 }

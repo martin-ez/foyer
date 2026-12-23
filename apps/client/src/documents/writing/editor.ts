@@ -56,7 +56,7 @@ import { calendarMonth } from "../household/calendar-month";
 import { clock } from "../household/clock";
 import { movedWords, whenWords } from "../household/date-words";
 import { type Household, offlineBudgetWords } from "../household/household";
-import { spaceName } from "../household/item-facts";
+import { linkedName, spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
 import type { Photos } from "../pictures/photos";
 import { Pictures } from "../pictures/pictures";
@@ -217,10 +217,7 @@ export class Editor {
   }
 
   /** The name of an item a link leads to. */
-  nameOf: NameOf = (itemId) => {
-    const item = this.#view.item(itemId);
-    return item ? item.title || "No name" : "Something private";
-  };
+  nameOf: NameOf = (itemId) => linkedName(this.#view, itemId);
 
   /** Whether this row, or a page's title, can be written in now. When it can't, `why` says so. */
   canWrite(id: string): boolean {

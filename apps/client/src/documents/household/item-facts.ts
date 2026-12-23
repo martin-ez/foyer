@@ -130,6 +130,12 @@ export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
   return icon in itemIcons ? (icon as ItemIcon) : null;
 }
 
+/** What a link to an item says. */
+export function linkedName(view: HouseholdView, itemId: string): string {
+  const item = view.item(itemId);
+  return item ? item.title || "No name" : "Something private";
+}
+
 /** What a space without a name goes by. */
 export const nameless = "New space";
 

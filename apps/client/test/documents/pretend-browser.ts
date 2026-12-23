@@ -7,6 +7,7 @@ export class PretendBrowser {
   index = 0;
   tab: string | null = null;
   device: string | null = null;
+  lately: string | null = null;
   #popped: (shownAlready: boolean) => void = () => {};
   #seen = { left: () => {}, back: () => {} };
 
@@ -20,7 +21,7 @@ export class PretendBrowser {
 
   /** The browser as Foyer sees it when it opens. */
   load(): Browser {
-    const kept = (name: "tab" | "device") => ({
+    const kept = (name: "tab" | "device" | "lately") => ({
       read: () => JSON.parse(this[name] ?? "null"),
       write: (value: unknown) => {
         this[name] = JSON.stringify(value);
@@ -47,6 +48,7 @@ export class PretendBrowser {
       },
       entries: kept("tab"),
       lastPlace: kept("device"),
+      openedLately: kept("lately"),
       now: () => Date.now(),
     };
   }

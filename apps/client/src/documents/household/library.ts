@@ -10,11 +10,14 @@ import { bringBack } from "./archiving";
 import { calendarMonth } from "./calendar-month";
 import { clock } from "./clock";
 import { dayTitle, monthName } from "./date-words";
+import { tintLine } from "./found-line";
 import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
 import { hueOf, spaceName } from "./item-facts";
+import type { OpenedLately } from "./opened-lately";
+import { searchIn } from "./searching";
 import { orderSpace } from "./space-order";
 import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
@@ -25,9 +28,12 @@ const places: Record<string, PageFacts> = {
   budget: { name: "Budget", hue: "ochre", seed: budgetPageId, kind: "place" },
 };
 
+/** The library without what writes in it. */
+export type HouseholdLibrary = Omit<Library, "add" | "addSpace" | "addToInbox">;
+
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
  *  the places everyone has and Settings' own pages. */
-export function libraryOf(household: Household): Omit<Library, "add" | "addSpace"> {
+export function libraryOf(household: Household, opened: OpenedLately): HouseholdLibrary {
   const { view, connection } = household;
   return {
     connection,
@@ -63,23 +69,15 @@ export function libraryOf(household: Household): Omit<Library, "add" | "addSpace
     },
     orderSpace: (id, after) => orderSpace(household, id, after),
     bringBack: (id) => bringBack(household, id),
-    opened: () => household.opened.filter((id) => wayTo(view.get(), id)),
-    search: (words) => {
-      const asked = words.toLowerCase();
-      const now = view.get();
-      const found = [...now.rows.item.values()].filter(({ id, title, space }) =>
-        (space ? spaceName(now, id) : title).toLowerCase().includes(asked),
-      );
-      return found.slice(0, longestSearch).map(({ id }) => id);
-    },
+    opened: () => opened.in(view.get()).map((id) => ({ id })),
+    search: (words) => searchIn(view.get(), clock.get(), words),
+    tintLine,
     Tools,
     Over: OpenedPictures,
     Page: HouseholdPage,
-    Found: FoundRow,
+    FoundRow,
   };
 }
-
-const longestSearch = 50;
 
 const calendar = { hue: "calendar", seed: "cal", kind: "place" } as const;
 
