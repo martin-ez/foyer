@@ -43,7 +43,7 @@ export function HouseholdPage({ id }: { id: string }) {
 function Today() {
   const clock = useClock();
   const [since] = useState(Date.now);
-  const ids = useView((view) => onToday(view, clock, since));
+  const ids = useView((view) => onToday(view.asPlanned, clock, since));
   return (
     <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(clock.today)}>
       {ids.map((id) => (
@@ -59,7 +59,9 @@ const daysAhead = 60;
 function Calendar() {
   const clock = useClock();
   const [since] = useState(Date.now);
-  const days = useView((view) => comingDays(view, clock, addDays(clock.today, daysAhead)));
+  const days = useView(({ asPlanned }) =>
+    comingDays(asPlanned, clock, addDays(clock.today, daysAhead)),
+  );
   const styles = useStyles();
   const [month = ""] = monthWords(clock.today).split(" ");
   return (

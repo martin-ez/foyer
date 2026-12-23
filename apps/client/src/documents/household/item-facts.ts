@@ -1,7 +1,15 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { dayOf, isSpaceColour, movedTo, shownIn, type WhenValue } from "@foyer/shared/documents";
+import {
+  amountWords,
+  dayOf,
+  isSpaceColour,
+  movedTo,
+  shownIn,
+  type WhenValue,
+} from "@foyer/shared/documents";
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { oftenWords } from "../budget/budget-words";
 import { factsOfKind } from "../budget/kinds";
 import type { Hue } from "../design/colours";
 import { type ItemIcon, itemIcons } from "../design/icons";
@@ -27,6 +35,8 @@ export type ItemFacts = {
   /** When that is, or null without a date. */
   when: WhenValue | null;
   details: Details;
+  /** What a budget item comes to each time, in words, or empty for anything else. */
+  amount: string;
   /** Whether anything is on its page, and whether that's tasks. */
   inside: "nothing" | "something" | "tasks";
 };
@@ -52,6 +62,7 @@ export function itemFacts(
     occurrence,
     when,
     details: detailsOf(view, item, { when, clock, list, isTicked: tick !== null }),
+    amount: amountOf(view, item),
     inside: hasTasks ? "tasks" : hasMore ? "something" : "nothing",
   };
 }
@@ -96,6 +107,11 @@ function shownDate(
   return { tick: lately, occurrence: lately.occurrence, when: then };
 }
 
+function amountOf({ rows }: HouseholdView, { budget }: Item): string {
+  const { amount = 0n } = budget ?? {};
+  return amount === 0n ? "" : amountWords(amount, rows.household?.currency ?? "");
+}
+
 function markOf(item: Item, when: WhenValue | null, { timeZone }: Clock): Mark {
   if (item.task) return { kind: "ring" };
   if (item.budget) return { kind: "square", hue: factsOfKind(item.budget.kind).hue };
@@ -119,7 +135,8 @@ function detailsOf(
   const isToday = when && dayOf(shownIn(when, clock.timeZone).starts) === clock.today;
   const words = when ? whenWords(when, clock) : "";
   const time = isToday && list === "today" ? words.replace(/^Today(, )?/, "") : words;
-  const says = [time, repeatWords(item.repeat)].filter(Boolean).join(" · ");
+  const often = item.budget ? oftenWords(item.repeat) : repeatWords(item.repeat);
+  const says = [time, often].filter(Boolean).join(" · ");
   const space = { name: spaceName(view, item.spaceId), hue: hueOf(view, item.spaceId) };
   return {
     ...(says ? { when: says } : {}),
