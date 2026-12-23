@@ -2,6 +2,7 @@ const stillAfterMilliseconds = 250;
 
 let moving = 0;
 const waiting = new Set<() => void>();
+const stopped = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** Holds the page as moving until what it gives is called, as a move does while it runs. */
@@ -13,6 +14,7 @@ export function holdMoving(): () => void {
     if (!held) return;
     held = false;
     moving -= 1;
+    if (moving === 0 && stopped.size > 0) queueMicrotask(runStopped);
     if (moving === 0 && waiting.size > 0) runSoon();
   };
 }
@@ -26,6 +28,27 @@ export function whenStill(work: () => void): () => void {
   return () => {
     waiting.delete(once);
   };
+}
+
+/** Runs `work` now if nothing is moving, or right after what moves has stopped. Gives a function
+ *  that drops the work if it hasn't run. */
+export function afterMoves(work: () => void): () => void {
+  if (moving === 0) {
+    work();
+    return () => {};
+  }
+  const once = () => work();
+  stopped.add(once);
+  return () => {
+    stopped.delete(once);
+  };
+}
+
+function runStopped() {
+  if (moving > 0) return;
+  const works = [...stopped];
+  stopped.clear();
+  for (const work of works) work();
 }
 
 function runSoon() {

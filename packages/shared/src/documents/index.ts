@@ -1,5 +1,5 @@
 export { budgetKinds, budgetRule } from "../budget";
-export { addDays, addMonths, daysBetween, isIsoDate } from "../dates";
+export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../dates";
 export { debtBalanceProblem, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
@@ -9,6 +9,7 @@ export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour
 export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
 export {
   type ChangeValue,
+  change,
   type DocumentRow,
   documentRows,
   type ItemHolds,
@@ -20,6 +21,7 @@ export {
 } from "./actions";
 export { isNewAppAddress, newAppAddress } from "./address";
 export { asBudgetKind, type BudgetItemValue, budgetItemProblem, budgetKindName } from "./budget";
+export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
 export {
   changesBackTo,
   draftNameLimit,
@@ -94,6 +96,7 @@ export {
 export {
   itemMark,
   itemsLinkedIn,
+  joinTexts,
   linkedItem,
   plainText,
   readText,
@@ -106,3 +109,28 @@ export {
   writeText,
 } from "./text";
 export { shownIn } from "./time-zone";
+export {
+  endingOn,
+  lasting,
+  lengthOf,
+  startingAt,
+  startingOn,
+  usualLength,
+  withoutTime,
+} from "./when";
+export {
+  addRow,
+  type DocumentRows,
+  holdsWords,
+  joinToAbove,
+  leaveRow,
+  moveToEnd,
+  openLine,
+  putInside,
+  type RowKind,
+  stopTask,
+  takeOut,
+  turnRow,
+  typedStart,
+  type Written,
+} from "./writing";

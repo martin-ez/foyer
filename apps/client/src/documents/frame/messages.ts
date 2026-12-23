@@ -1,9 +1,12 @@
-import { messageStays } from "../design/tokens";
+import { messageStays } from "../design/stays";
 import { Store } from "./store";
 
-/** What Foyer tells someone in passing, such as where something went. `undo` puts back what they
- *  just did. */
-export type Message = { id: number; words: string; undo?: () => void };
+/** What a message offers to do, on a button that says `title`. */
+export type Offer = { title: string; go: () => void };
+
+/** What Foyer tells someone in passing, such as where something went, and what it offers with it,
+ *  such as to put back what they just did. */
+export type Message = { id: number; words: string; offer?: Offer };
 
 /** The message over the page. There's one at a time, and it leaves on its own after a moment. */
 export class Messages {
@@ -11,20 +14,22 @@ export class Messages {
   #last = 0;
   #leaving: ReturnType<typeof setTimeout> | undefined;
 
-  /** Shows `words` in place of any other message. */
-  say(words: string, undo?: () => void) {
+  /** Shows `words` in place of any other message, with a button that offers something, which says
+   *  "Undo" when it's only given what to do. */
+  say(words: string, offer?: Offer | (() => void)) {
     this.#last += 1;
-    this.shown.set({ id: this.#last, words, ...(undo ? { undo } : {}) });
+    const offers = typeof offer === "function" ? { title: "Undo", go: offer } : offer;
+    this.shown.set({ id: this.#last, words, ...(offers ? { offer: offers } : {}) });
     clearTimeout(this.#leaving);
     this.#leaving = setTimeout(() => this.shown.set(null), messageStays);
   }
 
-  /** Puts back what the message is about, and takes the message away. */
-  undo() {
+  /** Does what the message offers, and takes the message away. */
+  take() {
     const message = this.shown.get();
     clearTimeout(this.#leaving);
     this.shown.set(null);
-    message?.undo?.();
+    message?.offer?.go();
   }
 }
 

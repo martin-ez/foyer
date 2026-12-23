@@ -5,7 +5,7 @@ import { type Line, LineKind } from "../gen/foyer/documents/v1/line_pb";
 import { newId } from "../id";
 import { byPosition, positionsInOrder } from "../order";
 import { limitTitle } from "./item";
-import { plainText, readText, type TextRun, writeText } from "./text";
+import { plainText, readText, splitRuns, type TextRun, writeText } from "./text";
 
 /** What a person or an agent does, as a change still without its id and time. */
 export type ChangeValue = Change["change"];
@@ -88,7 +88,7 @@ export function titleAndRest(
   const sentence = keep === "sentence" ? firstSentence(words) : words.length;
   const fitting = limitTitle(words.slice(0, sentence)).length;
   const end = fitting < sentence ? wordBreak(words, fitting) : fitting;
-  const [first, rest] = splitAt(readText(text), end);
+  const [first, rest] = splitRuns(readText(text), end);
   const losesMark = first.some(({ marks }) => marks.length > 0);
   return {
     title: words.slice(0, end).trim(),
@@ -163,26 +163,6 @@ function isLowercase(letter: string): boolean {
 function wordBreak(words: string, limit: number): number {
   const space = words.lastIndexOf(" ", limit);
   return space > 0 ? space : limit;
-}
-
-function splitAt(runs: readonly TextRun[], at: number): [TextRun[], TextRun[]] {
-  const first: TextRun[] = [];
-  const rest: TextRun[] = [];
-  const length = runs.reduce((sum, { text }) => sum + text.length, 0);
-  let start = 0;
-  for (const run of runs) {
-    const cut = at - start;
-    start += run.text.length;
-    if (cut >= run.text.length && (cut > 0 || at === length)) {
-      first.push(run);
-    } else if (cut > 0) {
-      first.push({ ...run, text: run.text.slice(0, cut) });
-      rest.push({ ...run, text: run.text.slice(cut) });
-    } else {
-      rest.push(run);
-    }
-  }
-  return [first, rest];
 }
 
 function trimStart(runs: readonly TextRun[]): TextRun[] {

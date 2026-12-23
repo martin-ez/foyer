@@ -10,6 +10,7 @@ import {
   type SeriesHistory,
   textOf,
   titleAndRest,
+  turnsIntoText,
 } from "@foyer/shared/documents";
 import {
   type Item,
@@ -26,13 +27,12 @@ import {
   SpacePositionSchema,
   SpaceSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { occurrenceId, type Rows, RowsEditor } from "./rows";
+import { holdsOf, occurrenceId, type Rows, RowsEditor } from "./rows";
 
 /** A change that waits for the household, with when it was made. */
 export type Foreseen = { change: ChangeValue; at: number };
 
-/** The rows as they'll be once the household has made these changes, as far as a device can tell.
- *  Leaves out what only the household knows, such as whether an item can turn back into text. */
+/** The rows as they'll be once the household has made these changes, as far as a device can tell. */
 export function foresee(rows: Rows, changes: readonly Foreseen[], memberId: string): Rows {
   if (changes.length === 0) return rows;
   const foresight = new Foresight(rows, memberId);
@@ -143,6 +143,19 @@ class Foresight {
         if (!movedByTick) return;
         const back = beforeTick({ ...item, when }, occurrence);
         this.#setItem(itemId, { ...back, when: create(WhenSchema, back.when) });
+        return;
+      }
+      case "itemTurnIntoText": {
+        const { itemId } = change.value;
+        const item = this.rows.item.get(itemId);
+        if (!item || !turnsIntoText(item, holdsOf(this.rows, itemId))) return;
+        this.#delete(itemId);
+        if (item.title === "") return;
+        const { id, parentId, spaceId, position, createdBy, createdAt } = item;
+        const place = { id, parentId, spaceId, position, createdBy };
+        const words = { kind: LineKind.TEXT, text: textOf(item.title) };
+        const line = { ...place, ...words, ...(createdAt ? { createdAt } : {}) };
+        this.#editor.set("line", id, create(LineSchema, line));
         return;
       }
       case "lineCreate": {

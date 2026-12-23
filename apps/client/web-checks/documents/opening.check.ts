@@ -1,9 +1,9 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
-import { bundleBuildTimeout, titleOf } from "./new-app";
+import { bundleBuildTimeout, openAddress, openAddressOf, openNewApp, titleOf } from "./new-app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -94,7 +94,8 @@ test("the new app opens as whoever was signed in when the backend can't be reach
 test("an address opens the page it names, with the pages above it to go back to", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await openAt(page, "roast");
+  await openNewApp(page);
+  await openAddressOf(page, "Roast goose");
   await expect(titleOf(page, "Roast goose")).toBeVisible();
   await expect(page.getByRole("button", { name: "Back to Christmas" })).toBeVisible();
 
@@ -107,7 +108,9 @@ test("an address opens the page it names, with the pages above it to go back to"
 test("an address that names nothing opens Today and says so", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await openAt(page, "gone");
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await openAddress(page, "gone");
   await expect(titleOf(page, "Today")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("There’s nothing at that address");
 });
@@ -115,8 +118,8 @@ test("an address that names nothing opens Today and says so", {
 test("the new app opens where someone left it, and on Today after an hour", {
   tag: oneViewport,
 }, async ({ page, context }) => {
-  await page.clock.install();
-  await openAt(page, "goose");
+  await openNewApp(page);
+  await openAddressOf(page, "Order the goose");
   await expect(titleOf(page, "Order the goose")).toBeVisible();
 
   const soon = await context.newPage();
@@ -129,13 +132,3 @@ test("the new app opens where someone left it, and on Today after an hour", {
   await later.goto(newAppAddress);
   await expect(titleOf(later, "Today")).toBeVisible();
 });
-
-async function openAt(page: Page, id: string) {
-  await signIn(page, member, newAppAddress);
-  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
-  await page.evaluate(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
-  await page.goto(`${newAppAddress}/${id}`);
-}

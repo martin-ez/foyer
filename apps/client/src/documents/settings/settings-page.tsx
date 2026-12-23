@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { View } from "react-native";
 import { Button } from "../design/button";
 import { Chooser } from "../design/chooser";
-import type { Pen } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { PersonMark } from "../design/person";
 import { UsedBar } from "../design/used-bar";
@@ -10,7 +9,8 @@ import { Words } from "../design/words";
 import { PageRow } from "../frame/page-row";
 import { PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
-import { useHousehold, useSynced } from "../household";
+import { useHousehold, useView } from "../household/household-context";
+import { AddMadeUpPages } from "../made-up/add-made-up-pages";
 import { thisDevice } from "./device-name";
 import { chooseLook, type Look, look } from "./look";
 import { settingsIds } from "./pages";
@@ -19,7 +19,7 @@ import { type ShownLimit, storageUsed, storageWords, syncingToday, syncingWords 
 import { usageReading } from "./usage-of-household";
 
 /** Settings: who is in the household and signing out, how Foyer looks on this device, the way to
- *  the household's paint, and how much of the free plan is used. */
+ *  the household's paint, how much of the free plan is used, and made-up pages to try. */
 export function SettingsPage() {
   return (
     <PlacePage seed="me" name="Settings" hue="slate">
@@ -31,26 +31,29 @@ export function SettingsPage() {
       <Heading words="Usage" />
       <Usage />
       <PageRow id={settingsIds.limits} name="All limits" />
+      <Heading words="Made-up pages" />
+      <AddMadeUpPages />
     </PlacePage>
   );
 }
 
 function People() {
-  const { member: me } = useHousehold();
-  const members = useSynced(({ rows }) => rows.member);
+  const household = useHousehold();
+  const { memberId: me } = household;
+  const members = useView(({ rows }) => rows.member);
   const styles = useStyles();
   const people = [...members.values()].sort(
-    (a, b) => Number(b.id === me.id) - Number(a.id === me.id) || a.name.localeCompare(b.name),
+    (a, b) => Number(b.id === me) - Number(a.id === me) || a.name.localeCompare(b.name),
   );
   return (
     <View role="list" aria-label="The household">
-      {people.map(({ id, name, colour }) => (
+      {people.map(({ id, name }) => (
         <View key={id} role="listitem" style={styles.person}>
-          <PersonMark name={name} pen={penOf(colour)} />
+          <PersonMark name={name} pen={household.penOf(id)} />
           <Words kind="menuRow" style={styles.name}>
             {name}
           </Words>
-          {id === me.id ? <Words kind="facts">You</Words> : null}
+          {id === me ? <Words kind="facts">You</Words> : null}
         </View>
       ))}
     </View>
@@ -58,11 +61,14 @@ function People() {
 }
 
 function SignOut() {
-  const { sync, signOut } = useHousehold();
+  const { connection, signOut } = useHousehold();
   const styles = useStyles();
   return (
     <View style={styles.signOut}>
-      <Button title="Sign out" onPress={() => askToSignOut(sync.state.waiting.count, signOut)} />
+      <Button
+        title="Sign out"
+        onPress={() => askToSignOut(connection.waiting.get().count, signOut)}
+      />
     </View>
   );
 }
@@ -84,7 +90,7 @@ function LookChooser() {
 
 function Usage() {
   const { usage } = useStore(usageReading.known);
-  const stopped = useSynced(({ connection }) => connection === "limited");
+  const stopped = useStore(useHousehold().connection.limited);
   const styles = useStyles();
   useEffect(() => {
     usageReading.read();
@@ -121,10 +127,6 @@ function Heading({ words }: { words: string }) {
       {words}
     </Words>
   );
-}
-
-function penOf(colour: string): Pen {
-  return colour === "orange" || colour === "green" ? colour : "blue";
 }
 
 const useStyles = stylesFrom(({ spacing }) => ({

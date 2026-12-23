@@ -7,7 +7,7 @@ import { PaintMixed } from "../design/paint";
 import { Slider } from "../design/slider";
 import { Words } from "../design/words";
 import { PlacePage } from "../frame/paper-page";
-import { useHousehold, useSynced } from "../household";
+import { useHousehold, useView } from "../household/household-context";
 
 const sliders = [
   { part: "strength", name: "Strength", ends: ["Pale", "Rich"], least: 0.15, most: 0.8 },
@@ -19,13 +19,13 @@ const sliders = [
 /** The household's mix of paint, on a page that wears it. It repaints as a slider slides, and
  *  changes for everyone once the slider is let go. */
 export function PaintPage() {
-  const { sync } = useHousehold();
-  const households = useSynced(({ rows }) => rows.household?.paint) ?? defaultPaint;
+  const household = useHousehold();
+  const households = useView(({ rows }) => rows.household?.paint) ?? defaultPaint;
   const [trying, setTrying] = useState<PaintValue | null>(null);
   const paint = trying ?? households;
   const styles = useStyles();
   const set = (changed: Partial<PaintValue>) => {
-    sync.make(mixPaint({ ...households, ...changed }));
+    household.make(mixPaint({ ...households, ...changed }));
     setTrying(null);
   };
   return (

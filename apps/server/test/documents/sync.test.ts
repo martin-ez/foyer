@@ -157,7 +157,49 @@ describe("a change the household refuses", () => {
   });
 });
 
+describe("something that's gone", () => {
+  it("is told with who deleted it, and without anyone when it went out of sight", async () => {
+    const [bread, plans] = [newId(), newId()];
+    phone.make(lineCreate(bread, home, "Bread"));
+    phone.make(itemCreate(plans, home, { title: "Plans" }));
+    await phone.sent();
+    await laptop.shows(() => expect(laptop.words(home)).toHaveLength(3));
+    const mine = phone.makeSpace("Mine", false);
+    phone.make(change("delete", { id: bread }));
+    phone.make(change("move", { id: plans, parentId: mine, position: "a" }));
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Milk"]));
+    expect(laptop.gone).toEqual([
+      [bread, alex.memberId],
+      [plans, ""],
+    ]);
+  });
+});
+
 describe("writing in a line", () => {
+  it("can start before the connection is open, but not once it's lost", async () => {
+    const disk = memoryStorage();
+    const before = await OpenApp.open(alex, { disk });
+    await before.close();
+    const app = await OpenApp.open(alex, { disk });
+    expect(app.state.connection).toBe("opening");
+    expect(app.sync.canWrite(milk)).toBe(true);
+    await app.sent();
+    app.goOffline();
+    expect(app.sync.canWrite(milk)).toBe(false);
+  });
+
+  it("keeps the spaces around a title while it's typed, though the household trims it", async () => {
+    const shop = newId();
+    phone.make(itemCreate(shop, home, { title: "Shop" }));
+    const writing = phone.write(shop);
+    writing.type("Shop ", 5);
+    writing.save();
+    await phone.sent();
+    expect(phone.state.rows.item.get(shop)?.title).toBe("Shop");
+    expect(phone.state.writing?.text).toBe("Shop ");
+    writing.leave();
+  });
+
   it("shows the words and the caret to others, who can't write there", async () => {
     const writing = phone.write(milk);
     writing.type("Oat milk", 3);

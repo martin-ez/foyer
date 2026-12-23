@@ -1,24 +1,31 @@
 import { defaultPaint, isNewAppAddress, newAppAddress } from "@foyer/shared/documents";
-import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
 import { grain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
-import { thisBrowser } from "./frame/browser";
+import { pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
+import type { Library } from "./frame/library";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
 import { useStore } from "./frame/store";
-import { HouseholdProvider, useSynced } from "./household";
-import { library } from "./library";
+import { thisBrowser } from "./frame/this-browser";
+import type { Trail } from "./frame/trail";
+import { followClock } from "./household/follow-clock";
+import { followPages } from "./household/follow-pages";
+import { Household } from "./household/household";
+import { HouseholdContext, useView } from "./household/household-context";
+import { libraryOf } from "./household/library";
 import { signInWithGoogle, useSession } from "./session";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
 import type { Sync } from "./sync/sync";
 import { useSync } from "./sync/use-sync";
+import { Editor } from "./writing/editor";
+import { EditorContext } from "./writing/editor-context";
 
 declare global {
   /** What the new app's checks call in development builds, which production builds have none of. */
@@ -26,6 +33,7 @@ declare global {
 }
 
 let places: Places | null = null;
+let wayTo: (id: string) => Trail | null = () => null;
 
 /** The new app: the household's pages for whoever is signed in, or the way to sign in. */
 export function NewApp() {
@@ -71,16 +79,13 @@ function Opened() {
         />
       );
     case "signed-in":
-      places ??= new Places(thisBrowser, openThings, library.wayTo);
       return (
         <InStep
           key={`${session.member.id} ${round}`}
-          member={session.member}
+          memberId={session.member.id}
           onEnded={() => check().then(() => setRound((before) => before + 1))}
           signOut={leave}
-        >
-          <Frame library={library} places={places} />
-        </InStep>
+        />
       );
   }
 }
@@ -92,33 +97,75 @@ function whereToReturn(): string {
 }
 
 function InStep({
-  member,
+  memberId,
   onEnded,
   signOut,
-  children,
 }: {
-  member: Member;
+  memberId: string;
   onEnded: () => void;
   signOut: () => Promise<void>;
-  children: ReactNode;
 }) {
-  const { sync } = useSync(member.id, onEnded);
+  const [told] = useState<{ household: Household | null }>({ household: null });
+  const sync = useSync(memberId, {
+    onEnded,
+    onRefused: (refused) => told.household?.sayRefused(refused),
+    onGone: (...gone) => told.household?.noteGone(...gone),
+  });
+  const [household] = useState(() => new Household(sync, signOut));
+  told.household = household;
+  useLayoutEffect(() => household.follow(), [household]);
+  useLayoutEffect(followClock, []);
   useEffect(() => {
     if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
   }, [sync, signOut]);
-  const household = useMemo(() => ({ member, sync, signOut }), [member, sync, signOut]);
+  const library = useMemo(() => libraryOf(household), [household]);
+  const isReady = useStore(household.ready);
+  const isComplete = useStore(household.complete);
+  const asked = places ? null : pageAt(thisBrowser.pathname());
+  const waits = !isReady || (!isComplete && asked !== null && library.wayTo(asked) === null);
+  if (waits) return <Paper />;
   return (
-    <HouseholdProvider household={household}>
-      <HouseholdsPaint>{children}</HouseholdsPaint>
-    </HouseholdProvider>
+    <HouseholdContext value={household}>
+      <HouseholdsPaint>
+        <Ready household={household} sync={sync} pages={library} />
+      </HouseholdsPaint>
+    </HouseholdContext>
   );
 }
 
 function HouseholdsPaint({ children }: { children: ReactNode }) {
-  const paint = useSynced(({ loaded, rows }) =>
-    loaded ? (rows.household?.paint ?? defaultPaint) : null,
-  );
+  const paint = useView(({ rows }) => rows.household?.paint) ?? defaultPaint;
   return <PaintMixed paint={paint}>{children}</PaintMixed>;
+}
+
+function Ready({
+  household,
+  sync,
+  pages,
+}: {
+  household: Household;
+  sync: Sync;
+  pages: Omit<Library, "add">;
+}) {
+  wayTo = pages.wayTo;
+  places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
+  const at = places;
+  const [editor] = useState(() => new Editor(household, sync, at));
+  const library = useMemo(
+    () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
+    [pages, editor],
+  );
+  useLayoutEffect(() => {
+    const stops = [editor.follow(), followPages(household, at)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [editor, household]);
+  return (
+    <EditorContext value={editor}>
+      <Frame library={library} places={at} />
+    </EditorContext>
+  );
 }
 
 function Paper() {

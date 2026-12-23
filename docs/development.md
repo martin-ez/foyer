@@ -6,7 +6,7 @@ Foyer is a pnpm workspace with apps in `apps/` and shared code in `packages/`:
 - `apps/server`: the backend, a Cloudflare Worker with one Durable Object per household.
 - `packages/shared`: code used by both, including the contracts between them. The contracts are Protocol Buffers in `proto/`. The TypeScript for them is generated into `src/gen/` when the dependencies are installed, and git ignores it.
 
-A new Foyer, built around documents, is being made beside today's, as [its decision record](../decisions/how-is-foyer-being-rebuilt-around-documents.md) explains. Its code is in folders named `documents` in all three, and it opens at `/new`.
+A new Foyer, built around documents, is being made beside today's, as [its decision record](../decisions/how-is-foyer-being-rebuilt-around-documents.md) explains. Its code is in folders named `documents` in all three, and it opens at `/new`. A household starts empty there: **Settings > Add made-up pages** in its menu fills it with something to look at and write in.
 
 Run `./scripts/setup.sh` to install pnpm if it's missing, then the dependencies. pnpm is installed with npm, so when it's missing the script first installs the Node major version in `.nvmrc`, with nvm when you have it, and otherwise from nodejs.org into `~/.local`. On macOS, it also installs Maestro, which checks the iPad app on the simulator, into `~/.local`, with the Java it runs on unless Java 17 or newer is already installed.
 

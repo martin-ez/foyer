@@ -5,7 +5,6 @@ import { widthOf } from "../design/measure";
 import { Picture } from "../design/picture";
 import { families } from "../design/tokens";
 import { Words } from "../design/words";
-import { connection } from "./app-state";
 import { PageTrailContext, useFrame } from "./frame-context";
 import { fitNames } from "./names";
 import { PageCard } from "./page-card";
@@ -22,7 +21,7 @@ export function NamesAbove() {
   const design = useDesign();
   const styles = useStyles();
   const { width } = useWindowDimensions();
-  const online = useStore(connection.online);
+  const online = useStore(library.connection.online);
   const [listing, setListing] = useState(false);
   const { grow } = design;
   const named = namedAbove(trail).map((step): Above => {

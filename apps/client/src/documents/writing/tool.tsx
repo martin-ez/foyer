@@ -1,0 +1,107 @@
+import type { ReactNode } from "react";
+import { Pressable } from "react-native";
+import type { Hue } from "../design/colours";
+import { stylesFrom, useDesign } from "../design/design";
+import { keepsCaret } from "../design/views";
+import { Words } from "../design/words";
+
+/** The colour a tool's mark is drawn in, by whether it's set and whether its panel is open. */
+export function useToolColour(isSet: boolean, isOpen: boolean): string {
+  const { colours } = useDesign();
+  return isSet ? colours.ink : isOpen ? colours.strong : colours.label;
+}
+
+/** A tool: a mark and a word. The word is light while nothing's set, and once something is, it's
+ *  bold and says what. Behind one that's open is the colour of the space. */
+export function Tool({
+  mark,
+  word,
+  label,
+  isSet = false,
+  isOpen = false,
+  shrinks = false,
+  hue,
+  onPress,
+}: {
+  mark: ReactNode;
+  word: string;
+  label: string;
+  isSet?: boolean;
+  isOpen?: boolean;
+  /** Gives up some of its room to the others when there's too little. */
+  shrinks?: boolean;
+  hue: Hue;
+  onPress: () => void;
+}) {
+  const { colours } = useDesign();
+  const styles = useStyles();
+  return (
+    <Pressable
+      role="button"
+      aria-label={label}
+      aria-pressed={isSet}
+      {...keepsCaret}
+      onPress={onPress}
+      style={[
+        styles.tool,
+        shrinks && styles.shrinks,
+        isOpen && { backgroundColor: colours.hues[hue].open },
+      ]}
+    >
+      {mark}
+      <Words
+        kind={isSet ? "toolSet" : "tool"}
+        {...(isOpen && !isSet ? { tone: "strong" } : {})}
+        numberOfLines={1}
+        style={styles.word}
+      >
+        {word}
+      </Words>
+    </Pressable>
+  );
+}
+
+/** A tool that's only a mark, such as an arrow. */
+export function MarkTool({
+  label,
+  onPress,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      role="button"
+      aria-label={label}
+      {...keepsCaret}
+      onPress={onPress}
+      style={styles.markTool}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+const useStyles = stylesFrom(({ grow, radii, sizes, spacing }) => ({
+  tool: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.close,
+    flexShrink: 0,
+    height: sizes.tool,
+    paddingHorizontal: grow(8),
+    borderRadius: radii.tool,
+  },
+  shrinks: { flexShrink: 1, minWidth: 0 },
+  word: { flexShrink: 1 },
+  markTool: {
+    width: sizes.tool,
+    height: sizes.tool,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+}));

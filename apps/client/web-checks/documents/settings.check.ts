@@ -49,6 +49,7 @@ test("Settings says who is in the household, and its own pages open from their r
 test("near a daily limit the bars turn red, and the gear in the menu says so", async ({
   page,
 }, testInfo) => {
+  await openNewApp(page);
   let asked = 0;
   await page.route("**/foyer.documents.v1.UsageService/GetUsage", (route) => {
     asked += 1;
@@ -66,7 +67,6 @@ test("near a daily limit the bars turn red, and the gear in the menu says so", a
       },
     });
   });
-  await openNewApp(page);
   await openMenu(page);
   const gear = menuOf(page).getByRole("button", { name: /^Settings.*close to today’s limit/ });
   await expect(gear).toBeVisible();
@@ -156,21 +156,11 @@ test("signing out is at once, and forgets where someone was", {
 test("signing out asks first when changes wait, and works without a connection", async ({
   page,
 }, testInfo) => {
-  let online = true;
-  const drops: (() => Promise<void>)[] = [];
-  const calls = "**/foyer.*/*";
-  await page.routeWebSocket(/\/new\/sync/, (socket) => {
-    if (!online) return socket.close();
-    socket.connectToServer();
-    drops.push(() => socket.close());
-  });
-  await openNewApp(page);
+  const connection = await openNewApp(page);
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Paint" }).click();
   await untilNothingMoves(page);
-  online = false;
-  await page.route(calls, (route) => route.abort());
-  for (const drop of drops) await drop();
+  await connection.goOffline();
   await page.getByRole("button", { name: "Shuffle" }).click();
   await page.goBack();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -193,7 +183,7 @@ test("signing out asks first when changes wait, and works without a connection",
   await page.reload();
   await expect(signInButton(page)).toBeVisible({ timeout: bundleBuildTimeout });
   const ended = page.waitForResponse(/SessionService\/SignOut$/);
-  await page.unroute(calls);
+  await connection.letThrough();
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   expect((await ended).ok()).toBe(true);
   await page.reload();
@@ -223,17 +213,13 @@ test("a sign-in that runs out comes back to where someone was", {
 test("a household that has nothing yet says what goes in each place", async ({
   page,
 }, testInfo) => {
-  await openNewApp(page);
-  await goTo(page, "Home");
-  await page.getByRole("link", { name: "Things to try" }).click();
-  await page.getByRole("button", { name: "Start with nothing" }).click();
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   const goesHere = {
     Today: "Nothing for today. What you add here waits in your Inbox, dated today.",
     Inbox: "All sorted. Whatever you add without a space lands here.",
-    Budget: "No plan yet. What comes in and what goes out each month goes here.",
   };
   for (const [place, words] of Object.entries(goesHere)) {
-    if (place === "Today") await page.goBack();
     await goTo(page, place);
     await expect(page.getByText(words)).toBeVisible();
     await untilNothingMoves(page);

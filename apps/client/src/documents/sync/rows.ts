@@ -1,3 +1,4 @@
+import { type ItemHolds, itemsLinkedIn } from "@foyer/shared/documents";
 import type { DebtStatement } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type {
   BudgetDraft,
@@ -49,6 +50,23 @@ export const noRows: Rows = {
   budgetVersion: new Map(),
   drawing: new Map(),
 };
+
+/** What an item holds that keeps it one, as far as a device can tell. */
+export function holdsOf(rows: Rows, itemId: string): ItemHolds {
+  const { item, line, tick, drawing } = rows;
+  const some = <Row>(all: ReadonlyMap<string, Row>, is: (row: Row) => boolean) => {
+    for (const row of all.values()) if (is(row)) return true;
+    return false;
+  };
+  return {
+    rows:
+      some(item, ({ parentId }) => parentId === itemId) ||
+      some(line, ({ parentId }) => parentId === itemId),
+    ticks: some(tick, (each) => each.itemId === itemId),
+    ink: some(drawing, (each) => each.itemId === itemId),
+    links: some(line, ({ text }) => text.includes(itemId) && itemsLinkedIn(text).includes(itemId)),
+  };
+}
 
 /** Changes some rows, copying only the maps it changes. */
 export class RowsEditor {

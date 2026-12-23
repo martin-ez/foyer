@@ -3,20 +3,16 @@ import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Drawing } from "./drawing";
-import { type ItemIcon, itemIcons } from "./icons";
+import { itemIcons } from "./icons";
+import type { Mark } from "./mark";
 import type { Motion } from "./motion";
+import { Picture } from "./picture";
+import { movesAreInstant } from "./reduced-motion";
 import { Revealed } from "./revealed";
 import { tickDrawn } from "./ticking";
-import { families, lines, sizes } from "./tokens";
+import { families, lines, paces, sizes } from "./tokens";
 import { fromCorner } from "./views";
-
-/** What stands in front of an item: a task's ring, a document's page, a leaf with the day of
- *  something that has one, or the picture someone chose. */
-export type Mark =
-  | { kind: "ring" }
-  | { kind: "page" }
-  | { kind: "day"; day: number }
-  | { kind: "icon"; icon: ItemIcon };
+import { Words } from "./words";
 
 /** Says there's something on an item's page, at the end of its row. */
 export function MoreInside() {
@@ -74,6 +70,31 @@ export function ItemMark({
           <path d={itemIcons[mark.icon]} stroke={colour} strokeWidth={lines.itemIcon} />
         </Drawing>
       ) : null}
+    </View>
+  );
+}
+
+/** Shows whether what's inside an item is in sight under it, turning over as that changes. */
+export function UnfoldMark({ unfolded }: { unfolded: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.unfold, movesAreInstant() && styles.atOnce, unfolded && styles.unfolded]}>
+      <Picture icon="unfold" size={18} line="strong" tone="label" />
+    </View>
+  );
+}
+
+/** The initial of someone who's writing, in the colour of their pen. */
+export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
+  const { colours } = useDesign();
+  const styles = useStyles();
+  return (
+    <View
+      role="img"
+      aria-label={`${name} is writing here`}
+      style={[styles.writer, { backgroundColor: colours.pens[pen] }]}
+    >
+      <Words kind="writerInitial">{name.charAt(0).toUpperCase()}</Words>
     </View>
   );
 }
@@ -183,6 +204,18 @@ const useStyles = stylesFrom(({ sizes, grow }) => ({
     borderBottomRightRadius: grow(2.5),
   },
   more: { height: sizes.mark, justifyContent: "center", marginRight: grow(2) },
+  unfold: {
+    transitionProperty: "transform",
+    transitionDuration: `${paces.unfold.duration}ms`,
+  } as object,
+  atOnce: { transitionDuration: "0ms" } as object,
+  unfolded: { transform: [{ rotate: "180deg" }] },
+  writer: {
+    width: grow(22),
+    height: grow(22),
+    borderRadius: grow(11),
+    alignItems: "center",
+  },
   tallTab: { width: grow(12), height: grow(18) },
   tick: { left: 0, top: 0 },
 }));

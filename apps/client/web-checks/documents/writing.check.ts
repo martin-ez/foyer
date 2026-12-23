@@ -1,0 +1,246 @@
+import { newAppAddress } from "@foyer/shared/documents";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { oneViewport } from "../browser";
+import { saveScreenshot } from "../screenshot";
+import { housemate, signIn } from "../sign-in";
+import {
+  bundleBuildTimeout,
+  fieldOf,
+  goTo,
+  openNewApp,
+  rowOf,
+  tapIn,
+  titleOf,
+  untilNothingMoves,
+  valuesOf,
+} from "./new-app";
+import { showTouchKeyboard } from "./touch-keyboard";
+
+const keyboardHeight = 340;
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  await openNewApp(page);
+});
+
+test("a tap puts the caret in the words, and what's typed goes there and on", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Rake the leaves");
+  await page.getByRole("button", { name: "Make it a task" }).click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Oil the shears");
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-writing");
+  await expect(await fieldOf(page, "Oil the shears")).toBeFocused();
+
+  await page.getByRole("button", { name: "Stop typing" }).click();
+  await expect(rowOf(page, "Rake the leaves")).toBeVisible();
+  await expect(rowOf(page, "Oil the shears")).toBeVisible();
+  await page.reload();
+  await expect(rowOf(page, "Oil the shears")).toBeVisible();
+});
+
+test("the line someone types stays between the bar and the toolbar, over the keyboard", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Christmas");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await showTouchKeyboard(page, keyboardHeight);
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  for (let line = 1; line <= 8; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("/");
+  const list = page.getByRole("listbox", { name: "What this line becomes" });
+  await expect(list).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-slash");
+
+  const height = page.viewportSize()?.height ?? 0;
+  expect(await bottomOf(tools)).toBeLessThanOrEqual(height - keyboardHeight + 1);
+  await expect.poll(async () => bottomOf(await fieldOf(page, "/"))).toBeLessThan(await topOf(list));
+});
+
+test("a panel takes the keyboard's place, and gives it back", async ({ page }, testInfo) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await showTouchKeyboard(page, keyboardHeight);
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  const before = await topOf(tools);
+
+  await page.getByRole("button", { name: "Kind of line: Text" }).click();
+  await expect(page.getByRole("dialog", { name: "Kind of line" })).toBeVisible();
+  await showTouchKeyboard(page, 0);
+  await untilNothingMoves(page);
+  expect(await topOf(tools)).toBe(before);
+  await saveScreenshot(page, testInfo, "new-app-kinds");
+
+  await page.getByRole("radio", { name: "Heading", exact: true }).click();
+  await expect(await fieldOf(page, "Nothing much")).toBeFocused();
+  expect(await topOf(tools)).toBe(before);
+});
+
+test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await page.getByRole("button", { name: "Give it a date" }).click();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  await expect(panel.getByRole("tab", { name: "Date: Today" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-date");
+
+  const month = panel.locator('[role="grid"]:not([inert] *)');
+  const name = (await month.getAttribute("aria-label")) ?? "";
+  await swipeToTheLeft(page, month);
+  await expect(month).not.toHaveAccessibleName(name);
+  await untilNothingMoves(page);
+  await month.getByRole("gridcell", { name: / 8 / }).click();
+  await expect(panel.getByRole("tab", { name: /^Date: 8 / })).toBeVisible();
+
+  await panel.getByRole("tab", { name: "Time: None" }).click();
+  await turn(panel.getByRole("spinbutton", { name: "Starts, hour" }), 3);
+  await expect(panel.getByRole("tab", { name: "Time: 15:00" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-time");
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await expect(titleOf(page, "Garden")).toBeVisible();
+});
+
+test("an item's page is written in from its title down, and its mark gives it an icon", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Christmas");
+  await rowOf(page, "Dinner menu").click();
+  await expect(titleOf(page, "Dinner menu")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "Dinner menu");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" for six");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Ask about the wine.");
+  await expect(titleOf(page, "Dinner menu for six")).toBeAttached();
+
+  await page.getByRole("button", { name: "Change its icon" }).click();
+  await page.getByRole("radio", { name: "Wine" }).click();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-item-written");
+  await page.goBack();
+  await expect(rowOf(page, "Dinner menu for six")).toBeVisible();
+});
+
+test("two people write in one document at once, and see each other's words and caret", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext(testInfo.project.use);
+  const other = await context.newPage();
+  await signIn(other, housemate, newAppAddress);
+  await expect(titleOf(other, "Today")).toBeVisible();
+  await goTo(page, "Garden");
+  await goTo(other, "Garden");
+
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.type("For now: ");
+  await expect(other.getByText("For now: Nothing much")).toBeVisible();
+  await expect(other.getByRole("img", { name: "you is writing here" })).toBeVisible();
+
+  await other.getByRole("button", { name: "Add something" }).click();
+  await Promise.all([
+    page.keyboard.type("only the pots. ", { delay: 30 }),
+    other.keyboard.type("Buy new gloves", { delay: 30 }),
+  ]);
+  await expect(page.getByText("Buy new gloves")).toBeVisible();
+  await saveScreenshot(page, testInfo, "new-app-two-writing");
+  await saveScreenshot(other, testInfo, "new-app-two-writing-other");
+  await expect(other.getByText("For now: only the pots. Nothing much")).toBeVisible();
+  await expect(await fieldOf(other, "Buy new gloves")).toBeFocused();
+  await context.close();
+});
+
+test("Escape closes the panel, then stops typing, then leaves the page", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await rowOf(page, "Order the goose").click();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "For six people");
+  await page.getByRole("button", { name: "Kind of line: Text" }).click();
+  const panel = page.getByRole("dialog", { name: "Kind of line" });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  await expect(tools).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tools).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(titleOf(page, "Today")).toBeVisible();
+});
+
+test("a long document fills in, and goes on being quick to type in", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await page.evaluate(() => {
+    const sync = globalThis.foyerDocuments?.sync;
+    const garden = [...(sync?.state.rows.item.values() ?? [])].find((it) => it.title === "Garden");
+    const lines = Array.from({ length: 400 }, (_, index) => ({
+      case: "lineCreate",
+      value: {
+        lineId: `01900000-0000-7000-8000-${String(index).padStart(12, "0")}`,
+        parentId: garden?.id,
+        position: `z${String(index).padStart(4, "0")}z`,
+        kind: 1,
+        text: `Seed number ${index}`,
+        budgetKind: 0,
+      },
+    }));
+    for (const line of lines) sync?.make(line as never);
+  });
+  await goTo(page, "Garden");
+  const fields = page.getByRole("textbox");
+  await expect.poll(async () => (await valuesOf(fields)).length).toBeGreaterThan(400);
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+End");
+  const started = Date.now();
+  await page.keyboard.type("Fifty letters typed one after another, all at once");
+  expect(Date.now() - started).toBeLessThan(2500);
+});
+
+async function topOf(thing: Locator): Promise<number> {
+  return (await thing.boundingBox())?.y ?? 0;
+}
+
+async function bottomOf(thing: Locator): Promise<number> {
+  const box = await thing.boundingBox();
+  return (box?.y ?? 0) + (box?.height ?? 0);
+}
+
+async function swipeToTheLeft(page: Page, thing: Locator) {
+  const box = await thing.boundingBox();
+  const [x, y] = [(box?.x ?? 0) + (box?.width ?? 0) - 40, (box?.y ?? 0) + 60];
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", by = 0) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x: x - by, y }],
+    });
+  await touch("touchStart");
+  for (let by = 20; by <= 240; by += 20) await touch("touchMove", by);
+  await touch("touchEnd");
+}
+
+async function turn(wheel: Locator, rows: number) {
+  await wheel.focus();
+  for (let row = 0; row < rows; row++) await wheel.press("ArrowUp");
+}

@@ -1,37 +1,44 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
-  goTo,
   menuOf,
   openMenu,
   openNewApp,
+  type PageConnection,
   rowOf,
   titleOf,
   untilNothingMoves,
 } from "./new-app";
 
+let connection: PageConnection;
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  connection = await openNewApp(page);
 });
 
 test("a message can be undone, and leaves on its own", { tag: oneViewport }, async ({ page }) => {
-  await openThingsToTry(page);
-  await page.getByRole("button", { name: "Move something" }).click();
+  await rowOf(page, "Order the goose").click();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+  await untilNothingMoves(page);
+  await page
+    .getByRole("button", { name: "Add a line" })
+    .or(page.getByRole("textbox", { name: "Title" }))
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Space: Christmas" }).click();
+  await page.getByRole("radio", { name: "Home" }).click();
   const message = page.getByRole("status");
-  await expect(message).toContainText("“Buy more ribbon” is in Home");
+  await expect(message).toContainText("“Order the goose” is in Home");
   await message.getByRole("button", { name: "Undo" }).click();
-  await expect(message).toHaveText("“Buy more ribbon” is back in Christmas");
   await expect(message).toHaveText("", { timeout: 8000 });
+  await expect(page.getByRole("button", { name: "Christmas" }).first()).toBeVisible();
 });
 
 test("ticking counts, and being offline says how many changes wait", async ({ page }, testInfo) => {
-  await openThingsToTry(page);
-  await page.getByRole("button", { name: "Go offline" }).click();
-  await page.goBack();
-  await goTo(page, "Today");
+  await connection.goOffline();
   await page.getByRole("button", { name: "Tick Pay the plumber" }).click();
   await expect(page.getByRole("button", { name: "Untick Pay the plumber" })).toBeVisible();
 
@@ -73,20 +80,22 @@ test("an item ticked on its page is ticked in its list, and counts no more in th
   await expect(today).toHaveText("Today7");
 });
 
-test("losing the network says so, and being back takes the sign away", {
-  tag: oneViewport,
-}, async ({ page, context }) => {
+test("being back takes the Offline sign away", { tag: oneViewport }, async ({ page }) => {
   const sign = page.getByRole("button", { name: "Offline", exact: true });
   await expect(sign).toBeHidden();
-  await context.setOffline(true);
+  await connection.goOffline();
   await expect(sign).toBeVisible();
-  await context.setOffline(false);
+  await connection.comeBack();
   await expect(sign).toBeHidden();
 });
 
 test("search shows what was opened lately, says when it finds nothing, and closes", {
   tag: oneViewport,
 }, async ({ page }) => {
+  await rowOf(page, "Order the goose").click();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, "Today")).toBeVisible();
   await openMenu(page);
   await menuOf(page).getByRole("button", { name: "Search" }).click();
   const search = page.getByRole("dialog", { name: "Search" });
@@ -112,10 +121,3 @@ test("search finds a page where it lives", { tag: oneViewport }, async ({ page }
   await page.goBack();
   await expect(titleOf(page, "Roast goose")).toBeVisible();
 });
-
-async function openThingsToTry(page: Page) {
-  await goTo(page, "Home");
-  await page.getByRole("link", { name: "Things to try" }).click();
-  await expect(titleOf(page, "Things to try")).toBeVisible();
-  await untilNothingMoves(page);
-}

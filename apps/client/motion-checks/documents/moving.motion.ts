@@ -1,11 +1,13 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
+import { addMadeUpPages, titleOf } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page, undefined, newAppAddress);
   await expect(titleOf(page, "Today")).toBeVisible();
+  await addMadeUpPages(page);
 });
 
 test("opens and closes the menu", async ({ page, measure }) => {
@@ -145,8 +147,4 @@ async function boxOf(shown: Locator) {
   const box = await shown.boundingBox();
   if (!box) throw new Error("Not shown");
   return box;
-}
-
-function titleOf(page: Page, name: string) {
-  return page.getByRole("heading", { level: 1, name, exact: true });
 }

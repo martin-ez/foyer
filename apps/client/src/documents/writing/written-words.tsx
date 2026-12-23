@@ -1,0 +1,78 @@
+import { linkedItem } from "@foyer/shared/documents";
+import { Fragment, type ReactNode } from "react";
+import { Text } from "react-native";
+import type { Pen } from "../design/colours";
+import { useDesign } from "../design/design";
+import type { TextKind } from "../design/tokens";
+import { caretOfOther, styleOfRun } from "../design/typed";
+import { Words } from "../design/words";
+import { PageLink } from "../frame/page-link";
+import type { Piece } from "./words";
+
+/** Someone else's caret, by where it is in the words that show and the colour of their pen. */
+export type OtherCaret = { at: number; pen: Pen };
+
+/** The words of a line in their styles, with the caret of someone else who's writing there. Their
+ *  links open what they lead to, unless someone types there: `linksOpen` says which. */
+export function WrittenWords({
+  pieces,
+  kind,
+  hint = "",
+  caret,
+  linksOpen,
+}: {
+  pieces: readonly Piece[];
+  kind: TextKind;
+  /** What it says while there are no words. */
+  hint?: string;
+  caret?: OtherCaret | null;
+  linksOpen: boolean;
+}) {
+  let at = 0;
+  const drawn: ReactNode[] = pieces.map((piece, index) => {
+    const from = at;
+    at += piece.shown.length;
+    const cut = caret && caret.at >= from && caret.at < at ? caret.at - from : null;
+    const words =
+      cut === null || !caret ? (
+        piece.shown
+      ) : (
+        <>
+          {piece.shown.slice(0, cut)}
+          <Caret pen={caret.pen} />
+          {piece.shown.slice(cut)}
+        </>
+      );
+    const item = piece.whole ? linkedItem(piece.marks.at(-1) ?? "") : null;
+    // biome-ignore-start lint/suspicious/noArrayIndexKey: a stretch of words is only its place.
+    return item ? (
+      <PageLink key={index} id={item} opens={linksOpen}>
+        {words}
+      </PageLink>
+    ) : piece.bold || piece.italic ? (
+      <Text key={index} style={styleOfRun(piece)}>
+        {words}
+      </Text>
+    ) : (
+      <Fragment key={index}>{words}</Fragment>
+    );
+    // biome-ignore-end lint/suspicious/noArrayIndexKey: a stretch of words is only its place.
+  });
+  return (
+    <Words kind={kind}>
+      {drawn}
+      {at === 0 && hint ? (
+        <Words kind={kind} tone="faint">
+          {hint}
+        </Words>
+      ) : null}
+      {caret && caret.at >= at ? <Caret pen={caret.pen} /> : null}
+      {"\u200B"}
+    </Words>
+  );
+}
+
+function Caret({ pen }: { pen: Pen }) {
+  const { colours } = useDesign();
+  return <span aria-hidden style={caretOfOther(colours.pens[pen])} />;
+}

@@ -1,0 +1,82 @@
+import { type Item, RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
+import { newId } from "../id";
+import type { RepeatRule } from "../repeat";
+import { type ChangeValue, change, type DocumentRow, turnIntoItem } from "./actions";
+import { dayOf, movedTo, type WhenValue } from "./item";
+import { formatRepeat, repeatOn } from "./repeat";
+import { type OccurrenceValue, repeatsFromTick } from "./series";
+
+/** Changes when a row of a document is, or takes its date away for null. A line of text becomes an
+ *  item on that date. Something that repeats changes only the date it's on now, `current`, and stops
+ *  repeating without one. */
+export function changeWhen(
+  row: DocumentRow,
+  when: WhenValue | null,
+  current: OccurrenceValue | null,
+): ChangeValue[] {
+  if (row.is === "line") {
+    return when ? [...turnIntoItem(row.line, false), setsWhen(row.id, when)] : [];
+  }
+  const { item } = row;
+  if (!when) {
+    const stops = item.repeat === "" ? [] : [setsRepeat(item.id, "", RepeatFrom.UNSPECIFIED)];
+    return item.when ? [...stops, setsWhen(item.id, null)] : stops;
+  }
+  if (!current || !changesOneDate(item)) return [setsWhen(item.id, when)];
+  const { occurrence } = current;
+  const usual = item.when && movedTo(item.when, occurrence);
+  const value = { itemId: item.id, occurrence, ...(usual && isSame(usual, when) ? {} : { when }) };
+  return [change({ case: "occurrenceSet", value })];
+}
+
+/** Whether changing when something is changes one of its dates and leaves the others. */
+export function changesOneDate(item: Item): boolean {
+  return item.repeat !== "" && !repeatsFromTick(item);
+}
+
+/** Makes a row repeat this often from the date it's on now, or from today without one, or stops it
+ *  for null, which leaves it on the date it's on now. A line of text becomes an item. */
+export function changeRepeat(
+  row: DocumentRow,
+  often: RepeatRule["frequency"] | null,
+  current: OccurrenceValue | null,
+  today: string,
+): ChangeValue[] {
+  const known = row.is === "item" ? row.item : null;
+  if (!often && !known?.repeat) return [];
+  const changes = row.is === "line" ? turnIntoItem(row.line, false) : [];
+  const when = current?.when ?? known?.when ?? { starts: today, ends: "", timeZone: "" };
+  const moves = known?.when && isSame(known.when, when) ? [] : [setsWhen(row.id, when)];
+  if (!often) return [...changes, setsRepeat(row.id, "", RepeatFrom.UNSPECIFIED), ...moves];
+  const from = known?.repeatFrom || RepeatFrom.SCHEDULE;
+  const repeat = formatRepeat(repeatOn(often, dayOf(when.starts)));
+  return [...changes, ...moves, setsRepeat(row.id, repeat, from)];
+}
+
+/** Ticks a task for an occurrence, as `occurrenceOf` gives it, or unticks it. */
+export function changeTick(
+  itemId: string,
+  occurrence: string,
+  ticked: boolean,
+  today: string,
+): ChangeValue {
+  if (!ticked) return change({ case: "itemUntick", value: { itemId, occurrence } });
+  return change({ case: "itemTick", value: { tickId: newId(), itemId, occurrence, today } });
+}
+
+/** Picks the icon of an item, or none for an empty one. */
+export function changeIcon(itemId: string, icon: string): ChangeValue {
+  return change({ case: "itemSetIcon", value: { itemId, icon } });
+}
+
+function isSame(one: WhenValue, other: WhenValue): boolean {
+  return one.starts === other.starts && one.ends === other.ends && one.timeZone === other.timeZone;
+}
+
+function setsWhen(itemId: string, when: WhenValue | null): ChangeValue {
+  return change({ case: "itemSetWhen", value: { itemId, ...(when ? { when } : {}) } });
+}
+
+function setsRepeat(itemId: string, repeat: string, repeatFrom: RepeatFrom): ChangeValue {
+  return change({ case: "itemSetRepeat", value: { itemId, repeat, repeatFrom } });
+}

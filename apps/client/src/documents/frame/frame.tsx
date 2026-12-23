@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { grain } from "../design/grain";
@@ -8,6 +8,7 @@ import { MovedView } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
+import { covered } from "./covered";
 import { FrameContext, type FrameParts } from "./frame-context";
 import type { Library } from "./library";
 import { Menu } from "./menu";
@@ -76,6 +77,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
   const [root] = trail;
   const adds = root.id !== "settings";
+  const isWriting = useSyncExternalStore(covered.follow, () => covered.get() > 0);
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
@@ -89,9 +91,10 @@ export function Frame({ library, places }: { library: Library; places: Places })
             <View {...inertWhen(menu.shown)} style={StyleSheet.absoluteFill}>
               <Pages ref={pages}>
                 <AddButton
-                  shown={adds && !menu.inSight}
-                  onPress={() => messages.say("Adding things isn’t built yet")}
+                  shown={adds && !menu.inSight && !isWriting}
+                  onPress={() => library.add(lastOf(trail).id)}
                 />
+                <library.Tools />
                 <PageCards />
               </Pages>
             </View>

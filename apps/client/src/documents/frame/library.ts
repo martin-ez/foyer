@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Hue } from "../design/colours";
+import type { Connection } from "./connection";
 import type { Trail } from "./trail";
 
 /** What the frame needs to know of a page: its name, the colour it's known by, what decides the
@@ -20,6 +21,8 @@ export type MenuContents = {
 
 /** Every page there is, for the frame to open, name and list. */
 export type Library = {
+  /** The connection to the household, which the Offline sign shows. */
+  connection: Connection;
   /** The page `id`, or null when there's none. */
   factsOf: (id: string) => PageFacts | null;
   /** The way to a page through the places it lives in, or null when there's none. */
@@ -30,6 +33,10 @@ export type Library = {
   /** The pages opened lately, and those whose names hold `words`, for search. */
   opened: () => string[];
   search: (words: string) => string[];
+  /** Starts something new on the page `id`. */
+  add: (id: string) => void;
+  /** The tools for whoever is writing on a page, over everything on it. */
+  Tools: ComponentType;
   /** What's on the page `id`. */
   Page: ComponentType<{ id: string }>;
   /** An item's row in a list of what search found. */

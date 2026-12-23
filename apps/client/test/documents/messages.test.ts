@@ -27,14 +27,18 @@ describe("Messages", () => {
     expect(messages.shown.get()?.words).toBe("Two");
   });
 
-  it("puts back what the message is about, once", () => {
+  it("does what it offers once, under the name given or Undo", () => {
     const messages = new Messages();
     const undo = vi.fn();
     messages.say("It's in Home", undo);
-    messages.undo();
-    messages.undo();
+    expect(messages.shown.get()?.offer?.title).toBe("Undo");
+    messages.take();
+    messages.take();
     expect(undo).toHaveBeenCalledTimes(1);
     expect(messages.shown.get()).toBeNull();
+
+    messages.say("Just this once", { title: "Move them all", go: undo });
+    expect(messages.shown.get()?.offer?.title).toBe("Move them all");
   });
 });
 

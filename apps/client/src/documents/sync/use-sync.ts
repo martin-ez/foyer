@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { openBrowserSocket, uploadFromBrowser } from "./browser-household";
 import { browserStorage } from "./browser-storage";
-import { Sync, type SyncState } from "./sync";
+import { Sync, type SyncOptions } from "./sync";
 
-/** A member's household on this browser, in step while the calling component shows. Calls `onEnded`
- *  once their session ends, or someone else signs in. */
-export function useSync(memberId: string, onEnded: () => void): { sync: Sync; state: SyncState } {
-  const ended = useRef(onEnded);
-  ended.current = onEnded;
+/** What a browser's sync tells of. */
+export type SyncListeners = Pick<Required<SyncOptions>, "onEnded" | "onRefused" | "onGone">;
+
+/** A member's household on this browser, in step while the calling component shows. Tells the latest
+ *  `listeners` what happens, such as that their session ended. */
+export function useSync(memberId: string, listeners: Partial<SyncListeners>): Sync {
+  const latest = useRef(listeners);
+  latest.current = listeners;
   const [sync] = useState(
     () =>
       new Sync({
@@ -15,7 +18,9 @@ export function useSync(memberId: string, onEnded: () => void): { sync: Sync; st
         storage: browserStorage(memberId),
         openSocket: openBrowserSocket,
         uploadPicture: uploadFromBrowser,
-        onEnded: () => ended.current(),
+        onEnded: () => latest.current.onEnded?.(),
+        onRefused: (refused) => latest.current.onRefused?.(refused),
+        onGone: (...gone) => latest.current.onGone?.(...gone),
       }),
   );
   useEffect(() => {
@@ -33,6 +38,5 @@ export function useSync(memberId: string, onEnded: () => void): { sync: Sync; st
       sync.stop();
     };
   }, [sync]);
-  const subscribe = useCallback((listener: () => void) => sync.subscribe(listener), [sync]);
-  return { sync, state: useSyncExternalStore(subscribe, () => sync.state) };
+  return sync;
 }

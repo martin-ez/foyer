@@ -39,12 +39,17 @@ export const paces = {
   tick: { duration: 220, curve: curves.fade },
   /** One line of words being crossed out. */
   crossOut: { duration: 160, curve: curves.fade },
+  /** A row gliding to its place once others came or went above it. */
+  row: { duration: 220, curve: curves.settle },
+  /** A row someone else added, or one that came some other way than by typing it. */
+  newRow: { duration: 200, curve: curves.settle },
+  /** The mark that shows what's inside an item turning over. */
+  unfold: { duration: 160, curve: curves.fade },
+  /** A month taking its place after a swipe, and a wheel after a turn. */
+  turn: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
-
-/** How long a message stays, in milliseconds. */
-export const messageStays = 5000;
 
 const gabarito = { family: "Gabarito", grown: 0.51 / 0.488 };
 const shantell = { family: "Shantell Sans", grown: 0.49 / 0.494 };
@@ -112,6 +117,28 @@ const kinds = {
   initial: { face: gabarito, size: 17, line: 20, weight: 700, colour: "onInk" },
   /** The question a dialog asks. */
   question: { face: gabarito, size: 20, line: 26, weight: 600, colour: "ink" },
+  /** A tool that's not set, and one that is, whose word is its value. */
+  tool: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
+  toolSet: { face: gabarito, size: 15, line: 22, weight: 700, colour: "ink" },
+  /** What a field of a panel is, what it says, and what it says once it's set. */
+  fieldName: { face: gabarito, size: 12, line: 16, weight: 400, colour: "label" },
+  field: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
+  fieldSet: { face: gabarito, size: 15, line: 20, weight: 700, colour: "ink" },
+  /** What someone can pick in a panel, and the name of the month it shows. */
+  choice: { face: gabarito, size: 16, line: 22, weight: 500, colour: "ink" },
+  month: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  /** What a panel offers beside, such as "Today". */
+  beside: { face: gabarito, size: 14, line: 20, weight: 600, colour: "ink" },
+  /** What a part of a panel is about, such as when something starts. */
+  part: { face: gabarito, size: 14, line: 20, weight: 400, colour: "label" },
+  /** The days of a month. */
+  day: { face: gabarito, size: 16, line: 28, weight: 400, colour: "ink" },
+  dayChosen: { face: gabarito, size: 16, line: 28, weight: 700, colour: "ink" },
+  /** The number a wheel is on, and those around it. */
+  wheel: { face: gabarito, size: 19, line: 32, weight: 600, colour: "ink" },
+  wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
+  /** The initial of someone who's writing. */
+  writerInitial: { face: gabarito, size: 12, line: 22, weight: 700, colour: "onInk" },
   /** What a message says. */
   message: { face: gabarito, size: 15, line: 20, weight: 500, colour: "onInk" },
 } satisfies Record<string, Set>;
@@ -194,6 +221,11 @@ export const sizes = {
   underBar: 22,
   /** How wide the menu is. */
   menu: 306,
+  /** The toolbar over the keyboard, and a tool on it. */
+  toolbar: 46,
+  tool: 36,
+  /** What a tool opens, where the keyboard was never seen. */
+  panel: 292,
 } as const;
 
 /** How much of the screen's top and bottom stays clear on a device that draws nothing there. */
@@ -213,6 +245,8 @@ export const radii = {
   row: 11,
   /** Messages. */
   message: 14,
+  /** Tools, and what can be picked in a panel. */
+  tool: 12,
   /** Buttons, which are fully round. */
   button: 26,
 } as const;
@@ -245,6 +279,10 @@ export const lines = {
   moreInside: 1.4,
   /** A tick. */
   tick: 2.4,
+  /** A bold letter, drawn around its outline. */
+  bold: 0.55,
+  /** The caret of someone else who's writing. */
+  caret: 1.5,
   /** Words crossed out. */
   crossOut: 1.9,
   /** Around what the keyboard is on. */
