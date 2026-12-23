@@ -4,6 +4,7 @@ package foyer.documents.v1;
 
 import "foyer/documents/v1/budget.proto";
 import "foyer/documents/v1/draft.proto";
+import "foyer/documents/v1/google_calendar.proto";
 import "foyer/documents/v1/household.proto";
 import "foyer/documents/v1/ink.proto";
 import "foyer/documents/v1/item.proto";
@@ -28,11 +29,15 @@ message Row {
     Drawing drawing = 12;
     Gone gone = 13;
     Occurrence occurrence = 14;
+    GoogleConnection google_connection = 15;
+    OtherCalendar other_calendar = 16;
+    OtherEvent other_event = 17;
   }
 }
 
 // Something the member no longer has: deleted, or moved where they can't see it. An item goes with
-// its ticks, occurrences, statements and drawings, and a space with everything in it.
+// its ticks, occurrences, statements and drawings, a space with everything in it, and another
+// calendar with its events.
 message Gone {
   RowKind kind = 1;
   string id = 2;
@@ -51,6 +56,10 @@ enum RowKind {
   ROW_KIND_DEBT_STATEMENT = 4;
   ROW_KIND_BUDGET_DRAFT = 5;
   ROW_KIND_BUDGET_DRAFT_CHANGE = 6;
+  // A Google connection, whose id is its member's.
+  ROW_KIND_GOOGLE_CONNECTION = 7;
+  ROW_KIND_OTHER_CALENDAR = 8;
+  ROW_KIND_OTHER_EVENT = 9;
 }
 
 // Asks for what changed after a cursor.

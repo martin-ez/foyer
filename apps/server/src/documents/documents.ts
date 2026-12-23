@@ -22,6 +22,9 @@ import { Conversion, type Step } from "../conversion/run";
 import { todaysStore } from "../conversion/todays-store";
 import { finds } from "./act";
 import { applyChanges } from "./changes";
+import type { AccessGiven, Connected } from "./google/access";
+import { Google } from "./google/google";
+import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
 import { inkOf, keepDrawing } from "./ink";
 import { isDailyLimit } from "./limits";
 import { Live, send } from "./live";
@@ -38,6 +41,8 @@ import { latestSeq, pullRows } from "./rows";
 import { join, nextSeq } from "./spaces";
 
 const day = 24 * 60 * 60 * 1000;
+
+const eraseAt = "erase-at";
 
 /** How long a connection lasts before the device has to open another, which checks its session
  *  again. */
@@ -59,6 +64,7 @@ export class Documents extends DurableObject<Env> {
   readonly #sql: SqlStorage;
   readonly #live: Live;
   readonly #conversion: Conversion;
+  readonly #google: Google;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
@@ -70,6 +76,14 @@ export class Documents extends DurableObject<Env> {
       () => todaysStore(bindings, ctx.id.name),
       () => this.#live.closeAll(1012, "The household is being converted.", Date.now()),
     );
+    const todays = () => bindings.HOUSEHOLD.getByName(ctx.id.name ?? "");
+    this.#google = new Google(ctx.storage, {
+      heldLines: () => this.#live.heldElsewhere(null, Date.now()),
+      isHere: (memberId) => this.#live.connected().has(memberId),
+      sendChanges: (after) => this.#sendUpdates(after),
+      whoLeft: (memberIds) => todays().whoLeft(memberIds),
+      todaysCalendars: () => todays().spaceCalendars(),
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -104,6 +118,7 @@ export class Documents extends DurableObject<Env> {
       .one();
     send(household, { case: "welcome", value: { memberId, generation } });
     this.#live.welcomed(household, now);
+    await this.#wakeInTime();
     return new Response(null, { status: 101, webSocket: device });
   }
 
@@ -197,7 +212,7 @@ export class Documents extends DurableObject<Env> {
   async keepPicture(memberId: string, upload: PictureUpload): Promise<Uploaded> {
     this.#check(memberId);
     const uploaded = keepPicture(this.#sql, memberId, upload, Date.now());
-    await this.#eraseLater();
+    await this.#wakeInTime();
     return uploaded;
   }
 
@@ -214,7 +229,7 @@ export class Documents extends DurableObject<Env> {
     const step = await (start === undefined
       ? this.#conversion.step()
       : this.#conversion.start(start));
-    if ("done" in step) await this.#eraseLater();
+    if ("done" in step) await this.#wakeInTime();
     return step;
   }
 
@@ -233,13 +248,74 @@ export class Documents extends DurableObject<Env> {
     return drawingPicture(this.#sql, memberId, drawingId);
   }
 
-  /** Erases what was deleted long enough ago, once a day while there's anything to erase later. */
-  override async alarm(): Promise<void> {
+  /** Whether the household's members can turn on Google Calendar. */
+  allowsGoogleCalendar(): boolean {
+    return this.#google.isAllowed();
+  }
+
+  /** Lets the household's members turn on Google Calendar, or no longer. */
+  allowGoogleCalendar(allowed: boolean): void {
+    this.#refuseWhileConverting();
+    const before = latestSeq(this.#sql);
     this.ctx.storage.transactionSync(() => {
-      erase(this.#sql, Date.now());
-      erasePictures(this.#sql, Date.now());
+      const seq = nextSeq(this.#sql);
+      this.#sql.exec("UPDATE household SET google_calendar = ?, seq = ?", allowed ? 1 : 0, seq);
     });
-    await this.#eraseLater();
+    this.#sendUpdates(before);
+  }
+
+  /** Turns Google Calendar on for a member with what Google sent back, or connects them again. */
+  async connectGoogle(memberId: string, given: AccessGiven): Promise<Connected> {
+    this.#check(memberId);
+    const connected = await this.#google.connect(memberId, given);
+    await this.#wakeInTime();
+    return connected;
+  }
+
+  /** Turns Google Calendar off for a member. */
+  async turnOffGoogle(memberId: string): Promise<void> {
+    this.#check(memberId);
+    await this.#google.turnOff(memberId);
+    await this.#wakeInTime();
+  }
+
+  /** The calendars in a member's Google account but Foyer's, or why they can't be listed. */
+  async listOtherCalendars(memberId: string): Promise<Listing[] | OtherCalendarsProblem> {
+    this.#check(memberId);
+    return this.#google.listOthers(memberId);
+  }
+
+  /** Shows a member one of the calendars in their Google account, or says why it can't. */
+  async showOtherCalendar(
+    memberId: string,
+    googleCalendarId: string,
+  ): Promise<{ id: string } | OtherCalendarsProblem> {
+    this.#check(memberId);
+    const shown = await this.#google.showOther(memberId, googleCalendarId);
+    await this.#wakeInTime();
+    return shown;
+  }
+
+  /** Stops showing a member one of their other calendars. */
+  async hideOtherCalendar(memberId: string, otherCalendarId: string): Promise<void> {
+    this.#check(memberId);
+    await this.#google.hideOther(memberId, otherCalendarId);
+  }
+
+  /** Erases what was deleted long enough ago, once a day while there's anything to erase later, and
+   *  keeps members' Google calendars in step. */
+  override async alarm(): Promise<void> {
+    const { kv } = this.ctx.storage;
+    const now = Date.now();
+    if ((kv.get<number>(eraseAt) ?? now + day) <= now) {
+      this.ctx.storage.transactionSync(() => {
+        erase(this.#sql, now);
+        erasePictures(this.#sql, now);
+        kv.delete(eraseAt);
+      });
+    }
+    if (!this.#conversion.isUnfinished()) await this.#google.run();
+    await this.#wakeInTime();
   }
 
   async #answer(
@@ -285,12 +361,13 @@ export class Documents extends DurableObject<Env> {
     }
     const ids = changes.flatMap(({ change }) => idsChangedBy(change));
     this.#live.changed(socket, ids, now);
-    await this.#eraseLater();
+    await this.#wakeInTime();
     return create(PushReplySchema, { results });
   }
 
   #sendUpdates(after: number): void {
     if (latestSeq(this.#sql) === after) return;
+    this.#google.householdChanged(after);
     for (const [memberId, sockets] of this.#live.connected()) {
       const changed = pullRows(this.#sql, memberId, { cursor: after });
       for (const socket of sockets) {
@@ -299,16 +376,30 @@ export class Documents extends DurableObject<Env> {
     }
   }
 
-  async #eraseLater(): Promise<void> {
+  async #wakeInTime(): Promise<void> {
+    const times = [this.#nextErasure()];
+    if (!this.#conversion.isUnfinished()) times.push(this.#google.nextAt());
+    const next = times.filter((at) => at !== null);
+    if (next.length === 0) return;
+    const at = Math.max(Math.min(...next), Date.now());
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || at < set) await this.ctx.storage.setAlarm(at);
+  }
+
+  #nextErasure(): number | null {
+    const { kv } = this.ctx.storage;
+    const known = kv.get<number>(eraseAt);
+    if (known !== undefined) return known;
     const waiting = finds(
       this.#sql,
       `SELECT 1 FROM items WHERE deleted_at IS NOT NULL
        UNION ALL SELECT 1 FROM lines WHERE deleted_at IS NOT NULL
        UNION ALL SELECT 1 FROM pictures`,
     );
-    if (waiting && (await this.ctx.storage.getAlarm()) === null) {
-      await this.ctx.storage.setAlarm(Date.now() + day);
-    }
+    if (!waiting) return null;
+    const at = Date.now() + day;
+    kv.put(eraseAt, at);
+    return at;
   }
 
   #refuseWhileConverting(): void {

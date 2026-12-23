@@ -106,7 +106,7 @@ export function placeOf(itemId: string, occurrence: string): string {
 function unchangingFacts(view: HouseholdView, item: Item) {
   const rows = view.rowsIn(item.id);
   const hasTasks = rows.some((row) => row.is === "item" && row.item.task);
-  const hasMore = rows.length > 0 || view.hasInk(item.id);
+  const hasMore = rows.length > 0 || item.googleDescription !== "" || view.hasInk(item.id);
   const inside: ItemFacts["inside"] = hasTasks ? "tasks" : hasMore ? "something" : "nothing";
   return {
     id: item.id,

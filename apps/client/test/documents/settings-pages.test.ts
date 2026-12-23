@@ -3,9 +3,9 @@ import { settingsFacts, settingsIds, wayInSettings } from "../../src/documents/s
 
 describe("Settings and its pages", () => {
   it("opens each of its pages from Settings, so Back returns there", () => {
-    const { settings, paint, limits } = settingsIds;
+    const { settings, paint, otherCalendars, limits } = settingsIds;
     expect(wayInSettings(settings)?.map(({ id }) => id)).toEqual([settings]);
-    for (const id of [paint, limits]) {
+    for (const id of [paint, otherCalendars, limits]) {
       expect(wayInSettings(id)?.map((step) => step.id)).toEqual([settings, id]);
     }
   });
@@ -14,6 +14,7 @@ describe("Settings and its pages", () => {
     expect(Object.values(settingsIds).map((id) => settingsFacts(id)?.name)).toEqual([
       "Settings",
       "Paint",
+      "Other calendars",
       "All limits",
     ]);
     for (const id of ["today", "toString", "constructor"]) {

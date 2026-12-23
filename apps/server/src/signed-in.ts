@@ -23,7 +23,9 @@ export function sessionTokenIn(headers: Headers): { token: string; inCookie: boo
 
 /** The household a call is for: on a local backend, the one the web session's household cookie
  *  names, and otherwise the one household. */
-export function householdOfCall(context: HandlerContext): DurableObjectStub<Household> {
+export function householdOfCall(
+  context: Pick<HandlerContext, "requestHeader" | "url">,
+): DurableObjectStub<Household> {
   return householdOf(context.requestHeader, new URL(context.url));
 }
 

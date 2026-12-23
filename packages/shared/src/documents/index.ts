@@ -4,7 +4,7 @@ export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem 
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
 export { byPosition, isPosition, orderBetween, positionAtEnd } from "../order";
-export type { RepeatRule, SeriesRule, Weekday } from "../repeat";
+export { datesBefore, datesOf, type RepeatRule, type SeriesRule, type Weekday } from "../repeat";
 export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour";
 export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
 export { minutesOf, timeOfDay } from "../time";

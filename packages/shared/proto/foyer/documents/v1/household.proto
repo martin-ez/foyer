@@ -18,6 +18,8 @@ message Household {
   string currency = 1;
   // How its watercolours are mixed, the same for everyone.
   Paint paint = 2;
+  // Whether its members can turn on Google Calendar. No device changes it.
+  bool google_calendar = 3;
 }
 
 // A mix of paint. Each number is from 0 to 1, but for `shuffle`.

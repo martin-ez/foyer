@@ -327,7 +327,7 @@ describe("undoing a deletion", () => {
     await runAlarm();
     expect(await alex.make(restore(early.task))).toEqual([null]);
 
-    vi.setSystemTime(start + 30 * day);
+    vi.setSystemTime(start + 31 * day);
     await runAlarm();
     const tooLate = "It was deleted too long ago to bring back.";
     expect(await alex.make(restore(late.task), restore(late.line))).toEqual([tooLate, tooLate]);

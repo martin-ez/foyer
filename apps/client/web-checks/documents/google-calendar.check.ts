@@ -1,0 +1,159 @@
+import { newAppAddress } from "@foyer/shared/documents";
+import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "../browser";
+import { saveScreenshot } from "../screenshot";
+import { member, signIn } from "../sign-in";
+import {
+  bundleBuildTimeout,
+  goTo,
+  menuOf,
+  openAddressOf,
+  openMenu,
+  openNewApp,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
+
+const account = `dev:${member}`;
+
+test("Google Calendar turns on and off, with a person's other calendars and Google's description", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  const theSwitch = switchOf(page, "Google Calendar");
+  const others = othersRow(page);
+  await openNewApp(page);
+  await goTo(page, "Settings");
+  await expect(theSwitch).toHaveCount(0);
+
+  await page.goto("/auth/dev/allow-google-calendar");
+  await expect(theSwitch).not.toBeChecked();
+  await theSwitch.scrollIntoViewIfNeeded();
+  await saveScreenshot(page, testInfo, "new-app-google-off");
+
+  await theSwitch.click();
+  await page.getByRole("link", { name: "Continue with another account" }).click();
+  await expect(page.getByRole("alert")).toHaveText(/another Google account/);
+  await expect(theSwitch).not.toBeChecked();
+  await saveScreenshot(page, testInfo, "new-app-google-other-account");
+
+  await theSwitch.click();
+  await continueAtGoogle(page);
+  await expect(theSwitch).toBeChecked();
+  await expect(others).toContainText("0 of 0 shown");
+
+  await addCalendars(page, "Ana’s work", "Football", "Holidays in Spain");
+  await inGoogle(page, async (google) => {
+    await expect(google.getByLabel("New title of Carol rehearsal")).toBeVisible();
+  });
+  await page.reload();
+  await expect(others).toContainText("0 of 3 shown");
+  await others.click();
+  await expect(titleOf(page, "Other calendars")).toBeVisible();
+  await switchOf(page, "Football").click();
+  await expect(switchOf(page, "Football")).toBeChecked();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-other-calendars");
+  await page.goBack();
+  await expect(others).toContainText("1 of 3 shown");
+  await untilNothingMoves(page);
+  await theSwitch.scrollIntoViewIfNeeded();
+  await saveScreenshot(page, testInfo, "new-app-google-on");
+
+  await inGoogle(page, async (google) => {
+    await google
+      .getByLabel("New description of Carol rehearsal")
+      .fill("Bring the blue folder. Doors open at 18:15.");
+    await google
+      .getByRole("listitem")
+      .filter({ hasText: "Carol rehearsal" })
+      .getByRole("button", { name: "Change description" })
+      .click();
+    await google.getByRole("button", { name: `Stop accepting ${account}'s access` }).click();
+  });
+  await page.reload();
+  await expect(page.getByText("Google has stopped letting Foyer in")).toBeVisible();
+  await expect(others).toHaveCount(0);
+  await theSwitch.scrollIntoViewIfNeeded();
+  await saveScreenshot(page, testInfo, "new-app-google-stopped");
+  await openMenu(page);
+  const gear = menuOf(page).getByRole("button", { name: /^Settings.*needs connecting again/ });
+  await expect(gear).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-menu-google-stopped");
+  await gear.click();
+  await page.getByRole("button", { name: "Connect again" }).click();
+  await continueAtGoogle(page);
+  await expect(others).toContainText("1 of 3 shown");
+
+  await openAddressOf(page, "Carol rehearsal");
+  await expect(page.getByRole("note")).toContainText("Bring the blue folder.");
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-google-description");
+
+  await page.goto(`${newAppAddress}/settings`);
+  await theSwitch.click();
+  await expect(theSwitch).not.toBeChecked();
+  await expect(others).toHaveCount(0);
+  await inGoogle(page, async (google) => {
+    await expect(google.getByRole("region", { name: `Foyer (${account})` })).toHaveCount(0);
+  });
+});
+
+test("the page of other calendars says why it can't show them, and puts back what didn't work", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await signIn(page, member, "/auth/dev/allow-google-calendar");
+  const theSwitch = switchOf(page, "Google Calendar");
+  await expect(theSwitch).not.toBeChecked({ timeout: bundleBuildTimeout });
+  await page.goto(`${newAppAddress}/other-calendars`);
+  await expect(page.getByText("Google Calendar is off. Turn it on in Settings.")).toBeVisible();
+
+  await page.goto(`${newAppAddress}/settings`);
+  await theSwitch.press("Enter");
+  await page.getByRole("link", { name: /without reading other calendars$/ }).click();
+  await othersRow(page).click();
+  await expect(page.getByRole("alert")).toContainText("Google doesn’t let Foyer see them");
+  await page.getByRole("button", { name: "Connect again" }).click();
+  await continueAtGoogle(page);
+  await othersRow(page).click();
+  await expect(page.getByText("There are no others in your Google account.")).toBeVisible();
+
+  await addCalendars(page, "Football");
+  await page.reload();
+  const football = switchOf(page, "Football");
+  await football.press("Space");
+  await expect(football).toBeChecked();
+  const calls = "**/foyer.documents.v1.GoogleCalendarService/*";
+  await page.route(calls, (route) => route.abort());
+  await football.press("Space");
+  await expect(page.getByRole("status")).toContainText("Google couldn’t be reached");
+  await expect(football).toBeChecked();
+  await page.reload();
+  await expect(page.getByText("Foyer couldn’t read them just now.")).toBeVisible();
+});
+
+const switchOf = (page: Page, name: string) => page.getByRole("switch", { name });
+
+const othersRow = (page: Page) => page.getByRole("link", { name: /^Other calendars/ });
+
+async function continueAtGoogle(page: Page) {
+  await page.getByRole("link", { name: `Continue as ${account}`, exact: true }).click();
+}
+
+async function addCalendars(page: Page, ...names: string[]) {
+  await inGoogle(page, async (google) => {
+    for (const name of names) {
+      await google.getByLabel(`Name of a calendar for ${account}`).fill(name);
+      await google.getByRole("button", { name: `Add a calendar to ${account}` }).click();
+      await expect(google.getByRole("heading", { name })).toBeVisible();
+    }
+  });
+}
+
+async function inGoogle(page: Page, act: (google: Page) => Promise<void>) {
+  const google = await page.context().newPage();
+  await google.goto("/auth/dev/google/calendar");
+  await act(google);
+  await google.close();
+}

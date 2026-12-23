@@ -45,6 +45,18 @@ export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
   };
 }
 
+/** Turns with Space what has the role of a switch. React Native for Web leaves the key to the
+ *  browser there, which scrolls the page. */
+export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
+  return {
+    onKeyDown: (event) => {
+      if (event.nativeEvent.key !== " ") return;
+      event.preventDefault();
+      if (!(event.nativeEvent as unknown as KeyboardEvent).repeat) turn();
+    },
+  };
+}
+
 /** Keeps the caret where it is when a mouse or a finger presses a view, as a tool does that works on
  *  the words someone is typing. */
 export const keepsCaret = {

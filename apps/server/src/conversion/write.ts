@@ -8,6 +8,7 @@ import {
   StrokeTool,
 } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import { insert } from "../documents/act";
+import { turnOffForAll } from "../documents/google/access";
 import { keepDrawing } from "../documents/ink";
 import { nextSeq } from "../documents/spaces";
 import type { NewDrawing, NewRows } from "./rows";
@@ -22,9 +23,10 @@ const replaced = [
 
 /** Puts a conversion's rows in the new store, in place of everything there, but for ink and
  *  pictures' files. Each row takes its own number, so devices get them a few at a time, and
- *  `generation` tells them to forget what they have. */
+ *  `generation` tells them to forget what they have. Google Calendar is turned off for everyone. */
 export function writeRows(sql: SqlStorage, rows: NewRows, generation: string): void {
   sql.exec("PRAGMA defer_foreign_keys = ON");
+  turnOffForAll(sql);
   for (const table of replaced) sql.exec(`DELETE FROM ${table}`);
   let seq = 0;
   const add = (table: string, row: Record<string, SqlStorageValue>) => {

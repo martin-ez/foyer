@@ -12,6 +12,7 @@ import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
 import { LimitsPage } from "../settings/limits-page";
+import { OtherCalendarsPage } from "../settings/other-calendars-page";
 import { settingsIds } from "../settings/pages";
 import { PaintPage } from "../settings/paint-page";
 import { SettingsPage } from "../settings/settings-page";
@@ -21,6 +22,7 @@ import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { useClock } from "./clock";
 import { repeatWords, whenWords } from "./date-words";
+import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
 import { TodayPage } from "./today-page";
@@ -34,6 +36,7 @@ export function HouseholdPage({ id }: { id: string }) {
   if (isIsoDate(id)) return <DayPage day={id} />;
   if (id === settingsIds.settings) return <SettingsPage />;
   if (id === settingsIds.paint) return <PaintPage />;
+  if (id === settingsIds.otherCalendars) return <OtherCalendarsPage />;
   if (id === settingsIds.limits) return <LimitsPage />;
   if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;
   const itemId = id === "inbox" ? inboxId : id;
@@ -140,6 +143,7 @@ function OneItem({ paper }: { paper: Paper }) {
         </Facts>
       }
     >
+      <GoogleDescription itemId={id} />
       <Document paper={paper} />
     </ItemPage>
   );

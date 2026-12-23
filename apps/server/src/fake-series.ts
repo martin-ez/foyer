@@ -6,6 +6,7 @@ import {
   minutesIntoDay,
   occurrenceAfter,
   parseRepeat,
+  type SeriesRule,
 } from "@foyer/shared";
 
 /** When an occurrence of a series starts and ends, and the part of its Google id that comes after
@@ -77,17 +78,21 @@ function readRule(recurrence: string[]) {
   if (!line) return null;
   let count = Number.POSITIVE_INFINITY;
   let until: number | null = null;
+  const lastDay = /BYMONTHDAY=28(?:,29)?(?:,30)?(?:,31)?;BYSETPOS=-1/i;
+  const orLastDay = lastDay.test(line);
   const parts = line
     .slice("RRULE:".length)
+    .replace(lastDay, (days) => `BYMONTHDAY=${days.replace(/;.*/, "").slice(-2)}`)
     .split(";")
     .filter((part) => {
       const [name = "", value = ""] = part.split("=");
       if (name.toUpperCase() === "COUNT") count = Number(value);
       else if (name.toUpperCase() === "UNTIL") until = untilOf(value);
-      else return true;
+      else return name.toUpperCase() !== "WKST";
       return false;
     });
-  const repeat = parseRepeat(parts.join(";"));
+  const read = parseRepeat(parts.join(";"));
+  const repeat: SeriesRule | null = read && { ...read, ...(orLastDay ? { orLastDay } : {}) };
   return repeat && { repeat, count, until };
 }
 
@@ -99,7 +104,8 @@ function untilOf(value: string): number | null {
   return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour, minute, second);
 }
 
-function momentIn(date: string, minutes: number, timeZone: string): number {
+/** The moment a clock in a time zone shows a time of day, in minutes, on a day. */
+export function momentIn(date: string, minutes: number, timeZone: string): number {
   let at = Date.parse(`${date}T00:00:00Z`) + minutes * 60_000;
   for (let step = 0; step < 3; step += 1) {
     const off = minutesIntoDay(at, date, timeZone) - minutes;

@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "foyer/documents/v1/item.proto";
+
+// Keeps what the member signed in sees in step with a Foyer calendar in their Google account, and
+// shows them their other calendars. Fails as unauthenticated when nobody is signed in, and as a
+// failed precondition while the household can't turn on Google Calendar.
+service GoogleCalendarService {
+  // Returns the address the app opens to ask Google for access, in the account the member signs in
+  // with: to a calendar Foyer makes, and to read their other ones. Also used to connect again. Fails
+  // as an invalid argument for a time zone the backend doesn't know.
+  rpc StartConnecting(StartConnectingRequest) returns (StartConnectingResponse);
+  // Turns Google Calendar off for the member: the Foyer calendar goes from their account, Foyer's
+  // access ends, and nothing in Foyer changes but their other calendars, which are forgotten. Does
+  // nothing for a member who hasn't turned it on.
+  rpc TurnOff(TurnOffRequest) returns (TurnOffResponse);
+  // Lists the calendars in the member's Google account but Foyer's own. Fails as permission denied
+  // when they didn't let Foyer read them, and as unavailable when Google can't be reached.
+  rpc ListOtherCalendars(ListOtherCalendarsRequest) returns (ListOtherCalendarsResponse);
+  // Shows one of those calendars to the member, whose devices get it and its events as rows. Does
+  // nothing for one already shown. Fails as ListOtherCalendars does, and as not found for a calendar
+  // that isn't in its list.
+  rpc ShowOtherCalendar(ShowOtherCalendarRequest) returns (ShowOtherCalendarResponse);
+  // Stops showing one of the member's other calendars, and forgets it and its events. Does nothing
+  // for one that isn't shown.
+  rpc HideOtherCalendar(HideOtherCalendarRequest) returns (HideOtherCalendarResponse);
+}
+
+message StartConnectingRequest {
+  // The app to return to.
+  ConnectingApp app = 1;
+  // The device's time zone, an IANA name such as "Europe/Madrid", which times without one are in once
+  // they're in Google. Connecting again doesn't change it.
+  string time_zone = 2;
+}
+
+message StartConnectingResponse {
+  // Where the member lets Foyer in. It ends at /new/settings on the web, or at
+  // foyer://google-calendar on the iPad, with a google-calendar-error, or an error on the iPad, when
+  // it didn't connect.
+  string address = 1;
+}
+
+message TurnOffRequest {}
+
+message TurnOffResponse {}
+
+message ListOtherCalendarsRequest {}
+
+message ListOtherCalendarsResponse {
+  // In the order Google Calendar lists them.
+  repeated ListedCalendar calendars = 1;
+}
+
+// A calendar in a member's Google account, as Google names it for them.
+message ListedCalendar {
+  // Google's id for the calendar.
+  string google_calendar_id = 1;
+  string name = 2;
+  // Whether the member only sees when they're busy in it, not what they're doing.
+  bool busy_only = 3;
+  // The other calendar that shows it, or empty when it isn't shown.
+  string other_calendar_id = 4;
+}
+
+message ShowOtherCalendarRequest {
+  // Google's id for one of the calendars ListOtherCalendars lists.
+  string google_calendar_id = 1;
+}
+
+message ShowOtherCalendarResponse {
+  // The other calendar that shows it.
+  string other_calendar_id = 1;
+}
+
+message HideOtherCalendarRequest {
+  string other_calendar_id = 1;
+}
+
+message HideOtherCalendarResponse {}
+
+// The app a person is connecting from, which the backend returns to.
+enum ConnectingApp {
+  CONNECTING_APP_UNSPECIFIED = 0;
+  CONNECTING_APP_WEB = 1;
+  CONNECTING_APP_IPAD = 2;
+}
+
+// That a member turned on Google Calendar. Only they receive it, and there's none while it's off.
+message GoogleConnection {
+  // The member it belongs to, which is also its id.
+  string member_id = 1;
+  GoogleConnectionState state = 2;
+}
+
+// Whether Foyer can use a member's Google account.
+enum GoogleConnectionState {
+  GOOGLE_CONNECTION_STATE_UNSPECIFIED = 0;
+  GOOGLE_CONNECTION_STATE_CONNECTED = 1;
+  // Google stopped letting Foyer in, as when the person removes its access in their account. What
+  // changed since is kept, and goes both ways once they connect again.
+  GOOGLE_CONNECTION_STATE_NEEDS_CONNECTING_AGAIN = 2;
+}
+
+// One of a member's own Google calendars that they show in Foyer, only to read. Only they receive
+// it, and its events.
+message OtherCalendar {
+  // A UUID version 7 the household makes.
+  string id = 1;
+  // As Google names it for the member.
+  string name = 2;
+}
+
+// An event in one of a member's other calendars, each date of a repeating one on its own, from the
+// start of last month to 18 months ahead. Foyer never changes it.
+message OtherEvent {
+  // A UUID version 7 the household makes.
+  string id = 1;
+  // The other calendar it's in.
+  string calendar_id = 2;
+  // Its title, "Busy" when the member only sees when they're busy, or empty when it has none.
+  string title = 3;
+  // Always set.
+  When when = 4;
+}

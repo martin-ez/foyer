@@ -34,7 +34,7 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
       settingsFacts(id) ?? calendarFacts(id, below) ?? factsOf(view.get(), id),
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     useMenu: (open) => {
-      const settingsNeeds = useSettingsNeeds(connection, open);
+      const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, (shown) => {
         const now = shown.asPlanned;
         const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
