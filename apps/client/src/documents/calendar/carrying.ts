@@ -1,0 +1,116 @@
+import { dayOf, lastDayOf, shownIn } from "@foyer/shared/documents";
+import { clock } from "../household/clock";
+import { placeAt, scrollHours } from "./day-grounds";
+import { Grip, type Point } from "./grip";
+import { placeHeldName } from "./held-name";
+import {
+  carriedTo,
+  drawnFrom,
+  type HeldOnDays,
+  type HeldThing,
+  heldOnDays,
+  type Taken,
+  takenAt,
+} from "./held-on-days";
+import type { Holdable, Holds } from "./holding";
+
+/** Holds what's on the days of a wide screen: carries it from one place of them to another, changes
+ *  when it ends, or draws something new over hours or over whole days. */
+export class Carrying implements Holds {
+  readonly #window: () => HTMLElement | null;
+  readonly #lifted: () => void;
+  readonly #dropped: (held: HeldOnDays) => void;
+  readonly #grip = new Grip();
+
+  constructor({
+    window,
+    lifted,
+    dropped,
+  }: {
+    /** The page it's all on. */
+    window: () => HTMLElement | null;
+    lifted: () => void;
+    dropped: (held: HeldOnDays) => void;
+  }) {
+    this.#window = window;
+    this.#lifted = lifted;
+    this.#dropped = dropped;
+  }
+
+  /** Follows a finger or a mouse that came down on something, to carry it, or its end when
+   *  `sized`. */
+  press(event: PointerEvent, thing: Holdable, sized: boolean) {
+    const from = { x: event.clientX, y: event.clientY };
+    this.#hold(event, () => {
+      const place = placeAt(from, true);
+      if (!place) return null;
+      return takenAt(withDays(thing), sized ? "ends" : "moves", place);
+    });
+  }
+
+  /** Follows a mouse that came down where there's nothing, to draw something new from there. Over
+   *  whole days, that starts once it's on another day. */
+  draw(event: PointerEvent) {
+    if (event.pointerType !== "mouse") return;
+    const place = placeAt({ x: event.clientX, y: event.clientY });
+    if (!place) return;
+    const isElsewhere = (at: Point) => {
+      const now = placeAt(at);
+      return now !== null && now.day !== place.day;
+    };
+    this.#hold(event, () => drawnFrom(place), place.over === "hours" ? undefined : isElsewhere);
+  }
+
+  /** Keeps the page from scrolling, and what's under the finger from being pressed, while something
+   *  is held in `window`, until what it gives is called. `stops` says whether a press only ends what
+   *  someone was doing. */
+  guard(window: HTMLElement, stops: (event: PointerEvent) => boolean): () => void {
+    return this.#grip.guard(window, stops);
+  }
+
+  #hold(event: PointerEvent, take: () => Taken | null, isLifted?: (at: Point) => boolean) {
+    const window = this.#window();
+    if (!window) return;
+    const from = { x: event.clientX, y: event.clientY };
+    let taken: Taken | null = null;
+    this.#grip.press(event, window, {
+      ...(isLifted ? { isLifted } : {}),
+      lift: () => {
+        taken = take();
+        if (!taken) return false;
+        this.#lifted();
+        heldOnDays.set(taken.held);
+        return true;
+      },
+      follow: (at) => {
+        const held = heldOnDays.get();
+        if (!held || !taken) return;
+        if (held.over === "hours") scrollHours(at, from);
+        const place = placeAt(at, true);
+        const next = place && carriedTo(taken, place);
+        if (next && !isSame(next, held)) heldOnDays.set(next);
+        placeHeldName(at, event.pointerType === "mouse");
+      },
+      letGo: (dropped) => {
+        const held = heldOnDays.get();
+        heldOnDays.set(null);
+        if (dropped && held) this.#dropped(held);
+      },
+    });
+  }
+}
+
+function withDays(thing: Holdable): HeldThing {
+  const shown = shownIn(thing.when, clock.get().timeZone);
+  return { ...thing, first: dayOf(shown.starts), last: lastDayOf(shown) };
+}
+
+function isSame(one: HeldOnDays, other: HeldOnDays): boolean {
+  return (
+    one.over === other.over &&
+    one.day === other.day &&
+    one.last === other.last &&
+    one.at === other.at &&
+    one.minutes === other.minutes
+  );
+}

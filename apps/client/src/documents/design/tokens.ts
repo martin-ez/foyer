@@ -227,6 +227,12 @@ const kinds = {
   monthDay: { face: gabarito, size: 15, line: 28, weight: 600, colour: "ink" },
   inDay: { face: gabarito, size: 12, line: 15, weight: 500, colour: "ink" },
   overDays: { face: gabarito, size: 12, line: 14, weight: 500, colour: "ink" },
+  /** Above the hours of a week: the number of a day, and what it says beside that, such as how many
+   *  tasks it has. */
+  weekDay: { face: gabarito, size: 22, line: 28, weight: 600, colour: "ink" },
+  inWeek: { face: gabarito, size: 13, line: 18, weight: 400, colour: "label" },
+  /** The number of a day in a month as small as one that's beside something. */
+  smallDay: { face: gabarito, size: 16, line: 34, weight: 500, colour: "ink" },
   /** What's named above the hours of a day. */
   aboveHours: { face: gabarito, size: 15, line: 28, weight: 500, colour: "strong" },
   /** An hour, something at one, and when it starts and ends. */
@@ -264,6 +270,12 @@ const kindsBeside = {
   column: {
     placeTitle: { ...kinds.placeTitle, size: 40, line: 44 },
     itemTitle: { ...kinds.itemTitle, size: 31, line: 36 },
+    monthDay: { ...kinds.monthDay, size: 18, line: 26 },
+    inDay: { ...kinds.inDay, size: 13, line: 18 },
+    overDays: { ...kinds.overDays, size: 13, line: 18 },
+    atHour: { ...kinds.atHour, size: 13, line: 16 },
+    onlyShown: { ...kinds.onlyShown, size: 13, line: 16 },
+    hours: { ...kinds.hours, size: 12, line: 16 },
   },
   sidebar: {
     wordmark: { ...kinds.wordmark, size: 24, line: 28 },
@@ -317,6 +329,11 @@ export const spacing = {
   names: 2,
   /** Between two things side by side. */
   beside: 10,
+  /** Around what's at an hour of the calendar: to its sides, and above it, in one that's short
+   *  too. */
+  besideBlock: 10,
+  aboveBlock: 5,
+  aboveShortBlock: 2,
   /** Around what's in a card. */
   card: 18,
   /** Around what's in a dialog. */
@@ -360,6 +377,9 @@ export const sizes = {
   mark: 22,
   /** The mark of a task in a block of the calendar. */
   blockMark: 14,
+  /** How tall an hour of the calendar is, and a block under which everything's on one line. */
+  hour: 44,
+  shortBlock: 50,
   /** The mark in front of an item's title. */
   titleMark: 24,
   /** The bar at the top of a page, under what the device draws there. */
@@ -390,8 +410,19 @@ export const widths = { two: 700, three: 1280 } as const;
 
 /** The sizes and the space a column of a wide screen has in place of those of a page that fills a
  *  phone. */
-export const columnSizes = { bar: 52, underBar: 12, add: 54 } as const;
-export const columnSpacing = { pageEnd: 92 } as const;
+export const columnSizes = {
+  bar: 52,
+  underBar: 12,
+  add: 54,
+  hour: 50,
+  shortBlock: 40,
+} as const;
+export const columnSpacing = {
+  pageEnd: 92,
+  besideBlock: 7,
+  aboveBlock: 4,
+  aboveShortBlock: 3,
+} as const;
 
 /** The same for the list of the places and the spaces beside the columns. */
 export const sidebarSizes = { menuRow: 40 } as const;

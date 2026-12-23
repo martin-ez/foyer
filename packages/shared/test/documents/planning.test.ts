@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import {
   addAt,
+  addOver,
   addTaskOn,
   type ChangeValue,
   type DocumentRow,
@@ -69,6 +70,23 @@ describe("adding something to a day", () => {
           position: "",
           task: false,
           when: at("2026-12-24T23:30", "2026-12-25T00:30"),
+        },
+      },
+    ]);
+  });
+
+  it("makes something that lasts several days, which isn't a task or a line either", () => {
+    const { id, changes } = addOver("inbox", "2026-12-24", "2026-12-27");
+
+    expect(changes).toMatchObject([
+      {
+        case: "itemCreate",
+        value: {
+          itemId: id,
+          parentId: "inbox",
+          position: "",
+          task: false,
+          when: days("2026-12-24", "2026-12-27"),
         },
       },
     ]);

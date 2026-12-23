@@ -1,6 +1,7 @@
 import { onToday } from "@foyer/shared/documents";
-import { use, useMemo } from "react";
+import { use, useCallback, useLayoutEffect, useMemo } from "react";
 import { View } from "react-native";
+import { addGround } from "../calendar/day-grounds";
 import { onlySpoken } from "../design/views";
 import { Words } from "../design/words";
 import { useColumn } from "../frame/column";
@@ -11,9 +12,12 @@ import { useHolds } from "../moving/use-holds";
 import { NotSentRow } from "../not-sent/not-sent-row";
 import { CaretInSight } from "../writing/caret-in-sight";
 import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
+import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { useClock } from "./clock";
 import { longDayWords } from "./date-words";
+import { useRead } from "./household-context";
+import type { Clock, HouseholdView } from "./view";
 
 /** What the household has to do and where it has to be today, from wherever it lives. */
 export function TodayPage() {
@@ -21,8 +25,20 @@ export function TodayPage() {
   const parts = use(PagePartsContext);
   const paper = useMemo(() => new Paper("today", "today", { day: today }), [today]);
   useAddsHere(paper);
-  useHolds(paper, parts, useColumn() !== null);
-  const rows = useDatedRows(paper, onToday);
+  const isBeside = useColumn() !== null;
+  useHolds(paper, parts, isBeside);
+  const editor = useEditor();
+  const named = useRead(editor.on, (on) => (on && editor.isAtHour(on.id) ? on.id : null));
+  const read = useCallback(
+    (view: HouseholdView, clock: Clock) =>
+      onToday(view, clock).filter(({ item }) => item.id !== named),
+    [named],
+  );
+  const rows = useDatedRows(paper, read);
+  useLayoutEffect(() => {
+    if (!isBeside || !parts.scroll) return;
+    return addGround({ over: "list", day: today, element: parts.scroll });
+  }, [isBeside, parts, today]);
   const tasks = rows.filter(({ task }) => task);
   const allDone = tasks.length > 0 && tasks.every(({ tickedBy }) => tickedBy !== null);
   return (

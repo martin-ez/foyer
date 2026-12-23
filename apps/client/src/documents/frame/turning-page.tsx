@@ -43,7 +43,6 @@ export function TurningPage({
   isWhole?: boolean;
   children: (id: string, isShown: boolean) => ReactNode;
 }) {
-  const styles = useStyles();
   const shown = sheets.find(({ id }) => id === at);
   const paint = { seed, hue };
   return (
@@ -54,35 +53,64 @@ export function TurningPage({
       end={buttons}
       isWhole={isWhole}
     >
-      <View
-        ref={turning.view as RefObject<never>}
-        {...turning.swipes}
-        style={[styles.window, sidesClipped, scrollsDown]}
-      >
-        <MovedView motion={turning.shift.motion} look={turning.shift.look} style={styles.window}>
-          {sheets.map((sheet) => (
-            <View
-              key={sheet.id}
-              {...inertWhen(sheet.id !== at)}
-              aria-hidden={sheet.id !== at}
-              style={[
-                styles.sheet,
-                sheet.id !== at && [
-                  StyleSheet.absoluteFill,
-                  sheet.id < at ? styles.before : styles.after,
-                ],
-              ]}
-            >
-              <SheetParts isShown={sheet.id === at}>
-                <PlaceTitle name={sheet.name} beside={sheet.beside} />
-                <Rest>{children(sheet.id, sheet.id === at)}</Rest>
-              </SheetParts>
-            </View>
-          ))}
-        </MovedView>
-        {over}
-      </View>
+      <Sheets turning={turning} ids={sheets.map(({ id }) => id)} at={at} over={over}>
+        {(id, isShown) => {
+          const { name = "", beside } = sheets.find((sheet) => sheet.id === id) ?? {};
+          return (
+            <>
+              <PlaceTitle name={name} beside={beside} />
+              <Rest>{children(id, isShown)}</Rest>
+            </>
+          );
+        }}
+      </Sheets>
     </Page>
+  );
+}
+
+/** What turns to the side: the sheet `at` that's shown, and those beside it, which `children` draws.
+ *  Sheets that aren't `isStill` are as tall as what's on them, and scroll with the page. */
+export function Sheets({
+  turning,
+  ids,
+  at,
+  over,
+  isStill = false,
+  children,
+}: {
+  turning: Turning;
+  /** The sheets drawn, in order. */
+  ids: readonly string[];
+  at: string;
+  over?: ReactNode;
+  isStill?: boolean;
+  children: (id: string, isShown: boolean) => ReactNode;
+}) {
+  const styles = useStyles();
+  const grows = isStill ? styles.still : styles.window;
+  return (
+    <View
+      ref={turning.view as RefObject<never>}
+      {...turning.swipes}
+      style={[grows, sidesClipped, scrollsDown]}
+    >
+      <MovedView motion={turning.shift.motion} look={turning.shift.look} style={grows}>
+        {ids.map((id) => (
+          <View
+            key={id}
+            {...inertWhen(id !== at)}
+            aria-hidden={id !== at}
+            style={[
+              grows,
+              id !== at && [StyleSheet.absoluteFill, id < at ? styles.before : styles.after],
+            ]}
+          >
+            <SheetParts isShown={id === at}>{children(id, id === at)}</SheetParts>
+          </View>
+        ))}
+      </MovedView>
+      {over}
+    </View>
   );
 }
 
@@ -109,17 +137,24 @@ export function TurnButtons({
   after,
   onTurn,
   onToday,
+  isSnug = false,
 }: {
   before: string;
   after: string;
   onTurn: (by: number) => void;
   /** Goes to today, or null while it's shown. */
   onToday: (() => void) | null;
+  /** Whether there's only room for a picture of today. */
+  isSnug?: boolean;
 }) {
   const styles = useStyles();
   return (
     <View style={styles.buttons}>
-      {onToday ? (
+      {onToday && isSnug ? (
+        <PictureButton label="Today" onPress={onToday} style={styles.arrow}>
+          <Picture icon="today" size={20} />
+        </PictureButton>
+      ) : onToday ? (
         <Pressable role="button" onPress={onToday} style={styles.today}>
           <Words kind="button">Today</Words>
         </Pressable>
@@ -140,7 +175,7 @@ export function TurnButtons({
 
 const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   window: { flexGrow: 1 },
-  sheet: { flexGrow: 1 },
+  still: { flex: 1, minHeight: 0 },
   before: { left: "-100%", right: "100%" },
   after: { left: "100%", right: "-100%" },
   buttons: { flexDirection: "row", alignItems: "center", marginRight: grow(-4) },

@@ -1,5 +1,6 @@
 import {
   addAt,
+  addOver,
   addPicture,
   addRow,
   addTaskOn,
@@ -21,7 +22,6 @@ import {
   limitTitle,
   linkChoices,
   makeTask,
-  monthOf,
   moveAll,
   moveToSpace,
   newId,
@@ -52,7 +52,7 @@ import { whenStill } from "../design/stillness";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { Store } from "../frame/store";
-import { calendarMonth } from "../household/calendar-month";
+import { calendarAt } from "../household/calendar-at";
 import { clock } from "../household/clock";
 import { movedWords, whenWords } from "../household/date-words";
 import { type Household, offlineBudgetWords } from "../household/household";
@@ -234,7 +234,8 @@ export class Editor {
     return this.#newSpace?.id === id;
   }
 
-  /** Whether something was started at an hour of a day, where it's named, and not as a row. */
+  /** Whether something was started at an hour of a day, or over several days, where it's named, and
+   *  not as a row. */
   isAtHour(id: string): boolean {
     return this.#madeAtHours.has(id);
   }
@@ -608,7 +609,7 @@ export class Editor {
     }
     if (!this.#make(...changeWhen(row, when, current))) return;
     this.#goOnAs(on.id);
-    if (this.#madeAtHours.has(on.id) && !(when && isAtHourOn(when, on.paper.day, timeZone))) {
+    if (this.#madeAtHours.has(on.id) && !(when && isNamedOn(on.paper, when, timeZone))) {
       return this.stop();
     }
     if (!item || !when || !current || !changesOneDate(item)) return;
@@ -774,29 +775,32 @@ export class Editor {
   }
 
   /** Starts a new row at the end of the page someone is on, as `add` does. On the calendar, that's
-   *  on the page of today, or of the first day of another month. */
-  addTo(pageId: string) {
+   *  on the page of the day it's open at. */
+  addTo(pageId: string): void {
     if (pageId === "calendar") {
-      const { today } = clock.get();
-      const first = calendarMonth.get() ?? today;
-      this.#addsOn = monthOf(first) === monthOf(today) ? today : `${monthOf(first)}-01`;
-      return this.#places.open(this.#addsOn, "row", undefined, pageId);
+      const day = calendarAt.get().day ?? clock.get().today;
+      const isOpen = this.#places.isShown(day);
+      if (!isOpen) this.#addsOn = day;
+      this.#places.open(day, "row", undefined, pageId);
+      if (isOpen) this.addTo(day);
+      return;
     }
     const paper = [...this.#papers].findLast((each) => each.pageId === pageId);
     if (paper) this.add(paper);
     else messages.say("Adding things here isn’t built yet");
   }
 
-  /** Starts something new `at` some minutes into the day a page shows, that many minutes long, for
-   *  someone to name there. */
-  startAt(paper: Paper, at: number, minutes: number) {
-    const { inbox } = this.#view;
-    if (!inbox || paper.day === null) return;
-    this.stop();
+  /** Starts something new `at` some minutes into a day, or the one a page shows, and that many
+   *  minutes long, for someone to name there. */
+  startAt(paper: Paper, at: number, minutes: number, day = paper.day) {
+    if (day === null) return;
     const { timeZone } = clock.get();
-    const made = addAt(inbox.id, { day: paper.day, at, minutes, timeZone });
-    this.#madeAtHours.add(made.id);
-    this.#startRow(paper, inbox.id, made);
+    this.#startNamed(paper, (spaceId) => addAt(spaceId, { day, at, minutes, timeZone }));
+  }
+
+  /** Starts something new that lasts from a day to another, for someone to name there. */
+  startOver(paper: Paper, first: string, last: string) {
+    this.#startNamed(paper, (spaceId) => addOver(spaceId, first, last));
   }
 
   /** Starts a new row at the end of a page, or goes to the empty one there. Where a page lists what's
@@ -998,6 +1002,15 @@ export class Editor {
   #keepCaret() {
     const on = this.on.get();
     if (on) this.wanted.set({ id: on.id, from: on.from, to: on.to });
+  }
+
+  #startNamed(paper: Paper, start: (spaceId: string) => Written) {
+    const { inbox } = this.#view;
+    if (!inbox) return;
+    this.stop();
+    const made = start(inbox.id);
+    this.#madeAtHours.add(made.id);
+    this.#startRow(paper, inbox.id, made);
   }
 
   #addForDay(paper: Paper, day: string) {
@@ -1584,7 +1597,7 @@ export class Editor {
       this.#keepTitle(on);
       return;
     }
-    if (on.paper.day !== null) return this.#leaveDay(on.id, on.paper.day);
+    if (on.paper.day !== null) return this.#leaveDay(on.id, on.paper);
     const rows = this.#rowsIn(on.parentId);
     const last = rows.at(-1);
     const id = draft && on.text === "" ? (last && this.#made.has(last.id) ? last.id : null) : on.id;
@@ -1595,7 +1608,7 @@ export class Editor {
     this.#follow(...changes);
   }
 
-  #leaveDay(id: string, day: string) {
+  #leaveDay(id: string, { day, around }: Paper) {
     const redated = this.#redated;
     this.#redated = null;
     const item = this.#view.item(id);
@@ -1608,7 +1621,8 @@ export class Editor {
     if (redated?.id !== id) return;
     const { today, timeZone } = clock.get();
     const when = item.when && whenShownIn(item.when, timeZone);
-    if (when && dayOf(when.starts) <= day && day <= lastDayOf(when)) return;
+    if (when && around !== null) return;
+    if (when && day !== null && dayOf(when.starts) <= day && day <= lastDayOf(when)) return;
     const name = named(item.title || "No name");
     const words = when
       ? movedWords(when, { today, timeZone })
@@ -1730,9 +1744,12 @@ const mostToLink = 3;
 
 const plain = { bold: false, italic: false, marks: [] };
 
-function isAtHourOn(when: WhenValue, day: string | null, timeZone: string): boolean {
+function isNamedOn({ day, around }: Paper, when: WhenValue, timeZone: string): boolean {
   const shown = whenShownIn(when, timeZone);
-  return timeOf(shown.starts) !== "" && dayOf(shown.starts) === day && lastDayOf(shown) === day;
+  const isAtHour = timeOf(shown.starts) !== "";
+  const isOnDays = lastDayOf(shown) !== dayOf(shown.starts);
+  if (around !== null) return isOnDays || (isAtHour && around === "week");
+  return isAtHour && !isOnDays && dayOf(shown.starts) === day;
 }
 
 function draftOf({

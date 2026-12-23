@@ -1,5 +1,6 @@
 import { memo, use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
+import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { BlockRing, OutsideArrow } from "../design/marks";
@@ -9,16 +10,15 @@ import { useTicking } from "../design/ticking";
 import { clipped, keepsCaret, opensWithEnter, unseen } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
-import { PagePartsContext } from "../frame/parts";
-import { isSame, useHousehold, useRead } from "../household/household-context";
+import { PagePartsContext, useIsOpened } from "../frame/parts";
+import { isSame, useHousehold } from "../household/household-context";
 import type { At } from "../writing/editor";
 import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { type EventHourFacts, type HourFacts, hoursWords } from "./day-facts";
-import type { Holding } from "./holding";
+import type { Holds, Lies } from "./holding";
 
-const smallUnder = 50;
 const shortestBlock = 24;
 const edgeTall = 9;
 const edgeForFinger = 14;
@@ -26,9 +26,13 @@ const edgeForFinger = 14;
 /** How much of something stays in sight where it was, while someone holds it. */
 export const whileHeld = 0.3;
 
-/** How tall a block that lasts this many minutes is, where an hour is `hourTall`. */
-export function tallOf(minutes: number, hourTall: number, grow: (size: number) => number): number {
-  return Math.max(grow(shortestBlock), (minutes / 60) * hourTall - 3);
+/** Where a block lies across its day: at a share of its width, and as wide as another, but for the
+ *  space between two. The day keeps so many points clear at its end. */
+export function liesOn(left: number, width: number, clear = 0): Lies {
+  return {
+    left: `calc((100% - ${clear}px) * ${left} + ${betweenColumns}px)`,
+    width: `calc((100% - ${clear}px) * ${width} - ${2 * betweenColumns}px)`,
+  };
 }
 
 /** Something at an hour of a day, as tall as it lasts, in its space's colour. A tap opens its page,
@@ -38,35 +42,39 @@ export const BlockOf = memo(function BlockOf({
   paper,
   block,
   top,
-  hourTall,
-  holding,
+  lies,
+  overlaps = false,
+  look = "whole",
+  holds,
 }: {
   paper: Paper;
   block: HourFacts;
   /** Where it starts, in points from the top of the timeline. */
   top: number;
-  hourTall: number;
-  holding: Holding;
+  lies: Lies;
+  /** Whether it lies over another. */
+  overlaps?: boolean;
+  /** How it looks while someone holds it somewhere else. */
+  look?: "whole" | "pale" | "gone";
+  holds: Holds;
 }) {
-  const { id, place, name, hue, task, parentId, column, columns, minutes, hours, isToCome } = block;
+  const { id, place, name, hue, task, parentId, minutes, isToCome } = block;
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
-  const { colours, grow } = useDesign();
+  const { colours, grow, sizes } = useDesign();
   const styles = useStyles();
+  const isOpened = useIsOpened(id, place);
   const at: At = { paper, id, parentId, isTitle: false };
   const on = useOn(at);
   const isNamed = on !== null && editor.isAtHour(id);
   const parts = useBlockParts(id, place);
   const pen = block.tickedBy === null ? null : household.penOf(block.tickedBy);
   const ticking = useTicking(pen !== null);
-  const height = tallOf(minutes, hourTall, grow);
-  const small = height < grow(smallUnder) && !isNamed;
+  const height = useTall(minutes);
+  const small = height < sizes.shortBlock && !isNamed;
   const says = isNamed ? on.text : name;
   const { own, block: fill, blockEdge, toCome } = colours.hues[hue];
-  const away = useRead(holding.held, (held) =>
-    held?.place === place && held.from === paper.day ? (held.sized ? "sized" : "moved") : null,
-  );
   const open = () => openPage(id, "listed", place);
   return (
     <View
@@ -80,8 +88,8 @@ export const BlockOf = memo(function BlockOf({
               const sized = box !== null && !isToCome && event.clientY > box.bottom - grow(edge);
               const { occurrence, when } = block;
               if (!when) return;
-              const where = { at: block.at, column, columns };
-              holding.press(
+              const where = { at: block.at, lies };
+              holds.press(
                 event,
                 { id, place, occurrence, when, name, hue, minutes, on: where },
                 sized,
@@ -97,13 +105,15 @@ export const BlockOf = memo(function BlockOf({
           top,
           height: isNamed ? undefined : height,
           minHeight: height,
-          ...columnOf(column, columns),
+          ...liesAt(lies),
           borderColor: blockEdge,
           backgroundColor: isToCome ? toCome : fill,
         },
+        overlaps && styles.over,
+        isOpened && [styles.open, { outlineColor: own }],
         isNamed && [styles.named, { outlineColor: own }],
-        away === "moved" && styles.moved,
-        away === "sized" && unseen,
+        look === "pale" && styles.moved,
+        look === "gone" && unseen,
       ]}
     >
       {isNamed ? null : (
@@ -147,7 +157,7 @@ export const BlockOf = memo(function BlockOf({
         </View>
       </View>
       <Words kind="hours" aria-hidden numberOfLines={1} style={styles.hours}>
-        {hours}
+        {isNamed ? hoursWords(block.at, minutes) : block.hours}
       </Words>
       {!isToCome && !isNamed ? <View aria-hidden style={styles.edge} /> : null}
     </View>
@@ -157,23 +167,29 @@ export const BlockOf = memo(function BlockOf({
 /** An event from another Google calendar at an hour of a day, as tall as it lasts, which Foyer only
  *  shows. A tap opens its card. */
 export const EventBlock = memo(function EventBlock({
-  block: { place, name, spoken, hours, minutes, column, columns },
+  block: { place, name, spoken, hours, minutes },
   top,
-  hourTall,
+  lies,
+  overlaps = false,
+  from,
   isOpen,
   onOpen,
 }: {
   block: EventHourFacts;
   /** Where it starts, in points from the top of the timeline. */
   top: number;
-  hourTall: number;
+  lies: Lies;
+  /** Whether it lies over another. */
+  overlaps?: boolean;
+  /** The calendar it's from, for one that's tall enough to say it. */
+  from?: string;
   isOpen: boolean;
   onOpen: (place: string) => void;
 }) {
-  const { grow } = useDesign();
+  const { sizes } = useDesign();
   const styles = useStyles();
-  const height = tallOf(minutes, hourTall, grow);
-  const small = height < grow(smallUnder);
+  const height = useTall(minutes);
+  const small = height < sizes.shortBlock;
   return (
     <Pressable
       role="button"
@@ -185,8 +201,9 @@ export const EventBlock = memo(function EventBlock({
         clipped,
         small && styles.small,
         styles.onlyShown,
-        { top, height, ...columnOf(column, columns) },
-        isOpen && styles.open,
+        { top, height, ...liesAt(lies) },
+        overlaps && styles.over,
+        isOpen && [styles.open, styles.openElsewhere],
       ]}
     >
       <View style={[styles.words, !small && styles.wide]}>
@@ -198,63 +215,75 @@ export const EventBlock = memo(function EventBlock({
         </Words>
       </View>
       <Words kind="hours" numberOfLines={1} style={styles.hours}>
-        {hours}
+        {from && !small ? `${hours} · ${from}` : hours}
       </Words>
     </Pressable>
   );
 }, isSame);
 
-/** What someone holds over the hours of a day, which stays under their finger as the days turn. It's
- *  as wide as the hours once it's anywhere but where it was. */
-export function HeldBlock({ holding, hourTall }: { holding: Holding; hourTall: number }) {
-  const { colours, grow } = useDesign();
+/** Something someone holds over the hours of a day, or draws there. It's `sized` while they only
+ *  change when it ends. */
+export function HeldBlock({
+  name,
+  hue,
+  minutes,
+  hours,
+  lies = liesOn(0, 1),
+  top = 0,
+  sized = false,
+}: {
+  name: string;
+  hue: Hue;
+  minutes: number;
+  hours: string;
+  lies?: Lies;
+  /** Where it starts, in points from the top of what it's in. */
+  top?: number;
+  sized?: boolean;
+}) {
+  const { colours, sizes } = useDesign();
   const styles = useStyles();
-  const held = useRead(holding.held, (now) => now);
-  if (!held) return null;
-  const { at, minutes, hue, name, on, sized } = held;
-  const stays = on !== null && at === on.at && held.day === held.from;
-  const height = at === null ? grow(shortestBlock) : tallOf(minutes, hourTall, grow);
-  const small = height < grow(smallUnder);
+  const height = useTall(minutes);
+  const small = height < sizes.shortBlock;
   const { block, blockEdge } = colours.hues[hue];
   return (
     <View
+      aria-hidden
       style={[
         styles.block,
         styles.held,
         clipped,
         small && styles.small,
-        {
-          height,
-          ...(stays ? columnOf(on.column, on.columns) : columnOf(0, 1)),
-          borderColor: blockEdge,
-          backgroundColor: block,
-        },
+        { top, height, ...liesAt(lies), borderColor: blockEdge, backgroundColor: block },
       ]}
     >
       <View style={[styles.words, !small && styles.wide]}>
         <Words kind="atHour" numberOfLines={1} style={styles.name}>
-          {name || "No name"}
+          {name}
         </Words>
       </View>
       <Words kind="hours" numberOfLines={1} style={styles.hours}>
-        {at !== null ? hoursWords(at, minutes) : on ? "Without a time" : ""}
+        {hours}
       </Words>
       {sized ? <View style={styles.edgeShown} /> : null}
     </View>
   );
 }
 
-function columnOf(column: number, columns: number) {
-  const share = 100 / columns;
-  return {
-    left: `calc(${column * share}% + ${betweenColumns}px)`,
-    width: `calc(${share}% - ${2 * betweenColumns}px)`,
-  } as object;
-}
-
 const betweenColumns = 2;
 
-function useBlockParts(id: string, place: string) {
+function liesAt(lies: Lies): object {
+  return lies;
+}
+
+function useTall(minutes: number): number {
+  const { grow, sizes } = useDesign();
+  return Math.max(grow(shortestBlock), (minutes / 60) * sizes.hour - 3);
+}
+
+/** Notes something the calendar shows as a row of its page, which its own page opens from. What it
+ *  gives is for its views. */
+export function useBlockParts(id: string, place: string) {
   const { rows } = use(PagePartsContext);
   const row = useRef<HostInstance>(null);
   const opens = useRef<HostInstance>(null);
@@ -273,6 +302,7 @@ function useBlockParts(id: string, place: string) {
         return element(name.current);
       },
       mark: null,
+      standsApart: true,
     });
     return () => {
       rows.delete(place);
@@ -290,15 +320,15 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     flexWrap: "wrap",
     alignContent: "flex-start",
     columnGap: spacing.beside,
-    paddingVertical: grow(5) - lines.hair,
-    paddingHorizontal: spacing.beside - lines.hair,
+    paddingVertical: spacing.aboveBlock - lines.hair,
+    paddingHorizontal: spacing.besideBlock - lines.hair,
     borderWidth: lines.hair,
     borderRadius: radii.block,
     userSelect: "none",
   },
   small: {
     flexDirection: "row",
-    paddingVertical: grow(2) - lines.hair,
+    paddingVertical: spacing.aboveShortBlock - lines.hair,
     columnGap: spacing.close,
   },
   named: {
@@ -308,10 +338,14 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     ...outlined,
   },
   onlyShown: onlyShown({ colours, grow, lines, radii }),
-  open: { outlineWidth: lines.naming, outlineColor: colours.faint, ...outlined },
-  arrow: { marginTop: grow(5) },
+  open: { outlineWidth: lines.naming, ...outlined },
+  openElsewhere: { outlineColor: colours.faint },
+  over: { boxShadow: `0 0 0 ${betweenColumns}px ${colours.paper}` },
+  arrow: { marginTop: spacing.aboveBlock - 1 },
   moved: { opacity: whileHeld },
   held: {
+    zIndex: 1,
+    pointerEvents: "none",
     boxShadow: `0 ${grow(12)}px ${grow(24)}px ${grow(-8)}px ${colours.heldShadow}, 0 2px 5px ${colours.closeShadow}`,
   },
   words: {

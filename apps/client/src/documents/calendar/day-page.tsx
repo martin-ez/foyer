@@ -38,7 +38,7 @@ import { covered } from "../frame/covered";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
 import { TurnButtons, TurningPage } from "../frame/turning-page";
-import { calendarMonth, firstOf } from "../household/calendar-month";
+import { firstOf, showCalendarAt } from "../household/calendar-at";
 import { clock, useClock } from "../household/clock";
 import { dayTitle } from "../household/date-words";
 import { useHousehold, useRead, useView } from "../household/household-context";
@@ -48,14 +48,18 @@ import { CaretInSight } from "../writing/caret-in-sight";
 import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
 import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
-import { BlockOf, EventBlock, HeldBlock, whileHeld } from "./block";
-import { type DayFacts, dayFacts, type EventNameFacts, type NameFacts } from "./day-facts";
-import { startAt } from "./day-layout";
+import { BlockOf, EventBlock, HeldBlock, liesOn, whileHeld } from "./block";
+import {
+  type DayFacts,
+  dayFacts,
+  type EventNameFacts,
+  hoursWords,
+  type NameFacts,
+} from "./day-facts";
+import { startAt, step } from "./day-layout";
 import { EventCard } from "./event-card";
 import { type Ground, type Held, Holding } from "./holding";
-import { useMinuteOfDay } from "./minute-of-day";
-
-const hourTall = 44;
+import { NowLine } from "./now-line";
 
 /** A day of the calendar: how many tasks it has, what's named above its hours, and what's at each of
  *  them. A swipe or an arrow turns to the day before or after. */
@@ -76,8 +80,9 @@ export function DayPage({ day: opened }: { day: string }) {
   useLayoutEffect(
     () =>
       afterMoves(() => {
+        const { today } = clock.get();
         const month = firstOf(day);
-        calendarMonth.set(month === firstOf(clock.get().today) ? null : month);
+        showCalendarAt(month === firstOf(today) ? today : month, today);
       }),
     [day],
   );
@@ -140,7 +145,7 @@ function useHolding(day: string, of: GroundOfDay, turning: ReturnType<typeof use
       return {
         day,
         firstHour,
-        hourTall: design.grow(hourTall),
+        hourTall: design.sizes.hour,
         hours,
         window,
         scroll: parts.scroll,
@@ -182,11 +187,27 @@ const asFar = { translateY: { at: [-farthest, farthest], is: [-farthest, farthes
 
 function Over({ holding }: { holding: Holding }) {
   const styles = useStyles();
-  const { grow } = useDesign();
   return (
     <MovedView motion={holding.top} look={asFar} style={styles.over}>
-      <HeldBlock holding={holding} hourTall={grow(hourTall)} />
+      <HeldOne holding={holding} />
     </MovedView>
+  );
+}
+
+function HeldOne({ holding }: { holding: Holding }) {
+  const held = useRead(holding.held, (now) => now);
+  if (!held) return null;
+  const { at, minutes, on, day, from, name, hue, sized } = held;
+  const stays = on !== null && at === on.at && day === from;
+  return (
+    <HeldBlock
+      name={name || "No name"}
+      hue={hue}
+      minutes={at === null ? step : minutes}
+      hours={at !== null ? hoursWords(at, minutes) : on ? "Without a time" : ""}
+      sized={sized}
+      {...(stays ? { lies: on.lies } : {})}
+    />
   );
 }
 
@@ -404,10 +425,15 @@ const Hours = memo(function Hours({
 }) {
   const editor = useEditor();
   const { today } = useClock();
-  const { grow } = useDesign();
+  const { sizes } = useDesign();
   const styles = useStyles();
   const wasTyping = useRef(false);
-  const tall = grow(hourTall);
+  const tall = sizes.hour;
+  const away = useRead(holding.held, (held) =>
+    held?.from === day
+      ? ({ place: held.place, look: held.sized ? "gone" : "pale" } as const)
+      : null,
+  );
   const shown = Array.from({ length: hoursInDay - firstHour }, (_, index) => firstHour + index);
   const add = ({ nativeEvent }: GestureResponderEvent) => {
     if (wasTyping.current || !grid.current) return;
@@ -446,7 +472,7 @@ const Hours = memo(function Hours({
               key={block.place}
               block={block}
               top={top}
-              hourTall={tall}
+              lies={liesOn(block.column / block.columns, 1 / block.columns)}
               isOpen={block.place === openEvent}
               onOpen={onOpenEvent}
             />
@@ -456,29 +482,19 @@ const Hours = memo(function Hours({
               paper={paper}
               block={block}
               top={top}
-              hourTall={tall}
-              holding={holding}
+              lies={liesOn(block.column / block.columns, 1 / block.columns)}
+              look={away?.place === block.place ? away.look : "whole"}
+              holds={holding}
             />
           );
         })}
-        {day === today ? <NowLine firstHour={firstHour} hourTall={tall} /> : null}
+        {day === today ? <NowLine firstHour={firstHour} /> : null}
       </View>
     </View>
   );
 });
 
 const usualStart = 9 * 60;
-
-function NowLine({ firstHour, hourTall }: { firstHour: number; hourTall: number }) {
-  const styles = useStyles();
-  const minute = useMinuteOfDay();
-  if (minute < firstHour * 60) return null;
-  return (
-    <View aria-hidden style={[styles.now, { top: (minute / 60 - firstHour) * hourTall - 1 }]}>
-      <View style={styles.nowDot} />
-    </View>
-  );
-}
 
 const useStyles = stylesFrom(({ colours, grow, lines, sizes, spacing }) => ({
   day: { marginTop: grow(-20) },
@@ -508,7 +524,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, sizes, spacing }) => ({
   },
   labels: { width: grow(52) },
   label: {
-    height: grow(hourTall),
+    height: sizes.hour,
     marginTop: grow(-6),
     marginBottom: grow(6),
     paddingRight: grow(8),
@@ -517,28 +533,9 @@ const useStyles = stylesFrom(({ colours, grow, lines, sizes, spacing }) => ({
   grid: { flex: 1, borderLeftWidth: lines.hair, borderLeftColor: colours.rule },
   today: { backgroundColor: colours.today },
   hour: {
-    height: grow(hourTall),
+    height: sizes.hour,
     borderTopWidth: lines.hair,
     borderTopColor: colours.rule,
-  },
-  now: {
-    position: "absolute",
-    left: -sizes.nowDot / 2,
-    right: 0,
-    zIndex: 1,
-    height: lines.now,
-    borderRadius: lines.now / 2,
-    backgroundColor: colours.red,
-    pointerEvents: "none",
-  },
-  nowDot: {
-    position: "absolute",
-    left: 0,
-    top: (lines.now - sizes.nowDot) / 2,
-    width: sizes.nowDot,
-    height: sizes.nowDot,
-    borderRadius: sizes.nowDot / 2,
-    backgroundColor: colours.red,
   },
   over: {
     position: "absolute",

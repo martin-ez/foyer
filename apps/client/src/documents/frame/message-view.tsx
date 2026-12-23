@@ -10,6 +10,7 @@ import { covered } from "./covered";
 import { useFrame } from "./frame-context";
 import { type Message, messages } from "./messages";
 import { useStore } from "./store";
+import { companionOf } from "./trail";
 
 const rising = { translateY: track(8, 0), opacity: track(0, 1) };
 const fading = { opacity: track(0, 1) };
@@ -74,12 +75,14 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
 function usePlaceOnWideScreen(under: number) {
   const { beside, spacing } = useDesign();
   const { width } = useWindowDimensions();
-  const { places } = useFrame();
+  const { places, library } = useFrame();
   const { trail } = useStore(places.place);
   const inUse = useStore(places.inUse);
   if (fitOf(width) === 1) return null;
-  const { columns, first, blocksLeft } = wideLayout(trail, width, beside);
-  const other = columns.length === 2 && trail[first]?.id === inUse ? columns[1] : undefined;
+  const companion = companionOf(trail, library.besideOf);
+  const { columns, first, blocksLeft } = wideLayout([...trail, ...companion], width, beside);
+  const isClear = companion.length > 0 || trail[first]?.id === inUse;
+  const other = columns.length === 2 && isClear ? columns[1] : undefined;
   const isOver = under > 0 && !other;
   return {
     left: other?.left ?? blocksLeft,

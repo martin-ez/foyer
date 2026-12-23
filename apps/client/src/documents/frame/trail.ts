@@ -8,6 +8,15 @@ export type Step = { id: string; way: "place" | "row" | "listed" | "link"; row?:
 /** The way someone came to the page they're on, from a place of the menu to the page itself. */
 export type Trail = readonly [Step, ...Step[]];
 
+/** What stands beside the place of a `trail` while nothing is open from it, if anything does. */
+export function companionOf(
+  trail: Trail,
+  besideOf: (id: string) => string | null,
+): readonly Step[] {
+  const id = trail.length === 1 ? besideOf(trail[0].id) : null;
+  return id === null ? [] : [{ id, way: "place" }];
+}
+
 /** Where one trail leads from another: `deeper` is the page that comes or goes over the page
  *  `shallower` ends on, and `up` whether it goes. */
 export type Move = { shallower: Trail; deeper: Trail; up: boolean };

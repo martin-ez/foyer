@@ -1,3 +1,4 @@
+import { HeldName } from "../calendar/held-name";
 import { useStore } from "../frame/store";
 import { OpenedPictures } from "../pictures/opened-picture";
 import { WritingTools } from "../writing/writing-tools";
@@ -18,12 +19,13 @@ export function Tools() {
   );
 }
 
-/** What shows over the whole screen: the row someone holds, and the picture they opened. */
+/** What shows over the whole screen: the row or the name of what someone holds, and the picture they opened. */
 export function OverAll() {
   const held = useStore(useHolding().held);
   return (
     <>
       {held ? <HeldCard held={held} /> : null}
+      <HeldName />
       <OpenedPictures />
     </>
   );

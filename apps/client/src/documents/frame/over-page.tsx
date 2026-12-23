@@ -4,6 +4,7 @@ import { designOnColumn, OwnDesign, useDesign } from "../design/design";
 import type { ColumnBox } from "./columns";
 import { useFrame } from "./frame-context";
 import { useStore } from "./store";
+import { lastOf } from "./trail";
 
 /** Where the column of each page in sight stands on a wide screen, by the page's id, or null on a
  *  phone. */
@@ -30,10 +31,13 @@ export function OverPage({ id, children }: { id: string; children: ReactNode }) 
   );
 }
 
-/** Lies over the page someone touched last. */
+/** Lies over the page of the way someone came that they touched last. */
 export function OverPageInUse({ children }: { children: ReactNode }) {
   const { places } = useFrame();
-  return <OverPage id={useStore(places.inUse)}>{children}</OverPage>;
+  const { trail } = useStore(places.place);
+  const inUse = useStore(places.inUse);
+  const isOnWay = trail.some(({ id }) => id === inUse);
+  return <OverPage id={isOnWay ? inUse : lastOf(trail).id}>{children}</OverPage>;
 }
 
 const styles = StyleSheet.create({ over: { zIndex: 40, pointerEvents: "box-none" } });

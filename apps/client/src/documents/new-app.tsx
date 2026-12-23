@@ -20,7 +20,7 @@ import { followClock } from "./household/follow-clock";
 import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
 import { HouseholdContext, useView } from "./household/household-context";
-import { type HouseholdLibrary, libraryOf } from "./household/library";
+import { besideOf, type HouseholdLibrary, libraryOf } from "./household/library";
 import { OpenedLately } from "./household/opened-lately";
 import { running } from "./household/running";
 import { Holding } from "./moving/holding";
@@ -166,7 +166,7 @@ function Ready({
   pages: HouseholdLibrary;
 }) {
   wayTo = pages.wayTo;
-  places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
+  places ??= new Places(thisBrowser, openThings, (id) => wayTo(id), besideOf);
   const at = places;
   const [editor] = useState(() => new Editor(household, sync, at, browserPhotos));
   const [holding] = useState(() => new Holding(editor, household));

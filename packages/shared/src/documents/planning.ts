@@ -8,7 +8,7 @@ import { dayOf, hasTime, movedTo, type WhenValue } from "./item";
 import { moveRowsToEnd } from "./moving";
 import type { OccurrenceValue } from "./series";
 import { shownIn } from "./time-zone";
-import { lasting, startingAt, withoutTime } from "./when";
+import { endingOn, lasting, startingAt, withoutTime } from "./when";
 import type { DocumentRows, Written } from "./writing";
 
 /** Starts a task for a day, the last line of a space such as the Inbox. */
@@ -25,12 +25,22 @@ export function addAt(
   spaceId: string,
   { day, at, minutes, timeZone }: { day: string; at: number; minutes: number; timeZone: string },
 ): Written {
+  return addDated(
+    spaceId,
+    lasting({ starts: `${day}T${timeOfDay(at)}`, ends: "", timeZone }, minutes),
+  );
+}
+
+/** Starts something on the calendar that lasts from a day to another. It belongs to a space without
+ *  being a line on its page. */
+export function addOver(spaceId: string, first: string, last: string): Written {
+  return addDated(spaceId, endingOn(onlyOn(first), last));
+}
+
+function addDated(spaceId: string, when: WhenValue): Written {
   const id = newId();
-  const when = lasting({ starts: `${day}T${timeOfDay(at)}`, ends: "", timeZone }, minutes);
-  return {
-    id,
-    changes: [change({ case: "itemCreate", value: { itemId: id, parentId: spaceId, when } })],
-  };
+  const value = { itemId: id, parentId: spaceId, when };
+  return { id, changes: [change({ case: "itemCreate", value })] };
 }
 
 /** When something is once it's put on a day of the calendar of a time zone: `at` some minutes into

@@ -6,6 +6,7 @@ import {
   heldLength,
   heldStart,
   startAt,
+  togetherIn,
 } from "../../src/documents/calendar/day-layout";
 
 const day = "2026-12-23";
@@ -63,6 +64,23 @@ describe("the blocks of a day", () => {
       ["a", 0, 2],
       ["b", 1, 2],
     ]);
+  });
+});
+
+describe("what shares the width of a day", () => {
+  it("is each group joined by being on at the same time", () => {
+    const blocks = blocksOf([
+      lasting("long", "09:00", "12:00"),
+      lasting("first", "09:30", "10:00"),
+      lasting("second", "11:30", "12:30"),
+      lasting("later", "12:30", "13:00"),
+    ]);
+
+    expect(togetherIn(blocks).map((group) => group.map(({ date }) => date.item.id))).toEqual([
+      ["long", "first", "second"],
+      ["later"],
+    ]);
+    expect(togetherIn([])).toEqual([]);
   });
 });
 

@@ -3,25 +3,36 @@ import {
   change,
   changeWhen,
   type DocumentRow,
+  datesBetween,
   dayOf,
   documentRows,
   inTimeZone,
   isHeading,
+  lastDayOf,
+  lengthOf,
+  moveDate,
   moveRows,
   moveRowsToEnd,
   movesAlong,
   moveToSpace,
+  type OccurrenceValue,
+  onToday,
   putInside,
   startingOn,
   stepRows,
   takeOut,
+  usualLength,
 } from "@foyer/shared/documents";
+import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { type DayPlace, type HeldRow, rowOver, whenHeldOn } from "../calendar/held-on-days";
 import { messages, named } from "../frame/messages";
 import { ask } from "../frame/questions";
 import { clock } from "../household/clock";
+import { movedWords } from "../household/date-words";
 import type { Household } from "../household/household";
-import { spaceName } from "../household/item-facts";
+import { hueOf, placeOf, spaceName } from "../household/item-facts";
+import { moveOnCalendar } from "../household/moving";
 import type { HouseholdView } from "../household/view";
 import type { ListRules, MovedRows, Paper } from "./paper";
 import type { Done } from "./undo";
@@ -99,6 +110,70 @@ export class Moves {
       return changeWhen(row, startingOn(before, now.today), current ?? null);
     });
     return this.#do(changes, `${this.#namesOf(ids)} ${are(ids)} on Today`);
+  }
+
+  /** The date someone holds of an item, as the calendar holds things: the one its page shows, or
+   *  the one it's on now. Without any, it's as if it was on today. */
+  dateOf(paper: Paper, id: string): HeldRow | null {
+    const item = this.#view.item(id);
+    if (!item) return null;
+    const { today, timeZone } = clock.get();
+    const date = this.#heldDate(paper, item);
+    const when = date?.when ?? startingOn(null, today);
+    const shown = inTimeZone(when, timeZone);
+    return {
+      id,
+      place: placeOf(id, date?.occurrence ?? ""),
+      occurrence: date?.occurrence ?? "",
+      when,
+      name: item.title,
+      hue: hueOf(this.#view, item.spaceId),
+      minutes: lengthOf(shown) ?? usualLength,
+      isTimeless: item.budget !== undefined,
+      first: dayOf(shown.starts),
+      last: lastDayOf(shown),
+    };
+  }
+
+  /** Puts items on a day of the calendar: at an hour, for as long as they last or an hour long, or on
+   *  the day itself, without a time in its heading. Those that repeat go just this once. */
+  putOnDay(paper: Paper, ids: readonly string[], place: DayPlace): boolean {
+    const now = clock.get();
+    const moved = ids.flatMap((id) => {
+      const item = this.#view.item(id);
+      const thing = this.dateOf(paper, id);
+      if (!item || !thing) return [];
+      const date = this.#heldDate(paper, item);
+      const when = whenHeldOn(rowOver(thing, place), now.timeZone);
+      return when ? [{ item, date, when }] : [];
+    });
+    const [only] = moved;
+    if (!only) return false;
+    if (moved.length === 1 && only.date) {
+      moveOnCalendar(this.#household, this.#doing, { id: only.item.id, ...only.date }, only.when);
+      return true;
+    }
+    const changes = moved.flatMap(({ item, date, when }) => {
+      if (date) return moveDate(item, date, when);
+      return changeWhen({ is: "item", id: item.id, position: item.position, item }, when, null);
+    });
+    const words = movedWords(only.when, now);
+    const theirs = moved.length > 1 ? words.replace(/^is/, "are") : words;
+    return this.#do(changes, `${this.#namesOf(moved.map(({ item }) => item.id))} ${theirs}`);
+  }
+
+  #heldDate(paper: Paper, item: Item): OccurrenceValue | null {
+    const now = clock.get();
+    const { today } = now;
+    const dates =
+      paper.day === null
+        ? []
+        : paper.day === today
+          ? onToday(this.#view, now)
+          : datesBetween(this.#view, now, paper.day, paper.day);
+    const listed = dates.find((date) => date.item.id === item.id);
+    const current = listed ?? this.#view.currentOf(item, now);
+    return current ? { occurrence: current.occurrence, when: current.when } : null;
   }
 
   /** Moves rows past the row above them, or below. A heading takes its lines along. */

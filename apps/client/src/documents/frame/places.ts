@@ -14,6 +14,7 @@ import { entriesAtOpening, leftLongAgo } from "./opening";
 import { Store } from "./store";
 import {
   backFrom,
+  companionOf,
   keyOf,
   lastOf,
   openedFrom,
@@ -42,15 +43,22 @@ export class Places {
   readonly openedAtNothing: boolean;
   #browser: Browser;
   #open: OpenThings;
+  readonly #besideOf: (id: string) => string | null;
   #entries: Entry[];
   #at: number;
   #wanted: Entry[];
   #going: ReturnType<typeof setTimeout> | null = null;
   #due = false;
 
-  constructor(browser: Browser, open: OpenThings, wayTo: (id: string) => Trail | null) {
+  constructor(
+    browser: Browser,
+    open: OpenThings,
+    wayTo: (id: string) => Trail | null,
+    besideOf: (id: string) => string | null = () => null,
+  ) {
     this.#browser = browser;
     this.#open = open;
+    this.#besideOf = besideOf;
     const kept = browser.entries.read();
     const at = browser.at();
     const tab = at !== null && kept?.[at] ? kept.slice(0, at + 1) : null;
@@ -87,7 +95,8 @@ export class Places {
   /** Whether someone sees the page `id`. */
   isShown(id: string): boolean {
     const { trail } = this.place.get();
-    return trail.slice(-this.#fit).some((step) => step.id === id);
+    const companion = this.#fit > 1 ? companionOf(trail, this.#besideOf) : [];
+    return [...trail.slice(-this.#fit), ...companion].some((step) => step.id === id);
   }
 
   /** Says that someone touched the page `id`, or the last one when they don't see it. */

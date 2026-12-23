@@ -33,18 +33,18 @@ export type Turning = {
 };
 
 /** Turns something by a swipe on it or on a trackpad, or `byWheel`, by a mouse's wheel: `at` says
- *  which one is shown, and `onTurned` shows the one after, or the one before for -1. A swipe turns
- *  it once it's `past` that share of the width, or quick enough. */
+ *  which one is shown, and `onTurned` shows the one after, or the one before for -1. A swipe, `byTouch`
+ *  alone or by a mouse too, turns it `past` that share of the width, or once it's quick enough. */
 export function useTurning(
   at: string,
   onTurned: (by: number) => void,
-  { past = 0.3, byWheel = false } = {},
+  { past = 0.3, byWheel = false, byTouch = false } = {},
 ): Turning {
   const view = useRef<HostInstance>(null);
   const [motion] = useState(() => new Motion(0));
   const [width, setWidth] = useState(0);
-  const latest = useRef({ onTurned, width, past, byWheel });
-  latest.current = { onTurned, width, past, byWheel };
+  const latest = useRef({ onTurned, width, past, byWheel, byTouch });
+  latest.current = { onTurned, width, past, byWheel, byTouch };
   useLayoutEffect(() => {
     if (!view.current) return;
     const element = elementOf(view.current);
@@ -90,9 +90,11 @@ export function useTurning(
       else motion.to(0, paces.turn);
     };
     const swipes = {
-      onPointerDown: ({ nativeEvent: { pageX }, timeStamp }) => {
+      onPointerDown: ({ nativeEvent: { pageX, pointerType }, timeStamp }) => {
         swiped = false;
-        pull = pageX < leftEdge ? null : { x: pageX, at: timeStamp, holds: false };
+        const isElsewhere = pageX < leftEdge;
+        const isMouse = latest.current.byTouch && pointerType === "mouse";
+        pull = isElsewhere || isMouse ? null : { x: pageX, at: timeStamp, holds: false };
       },
       onPointerMove: ({ nativeEvent: { pageX, pointerId } }) => {
         if (!pull) return;

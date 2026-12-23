@@ -79,6 +79,7 @@ export const icons = {
   back: "M15 5l-7 7 7 7",
   next: "M9 6l6 6-6 6",
   unfold: "M7 10l5 5 5-5",
+  before: "M7 14l5-5 5 5",
   open: "M5 12h14M13 6l6 6-6 6",
   stopTyping: "M6 9l6 6 6-6",
   link: "M8.5 12a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M15.5 8.5V13a2.5 2.5 0 0 0 5 0v-1a8.5 8.5 0 1 0-3.5 6.9",
