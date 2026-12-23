@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @foyer/shared generate && mkdir -p .wrangler/no-web-app && WRANGLER_SEND_METRICS=false CLOUDFLARE_CF_FETCH_ENABLED=false node scripts/dev.mjs --assets .wrangler/no-web-app",
-    "deploy": "pnpm --filter @foyer/shared generate && pnpm --filter @foyer/client export-web && wrangler deploy",
+    "deploy": "pnpm --filter @foyer/client export-web && wrangler deploy",
     "preview": "node scripts/preview.mjs",
     "restore": "node scripts/restore.mjs",
     "convert": "node scripts/convert.mjs",
