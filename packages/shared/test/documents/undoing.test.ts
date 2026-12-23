@@ -22,6 +22,7 @@ import {
   WhenSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { describe, expect, it } from "vitest";
 
 const [home, id, other] = [newId(), newId(), newId()];
@@ -151,6 +152,42 @@ describe("taking back what someone did", () => {
     expect(undone([])).toMatchObject([
       { case: "occurrenceSet", value: { occurrence, skipped: false } },
     ]);
+  });
+});
+
+describe("taking back a change to a space", () => {
+  const space = (values: { colour?: string; shared?: boolean; title?: string } = {}) => {
+    const { title = "Garden", colour = "sage", shared = false } = values;
+    const facts = create(SpaceSchema, { kind: SpaceKind.ORDINARY, colour, shared });
+    return item({ parentId: "", position: "", title, space: facts });
+  };
+
+  it("puts back its colour, unless someone has changed it since", () => {
+    const { changes, isAsLeft } = back(
+      things([space()]),
+      things([space({ colour: "plum" })]),
+      change({ case: "spaceSetColour", value: { spaceId: id, colour: "plum" } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetColour", value: { spaceId: id, colour: "sage" } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ colour: "plum", shared: true })]))).toBe(true);
+    expect(isAsLeft(things([space({ colour: "moss" })]))).toBe(false);
+  });
+
+  it("puts back who sees it, whatever the household called it since", () => {
+    const { changes, isAsLeft } = back(
+      things([space()]),
+      things([space({ shared: true })]),
+      change({ case: "spaceSetShared", value: { spaceId: id, shared: true } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetShared", value: { spaceId: id, shared: false } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ shared: true, title: "Garden 2" })]))).toBe(true);
+    expect(isAsLeft(things([space()]))).toBe(false);
   });
 });
 

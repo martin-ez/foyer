@@ -22,12 +22,16 @@ export type Typed<Place extends { id: string }> = {
   to: number;
 };
 
-/** Where words are typed, for taking them back. */
-export type Words<Place extends { id: string }> = {
+/** Where words are typed and changes are made, for taking them back. */
+export type Pages<Place extends { id: string }> = {
   /** Whether a row or a title still says what was typed there. */
   areAsLeft(typed: Typed<Place>): boolean;
   /** Puts back what was typed over. False when it can't be written in, which it says. */
   putBack(typed: Typed<Place>): boolean;
+  /** Makes changes. False when they can't be made, which it says. */
+  make(...changes: ChangeValue[]): boolean;
+  /** Makes the changes that take something back. False when they can't be made, which it says. */
+  makeBack(...changes: ChangeValue[]): boolean;
 };
 
 /** One thing someone did, which can be taken back as a whole. */
@@ -35,7 +39,9 @@ export type Done = { readonly id: number };
 
 type ChangesBack = (now: HouseholdView) => ChangeValue[] | null;
 
-type Part<Place extends { id: string }> = { typed: Typed<Place> } | { undoing: ChangesBack };
+type Part<Place extends { id: string }> =
+  | { typed: Typed<Place> }
+  | { undoing: ChangesBack; ids: readonly string[] };
 
 type Entry<Place extends { id: string }> = Done & {
   parts: Part<Place>[];
@@ -53,21 +59,22 @@ export class Undo<Place extends { id: string }> {
   /** Whether there's anything to take back. */
   readonly canTakeBack = new Store(false);
   readonly #household: Household;
-  readonly #words: Words<Place>;
+  readonly #pages: Pages<Place>;
   readonly #entries: Entry<Place>[] = [];
   #last = 0;
   #together: Entry<Place> | null = null;
 
-  constructor(household: Household, words: Words<Place>) {
+  constructor(household: Household, pages: Pages<Place>) {
     this.#household = household;
-    this.#words = words;
+    this.#pages = pages;
   }
 
   /** Makes changes as one thing someone did. Gives null when they can't be made, which it says, or
    *  there's nothing to change. */
   make(...changes: ChangeValue[]): Done | null {
     const undoing = this.#changed(changes);
-    return undoing && this.#note({ undoing }, changes.flatMap(idsChangedBy));
+    const ids = changes.flatMap(idsChangedBy);
+    return undoing && this.#note({ undoing, ids }, changes.flatMap(idsToTidy));
   }
 
   /** Adds a picture with changes that make its line, as part of something they did when that was the
@@ -75,21 +82,19 @@ export class Undo<Place extends { id: string }> {
   addPicture(files: PictureFiles, changes: ChangeValue[], done: Done | null): Done {
     const undoing = this.#changedBy(changes, () => this.#household.makePicture(files, ...changes));
     const last = this.#entries.at(-1);
-    if (!done || last?.id !== done.id) {
-      return this.#note({ undoing }, changes.flatMap(idsChangedBy));
-    }
-    last.parts.push({ undoing });
+    const ids = changes.flatMap(idsChangedBy);
+    if (!done || last?.id !== done.id) return this.#note({ undoing, ids }, ids);
+    last.parts.push({ undoing, ids });
     return last;
   }
 
   /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
-   *  go with it when it's taken back. */
+   *  go with it when it's taken back. Nothing follows from a space's colour or who sees it. */
   follow(...changes: ChangeValue[]): boolean {
     const undoing = this.#changed(changes);
-    const last = this.#together ?? this.#entries.at(-1);
-    if (undoing && last && changes.flatMap(idsChangedBy).some((id) => last.ids.has(id))) {
-      last.parts.push({ undoing });
-    }
+    const last = this.#together ?? this.#entries.findLast(({ ids }) => ids.size > 0);
+    const ids = changes.flatMap(idsChangedBy);
+    if (undoing && last && ids.some((id) => last.ids.has(id))) last.parts.push({ undoing, ids });
     return undoing !== null;
   }
 
@@ -152,20 +157,29 @@ export class Undo<Place extends { id: string }> {
     this.canTakeBack.set(false);
   }
 
+  /** Forgets what was done to something that was never kept, such as a space nobody named. */
+  forgetAbout(id: string) {
+    const isAbout = (part: Part<Place>) =>
+      "typed" in part ? part.typed.at.id === id : part.ids.includes(id);
+    const others = this.#entries.filter(({ parts }) => !parts.some(isAbout));
+    this.#entries.splice(0, this.#entries.length, ...others);
+    this.canTakeBack.set(others.length > 0);
+  }
+
   #puttingBack(part: Part<Place>): (() => boolean) | null {
     if ("typed" in part) {
       const { typed } = part;
-      return this.#words.areAsLeft(typed) ? () => this.#words.putBack(typed) : null;
+      return this.#pages.areAsLeft(typed) ? () => this.#pages.putBack(typed) : null;
     }
     const changes = part.undoing(this.#household.view.get());
-    return changes && (() => this.#household.make(...changes));
+    return changes && (() => this.#pages.makeBack(...changes));
   }
 
   #changed(changes: readonly ChangeValue[]): ChangesBack | null {
     if (changes.length === 0) return null;
     let isMade = true;
     const undoing = this.#changedBy(changes, () => {
-      isMade = this.#household.make(...changes);
+      isMade = this.#pages.make(...changes);
     });
     return isMade ? undoing : null;
   }
@@ -214,6 +228,11 @@ export class Undo<Place extends { id: string }> {
     this.canTakeBack.set(this.#entries.length > 0);
     return entry;
   }
+}
+
+function idsToTidy(change: ChangeValue): string[] {
+  const isOfSpace = change.case === "spaceSetColour" || change.case === "spaceSetShared";
+  return isOfSpace ? [] : idsChangedBy(change);
 }
 
 function draftedIn({ rows }: HouseholdView) {

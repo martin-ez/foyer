@@ -66,7 +66,7 @@ import type { PictureFiles, Sync } from "../sync/sync";
 import type { Writing } from "../sync/writing";
 import { WritingInDraft } from "../sync/writing-in-draft";
 import { Moves } from "./moves";
-import { makeSpace, type NewSpace, startSpace } from "./new-space";
+import { changedSpace, makeSpace, type NewSpace, startSpace } from "./new-space";
 import type { ListRules, Paper } from "./paper";
 import { type SlashChoice, slashChoices, slashWord } from "./slash";
 import { type Done, type Typed, Undo } from "./undo";
@@ -190,6 +190,8 @@ export class Editor {
     this.#undo = new Undo(household, {
       areAsLeft: (typed) => this.#isAsTyped(typed),
       putBack: (typed) => this.#putBack(typed),
+      make: (...changes) => this.#makeOrKeep(...changes),
+      makeBack: (...changes) => this.#makeBack(...changes),
     });
     this.#undo.canTakeBack.follow(() => this.#lookForDone());
     this.moves = new Moves(household, this, this.nameOf);
@@ -750,6 +752,7 @@ export class Editor {
   /** Makes a space, whose page opens waiting for its name. */
   addSpace() {
     this.stop();
+    this.#dropNewSpace();
     const space = startSpace(this.#view, "ochre");
     this.#newSpace = space;
     this.#showDrafts();
@@ -759,16 +762,13 @@ export class Editor {
 
   /** Gives a space another colour, for everyone who sees it. */
   setSpaceColour(spaceId: string, colour: SpaceColour) {
-    if (this.#changeNewSpace(spaceId, { colour })) return;
-    this.#household.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
+    if (this.#view.item(spaceId)?.space?.colour === colour) return;
+    this.#undo.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
   }
 
   /** Shares a space with everyone, or while it holds nothing, makes it private again. */
   setSpaceShared(spaceId: string, shared: boolean) {
-    const does = change({ case: "spaceSetShared", value: { spaceId, shared } });
-    if (this.isNewSpace(spaceId) && this.#household.connection.online.get()) {
-      this.#changeNewSpace(spaceId, { shared });
-    } else this.#household.make(does);
+    this.#undo.make(change({ case: "spaceSetShared", value: { spaceId, shared } }));
   }
 
   /** Closes the panel, and goes back to typing if that's what it was opened from. */
@@ -917,13 +917,13 @@ export class Editor {
   }
 
   #takeBackStored(done?: Done) {
-    this.#save();
+    this.#saveWords();
     const before = this.on.get();
     const rows = before ? this.#rowsIn(before.parentId) : [];
     this.#typesOn = before?.typing === true;
     this.#undo.takeBack(done);
     this.#typesOn = false;
-    this.#save();
+    this.#saveWords();
     const on = this.on.get();
     if (on && this.#row?.id !== on.id) this.#goOnAs(on.id);
     if (before && !this.on.get()) this.#goOnInPlaceOf(before, rows);
@@ -1011,10 +1011,7 @@ export class Editor {
   #write(id: string): Writing | WritingInDraft | null {
     if (this.isNewSpace(id)) {
       const text = this.#newSpace?.name ?? "";
-      return new WritingInDraft({ id, text, isItem: true }, (does) => {
-        const name = does.case === "itemSetTitle" ? does.value.title : "";
-        return this.#changeNewSpace(id, { name });
-      });
+      return new WritingInDraft({ id, text, isItem: true }, (does) => this.#changeNewSpace(does));
     }
     if (!this.#household.isDrafted(id)) return this.#household.act(() => this.#sync.write(id));
     const { item, line } = this.#view.rows;
@@ -1052,9 +1049,15 @@ export class Editor {
 
   #save() {
     const on = this.on.get();
-    if (on && this.#row?.id === on.id) this.#commit(on.text);
-    this.#household.act(() => this.#writing?.save());
+    if (on && this.#isDraft(on.id)) this.#commit(on.text);
+    this.#saveWords();
     if (this.#newSpace?.name.trim()) this.#makeSpace();
+  }
+
+  #saveWords() {
+    const on = this.on.get();
+    if (on && this.#hasWordsInNewRow()) this.#commit(on.text);
+    this.#household.act(() => this.#writing?.save());
     this.keepTyped();
   }
 
@@ -1103,11 +1106,48 @@ export class Editor {
     return made;
   }
 
-  #changeNewSpace(id: string, values: Partial<NewSpace>): boolean {
-    if (this.#newSpace?.id !== id) return false;
-    this.#newSpace = { ...this.#newSpace, ...values };
+  #makeOrKeep(...changes: ChangeValue[]): boolean {
+    const [first] = changes;
+    if (first && changes.length === 1 && this.#changeNewSpace(first)) return true;
+    return this.#household.make(...changes);
+  }
+
+  #makeBack(...changes: ChangeValue[]): boolean {
+    const shares = changes.find((each) => each.case === "spaceSetShared");
+    if (shares) {
+      const { spaceId } = shares.value;
+      this.#leaveEmptyRowIn(spaceId);
+      const { rows, ink } = this.#holds(spaceId);
+      if (rows || ink) {
+        const name = named(spaceName(this.#view, spaceId));
+        messages.say(`${name} has something in it, so Undo can’t change who sees it`);
+        return false;
+      }
+    }
+    return this.#makeOrKeep(...changes);
+  }
+
+  #leaveEmptyRowIn(itemId: string) {
+    const on = this.on.get();
+    const isNewRow = on && (this.#isDraft(on.id) || this.#made.has(on.id));
+    if (isNewRow && on.parentId === itemId && on.text === "") this.stop();
+  }
+
+  #changeNewSpace(does: ChangeValue): boolean {
+    const space = this.#newSpace && changedSpace(this.#newSpace, does);
+    if (!space) return false;
+    if (does.case === "spaceSetShared" && !this.#household.connection.online.get()) return false;
+    this.#newSpace = space;
     this.#showDrafts();
     return true;
+  }
+
+  #dropNewSpace() {
+    const space = this.#newSpace;
+    if (!space) return;
+    this.#newSpace = null;
+    this.#undo.forgetAbout(space.id);
+    this.#showDrafts();
   }
 
   #makeSpace(): boolean {
@@ -1781,9 +1821,7 @@ export class Editor {
     const space = this.#newSpace;
     if (space && !this.#isOpen(space.id)) {
       whenStill(() => {
-        if (this.#newSpace?.id !== space.id || this.#isOpen(space.id)) return;
-        this.#newSpace = null;
-        this.#showDrafts();
+        if (this.#newSpace?.id === space.id && !this.#isOpen(space.id)) this.#dropNewSpace();
       });
     }
     const opened = this.#opened;

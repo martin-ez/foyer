@@ -27,8 +27,8 @@ export type Undoing = {
 };
 
 /** How to take back `changes` that a person made `today`, from what there was before and after them.
- *  It leaves out what isn't about an item or a line, such as a space's colour, so there may be
- *  nothing to take back. */
+ *  It leaves out what isn't about an item or a line, such as how the pages are painted, so there may
+ *  be nothing to take back. */
 export function takesBack(
   before: Things,
   after: Things,
@@ -132,6 +132,11 @@ function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
       else add(repeatOf, ...(repeat ? [setsWhen, setsRepeat] : [setsRepeat, setsWhen]));
     }
     add(iconOf, change({ case: "itemSetIcon", value: { itemId: id, icon } }));
+    if (was.space) {
+      const { colour, shared } = was.space;
+      add(colourOf, change({ case: "spaceSetColour", value: { spaceId: id, colour } }));
+      add(isShared, change({ case: "spaceSetShared", value: { spaceId: id, shared } }));
+    }
   }
   const { parentId, position } = was;
   add(placeOf, change({ case: "move", value: { id, parentId, position } }));
@@ -170,6 +175,8 @@ const wordsOf = (thing?: Thing) => (!thing ? "" : isItem(thing) ? thing.title : 
 const placeOf = ({ parentId, position }: Thing) => `${parentId} ${position}`;
 const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
 const iconOf = (thing: Thing) => (isItem(thing) ? thing.icon : "");
+const colourOf = (thing: Thing) => (isItem(thing) ? (thing.space?.colour ?? "") : "");
+const isShared = (thing: Thing) => String(isItem(thing) && thing.space?.shared);
 const amountOf = (thing: Thing) => String(isItem(thing) && thing.budget?.amount);
 const kindOf = (thing: Thing) => String(isItem(thing) && thing.budget?.kind);
 const kindAndPlaceOf = (thing: Thing) =>
