@@ -8,6 +8,7 @@ import {
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { debtOf, statementToTakeBack } from "../../src/documents/budget/budget-now";
 import {
   closeDraft,
   draftsListed,
@@ -168,6 +169,81 @@ describe("a draft of the Budget", () => {
 
     expect(device.view.asPlanned.item(itemId)?.title).toBe("Milk");
     expect(device.view.draft?.changes).toBe(0);
+  });
+});
+
+describe("a Debt's statement in a draft", () => {
+  let card: string;
+
+  beforeEach(() => {
+    card = device.item(DEBT, "Credit card", 250_00);
+  });
+
+  const cardItem = () => {
+    const item = device.found(card);
+    if (!item) throw new Error("There's no card.");
+    return item;
+  };
+  const sets = (balance: number) =>
+    changeOwed(cardItem(), device.view.rows.debtStatement.values(), { balance }, today).changes;
+  const owed = (view = device.view) => debtOf(view, cardItem(), today).statement?.balance;
+  const offered = () => statementToTakeBack(device.view, cardItem(), today);
+  const takeBack = (statementId = offered()?.id ?? "") =>
+    device.editor.make(change({ case: "debtDeleteStatement", value: { statementId } }));
+
+  it("is taken back when the draft sets it, which leaves the rest of the draft and the plan", () => {
+    device.make(...sets(4000_00));
+    start("Tighter");
+    device.make(...changeAmount(card, 300_00));
+    device.make(...sets(3500_00));
+    expect(offered()?.balance).toBe(3500_00n);
+    takeBack();
+
+    expect(owed()).toBe(4000_00n);
+    expect(owed(device.view.asPlanned)).toBe(4000_00n);
+    expect(amountOf(card)).toBe(300_00);
+    expect(device.view.draft?.changes).toBe(1);
+  });
+
+  it("isn't offered to be taken back when it's the plan's, and stays if it's asked for", () => {
+    device.make(...sets(4000_00));
+    const [planned] = device.view.rows.debtStatement.keys();
+    expect(offered()?.id).toBe(planned);
+    start("Tighter");
+    expect(offered()).toBeNull();
+    takeBack(planned);
+
+    expect(owed()).toBe(4000_00n);
+    expect(owed(device.view.asPlanned)).toBe(4000_00n);
+    expect(device.view.draft?.changes).toBe(0);
+  });
+
+  it("comes back with Undo", () => {
+    start("Tighter");
+    device.make(...changeAmount(card, 300_00));
+    device.make(...sets(3500_00));
+    takeBack();
+    expect(owed()).toBeUndefined();
+    device.editor.takeBack();
+
+    expect(owed()).toBe(3500_00n);
+    expect(amountOf(card)).toBe(300_00);
+    expect(device.view.asPlanned.rows.debtStatement.size).toBe(0);
+  });
+
+  it("is the plan's once the draft is, so another draft can't take it back", () => {
+    const loan = device.item(DEBT, "Car loan", 380_00);
+    start("Tighter");
+    device.make(...sets(3500_00));
+    makeThePlan(device.household);
+    expect(offered()?.balance).toBe(3500_00n);
+
+    start("Tighter still");
+    expect(offered()).toBeNull();
+    device.make(...sets(3000_00));
+    expect(offered()?.balance).toBe(3000_00n);
+    const loanItem = device.found(loan);
+    expect(loanItem && statementToTakeBack(device.view, loanItem, today)).toBeNull();
   });
 });
 

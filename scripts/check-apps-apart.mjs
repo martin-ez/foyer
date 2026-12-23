@@ -32,7 +32,7 @@ const signingIn = [
 
 const readingLanguages = ["apps/server/src/currency"];
 
-const readingCloudflaresUsage = ["apps/server/src/usage"];
+const readingCloudflaresUsage = ["apps/server/src/usage", "apps/server/test/cloudflare-analytics"];
 
 const askingGoogle = [
   "apps/server/src/fake-google",

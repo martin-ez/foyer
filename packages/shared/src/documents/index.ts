@@ -154,6 +154,7 @@ export {
 } from "./picture";
 export {
   addAt,
+  addOver,
   addTaskOn,
   inTimeZone,
   moveDate,

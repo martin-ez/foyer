@@ -14,7 +14,7 @@ import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { messages } from "../../../client/src/documents/frame/messages";
 import { lastOf } from "../../../client/src/documents/frame/trail";
-import { calendarMonth } from "../../../client/src/documents/household/calendar-month";
+import { showCalendarAt } from "../../../client/src/documents/household/calendar-at";
 import { clock } from "../../../client/src/documents/household/clock";
 import { type HeldDate, moveOnCalendar } from "../../../client/src/documents/household/moving";
 import { itemCreate } from "./device";
@@ -70,14 +70,14 @@ describe("adding on a day", () => {
     expect(rowsIn(page, inboxOf(page))).toEqual(["Buy bread", "Wrap the presents"]);
   });
 
-  it("starts from the month too: today, or the first day of another month", () => {
+  it("starts from the calendar too, on the day it's at", () => {
     const page = OpenEditor.onDay(phone, today);
-    const addFrom = (month: string) => {
-      calendarMonth.set(month);
+    const addFrom = (day: string) => {
+      showCalendarAt(day, today);
       page.editor.addTo("calendar");
       return lastOf(page.places.place.get().trail).id;
     };
-    expect(addFrom("2026-12-01")).toBe(today);
+    expect(addFrom(today)).toBe(today);
     expect(addFrom("2027-02-01")).toBe("2027-02-01");
 
     const opened = OpenEditor.onDay(phone, "2027-02-01", page);

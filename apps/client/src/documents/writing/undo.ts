@@ -2,7 +2,7 @@ import { type ChangeValue, idsChangedBy, takesBack, type Undoing } from "@foyer/
 import { messages } from "../frame/messages";
 import { Store } from "../frame/store";
 import { clock } from "../household/clock";
-import { changesDrafted, draftAsNow } from "../household/drafted";
+import { changesDrafted, draftAsNow, idsDrafted } from "../household/drafted";
 import type { Household } from "../household/household";
 import type { PictureFiles } from "../sync/sync";
 
@@ -170,9 +170,7 @@ export class Undo<Place extends { id: string }> {
     const drafted = changesDrafted(before, changes);
     const inDraft = takesBackOf(drafted);
     const others = takesBackOf(changes.filter((each) => !drafted.includes(each)));
-    const ids = [...new Set(drafted.flatMap(idsChangedBy))].filter(
-      (id) => before.has(id) || after.has(id),
-    );
+    const ids = idsDrafted(before, drafted).filter((id) => before.has(id) || after.has(id));
     return {
       changes: [...others.changes, ...draftAsNow(before, before.draft.id, ids)],
       isAsLeft: (now) => others.isAsLeft(now) && inDraft.isAsLeft(now),

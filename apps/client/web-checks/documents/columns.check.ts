@@ -1,8 +1,9 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
+  dragByDots,
   goTo,
   menuOf,
   openNewApp,
@@ -136,20 +137,4 @@ function columnsOf(page: Page): Promise<(string | null)[]> {
         .toSorted((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
         .map((column) => column.ariaLabel),
     );
-}
-
-async function dragByDots(page: Page, name: string, to: Locator, whileHeld = async () => {}) {
-  const row = rowOf(page, name);
-  await row.scrollIntoViewIfNeeded();
-  await row.hover();
-  const [dots, there] = [
-    await page.locator("[data-dots]").last().boundingBox(),
-    await to.boundingBox(),
-  ];
-  if (!dots || !there) throw new Error("There's nothing to drag there.");
-  await page.mouse.move(dots.x + dots.width / 2, dots.y + dots.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(there.x + there.width / 2, there.y + there.height / 2, { steps: 12 });
-  await whileHeld();
-  await page.mouse.up();
 }

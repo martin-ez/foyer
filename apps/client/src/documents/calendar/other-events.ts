@@ -24,8 +24,9 @@ export type EventFacts = {
   name: string;
   spoken: string;
   when: string;
-  /** The calendar it's from, such as "Ana’s work calendar". */
+  /** The calendar it's from, such as "Ana’s work calendar", and the name Google has for that. */
   calendar: string;
+  from: string;
   /** The address that opens Google Calendar on the day it starts. */
   address: string;
 };
@@ -55,6 +56,15 @@ export function otherEventsBetween(
   );
 }
 
+/** What the card of an event says, by its id, or null once it's gone. */
+export function eventCardOf(view: HouseholdView, clock: Clock, id: string): EventFacts | null {
+  const when = view.rows.otherEvent.get(id)?.when;
+  if (!when) return null;
+  const events = otherEventsBetween(view, clock, dayOf(when.starts), lastDayOf(when));
+  const event = events.find((each) => each.id === id);
+  return event ? eventFacts(event, "", clock) : null;
+}
+
 /** What a day shows of an event, which `says` when it is that day. */
 export function eventFacts(event: DatedEvent, says: string, clock: Clock): EventFacts {
   const { id, title, when, shown, first } = event;
@@ -65,6 +75,7 @@ export function eventFacts(event: DatedEvent, says: string, clock: Clock): Event
     spoken: [title || "No name", says, `from ${calendar}`].filter(Boolean).join(", "),
     when: `${whenWords(when, clock, true)}${timeOf(shown.starts) === "" ? ", all day" : ""}`,
     calendar,
+    from: event.calendar,
     address: `${googleCalendar}/r/day/${first.split("-").map(Number).join("/")}`,
   };
 }

@@ -1,3 +1,10 @@
+import {
+  type DayPlace,
+  heldOnDays,
+  isSamePlace,
+  placeForRow,
+  rowOver,
+} from "../calendar/held-on-days";
 import { type DropSpot, droppingOn } from "../frame/dropping";
 import { messages } from "../frame/messages";
 import { Store } from "../frame/store";
@@ -16,9 +23,13 @@ export type Held = {
   hasHeading: boolean;
 };
 
-/** What held rows are over: a place on a page, a space along the bottom of a phone, or a spot beside
- *  the columns of a wide screen. */
-export type Over = { paper: Paper; place: Place } | { spaceId: string } | { spot: DropSpot };
+/** What held rows are over: a place on a page, a space along the bottom of a phone, or on a wide
+ *  screen, a spot beside the columns or a place of the calendar's days. */
+export type Over =
+  | { paper: Paper; place: Place }
+  | { spaceId: string }
+  | { spot: DropSpot }
+  | { on: DayPlace };
 
 /** Rows of a page someone chose, in the order they lie. */
 export type Chosen = { paper: Paper; ids: readonly string[] };
@@ -88,6 +99,14 @@ export class Holding {
     return moves.canSend(held.ids) && this.#spaceAt(id) !== null;
   }
 
+  /** Where on the calendar's days what's held would go from a place of them, or null when it can't:
+   *  only what can be on Today can be on another day. */
+  goesOn(place: DayPlace): DayPlace | null {
+    const held = this.held.get();
+    if (!held || !this.#editor.moves.canPutOnToday(held.ids)) return null;
+    return placeForRow(place);
+  }
+
   /** Takes hold of a row, with what moves along with it, or with the others that are chosen. */
   lift(paper: Paper, id: string) {
     const { moves } = this.#editor;
@@ -111,6 +130,10 @@ export class Holding {
     if (isSame(over, this.over.get())) return;
     this.over.set(over);
     droppingOn.set(over && "spot" in over ? over.spot : null);
+    const held = this.held.get();
+    const date =
+      over && "on" in over && held ? this.#editor.moves.dateOf(held.paper, held.id) : null;
+    heldOnDays.set(over && "on" in over && date ? rowOver(date, over.on) : null);
   }
 
   /** Lets go of the held rows: where they are when they were moved, and otherwise they're chosen. */
@@ -125,6 +148,7 @@ export class Holding {
     if (!over) moves.sayWhyTheyStay(ids);
     else if ("spaceId" in over) moves.send(ids, over.spaceId);
     else if ("spot" in over) this.#dropOn(over.spot, ids);
+    else if ("on" in over) moves.putOnDay(paper, ids, over.on);
     else moves.land(over.paper, ids, over.place, paper);
   }
 
@@ -249,6 +273,9 @@ function isSame(one: Over | null, other: Over | null): boolean {
   if ("spaceId" in one) return "spaceId" in other && one.spaceId === other.spaceId;
   if ("spot" in one) {
     return "spot" in other && one.spot.id === other.spot.id && one.spot.kind === other.spot.kind;
+  }
+  if ("on" in one) {
+    return "on" in other && isSamePlace(one.on, other.on);
   }
   if (!("place" in other) || one.paper !== other.paper) return false;
   const [here, there] = [one.place, other.place];

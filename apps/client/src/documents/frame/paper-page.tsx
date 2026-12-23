@@ -29,7 +29,7 @@ import { TickButton } from "./tick-button";
 
 /** The page of a place or a space, or one of Settings' own: its name in large letters under its
  *  watercolour, whose shapes `seed` decides, with what's beside the name, such as the day, and
- *  what's on the page. One that `wears` a dab has only that in its corner. */
+ *  what's on the page. One that `wears` a dab has only that in its corner, or nothing at all. */
 export function PlacePage({
   seed,
   name,
@@ -45,7 +45,7 @@ export function PlacePage({
   name: string;
   hue: Hue;
   beside?: string;
-  wears?: "band" | "dab";
+  wears?: "band" | "dab" | "nothing";
   /** What's at the end of its bar. */
   end?: ReactNode;
   /** What lies over the name, for someone to change it. */
@@ -62,7 +62,13 @@ export function PlacePage({
       name={name}
       paint={wears === "band" ? paint : null}
       end={end}
-      behind={wears === "band" ? <PlacePaint {...paint} /> : <ItemDab {...paint} done={false} />}
+      behind={
+        wears === "band" ? (
+          <PlacePaint {...paint} />
+        ) : wears === "dab" ? (
+          <ItemDab {...paint} done={false} />
+        ) : null
+      }
     >
       <PlaceTitle name={name} beside={beside} field={field} nameless={nameless} />
       <View ref={fading} style={styles.rest}>
@@ -308,7 +314,9 @@ export function Page({
   );
 }
 
-function RoomForCover() {
+/** Room at the end of what scrolls, for as much of it as something covers beyond the space that's
+ *  there already. */
+export function RoomForCover() {
   const { edges, spacing } = useDesign();
   const height = Math.max(0, useCovered() - edges.bottom - spacing.pageEnd);
   return <View style={{ height }} />;
@@ -335,7 +343,7 @@ const useStyles = stylesFrom(({ beside, grow, sizes, spacing }) => ({
     paddingBottom: spacing.heading,
   },
   whole: { width: "100%" },
-  quiet: { outlineWidth: 0 },
+  quiet: { maxWidth: "100%", outlineWidth: 0 },
   itemTitle: {
     flexDirection: "row",
     alignItems: "flex-start",

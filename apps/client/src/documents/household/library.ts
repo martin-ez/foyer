@@ -6,7 +6,7 @@ import { OverAll, Tools } from "../moving/tools";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { ToolsAcross } from "../writing/writing-tools";
 import { bringBack } from "./archiving";
-import { calendarMonth } from "./calendar-month";
+import { calendarAt } from "./calendar-at";
 import { clock } from "./clock";
 import { dayTitle, monthName } from "./date-words";
 import { tintLine } from "./found-line";
@@ -22,6 +22,9 @@ import { searchIn } from "./searching";
 import { orderSpace } from "./space-order";
 import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
+
+/** The page of the hours of today, which stands beside Today. */
+export const hoursOfToday = "hours-of-today";
 
 const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
@@ -41,6 +44,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     factsOf: (id, below) => factsIn(view.get(), id, below),
     useFacts: (id, below) => useRead(view, (now) => factsIn(now, id, below)),
     wayTo: (id) => wayToOwnPage(id) ?? wayTo(view.get(), id),
+    besideOf,
     useMenu: (open) => {
       const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, (shown) => {
@@ -82,7 +86,13 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
   };
 }
 
+/** The page that stands beside a place on a wide screen while nothing is open from it, or null. */
+export function besideOf(id: string): string | null {
+  return id === "today" ? hoursOfToday : null;
+}
+
 function factsIn(view: HouseholdView, id: string, below?: string): PageFacts | null {
+  if (id === hoursOfToday) return { ...places.today, name: "Today, hour by hour" } as PageFacts;
   return ownPageFacts(id) ?? calendarFacts(id, below) ?? factsOf(view, id);
 }
 
@@ -92,7 +102,7 @@ function calendarFacts(id: string, below = ""): PageFacts | null {
   if (isIsoDate(id)) return { ...calendar, name: dayTitle(id) };
   if (id !== "calendar") return null;
   const { today } = clock.get();
-  const day = isIsoDate(below) ? below : (calendarMonth.get() ?? today);
+  const day = isIsoDate(below) ? below : (calendarAt.get().day ?? today);
   return { ...calendar, name: monthName(day, today).name };
 }
 

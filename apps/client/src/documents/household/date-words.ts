@@ -52,6 +52,11 @@ export function dayTitle(day: string): string {
   return `${inWords(day, words.weekday)} ${dayNumber(day)}`;
 }
 
+/** A day in as few words as tell it from others near it, such as "Mon 21". */
+export function dayInWeek(day: string): string {
+  return `${weekdayOf(day)} ${dayNumber(day)}`;
+}
+
 /** A month in words, from any of its days, such as "December 2026". */
 export function monthWords(day: string): string {
   return inWords(day, words.month);
@@ -89,7 +94,7 @@ export function whenWords(when: WhenValue, clock: Clock, ends = false): string {
   const { today } = clock;
   if (last === day) return `${dayWords(day, today)}${at}${ends && until ? ` to ${until}` : ""}`;
   const inOneMonth = isSameMonth(day, last) && !from && !until;
-  const first = inOneMonth && !isSoon(day, today) ? `${weekdayOf(day)} ${dayNumber(day)}` : "";
+  const first = inOneMonth && !isSoon(day, today) ? dayInWeek(day) : "";
   const end = `${weekdayOf(last)} ${shortDay(last)}${yearIfFar(last, today)}`;
   return `${first || dayWords(day, today)}${at} to ${end}${until && `, ${until}`}`;
 }
@@ -105,8 +110,11 @@ export function movedWords(when: WhenValue, clock: Clock): string {
     : `is on ${words}`;
 }
 
-/** When something ends once that changed, to follow its name: "ends at 17:30". */
-export function endWords(when: WhenValue, clock: Clock): string {
+/** When something ends once that changed, to follow its name: "ends at 17:30", or when it was on
+ *  several days, "is now Sat 26 to Mon 28 Dec" or "is now only on Sat 26 Dec". */
+export function endWords(when: WhenValue, clock: Clock, wasOnDays = false): string {
+  const words = movedWords(when, clock);
+  if (wasOnDays) return words.startsWith("is now") ? words : words.replace("is", "is now only");
   return `ends at ${timeWords(timeOf(shownIn(when, clock.timeZone).ends))}`;
 }
 
@@ -214,7 +222,8 @@ function dayNumber(day: string): string {
   return String(Number(day.slice(8)));
 }
 
-function weekdayOf(day: string): string {
+/** The weekday of a day in short, such as "Mon". */
+export function weekdayOf(day: string): string {
   return inWords(day, words.shortWeekday);
 }
 
