@@ -65,6 +65,18 @@ export type BudgetItemValue = {
   repeatFrom: RepeatFrom;
 };
 
+/** What a budget item is now, as the rules of the Budget take it. */
+export function budgetItemValue(item: Item): BudgetItemValue {
+  return {
+    kind: item.budget?.kind ?? BudgetKind.UNSPECIFIED,
+    amount: Number(item.budget?.amount ?? 0n),
+    task: item.task,
+    when: item.when ?? null,
+    repeat: item.repeat,
+    repeatFrom: item.repeatFrom,
+  };
+}
+
 /** Why the Budget can't hold an item like this, as a sentence, or null if it can. An amount of 0
  *  is one nobody has given yet. */
 export function budgetItemProblem(item: BudgetItemValue): string | null {

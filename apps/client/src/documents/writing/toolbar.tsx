@@ -1,9 +1,10 @@
 import type { RowKind } from "@foyer/shared/documents";
 import { ScrollView, View } from "react-native";
+import { BudgetTools, type OnBudget } from "../budget/budget-tools";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { Drawing } from "../design/drawing";
-import { type Icon, icons } from "../design/icons";
+import { icons } from "../design/icons";
 import { SpaceTab } from "../design/marks";
 import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
@@ -13,7 +14,7 @@ import { messages } from "../frame/messages";
 import type { On } from "./editor";
 import { useEditor } from "./editor-context";
 import { kindName } from "./slash";
-import { MarkTool, Tool, useToolColour } from "./tool";
+import { MarkTool, PictureMark, Tool, useToolColour } from "./tool";
 
 /** What the toolbar needs to know of the row or the title someone is on. */
 export type OnFacts = {
@@ -23,6 +24,8 @@ export type OnFacts = {
   /** The date in few words, or null without one. */
   date: string | null;
   space: { name: string; hue: Hue };
+  /** What a row of the Budget is, or null anywhere else. */
+  budget: OnBudget | null;
 };
 
 /** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
@@ -39,7 +42,9 @@ export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
         style={styles.tools}
         contentContainerStyle={styles.inRow}
       >
-        {facts.kind === null ? (
+        {facts.budget ? (
+          <BudgetTools on={on} facts={facts.budget} />
+        ) : facts.kind === null ? (
           <OnItem on={on} facts={facts} />
         ) : on.from === on.to ? (
           <OnLine on={on} kind={facts.kind} hue={facts.space.hue} />
@@ -62,7 +67,7 @@ function OnItem({ on, facts: { task, date, space } }: { on: On; facts: OnFacts }
     <>
       <TaskTool task={task} hue={space.hue} />
       <Tool
-        mark={<Mark icon="calendar" isSet={date !== null} isOpen={panel === "date"} />}
+        mark={<PictureMark icon="calendar" isSet={date !== null} isOpen={panel === "date"} />}
         word={date ?? "Date"}
         label={date ? `Date: ${date}` : "Give it a date"}
         isSet={date !== null}
@@ -99,9 +104,10 @@ function OnLine({ on, kind, hue }: { on: On; kind: RowKind; hue: Hue }) {
   const editor = useEditor();
   const isOpen = on.panel === "kind";
   const isSet = kindName(kind) !== "Text";
+  const { onlyWords } = on.paper;
   return (
     <>
-      <TaskTool task={false} hue={hue} />
+      {onlyWords ? null : <TaskTool task={false} hue={hue} />}
       <Tool
         mark={<Words kind={isSet ? "toolSet" : "tool"}>Aa</Words>}
         word={kindName(kind)}
@@ -113,13 +119,15 @@ function OnLine({ on, kind, hue }: { on: On; kind: RowKind; hue: Hue }) {
         onPress={() => editor.openPanel("kind")}
       />
       <LinkTool hue={hue} />
-      <Tool
-        mark={<Mark icon="calendar" />}
-        word="Date"
-        label="Give it a date"
-        hue={hue}
-        onPress={() => editor.openPanel("date")}
-      />
+      {onlyWords ? null : (
+        <Tool
+          mark={<PictureMark icon="calendar" />}
+          word="Date"
+          label="Give it a date"
+          hue={hue}
+          onPress={() => editor.openPanel("date")}
+        />
+      )}
     </>
   );
 }
@@ -150,7 +158,7 @@ function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
         onPress={() => editor.setStyle("italic")}
       />
       <LinkTool hue={hue} />
-      <TaskTool task={false} hue={hue} />
+      {on.paper.onlyWords ? null : <TaskTool task={false} hue={hue} />}
     </>
   );
 }
@@ -158,7 +166,7 @@ function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
 function LinkTool({ hue }: { hue: Hue }) {
   return (
     <Tool
-      mark={<Mark icon="link" />}
+      mark={<PictureMark icon="link" />}
       word="Link"
       label="Link something"
       hue={hue}
@@ -196,24 +204,6 @@ function TaskTool({ task, hue }: { task: boolean; hue: Hue }) {
       hue={hue}
       onPress={() => editor.makeTask(!task)}
     />
-  );
-}
-
-function Mark({
-  icon,
-  isSet = false,
-  isOpen = false,
-}: {
-  icon: Icon;
-  isSet?: boolean;
-  isOpen?: boolean;
-}) {
-  const { grow } = useDesign();
-  const colour = useToolColour(isSet, isOpen);
-  return (
-    <Drawing width={grow(18)} height={grow(18)} box={[24, 24]}>
-      <path d={icons[icon]} stroke={colour} strokeWidth={lines.icon} />
-    </Drawing>
   );
 }
 

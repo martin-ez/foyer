@@ -15,6 +15,7 @@ import {
   whenProblem,
   withoutTime,
 } from "@foyer/shared/documents";
+import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { type Item, ItemSchema, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { describe, expect, it } from "vitest";
@@ -89,6 +90,38 @@ describe("changing when a row is", () => {
       { case: "itemSetRepeat", value: { repeat: "" } },
       { case: "itemSetWhen", value: { itemId: "a" } },
     ]);
+  });
+});
+
+describe("changing when a bill of the Budget is", () => {
+  const bill = weekly({
+    when: create(ItemSchema, { when: at("2026-12-15") }).when as NonNullable<Item["when"]>,
+    repeat: "FREQ=MONTHLY",
+    budget: create(ItemSchema, { budget: { kind: BudgetKind.EXPENSE } }).budget as NonNullable<
+      Item["budget"]
+    >,
+  });
+
+  it("moves its due date from then on", () => {
+    const current = { occurrence: "2026-12-15", when: at("2026-12-15") };
+    expect(plain(changeWhen(bill, at("2026-12-20"), current))).toEqual([
+      ["itemSetWhen", { itemId: "a", when: at("2026-12-20") }],
+    ]);
+    expect(plain(changeWhen(bill, at("2026-12-31"), current))).toEqual([
+      ["itemSetWhen", { itemId: "a", when: at("2026-12-31") }],
+      [
+        "itemSetRepeat",
+        {
+          itemId: "a",
+          repeat: "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1",
+          repeatFrom: RepeatFrom.SCHEDULE,
+        },
+      ],
+    ]);
+  });
+
+  it("never takes the date away", () => {
+    expect(changeWhen(bill, null, null)).toEqual([]);
   });
 });
 

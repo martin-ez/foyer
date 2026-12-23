@@ -93,6 +93,16 @@ describe("a draft laid over the plan", () => {
     expect(itemIn(laid, "salary")).toBe(plan.items[0]);
   });
 
+  it("doesn't count what it sets as the plan already has it", () => {
+    const laid = lay(
+      does("gym", EDIT, { case: "item", value: { amount: 36_99n, title: "gym", task: false } }),
+      does("fun", EDIT, { case: "line", value: { text: "Fun" } }),
+      does("music", EDIT, { case: "item", value: { title: "music", amount: 10_99n } }),
+    );
+    expect(laid).toMatchObject({ changes: 1, dropped: 0 });
+    expect([...laid.marks]).toEqual([["music", "changed"]]);
+  });
+
   it("keeps what it takes out in place, which then comes to nothing", () => {
     const laid = lay(does("gym", REMOVE, { case: "item", value: {} }));
     const removed = new Set([...laid.marks.keys()]);

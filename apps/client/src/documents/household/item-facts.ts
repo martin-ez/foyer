@@ -1,6 +1,8 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { dayOf, isSpaceColour, movedTo, shownIn, type WhenValue } from "@foyer/shared/documents";
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { factsOfKind } from "../budget/kinds";
 import type { Hue } from "../design/colours";
 import { type ItemIcon, itemIcons } from "../design/icons";
 import type { Mark } from "../design/mark";
@@ -56,7 +58,8 @@ export function itemFacts(
 
 /** The colour a space is known by. */
 export function hueOf(view: HouseholdView, spaceId: string): Hue {
-  const colour = view.item(spaceId)?.space?.colour ?? "";
+  const { kind, colour = "" } = view.item(spaceId)?.space ?? {};
+  if (kind === SpaceKind.BUDGET) return "ochre";
   return isSpaceColour(colour) ? colour : "inbox";
 }
 
@@ -65,9 +68,11 @@ export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
   return icon in itemIcons ? (icon as ItemIcon) : null;
 }
 
-/** The name of a space, or of the Inbox. */
+/** The name of a space, or of the Inbox or the Budget, whose names are the app's. */
 export function spaceName(view: HouseholdView, spaceId: string): string {
-  return spaceId === view.inbox?.id ? "Inbox" : (view.item(spaceId)?.title ?? "");
+  const { title = "", space } = view.item(spaceId) ?? {};
+  if (space?.kind === SpaceKind.INBOX) return "Inbox";
+  return space?.kind === SpaceKind.BUDGET ? "Budget" : title;
 }
 
 function shownDate(
@@ -93,6 +98,7 @@ function shownDate(
 
 function markOf(item: Item, when: WhenValue | null, { timeZone }: Clock): Mark {
   if (item.task) return { kind: "ring" };
+  if (item.budget) return { kind: "square", hue: factsOfKind(item.budget.kind).hue };
   const icon = iconOf(item);
   if (icon) return { kind: "icon", icon };
   if (!when) return { kind: "page" };

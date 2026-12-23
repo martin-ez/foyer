@@ -18,9 +18,9 @@ import {
 import { type Item, ItemSchema, RepeatFrom, WhenSchema } from "../gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "../gen/foyer/documents/v1/line_pb";
 import { type ChangeValue, change } from "./actions";
-import { asBudgetKind, type BudgetItemValue } from "./budget";
+import { asBudgetKind, type BudgetItemValue, budgetItemValue } from "./budget";
 import type { PlanValue } from "./budget-plan";
-import { dueFrom } from "./draft";
+import { dueFrom, valuesOf } from "./draft";
 
 const { ADD, EDIT, REMOVE } = BudgetDraftChangeKind;
 
@@ -40,7 +40,8 @@ export type LaidDraft = {
 };
 
 /** Lays an open draft over the plan as it is now, from what `changes` holds for any draft. A bill it
- *  makes paid by hand is due on its first date that hasn't passed, as once it's made the plan. */
+ *  makes paid by hand is due on its first date that hasn't passed, as once it's made the plan. What
+ *  it sets as the plan already has it is no change. */
 export function layDraft(
   budgetId: string,
   plan: PlanValue,
@@ -63,6 +64,7 @@ export function layDraft(
       dropped += 1;
       continue;
     }
+    if (does === EDIT && was && isAsPlanned(was, target)) continue;
     const goesWithItem = isAdded && target.case === "line" && added.has(target.value.parentId);
     if (!goesWithItem) count += 1;
     marks.set(id, isAdded ? "added" : does === REMOVE ? "removed" : "changed");
@@ -257,6 +259,19 @@ const draftStatement = "in this draft";
 
 const afterEveryOther = timestampFromMs(8_640_000_000_000_000);
 
+function isAsPlanned(was: Item | Line, target: BudgetDraftChange["target"]): boolean {
+  const values: object = "budgetKind" in was ? was : valuesOf(was);
+  const planned = values as Record<string, unknown>;
+  const ofPlace = ["parentId", "budgetKind"];
+  return Object.entries(target.value ?? {}).every(
+    ([name, value]) =>
+      name.startsWith("$") ||
+      value === undefined ||
+      ofPlace.includes(name) ||
+      planned[name] === value,
+  );
+}
+
 function draftStatementId(itemId: string): string {
   return `${itemId} ${draftStatement}`;
 }
@@ -275,16 +290,7 @@ function newLine(budgetId: string, id: string, { parentId, budgetKind }: BudgetD
 }
 
 function itemIn(item: Item, fields: BudgetDraftItem, isAdded: boolean, today: string): Item {
-  const planned: BudgetItemValue | null = isAdded
-    ? null
-    : {
-        kind: item.budget?.kind ?? BudgetKind.UNSPECIFIED,
-        amount: Number(item.budget?.amount ?? 0n),
-        task: item.task,
-        when: item.when ?? null,
-        repeat: item.repeat,
-        repeatFrom: item.repeatFrom,
-      };
+  const planned = isAdded ? null : budgetItemValue(item);
   const { kind, amount, task, when, repeat, repeatFrom } = draftedValue(planned, fields);
   const { when: _, ...laid } = clone(ItemSchema, item);
   const becomesByHand = task && planned !== null && !planned.task;

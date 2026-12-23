@@ -115,7 +115,8 @@ function dueOf(item: Item): string {
   return item.when?.starts ?? "";
 }
 
-function valuesOf(item: Item) {
+/** The values of a budget item that a draft can set. */
+export function valuesOf(item: Item) {
   return {
     title: item.title,
     kind: item.budget?.kind ?? BudgetKind.UNSPECIFIED,

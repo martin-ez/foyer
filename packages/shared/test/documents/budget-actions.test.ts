@@ -7,6 +7,8 @@ import {
   changeOwed,
   changePaidByHand,
   type DocumentRow,
+  headingToItem,
+  itemToHeading,
   leaveBudgetItem,
   moveToKind,
   newBudgetHeading,
@@ -121,6 +123,38 @@ describe("a budget item moved to a kind", () => {
   it("only moves within its own", () => {
     const changes = moveToKind(item("phone", EXPENSE, 85_00), expenses, "rent", today);
     expect(changes.map((change) => change.case)).toEqual(["move"]);
+  });
+});
+
+describe("turning a heading into a budget item, and back", () => {
+  const words = { text: "Housing", budgetKind: EXPENSE };
+  const housing = create(LineSchema, { id: "housing", kind: LineKind.HEADING, ...words });
+
+  it("keeps its words and its place in its own kind", () => {
+    const { id, changes } = headingToItem(housing, expenses, today);
+    expect(changes).toMatchObject([
+      { case: "itemCreate", value: { itemId: id, title: "Housing", budget: { kind: EXPENSE } } },
+      { case: "delete", value: { id: "housing" } },
+    ]);
+    const position = changes[0]?.case === "itemCreate" ? changes[0].value.position : "";
+    expect(position > "V" && position < "X").toBe(true);
+
+    const phone = item("phone", EXPENSE, 0, { title: "Phone", position: "V" });
+    const turned = itemToHeading(phone, expenses);
+    const heading = { lineId: turned.id, text: "Phone", kind: LineKind.HEADING };
+    expect(turned.changes).toMatchObject([
+      { case: "lineCreate", value: { ...heading, budgetKind: EXPENSE } },
+      { case: "delete", value: { id: "phone" } },
+    ]);
+    const first = turned.changes[0]?.case === "lineCreate" ? turned.changes[0].value.position : "";
+    expect(first < "W").toBe(true);
+  });
+
+  it("goes with the loose items of another kind", () => {
+    const { changes } = headingToItem(housing, { ...expenses, kind: SUBSCRIPTION }, today);
+    const [made] = changes;
+    expect(made).toMatchObject({ value: { budget: { kind: SUBSCRIPTION } } });
+    expect(made?.case === "itemCreate" && made.value.position > "V").toBe(true);
   });
 });
 

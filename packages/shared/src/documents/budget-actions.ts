@@ -1,28 +1,35 @@
 import { addMonths, monthOf } from "../dates";
 import type { BudgetKind, DebtStatement } from "../gen/foyer/documents/v1/budget_pb";
 import { type Item, RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
-import { LineKind } from "../gen/foyer/documents/v1/line_pb";
+import { type Line, LineKind } from "../gen/foyer/documents/v1/line_pb";
 import { newId } from "../id";
 import { type ChangeValue, change, type DocumentRow, placeAfter } from "./actions";
-import { isDated } from "./budget";
+import { isDated, isPayable } from "./budget";
 import { nextDue, workOutDebt } from "./budget-plan";
 import { latestStatements } from "./draft";
+import { limitTitle } from "./item";
 import { type BudgetOften, budgetRepeat, firstOn, repeatOnceDue } from "./often";
+import { plainText, textOf } from "./text";
 import type { Written } from "./writing";
 
 /** The section of a kind of budget item, in the Budget `budgetId`, with its rows in order. */
 export type KindRows = { budgetId: string; kind: BudgetKind; rows: readonly DocumentRow[] };
 
-/** Starts a budget item without a name or an amount in the section of its kind, after a row, or for
- *  null, after the last item outside a heading. It comes monthly and is paid automatically, from the
- *  next first of a month. */
-export function newBudgetItem(section: KindRows, after: string | null, today: string): Written {
+/** Starts a budget item without an amount in the section of its kind, after a row, or for null,
+ *  after the last item outside a heading. It comes monthly and is paid automatically, from the next
+ *  first of a month. */
+export function newBudgetItem(
+  section: KindRows,
+  after: string | null,
+  today: string,
+  title = "",
+): Written {
   const itemId = newId();
   const { budgetId: parentId, kind, rows } = section;
   const { position, changes } = placeAfter(parentId, rows, itemId, after ?? lastLoose(rows));
   const due = firstDue(today);
   const value = {
-    ...{ itemId, parentId, position, repeatFrom: RepeatFrom.SCHEDULE },
+    ...{ itemId, parentId, position, title, repeatFrom: RepeatFrom.SCHEDULE },
     ...(isDated(kind) ? { when: { starts: due } } : {}),
     repeat: budgetRepeat("monthly", due),
     budget: { kind },
@@ -61,6 +68,46 @@ export function moveToKind(
   const becomes = change({ case: "budgetSetKind", value: { itemId: item.id, kind, due } });
   const moves = change({ case: "move", value: { id: item.id, parentId, position } });
   return [...(item.budget?.kind === kind ? [] : [becomes]), ...changes, moves];
+}
+
+/** Puts a budget item back in the kind and the place it has here, with what the kind it was moved to
+ *  since took from it. */
+export function moveBack(item: Item, movedTo: BudgetKind): ChangeValue[] {
+  const { id, parentId, position, budget, when, repeat, task } = item;
+  const moves = change({ case: "move", value: { id, parentId, position } });
+  if (!budget || budget.kind === movedTo) return [moves];
+  const { kind } = budget;
+  const lostDue = isDated(kind) && !isDated(movedTo);
+  const due = lostDue ? (when?.starts ?? "") : "";
+  const repeats = { itemId: id, repeat, repeatFrom: RepeatFrom.SCHEDULE };
+  return [
+    change({ case: "budgetSetKind", value: { itemId: id, kind, due } }),
+    ...(lostDue ? [change({ case: "itemSetRepeat", value: repeats })] : []),
+    ...(task && !isPayable(movedTo)
+      ? [change({ case: "itemSetTask", value: { itemId: id, task } })]
+      : []),
+    moves,
+  ];
+}
+
+/** Turns a heading into a budget item in the section of a kind: where it is in its own, and in
+ *  another, after the last item outside a heading. */
+export function headingToItem(heading: Line, section: KindRows, today: string): Written {
+  const above = section.rows[section.rows.findIndex(({ id }) => id === heading.id) - 1];
+  const rows = section.rows.filter(({ id }) => id !== heading.id);
+  const stays = heading.budgetKind === section.kind;
+  const after = stays ? (above?.id ?? startsAt) : null;
+  const title = limitTitle(plainText(heading.text)).trim();
+  const { id, changes } = newBudgetItem({ ...section, rows }, after, today, title);
+  return { id, changes: [...changes, deletes(heading.id)] };
+}
+
+/** Turns a budget item into a heading where it is. */
+export function itemToHeading(item: Item, section: KindRows): Written {
+  const above = section.rows[section.rows.findIndex(({ id }) => id === item.id) - 1];
+  const rows = section.rows.filter(({ id }) => id !== item.id);
+  const added = newBudgetHeading({ ...section, rows }, above?.id ?? startsAt, textOf(item.title));
+  return { id: added.id, changes: [...added.changes, deletes(item.id)] };
 }
 
 /** Changes how often a budget item comes, counted from when it's next due. */
@@ -112,11 +159,17 @@ export function leaveBudgetItem(
 ): ChangeValue[] {
   const hasAmount = (item.budget?.amount ?? 0n) !== 0n;
   if (typed.title === "" && !hasAmount && isNew) {
-    return [change({ case: "delete", value: { id: item.id } })];
+    return [deletes(item.id)];
   }
   if (hasAmount || typed.amount === null) return [];
   const names = change({ case: "itemSetTitle", value: { itemId: item.id, title: typed.title } });
   return [names, ...changeAmount(item.id, typed.amount)];
+}
+
+const startsAt = "";
+
+function deletes(id: string): ChangeValue {
+  return change({ case: "delete", value: { id } });
 }
 
 function firstDue(today: string): string {

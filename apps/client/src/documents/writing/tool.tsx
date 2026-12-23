@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { Pressable } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
+import { Drawing } from "../design/drawing";
+import { type Icon, icons } from "../design/icons";
+import { lines } from "../design/tokens";
 import { keepsCaret } from "../design/views";
 import { Words } from "../design/words";
 
@@ -9,6 +12,27 @@ import { Words } from "../design/words";
 export function useToolColour(isSet: boolean, isOpen: boolean): string {
   const { colours } = useDesign();
   return isSet ? colours.ink : isOpen ? colours.strong : colours.label;
+}
+
+/** A tool's mark that's a picture, `size` points wide before it grows with the text. */
+export function PictureMark({
+  icon,
+  size = 18,
+  isSet = false,
+  isOpen = false,
+}: {
+  icon: Icon;
+  size?: number;
+  isSet?: boolean;
+  isOpen?: boolean;
+}) {
+  const { grow } = useDesign();
+  const colour = useToolColour(isSet, isOpen);
+  return (
+    <Drawing width={grow(size)} height={grow(size)} box={[24, 24]}>
+      <path d={icons[icon]} stroke={colour} strokeWidth={lines.icon} />
+    </Drawing>
+  );
 }
 
 /** A tool: a mark and a word. The word is light while nothing's set, and once something is, it's

@@ -1,10 +1,9 @@
-import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { MoreInside } from "../design/marks";
 import { ItemRow, SpaceRow } from "../frame/item-row";
 import { useEditor } from "../writing/editor-context";
 import { useClock } from "./clock";
 import { useHousehold, useView } from "./household-context";
-import { hueOf, itemFacts, type List } from "./item-facts";
+import { hueOf, itemFacts, type List, spaceName } from "./item-facts";
 
 /** An item in a list of its own, such as Today, with where it is. `since` is when the list opened,
  *  in milliseconds since 1970, and `onOpen` opens it some other way than over the page. */
@@ -51,9 +50,7 @@ export function FoundRow({ id, onOpen }: { id: string; onOpen: () => void }) {
   const space = useView((view) => {
     const item = view.item(id);
     if (!item?.space) return null;
-    const { kind, shared } = item.space;
-    const isInbox = kind === SpaceKind.INBOX;
-    return { name: isInbox ? "Inbox" : item.title, hue: hueOf(view, id), shared };
+    return { name: spaceName(view, id), hue: hueOf(view, id), shared: item.space.shared };
   });
   if (!space) return <ListedItem id={id} list="mixed" since={longAgo} onOpen={onOpen} />;
   const { name, hue, shared } = space;
