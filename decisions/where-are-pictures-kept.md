@@ -1,5 +1,5 @@
 # Where are pictures kept, and how large may they be?
-Decided in #917, #1032 and #1036
+Decided in #917, #1032, #1036 and #1041
 
 **Applies when:** making, uploading, storing, serving or deleting the files of a picture stuck on a page, or changing their sizes. What a picture's sticker is, is in `what-is-a-sticker.md`.
 
@@ -17,6 +17,7 @@ Decided in #917, #1032 and #1036
 
 **In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
 - **A picture is a line of a document,** with its id and size, and its caption as the line's text. Its two files keep the limits above, in the new store's own `pictures` table.
+- **A document shows a picture's thumbnail first,** then the picture itself where it's drawn larger than the thumbnail, as on most phones.
 - **Whoever sees a line that shows a picture** can fetch its files, and nobody else.
 - **Files go 30 days after they were uploaded or later,** once no line shows them. A deleted line counts until it's erased, so Undo brings its picture back too.
 
