@@ -9,7 +9,7 @@ import {
 } from "@foyer/shared/documents";
 import { Store } from "../frame/store";
 import { heldLength, heldStart, step } from "./day-layout";
-import type { Holdable, Lies } from "./holding";
+import type { Holdable, Lies } from "./holdable";
 
 /** Somewhere on the days of a wide screen: an hour, so many minutes into a day, a day's heading
  *  above the hours, a day of the month, or the list beside the hours of today. */

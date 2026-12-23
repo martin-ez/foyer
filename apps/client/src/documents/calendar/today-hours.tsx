@@ -156,7 +156,7 @@ function EventName({
       style={styles.name}
     >
       <OutsideArrow tone="label" />
-      <Words kind="inDay" tone="label" numberOfLines={1} style={styles.words}>
+      <Words kind="onlyShownInDay" numberOfLines={1} style={styles.words}>
         {name || "No name"}
       </Words>
     </Pressable>

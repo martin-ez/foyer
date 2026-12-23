@@ -12,7 +12,8 @@ import {
   type Taken,
   takenAt,
 } from "./held-on-days";
-import type { Holdable, Holds } from "./holding";
+import type { Holdable } from "./holdable";
+import type { Holds } from "./holding";
 
 /** Holds what's on the days of a wide screen: carries it from one place of them to another, changes
  *  when it ends, or draws something new over hours or over whole days. */

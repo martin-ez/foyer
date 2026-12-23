@@ -226,6 +226,8 @@ const kinds = {
    *  and something that lasts several days. */
   monthDay: { face: gabarito, size: 15, line: 28, weight: 600, colour: "ink" },
   inDay: { face: gabarito, size: 12, line: 15, weight: 500, colour: "ink" },
+  /** What another calendar has on a day, which the calendar only shows. */
+  onlyShownInDay: { face: gabarito, size: 12, line: 15, weight: 400, colour: "label" },
   overDays: { face: gabarito, size: 12, line: 14, weight: 500, colour: "ink" },
   /** Above the hours of a week: the number of a day, and what it says beside that, such as how many
    *  tasks it has. */
@@ -272,6 +274,7 @@ const kindsBeside = {
     itemTitle: { ...kinds.itemTitle, size: 31, line: 36 },
     monthDay: { ...kinds.monthDay, size: 18, line: 26 },
     inDay: { ...kinds.inDay, size: 13, line: 18 },
+    onlyShownInDay: { ...kinds.onlyShownInDay, size: 13, line: 18 },
     overDays: { ...kinds.overDays, size: 13, line: 18 },
     atHour: { ...kinds.atHour, size: 13, line: 16 },
     onlyShown: { ...kinds.onlyShown, size: 13, line: 16 },

@@ -13,7 +13,7 @@ import type { Paper } from "../writing/paper";
 import { Carrying } from "./carrying";
 import type { OnDay } from "./day-facts";
 import { type HeldOnDays, whenHeldOn } from "./held-on-days";
-import type { Holdable } from "./holding";
+import type { Holdable } from "./holdable";
 
 /** Lets someone hold what's on the days in `window`, and draw something new there, for `paper`. While
  *  they type, a press there only stops that. `lifted` is called once they hold something. */

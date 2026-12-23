@@ -90,9 +90,7 @@ function EventRow({
         <OutsideArrow tone="label" />
       </View>
       <View style={styles.words}>
-        <Words kind="tool" tone="label" style={styles.name}>
-          {name || "No name"}
-        </Words>
+        <Words kind="tool">{name || "No name"}</Words>
         <Words kind="detail">{says}</Words>
       </View>
     </Pressable>
@@ -114,5 +112,4 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   },
   arrow: { marginTop: grow(5) },
   words: { flexShrink: 1, minWidth: 0 },
-  name: { fontWeight: 400 },
 }));

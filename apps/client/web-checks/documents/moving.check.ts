@@ -233,7 +233,7 @@ async function sizesOf(page: Page): Promise<Record<string, number>> {
   const things = {
     title: titleOf(page, "Today"),
     row: rowOf(page, "Order the goose"),
-    button: page.getByRole("button", { name: "Add something" }),
+    button: page.getByRole("button", { name: "Add something", exact: true }),
   };
   const sizes = Object.entries(things).map(async ([name, thing]) => {
     return [name, (await thing.boundingBox())?.height ?? 0] as const;

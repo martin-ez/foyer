@@ -17,7 +17,8 @@ import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { type EventHourFacts, type HourFacts, hoursWords } from "./day-facts";
-import type { Holds, Lies } from "./holding";
+import type { Lies } from "./holdable";
+import type { Holds } from "./holding";
 
 const shortestBlock = 24;
 const edgeTall = 9;

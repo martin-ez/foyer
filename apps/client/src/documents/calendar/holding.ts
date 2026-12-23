@@ -1,35 +1,15 @@
-import { addDays, type WhenValue } from "@foyer/shared/documents";
-import type { Hue } from "../design/colours";
+import { addDays } from "@foyer/shared/documents";
 import { Motion } from "../design/motion";
 import { leftEdge } from "../design/turning";
 import { staysWithin } from "../frame/finger";
 import { Store } from "../frame/store";
 import { heldLength, heldStart } from "./day-layout";
 import { Grip } from "./grip";
-
-/** Where something lies across its day, as styles say it. */
-export type Lies = { left: string; width: string };
+import type { Holdable } from "./holdable";
 
 /** Takes hold of something that someone pressed, or of its end when `sized`. */
 export type Holds = {
   press: (event: PointerEvent, thing: Holdable, sized: boolean) => void;
-};
-
-/** What someone can hold: a date of an item, where the timeline has it, or that it's not on it. */
-export type Holdable = {
-  id: string;
-  place: string;
-  occurrence: string;
-  when: WhenValue;
-  name: string;
-  hue: Hue;
-  /** How long it lasts there, in minutes. */
-  minutes: number;
-  /** Where it starts, in minutes, and how it lies across its day, or null for something without an
-   *  hour. */
-  on: { at: number; lies: Lies } | null;
-  /** Whether it can only be on a day, as a bill is, and never at an hour. */
-  isTimeless?: boolean;
 };
 
 /** What someone holds, and where they hold it now: a day, and how many minutes into it, or null

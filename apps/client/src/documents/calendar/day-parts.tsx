@@ -162,7 +162,7 @@ export function EventInDay({
       style={[styles.thing, clipped, isOpen && { backgroundColor: colours.selected }]}
     >
       <OutsideArrow tone="label" />
-      <Words kind="inDay" tone="label" numberOfLines={1} style={[styles.name, styles.light]}>
+      <Words kind="onlyShownInDay" numberOfLines={1} style={styles.name}>
         {name || "No name"}
       </Words>
     </Pressable>
@@ -194,7 +194,6 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
   toCome: { opacity: 0.6 },
   away: { opacity: 0.3 },
   name: { flexShrink: 1, minWidth: 0, pointerEvents: "none" },
-  light: { fontWeight: 400 },
   done: { textDecorationLine: "line-through" },
   dot: { width: grow(7), height: grow(7), borderRadius: grow(4), pointerEvents: "none" },
 }));

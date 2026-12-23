@@ -36,10 +36,10 @@ export type DayFacts = {
   toDo: number;
 };
 
-/** The first and the last day something is on, and the time it starts, or empty without one. */
 type Days = { first: string; last: string; starts: string };
 
-/** Something that lasts several days. */
+/** Something that lasts several days, with the first and the last of them, and the time it starts, or
+ *  empty without one. */
 export type LongFacts = OnDay & Days;
 
 /** An event from another Google calendar that lasts several days. */
