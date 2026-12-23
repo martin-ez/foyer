@@ -49,6 +49,7 @@ import { erase } from "./places";
 import { latestSeq, pullRows } from "./rows";
 import { type Account, SignIns, type Switched } from "./sign-ins";
 import { join, nextSeq, takeCurrency } from "./spaces";
+import { Trial } from "./trial/trial";
 
 const minute = 60 * 1000;
 const day = 24 * 60 * minute;
@@ -414,6 +415,28 @@ export class Documents extends DurableObject<Env> {
   /** A stored drawing as an SVG picture, or null for one the member can't see. */
   drawingPicture(memberId: string, drawingId: string): string | null {
     return drawingPicture(this.#sql, memberId, drawingId);
+  }
+
+  /** Does what the page of the throwaway trial of search by meaning asks, in JSON. */
+  async trial(
+    memberId: string,
+    asked: ArrayBuffer,
+  ): Promise<{ answer?: string; problem?: string }> {
+    this.#check(memberId);
+    try {
+      const wanted = JSON.parse(new TextDecoder().decode(asked));
+      return { answer: JSON.stringify(await new Trial(this.#sql, memberId).act(wanted)) };
+    } catch (error) {
+      return { problem: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** One of the trial's pictures, for the member who added it. */
+  trialImage(memberId: string, id: string): Uint8Array<ArrayBuffer> | null {
+    this.#check(memberId);
+    const address = new Trial(this.#sql, memberId).image(id);
+    const [, data] = address?.split(",") ?? [];
+    return data === undefined ? null : Uint8Array.from(atob(data), (each) => each.charCodeAt(0));
   }
 
   /** Whether the household's members can turn on Google Calendar. */
