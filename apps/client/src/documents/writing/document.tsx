@@ -24,6 +24,7 @@ import { useFieldsAtRest } from "./typing-field";
 
 const atFirst = 40;
 const atATime = 120;
+const belowNeeded = 20;
 
 /** The rows of a page, which people write in where they are. A long page shows its first rows at
  *  once and the rest once nothing moves. */
@@ -44,7 +45,7 @@ export function Document({ paper }: { paper: Paper }) {
   const found = useFinds(paper, parts);
   const needed = [wanted, sorted, found];
   const neededAt = rows.findLastIndex(({ id }) => needed.includes(id));
-  const shown = Math.max(count, neededAt + 1);
+  const shown = Math.max(count, neededAt < 0 ? 0 : neededAt + 1 + belowNeeded);
   const isMore = rows.length > shown;
   useEffect(() => {
     if (isMore) return whenStill(() => setCount(shown + atATime));

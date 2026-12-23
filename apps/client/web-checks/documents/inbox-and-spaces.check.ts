@@ -1,0 +1,126 @@
+import { newAppAddress } from "@foyer/shared/documents";
+import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "../browser";
+import { saveScreenshot } from "../screenshot";
+import { housemate, signIn } from "../sign-in";
+import {
+  bundleBuildTimeout,
+  fingerOn,
+  goTo,
+  menuOf,
+  openMenu,
+  openNewApp,
+  rowOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  await openNewApp(page);
+});
+
+test("the Inbox is sorted a line at a time, by tapping a space or what else can be done", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Inbox");
+  await page.getByRole("button", { name: /^Sort all/ }).click();
+  const bar = page.getByRole("toolbar", { name: "Sort this line" });
+  await expect(bar).toBeVisible();
+  const left = async () => {
+    const [says] = await bar.getByText(/^\d+ left$/).allTextContents();
+    return Number.parseInt(says ?? "", 10);
+  };
+  const before = await left();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-sorting");
+
+  await bar.getByRole("button", { name: "Move to Garden" }).click();
+  await expect(page.getByText(/is in Garden/)).toBeVisible();
+  expect(await left()).toBe(before - 1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(left).toBe(before);
+
+  await page.keyboard.press("Escape");
+  await expect(bar).toBeHidden();
+  await expect(titleOf(page, "Inbox")).toBeVisible();
+});
+
+test(
+  "a new space is named, shared and archived, which the other person sees at once",
+  {
+    tag: oneViewport,
+  },
+  async ({ page, browser }, testInfo) => {
+    const context = await browser.newContext(testInfo.project.use);
+    const other = await context.newPage();
+    await signIn(other, housemate, newAppAddress);
+    await expect(titleOf(other, "Today")).toBeVisible();
+
+    await openMenu(page);
+    await menuOf(page).getByRole("button", { name: "New space" }).click();
+    const title = page.getByRole("textbox", { name: "Name of this space" });
+    await expect(title).toBeFocused();
+    await page.keyboard.type("Allotment");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Seeds to order");
+    await title.click();
+    await page.getByRole("button", { name: "Who sees it: Only you" }).click();
+    await page.getByRole("radio", { name: /^Everyone/ }).click();
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "After that, it can’t be made private",
+    );
+    await page.getByRole("button", { name: "Share it" }).click();
+    await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
+
+    await goTo(other, "Allotment");
+    await expect(other.getByText("Seeds to order").first()).toBeVisible();
+    await page.getByRole("button", { name: "Archive this space" }).click();
+    await expect(other.getByRole("status")).toContainText("“Allotment” was archived");
+    await expect(titleOf(other, "Today")).toBeVisible();
+
+    await openMenu(other);
+    await menuOf(other).getByRole("button", { name: "Archived" }).click();
+    await menuOf(other).getByRole("button", { name: "Bring back Allotment" }).click();
+    await openMenu(page);
+    await expect(menuOf(page).getByRole("button", { name: "Allotment" })).toBeVisible();
+    await context.close();
+  },
+);
+
+test("a space dragged in the menu keeps its new place, and a tap still opens one", async ({
+  page,
+}, testInfo) => {
+  await openMenu(page);
+  await untilNothingMoves(page);
+  const before = await spacesInMenu(page);
+  const [first, last] = [before[0] ?? "", before.at(-1) ?? ""];
+  const boxOf = async (name: string) => {
+    const box = await menuOf(page).getByRole("button", { name }).boundingBox();
+    return { x: (box?.x ?? 0) + 60, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
+  };
+  const finger = await fingerOn(page);
+  const [from, to] = [await boxOf(last), await boxOf(first)];
+  await finger.down(from.x, from.y);
+  await page.waitForTimeout(500);
+  await finger.slideTo(to.x, to.y);
+  await saveScreenshot(page, testInfo, "new-app-ordering-spaces");
+  await finger.up();
+  const after = [last, ...before.slice(0, -1)];
+  await expect.poll(() => spacesInMenu(page)).toEqual(after);
+  await expect(titleOf(page, "Today")).toBeAttached();
+
+  await page.reload();
+  await openMenu(page);
+  expect(await spacesInMenu(page)).toEqual(after);
+  await menuOf(page).getByRole("button", { name: first }).click();
+  await expect(titleOf(page, first)).toBeVisible();
+  await goTo(page, "Garden");
+  await expect(rowOf(page, "Order seeds for spring")).toBeVisible();
+});
+
+async function spacesInMenu(page: Page): Promise<string[]> {
+  const names = ["Home", "Christmas", "Garden", "Kyoto trip"];
+  const rows = await menuOf(page).getByRole("button").allInnerTexts();
+  return rows.map((row) => row.split("\n")[0] ?? "").filter((name) => names.includes(name));
+}

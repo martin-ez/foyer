@@ -21,5 +21,5 @@ export function bringIntoSight(
   if (at.top >= top && at.bottom <= bottom) return;
   const middle = (top + bottom - Math.min(at.height, bottom - top)) / 2;
   const behavior = atOnce || movesAreInstant() ? "instant" : "smooth";
-  scroll.scrollTo({ top: scroll.scrollTop + at.top - middle, behavior });
+  scroll.scrollBy({ top: at.top - middle, behavior });
 }

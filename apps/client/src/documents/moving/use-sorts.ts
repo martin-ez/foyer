@@ -45,7 +45,14 @@ export function useFinds(paper: Paper, parts: PageParts): string | null {
   const { edges, sizes, grow } = useDesign();
   const id = useRead(foundLine, (at) => (at?.pageId === paper.id ? at.lineId : null));
   useLayoutEffect(() => {
-    if (id) bringIntoSight(parts, id, { edges, sizes, grow }, { atOnce: true });
+    if (!id) return;
+    let isOpen = true;
+    queueMicrotask(() => {
+      if (isOpen) bringIntoSight(parts, id, { edges, sizes, grow }, { atOnce: true });
+    });
+    return () => {
+      isOpen = false;
+    };
   }, [id, parts, edges, sizes, grow]);
   return id;
 }
