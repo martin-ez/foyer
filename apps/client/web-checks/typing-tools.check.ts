@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type TestInfo, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fingerOn, middleOf, onPhone } from "./moving";
 import { blankSticker, expectOnFreshPage, freshPage, openNotebookOf, tapThePaper } from "./notes";
 import { saveScreenshot } from "./screenshot";

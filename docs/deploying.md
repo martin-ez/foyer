@@ -90,8 +90,8 @@ The script asks before restoring; `--yes` skips the question. While a copy loads
 
 There are two ways to deploy a branch to the preview, at `https://preview-foyer.<subdomain>.workers.dev`:
 
-- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy.
-- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy.
+- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy, and the `preview: converted copy` label then [converts it](#converting-to-the-new-app) into the new app's store.
+- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy, and with `--convert` too, it converts it.
 
 Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
 
@@ -103,6 +103,20 @@ On your computer, sign in to Cloudflare once with `pnpm --filter @foyer/server e
 - **`CLOUDFLARE_ACCOUNT_ID`:** the account's id, shown on the dashboard's Workers & Pages overview.
 
 The preview takes its secrets, `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and Usage's optional `CLOUDFLARE_ANALYTICS_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, from the previews' base configuration, set with `pnpm --filter @foyer/server exec wrangler preview base-config secret put <NAME>`. The script checks the first three before it deletes or deploys anything, and names any that are missing.
+
+## Converting to the new app
+
+The [new app](../decisions/how-is-foyer-being-rebuilt-around-documents.md) has a store of its own, beside today's. Converting fills it with everything today's store holds, in place of what it held before, then checks one against the other. It only reads today's store, and Google Calendar for the rules of repeating events, so it can run again and again.
+
+To try it on the household's data without touching the household, preview a branch with the `preview: converted copy` label, as [above](#previewing-a-branch). A copy holds no Google tokens, so there every repeating event stays as separate events, and the report names each. Converting writes every row again, which counts towards the free plan's 100,000 rows written a day, and it stores every picture a second time, which counts towards the plan's storage. The preview shares both with the household.
+
+To convert any other household, such as the local one:
+
+1. Set `RESTORE_TOKEN` and `FOYER_BACKEND_URL`, as for [restoring](#restoring).
+2. Run `pnpm --filter @foyer/server convert`. It prints whether each check passed, and fails if any didn't. What was on calendar pages goes in the first shared space, or in the one that `--calendar-pages "Home"` names. The script asks before converting; `--yes` skips the question.
+3. Sign in, and open `/conversion.html` on the same address for the report. It says why each check failed, what became of everything, and what to look at before the switch, such as the untitled notes that hold only drawings, with a button to save each as a picture. Each member's report has the words only of what they can see.
+
+While a conversion runs, the new app can't sync. If something changes in today's Foyer meanwhile, the script stops and says to convert again, and the new app stays out of reach until a conversion finishes.
 
 ## Which backend an app build calls
 
