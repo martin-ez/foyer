@@ -62,10 +62,9 @@ export class FoyerCalendar implements Whose {
     return answer;
   }
 
-  /** Makes sure that events Google calls deleted were, before anything is deleted for them, and says
-   *  whether Google could be asked. Throws a `Stop` when the whole calendar was deleted instead: for
-   *  about a minute, Google still answers for it as if only its events were, and just the account's
-   *  list of calendars leaves it out at once. */
+  /** Whether the calendar is there, to ask before deleting what Google calls deleted, or false when
+   *  Google can't say. Throws a `Stop` when it's gone: for about a minute, Google still answers for
+   *  it as if only its events were, and just the account's list leaves it out at once. */
   async isStillThere(): Promise<boolean> {
     const listed = await this.ask(readListedCalendar);
     if ("gone" in listed) throw new Stop("calendar-gone");

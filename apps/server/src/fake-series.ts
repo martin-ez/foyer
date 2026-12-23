@@ -20,10 +20,9 @@ export type FakeOccurrence = {
 
 const mostOccurrences = 5000;
 
-/** The occurrences of a fake series until `until`, in milliseconds since 1970, by one RRULE of what
- *  Foyer's repeating tasks take, with COUNT or UNTIL, or none for any other rule. The day it starts
- *  on is always one, even when its rule isn't on it, and each EXDATE is left out. One with times
- *  repeats at its time of day in its own time zone, or else in `timeZone`. */
+/** The occurrences of a fake series until `until`, in milliseconds since 1970, by one RRULE that
+ *  Foyer can read, or none for any other. The day it starts on is always one, and each EXDATE is
+ *  left out. One with times is at its time of day in its own time zone, or else in `timeZone`. */
 export function fakeOccurrences(
   series: {
     recurrence?: string[];

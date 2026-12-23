@@ -164,7 +164,7 @@ export class Reader {
   #takeOne(event: GoogleEvent, nexts: Map<string, Next>): void {
     const { memberId, timeZone } = this.#calendar;
     const copy = this.#copies.at(memberId, event.id);
-    if (isDropped(event)) {
+    if (isDateItsSeriesLeft(event)) {
       if (copy) this.#copies.findAgain(memberId, copy);
     } else if (event.recurringEventId !== undefined && copy?.occurrence !== "") {
       this.#takeDate(event, event.recurringEventId);
@@ -401,7 +401,7 @@ export class Reader {
   }
 
   #isDeletion(event: GoogleEvent): boolean {
-    if (event.status !== "cancelled" || isDropped(event)) return false;
+    if (event.status !== "cancelled" || isDateItsSeriesLeft(event)) return false;
     return this.#copies.at(this.#calendar.memberId, event.id) !== null;
   }
 
@@ -461,10 +461,7 @@ export class Reader {
   }
 }
 
-/** Whether an event was one date of a series that isn't on it any more, as after its time or rule
- *  changed: Google says that it's cancelled, but not which date it was, as it does of one that
- *  someone deleted. */
-function isDropped({ id, status, recurringEventId }: GoogleEvent): boolean {
+function isDateItsSeriesLeft({ id, status, recurringEventId }: GoogleEvent): boolean {
   return status === "cancelled" && recurringEventId === undefined && isDateId(id);
 }
 

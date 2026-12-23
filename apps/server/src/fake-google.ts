@@ -179,10 +179,9 @@ export class FakeGoogle {
     return event;
   }
 
-  /** Changes an event's fields, as if someone changed it in Google Calendar: a single event, a
-   *  whole series, or one occurrence of a series. A series gives its new title, description and
-   *  length to the occurrences changed before, even those with their own, and drops those that its
-   *  new time or rule doesn't have. */
+  /** Changes a single event, a series or one occurrence, as if someone did in Google Calendar. A
+   *  series gives its new title, description and length even to occurrences with their own, and
+   *  drops the changed ones that its new time or rule doesn't have. */
   changeEvent(calendarId: string, eventId: string, fields: FakeEventFields): void {
     const isNew = !this.#calendar(calendarId).events.has(eventId);
     const event = this.#held(calendarId, eventId);
@@ -337,11 +336,11 @@ export class FakeGoogle {
     for (const event of held) {
       const occurrence = regular.get(event.id.slice(event.id.lastIndexOf("_") + 1));
       if (!occurrence) {
-        if (isDropped(event)) continue;
+        if (isOccurrenceItsSeriesLeft(event)) continue;
         event.status = "cancelled";
         delete event.recurringEventId;
         delete event.originalStartTime;
-      } else if (isDropped(event)) {
+      } else if (isOccurrenceItsSeriesLeft(event)) {
         Object.assign(event, occurrenceMadeFrom(series, occurrence));
       } else {
         if (before.summary !== series.summary) event.summary = series.summary ?? "";
@@ -545,7 +544,8 @@ export class FakeGoogle {
     if (action !== undefined) return notFound();
     if (request.method === "GET") return Response.json(eventAnswer(event));
     const isBroughtBack = event.recurringEventId !== undefined && body.status === "confirmed";
-    if (request.method === "PATCH" && isDropped(event)) return invalid("Bad Request");
+    if (request.method === "PATCH" && isOccurrenceItsSeriesLeft(event))
+      return invalid("Bad Request");
     if (event.status === "cancelled" && !isBroughtBack) return new Response(null, { status: 410 });
     if (request.method === "DELETE") {
       this.removeEvent(calendarId, eventId);
@@ -991,14 +991,11 @@ function sameAnswer(a: FakeEvent, b: FakeEvent): boolean {
   return JSON.stringify(eventAnswer(a)) === JSON.stringify(eventAnswer(b));
 }
 
-/** Whether an event's id is that of one occurrence of a series. */
 function isOccurrenceId(eventId: string): boolean {
   return /_\d{8}(T\d{6}Z)?$/.test(eventId);
 }
 
-/** Whether an event was an occurrence of a series that no longer has it, which Google calls
- *  cancelled without saying what it was. */
-function isDropped({ id, status, recurringEventId }: FakeEvent): boolean {
+function isOccurrenceItsSeriesLeft({ id, status, recurringEventId }: FakeEvent): boolean {
   return status === "cancelled" && recurringEventId === undefined && isOccurrenceId(id);
 }
 
