@@ -7,6 +7,7 @@ export { byPosition, isPosition, orderBetween, positionAtEnd } from "../order";
 export type { RepeatRule, SeriesRule, Weekday } from "../repeat";
 export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour";
 export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
+export { minutesOf, timeOfDay } from "../time";
 export {
   type ChangeValue,
   change,
@@ -22,6 +23,16 @@ export {
 export { isNewAppAddress, newAppAddress } from "./address";
 export { asBudgetKind, type BudgetItemValue, budgetItemProblem, budgetKindName } from "./budget";
 export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
+export {
+  type Clock,
+  comingUp,
+  type DatedHousehold,
+  type DatedItem,
+  type DayHolds,
+  datesBetween,
+  holdsOn,
+  onToday,
+} from "./days";
 export {
   changesBackTo,
   draftNameLimit,
@@ -57,6 +68,16 @@ export {
   pictureLimits,
   pictureStorageLimit,
 } from "./picture";
+export {
+  addAt,
+  addTaskOn,
+  inTimeZone,
+  moveBack,
+  moveDate,
+  moveToSpace,
+  putOn,
+  putOnPage,
+} from "./planning";
 export {
   formatRepeat,
   moveDates,

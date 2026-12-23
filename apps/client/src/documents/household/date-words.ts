@@ -29,9 +29,25 @@ export function longDayWords(day: string): string {
   return formatted(day, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
 }
 
+/** A day in the words of its page's title, such as "Monday 21". */
+export function dayTitle(day: string): string {
+  return `${formatted(day, { weekday: "long" })} ${dayNumber(day)}`;
+}
+
 /** A month in words, from any of its days, such as "December 2026". */
 export function monthWords(day: string): string {
   return formatted(day, { month: "long", year: "numeric" });
+}
+
+/** The name of a month, with its year beside it when that isn't the one it is. */
+export function monthName(day: string, today: string): { name: string; beside?: string } {
+  const [name = "", year = ""] = monthWords(day).split(" ");
+  return year === today.slice(0, 4) ? { name } : { name, beside: year };
+}
+
+/** How many there are of something, such as "1 event" or "3 events", or nothing for none. */
+export function countWords(count: number, what: string): string {
+  return count === 0 ? "" : `${count} ${what}${count === 1 ? "" : "s"}`;
 }
 
 /** A time of day as clocks write it, such as "9:00". */
@@ -58,6 +74,42 @@ export function whenWords(when: WhenValue, clock: Clock, ends = false): string {
   const first = inOneMonth && !isSoon(day, today) ? `${weekdayOf(day)} ${dayNumber(day)}` : "";
   const end = `${weekdayOf(last)} ${shortDay(last)}${yearIfFar(last, today)}`;
   return `${first || dayWords(day, today)}${at} to ${end}${until && `, ${until}`}`;
+}
+
+/** Where something went once it moved, to follow its name: "is on Sat 26 Dec, 10:00" on one day,
+ *  or "is now Sat 26 to Mon 28 Dec" over several. */
+export function movedWords(when: WhenValue, clock: Clock): string {
+  const { day, last } = partsOf(when, clock);
+  const words = whenWords(when, clock);
+  if (last !== day) return `is now ${words}`;
+  return isSoon(day, clock.today)
+    ? `is ${words.charAt(0).toLowerCase()}${words.slice(1)}`
+    : `is on ${words}`;
+}
+
+/** When something ends once that changed, to follow its name: "ends at 17:30". */
+export function endWords(when: WhenValue, clock: Clock): string {
+  return `ends at ${timeWords(timeOf(shownIn(when, clock.timeZone).ends))}`;
+}
+
+/** Where all the dates of something went once one of them moved to `when` and the rest with it, to
+ *  follow its name: "is now every Thursday, 10:00", or "is now every month, from Sat 26 Dec". */
+export function movedAllWords(when: WhenValue, repeat: string, clock: Clock): string {
+  const { from } = partsOf(when, clock);
+  const often = repeatWords(repeat);
+  if (/^every [A-Z]/.test(often)) return `is now ${often}${from && `, ${from}`}`;
+  return `is now ${often}, from ${whenWords(when, clock)}`;
+}
+
+/** Which day of something that lasts several it is, such as "Day 2 of 5", with when it starts on the
+ *  first and when it ends on the last. */
+export function dayOfWords(when: WhenValue, day: string, clock: Clock): string {
+  const shown = shownIn(when, clock.timeZone);
+  const [first, last] = [dayOf(shown.starts), lastDayOf(shown)];
+  const [from, until] = [timeOf(shown.starts), timeOf(shown.ends)].map(timeWords);
+  const at =
+    day === first && from ? `, from ${from}` : day === last && until ? `, until ${until}` : "";
+  return `Day ${daysBetween(first, day) + 1} of ${daysBetween(first, last) + 1}${at}`;
 }
 
 /** When something is, in as few words as a tool has room for, such as "26 Dec, 10:00". */

@@ -6,7 +6,7 @@ export type Offer = { title: string; go: () => void };
 
 /** What Foyer tells someone in passing, such as where something went, and what it offers with it,
  *  such as to put back what they just did. */
-export type Message = { id: number; words: string; offer?: Offer };
+export type Message = { id: number; words: string; offers: Offer[] };
 
 /** The message over the page. There's one at a time, and it leaves on its own after a moment. */
 export class Messages {
@@ -14,22 +14,25 @@ export class Messages {
   #last = 0;
   #leaving: ReturnType<typeof setTimeout> | undefined;
 
-  /** Shows `words` in place of any other message, with a button that offers something, which says
-   *  "Undo" when it's only given what to do. */
-  say(words: string, offer?: Offer | (() => void)) {
+  /** Shows `words` in place of any other message, with a button for each thing it offers, which
+   *  says "Undo" when it's only given what to do. */
+  say(words: string, ...offered: (Offer | (() => void))[]) {
     this.#last += 1;
-    const offers = typeof offer === "function" ? { title: "Undo", go: offer } : offer;
-    this.shown.set({ id: this.#last, words, ...(offers ? { offer: offers } : {}) });
+    const offers = offered.map((offer) =>
+      typeof offer === "function" ? { title: "Undo", go: offer } : offer,
+    );
+    this.shown.set({ id: this.#last, words, offers });
     clearTimeout(this.#leaving);
     this.#leaving = setTimeout(() => this.shown.set(null), messageStays);
   }
 
-  /** Does what the message offers, and takes the message away. */
-  take() {
+  /** Does one of the things the message offers, the first unless another is given, and takes the
+   *  message away. */
+  take(offer = this.shown.get()?.offers[0]) {
     const message = this.shown.get();
     clearTimeout(this.#leaving);
     this.shown.set(null);
-    message?.offer?.go();
+    if (offer && message?.offers.includes(offer)) offer.go();
   }
 }
 

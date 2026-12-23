@@ -1,0 +1,187 @@
+import { reset } from "cloudflare:test";
+import { datesBetween, holdsOn, newId, onToday } from "@foyer/shared/documents";
+import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { lastOf } from "../../../client/src/documents/frame/trail";
+import { calendarMonth } from "../../../client/src/documents/household/calendar-month";
+import { clock } from "../../../client/src/documents/household/clock";
+import { type HeldDate, moveOnCalendar } from "../../../client/src/documents/household/moving";
+import { itemCreate } from "./device";
+import { closeApps, OpenApp, signIn } from "./open-app";
+import { OpenEditor } from "./open-editor";
+
+const today = "2026-12-22";
+const timeZone = "Europe/Madrid";
+const at = (day: string, from: string, until: string) => ({
+  starts: `${day}T${from}`,
+  ends: `${day}T${until}`,
+  timeZone,
+});
+
+let phone: OpenApp;
+let home: string;
+
+beforeEach(async () => {
+  phone = await OpenApp.open(await signIn("member@example.com"));
+  home = phone.makeSpace("Home");
+});
+
+afterEach(async () => {
+  await phone.sent();
+  expect(phone.refused).toEqual([]);
+  await closeApps();
+  await reset();
+});
+
+const titlesOn = ({ household }: OpenEditor, day: string) => {
+  const holds = holdsOn(datesBetween(household.view.get(), clock.get(), day, day), day);
+  const titles = (dates: typeof holds.hours) => dates.map(({ item }) => item.title);
+  return { hours: titles(holds.hours), names: titles(holds.names), tasks: titles(holds.tasks) };
+};
+const rowsIn = (page: OpenEditor, id: string) =>
+  page.household.view
+    .get()
+    .rowsIn(id)
+    .map((row) => (row.is === "item" ? row.item.title : row.line.text));
+const inboxOf = (page: OpenEditor) => page.household.view.get().inbox?.id ?? "";
+
+describe("adding on a day", () => {
+  it("makes a task for that day in the Inbox, and another on Return", async () => {
+    const page = OpenEditor.onDay(phone, "2026-12-24");
+    page.add();
+    page.type("Buy bread");
+    page.press("Enter");
+    page.type("Wrap the presents");
+    page.editor.stop();
+
+    expect(titlesOn(page, "2026-12-24").tasks).toEqual(["Buy bread", "Wrap the presents"]);
+    expect(rowsIn(page, inboxOf(page))).toEqual(["Buy bread", "Wrap the presents"]);
+  });
+
+  it("starts from the month too: today, or the first day of another month", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const addFrom = (month: string) => {
+      calendarMonth.set(month);
+      page.editor.addTo("calendar");
+      return lastOf(page.places.place.get().trail).id;
+    };
+    expect(addFrom("2026-12-01")).toBe(today);
+    expect(addFrom("2027-02-01")).toBe("2027-02-01");
+
+    const opened = OpenEditor.onDay(phone, "2027-02-01", page);
+    opened.type("Book the boiler service");
+    opened.editor.stop();
+
+    expect(titlesOn(opened, "2027-02-01").tasks).toEqual(["Book the boiler service"]);
+  });
+
+  it("leaves nothing behind when nothing is typed", () => {
+    const page = OpenEditor.onDay(phone, today);
+    page.add();
+    page.editor.stop();
+
+    expect(titlesOn(page, today).tasks).toEqual([]);
+  });
+
+  it("keeps the task on Today while someone picks its date and space, and then says where it went", () => {
+    const page = OpenEditor.onDay(phone, today);
+    page.add();
+    page.type("Call the vet");
+    page.editor.moveTo(home);
+    page.editor.setWhen({ starts: "2026-12-23", ends: "", timeZone: "" });
+    expect(page.writing).toBe("Call the vet|");
+    expect(page.said).toBeNull();
+
+    page.editor.stop();
+
+    expect(page.said).toBe("“Call the vet” is tomorrow");
+    expect(rowsIn(page, home)).toEqual(["Call the vet"]);
+    page.takeOffer();
+    const { view } = page.household;
+    expect(onToday(view.get(), clock.get()).map(({ item }) => item.title)).toEqual([
+      "Call the vet",
+    ]);
+  });
+});
+
+describe("starting something at an hour", () => {
+  it("names it there, without a line on any page", () => {
+    const page = OpenEditor.onDay(phone, "2026-12-23");
+    page.startAt(15 * 60 + 30, 60);
+    page.type("Sofa delivery");
+    page.press("Enter");
+
+    expect(page.writing).toBeNull();
+    expect(titlesOn(page, "2026-12-23")).toEqual({
+      hours: ["Sofa delivery"],
+      names: [],
+      tasks: [],
+    });
+    expect(rowsIn(page, inboxOf(page))).toEqual([]);
+  });
+
+  it("gives it a line on its page once it's a task", () => {
+    const page = OpenEditor.onDay(phone, "2026-12-23");
+    page.startAt(600, 60);
+    page.type("Ring the bank");
+
+    page.editor.makeTask(true);
+
+    expect(rowsIn(page, inboxOf(page))).toEqual(["Ring the bank"]);
+    expect(titlesOn(page, "2026-12-23").hours).toEqual(["Ring the bank"]);
+  });
+});
+
+describe("moving something on the calendar", () => {
+  const dated = (title: string, day: string, repeat = ""): HeldDate => {
+    const when = at(day, "17:00", "18:00");
+    const repeatFrom = repeat ? RepeatFrom.SCHEDULE : RepeatFrom.UNSPECIFIED;
+    const id = newId();
+    phone.make(itemCreate(id, home, { title, when, repeat, repeatFrom, position: "" }));
+    return { id, occurrence: repeat && day, when };
+  };
+
+  it("says where it went, and puts it back", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const sofa = dated("Sofa delivery", today);
+    moveOnCalendar(page.household, sofa, at("2026-12-23", "15:30", "16:30"));
+    expect(page.said).toBe("“Sofa delivery” is tomorrow, 15:30");
+    expect(titlesOn(page, "2026-12-23").hours).toEqual(["Sofa delivery"]);
+
+    page.takeOffer();
+
+    expect(titlesOn(page, "2026-12-23").hours).toEqual([]);
+    expect(titlesOn(page, today).hours).toEqual(["Sofa delivery"]);
+  });
+
+  it("says when it ends after changing how long it lasts, and nothing when nothing changed", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const sofa = dated("Sofa delivery", today);
+    moveOnCalendar(page.household, sofa, sofa.when);
+    expect(page.said).toBeNull();
+
+    moveOnCalendar(page.household, sofa, at(today, "17:00", "18:30"), true);
+
+    expect(page.said).toBe("“Sofa delivery” ends at 18:30");
+  });
+
+  it("moves one date of what repeats, and all of them when asked", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const swimming = dated("Swimming", today, "FREQ=WEEKLY;BYDAY=TU");
+    moveOnCalendar(page.household, swimming, at("2026-12-23", "10:00", "11:00"));
+    expect(page.said).toBe("“Swimming” is tomorrow, 10:00, just this once");
+    expect(titlesOn(page, "2026-12-29").hours).toEqual(["Swimming"]);
+
+    page.takeOffer();
+
+    expect(page.said).toBe("“Swimming” is now every Wednesday, 10:00");
+    expect(titlesOn(page, "2026-12-29").hours).toEqual([]);
+    expect(titlesOn(page, "2026-12-30").hours).toEqual(["Swimming"]);
+
+    page.takeOffer();
+
+    expect(titlesOn(page, today).hours).toEqual(["Swimming"]);
+    expect(titlesOn(page, "2026-12-29").hours).toEqual(["Swimming"]);
+    expect(titlesOn(page, "2026-12-30").hours).toEqual([]);
+  });
+});

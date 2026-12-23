@@ -1,5 +1,7 @@
 import {
+  addAt,
   addRow,
+  addTaskOn,
   buildsOn,
   type ChangeValue,
   change,
@@ -9,27 +11,33 @@ import {
   changeTick,
   changeWhen,
   type DocumentRow,
+  dayOf,
   holdsWords,
   joinToAbove,
+  lastDayOf,
   leaveRow,
   limitTitle,
   makeTask,
+  monthOf,
   moveAll,
-  moveToEnd,
+  moveToSpace,
   newId,
   newRow,
   openLine,
   plainText,
   putInside,
+  putOnPage,
   type RepeatRule,
   type RowKind,
   stopTask,
   takeOut,
   textLimit,
   textOf,
+  timeOf,
   turnRow,
   typedStart,
   type WhenValue,
+  shownIn as whenShownIn,
 } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
@@ -40,8 +48,9 @@ import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { ask } from "../frame/questions";
 import { Store } from "../frame/store";
+import { calendarMonth } from "../household/calendar-month";
 import { clock } from "../household/clock";
-import { whenWords } from "../household/date-words";
+import { movedWords, whenWords } from "../household/date-words";
 import { type Household, offlineWords } from "../household/household";
 import { spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
@@ -88,6 +97,8 @@ export type Slash = { choices: SlashChoice[]; lit: number };
 
 type Draft = { id: string; changes: ChangeValue[] };
 
+type Redated = { id: string; when: WhenValue | null };
+
 /** What someone writes on the pages, one row at a time, and what each key and tool does to it. A new
  *  row stays on this device until there's something in it, and so does a line that was opened. */
 export class Editor {
@@ -100,10 +111,13 @@ export class Editor {
   readonly #papers = new Set<Paper>();
   readonly #made = new Set<string>();
   readonly #changedPages = new Set<string>();
+  readonly #madeAtHours = new Set<string>();
   #writing: Writing | null = null;
   #row: Draft | null = null;
   #opened: Draft | null = null;
   #nameBefore = "";
+  #redated: Redated | null = null;
+  #addsOn: string | null = null;
   #slashLeft = false;
 
   constructor(household: Household, sync: Sync, places: Places) {
@@ -145,6 +159,11 @@ export class Editor {
   /** Whether this row, or a page's title, can be written in now. When it can't, `why` says so. */
   canWrite(id: string): boolean {
     return this.#isDraft(id) || this.#sync.canWrite(id);
+  }
+
+  /** Whether something was started at an hour of a day, where it's named, and not as a row. */
+  isAtHour(id: string): boolean {
+    return this.#madeAtHours.has(id);
   }
 
   /** Says why something can't be written in. */
@@ -209,8 +228,11 @@ export class Editor {
     if (on?.id === id) this.#type(on, value, caret);
   }
 
-  #type(on: On, value: string, caret: number) {
-    if (/[\r\n]/.test(value)) return this.#paste(value, caret);
+  #type(on: On, value: string, caret: number): void {
+    if (/[\r\n]/.test(value)) {
+      this.#paste(value, caret);
+      return;
+    }
     const item = this.item(on);
     const edited = item
       ? { text: value, caret }
@@ -223,7 +245,8 @@ export class Editor {
     const start = this.#startTyped(on, edited);
     if (start) {
       this.#say(start.text, 0);
-      return this.turn(start.kind);
+      this.turn(start.kind);
+      return;
     }
     this.#say(edited.text, edited.caret);
     const now = this.on.get();
@@ -298,7 +321,9 @@ export class Editor {
   makeTask(task: boolean) {
     const on = this.on.get();
     if (!on) return;
-    if (this.#row?.id === on.id) return this.#redraft(on, task ? "task" : LineKind.TEXT);
+    if (this.#row?.id === on.id && on.paper.day === null) {
+      return this.#redraft(on, task ? "task" : LineKind.TEXT);
+    }
     this.#save();
     const item = this.item();
     if (!item) {
@@ -307,8 +332,9 @@ export class Editor {
     }
     const { today, timeZone } = clock.get();
     const { changed = [] } = this.#view.historyOf(item.id);
+    const page = { id: item.parentId, rows: this.#rowsIn(item.parentId) };
     const changes = task
-      ? makeTask(item, changed, today, timeZone)
+      ? [...makeTask(item, changed, today, timeZone), ...putOnPage(item, page)]
       : on.isTitle
         ? stopTask(item, { ...this.#holds(item.id), rows: true })
         : stopTask(item, this.#holds(item.id));
@@ -323,8 +349,14 @@ export class Editor {
     const item = row.is === "item" ? row.item : null;
     const { timeZone, today } = clock.get();
     const current = item ? this.#view.currentOf(item, { today, timeZone }) : null;
+    if (on.paper.day !== null && this.#redated?.id !== on.id) {
+      this.#redated = { id: on.id, when: item?.when ?? null };
+    }
     if (!this.#make(...changeWhen(row, when, current))) return;
     this.#goOnAs(on.id);
+    if (this.#madeAtHours.has(on.id) && !(when && isAtHourOn(when, on.paper.day, timeZone))) {
+      return this.stop();
+    }
     if (!item || !when || !current || !changesOneDate(item)) return;
     const { changed = [] } = this.#view.historyOf(item.id);
     const words = whenWords(when, { today, timeZone });
@@ -356,12 +388,17 @@ export class Editor {
     this.#save();
     const item = this.item();
     if (!on || !item || item.spaceId === spaceId) return;
+    const moves = moveToSpace(item, { id: spaceId, rows: this.#rowsIn(spaceId) });
+    if (on.paper.day !== null) {
+      if (this.#make(...moves)) this.closePanel();
+      return;
+    }
     const view = this.#view;
     const before = { id: item.id, parentId: item.parentId, position: item.position };
     const [from, to] = [item.spaceId, spaceId].map((id) => view.item(id)?.space);
     this.#leave(null);
     this.on.set(null);
-    if (!this.#make(...moveToEnd({ id: spaceId, rows: this.#rowsIn(spaceId) }, item.id))) return;
+    if (!this.#make(...moves)) return;
     const sees =
       from?.shared && !to?.shared
         ? ", which only you see"
@@ -376,7 +413,7 @@ export class Editor {
   /** Whether what someone is on can go inside the item above it, or out of the one it's in. */
   placesFor(on: On | null): { inside: boolean; out: boolean } {
     const row = this.row(on);
-    if (!on || !row) return { inside: false, out: false };
+    if (!on || !row || on.paper.day !== null) return { inside: false, out: false };
     const rows = this.#rowsIn(on.parentId);
     const above = rows[rows.findIndex(({ id }) => id === on.id) - 1];
     return { inside: above?.is === "item", out: on.parentId !== on.paper.id };
@@ -459,15 +496,36 @@ export class Editor {
     this.#keepCaret();
   }
 
-  /** Starts a new row at the end of the page someone is on, as `add` does. */
+  /** Starts a new row at the end of the page someone is on, as `add` does. On the calendar, that's
+   *  on the page of today, or of the first day of another month. */
   addTo(pageId: string) {
+    if (pageId === "calendar") {
+      const { today } = clock.get();
+      const first = calendarMonth.get() ?? today;
+      this.#addsOn = monthOf(first) === monthOf(today) ? today : `${monthOf(first)}-01`;
+      return this.#places.open(this.#addsOn, "row");
+    }
     const paper = [...this.#papers].findLast((each) => each.pageId === pageId);
     if (paper) this.add(paper);
     else messages.say("Adding things here isn’t built yet");
   }
 
-  /** Starts a new row at the end of a page, or goes to the empty one there. */
+  /** Starts something new `at` some minutes into the day a page shows, that many minutes long, for
+   *  someone to name there. */
+  startAt(paper: Paper, at: number, minutes: number) {
+    const { inbox } = this.#view;
+    if (!inbox || paper.day === null) return;
+    this.stop();
+    const { timeZone } = clock.get();
+    const made = addAt(inbox.id, { day: paper.day, at, minutes, timeZone });
+    this.#madeAtHours.add(made.id);
+    this.#startRow(paper, inbox.id, made);
+  }
+
+  /** Starts a new row at the end of a page, or goes to the empty one there. Where a page lists what's
+   *  on a day, it's a task for that day, in the Inbox. */
   add(paper: Paper) {
+    if (paper.day !== null) return this.#addForDay(paper, paper.day);
     const rows = this.#rowsIn(paper.id);
     const last = rows.at(-1);
     if (last && last.id === this.on.get()?.id && this.#shownLength(last.id) === 0) {
@@ -492,7 +550,7 @@ export class Editor {
     const row = this.row();
     if (row?.is !== "line") {
       this.stop();
-      this.#places.open(on.id, "row");
+      this.#places.open(on.id, on.paper.day === null ? "row" : "link");
       return;
     }
     const { id: rowId, changes } = openLine(row.line);
@@ -507,6 +565,10 @@ export class Editor {
   /** Notes that a page is on the screen. When a line was just opened as it, the caret goes there. */
   shown(paper: Paper) {
     this.#papers.add(paper);
+    if (paper.pageId === this.#addsOn) {
+      this.#addsOn = null;
+      return this.add(paper);
+    }
     const waiting = this.#waitingFor;
     if (waiting?.pageId !== paper.id) return;
     this.#waitingFor = null;
@@ -612,6 +674,15 @@ export class Editor {
     if (on) this.wanted.set({ id: on.id, from: on.from, to: on.to });
   }
 
+  #addForDay(paper: Paper, day: string) {
+    const on = this.on.get();
+    if (on?.paper === paper && this.#isDraft(on.id)) return this.#keepCaret();
+    const { inbox } = this.#view;
+    if (!inbox) return;
+    this.#leave(null);
+    this.#startRow(paper, inbox.id, addTaskOn({ id: inbox.id, rows: this.#rowsIn(inbox.id) }, day));
+  }
+
   #save() {
     const on = this.on.get();
     if (on && this.#row?.id === on.id) this.#commit(on.text);
@@ -685,7 +756,8 @@ export class Editor {
     const on = this.on.get();
     if (!on) return;
     const { item, line } = this.#view.rows;
-    if (!item.has(id) && !line.has(id)) return this.stop();
+    const isGone = !item.has(id) && (!line.has(id) || on.paper.day !== null);
+    if (isGone) return this.stop();
     if (id !== on.id) on.paper.noteTyped(id);
     if (this.#writing) this.#writing = this.#write(id);
     const stored = this.#storedAt({ ...on, id });
@@ -738,7 +810,7 @@ export class Editor {
     const on = this.on.get();
     const row = this.row(on);
     const isText = row?.is === "line" && row.line.kind === LineKind.TEXT;
-    const isNewTask = row?.is === "item" && this.#row?.id === row.id;
+    const isNewTask = row?.is === "item" && this.#row?.id === row.id && on?.paper.day === null;
     const word = on && (isText || isNewTask) && !on.panel ? slashWord(on.text) : null;
     if (word === null) this.#slashLeft = false;
     const choices = word === null || this.#slashLeft ? [] : slashChoices(word, isNewTask);
@@ -750,6 +822,11 @@ export class Editor {
 
   #return(on: On) {
     if (on.isTitle) return this.#returnInTitle(on);
+    if (on.paper.day !== null) {
+      const isTask = this.item(on)?.task ?? false;
+      if (on.text === "" || !isTask || this.#madeAtHours.has(on.id)) return this.stop();
+      return this.#addForDay(on.paper, on.paper.day);
+    }
     const row = this.row(on);
     if (!row) return;
     const pieces = this.piecesOn(on);
@@ -820,6 +897,10 @@ export class Editor {
   }
 
   #backspace(on: On, isRepeated: boolean): boolean {
+    if (on.paper.day !== null) {
+      if (on.text === "" && !isRepeated) this.stop();
+      return on.text === "";
+    }
     const row = this.row(on);
     if (!row) return false;
     const isEmpty = on.text === "";
@@ -905,7 +986,7 @@ export class Editor {
     return this.item(at) ? text.length : shownIn(piecesOf(text, this.nameOf)).length;
   }
 
-  #paste(value: string, caret: number) {
+  #paste(value: string, caret: number): void {
     const isReturn = /^[^\r\n]*\r?\n[^\r\n]*$/.test(value);
     const [first = "", ...rest] = value.split(/\r?\n|\r/);
     const on = this.on.get();
@@ -913,6 +994,11 @@ export class Editor {
     if (isReturn && caret === first.length + 1) {
       this.#keepCaret();
       this.#return(on);
+      return;
+    }
+    if (this.#madeAtHours.has(on.id)) {
+      const spaced = (words: string) => words.replace(/\s*[\r\n]+\s*/g, " ");
+      this.#type(on, spaced(value), spaced(value.slice(0, caret)).length);
       return;
     }
     const before = shownIn(this.piecesOn(on));
@@ -951,6 +1037,7 @@ export class Editor {
       this.#keepTitle(on);
       return;
     }
+    if (on.paper.day !== null) return this.#leaveDay(on.id, on.paper.day);
     const rows = this.#rowsIn(on.parentId);
     const last = rows.at(-1);
     const id = draft && on.text === "" ? (last && this.#made.has(last.id) ? last.id : null) : on.id;
@@ -959,6 +1046,37 @@ export class Editor {
       (change) => next === null || !buildsOn(change, new Set([next])),
     );
     this.#make(...changes);
+  }
+
+  #leaveDay(id: string, day: string) {
+    const redated = this.#redated;
+    this.#redated = null;
+    const item = this.#view.item(id);
+    if (!item) return this.#leaveLine(id);
+    const { rows, ink } = this.#holds(id);
+    if (item.title === "" && this.#made.has(id) && !rows && !ink) {
+      this.#make(change({ case: "delete", value: { id } }));
+      return;
+    }
+    if (redated?.id !== id) return;
+    const { today, timeZone } = clock.get();
+    const when = item.when && whenShownIn(item.when, timeZone);
+    if (when && dayOf(when.starts) <= day && day <= lastDayOf(when)) return;
+    const name = named(item.title || "No name");
+    const words = when
+      ? movedWords(when, { today, timeZone })
+      : `is in ${spaceName(this.#view, item.spaceId)}, without a date`;
+    messages.say(`${name} ${words}`, () => {
+      const before = redated.when ? { when: redated.when } : {};
+      this.#make(change({ case: "itemSetWhen", value: { itemId: id, ...before } }));
+    });
+  }
+
+  #leaveLine(id: string) {
+    const line = this.#view.rows.line.get(id);
+    if (line?.text === "") this.#make(change({ case: "delete", value: { id } }));
+    else if (line)
+      messages.say(`${named(shownIn(piecesOf(line.text, this.nameOf)))} is in your Inbox`);
   }
 
   #keepTitle(on: On) {
@@ -1025,6 +1143,11 @@ export class Editor {
 }
 
 const plain = { bold: false, italic: false, marks: [] };
+
+function isAtHourOn(when: WhenValue, day: string | null, timeZone: string): boolean {
+  const shown = whenShownIn(when, timeZone);
+  return timeOf(shown.starts) !== "" && dayOf(shown.starts) === day && lastDayOf(shown) === day;
+}
 
 function draftOf({
   id,

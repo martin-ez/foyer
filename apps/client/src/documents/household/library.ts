@@ -1,21 +1,22 @@
+import { isIsoDate, onToday } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { WritingTools } from "../writing/writing-tools";
+import { calendarMonth } from "./calendar-month";
 import { clock } from "./clock";
+import { dayTitle, monthName } from "./date-words";
 import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
 import { hueOf, itemFacts } from "./item-facts";
-import { isOnToday } from "./today";
 import type { HouseholdView } from "./view";
 
 const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
-  calendar: { name: "Calendar", hue: "calendar", seed: "cal", kind: "place" },
   inbox: { name: "Inbox", hue: "inbox", seed: "inbox", kind: "place" },
 };
 
@@ -27,17 +28,16 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
     item.task && itemFacts(now, item, { clock: clock.get(), since: Date.now() }).tickedBy === null;
   return {
     connection,
-    factsOf: (id) => settingsFacts(id) ?? factsOf(view.get(), id),
+    factsOf: (id, below) =>
+      settingsFacts(id) ?? calendarFacts(id, below) ?? factsOf(view.get(), id),
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     useMenu: (open) => {
       const settingsNeeds = useSettingsNeeds(connection, open);
       const contents = useRead(view, (now) => {
-        const items = [...now.rows.item.values()];
         const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
         return {
-          leftToday: items.filter(
-            (item) => item.task && isOnToday(now, item, clock.get()) && isLeft(item, now),
-          ).length,
+          leftToday: onToday(now, clock.get()).filter(({ item, tick }) => item.task && !tick)
+            .length,
           inInbox: inInbox.filter((row) => row.is === "item" && isLeft(row.item, now)).length,
           spaces: now.spaces.map((space) => ({
             id: space.id,
@@ -65,6 +65,16 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
 
 const longestSearch = 50;
 
+const calendar = { hue: "calendar", seed: "cal", kind: "place" } as const;
+
+function calendarFacts(id: string, below = ""): PageFacts | null {
+  if (isIsoDate(id)) return { ...calendar, name: dayTitle(id) };
+  if (id !== "calendar") return null;
+  const { today } = clock.get();
+  const day = isIsoDate(below) ? below : (calendarMonth.get() ?? today);
+  return { ...calendar, name: monthName(day, today).name };
+}
+
 function factsOf(view: HouseholdView, id: string): PageFacts | null {
   if (id in places) return places[id] ?? null;
   const item = view.item(id);
@@ -75,7 +85,13 @@ function factsOf(view: HouseholdView, id: string): PageFacts | null {
 }
 
 function wayTo(view: HouseholdView, id: string): Trail | null {
-  if (id in places) return [{ id, way: "place" }];
+  if (id in places || id === "calendar") return [{ id, way: "place" }];
+  if (isIsoDate(id)) {
+    return [
+      { id: "calendar", way: "place" },
+      { id, way: "row" },
+    ];
+  }
   const [root, ...above] = view.wayTo(id) ?? [];
   if (root === undefined) return null;
   const place: Step = { id: root === view.inbox?.id ? "inbox" : root, way: "place" };

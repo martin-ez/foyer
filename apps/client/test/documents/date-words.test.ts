@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  countWords,
+  dayOfWords,
+  dayTitle,
   dayWords,
+  endWords,
   isLate,
   lengthWords,
   longDayWords,
+  monthName,
   monthWords,
+  movedAllWords,
+  movedWords,
   repeatWord,
   repeatWords,
   shortWhenWords,
@@ -30,6 +37,12 @@ describe("a day in words", () => {
   it("says a whole day, and a month", () => {
     expect(longDayWords("2026-12-21")).toBe("Monday 21 December");
     expect(monthWords("2027-02-14")).toBe("February 2027");
+  });
+
+  it("names the page of a day, and that of a month with its year when it's another", () => {
+    expect(dayTitle("2026-12-23")).toBe("Wednesday 23");
+    expect(monthName("2026-11-01", clock.today)).toEqual({ name: "November" });
+    expect(monthName("2027-01-01", clock.today)).toEqual({ name: "January", beside: "2027" });
   });
 });
 
@@ -100,5 +113,48 @@ describe("how something repeats, in words", () => {
   ])("%s", (repeat, words, word) => {
     expect(repeatWords(repeat)).toBe(words);
     expect(repeatWord(repeat)).toBe(word);
+  });
+});
+
+describe("which day of something it is", () => {
+  const cabin = at("2027-01-02T09:00", "2027-01-05T18:00", "Europe/Madrid");
+
+  it("says when it starts on the first, and when it ends on the last", () => {
+    expect(dayOfWords(cabin, "2027-01-02", clock)).toBe("Day 1 of 4, from 9:00");
+    expect(dayOfWords(cabin, "2027-01-03", clock)).toBe("Day 2 of 4");
+    expect(dayOfWords(cabin, "2027-01-05", clock)).toBe("Day 4 of 4, until 18:00");
+  });
+});
+
+describe("where something went", () => {
+  it("says the day, and the time", () => {
+    const swimming = at("2026-12-24T10:00", "2026-12-24T11:00", "Europe/Madrid");
+    expect(movedWords(swimming, clock)).toBe("is on Thu 24 Dec, 10:00");
+    expect(endWords(swimming, clock)).toBe("ends at 11:00");
+    expect(movedWords(at("2026-12-22"), clock)).toBe("is tomorrow");
+  });
+
+  it("says the days of what lasts several", () => {
+    expect(movedWords(at("2026-12-26", "2026-12-28"), clock)).toBe("is now Sat 26 to Mon 28 Dec");
+  });
+
+  it("says how it goes on once every date moved", () => {
+    const thursday = at("2026-12-24T10:00", "", "Europe/Madrid");
+    expect(movedAllWords(thursday, "FREQ=WEEKLY;BYDAY=TH", clock)).toBe(
+      "is now every Thursday, 10:00",
+    );
+    expect(movedAllWords(thursday, "FREQ=MONTHLY", clock)).toBe(
+      "is now every month, from Thu 24 Dec, 10:00",
+    );
+  });
+});
+
+describe("how many there are", () => {
+  it.each([
+    [0, ""],
+    [1, "1 event"],
+    [3, "3 events"],
+  ])("%i", (count, words) => {
+    expect(countWords(count, "event")).toBe(words);
   });
 });

@@ -1,3 +1,5 @@
+import { isIsoDate } from "@foyer/shared/documents";
+
 /** One page of the way someone came: the page, and how they opened it, as a place of the menu,
  *  from its row on the page before, or by following a link there. `row` is that row, where the
  *  same page has more than one on the page before. */
@@ -44,6 +46,19 @@ export function namedAbove(trail: Trail): { id: string; index: number }[] {
 /** A text that's the same for two trails only when they are. */
 export function keyOf(trail: Trail): string {
   return trail.map(({ id }) => id).join("/");
+}
+
+/** A text that's the same for two trails whose pages take each other's place without a move between
+ *  them, as a day of the calendar turns into the next. */
+export function sheetOf(trail: Trail): string {
+  return trail.map(({ id }) => (isIsoDate(id) ? "day" : id)).join("/");
+}
+
+/** `trail` with another page in place of its last one. */
+export function withTurned(trail: Trail, id: string): Trail {
+  const last = { ...lastOf(trail), id };
+  const above = backFrom(trail);
+  return above ? [...above, last] : [last];
 }
 
 /** How the page changes from one trail to another, when one page comes or goes over the other, or

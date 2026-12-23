@@ -137,6 +137,21 @@ describe("Places", () => {
     expect(places.back()).toBe(false);
   });
 
+  it("turns a page into another in its place, in the browser's history too", async () => {
+    const { browser, places, at } = opened("/new");
+    places.open("2026-12-21", "row");
+    await settled();
+
+    places.turnTo("2026-12-22");
+    places.turnTo("2026-12-23");
+    await settled();
+
+    expect(at()).toEqual(["today", "2026-12-23"]);
+    expect(browser.address).toBe("/new/2026-12-23");
+    browser.go(-1);
+    expect(at()).toEqual(["today"]);
+  });
+
   it("goes up to any page above", async () => {
     const { browser, places, at } = opened("/new");
     places.open("goose", "row");

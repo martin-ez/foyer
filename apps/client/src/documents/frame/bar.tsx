@@ -1,4 +1,4 @@
-import { use, useLayoutEffect, useRef } from "react";
+import { type ReactNode, use, useLayoutEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
@@ -23,18 +23,21 @@ const leaving = { opacity: track(1, 0) };
 
 /** The bar along the top of a page: the menu on a place, or the way back and the names of the pages
  *  above. Once the page's title has scrolled out of sight, which `titleGone` says, the bar shows it
- *  instead of the names, over the page's own paint, and a tap on it goes back to the top. */
+ *  instead of the names, over the page's own paint, and a tap on it goes back to the top. At its end
+ *  are the page's own `buttons`, such as those that turn a month. */
 export function Bar({
   name,
   paint,
   titleGone,
   onTop,
+  buttons,
 }: {
   name: string;
   /** The watercolour behind the bar on a place, or null on an item's page. */
   paint: { seed: string; hue: Hue } | null;
   titleGone: Store<boolean>;
   onTop: () => void;
+  buttons?: ReactNode;
 }) {
   const { places, openMenu, library } = useFrame();
   const trail = use(PageTrailContext);
@@ -88,11 +91,12 @@ export function Bar({
         </MovedView>
       </View>
       <OfflineSign />
+      {buttons}
     </View>
   );
 
   function nameOf(id: string): string {
-    return library.factsOf(id)?.name ?? "";
+    return library.factsOf(id, trail.at(-1)?.id)?.name ?? "";
   }
 }
 

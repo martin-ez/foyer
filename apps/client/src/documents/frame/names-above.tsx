@@ -25,7 +25,7 @@ export function NamesAbove() {
   const [listing, setListing] = useState(false);
   const { grow } = design;
   const named = namedAbove(trail).map((step): Above => {
-    return { ...step, name: library.factsOf(step.id)?.name ?? "" };
+    return { ...step, name: library.factsOf(step.id, trail[step.index + 1]?.id)?.name ?? "" };
   });
   const { first, folded, last } = fitNames(named, {
     room: width - grow(online ? 78 : 178),

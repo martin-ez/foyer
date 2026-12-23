@@ -1,16 +1,13 @@
 import { lookAtClock } from "./clock";
 
-const looksEvery = 30_000;
+const events = ["pointerdown", "focus", "visibilitychange"] as const;
 
-/** Keeps the clock right until the function it gives is called. */
+/** Keeps the clock right until the function it gives is called. A new day shows once someone touches
+ *  the app or comes back to it, never while they only look at it. */
 export function followClock(): () => void {
   lookAtClock();
-  const timer = setInterval(lookAtClock, looksEvery);
-  window.addEventListener("focus", lookAtClock);
-  document.addEventListener("visibilitychange", lookAtClock);
+  for (const event of events) window.addEventListener(event, lookAtClock, true);
   return () => {
-    clearInterval(timer);
-    window.removeEventListener("focus", lookAtClock);
-    document.removeEventListener("visibilitychange", lookAtClock);
+    for (const event of events) window.removeEventListener(event, lookAtClock, true);
   };
 }

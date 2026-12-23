@@ -7,10 +7,12 @@ export type ShownRow = { row: DocumentRow; parentId: string; inside: readonly Sh
 
 /** One page while it's open: which of its items are unfolded, and what was typed on it. */
 export class Paper {
-  /** The item the page is of. */
+  /** The item the page is of, or the place, when it lists what's on a day. */
   readonly id: string;
   /** What the page goes by where someone is: the item's id, or "inbox". */
   readonly pageId: string;
+  /** The day whose things the page lists, or null on an item's own page. */
+  readonly day: string | null;
   /** When it opened, in milliseconds since 1970. */
   readonly since = Date.now();
   /** The items whose rows show under them. */
@@ -18,9 +20,10 @@ export class Paper {
   /** The rows typed or moved here since the page opened, by their ids. */
   readonly typed = new Set<string>();
 
-  constructor(id: string, pageId: string) {
+  constructor(id: string, pageId: string, day: string | null = null) {
     this.id = id;
     this.pageId = pageId;
+    this.day = day;
   }
 
   /** Shows what's inside an item under it. */

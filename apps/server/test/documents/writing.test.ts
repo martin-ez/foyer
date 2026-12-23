@@ -1,10 +1,9 @@
 import { reset } from "cloudflare:test";
-import { newId } from "@foyer/shared/documents";
+import { newId, onToday } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { question } from "../../../client/src/documents/frame/questions";
 import { clock } from "../../../client/src/documents/household/clock";
-import { onToday } from "../../../client/src/documents/household/today";
 import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
 import type { On } from "../../../client/src/documents/writing/editor";
 import { itemCreate, lineCreate } from "./device";
@@ -82,7 +81,7 @@ describe("the button that adds", () => {
     page.editor.addTo(home);
     page.type("Bread");
     expect(page.page).toEqual(["Milk", "Bread"]);
-    page.editor.addTo("calendar");
+    page.editor.addTo("budget");
     expect(page.said).toBe("Adding things here isn’t built yet");
   });
 });
@@ -481,7 +480,7 @@ describe("the made-up pages", () => {
       const view = other.household.view.get();
       const names = view.spaces.map(({ id }) => view.item(id)?.title);
       expect(names).toEqual(expect.arrayContaining(["Home", "Christmas", "Garden"]));
-      expect(onToday(view, clock.get(), 0).length).toBeGreaterThan(3);
+      expect(onToday(view, clock.get()).length).toBeGreaterThan(3);
     });
   });
 });

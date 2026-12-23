@@ -23,8 +23,9 @@ export type MenuContents = {
 export type Library = {
   /** The connection to the household, which the Offline sign shows. */
   connection: Connection;
-  /** The page `id`, or null when there's none. */
-  factsOf: (id: string) => PageFacts | null;
+  /** The page `id`, or null when there's none. Above the page `below`, the calendar goes by that
+   *  day's month. */
+  factsOf: (id: string, below?: string) => PageFacts | null;
   /** The way to a page through the places it lives in, or null when there's none. */
   wayTo: (id: string) => Trail | null;
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
