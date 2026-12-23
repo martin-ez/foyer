@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useDesign } from "../design/design";
-import { afterMoves } from "../design/stillness";
-import { useCovered } from "../frame/covered";
 import type { PageParts } from "../frame/parts";
 import { foundLine } from "../household/found-line";
 import { useRead } from "../household/household-context";
@@ -9,13 +7,11 @@ import type { Paper } from "../writing/paper";
 import { bringIntoSight } from "./into-sight";
 import { useSorting } from "./sorting-context";
 
-/** Lets a tap on a row light it while someone sorts the page, where nothing else takes a tap, and
- *  keeps the lit row in sight over the bar. Gives the row that's lit, or null. */
+/** Lets a tap on a row light it while someone sorts the page, where nothing else takes a tap. Gives
+ *  the row that's lit, or null. */
 export function useSorts(paper: Paper, parts: PageParts): string | null {
   const sorting = useSorting();
-  const { edges, sizes, grow } = useDesign();
   const id = useRead(sorting.lit, (lit) => (lit?.paper === paper ? lit.id : null));
-  const under = useCovered();
   const isSorting = id !== null;
   useEffect(() => {
     const page = parts.scroll;
@@ -31,10 +27,6 @@ export function useSorts(paper: Paper, parts: PageParts): string | null {
     page.addEventListener("click", tapped, true);
     return () => page.removeEventListener("click", tapped, true);
   }, [isSorting, parts, sorting]);
-  useLayoutEffect(() => {
-    if (id === null || under === 0) return;
-    return afterMoves(() => bringIntoSight(parts, id, { edges, sizes, grow }, { under }));
-  }, [id, under, parts, edges, sizes, grow]);
   return id;
 }
 

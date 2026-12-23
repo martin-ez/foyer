@@ -1,6 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
-import { oneViewport } from "../browser";
+import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
 import {
@@ -45,6 +45,36 @@ test("the Inbox is sorted a line at a time, by tapping a space or what else can 
   await expect(bar).toBeHidden();
   await expect(titleOf(page, "Inbox")).toBeVisible();
 });
+
+test(
+  "the line being sorted stays over a message, and where it is once the message goes",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await goTo(page, "Inbox");
+    await page.getByRole("button", { name: /^Sort all/ }).click();
+    const bar = page.getByRole("toolbar", { name: "Sort this line" });
+    const message = page.getByRole("status").last();
+    const lit = rowOf(page, "Print the train tickets");
+    for (const skipped of ["Swimming", "Return", "Ask", "Lamp", "Marta’s"]) {
+      await bar.getByRole("button", { name: "Skip" }).click();
+      await expect(message).toContainText(`“${skipped}`);
+    }
+    const under = async () => {
+      const [row, says] = [await lit.boundingBox(), await message.boundingBox()];
+      return (row?.y ?? 0) + (row?.height ?? 0) - (says?.y ?? 0);
+    };
+    await expect.poll(under, { intervals: [100] }).toBeLessThanOrEqual(0);
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "new-app-message-over-sorting");
+
+    const before = await lit.boundingBox();
+    await expect(message).toHaveText("", { timeout: 8000 });
+    await untilNothingMoves(page);
+    expect(await lit.boundingBox()).toEqual(before);
+  },
+);
 
 test(
   "a new space is named, shared and archived, which the other person sees at once",
