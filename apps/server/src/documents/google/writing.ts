@@ -1,7 +1,6 @@
 import { newId } from "@foyer/shared/documents";
 import {
   deleteEvent,
-  findCalendar,
   findInstance,
   type GoogleEvent,
   insertEvent,
@@ -283,19 +282,18 @@ export class Writer {
 
   async #drop(eventId: string): Promise<boolean> {
     const answer = await this.#calendar.ask((access, id) => deleteEvent(access, id, eventId));
-    return "ok" in answer || "gone" in answer || this.#refused("Deleting an event of", answer);
+    if ("ok" in answer || "gone" in answer) return true;
+    const isNoDate = "invalid" in answer && isDateId(eventId);
+    return isNoDate || this.#refused("Deleting an event of", answer);
   }
 
   async #readAgain(copy: Copy): Promise<boolean> {
     const answer = await this.#calendar.ask((access, id) => readEvent(access, id, copy.eventId));
     if ("ok" in answer) return this.#take(copy, answer.ok);
     if (!("gone" in answer)) return this.#refused("Reading an event of", answer);
-    const calendar = await this.#calendar.ask(findCalendar);
-    if ("gone" in calendar) throw new Stop("calendar-gone");
-    if (!("ok" in calendar)) return this.#refused("Finding", calendar);
     if (isDateId(copy.eventId)) {
-      this.#copies.keep(this.#calendar.memberId, { ...copy, etag: "" });
-      this.#copies.queue(this.#calendar.memberId, copy.itemId);
+      if (!(await this.#calendar.isStillThere())) return false;
+      this.#copies.findAgain(this.#calendar.memberId, copy);
       return true;
     }
     return this.#take(copy, { id: copy.eventId, status: "cancelled" });

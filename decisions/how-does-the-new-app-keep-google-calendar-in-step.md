@@ -28,12 +28,12 @@ Decided in #1032, #1033, #1047 and #1100
 - A Google calendar is shared whole, so one for the household would show everyone's own things to everyone. One for each person holds just what they can see, and nobody has to share a calendar by hand or hold the household's.
 - An event is an item like any other in the new app, with its document, ticks and space, so Google can't be where it lives.
 - One description for each item means everyone reads the same words, and Foyer never has to say whose they are.
-- Copying leaves today's calendars whole to go back to, with what people added to them in Google. Google also doesn't say that Foyer's permission is enough to move an event.
+- Copying leaves today's calendars whole to go back to, with what people added to them in Google. Google also refuses to move an event with Foyer's permission.
 - Deleting the Foyer calendar is a clear way to say it isn't wanted there. Making it again would undo that.
 
 **Rejected:**
 - **One calendar for each space,** as today: someone's account holds each shared one, and shares it by hand.
 - **A description for each person's copy:** what one person adds there would stay unseen by the others.
-- **Moving today's events into the Foyer calendars,** which would keep their guests, places and reminders: Google's reference doesn't list Foyer's permission for it.
+- **Moving today's events into the Foyer calendars,** which would keep their guests, places and reminders: Google refuses it with Foyer's permission.
 - **Making a deleted Foyer calendar again,** as today's app does: places, guests and reminders added there would be lost all the same.
 - **Asking to read other calendars only once someone opens the list:** Settings says how many there are as soon as it's on.

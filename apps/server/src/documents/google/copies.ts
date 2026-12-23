@@ -107,6 +107,13 @@ export class Copies {
     );
   }
 
+  /** Has one date of a series looked up again in a member's calendar, which no longer has the event
+   *  it was. */
+  findAgain(memberId: string, copy: Copy): void {
+    this.keep(memberId, { ...copy, etag: "" });
+    this.queue(memberId, copy.itemId);
+  }
+
   /** Has every date of a series that was changed in a member's calendar looked up there again, as
    *  after the series changed, which can change them or give them other events: but for those
    *  cancelled, unless `cancelled`. */
@@ -119,10 +126,7 @@ export class Copies {
       if (cancelled || !date.event?.cancelled) this.keep(memberId, { ...date, etag: "" });
     }
     this.queue(memberId, itemId);
-    for (const own of this.ownDatesOf(memberId, eventId)) {
-      this.keep(memberId, { ...own, etag: "" });
-      this.queue(memberId, own.itemId);
-    }
+    for (const own of this.ownDatesOf(memberId, eventId)) this.findAgain(memberId, own);
   }
 
   /** Has an item written to a member's calendar. */

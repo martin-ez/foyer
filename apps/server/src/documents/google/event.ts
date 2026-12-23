@@ -79,9 +79,19 @@ export function valuesIn(event: GoogleEvent, calendarZone: string): EventValues 
   return event.status === "cancelled" ? { ...values, cancelled: true } : values;
 }
 
-/** What Foyer keeps of an event's description, in plain text: as much as Google takes back. */
+/** What Foyer keeps of an event's description, in plain text: as much as Google takes back, which
+ *  cuts off what's longer, counting how Foyer writes it. */
 export function keptDescription(description: string): string {
-  return description.slice(0, descriptionLimit).trim();
+  const kept = description.slice(0, descriptionLimit).trim();
+  if (writtenDescription(kept).length <= descriptionLimit) return kept;
+  let length = inTag("").length;
+  let end = 0;
+  for (const sign of kept) {
+    length += escaped(sign).length;
+    if (length > descriptionLimit) break;
+    end += sign.length;
+  }
+  return kept.slice(0, end).trim();
 }
 
 /** When an event from Google is, or null when Foyer can't read it. */
@@ -180,7 +190,12 @@ export function timesFrom(
 export function fieldsToMake(values: EventValues): NewEvent {
   const { title: summary, when, repeat } = values;
   const recurrence = repeat === "" ? {} : { recurrence: ruleLines(values) };
-  return { summary, description: descriptionIn(values), ...timesOf(when), ...recurrence };
+  return {
+    summary,
+    description: writtenDescription(values.description),
+    ...timesOf(when),
+    ...recurrence,
+  };
 }
 
 /** The fields that make an event Google has what it should be, or null when it's that already. Which
@@ -193,7 +208,7 @@ export function fieldsToChange(known: EventValues, wanted: EventValues): GoogleE
   return {
     ...(brought ? { status: "confirmed" } : {}),
     ...(differs("title") ? { summary: values.title } : {}),
-    ...(differs("description") ? { description: descriptionIn(values) } : {}),
+    ...(differs("description") ? { description: writtenDescription(values.description) } : {}),
     ...(differs("time") ? { ...timesOf(values.when), ...recurrenceOf(known, values) } : {}),
   };
 }
@@ -296,14 +311,20 @@ function timesOf({ starts, ends, timeZone }: WhenValue): Pick<GoogleEventFields,
   return { start: moment(starts), end: moment(ends) };
 }
 
-function descriptionIn({ description }: EventValues): string {
-  if (plainTextOf(description) === description) return description;
-  const escaped = description
+function writtenDescription(description: string): string {
+  return plainTextOf(description) === description ? description : inTag(escaped(description));
+}
+
+function inTag(html: string): string {
+  return `<span>${html}</span>`;
+}
+
+function escaped(text: string): string {
+  return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll("\n", "<br>");
-  return `<span>${escaped}</span>`;
 }
 
 function recurrenceOf(known: EventValues, values: EventValues): Pick<NewEvent, "recurrence"> {
