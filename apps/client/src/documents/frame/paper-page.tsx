@@ -1,4 +1,4 @@
-import { type ReactNode, use, useCallback, useRef } from "react";
+import { type ReactNode, use, useCallback, useRef, useState } from "react";
 import {
   type HostInstance,
   type NativeScrollEvent,
@@ -22,7 +22,7 @@ import { fromCorner, keepsCaret, scrollsDown } from "../design/views";
 import { Words } from "../design/words";
 import { Bar } from "./bar";
 import { useColumn } from "./column";
-import { useCovered } from "./covered";
+import { useCovered, useCoveredByMessage } from "./covered";
 import { PagePartsContext, useFading, usePart } from "./parts";
 import { Store } from "./store";
 import { TickButton } from "./tick-button";
@@ -315,10 +315,16 @@ export function Page({
 }
 
 /** Room at the end of what scrolls, for as much of it as something covers beyond the space that's
- *  there already. */
+ *  there already. What a message needs stays until nothing else covers the page, so that nothing
+ *  moves as the message goes. */
 export function RoomForCover() {
   const { edges, spacing } = useDesign();
-  const height = Math.max(0, useCovered() - edges.bottom - spacing.pageEnd);
+  const under = useCovered();
+  const message = useCoveredByMessage();
+  const [kept, setKept] = useState(0);
+  const forMessage = under > 0 ? Math.max(kept, message) : 0;
+  if (forMessage !== kept) setKept(forMessage);
+  const height = Math.max(0, under + forMessage - edges.bottom - spacing.pageEnd);
   return <View style={{ height }} />;
 }
 

@@ -1,6 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { oneViewport } from "../browser";
+import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
 import {
@@ -50,14 +50,8 @@ test("a tap puts the caret in the words, and what's typed goes there and on", as
 test("the line someone types stays between the bar and the toolbar, over the keyboard", async ({
   page,
 }, testInfo) => {
-  await goTo(page, "Christmas");
-  await page.getByRole("button", { name: "Add something" }).click();
-  await showTouchKeyboard(page, keyboardHeight);
+  await writeEightLines(page);
   const tools = page.getByRole("toolbar", { name: "Tools" });
-  for (let line = 1; line <= 8; line++) {
-    await page.keyboard.type(`Line ${line}`);
-    await page.keyboard.press("Enter");
-  }
   await page.keyboard.type("/");
   const list = page.getByRole("listbox", { name: "What this line becomes" });
   await expect(list).toBeVisible();
@@ -67,6 +61,52 @@ test("the line someone types stays between the bar and the toolbar, over the key
   const height = page.viewportSize()?.height ?? 0;
   expect(await bottomOf(tools)).toBeLessThanOrEqual(height - keyboardHeight + 1);
   await expect.poll(async () => bottomOf(await fieldOf(page, "/"))).toBeLessThan(await topOf(list));
+});
+
+test("the line someone types stays over a message, and where it is once the message goes", async ({
+  page,
+}, testInfo) => {
+  await writeEightLines(page);
+  const message = page.getByRole("status");
+  for (const [length, words] of [
+    ["short", "Lametta"],
+    ["long", "WARM WINTER WOOLLENS WANTED"],
+  ] as const) {
+    await page.keyboard.type(words);
+    await page.keyboard.press("Shift+Home");
+    await page.getByRole("button", { name: "Link something" }).click();
+    await expect(message).toContainText("Nothing is called");
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, `new-app-${length}-message-over-typing`);
+    const field = await fieldOf(page, words);
+    expect(await bottomOf(field)).toBeLessThanOrEqual(await topOf(message));
+
+    const before = await topOf(field);
+    await expect(message).toHaveText("", { timeout: 8000 });
+    await untilNothingMoves(page);
+    expect(await topOf(field)).toBe(before);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+  }
+});
+
+test("a message leaves the page where it is for someone who scrolled away from their line", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await writeEightLines(page);
+  await page.keyboard.type("Lametta");
+  await page.keyboard.press("Shift+Home");
+  await untilNothingMoves(page);
+  const field = await fieldOf(page, "Lametta");
+  const atFirst = await topOf(field);
+  await page.mouse.move(200, 150);
+  await page.mouse.wheel(0, -250);
+  await expect.poll(() => topOf(field)).toBe(atFirst + 250);
+
+  await page.getByRole("button", { name: "Link something" }).click();
+  await expect(page.getByRole("status")).toContainText("Nothing is called");
+  await untilNothingMoves(page);
+  expect(await topOf(field)).toBe(atFirst + 250);
 });
 
 test("a panel takes the keyboard's place, and gives it back", async ({ page }, testInfo) => {
@@ -217,6 +257,16 @@ test("a long document fills in, and goes on being quick to type in", {
   await page.keyboard.type("Fifty letters typed one after another, all at once");
   expect(Date.now() - started).toBeLessThan(2500);
 });
+
+async function writeEightLines(page: Page) {
+  await goTo(page, "Christmas");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await showTouchKeyboard(page, keyboardHeight);
+  for (let line = 1; line <= 8; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+}
 
 async function topOf(thing: Locator): Promise<number> {
   return (await thing.boundingBox())?.y ?? 0;
