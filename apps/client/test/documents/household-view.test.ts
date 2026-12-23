@@ -72,6 +72,11 @@ describe("itemFacts", () => {
     expect(facts(late).details.late).toBeUndefined();
   });
 
+  it("says when it is apart from how often it comes", () => {
+    const boiler = household.item("Boiler", { when: on("2026-12-26"), repeat: "FREQ=YEARLY" });
+    expect(facts(boiler).details).toEqual({ when: "Sat 26 Dec", often: "every year" });
+  });
+
   it("has the icon someone picked as its mark, unless this app doesn't know it", () => {
     const mark = (icon: string) => facts(household.item("Cake", { task: false, icon })).mark.kind;
     expect(mark("cake")).toBe("icon");

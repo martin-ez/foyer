@@ -219,15 +219,46 @@ test("moves are instant for someone who asked for less motion", {
 
 test("everything grows with the text someone set", async ({ page }, testInfo) => {
   const usual = await sizesOf(page);
-  const session = await page.context().newCDPSession(page);
-  await session.send("Page.setFontSizes", { fontSizes: { standard: 24 } });
-  await page.reload();
-  await expect(titleOf(page, "Today")).toBeVisible();
-  await untilNothingMoves(page);
+  await reopenWithTextOf(page, 24);
   await saveScreenshot(page, testInfo, "new-app-large-text");
   const large = await sizesOf(page);
   for (const [name, size] of Object.entries(usual)) expect(large[name], name).toBeGreaterThan(size);
 });
+
+test(
+  "in the largest text, an item still says when it is, how often and where",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32);
+    await rowOf(page, "Boiler service").tap();
+    await expect(titleOf(page, "Boiler service")).toBeVisible();
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "new-app-largest-text-item");
+    const when = page.getByRole("button", {
+      name: "Today, 10:00 to 11:00 · every year",
+      exact: true,
+    });
+    await expect(when).toBeInViewport({ ratio: 1 });
+
+    await wayBackFrom(page, "Boiler service", "Today").click();
+    await openMenu(page);
+    await menuOf(page).getByRole("button", { name: "Search" }).click();
+    const search = page.getByRole("dialog", { name: "Search" });
+    await search.getByRole("textbox").fill("boiler");
+    const found = search.getByRole("link", { name: /^Boiler service/ });
+    await expect(found).toHaveAccessibleName("Boiler service Home · Today, 10:00 · every year");
+  },
+);
+
+async function reopenWithTextOf(page: Page, size: number) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Page.setFontSizes", { fontSizes: { standard: size } });
+  await page.reload();
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await untilNothingMoves(page);
+}
 
 async function sizesOf(page: Page): Promise<Record<string, number>> {
   const things = {
