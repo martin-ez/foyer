@@ -1,10 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   type HostInstance,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
+  type TextInputInstance,
   View,
 } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
@@ -48,6 +49,13 @@ export function Search({
   const [showsAll, setShowsAll] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   useOpenThing("layer", true, onClose);
+  const field = useRef<TextInputInstance>(null);
+  useLayoutEffect(() => {
+    if (!field.current) return;
+    const input = elementOf(field.current) as HTMLInputElement;
+    input.focus({ preventScroll: true });
+    input.select();
+  }, []);
   const isOnline = useStore(library.connection.online);
   const asked = words.trim();
   const isAsking = Array.from(asked).length >= fewestToAdd;
@@ -114,8 +122,7 @@ export function Search({
           <View style={styles.field}>
             <Picture icon="search" size={20} tone="label" />
             <TextInput
-              autoFocus
-              selectTextOnFocus
+              ref={field}
               aria-label="Search"
               aria-activedescendant={picked === null ? undefined : idAt(picked)}
               placeholder="Search everything"

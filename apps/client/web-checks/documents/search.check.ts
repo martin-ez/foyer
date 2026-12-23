@@ -53,8 +53,8 @@ test("search finds a page where it lives, which the keyboard can pick", {
 }, async ({ page }) => {
   await page.keyboard.press("Control+k");
   const search = page.getByRole("dialog", { name: "Search" });
-  await expect(search.getByRole("textbox")).toBeFocused();
   await page.keyboard.type("goose");
+  await expect(search.getByRole("textbox")).toHaveValue("goose");
   await expect(search.getByRole("link").first()).toContainText("goose");
   const title = "Order the goose";
   await expect(search.getByRole("link").nth(1)).toContainText(title);

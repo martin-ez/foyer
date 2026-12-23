@@ -71,7 +71,7 @@ test(
       "After that, it can’t be made private",
     );
     await page.getByRole("button", { name: "Share it" }).click();
-    await page.getByRole("button", { name: "Who sees it: Shared" }).click();
+    await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /^Only you/ })).toBeDisabled();
     await expect(page.getByText("Once shared, a space stays shared.")).toBeVisible();
     await page.keyboard.press("Escape");
