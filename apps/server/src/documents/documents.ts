@@ -17,6 +17,9 @@ import {
   type DeviceMessage,
   DeviceMessageSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
+import { drawingPicture, type ReportForMember, reportFor } from "../conversion/report";
+import { Conversion, type Step } from "../conversion/run";
+import { todaysStore } from "../conversion/todays-store";
 import { finds } from "./act";
 import { applyChanges } from "./changes";
 import { inkOf, keepDrawing } from "./ink";
@@ -55,18 +58,25 @@ export const connectionHeaders = {
 export class Documents extends DurableObject<Env> {
   readonly #sql: SqlStorage;
   readonly #live: Live;
+  readonly #conversion: Conversion;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
     migrate(ctx.storage);
     this.#sql = ctx.storage.sql;
     this.#live = new Live(ctx);
+    this.#conversion = new Conversion(
+      ctx.storage,
+      () => todaysStore(bindings, ctx.id.name),
+      () => this.#live.closeAll(1012, "The household is being converted.", Date.now()),
+    );
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   /** Adds a member, with a colour and their Inbox, or takes the new name of one who's here
    *  already. */
   join(member: { id: string; name: string }): void {
+    this.#refuseWhileConverting();
     const before = latestSeq(this.#sql);
     this.ctx.storage.transactionSync(() => join(this.#sql, member, Date.now()));
     this.#sendUpdates(before);
@@ -84,6 +94,7 @@ export class Documents extends DurableObject<Env> {
     if (!memberId || !sessionId || !deviceId || request.headers.get("Upgrade") !== "websocket") {
       return new Response(null, { status: 400 });
     }
+    if (this.#conversion.isUnfinished()) return new Response(null, { status: 503 });
     this.join({ id: memberId, name: decodeURIComponent(memberName ?? "") });
     const { 0: device, 1: household } = new WebSocketPair();
     const now = Date.now();
@@ -196,6 +207,32 @@ export class Documents extends DurableObject<Env> {
     return pictureFile(this.#sql, memberId, pictureId, file);
   }
 
+  /** Starts converting today's household into this store, in place of everything here, or takes the
+   *  next step. `start` names the shared space for what's on calendar pages, or is empty for the
+   *  first. Devices can't use the store from when it's replaced until a conversion finishes. */
+  async convert({ start }: { start?: string } = {}): Promise<Step> {
+    const step = await (start === undefined
+      ? this.#conversion.step()
+      : this.#conversion.start(start));
+    if ("done" in step) await this.#eraseLater();
+    return step;
+  }
+
+  /** Whether the store is partly converted, and can't be used until a conversion finishes. */
+  isConverting(): boolean {
+    return this.#conversion.isUnfinished();
+  }
+
+  /** What the last conversion did, as a member may read it, or null when none finished. */
+  conversionReport(memberId: string): ReportForMember | null {
+    return reportFor(this.ctx.storage.kv, memberId);
+  }
+
+  /** A stored drawing as an SVG picture, or null for one the member can't see. */
+  drawingPicture(memberId: string, drawingId: string): string | null {
+    return drawingPicture(this.#sql, memberId, drawingId);
+  }
+
   /** Erases what was deleted long enough ago, once a day while there's anything to erase later. */
   override async alarm(): Promise<void> {
     this.ctx.storage.transactionSync(() => {
@@ -274,7 +311,12 @@ export class Documents extends DurableObject<Env> {
     }
   }
 
+  #refuseWhileConverting(): void {
+    if (this.#conversion.isUnfinished()) throw new Error("The household is being converted.");
+  }
+
   #check(memberId: string): void {
+    this.#refuseWhileConverting();
     if (!finds(this.#sql, "SELECT 1 FROM members WHERE id = ?", memberId)) {
       throw new Error("There's no such member.");
     }

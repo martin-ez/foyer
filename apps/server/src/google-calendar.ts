@@ -241,6 +241,8 @@ export type GoogleEvent = {
   updated?: string;
   recurrence?: string[];
   recurringEventId?: string;
+  /** When an occurrence's series has it, which doesn't change when it's moved. */
+  originalStartTime?: GoogleEventTime;
   /** Who can see what it is: "private" when only its calendar's owners can. */
   visibility?: string;
   /** Who it's with, the account the access is for marked `self`. */
