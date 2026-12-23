@@ -203,6 +203,7 @@ function LineOf({
           pen: household.penOf(writer.memberId),
         }
       : null;
+  const opensLinks = on === null;
   const isPlain = line.kind === LineKind.TEXT;
   const hint =
     isPlain && alone ? "Write anything here" : isPlain && on && hasMouse() ? moreHint : "";
@@ -230,13 +231,19 @@ function LineOf({
           {...(isHeading ? { role: "heading", "aria-level": kind === "heading" ? 2 : 3 } : {})}
           style={styles.words}
         >
-          <View ref={parts.name} aria-hidden={canWrite || undefined} style={styles.drawn}>
+          <View
+            ref={parts.name}
+            aria-hidden={
+              (canWrite && !(opensLinks && pieces.some(({ whole }) => whole))) || undefined
+            }
+            style={styles.drawn}
+          >
             <WrittenWords
               pieces={pieces}
               kind={kind}
               hint={hint}
               caret={caret}
-              linksOpen={on === null}
+              linksOpen={opensLinks}
             />
           </View>
           {canWrite ? (

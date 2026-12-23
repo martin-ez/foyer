@@ -88,7 +88,7 @@ test("the names above go back to each page, and fold when they don't fit", async
   await untilNothingMoves(page);
   await above.getByRole("button", { name: "Back to Christmas" }).click();
   await expect(titleOf(page, "Christmas")).toBeVisible();
-  await expect(page).toHaveURL(/\/xmas$/);
+  await expect(page).toHaveURL(/\/new\/[0-9a-f-]{36}$/);
 });
 
 test("a link slides to where it leads, and names only the page it's on above", async ({ page }) => {

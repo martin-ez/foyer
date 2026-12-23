@@ -2,43 +2,13 @@ import { newAppAddress, newId } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { housemate, member, signIn } from "../sign-in";
-import { bundleBuildTimeout, titleOf } from "./new-app";
-
-const timeToConnectAgain = 40_000;
+import { bundleBuildTimeout, connectionOf, titleOf } from "./new-app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
 type Change = { case: string; value: object };
-
-async function household(page: Page) {
-  let online = true;
-  const drops: (() => Promise<void>)[] = [];
-  const cutOff = "**/foyer.*/*";
-  await page.routeWebSocket(/\/new\/sync/, (socket) => {
-    if (!online) return socket.close();
-    socket.connectToServer();
-    drops.push(() => socket.close());
-  });
-  return {
-    async goOffline() {
-      online = false;
-      await page.route(cutOff, (route) => route.abort());
-      for (const drop of drops.splice(0)) await drop();
-      await shows(page, "connection", "lost");
-    },
-    async letThrough() {
-      online = true;
-      await page.unroute(cutOff);
-    },
-    async comeBack() {
-      await this.letThrough();
-      await page.evaluate(() => globalThis.foyerDocuments?.sync.tryNow());
-      await shows(page, "connection", "open", timeToConnectAgain);
-    },
-  };
-}
 
 function look(page: Page) {
   return page.evaluate(() => {
@@ -103,7 +73,7 @@ function databases(page: Page) {
 test("opens without a connection with all it had, and sends what was added once it's back", {
   tag: oneViewport,
 }, async ({ page }) => {
-  const connection = await household(page);
+  const connection = await connectionOf(page);
   const spaceId = await signedInWithASpace(page);
   await connection.goOffline();
   await addLine(page, spaceId, "Eggs");
@@ -122,7 +92,7 @@ test("opens without a connection with all it had, and sends what was added once 
 test("another tab sends what a tab couldn't, but only once that tab closes", {
   tag: oneViewport,
 }, async ({ page, context }) => {
-  const connection = await household(page);
+  const connection = await connectionOf(page);
   const spaceId = await signedInWithASpace(page);
   await connection.goOffline();
   await addLine(page, spaceId, "Eggs");
@@ -142,7 +112,7 @@ test("another tab sends what a tab couldn't, but only once that tab closes", {
 test("a picture added offline waits with its files, and is sent after a reload", {
   tag: oneViewport,
 }, async ({ page }) => {
-  const connection = await household(page);
+  const connection = await connectionOf(page);
   const spaceId = await signedInWithASpace(page);
   await connection.goOffline();
   const [pictureId, lineId] = [newId(), newId()];
@@ -192,7 +162,7 @@ test("signing out forgets everything the browser held", { tag: oneViewport }, as
 test("a session that ends elsewhere leaves only what wasn't sent, until its member is back", {
   tag: oneViewport,
 }, async ({ page }) => {
-  const connection = await household(page);
+  const connection = await connectionOf(page);
   const spaceId = await signedInWithASpace(page);
   await connection.goOffline();
   await addLine(page, spaceId, "Eggs");
@@ -213,7 +183,7 @@ test("a session that ends elsewhere leaves only what wasn't sent, until its memb
 test("someone else signing in on the browser neither sees nor sends what its last member did", {
   tag: oneViewport,
 }, async ({ page }) => {
-  const connection = await household(page);
+  const connection = await connectionOf(page);
   const spaceId = await signedInWithASpace(page);
   await connection.goOffline();
   await addLine(page, spaceId, "Eggs");

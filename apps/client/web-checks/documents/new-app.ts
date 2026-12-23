@@ -1,14 +1,90 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { member, signIn } from "../sign-in";
 
 /** How long Expo's server may take to build the new app the first time a check asks for it. */
 export const bundleBuildTimeout = 120_000;
 
-/** Signs in and opens the new app, on Today. */
-export async function openNewApp(page: Page) {
+const timeToConnectAgain = 40_000;
+
+/** Signs in, opens the new app on Today, and fills the household with the made-up pages. Gives the
+ *  page's connection, to cut and bring back. */
+export async function openNewApp(page: Page): Promise<PageConnection> {
+  const connection = await connectionOf(page);
   await signIn(page, member, newAppAddress);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await addMadeUpPages(page);
+  return connection;
+}
+
+/** Fills the household with the made-up pages, from Today and back to it. */
+export async function addMadeUpPages(page: Page) {
+  await goTo(page, "Settings");
+  await page.getByRole("button", { name: "Add made-up pages" }).click();
+  await expect(page.getByRole("status")).toHaveText("The made-up pages are in the menu");
+  await goTo(page, "Today");
+  await page.reload();
+  await expect(rowOf(page, "Pay the plumber")).toBeVisible();
+}
+
+/** Opens the page of the item or the space `name` by its address, as in a tab of its own. */
+export async function openAddressOf(page: Page, name: string) {
+  const id = await page.evaluate((title) => {
+    const items = globalThis.foyerDocuments?.sync.state.rows.item.values() ?? [];
+    return [...items].find((item) => item.title === title)?.id;
+  }, name);
+  await openAddress(page, id ?? "");
+}
+
+/** Opens an address of the new app in a tab that was never anywhere. */
+export async function openAddress(page: Page, id: string) {
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.goto(`${newAppAddress}/${id}`);
+}
+
+/** A page's connection to the household. */
+export type PageConnection = {
+  goOffline(): Promise<void>;
+  /** Lets the page connect again, when it next tries. */
+  letThrough(): Promise<void>;
+  comeBack(): Promise<void>;
+};
+
+/** Takes hold of a page's connection to the household, before it opens the new app. */
+export async function connectionOf(page: Page): Promise<PageConnection> {
+  let online = true;
+  const drops: (() => Promise<void>)[] = [];
+  const cutOff = "**/foyer.*/*";
+  await page.routeWebSocket(/\/new\/sync/, (socket) => {
+    if (!online) return socket.close();
+    socket.connectToServer();
+    drops.push(() => socket.close());
+  });
+  const connects = async (state: string, timeout = 10_000) => {
+    const now = () => page.evaluate(() => globalThis.foyerDocuments?.sync.state.connection);
+    await expect.poll(now, { timeout, intervals: [100] }).toBe(state);
+  };
+  const connection: PageConnection = {
+    async goOffline() {
+      online = false;
+      await page.route(cutOff, (route) => route.abort());
+      for (const drop of drops.splice(0)) await drop();
+      await connects("lost");
+    },
+    async letThrough() {
+      online = true;
+      await page.unroute(cutOff);
+    },
+    async comeBack() {
+      await connection.letThrough();
+      await page.evaluate(() => globalThis.foyerDocuments?.sync.tryNow());
+      await connects("open", timeToConnectAgain);
+    },
+  };
+  return connection;
 }
 
 /** The title of the page someone is on. */
@@ -19,6 +95,28 @@ export function titleOf(page: Page, name: string) {
 /** The row of the item `name` on the page someone is on. */
 export function rowOf(page: Page, name: string) {
   return page.getByRole("link", { name }).first();
+}
+
+/** Puts the caret where a tap lands in the words of a line or a title that starts with `words`,
+ *  far from both their ends. */
+export async function tapIn(page: Page, words: string) {
+  const field = await fieldOf(page, words);
+  const box = await field.boundingBox();
+  await page.touchscreen.tap((box?.x ?? 0) + 60, (box?.y ?? 0) + 12);
+  await expect(field).toBeFocused();
+}
+
+/** The field of the line or the title that starts with `words` now. */
+export async function fieldOf(page: Page, words: string): Promise<Locator> {
+  const fields = page.getByRole("textbox");
+  const at = async () => (await valuesOf(fields)).findLastIndex((value) => value.startsWith(words));
+  await expect.poll(at, { intervals: [100] }).toBeGreaterThanOrEqual(0);
+  return fields.nth(await at());
+}
+
+/** What the fields on the page say, in order. */
+export async function valuesOf(fields: Locator): Promise<string[]> {
+  return fields.evaluateAll((all) => all.map((each) => (each as HTMLTextAreaElement).value));
 }
 
 /** Opens the menu. */
