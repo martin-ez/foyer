@@ -45,8 +45,9 @@ export class Motion {
     this.#rest(value);
   }
 
-  /** Moves the value to `to` at `pace` from wherever it is now, then calls `then`, unless another
-   *  move takes its place first. With reduced motion it's there at once. */
+  /** Moves the value to `to` at `pace` from wherever it is now, and all that's bound to it together,
+   *  then calls `then`, unless another move takes its place first. With reduced motion it's there
+   *  at once. */
   to(to: number, pace: Pace, then?: () => void) {
     const from = this.value;
     if (from === to || movesAreInstant()) {
@@ -57,7 +58,7 @@ export class Motion {
     this.#rest(from);
     const running = { from, to, pace, started: performance.now(), still: holdMoving(), then };
     this.#running = running;
-    for (const bound of this.#bound) this.#animate(bound, running);
+    for (const bound of this.#bound) this.#animate(bound, running, 0);
     this.#landing = setTimeout(() => {
       this.#rest(to);
       then?.();
@@ -70,7 +71,8 @@ export class Motion {
     const bound: Bound = { element, look, animation: null };
     this.#bound.add(bound);
     write(element, styleAt(look, this.value));
-    if (this.#running) this.#animate(bound, this.#running);
+    const running = this.#running;
+    if (running) this.#animate(bound, running, this.#shareGone(running));
     return () => {
       this.#bound.delete(bound);
       bound.animation?.cancel();
@@ -91,8 +93,7 @@ export class Motion {
     }
   }
 
-  #animate(bound: Bound, running: Running) {
-    const share = this.#shareGone(running);
+  #animate(bound: Bound, running: Running, share: number) {
     bound.animation = bound.element.animate(keyframesOf(bound.look, running, share), {
       duration: running.pace.duration * (1 - share),
       fill: "forwards",

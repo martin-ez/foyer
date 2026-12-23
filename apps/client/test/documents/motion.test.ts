@@ -13,11 +13,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function moved() {
+function moved({ takes = 0 } = {}) {
   const animations: { keyframes: Keyframe[]; duration: unknown; cancelled: boolean }[] = [];
   const element: MovedElement = {
     style: { transform: "", opacity: "" },
     animate: (keyframes, { duration }) => {
+      vi.advanceTimersByTime(takes);
       const animation = { keyframes, duration, cancelled: false };
       animations.push(animation);
       return { cancel: () => (animation.cancelled = true) } as unknown as Animation;
@@ -52,6 +53,16 @@ describe("Motion", () => {
     expect(then).toHaveBeenCalledTimes(1);
     expect(element.style.transform).toBe("translate(100px, 0px)");
     expect(animations[0]?.cancelled).toBe(true);
+  });
+
+  it("starts all it moves from the same point, however long each takes to start", () => {
+    const [first, last] = [moved({ takes: 100 }), moved({ takes: 100 })];
+    const motion = new Motion(0);
+    motion.bind(first.element, slide);
+    motion.bind(last.element, slide);
+    motion.to(1, even);
+    expect(last.animations[0]?.keyframes[0]).toMatchObject({ transform: "translate(0px, 0px)" });
+    expect(last.animations).toEqual(first.animations);
   });
 
   it("changes course from where it is, and never calls back for the move it left", () => {
