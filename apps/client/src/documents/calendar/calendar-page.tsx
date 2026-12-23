@@ -284,8 +284,11 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
   title: { outlineWidth: 0 },
   under: { position: "absolute", left: grow(2), top: "100%" },
   tools: {
+    maxWidth: "100%",
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
+    justifyContent: "flex-end",
     gap: spacing.heading,
     marginLeft: "auto",
     marginTop: grow(2),

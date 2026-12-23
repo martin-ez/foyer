@@ -343,7 +343,7 @@ const useStyles = stylesFrom(({ beside, grow, sizes, spacing }) => ({
     paddingBottom: spacing.heading,
   },
   whole: { width: "100%" },
-  quiet: { outlineWidth: 0 },
+  quiet: { maxWidth: "100%", outlineWidth: 0 },
   itemTitle: {
     flexDirection: "row",
     alignItems: "flex-start",
