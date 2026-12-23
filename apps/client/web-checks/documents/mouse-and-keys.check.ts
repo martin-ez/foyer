@@ -67,6 +67,32 @@ test(
   },
 );
 
+test("a click on a line's dots chooses it, and one on its arrow opens it", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await rowOf(page, seeds).hover();
+  await page.locator("[data-dots]").last().click();
+  const chosen = page.getByRole("toolbar", { name: "Chosen lines" });
+  await expect(chosen).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chosen).toBeHidden();
+  await rowOf(page, seeds).hover();
+  await page.getByRole("button", { name: `Open ${seeds}` }).click();
+  await expect(titleOf(page, seeds)).toBeVisible();
+});
+
+test("a number key sends the line being sorted to that space", { tag: onlyWide }, async ({
+  page,
+}) => {
+  await goTo(page, "Inbox");
+  await page.getByRole("button", { name: /^Sort all/ }).click();
+  const bar = page.getByRole("toolbar", { name: "Sort this line" });
+  const second = bar.getByRole("button", { name: /^Move to / }).nth(1);
+  const name = (await second.getAttribute("aria-label"))?.replace("Move to ", "") ?? "";
+  await page.keyboard.press("2");
+  await expect(page.getByText(`is in ${name}`)).toBeVisible();
+});
+
 async function clickIn(page: Page, name: string) {
   await rowOf(page, name).click({ position: { x: 60, y: 12 } });
   await expect(page.locator("textarea:focus")).toHaveValue(name);
