@@ -7,6 +7,7 @@ import {
   newId,
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import { BudgetDraftChangeKind } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { debtOf, statementToTakeBack } from "../../src/documents/budget/budget-now";
 import {
@@ -258,6 +259,54 @@ describe("undoing in a draft", () => {
     expect(device.found(gym)?.budget?.kind).toBe(SUBSCRIPTION);
     expect(amountOf(gym)).toBe(20_00);
     expect(device.found(gym)?.when?.starts).toBe("2027-01-01");
+  });
+
+  describe("beside what someone else changed", () => {
+    const { EDIT, REMOVE } = BudgetDraftChangeKind;
+    const martaDoes = (
+      targetId: string,
+      kind: BudgetDraftChangeKind,
+      value: { title?: string; amount?: bigint },
+    ) => {
+      const draftId = device.view.draft?.id ?? "";
+      const target = { case: "item" as const, value };
+      device.send({
+        case: "budgetDraftChange",
+        value: { id: newId(), draftId, targetId, change: kind, target },
+      });
+    };
+
+    it("keeps the name Marta gave an item whose amount is put back", () => {
+      start("Tighter");
+      device.editor.make(...changeAmount(phone, 60_00));
+      martaDoes(phone, EDIT, { title: "Mobile", amount: 60_00n });
+      expect(device.found(phone)?.title).toBe("Mobile");
+      device.editor.takeBack();
+
+      expect(amountOf(phone)).toBe(85_00);
+      expect(device.found(phone)?.title).toBe("Mobile");
+      expect(device.view.draft?.changes).toBe(1);
+    });
+
+    it("leaves nothing in the draft when it held only what's taken back", () => {
+      start("Tighter");
+      device.editor.make(...changeAmount(phone, 60_00));
+      device.editor.takeBack();
+
+      expect(amountOf(phone)).toBe(85_00);
+      expect(device.view.draft).toMatchObject({ changes: 0, dropped: 0 });
+      expect(device.view.rows.budgetDraftChange.size).toBe(0);
+    });
+
+    it("says why it can't when Marta took the item out", () => {
+      start("Tighter");
+      device.editor.make(...changeAmount(phone, 60_00));
+      martaDoes(phone, REMOVE, {});
+      device.editor.takeBack();
+
+      expect(device.view.draft?.marks.get(phone)).toBe("removed");
+      expect(said()).toBe("It has changed since, so it can’t be undone");
+    });
   });
 });
 

@@ -1,9 +1,15 @@
-import { type ChangeValue, idsChangedBy, takesBack, type Undoing } from "@foyer/shared/documents";
+import {
+  type ChangeValue,
+  idsChangedBy,
+  takesBack,
+  takesBackInDraft,
+} from "@foyer/shared/documents";
 import { messages } from "../frame/messages";
 import { Store } from "../frame/store";
 import { clock } from "../household/clock";
-import { changesDrafted, draftAsNow, idsDrafted } from "../household/drafted";
+import { changesDrafted, idsDrafted } from "../household/drafted";
 import type { Household } from "../household/household";
+import type { HouseholdView } from "../household/view";
 import type { PictureFiles } from "../sync/sync";
 
 /** Words someone typed in a row or a title: what it said before, or null when that made the row, what
@@ -27,7 +33,9 @@ export type Words<Place extends { id: string }> = {
 /** One thing someone did, which can be taken back as a whole. */
 export type Done = { readonly id: number };
 
-type Part<Place extends { id: string }> = { typed: Typed<Place> } | { undoing: Undoing };
+type ChangesBack = (now: HouseholdView) => ChangeValue[] | null;
+
+type Part<Place extends { id: string }> = { typed: Typed<Place> } | { undoing: ChangesBack };
 
 type Entry<Place extends { id: string }> = Done & {
   parts: Part<Place>[];
@@ -128,13 +136,12 @@ export class Undo<Place extends { id: string }> {
     const entry = this.#drop(at);
     if (!entry) return false;
     for (const part of entry.parts.toReversed()) {
-      if (!this.#isAsLeft(part)) {
+      const putBack = this.#puttingBack(part);
+      if (!putBack) {
         messages.say("It has changed since, so it can’t be undone");
         return true;
       }
-      if ("undoing" in part) {
-        if (!this.#household.make(...part.undoing.changes)) return true;
-      } else if (!this.#words.putBack(part.typed)) return true;
+      if (!putBack()) return true;
     }
     return true;
   }
@@ -145,12 +152,16 @@ export class Undo<Place extends { id: string }> {
     this.canTakeBack.set(false);
   }
 
-  #isAsLeft(part: Part<Place>): boolean {
-    if ("undoing" in part) return part.undoing.isAsLeft(this.#household.view.get().rows);
-    return this.#words.areAsLeft(part.typed);
+  #puttingBack(part: Part<Place>): (() => boolean) | null {
+    if ("typed" in part) {
+      const { typed } = part;
+      return this.#words.areAsLeft(typed) ? () => this.#words.putBack(typed) : null;
+    }
+    const changes = part.undoing(this.#household.view.get());
+    return changes && (() => this.#household.make(...changes));
   }
 
-  #changed(changes: readonly ChangeValue[]): Undoing | null {
+  #changed(changes: readonly ChangeValue[]): ChangesBack | null {
     if (changes.length === 0) return null;
     let isMade = true;
     const undoing = this.#changedBy(changes, () => {
@@ -159,21 +170,24 @@ export class Undo<Place extends { id: string }> {
     return isMade ? undoing : null;
   }
 
-  #changedBy(changes: readonly ChangeValue[], make: () => void): Undoing {
+  #changedBy(changes: readonly ChangeValue[], make: () => void): ChangesBack {
     const before = this.#household.view.get();
     make();
     const after = this.#household.view.get();
     const { today } = clock.get();
-    const takesBackOf = (some: readonly ChangeValue[]) =>
-      takesBack(before.rows, after.rows, some, today);
-    if (!before.draft) return takesBackOf(changes);
+    const { draft } = before;
+    if (!draft) {
+      const { changes: back, isAsLeft } = takesBack(before.rows, after.rows, changes, today);
+      return (now) => (isAsLeft(now.rows) ? back : null);
+    }
     const drafted = changesDrafted(before, changes);
-    const inDraft = takesBackOf(drafted);
-    const others = takesBackOf(changes.filter((each) => !drafted.includes(each)));
     const ids = idsDrafted(before, drafted).filter((id) => before.has(id) || after.has(id));
-    return {
-      changes: [...others.changes, ...draftAsNow(before, before.draft.id, ids)],
-      isAsLeft: (now) => others.isAsLeft(now) && inDraft.isAsLeft(now),
+    const others = changes.filter((each) => !drafted.includes(each));
+    const planned = takesBack(before.rows, after.rows, others, today);
+    const inDraft = takesBackInDraft(draft.id, ids, draftedIn(before), draftedIn(after));
+    return (now) => {
+      const back = inDraft(draftedIn(now), now.asPlanned.rows.item);
+      return back && planned.isAsLeft(now.rows) ? [...planned.changes, ...back] : null;
     };
   }
 
@@ -200,4 +214,8 @@ export class Undo<Place extends { id: string }> {
     this.canTakeBack.set(this.#entries.length > 0);
     return entry;
   }
+}
+
+function draftedIn({ rows }: HouseholdView) {
+  return rows.budgetDraftChange.values();
 }
