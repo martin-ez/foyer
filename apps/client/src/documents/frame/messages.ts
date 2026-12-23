@@ -1,4 +1,4 @@
-import { messageStays } from "../design/tokens";
+import { messageStays } from "../design/stays";
 import { Store } from "./store";
 
 /** What a message offers to do, on a button that says `title`. */

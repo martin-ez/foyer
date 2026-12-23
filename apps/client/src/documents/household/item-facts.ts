@@ -3,8 +3,8 @@ import { dayOf, isSpaceColour, movedTo, shownIn, type WhenValue } from "@foyer/s
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Hue } from "../design/colours";
 import { type ItemIcon, itemIcons } from "../design/icons";
-import type { Mark } from "../design/marks";
-import type { Details } from "../frame/item-row";
+import type { Mark } from "../design/mark";
+import type { Details } from "../frame/details";
 import { isLate, repeatWords, whenWords } from "./date-words";
 import type { Clock, HouseholdView } from "./view";
 

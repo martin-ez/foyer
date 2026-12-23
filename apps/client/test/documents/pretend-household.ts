@@ -1,0 +1,75 @@
+import { create } from "@bufbuild/protobuf";
+import { type ChangeValue, change, newId } from "@foyer/shared/documents";
+import { type When, WhenSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Clock } from "../../src/documents/household/view";
+import { HouseholdView } from "../../src/documents/household/view";
+import { foresee } from "../../src/documents/sync/foresee";
+import { noRows } from "../../src/documents/sync/rows";
+
+/** Tuesday 22 December 2026, in Madrid. */
+export const clock: Clock = { today: "2026-12-22", timeZone: "Europe/Madrid" };
+
+export const me = newId();
+
+type Values<Case extends ChangeValue["case"]> = Partial<
+  Omit<Extract<ChangeValue, { case: Case }>["value"], "$typeName">
+>;
+
+/** A household as one member sees it, made by changes. */
+export class PretendHousehold {
+  readonly home = newId();
+  view = new HouseholdView(noRows);
+  #at = Date.UTC(2026, 11, 22, 9);
+  #positions = 0;
+
+  constructor() {
+    this.make(
+      change({ case: "spaceCreate", value: { spaceId: this.home, name: "Home", colour: "sage" } }),
+    );
+  }
+
+  make(...changes: ChangeValue[]): void {
+    this.#at += 1000;
+    const made = changes.map((each) => ({ change: each, at: this.#at }));
+    this.view = new HouseholdView(foresee(this.view.rows, made, me), this.view);
+  }
+
+  /** Adds an item, a task in Home unless it says otherwise, and gives its id. */
+  item(title: string, values: Values<"itemCreate"> = {}): string {
+    const itemId = newId();
+    this.#positions += 1;
+    const position = `a${String(this.#positions).padStart(3, "0")}z`;
+    const place = { parentId: this.home, position };
+    this.make(
+      change({ case: "itemCreate", value: { itemId, title, task: true, ...place, ...values } }),
+    );
+    return itemId;
+  }
+
+  /** Ticks a task, or one date of it. */
+  tick(itemId: string, occurrence = ""): number {
+    this.make(
+      change({
+        case: "itemTick",
+        value: { tickId: newId(), itemId, occurrence, today: clock.today },
+      }),
+    );
+    return this.#at;
+  }
+
+  /** The titles of items. */
+  titles(ids: readonly string[]): string[] {
+    return ids.map((id) => this.view.item(id)?.title ?? "?");
+  }
+}
+
+/** On a day, or from a time to an hour later. */
+export function on(day: string, time?: string): When {
+  if (!time) return create(WhenSchema, { starts: day });
+  const hour = String(Number(time.slice(0, 2)) + 1).padStart(2, "0");
+  return create(WhenSchema, {
+    starts: `${day}T${time}`,
+    ends: `${day}T${hour}${time.slice(2)}`,
+    timeZone: "Europe/Madrid",
+  });
+}

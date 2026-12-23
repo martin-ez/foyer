@@ -10,8 +10,8 @@ import type { Paper } from "./paper";
 
 const clearance = 10;
 
-/** Scrolls a page so that the caret is never under the keyboard, the toolbar or the bar at the
- *  top. */
+/** Scrolls a page so that the caret, and what a row says under its last words, is never under the
+ *  keyboard, the toolbar or the bar at the top. */
 export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts }) {
   const editor = useEditor();
   const { edges, sizes, grow } = useDesign();
@@ -21,18 +21,29 @@ export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts 
   );
   useLayoutEffect(() => {
     if (!on || under === 0) return;
-    return afterMoves(() => {
+    const look = () => {
       const { scroll, rows, title } = parts;
-      const words = on.id === paper.id ? title.name : rows.get(on.id)?.name;
-      if (!scroll || !words) return;
+      const row = rows.get(on.id)?.row;
+      const name = on.id === paper.id ? title.name : rows.get(on.id)?.name;
+      if (!scroll || !name) return;
       const box = scroll.getBoundingClientRect();
-      const caret = caretIn(words, on.to);
+      const caret = caretIn(name, on.to);
+      const isLastLine = name.getBoundingClientRect().bottom - caret.bottom < caret.height / 2;
+      const end = isLastLine && row ? row.getBoundingClientRect().bottom : caret.bottom;
       const [top, bottom] = [box.top + edges.top + sizes.bar, box.bottom - under];
-      const past = caret.bottom + grow(clearance) - bottom;
+      const past = end + grow(clearance) - bottom;
       const short = top + grow(clearance) - caret.top;
       if (past > 0) scroll.scrollTop += past;
       else if (short > 0) scroll.scrollTop -= short;
-    });
+    };
+    const row = parts.rows.get(on.id)?.row;
+    const sizesOfRow = new ResizeObserver(() => afterMoves(look));
+    if (row) sizesOfRow.observe(row);
+    const stop = afterMoves(look);
+    return () => {
+      stop();
+      sizesOfRow.disconnect();
+    };
   }, [on, under, paper, parts, edges, sizes, grow]);
   return null;
 }

@@ -51,6 +51,8 @@ export async function closeApps(): Promise<void> {
 export class OpenApp {
   readonly sync: Sync;
   readonly refused: RefusedChange[] = [];
+  /** What the app was told is gone, by its id, with who deleted it. */
+  readonly gone: [id: string, deletedBy: string][] = [];
   /** Whether the app's person was told that nobody is signed in any more. */
   ended = false;
   /** Whether uploading a picture fails for now, though the network is there. */
@@ -69,6 +71,7 @@ export class OpenApp {
       openSocket: this.#openSocket,
       uploadPicture: (files) => this.#upload(files),
       onRefused: (refused) => this.refused.push(refused),
+      onGone: (...gone) => this.gone.push(gone),
       onEnded: () => {
         this.ended = true;
       },

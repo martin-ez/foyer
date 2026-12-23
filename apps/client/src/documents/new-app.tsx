@@ -7,13 +7,14 @@ import { grain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { Words } from "./design/words";
 import { pageAt } from "./frame/address";
-import { thisBrowser } from "./frame/browser";
 import { Frame } from "./frame/frame";
 import type { Library } from "./frame/library";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
 import { useStore } from "./frame/store";
+import { thisBrowser } from "./frame/this-browser";
 import type { Trail } from "./frame/trail";
+import { followClock } from "./household/follow-clock";
 import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
 import { HouseholdContext } from "./household/household-context";
@@ -101,6 +102,7 @@ function InStep({
   const [household] = useState(() => new Household(sync, signOut));
   told.household = household;
   useLayoutEffect(() => household.follow(), [household]);
+  useLayoutEffect(followClock, []);
   useEffect(() => {
     if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
   }, [sync, signOut]);

@@ -12,7 +12,8 @@ import {
 import type { Hue, Pen } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
-import { ItemMark, type Mark } from "../design/marks";
+import type { Mark } from "../design/mark";
+import { ItemMark } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";

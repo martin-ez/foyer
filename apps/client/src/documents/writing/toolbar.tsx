@@ -228,5 +228,5 @@ const useStyles = stylesFrom(({ colours, grow, lines, sizes }) => ({
     backgroundColor: colours.paper,
   },
   tools: { flex: 1, minWidth: 0 },
-  inRow: { alignItems: "center", minWidth: "100%", gap: grow(4), paddingLeft: grow(8) },
+  inRow: { alignItems: "center", width: "100%", gap: grow(4), paddingLeft: grow(8) },
 }));

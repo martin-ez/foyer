@@ -14,7 +14,7 @@ import { Motion } from "../../design/motion";
 import { elementOf, MovedView } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
 import { paces } from "../../design/tokens";
-import { clipped, inertWhen, keepsCaret } from "../../design/views";
+import { clipped, inertWhen, keepsCaret, scrollsDown } from "../../design/views";
 import { Words } from "../../design/words";
 import { longDayWords, monthWords } from "../../household/date-words";
 
@@ -99,7 +99,7 @@ export function MonthPicker({
           }}
         />
       ) : (
-        <View ref={view} {...swipes} style={[styles.window, clipped]}>
+        <View ref={view} {...swipes} style={[styles.window, clipped, scrollsDown]}>
           <MovedView motion={shift.motion} look={shift.look}>
             {[-1, 0, 1].map((by) => (
               <View
@@ -332,7 +332,7 @@ const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
     marginRight: "auto",
   },
   beside: { height: "100%", justifyContent: "center", paddingHorizontal: grow(10) },
-  window: { minHeight: grow(164), touchAction: "pan-y" } as object,
+  window: { minHeight: grow(164) },
   before: { left: "-100%", right: "100%" },
   after: { left: "100%", right: "-100%" },
   week: { flexDirection: "row" },

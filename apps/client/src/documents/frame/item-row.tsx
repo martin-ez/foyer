@@ -3,18 +3,16 @@ import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue, Pen } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { ItemName } from "../design/item-name";
-import { ItemMark, type Mark, SpaceTab } from "../design/marks";
+import type { Mark } from "../design/mark";
+import { ItemMark, SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
+import type { Details } from "./details";
 import { useFrame } from "./frame-context";
 import { PagePartsContext } from "./parts";
 import { TickButton } from "./tick-button";
-
-/** What stands under an item's name: when it is, in red when that's `late`, and the space it's in,
- *  in a list that mixes spaces. */
-export type Details = { when?: string; late?: boolean; space?: { name: string; hue: Hue } };
 
 /** An item in a list. A tap on it opens its page, which grows from here, and a tap on a task's ring
  *  ticks it. `place` tells it apart when the same item is on a page twice, and `way` says how its

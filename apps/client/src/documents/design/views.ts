@@ -7,6 +7,9 @@ export const clipped = { overflow: "clip" } as unknown as ViewStyle;
 /** Keeps a view laid out but out of sight. */
 export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
 
+/** Keeps a view as wide as what's in it, when an equal share of the room is less. */
+export const fitsWords = { minWidth: "min-content" } as unknown as ViewStyle;
+
 /** Grows and shrinks a view from its top-left corner. */
 export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
 

@@ -13,7 +13,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom, useDesign } from "../../design/design";
-import { keepsCaret } from "../../design/views";
+import { fitsWords, keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { longDayWords, repeatWord, shortDayWords, timeWords } from "../../household/date-words";
@@ -136,7 +136,7 @@ function FieldTab({
       aria-label={`${name}: ${value}`}
       {...keepsCaret}
       onPress={onPress}
-      style={[styles.field, isOpen && { backgroundColor: colours.hues[hue].open }]}
+      style={[styles.field, fitsWords, isOpen && { backgroundColor: colours.hues[hue].open }]}
     >
       <Words kind="fieldName" {...(isOpen ? { tone: "strong" } : {})}>
         {name}
@@ -198,7 +198,6 @@ const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
   fields: { flexDirection: "row", gap: spacing.close, paddingBottom: spacing.close },
   field: {
     flex: 1,
-    minWidth: 0,
     height: grow(46),
     justifyContent: "center",
     paddingHorizontal: grow(8),

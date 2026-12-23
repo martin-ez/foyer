@@ -1,12 +1,8 @@
 import { Store, useStore } from "../frame/store";
 import type { Clock } from "./view";
 
-/** The day it is here, and this device's time zone, followed as they change. */
+/** The day it is here, and this device's time zone. */
 export const clock = new Store<Clock>(now());
-
-window.addEventListener("focus", look);
-document.addEventListener("visibilitychange", look);
-setInterval(look, 30_000);
 
 /** The day it is here, and this device's time zone. */
 export function useClock(): Clock {
@@ -20,7 +16,8 @@ export function dayAt(at: number): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }
 
-function look() {
+/** Sets the clock to the day it is now. */
+export function lookAtClock() {
   const { today, timeZone } = now();
   const before = clock.get();
   if (before.today !== today || before.timeZone !== timeZone) clock.set({ today, timeZone });

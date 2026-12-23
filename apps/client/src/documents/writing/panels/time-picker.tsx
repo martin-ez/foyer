@@ -250,7 +250,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     flexDirection: "row",
     borderRadius: grow(13),
     backgroundColor: colours.card,
-    overflow: "hidden",
   },
   band: {
     position: "absolute",

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { holdMoving, whenStill } from "../../src/documents/design/stillness";
+import { afterMoves, holdMoving, whenStill } from "../../src/documents/design/stillness";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -38,5 +38,27 @@ describe("whenStill", () => {
     whenStill(work)();
     vi.advanceTimersByTime(5000);
     expect(work).not.toHaveBeenCalled();
+  });
+});
+
+describe("afterMoves", () => {
+  it("runs work at once when nothing moves", () => {
+    const work = vi.fn();
+    afterMoves(work);
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs work right after everything stopped, unless it's dropped", async () => {
+    const [work, dropped] = [vi.fn(), vi.fn()];
+    const [one, other] = [holdMoving(), holdMoving()];
+    afterMoves(work);
+    afterMoves(dropped)();
+    one();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(work).not.toHaveBeenCalled();
+    other();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(dropped).not.toHaveBeenCalled();
   });
 });

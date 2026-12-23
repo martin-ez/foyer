@@ -3,7 +3,8 @@ import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Drawing } from "./drawing";
-import { type ItemIcon, itemIcons } from "./icons";
+import { itemIcons } from "./icons";
+import type { Mark } from "./mark";
 import type { Motion } from "./motion";
 import { Picture } from "./picture";
 import { movesAreInstant } from "./reduced-motion";
@@ -12,14 +13,6 @@ import { tickDrawn } from "./ticking";
 import { families, lines, paces, sizes } from "./tokens";
 import { fromCorner } from "./views";
 import { Words } from "./words";
-
-/** What stands in front of an item: a task's ring, a document's page, a leaf with the day of
- *  something that has one, or the picture someone chose. */
-export type Mark =
-  | { kind: "ring" }
-  | { kind: "page" }
-  | { kind: "day"; day: number }
-  | { kind: "icon"; icon: ItemIcon };
 
 /** Says there's something on an item's page, at the end of its row. */
 export function MoreInside() {

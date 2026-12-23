@@ -26,7 +26,9 @@ export function TypingField({
   const { text, colours } = useDesign();
   const field = useRef<HTMLTextAreaElement>(null);
   const wanted = useWanted(at.id);
-  const hasPanel = useOn(at.id)?.panel != null;
+  const on = useOn(at.id);
+  const hasPanel = on?.panel != null;
+  const isOn = on !== null;
 
   useLayoutEffect(() => {
     if (!wanted) return;
@@ -44,8 +46,8 @@ export function TypingField({
     return () => cancelAnimationFrame(frame);
   }, [editor, wanted]);
   useLayoutEffect(() => {
-    if (hasPanel) field.current?.blur();
-  }, [hasPanel]);
+    if (hasPanel || (!isOn && editor.on.get() === null)) field.current?.blur();
+  }, [editor, hasPanel, isOn]);
 
   const pressed = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const { key, metaKey, ctrlKey, altKey, shiftKey, repeat, nativeEvent } = event;

@@ -9,48 +9,44 @@ afterEach(() => {
 });
 
 describe("Connection", () => {
-  it("counts the changes that wait until it reaches Foyer again", () => {
-    let reaches = false;
-    const connection = new Connection(() => reaches);
-    connection.changed();
-    connection.changed();
-    expect(connection.waiting.get()).toBe(2);
-
-    reaches = true;
-    connection.look();
-
-    expect(connection.online.get()).toBe(true);
-    expect(connection.waiting.get()).toBe(0);
+  it("is online while it opens and once it's open, and says when it waits for the day's limits", () => {
+    const connection = new Connection(() => {});
+    const shown = (["opening", "open", "lost", "limited"] as const).map((state) => {
+      connection.take(state, { count: 0, since: null });
+      return [connection.online.get(), connection.limited.get()];
+    });
+    expect(shown).toEqual([
+      [true, false],
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
   });
 
-  it("counts nothing while it reaches Foyer", () => {
-    const connection = new Connection(() => true);
-    connection.changed();
-    expect(connection.waiting.get()).toBe(0);
-  });
-
-  it("shows it's trying before it says how that went", () => {
-    let reaches = false;
-    const connection = new Connection(() => reaches);
+  it("tries once at a time, long enough to see", () => {
+    const tryNow = vi.fn();
+    const connection = new Connection(tryNow);
     connection.tryAgain();
-    reaches = true;
+    connection.tryAgain();
+    expect(tryNow).toHaveBeenCalledTimes(1);
     expect(connection.trying.get()).toBe(true);
-    expect(connection.online.get()).toBe(false);
-
     vi.advanceTimersByTime(1000);
-
     expect(connection.trying.get()).toBe(false);
-    expect(connection.online.get()).toBe(true);
   });
 });
 
 describe("what's said about changes that wait", () => {
+  const now = Date.UTC(2026, 11, 22, 12);
+  const hours = 60 * 60 * 1000;
+
   it.each([
-    [0, "Nothing is waiting to be sent."],
-    [1, "1 change is waiting on this phone."],
-    [3, "3 changes are waiting on this phone."],
-  ])("says how many wait: %i", (changes, words) => {
-    expect(waitingWords(changes, "phone")).toBe(words);
+    [0, null, "Nothing is waiting to be sent."],
+    [1, 2, "1 change is waiting on this phone."],
+    [3, 2, "3 changes are waiting on this phone."],
+    [3, 30, "3 changes are waiting on this phone since Monday."],
+  ])("says how many wait, and since when after a day: %i for %s hours", (count, ago, words) => {
+    const since = ago === null ? null : now - ago * hours;
+    expect(waitingWords({ count, since }, "phone", now, () => "Monday")).toBe(words);
   });
 
   it.each([

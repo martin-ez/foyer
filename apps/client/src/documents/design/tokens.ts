@@ -51,9 +51,6 @@ export const paces = {
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
 
-/** How long a message stays, in milliseconds. */
-export const messageStays = 5000;
-
 const gabarito = { family: "Gabarito", grown: 0.51 / 0.488 };
 const shantell = { family: "Shantell Sans", grown: 0.49 / 0.494 };
 

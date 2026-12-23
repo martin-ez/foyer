@@ -548,13 +548,10 @@ export class Editor {
         this.#make(change({ case: "restore", value: { id: itemId } })),
       );
     };
-    const holds = this.#holds(itemId);
-    if (!holds.ink && !holds.rows) return go();
+    if (!this.#holds(itemId).ink) return go();
     ask({
       title: `Delete ${named(name)}?`,
-      words: holds.ink
-        ? "It has handwriting in it, which goes too."
-        : "Everything inside it goes too.",
+      words: "It has handwriting in it, which goes too.",
       stay: "Keep it",
       go: { title: "Delete it", onPress: go },
     });
@@ -923,10 +920,10 @@ export class Editor {
     const last = rest.at(-1) ?? "";
     const pasted = [...rest.slice(0, -1), last.slice(0, last.length - tail.length)];
     this.#type(on, first, first.length);
-    for (const words of pasted) {
-      const now = this.on.get();
-      if (!now) return;
-      this.press("Enter", false);
+    const isKept = (words: string, at: number) =>
+      words.trim() !== "" || (at === pasted.length - 1 && tail !== "");
+    for (const words of pasted.filter(isKept)) {
+      if (this.on.get()?.text !== "") this.press("Enter", false);
       const next = this.on.get();
       if (next && words !== "") this.#type(next, words, words.length);
     }
