@@ -199,15 +199,84 @@ describe("typing in the Budget", () => {
     expect(amounts()).toEqual([["Phone", 85_00]]);
   });
 
-  it("leaves rows where they are, whatever key would move them in a document", () => {
+  it.each([
+    ["the plan", () => {}],
+    ["a draft", () => void device.draft()],
+  ])("moves the row being typed in up and down in %s, and goes on in it", (_, start) => {
+    device.item(EXPENSE, "Phone", 85_00);
+    const rent = device.item(EXPENSE, "Rent", 900_00);
+    device.item(EXPENSE, "Water", 30_00);
+    start();
+    device.tap(device.paper(), rent);
+    device.type("s");
+    device.editor.step("up");
+    expect(device.names()).toEqual(["Rents", "Phone", "Water"]);
+    expect(messages.shown.get()?.words).toBe("“Rents” moved up");
+
+    device.type("!");
+    device.editor.step("down");
+    device.editor.step("down");
+    expect(device.names()).toEqual(["Phone", "Water", "Rents!"]);
+    expect(device.editor.on.get()).toMatchObject({ id: rent, from: 6, typing: true });
+    device.editor.takeBack();
+    expect(device.names()).toEqual(["Phone", "Rents!", "Water"]);
+  });
+
+  it("keeps the row being typed in within its kind", () => {
+    device.item(EXPENSE, "Phone", 85_00);
+    const rent = device.item(EXPENSE, "Rent", 900_00);
+    device.item(SUBSCRIPTION, "Gym", 36_00);
+    device.tap(device.paper(), rent);
+    device.editor.step("down");
+
+    expect(device.names("expenses")).toEqual(["Phone", "Rent"]);
+    expect(device.names("subscriptions")).toEqual(["Gym"]);
+    expect(device.editor.on.get()).toMatchObject({ id: rent });
+  });
+
+  it("moves a heading being typed in with its lines", () => {
+    device.item(EXPENSE, "Phone", 85_00);
+    const housing = device.heading(EXPENSE, "Housing");
+    device.item(EXPENSE, "Rent", 900_00);
+    device.tap(device.paper(), housing);
+    device.editor.step("up");
+
+    expect(device.names()).toEqual(["# Housing", "Rent", "Phone"]);
+  });
+
+  it("moves a new row before its amount is all typed, and takes the amount in the end", () => {
+    device.item(EXPENSE, "Phone", 85_00);
+    device.editor.add(device.paper("expenses"));
+    device.type("Gym 3");
+    device.editor.step("up");
+    device.type("6");
+    device.editor.stop();
+
+    expect(amounts()).toContainEqual(["Gym", 36_00]);
+    expect(device.names()).toEqual(["Gym", "Phone"]);
+  });
+
+  it("leaves nothing behind of a new row that was only moved", () => {
+    device.item(EXPENSE, "Phone", 85_00);
+    device.editor.add(device.paper("expenses"));
+    device.editor.step("up");
+    device.editor.stop();
+
+    expect(device.names()).toEqual(["Phone"]);
+  });
+
+  it("puts no row inside the one above, whether it's new or not", () => {
     device.item(EXPENSE, "Phone", 85_00);
     const rent = device.item(EXPENSE, "Rent", 900_00);
     device.tap(device.paper(), rent);
-    device.editor.step("up");
     device.editor.putInside();
-
     expect(device.names()).toEqual(["Phone", "Rent"]);
-    expect(device.found(rent)?.parentId).toBe(device.budget);
+
+    device.editor.add(device.paper("expenses"));
+    device.editor.putInside();
+    device.type("Water 30");
+    device.editor.stop();
+    expect(device.names()).toEqual(["Phone", "Rent", "Water"]);
   });
 
   it("links nothing and takes no picture in a heading", () => {
