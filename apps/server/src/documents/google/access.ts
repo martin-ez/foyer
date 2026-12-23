@@ -67,7 +67,8 @@ export function connectionsOf(sql: SqlStorage): Connection[] {
 }
 
 /** Turns Google Calendar off for a member, forgetting what Foyer kept of it. Their access is ended
- *  later, once the calendar Foyer made is deleted, unless `keepCalendar`. */
+ *  later, once the calendar Foyer made is deleted, unless `keepCalendar`. A restored copy holds no
+ *  access, so until they connect again there's none to end, and their calendar stays. */
 export function turnOff(
   sql: SqlStorage,
   memberId: string,
@@ -79,13 +80,15 @@ export function turnOff(
     memberId,
   );
   if (!known) return;
-  sql.exec(
-    `INSERT OR REPLACE INTO google_revocations
-       (refresh_token, member_id, calendar_id, tries, next_attempt_at) VALUES (?, ?, ?, 0, 0)`,
-    known.refresh_token,
-    memberId,
-    keepCalendar ? null : known.calendar_id,
-  );
+  if (known.refresh_token !== "") {
+    sql.exec(
+      `INSERT OR REPLACE INTO google_revocations
+         (refresh_token, member_id, calendar_id, tries, next_attempt_at) VALUES (?, ?, ?, 0, 0)`,
+      known.refresh_token,
+      memberId,
+      keepCalendar ? null : known.calendar_id,
+    );
+  }
   for (const table of ["google_connections", "google_copies", "google_writes"]) {
     sql.exec(`DELETE FROM ${table} WHERE member_id = ?`, memberId);
   }

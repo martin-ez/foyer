@@ -35,6 +35,9 @@ export async function handleSwitch(request: Request): Promise<Response | null> {
   return answer;
 }
 
+const beingLoaded =
+  "A copy is being loaded into the new app. Run the restore script again until it's done, then take this step.";
+
 type Asked = { step?: unknown; start?: unknown; anyway?: unknown };
 
 async function takeStep(request: Request): Promise<Response> {
@@ -49,8 +52,10 @@ async function takeStep(request: Request): Promise<Response> {
   const problem = await problemWith(request, asked);
   if (problem !== null) return new Response(problem, { status: 409 });
   if (asked.step === "copy") {
-    const household = householdOf(request.headers, new URL(request.url));
-    const copy = await (asked.start === true ? household.startCopy() : household.askedCopy());
+    const todays = householdOf(request.headers, new URL(request.url));
+    const { frozen } = await todays.standing();
+    const store = frozen?.switchedAt ? documentsOf(request) : todays;
+    const copy = await (asked.start === true ? store.startCopy() : store.askedCopy());
     if ("problem" in copy) return new Response(copy.problem, { status: 409 });
     return Response.json(copy);
   }
@@ -80,11 +85,13 @@ async function problemWith(request: Request, { step, anyway }: Asked): Promise<s
       return why ?? (await todays.switchOver())?.problem ?? null;
     }
     case "google":
+      if (await store.isRestoring()) return beingLoaded;
       return (await todays.turnOnGoogle())?.problem ?? null;
     case "go-back": {
       const { frozen } = await todays.standing();
       const switched = await store.switched();
       if (!frozen?.switchedAt && !switched) return "The household hasn't switched.";
+      if (await store.isRestoring()) return beingLoaded;
       if (frozen?.switchedAt || switched?.wentBackAt === null) await todays.goBack();
       await store.wentBack(Date.now());
       return null;

@@ -13,7 +13,6 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
 
 - **Try it all on a preview,** with the household's latest copy, as [below](#trying-it-first).
 - **Check the free plan.** Converting writes every row again, which counts towards the 100,000 rows written a day. Turning on Google Calendar writes a few more for each event and person. Look at Usage, and don't convert on the preview on the day itself.
-- **Copies of the new store:** the weekly copies are of today's store. Until #1082, nothing copies the new one.
 
 ## On the day
 
@@ -34,12 +33,14 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
    - **From then on, change events in the calendar called Foyer.** The old calendars stay as they were, and Foyer doesn't read them any more, so each event shows twice in Google. Everyone hides the old ones there, by unticking them. Don't delete them until the two weeks are over: going back uses them.
    - **What isn't copied:** all-day events, which only show in Foyer from now on, and what was only in Google: guests, places, reminders and the formatting of descriptions. The old calendars keep them all.
 
+The new app's store is copied every week from then on, starting the next night, as [Deploying](deploying.md#backups) explains. `switch-app copy` now copies that one, for a copy before then.
+
 Then write the date for removing today's app, two weeks later, in #1052. A device that never opens in those weeks loses what it didn't send.
 
 During those weeks:
 
 - **Never convert again.** It would replace everything written since the switch, so the backend refuses.
-- **Don't roll today's store back** to before it was frozen. That undoes the freeze and the switch with it: everyone would be back in today's Foyer, with changes made to it again.
+- **Restoring** only reaches the new app's store, and never undoes the switch. To restore today's, go back first.
 - **Leave Google Calendar on** in the new app's Settings, unless you mean to end Foyer's access to that account. Today's Foyer would lose it too, and that person would connect again after going back.
 
 ## Going back
@@ -54,6 +55,8 @@ During those weeks:
   - The calendars called Foyer are deleted, with any guests, places or reminders added in them. What was changed in them since the switch is read first, and is in the same list. If Google can't be reached, going back doesn't wait: they're deleted later, and `switch-app status` says how many are left.
   - An old calendar that was deleted meanwhile is made again, with its events, but not its repeating ones: Foyer can't write those back.
   - Someone who first connected in the new app connects again in today's.
+  - After loading a copy into the new app, have everyone connect Google again before going back. Otherwise the calendars called Foyer aren't read or deleted, and each person deletes theirs by hand.
+- **A copy that's being loaded** into the new app has to be finished first: run the restore script again until it's done.
 
 The new store keeps what it has until the next conversion replaces it, and still opens at `/new`. To switch again, start from the freeze.
 

@@ -346,9 +346,10 @@ export const migrations: readonly Migration[] = [
    )`,
 ];
 
-/** Runs, in order, each migration the storage hasn't run yet, in its own transaction. One that
- *  fails is undone and stops the rest, with an error that names it by its number. */
-export function migrate(storage: DurableObjectStorage): void {
+/** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,
+ *  or all of them, each in its own transaction. One that fails is undone and stops the rest, with an
+ *  error that names it by its number. */
+export function migrate(storage: DurableObjectStorage, upTo = migrations.length): void {
   const { sql } = storage;
   sql.exec(
     "CREATE TABLE IF NOT EXISTS migrations (number INTEGER PRIMARY KEY, ran_at INTEGER NOT NULL)",
@@ -356,7 +357,7 @@ export function migrate(storage: DurableObjectStorage): void {
   const { last } = sql
     .exec<{ last: number }>("SELECT coalesce(max(number), 0) AS last FROM migrations")
     .one();
-  migrations.slice(last).forEach((migration, index) => {
+  migrations.slice(last, upTo).forEach((migration, index) => {
     const number = last + index + 1;
     try {
       storage.transactionSync(() => {

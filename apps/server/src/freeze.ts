@@ -49,6 +49,12 @@ export class Freeze {
     if (this.now) this.#kv.put(key, { ...this.now, switchedAt: at } satisfies Frozen);
   }
 
+  /** Puts back how the store was frozen, or wasn't, as after rolling it back, which undoes it. */
+  putBack(frozen: Frozen | null): void {
+    if (frozen) this.#kv.put(key, frozen satisfies Frozen);
+    else this.end();
+  }
+
   /** Lets the store be changed again. */
   end(): void {
     this.#kv.delete(key);

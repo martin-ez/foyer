@@ -9,7 +9,7 @@ import {
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { hasLeftAllowlist, isOnAllowlist, removeFromAllowlistLocally } from "./allowlist";
-import { type AskedCopy, Backups, type CopiesReader, finishedCopies } from "./backups";
+import { type AskedCopy, Backups, copyBuckets } from "./backups";
 import { placeAllCalendarStickers } from "./calendar-stickers";
 import { Calendars, type ConnectingAnswer, type ConnectingResult } from "./calendars";
 import { captureTask } from "./capture";
@@ -31,18 +31,12 @@ import { Images, type ImageUpload, imageFile, keepImage, type Uploaded } from ".
 import { pullInk, strokesToRecord } from "./ink";
 import { moveDescriptionsIntoDocuments, spaceOfLine } from "./lists";
 import { type LiveConnection, LiveLane, type LivePlace, newLiveConnection } from "./live";
-import {
-  finishLoading,
-  type Loading,
-  loadNextChunk,
-  putRevocationsBack,
-  readManifest,
-  startLoading,
-} from "./load-copy";
-import { householdMigrations, migrateHousehold, runJobs } from "./migrations";
+import { beingRestored, CopyLoader, type LoadingCopy } from "./load-copy";
+import { householdMigrations, migrate, migrateHousehold, runJobs } from "./migrations";
 import { isOfflineLocally, takeOfflineLocally } from "./offline";
 import type { GoogleCalendarListing, OtherCalendarsRefusal } from "./other-calendars";
 import { canSeePage } from "./pages";
+import { rollBackAtNextStart } from "./rollback";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
 import { type LiveSession, type Member, Sessions, sessionLifetime } from "./sessions";
 import { canSee, createFirstSpaces, takeCurrency } from "./spaces";
@@ -55,11 +49,9 @@ export { sessionLifetime, signInCodeLifetime } from "./sessions";
 /** A Google account that signed in: Google's id for it, its email and its owner's first name. */
 export type GoogleAccount = { subject: string; email: string; name: string };
 
-const day = 24 * 60 * 60 * 1000;
-
 const goingAwayCloseCode = 1001;
 
-const beingRestored = "The household is being restored. Try again in a few minutes.";
+const copiesFolder = "";
 
 /** The headers in which the Worker tells the household whose session opens a sync connection. */
 export const syncConnectionHeaders = { member: "Foyer-Member", session: "Foyer-Session" };
@@ -67,9 +59,6 @@ export const syncConnectionHeaders = { member: "Foyer-Member", session: "Foyer-S
 type SyncConnection = { memberId: string; sessionId: string; live: LiveConnection };
 
 type HouseholdMessageInit = MessageInitShape<typeof HouseholdMessageSchema>["message"];
-
-/** Where loading a copy into the household has got to, or why it can't. */
-export type LoadingCopy = { problem: string } | { loaded: number; chunks: number; done: boolean };
 
 /** How today's store stands on the way to the new app: whether it's frozen, how many devices have it
  *  open, and whether something still waits to be written to Google. */
@@ -79,13 +68,6 @@ const householdJobs = {
   "place calendar stickers": placeAllCalendarStickers,
   "move task descriptions into documents": moveDescriptionsIntoDocuments,
 };
-
-type Restoring = { name: string; loading?: Loading };
-
-const restoringKey = "restoring";
-
-/** How far back the household can be rolled back. */
-export const rollbackLimit = 30 * day;
 
 /** The household's hub, with its own SQLite storage. Starting it runs the migrations and jobs it
  *  hasn't run yet, before it answers anything. It keeps devices in sync over WebSockets, which stay
@@ -99,6 +81,7 @@ export class Household extends DurableObject<Env> {
   readonly #live: LiveLane;
   readonly #calendars: Calendars;
   readonly #backups: Backups;
+  readonly #loader: CopyLoader;
   readonly #images: Images;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
@@ -128,10 +111,18 @@ export class Household extends DurableObject<Env> {
       wake,
       () => ctx.getWebSockets().length > 0,
     );
-    this.#backups = new Backups(ctx.storage, (bindings as { BACKUPS?: R2Bucket }).BACKUPS, wake);
+    const { copyTo, loadFrom } = copyBuckets(bindings);
+    this.#backups = new Backups(ctx.storage, copyTo, { folder: copiesFolder, latestSeq });
+    this.#loader = new CopyLoader(ctx.storage, loadFrom, {
+      folder: copiesFolder,
+      migrations: householdMigrations.length,
+      makeTables: (last) => migrate(ctx.storage, householdMigrations.slice(0, last)),
+      replacing: () => this.#closeEveryConnection(beingRestored),
+      filled: (seq) => this.#filledFromCopy(seq),
+    });
     this.#images = new Images(ctx.storage, wake);
-    if (!this.#restoring()) {
-      this.#backups.schedule();
+    if (!this.#loader.isLoading) {
+      this.#wakeForCopies();
       if (!this.#freeze.now) this.#images.schedule();
     }
   }
@@ -145,7 +136,7 @@ export class Household extends DurableObject<Env> {
     if (!memberId || !sessionId || request.headers.get("Upgrade") !== "websocket") {
       return new Response(null, { status: 400 });
     }
-    if (isOfflineLocally(memberId, Date.now()) || this.#restoring()) {
+    if (isOfflineLocally(memberId, Date.now()) || this.#loader.isLoading) {
       return new Response(null, { status: 503 });
     }
     const { sql } = this.ctx.storage;
@@ -243,7 +234,7 @@ export class Household extends DurableObject<Env> {
    *  While the store is frozen, it only copies it. Does nothing while a copy is being loaded. */
   override alarm(): Promise<void> {
     return this.#alarm.run(async () => {
-      if (this.#restoring()) return;
+      if (this.#loader.isLoading) return;
       this.#live.checkForSilence();
       this.#live.checkLocks();
       if (!this.#freeze.now) {
@@ -251,6 +242,7 @@ export class Household extends DurableObject<Env> {
         await this.#calendars.work();
       }
       await this.#backups.work();
+      this.#wakeForCopies();
     });
   }
 
@@ -301,7 +293,7 @@ export class Household extends DurableObject<Env> {
   }
 
   #stillSignedIn(socket: WebSocket): SyncConnection | null {
-    if (this.#restoring()) {
+    if (this.#loader.isLoading) {
       this.#live.closed(socket);
       closeIfOpen(socket, goingAwayCloseCode, beingRestored);
       return null;
@@ -628,19 +620,8 @@ export class Household extends DurableObject<Env> {
 
   /** Rolls the household back to how it was at a moment in the last 30 days, the next time it
    *  starts, which `restart` makes it do now. Returns why it can't instead. */
-  async rollBackTo(at: number): Promise<{ problem: string } | null> {
-    const now = Date.now();
-    if (!Number.isFinite(at) || at >= now) return { problem: "That moment hasn't passed yet." };
-    if (at < now - rollbackLimit)
-      return { problem: "Only the last 30 days can be rolled back to." };
-    let bookmark: string;
-    try {
-      bookmark = await this.ctx.storage.getBookmarkForTime(at);
-    } catch (error) {
-      return { problem: `The household can't be rolled back: ${(error as Error).message}` };
-    }
-    await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
-    return null;
+  rollBackTo(at: number): Promise<{ problem: string } | null> {
+    return rollBackAtNextStart(this.ctx.storage, at);
   }
 
   /** Restarts the household, as a deploy does, which rolls it back if `rollBackTo` asked for it.
@@ -650,9 +631,10 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Gives the household a new generation, after it's restored, and closes every connection, so
-   *  devices connect again, drop what they received and download the household again. Returns
-   *  the new generation. */
-  startNewGeneration(): string {
+   *  devices download it again. Returns the new generation. `frozen` is how the store was frozen
+   *  before, which rolling it back undoes, though that never changes which app the household uses. */
+  startNewGeneration(frozen: Frozen | null): string {
+    this.#freeze.putBack(frozen);
     const generation = newId();
     this.ctx.storage.sql.exec("UPDATE household SET generation = ?", generation);
     this.#closeEveryConnection("The household was restored.");
@@ -663,52 +645,18 @@ export class Household extends DurableObject<Env> {
    *  the household, each next loads a chunk, and the last gives it a new generation. Until then,
    *  the household refuses everything else. Naming another copy starts again with it. */
   async loadCopy(name: string): Promise<LoadingCopy> {
-    const bucket = this.#copies();
-    if (!bucket) return { problem: "This backend has no copies to load." };
-    const { storage } = this.ctx;
-    const restoring = storage.kv.get<Restoring>(restoringKey);
-    const loading = restoring?.name === name ? restoring.loading : undefined;
-    if (!loading) {
-      const manifest = await readManifest(bucket, name);
-      if (!manifest) {
-        const finished = await finishedCopies(bucket);
-        const listed =
-          finished.length > 0
-            ? `The finished copies are ${finished.join(", ")}.`
-            : "There are no finished copies.";
-        return { problem: `There's no finished copy named “${name}”. ${listed}` };
-      }
-      if (manifest.migration > householdMigrations.length) {
-        return { problem: "That copy was made by newer code than this backend runs." };
-      }
-      storage.kv.put(restoringKey, { name } satisfies Restoring);
-      this.#closeEveryConnection(beingRestored);
-      const started = startLoading(storage, name, manifest);
-      storage.kv.put(restoringKey, { name, loading: started } satisfies Restoring);
-      return { loaded: 0, chunks: started.chunks, done: false };
-    }
-    const next = await loadNextChunk(storage, bucket, loading);
-    if (next) {
-      storage.kv.put(restoringKey, { name, loading: next } satisfies Restoring);
-      return { loaded: next.loaded, chunks: next.chunks, done: false };
-    }
-    finishLoading(storage, loading);
-    migrateHousehold(storage);
-    runJobs(storage, householdJobs);
-    putRevocationsBack(storage);
-    storage.kv.delete(restoringKey);
-    this.startNewGeneration();
+    const step = await this.#loader.load(name);
+    if ("problem" in step || !step.done) return step;
     this.#calendars.soon();
     this.#calendars.readSoon();
-    this.#backups.schedule();
+    this.#wakeForCopies();
     this.#images.schedule();
-    return { loaded: loading.chunks, chunks: loading.chunks, done: true };
+    return step;
   }
 
   /** The names of the finished copies this backend can load, newest first. */
-  async copies(): Promise<string[]> {
-    const bucket = this.#copies();
-    return bucket ? finishedCopies(bucket) : [];
+  copies(): Promise<string[]> {
+    return this.#loader.copies();
   }
 
   /** How the household stands on the way to the new app. */
@@ -794,9 +742,11 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Starts copying the household to R2 now, a step at each run of its alarm. */
-  startCopy(): Promise<AskedCopy> {
+  async startCopy(): Promise<AskedCopy> {
     this.#refuseWhileRestoring();
-    return this.#backups.startNow();
+    const started = await this.#backups.startNow();
+    this.#wakeForCopies();
+    return started;
   }
 
   /** What became of the copy that `startCopy` started last. */
@@ -852,17 +802,30 @@ export class Household extends DurableObject<Env> {
     this.#sendUpdates(readRows(sql, changed));
   }
 
-  #copies(): CopiesReader | undefined {
-    const { BACKUPS, COPIES } = this.env as { BACKUPS?: R2Bucket; COPIES?: CopiesReader };
-    return BACKUPS ?? COPIES;
+  #wakeForCopies(): void {
+    const at = this.#backups.nextAt();
+    if (at !== null) this.#alarm.at(at);
   }
 
-  #restoring(): boolean {
-    return this.ctx.storage.kv.get(restoringKey) !== undefined;
+  #filledFromCopy(seq: number): void {
+    const { storage } = this.ctx;
+    storage.transactionSync(() => {
+      storage.sql.exec("INSERT OR IGNORE INTO household (id, seq) VALUES (1, 0)");
+      storage.sql.exec("UPDATE household SET seq = max(seq, ?)", seq);
+      storage.sql.exec(
+        `UPDATE google_connections SET state = 'needs_reconnecting', access_token = NULL,
+           access_token_expires_at = NULL
+         WHERE refresh_token = ''`,
+      );
+    });
+    migrateHousehold(storage);
+    runJobs(storage, householdJobs);
+    this.#backups.startAgain();
+    this.startNewGeneration(this.#freeze.now);
   }
 
   #refuseWhileRestoring(): void {
-    if (this.#restoring()) throw new Error(beingRestored);
+    if (this.#loader.isLoading) throw new Error(beingRestored);
   }
 
   #refuseWhileFrozen(): void {
