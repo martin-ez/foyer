@@ -1,4 +1,6 @@
 import { defaultSpaceColour, freeSpaceName, newId } from "@foyer/shared";
+import { currencyOfLanguages } from "./currency";
+import { nextSeq, type RowKey } from "./rows";
 
 /** Gives a member who just joined their Inbox, and a personal space named "Personal" that they can
  *  rename, as part of the change numbered `seq`. The personal space is numbered, as in
@@ -29,6 +31,21 @@ export function createFirstSpaces(sql: SqlStorage, memberId: string, seq: number
       now,
     );
   }
+}
+
+/** Sets the household's currency from the languages a member's sign-in or device asked for,
+ *  unless it has one, and returns the Budget space's row, which carries it, if it changed. */
+export function takeCurrency(sql: SqlStorage, acceptLanguage: string | null): RowKey[] {
+  const { currency } = sql.exec<{ currency: string }>("SELECT currency FROM household").one();
+  if (currency !== "") return [];
+  const wanted = currencyOfLanguages(acceptLanguage);
+  if (!wanted) return [];
+  const seq = nextSeq(sql);
+  sql.exec("UPDATE household SET currency = ?", wanted);
+  return sql
+    .exec<{ id: string }>("UPDATE spaces SET seq = ? WHERE kind = 'budget' RETURNING id", seq)
+    .toArray()
+    .map(({ id }): RowKey => ({ kind: "space", id }));
 }
 
 /** The colours of the spaces a member sees that aren't archived, which a new space's colour is

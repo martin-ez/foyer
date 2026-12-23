@@ -25,7 +25,6 @@ import {
   type TodaysSeries,
   type TodaysStroke,
 } from "./conversion/today";
-import { takeCurrency } from "./currency";
 import { captureLater, Freeze, type Frozen } from "./freeze";
 import { theHouseholdName } from "./households";
 import { Images, type ImageUpload, imageFile, keepImage, type Uploaded } from "./images";
@@ -46,7 +45,7 @@ import type { GoogleCalendarListing, OtherCalendarsRefusal } from "./other-calen
 import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
 import { type LiveSession, type Member, Sessions, sessionLifetime } from "./sessions";
-import { canSee, createFirstSpaces } from "./spaces";
+import { canSee, createFirstSpaces, takeCurrency } from "./spaces";
 import { type MovedSignIns, newStoreOf } from "./switch/new-store";
 import { pageOfBlock } from "./text";
 
@@ -335,7 +334,7 @@ export class Household extends DurableObject<Env> {
    *  languages if it has none. Null for an account not let in. */
   async join(account: GoogleAccount, acceptLanguage: string | null = null): Promise<Member | null> {
     this.#refuseWhileRestoring();
-    if (this.#freeze.hasSwitched) return this.#newStore().joinWith(account);
+    if (this.#freeze.hasSwitched) return this.#newStore().joinWith(account, acceptLanguage);
     if (!isOnAllowlist(account.email, this.#id)) return null;
     const { sql } = this.ctx.storage;
     const [existing] = sql
@@ -382,7 +381,7 @@ export class Household extends DurableObject<Env> {
   ): Promise<Member | null> {
     this.#refuseWhileRestoring();
     if (this.#freeze.hasSwitched) {
-      return this.#newStore().joinWithoutGoogle(email);
+      return this.#newStore().joinWithoutGoogle(email, acceptLanguage);
     }
     const address = email.trim().toLowerCase();
     if (!isOnAllowlist(address, this.#id)) return null;

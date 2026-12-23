@@ -12,6 +12,7 @@ import {
   textLimit,
 } from "@foyer/shared/documents";
 import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
+import type { Row } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import {
   DeviceMessageSchema,
@@ -105,8 +106,12 @@ function ask(token: string | null, deviceId = newId(), headers: Record<string, s
   return request(path, token, { headers: { Upgrade: "websocket", ...headers } });
 }
 
-async function connect({ token }: SignedIn, deviceId?: string): Promise<Connection> {
-  const { webSocket } = await ask(token, deviceId);
+async function connect(
+  { token }: SignedIn,
+  deviceId?: string,
+  headers?: Record<string, string>,
+): Promise<Connection> {
+  const { webSocket } = await ask(token, deviceId, headers);
   if (!webSocket) throw new Error("The connection didn't open.");
   return new Connection(webSocket);
 }
@@ -226,6 +231,43 @@ describe("opening a connection", () => {
     connection.send({ case: "pull", value: { cursor: 0n } });
 
     expect(await connection.closes()).toBe(1011);
+  });
+});
+
+describe("the household's currency", () => {
+  const connectSpeaking = async (member: SignedIn, languages: string) => {
+    const connection = await connect(member, newId(), { "Accept-Language": languages });
+    await connection.next("welcome");
+    return connection;
+  };
+
+  const currencyOn = async (connection: Connection) => {
+    connection.send({ case: "pull", value: { cursor: 0n } });
+    return currencyIn((await connection.next("pullReply")).rows);
+  };
+
+  const currencyIn = (rows: Row[]) =>
+    rows.flatMap(({ row }) => (row.case === "household" ? [row.value.currency] : []))[0];
+
+  it("comes from the first device whose languages name a region, and reaches others", async () => {
+    const watching = await connectSpeaking(alex, "*");
+    expect(await currencyOn(watching)).toBe("");
+
+    const device = await connectSpeaking(sam, "xx-QQ, it-IT;q=0.8");
+
+    expect(await currencyOn(device)).toBe("EUR");
+    await vi.waitFor(() => {
+      const changed = watching.all("updates").flatMap((update) => update.changed?.rows ?? []);
+      expect(currencyIn(changed)).toBe("EUR");
+    });
+  });
+
+  it("never changes once it's taken", async () => {
+    await connectSpeaking(alex, "ja-JP");
+
+    const later = await connectSpeaking(sam, "en-GB");
+
+    expect(await currencyOn(later)).toBe("JPY");
   });
 });
 

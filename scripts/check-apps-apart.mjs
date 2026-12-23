@@ -29,6 +29,8 @@ const signingIn = [
   "packages/shared/proto/foyer/session",
 ];
 
+const readingLanguages = ["apps/server/src/currency"];
+
 const readingCloudflaresUsage = ["apps/server/src/usage"];
 
 const askingGoogle = [
@@ -54,6 +56,7 @@ const runningTheChecks = [
 const shared = [
   ...rulesOfBoth,
   ...signingIn,
+  ...readingLanguages,
   ...readingCloudflaresUsage,
   ...askingGoogle,
   ...runningTheChecks,
