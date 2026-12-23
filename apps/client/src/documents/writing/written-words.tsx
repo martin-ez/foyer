@@ -16,7 +16,7 @@ export type OtherCaret = { at: number; pen: Pen };
 
 /** The words of a line in their styles, with the caret of someone else who's writing there. Their
  *  links open what they lead to, unless someone types there: `linksOpen` says which. One to
- *  something the person can't see is only grey words. */
+ *  something that was deleted, or that the person can't see, is only grey words. */
 export function WrittenWords({
   row,
   pieces,
