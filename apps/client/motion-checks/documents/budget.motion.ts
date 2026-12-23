@@ -1,6 +1,7 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect } from "@playwright/test";
-import { addMadeUpPages, goTo, titleOf } from "../../web-checks/documents/new-app";
+import { expect, type Page } from "@playwright/test";
+import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
+import { addMadeUpPages, goTo, rowOf, titleOf } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -50,6 +51,29 @@ test("types an amount, and the strip follows", async ({ page, measure }) => {
   });
 });
 
+test("drags a line into another kind", async ({ page, measure }) => {
+  const finger = await holdingFingerOn(page);
+  const undo = page.getByRole("button", { name: "Undo" });
+  let [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
+
+  await measure("drags a line into another kind of the new app's Budget", {
+    prepare: async () => {
+      if (await undo.isVisible()) await undo.tap();
+      await expect(undo).toBeHidden();
+      await expect
+        .poll(async () => (await middleOf(page, "Phone")).y)
+        .toBeGreaterThan((await middleOf(page, "Marta’s salary")).y + 60);
+      [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
+    },
+    act: async () => {
+      await finger.hold(from);
+      await finger.drag({ x: from.x, y: to.y + 20 }, 480);
+      await finger.lift();
+    },
+    arrived: () => expect(page.getByRole("status")).toContainText("“Phone” is in Income"),
+  });
+});
+
 test("tries some changes", async ({ page, measure }) => {
   const name = page.getByRole("textbox", { name: "The draft’s name" });
   const drafts = page.getByRole("button", { name: "Drafts and earlier plans" }).last();
@@ -67,3 +91,9 @@ test("tries some changes", async ({ page, measure }) => {
     arrived: () => expect(name).toBeVisible(),
   });
 });
+
+async function middleOf(page: Page, name: string): Promise<Place> {
+  const box = await rowOf(page, name).boundingBox();
+  if (!box) throw new Error(`“${name}” isn't on the page.`);
+  return { x: box.x + 80, y: box.y + box.height / 2 };
+}

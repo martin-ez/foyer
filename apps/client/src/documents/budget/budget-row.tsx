@@ -12,7 +12,8 @@ import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
 import { useEditor, useOn } from "../writing/editor-context";
-import { OpenArrow, useRowParts, WriterChip } from "../writing/row-pieces";
+import { OpenArrow, useRowParts } from "../writing/row-pieces";
+import { RowPlace } from "../writing/row-place";
 import { TypingField } from "../writing/typing-field";
 import { budgetOf, type RowFacts, rowFacts, typedMonthly } from "./budget-now";
 import type { BudgetPaper } from "./budget-paper";
@@ -68,7 +69,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
   const pressed = () => (mayType && !canWrite ? editor.sayWhyNot(id) : openPage());
   const kind = isHeading ? "smallHeading" : "item";
   return (
-    <View ref={parts.row} style={writer !== null && styles.written}>
+    <RowPlace at={at} parts={parts} writer={writer}>
       <View
         style={[
           styles.row,
@@ -146,8 +147,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
         />
       )}
       {on && name !== "" && !isHeading ? <OpenArrow name={spoken} beside={false} /> : null}
-      <WriterChip writer={writer} />
-    </View>
+    </RowPlace>
   );
 }
 
@@ -218,7 +218,6 @@ function barPlace({ start, share }: { start: number; share: number }, least: num
 }
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({
-  written: { paddingRight: grow(30) },
   row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.mark },
   overOpens: { zIndex: 2, pointerEvents: "box-none" },
   quiet: { pointerEvents: "none" },

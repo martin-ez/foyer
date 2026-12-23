@@ -632,7 +632,7 @@ export class Editor {
 
   /** Moves what someone is on past the row above it, or below. */
   step(way: "up" | "down") {
-    this.#moveOn((on) => !on.isTitle && this.moves.step([on.id], way));
+    this.#moveOn((on) => !on.isTitle && this.moves.step(on.paper, [on.id], way));
   }
 
   /** Deletes what someone is on, and stops typing there. */

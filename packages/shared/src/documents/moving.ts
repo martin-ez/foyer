@@ -64,15 +64,25 @@ export function stepRows(
   ids: readonly string[],
   way: "up" | "down",
 ): ChangeValue[] {
-  const { rows } = document;
+  const step = stepOf(document.rows, ids, way);
+  return step ? moveRows(document, step.ids, step.after) : [];
+}
+
+/** Where rows go when they move one row up or down, all together: which they are, in order, and the
+ *  row they go after, or null for the start. Null when they're at the start or the end already. */
+export function stepOf(
+  rows: readonly DocumentRow[],
+  ids: readonly string[],
+  way: "up" | "down",
+): { ids: string[]; after: string | null } | null {
   const inOrder = rows.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
   const first = rows.findIndex(({ id }) => id === inOrder[0]);
   const last = rows.findIndex(({ id }) => id === inOrder.at(-1));
   if (way === "down") {
     const next = rows[last + 1];
-    return next ? moveRows(document, inOrder, next.id) : [];
+    return next ? { ids: inOrder, after: next.id } : null;
   }
-  return first > 0 ? moveRows(document, inOrder, rows[first - 2]?.id ?? null) : [];
+  return first > 0 ? { ids: inOrder, after: rows[first - 2]?.id ?? null } : null;
 }
 
 type Place = { id: string; position: string };
