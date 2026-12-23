@@ -24,6 +24,14 @@ name: The new app opens, signs in and shows its pages
 - tapOn: Calendar
 - waitForAnimationToEnd
 - takeScreenshot: new-app-calendar-ipad
+- swipe:
+    start: 80%,50%
+    end: 20%,50%
+- evalScript: ${output.inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)}
+- evalScript: ${output.month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][output.inAWeek.getMonth()]}
+- extendedWaitUntil:
+    visible: ".* ${output.inAWeek.getDate()} ${output.month}.*"
+    timeout: 10000
 - tapOn: Inbox
 - waitForAnimationToEnd
 - takeScreenshot: new-app-inbox-ipad

@@ -36,9 +36,10 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: apps/client/built
-          key: app-${{ hashFiles('pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/app.config.js', 'apps/client/modules/**') }}
+          key: app-${{ hashFiles('pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/app.config.js', 'apps/client/modules/**/*.swift', 'apps/client/modules/**/*.podspec', 'apps/client/modules/**/*.json') }}
+          restore-keys: app-
       - name: Build the app
-        if: steps.app.outputs.cache-hit != 'true'
+        if: steps.app.outputs.cache-matched-key == ''
         working-directory: apps/client
         run: |
           set -o pipefail
@@ -53,7 +54,7 @@ jobs:
           mkdir -p built
           cp -R "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Foyer.app" built/
       - uses: actions/cache/save@v6
-        if: steps.app.outputs.cache-hit != 'true'
+        if: steps.app.outputs.cache-matched-key == ''
         with:
           path: apps/client/built
           key: ${{ steps.app.outputs.cache-primary-key }}
