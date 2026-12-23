@@ -121,6 +121,7 @@ export class Editor {
   #nameBefore = "";
   #slashLeft = false;
   #typing: readonly ChangeValue[] = [];
+  #becomes: string | null = null;
 
   constructor(household: Household, sync: Sync, places: Places) {
     this.#household = household;
@@ -326,10 +327,16 @@ export class Editor {
     const made = on && how(this.#view, on.id);
     if (!on || !made) return false;
     const { id, changes } = "changes" in made ? made : { id: on.id, changes: made };
-    if (changes.length === 0 || !this.#make(...changes)) return false;
-    if (this.#made.has(on.id)) this.#made.add(id);
-    this.#goOnAs(id);
-    return true;
+    const writing = this.#writing;
+    this.#becomes = id === on.id ? null : id;
+    const isMade = changes.length > 0 && this.#make(...changes);
+    if (isMade) {
+      if (id !== on.id) this.#household.act(() => writing?.leave());
+      if (this.#made.has(on.id)) this.#made.add(id);
+      this.#goOnAs(id);
+    }
+    this.#becomes = null;
+    return isMade;
   }
 
   /** Shows changes to what someone is on while they're still typing them in a panel, such as an
@@ -337,6 +344,11 @@ export class Editor {
   typeChanges(changes: readonly ChangeValue[]) {
     this.#typing = changes;
     this.#showDrafts();
+  }
+
+  /** Makes everything typed so far a change, and leaves the caret where it is. */
+  save() {
+    this.#save();
   }
 
   /** Makes the changes someone was typing in a panel. */
@@ -1116,7 +1128,7 @@ export class Editor {
 
   #viewChanged() {
     const on = this.on.get();
-    if (!on) return;
+    if (!on || this.#becomes !== null) return;
     const { item, line } = this.#view.rows;
     const writing = this.#writing;
     if (writing && writing.id !== on.id && line.has(writing.id)) {

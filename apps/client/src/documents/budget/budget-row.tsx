@@ -72,6 +72,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
       <View
         style={[
           styles.row,
+          styles.overOpens,
           isHeading ? styles.heading : styles.item,
           bar !== null && styles.noRule,
         ]}
@@ -91,7 +92,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
             <TypingField at={at} shown={name} kind={kind} label={isHeading ? "Heading" : "Name"} />
           ) : null}
           {facts.from ? (
-            <Words kind="detail" tone="pencil">
+            <Words kind="detail" tone="pencil" style={styles.quiet}>
               {`Moved from ${facts.from}`}
             </Words>
           ) : null}
@@ -219,6 +220,8 @@ function barPlace({ start, share }: { start: number; share: number }, least: num
 const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({
   written: { paddingRight: grow(30) },
   row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.mark },
+  overOpens: { zIndex: 2, pointerEvents: "box-none" },
+  quiet: { pointerEvents: "none" },
   item: {
     marginHorizontal: spacing.page,
     paddingVertical: spacing.row,
@@ -232,11 +235,14 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     paddingTop: spacing.mark,
     paddingBottom: spacing.close,
   },
-  name: { flex: 1, minWidth: 0 },
+  name: { flex: 1, minWidth: 0, pointerEvents: "box-none" },
   drawn: { zIndex: 1, pointerEvents: "none" },
-  share: { lineHeight: grow(22), fontVariant: ["lining-nums", "tabular-nums"] },
+  share: {
+    pointerEvents: "none",
+    lineHeight: grow(22),
+    fontVariant: ["lining-nums", "tabular-nums"],
+  },
   amount: {
-    zIndex: 2,
     alignItems: "flex-end",
     marginVertical: -spacing.row,
     paddingVertical: spacing.row,

@@ -8,7 +8,9 @@ import {
   undoInDraft,
 } from "@foyer/shared/documents";
 import type { BudgetVersion } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import { afterMoves } from "../design/stillness";
 import { messages, named } from "../frame/messages";
+import type { Places } from "../frame/places";
 import { Store } from "../frame/store";
 import { clock, dayAt } from "../household/clock";
 import { rowsWithDraft } from "../household/drafted";
@@ -91,6 +93,26 @@ export function rename(household: Household, typed: string) {
 export function closeDraft(household: Household) {
   const name = openName(household);
   if (leave(household) && name !== null) messages.say(`${named(name)} is kept in Drafts`);
+}
+
+/** Goes back to the plan once someone leaves the Budget, until the function it gives is called. */
+export function followDraft(household: Household, places: Places): () => void {
+  let drop = () => {};
+  const stop = places.place.follow(() => {
+    drop();
+    if (household.draft.get() === null || isInBudget(places)) return;
+    drop = afterMoves(() => {
+      if (!isInBudget(places)) closeDraft(household);
+    });
+  });
+  return () => {
+    stop();
+    drop();
+  };
+}
+
+function isInBudget(places: Places): boolean {
+  return places.place.get().trail[0].id === "budget";
 }
 
 /** Throws the open draft away. */

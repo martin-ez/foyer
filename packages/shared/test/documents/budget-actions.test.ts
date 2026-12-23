@@ -10,6 +10,7 @@ import {
   headingToItem,
   itemToHeading,
   leaveBudgetItem,
+  moveBack,
   moveToKind,
   newBudgetHeading,
   newBudgetItem,
@@ -123,6 +124,24 @@ describe("a budget item moved to a kind", () => {
   it("only moves within its own", () => {
     const changes = moveToKind(item("phone", EXPENSE, 85_00), expenses, "rent", today);
     expect(changes.map((change) => change.case)).toEqual(["move"]);
+  });
+
+  it("goes back to where it was, with what the other kind took from it", () => {
+    const bill = item("rent", EXPENSE, 900_00, { position: "X", task: true });
+    const moved = { case: "move", value: { id: "rent", parentId: "budget", position: "X" } };
+    const becomes = { itemId: "rent", kind: EXPENSE };
+
+    expect(moveBack(bill, EXPENSE)).toMatchObject([moved]);
+    expect(moveBack(bill, SUBSCRIPTION)).toMatchObject([
+      { case: "budgetSetKind", value: { ...becomes, due: "" } },
+      moved,
+    ]);
+    expect(moveBack(bill, BUDGET)).toMatchObject([
+      { case: "budgetSetKind", value: { ...becomes, due: "2027-01-05" } },
+      { case: "itemSetRepeat", value: { itemId: "rent", repeat: "FREQ=MONTHLY" } },
+      { case: "itemSetTask", value: { itemId: "rent", task: true } },
+      moved,
+    ]);
   });
 });
 
