@@ -11,9 +11,8 @@ import { fromCorner } from "./views";
 import { Words } from "./words";
 
 /** The name of an item, in a list or as its page's title. Once it's ticked, the pen of whoever
- *  ticked it crosses out each line of its words, and then they turn grey, as those of a `pale` one
- *  are. An item without a name says so in pale letters, or whatever `nameless` says. One a draft
- *  writes is `pencilled`. */
+ *  ticked it crosses out each line of its words, which then turn as grey as those of a `pale` one.
+ *  One a draft writes is `pencilled`. */
 export function ItemName({
   name,
   kind,
