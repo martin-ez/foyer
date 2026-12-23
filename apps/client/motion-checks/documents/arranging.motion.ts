@@ -1,5 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
+import { holdTakes } from "../../src/documents/frame/finger";
 import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
 import { addMadeUpPages, goTo, rowOf, titleOf } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
@@ -21,6 +22,7 @@ test("drags a line above another", async ({ page, measure }) => {
   let [from, to] = [await middleOf(page, below), await middleOf(page, above)];
 
   await measure("drags a line above another in the new app", {
+    hold: holdTakes,
     prepare: async () => {
       if ((await middleOf(page, seeds)).y < (await middleOf(page, pots)).y) {
         [below, above] = [pots, seeds];
@@ -44,6 +46,7 @@ test("chooses a line", async ({ page, measure }) => {
   let at = await middleOf(page, seeds);
 
   await measure("chooses a line in the new app", {
+    hold: holdTakes,
     prepare: async () => {
       if (await tools.isVisible()) await tools.getByRole("button", { name: "Done" }).tap();
       await expect(tools).toBeHidden();

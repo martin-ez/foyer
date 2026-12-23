@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "../motion-checks/frames";
+import { type Motion, medianOf, motionsIn, type TraceEvent } from "../motion-checks/frames";
 
 const page = 7;
 const main = 1;
@@ -150,6 +150,33 @@ describe("motionsIn", () => {
     ]);
   });
 
+  it("counts the response of a move that starts with a hold from the end of the hold", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_900_000),
+      touch("pointerdown", 1_010_000),
+      ...frame(1_050_000, shown),
+      ...frame(1_380_000, shown),
+      ...frame(1_450_000, shown),
+      ...frame(1_467_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #", 380)).toEqual([
+      expect.objectContaining({ response: 60, duration: 890, shown: 4 }),
+    ]);
+  });
+
+  it("counts the response until the last change when nothing is shown after the hold", () => {
+    const events = [
+      ...measure("motion #1", 1_000_000, 1_900_000),
+      touch("pointerdown", 1_010_000),
+      ...frame(1_050_000, shown),
+    ];
+
+    expect(motionsIn(events, "motion #", 380)).toEqual([
+      expect.objectContaining({ response: 510 }),
+    ]);
+  });
+
   it("starts at the finger's touch, whatever was shown while the check got ready for it", () => {
     const events = [
       touch("pointerdown", 900_000),
@@ -217,7 +244,7 @@ describe("motionsIn", () => {
   });
 });
 
-describe("worstGapOf", () => {
+describe("medianOf", () => {
   const withGap = (longestGap: number): Motion => ({
     response: 0,
     duration: 0,
@@ -227,16 +254,17 @@ describe("worstGapOf", () => {
     longestTask: 0,
     work: { script: 0, style: 0, layout: 0, paint: 0, gc: 0 },
   });
+  const gapOf = ({ longestGap }: Motion) => longestGap;
 
-  it("gives the median of each time's longest gap", () => {
-    expect(worstGapOf([withGap(90), withGap(20), withGap(30)])).toBe(30);
+  it("gives the median of what each time it was made has", () => {
+    expect(medianOf([withGap(90), withGap(20), withGap(30)], gapOf)).toBe(30);
   });
 
   it("gives the higher of the middle two when the move was made an even number of times", () => {
-    expect(worstGapOf([withGap(40), withGap(10), withGap(20), withGap(30)])).toBe(30);
+    expect(medianOf([withGap(40), withGap(10), withGap(20), withGap(30)], gapOf)).toBe(30);
   });
 
   it("gives 0 for a move that wasn't made", () => {
-    expect(worstGapOf([])).toBe(0);
+    expect(medianOf([], gapOf)).toBe(0);
   });
 });
