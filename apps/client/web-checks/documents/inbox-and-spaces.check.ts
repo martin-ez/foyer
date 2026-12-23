@@ -1,5 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, type Page, test } from "@playwright/test";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
@@ -52,20 +53,14 @@ test(
     tag: onlyPhone,
   },
   async ({ page }, testInfo) => {
-    await goTo(page, "Inbox");
-    await page.getByRole("button", { name: /^Sort all/ }).click();
-    const bar = page.getByRole("toolbar", { name: "Sort this line" });
-    const message = page.getByRole("status").last();
+    const bar = await startSorting(page);
+    const message = messageOn(page);
     const lit = rowOf(page, "Print the train tickets");
     for (const skipped of ["Swimming", "Return", "Ask", "Lamp", "Marta’s"]) {
       await bar.getByRole("button", { name: "Skip" }).click();
       await expect(message).toContainText(`“${skipped}`);
     }
-    const under = async () => {
-      const [row, says] = [await lit.boundingBox(), await message.boundingBox()];
-      return (row?.y ?? 0) + (row?.height ?? 0) - (says?.y ?? 0);
-    };
-    await expect.poll(under, { intervals: [100] }).toBeLessThanOrEqual(0);
+    await expect.poll(() => coveredBy(message, lit), { intervals: [100] }).toBeLessThanOrEqual(0);
     await untilNothingMoves(page);
     await saveScreenshot(page, testInfo, "new-app-message-over-sorting");
 
@@ -75,6 +70,38 @@ test(
     expect(await lit.boundingBox()).toEqual(before);
   },
 );
+
+test("the line being sorted stays over a message that comes while it's lit", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await startSorting(page);
+  const lit = rowOf(page, "Print the train tickets");
+  await lit.click();
+  await untilNothingMoves(page);
+  await bringRefusal(page);
+  const message = messageOn(page);
+  await expect.poll(() => coveredBy(message, lit), { intervals: [100] }).toBeLessThanOrEqual(0);
+});
+
+test("a message leaves the page where it is for someone who scrolled away from the line they sort", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 480 });
+  await startSorting(page);
+  await rowOf(page, "Print the train tickets").click();
+  await untilNothingMoves(page);
+  const first = rowOf(page, "Swimming lessons for spring");
+  await expect(first).not.toBeInViewport();
+  await page.mouse.move(200, 120);
+  await page.mouse.wheel(0, -900);
+  await expect(first).toBeInViewport();
+  await untilNothingMoves(page);
+  const before = await first.boundingBox();
+
+  await bringRefusal(page);
+  await untilNothingMoves(page);
+  expect(await first.boundingBox()).toEqual(before);
+});
 
 test(
   "a new space is named, shared and archived, which the other person sees at once",
@@ -158,6 +185,34 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
   await goTo(page, "Garden");
   await expect(rowOf(page, "Order seeds for spring")).toBeVisible();
 });
+
+async function startSorting(page: Page): Promise<Locator> {
+  await goTo(page, "Inbox");
+  await page.getByRole("button", { name: /^Sort all/ }).click();
+  const bar = page.getByRole("toolbar", { name: "Sort this line" });
+  await expect(bar).toBeVisible();
+  await untilNothingMoves(page);
+  return bar;
+}
+
+function messageOn(page: Page): Locator {
+  return page.getByRole("status").last();
+}
+
+async function coveredBy(message: Locator, row: Locator): Promise<number> {
+  const [over, under] = [await message.boundingBox(), await row.boundingBox()];
+  return (under?.y ?? 0) + (under?.height ?? 0) - (over?.y ?? 0);
+}
+
+async function bringRefusal(page: Page) {
+  await page.evaluate((inbox) => {
+    const { sync } = globalThis.foyerDocuments ?? {};
+    const items = [...(sync?.state.rows.item.values() ?? [])];
+    const spaceId = items.find(({ space }) => space?.kind === inbox)?.id ?? "";
+    sync?.make({ case: "spaceSetShowDone", value: { spaceId, showDone: false } } as never);
+  }, SpaceKind.INBOX);
+  await expect(messageOn(page)).toContainText("can't change");
+}
 
 async function spacesInMenu(page: Page): Promise<string[]> {
   const names = ["Home", "Christmas", "Garden", "Kyoto trip"];
