@@ -233,17 +233,21 @@ describe("taking back what someone did in the Budget", () => {
       case: "debtSetStatement",
       value: { statementId: other, itemId: id, on: today, balance: 4_000_00n, rate: 19_90 },
     });
-    expect(back(before, after, sets).changes).toMatchObject([
+    const undoing = back(before, after, sets);
+    expect(undoing.changes).toMatchObject([
       { case: "debtDeleteStatement", value: { statementId: other } },
     ]);
+    expect(undoing.newIds.size).toBe(0);
 
     const deletes = change({ case: "debtDeleteStatement", value: { statementId: other } });
-    const [again, ...more] = back(after, before, deletes).changes;
+    const { changes, newIds } = back(after, before, deletes);
+    const [again, ...more] = changes;
     expect(again).toMatchObject({
       case: "debtSetStatement",
       value: { itemId: id, on: today, balance: 4_000_00n, rate: 19_90 },
     });
-    expect(again?.value).not.toMatchObject({ statementId: other });
+    expect(newIds.get(other)).not.toBe(other);
+    expect(again?.value).toMatchObject({ statementId: newIds.get(other) });
     expect(more).toEqual([]);
   });
 });
