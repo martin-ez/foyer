@@ -769,6 +769,25 @@ export class Household extends DurableObject<Env> {
     return null;
   }
 
+  /** Turns Google Calendar on in the new app once the household has switched, giving its store each
+   *  member's access and the other calendars they show. This store keeps them too, to go back to.
+   *  Returns why it can't instead. */
+  async turnOnGoogle(): Promise<{ problem: string } | null> {
+    if (!this.#freeze.hasSwitched) return { problem: "Switch to the new app first." };
+    try {
+      await this.#newStore().turnOnGoogle(this.#calendars.forNewStore());
+      return null;
+    } catch (error) {
+      console.error(`Turning on Google Calendar failed: ${error}`);
+      return { problem: "The new store didn't take the Google connections. Try again." };
+    }
+  }
+
+  /** Whether today's app uses the access a member gave Foyer to their Google account. */
+  usesGoogleOf(memberId: string): boolean {
+    return this.#calendars.isConnected(memberId);
+  }
+
   /** Brings the household back to today's app: its store can be changed again, and keeps the
    *  sign-ins it had. */
   goBack(): void {

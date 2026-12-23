@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
-import { goTo, titleOf, untilNothingMoves } from "../documents/new-app";
+import { goTo, idOf, titleOf, untilNothingMoves } from "../documents/new-app";
+import { connectAtFakeGoogle, openAccount, readGoogleNow } from "../google-calendar";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
 import { notSavedYet, saved, upToDate } from "../sync-status";
@@ -66,6 +67,63 @@ test(
   },
 );
 
+test(
+  "turns on Google Calendar after the switch for who had it, and goes back to today's calendars",
+  { tag: oneViewport },
+  async ({ page }, testInfo) => {
+    const space = await openSpaceOfItsOwn(page);
+    const todays = { name: new RegExp(space) };
+    const foyers = { name: `Foyer (dev:${member})`, exact: true };
+    await captureTask(page, "Water the plants");
+    await saved(page);
+    await connectAtFakeGoogle(page, /^Continue as /);
+    await inGoogle(page, async (google) => {
+      const calendar = google.getByRole("region", todays);
+      await calendar.getByLabel("Title", { exact: true }).fill("Dentist");
+      const day = new Date(Date.now() + 24 * 60 * 60_000).toISOString().slice(0, 10);
+      await calendar.getByLabel("Starts").fill(`${day}T10:00:00Z`);
+      await calendar.getByLabel("Ends").fill(`${day}T11:00:00Z`);
+      await calendar.getByRole("button", { name: "Add event" }).click();
+      await calendar.getByLabel("New description of Dentist").fill("Second floor");
+      await calendar.getByRole("button", { name: "Change description" }).click();
+    });
+    await readGoogleNow(page);
+    await takeStep(page, "freeze");
+    await convert(page);
+    await takeStep(page, "switch");
+    await expect(newAppsMenu(page)).toBeVisible({ timeout: bundleBuildTimeout });
+
+    await takeStep(page, "google");
+
+    await goTo(page, "Settings");
+    const theSwitch = page.getByRole("switch", { name: "Google Calendar" });
+    await expect(theSwitch).toBeChecked();
+    await theSwitch.scrollIntoViewIfNeeded();
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "switch-google-on");
+    await page.goto(`/${await idOf(page, "Dentist")}`);
+    await expect(page.getByRole("note")).toContainText("Second floor");
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "switch-google-event");
+    await inGoogle(page, async (google) => {
+      for (const calendar of [todays, foyers]) {
+        await expect(google.getByRole("region", calendar)).toContainText("Dentist");
+      }
+      await saveScreenshot(google, testInfo, "switch-google-calendars");
+    });
+
+    await takeStep(page, "go-back");
+
+    await upToDate(page, changesOverIn);
+    await openAccount(page);
+    await expect(page.getByText("Google Calendar: Connected")).toBeVisible();
+    await inGoogle(page, async (google) => {
+      await expect(google.getByRole("region", todays)).toContainText("Dentist");
+      await expect(google.getByRole("region", foyers)).toHaveCount(0);
+    });
+  },
+);
+
 test("sends what was changed while today's Foyer was frozen once it's unfrozen", {
   tag: oneViewport,
 }, async ({ page }) => {
@@ -80,3 +138,10 @@ test("sends what was changed while today's Foyer was frozen once it's unfrozen",
   await saved(page);
   await expect(page.getByText(/^Foyer is moving to its new app/)).toBeHidden();
 });
+
+async function inGoogle(page: Page, act: (google: Page) => Promise<void>) {
+  const google = await page.context().newPage();
+  await google.goto("/auth/dev/google/calendar");
+  await act(google);
+  await google.close();
+}

@@ -22,13 +22,13 @@ import { drawingPicture, type ReportForMember, reportFor } from "../conversion/r
 import { Conversion, type Step } from "../conversion/run";
 import { todaysStore } from "../conversion/todays-store";
 import type { LiveSession, Member } from "../sessions";
-import type { MovedSignIns } from "../switch/new-store";
+import type { MovedGoogle, MovedSignIns } from "../switch/new-store";
 import { type WrittenSince, writtenSince } from "../switch/written-since";
 import { finds } from "./act";
 import { captureTask } from "./capture";
 import { applyChanges } from "./changes";
 import type { AccessGiven, Connected } from "./google/access";
-import { Google } from "./google/google";
+import { Google, type GoogleStanding } from "./google/google";
 import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
 import { inkOf, keepDrawing } from "./ink";
 import { isDailyLimit } from "./limits";
@@ -95,6 +95,9 @@ export class Documents extends DurableObject<Env> {
       whoLeft: async (memberIds) =>
         this.#signIns.areHere ? this.#signIns.whoLeft(memberIds) : todays().whoLeft(memberIds),
       todaysCalendars: () => todays().spaceCalendars(),
+      todaysAppUses: async (memberId) =>
+        !(this.#signIns.areHere && this.#google.isAllowed()) &&
+        (await todays().usesGoogleOf(memberId)),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -191,11 +194,15 @@ export class Documents extends DurableObject<Env> {
     this.#signIns.take(signIns, at, latestSeq(this.#sql));
   }
 
-  /** Marks that the household went back to today's store, which keeps the sign-ins again. Devices
-   *  connect again, so each finds out. */
-  wentBack(at: number): void {
-    if (!this.#signIns.wentBack(at)) return;
-    this.#live.closeAll(1012, "The household went back to today's app.", Date.now());
+  /** Marks that the household went back to today's store, which keeps the sign-ins again, and turns
+   *  Google Calendar off here. Devices connect again, so each finds out. */
+  async wentBack(at: number): Promise<void> {
+    if (this.#signIns.wentBack(at)) {
+      this.#live.closeAll(1012, "The household went back to today's app.", Date.now());
+    }
+    if (!this.#signIns.switched) return;
+    await this.#google.turnOffForHousehold();
+    await this.#wakeInTime();
   }
 
   /** When the household last switched to this store and went back, or null when it never did. */
@@ -375,14 +382,22 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Lets the household's members turn on Google Calendar, or no longer. */
-  allowGoogleCalendar(allowed: boolean): void {
+  async allowGoogleCalendar(allowed: boolean): Promise<void> {
     this.#refuseWhileConverting();
-    const before = latestSeq(this.#sql);
-    this.ctx.storage.transactionSync(() => {
-      const seq = nextSeq(this.#sql);
-      this.#sql.exec("UPDATE household SET google_calendar = ?, seq = ?", allowed ? 1 : 0, seq);
-    });
-    this.#sendUpdates(before);
+    await this.#google.allow(allowed);
+  }
+
+  /** Turns Google Calendar on for the household as today's app has it, and makes the calendar of
+   *  each member who's connected there. Does nothing once it's on. */
+  async turnOnGoogle(moved: MovedGoogle): Promise<void> {
+    this.#refuseWhileConverting();
+    await this.#google.turnOnWith(moved);
+    await this.#wakeInTime();
+  }
+
+  /** How Google Calendar stands in the household. */
+  googleStanding(): GoogleStanding {
+    return this.#google.standing();
   }
 
   /** Turns Google Calendar on for a member with what Google sent back, or connects them again. */

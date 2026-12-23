@@ -111,6 +111,10 @@ describe("asking for a step of the switch", () => {
       wentBackAt: null,
       devices: 2,
       owesGoogle: false,
+      google: {
+        ...{ on: false, people: 0, toConnectAgain: 0 },
+        ...{ calendarsToMake: 0, toWrite: 0, calendarsToDelete: 0 },
+      },
       notReady: "Nothing has been converted yet.",
     });
     expect(await take("status")).toMatchObject({
@@ -406,6 +410,14 @@ describe("going back", () => {
     const { wentBackAt } = await take("go-back");
 
     expect((await take("go-back")).wentBackAt).toBe(wentBackAt);
+  });
+
+  it("leaves today's store frozen for another switch when it's asked for again", async () => {
+    await moveToTheNewApp();
+    await take("go-back");
+    await take("freeze");
+
+    expect((await take("go-back")).frozenAt).toEqual(expect.any(Number));
   });
 
   it("can switch again, after another conversion", async () => {

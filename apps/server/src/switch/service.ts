@@ -79,18 +79,18 @@ async function problemWith(request: Request, { step, anyway }: Asked): Promise<s
       const why = await store.whyNotReady();
       return why ?? (await todays.switchOver())?.problem ?? null;
     }
+    case "google":
+      return (await todays.turnOnGoogle())?.problem ?? null;
     case "go-back": {
       const { frozen } = await todays.standing();
       const switched = await store.switched();
-      if (!frozen?.switchedAt && switched?.wentBackAt !== null) {
-        return switched ? null : "The household hasn't switched.";
-      }
-      await todays.goBack();
+      if (!frozen?.switchedAt && !switched) return "The household hasn't switched.";
+      if (frozen?.switchedAt || switched?.wentBackAt === null) await todays.goBack();
       await store.wentBack(Date.now());
       return null;
     }
     default:
-      return "Say which step: status, copy, freeze, unfreeze, switch or go-back.";
+      return "Say which step: status, copy, freeze, unfreeze, switch, google or go-back.";
   }
 }
 
@@ -102,6 +102,7 @@ async function standing(request: Request) {
     wentBackAt: (await store.switched())?.wentBackAt ?? null,
     devices: todays.devices,
     owesGoogle: todays.owesGoogle,
+    google: await store.googleStanding(),
     notReady: await store.whyNotReady(),
   };
 }
