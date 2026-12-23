@@ -1,6 +1,7 @@
 import { reset } from "cloudflare:test";
 import {
   type ChangeValue,
+  change,
   changeAmount,
   changeDue,
   changeOften,
@@ -11,7 +12,11 @@ import {
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type BudgetNow, budgetOf } from "../../../client/src/documents/budget/budget-now";
+import {
+  type BudgetNow,
+  budgetOf,
+  statementToTakeBack,
+} from "../../../client/src/documents/budget/budget-now";
 import {
   draftsListed,
   goBackTo,
@@ -145,7 +150,7 @@ describe("the Budget's pages", () => {
       const { rows, draft } = household.view.get();
       return [page.page, planOn(phone, rows), new Map(draft?.marks)];
     };
-    const change = (title: string, how: (item: Item) => ChangeValue[]) => () => {
+    const changed = (title: string, how: (item: Item) => ChangeValue[]) => () => {
       page.tap(title);
       editor.change((view, id) => how(view.item(id) as Item));
       editor.stop();
@@ -156,11 +161,11 @@ describe("the Budget's pages", () => {
       editor.stop();
     };
     const steps = [
-      change("Phone", ({ id }) => changeAmount(id, 60_00)),
-      change("Rent", (item) => changePaidByHand(item, true, today)),
-      change("Rent", (item) => changeOften(item, "yearly", today)),
-      change("Rent", (item) => changeDue(item, "2027-01-31", today)),
-      change("Card", (item) => changeOwed(item, [], { balance: 4120_00 }, today).changes),
+      changed("Phone", ({ id }) => changeAmount(id, 60_00)),
+      changed("Rent", (item) => changePaidByHand(item, true, today)),
+      changed("Rent", (item) => changeOften(item, "yearly", today)),
+      changed("Rent", (item) => changeDue(item, "2027-01-31", today)),
+      changed("Card", (item) => changeOwed(item, [], { balance: 4120_00 }, today).changes),
       () => void moveTo(household, editor, itemOf("Gym").id, BUDGET),
       typed("Rent", () => page.type(" and water")),
       typed("Music", () => editor.deleteOn(editor.on.get() as On)),
@@ -247,6 +252,32 @@ describe("a draft of the Budget", () => {
     makeThePlan(household);
     expect(page.page).toEqual(shown.filter((row) => row !== "[] Music"));
     await isTakenIn();
+  });
+
+  it("takes back only the statement it sets for a Debt, even if it's already gone", async () => {
+    const owes = (balance: number) => {
+      const { rows } = household.view.get();
+      const statements = rows.debtStatement.values();
+      return changeOwed(itemOf("Card"), statements, { balance }, today).changes;
+    };
+    const statement = () => statementToTakeBack(household.view.get(), itemOf("Card"), today);
+    const takeBack = (statementId: string) =>
+      household.make(change({ case: "debtDeleteStatement", value: { statementId } }));
+    household.make(...owes(4120_00));
+    await isTakenIn();
+    const before = planOn(laptop);
+    const planned = statement()?.id ?? "";
+
+    tryChanges(household);
+    household.make(...owes(3000_00));
+    await phone.sent();
+    const drafted = statement()?.id ?? "";
+    takeBack(drafted);
+    takeBack(drafted);
+    takeBack(planned);
+    await isTakenIn();
+    expect(planOn(laptop)).toEqual(before);
+    expect(household.view.get().draft?.changes).toBe(0);
   });
 
   it("can be undone once it's the plan, and an earlier plan gone back to", async () => {
