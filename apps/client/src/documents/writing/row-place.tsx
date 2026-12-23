@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { type StyleProp, View, type ViewStyle } from "react-native";
 import { stylesFrom } from "../design/design";
 import { useRowHeld } from "../moving/holding-context";
+import { FoundTint, LitRow, useFadingStyle } from "../moving/lit-row";
+import { useSorted } from "../moving/sorting-context";
 import type { Writer } from "../sync/sync";
 import type { At } from "./editor";
 import { type useRowParts, WriterChip } from "./row-pieces";
@@ -10,8 +12,8 @@ import { type useRowParts, WriterChip } from "./row-pieces";
  *  its name. */
 export type RowViews = ReturnType<typeof useRowParts>;
 
-/** Where a row lies on its page, with what every row shows: that it's inside an item, held or
- *  chosen, and who else is writing in it. */
+/** Where a row lies on its page, with what every row shows: that it's inside an item, held, chosen
+ *  or being sorted, and who else is writing in it. */
 export function RowPlace({
   at: { paper, id, parentId },
   parts,
@@ -30,6 +32,8 @@ export function RowPlace({
 }) {
   const styles = useStyles();
   const held = useRowHeld(id);
+  const sorted = useSorted(paper, isInner ? parentId : id);
+  const fading = useFadingStyle(sorted === "faded");
   return (
     <View
       ref={parts.row}
@@ -38,27 +42,20 @@ export function RowPlace({
         isInner && styles.inner,
         writer !== null && styles.written,
         held === "held" && styles.held,
+        fading,
         style,
       ]}
     >
-      {held === "chosen" ? <View style={styles.chosen} /> : null}
+      {held === "chosen" || sorted === "lit" ? <LitRow /> : null}
+      <FoundTint paper={paper} id={id} />
       {children}
       <WriterChip writer={writer} />
     </View>
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, lines, radii }) => ({
+const useStyles = stylesFrom(({ grow }) => ({
   inner: { paddingLeft: grow(34) },
   written: { paddingRight: grow(30) },
   held: { opacity: 0.28 },
-  chosen: {
-    position: "absolute",
-    top: lines.hair,
-    bottom: lines.hair,
-    left: grow(8),
-    right: grow(8),
-    borderRadius: radii.tool,
-    backgroundColor: colours.selected,
-  },
 }));

@@ -3,10 +3,27 @@ export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../
 export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
-export { byPosition, isPosition, orderBetween, positionAtEnd } from "../order";
+export {
+  byPosition,
+  isPosition,
+  orderBetween,
+  positionAtEnd,
+  positionsInOrder,
+} from "../order";
 export { datesBefore, datesOf, type RepeatRule, type SeriesRule, type Weekday } from "../repeat";
-export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour";
-export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
+export {
+  defaultSpaceColour,
+  isSpaceColour,
+  type SpaceColour,
+  spaceColours,
+} from "../space-colour";
+export {
+  clashingName,
+  freeSpaceName,
+  nameClashProblem,
+  spaceNameLimit,
+  spaceNameProblem,
+} from "../space-name";
 export { minutesOf, timeOfDay } from "../time";
 export {
   type ChangeValue,
@@ -208,6 +225,7 @@ export {
 export {
   addPicture,
   addRow,
+  addTask,
   type DocumentRows,
   holdsWords,
   joinToAbove,

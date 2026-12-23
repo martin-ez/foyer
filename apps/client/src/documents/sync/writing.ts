@@ -20,6 +20,8 @@ export const saveEvery = 10_000;
 export type WritingHost = {
   /** The rows as the person sees them. */
   rows(): Rows;
+  /** Whether an item can be called what's typed, or a line can say it. */
+  takes(id: string, text: string): boolean;
   /** Makes a change to words, which waits like any other while there's no connection. */
   save(change: ChangeValue): void;
   /** Tells the household this device writes in a line. False when it can't be told yet. */
@@ -83,13 +85,13 @@ export class Writing {
     this.#longest ??= setTimeout(() => this.save(), saveEvery);
   }
 
-  /** Saves what was typed since the last time. */
+  /** Saves what was typed since the last time, if it can say that. */
   save(): void {
     clearTimeout(this.#pause ?? undefined);
     clearTimeout(this.#longest ?? undefined);
     this.#pause = null;
     this.#longest = null;
-    if (this.text === this.#saved) return;
+    if (this.text === this.#saved || !this.#host.takes(this.id, this.text)) return;
     const [text, was, keptAsId] = [this.text, this.#saved, this.#keptAs];
     this.#saved = text;
     this.#host.save(

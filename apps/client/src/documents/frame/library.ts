@@ -7,8 +7,9 @@ import type { Trail } from "./trail";
  *  shapes of its watercolour, and whether it's a place of the menu or an item in one. */
 export type PageFacts = { name: string; hue: Hue; seed: string; kind: "place" | "item" };
 
-/** A space in the menu. `mine` says nobody else sees it. */
-export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean };
+/** A space in the menu. `mine` says nobody else sees it, and `stays`, that it's always in the same
+ *  place there. */
+export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean; stays?: boolean };
 
 /** What the menu lists besides what's always there. `settingsNeeds` says what in Settings needs a
  *  look, such as "close to today’s limit", which puts a dot on it. */
@@ -16,7 +17,19 @@ export type MenuContents = {
   leftToday: number;
   inInbox: number;
   spaces: MenuSpace[];
+  archived: MenuSpace[];
   settingsNeeds?: string | null;
+};
+
+/** Part of some words, from one letter up to another. */
+export type Stretch = { from: number; to: number };
+
+/** A page search found: the part of its name that has the words someone typed, or what one of its
+ *  lines says around them. That line has no id when it isn't one someone wrote. */
+export type Found = {
+  id: string;
+  inName?: Stretch;
+  line?: { id: string | null; words: string; at: Stretch };
 };
 
 /** Every page there is, for the frame to open, name and list. */
@@ -31,17 +44,28 @@ export type Library = {
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
    *  can be seen. */
   useMenu: (open: boolean) => MenuContents;
-  /** The pages opened lately, and those whose names hold `words`, for search. */
-  opened: () => string[];
-  search: (words: string) => string[];
+  /** The pages opened lately, and those that have the words someone typed, the best first. */
+  opened: () => Found[];
+  search: (words: string) => Found[];
+  /** Tints the line of a page that search found, for a moment. */
+  tintLine: (pageId: string, lineId: string) => void;
+  /** Adds a task to this person's Inbox, and says so. */
+  addToInbox: (title: string) => void;
   /** Starts something new on the page `id`. */
   add: (id: string) => void;
+  /** Starts a new space, and opens its page. */
+  addSpace: () => void;
+  /** Puts a space after another one in this person's menu, or first for null. Says whether it
+   *  could. */
+  orderSpace: (id: string, after: string | null) => boolean;
+  /** Brings an archived space back to the menu. */
+  bringBack: (id: string) => void;
   /** The tools for whoever is writing on a page, over everything on it. */
   Tools: ComponentType;
   /** What covers the whole screen, such as a picture someone opened. */
   Over: ComponentType;
   /** What's on the page `id`. */
   Page: ComponentType<{ id: string }>;
-  /** An item's row in a list of what search found. */
-  Found: ComponentType<{ id: string; onOpen: () => void }>;
+  /** The row of something search found. */
+  FoundRow: ComponentType<{ found: Found; onOpen: () => void }>;
 };

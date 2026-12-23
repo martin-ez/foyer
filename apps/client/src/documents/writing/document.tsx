@@ -11,6 +11,7 @@ import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useRead, useView } from "../household/household-context";
 import type { HouseholdView } from "../household/view";
+import { useFinds, useSorts } from "../moving/use-sorts";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
 import { MentionedIn } from "./mentioned-in";
@@ -20,6 +21,7 @@ import { RowList } from "./row-list";
 
 const atFirst = 40;
 const atATime = 120;
+const belowNeeded = 20;
 
 /** The rows of a page, which people write in where they are. A long page shows its first rows at
  *  once and the rest once nothing moves. */
@@ -36,8 +38,12 @@ export function Document({ paper }: { paper: Paper }) {
   const hasInk = useView((view) => view.hasInk(paper.id));
   const [count, setCount] = useState(atFirst);
   const wanted = useRead(editor.wanted, (caret) => caret?.id ?? null);
-  const wantedAt = rows.findIndex(({ id }) => id === wanted);
-  const shown = Math.max(count, wantedAt + 1);
+  const sorted = useSorts(paper, parts);
+  const found = useFinds(paper, parts);
+  const needed = [wanted, sorted, found];
+  const neededAt = rows.findLastIndex(({ id }) => needed.includes(id));
+  const shown = Math.max(count, neededAt < 0 ? 0 : neededAt + 1 + belowNeeded);
+  if (shown > count) setCount(shown);
   const isMore = rows.length > shown;
   useEffect(() => {
     if (isMore) return whenStill(() => setCount(shown + atATime));

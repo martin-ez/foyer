@@ -1,5 +1,6 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
+import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
@@ -40,38 +41,69 @@ export function SpacesRow({ paper, onChoose }: { paper: Paper; onChoose: (id: st
         { backgroundColor: colours.hues[hue].panel, borderColor: colours.hues[hue].panelEdge },
       ]}
     >
-      <View style={styles.spaces}>
+      <SpaceTiles>
         {tiles.map(({ id, name, hue: its }) => (
           <Tile key={id} id={id} name={name} hue={its} onPress={() => onChoose(id)} />
         ))}
-      </View>
+      </SpaceTiles>
     </View>
   );
 }
 
 function spacesOf(view: HouseholdView): SendingPlace[] {
-  return [...(view.inbox ? [view.inbox] : []), ...view.spaces].map(({ id }) => ({
-    id,
-    name: spaceName(view, id) || "No name",
-    hue: hueOf(view, id),
-  }));
+  return [...(view.inbox ? [view.inbox] : []), ...view.spaces].map(({ id }) =>
+    placeOfSpace(view, id),
+  );
+}
+
+/** A space as a place to send something to. */
+export function placeOfSpace(view: HouseholdView, id: string): SendingPlace {
+  return { id, name: spaceName(view, id) || "No name", hue: hueOf(view, id) };
 }
 
 function Tile({ id, name, hue, onPress }: SendingPlace & { onPress: () => void }) {
   const { views, over } = useHolding();
-  const styles = useStyles();
   const isUnder = useRead(over, (now) => now !== null && "spaceId" in now && now.spaceId === id);
   return (
-    <Pressable
-      ref={(view: HostInstance | null) => {
+    <SpaceTile
+      ref={(view) => {
         if (view) views.tiles.set(id, elementOf(view));
         else views.tiles.delete(id);
       }}
-      role="button"
-      aria-label={name}
+      name={name}
+      hue={hue}
+      isUnder={isUnder}
       onPress={onPress}
-      style={styles.tile}
-    >
+    />
+  );
+}
+
+/** Places to send something to, a few in a row. */
+export function SpaceTiles({ children }: { children: ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.spaces}>{children}</View>;
+}
+
+/** A place to send something to, which turns dark while something held is over it. */
+export function SpaceTile({
+  name,
+  hue,
+  isUnder = false,
+  says = name,
+  onPress,
+  ref,
+}: {
+  name: string;
+  hue: Hue;
+  isUnder?: boolean;
+  /** What screen readers say in place of its name. */
+  says?: string;
+  onPress: () => void;
+  ref?: Ref<HostInstance>;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable ref={ref} role="button" aria-label={says} onPress={onPress} style={styles.tile}>
       <Lit on={isUnder}>
         <SpaceTab hue={hue} size="large" />
         <Words

@@ -17,10 +17,12 @@ import type { On, Panel } from "./editor";
 import { useEditor } from "./editor-context";
 import { lastKeyboardHeight, useKeyboardHeight } from "./keyboard";
 import { LinkList } from "./link-list";
+import { ColourPanel } from "./panels/colour-panel";
 import { DatePanel } from "./panels/date-panel";
 import { IconPanel } from "./panels/icon-panel";
 import { KindPanel } from "./panels/kind-panel";
 import { SpacePanel } from "./panels/space-panel";
+import { WhoPanel } from "./panels/who-panel";
 import { SlashList } from "./slash-list";
 import { Toolbar } from "./toolbar";
 import { useUndoKey } from "./undo-key";
@@ -49,7 +51,7 @@ function Tools({ on }: { on: On }) {
   const tools = useRef<HostInstance>(null);
   useCovers(tools, under);
   if (!facts) return null;
-  const { hue } = facts.space;
+  const { hue, id } = facts.space;
   return (
     <View style={styles.place}>
       <View ref={tools} style={under === 0 && { paddingBottom: edges.bottom, ...styles.paper }}>
@@ -66,6 +68,8 @@ function Tools({ on }: { on: On }) {
               <DatePanel when={facts.when} repeat={facts.repeat} hue={hue} />
             ) : null}
             {on.panel === "space" ? <SpacePanel spaceId={facts.space.id} /> : null}
+            {on.panel === "colour" ? <ColourPanel spaceId={id} colour={hue} /> : null}
+            {on.panel === "who" ? <WhoPanel spaceId={id} /> : null}
             {on.panel === "icon" ? (
               <IconPanel icon={facts.icon} plain={facts.plain} hue={hue} />
             ) : null}
@@ -81,6 +85,8 @@ const names: Record<Panel, string> = {
   date: "Date",
   space: "Space",
   icon: "Icon",
+  colour: "Colour",
+  who: "Who sees it",
   budgetKind: "Kind",
   amount: "Amount",
   often: "How often",
@@ -148,6 +154,8 @@ function useFactsOf(on: On) {
     return {
       budget,
       kind: line ? (line.kind as RowKind) : null,
+      isSpace: item?.space !== undefined,
+      isShared: item?.space?.shared ?? false,
       isPicture: line?.kind === LineKind.PICTURE,
       task: item?.task ?? false,
       date: when && shortWhenWords(when, clock),

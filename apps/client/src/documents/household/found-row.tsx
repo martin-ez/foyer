@@ -1,34 +1,54 @@
+import { plainText } from "@foyer/shared/documents";
+import { factsOfKind } from "../budget/kinds";
 import { Money } from "../budget/money";
-import { MoreInside } from "../design/marks";
 import { ItemRow, SpaceRow } from "../frame/item-row";
+import type { Found } from "../frame/library";
 import { useEditor } from "../writing/editor-context";
 import { useClock } from "./clock";
 import { useHousehold, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
 
-function FoundItem({ id, onOpen }: { id: string; onOpen: () => void }) {
+type FoundProps = { found: Found; onOpen: () => void };
+
+/** What search found: an item with the space it's in, a space with who sees it, or a heading of the
+ *  Budget. A task can be ticked here. */
+export function FoundRow(props: FoundProps) {
+  const { id } = props.found;
+  const kind = useView((view) => {
+    const item = view.item(id);
+    if (item) return item.space ? "space" : "item";
+    return view.rows.line.has(id) ? "heading" : null;
+  });
+  if (kind === "space") return <FoundSpace {...props} />;
+  if (kind === "item") return <FoundItem {...props} />;
+  return kind && <FoundHeading {...props} />;
+}
+
+function FoundItem({ found: { id, inName, line }, onOpen }: FoundProps) {
   const clock = useClock();
   const editor = useEditor();
   const household = useHousehold();
   const facts = useView((view) => {
     const item = view.item(id);
-    return item ? itemFacts(view, item, { clock, since: longAgo, list: "mixed" }) : null;
+    if (!item) return null;
+    const isArchived = view.item(item.spaceId)?.space?.archived;
+    const facts = itemFacts(view, item, { clock, since: longAgo });
+    const name = `${spaceName(view, item.spaceId)}${isArchived ? ", archived" : ""}`;
+    return { ...facts, space: { name, hue: facts.hue } };
   });
   if (!facts) return null;
-  const { name, hue, mark, task, tickedBy, occurrence, details, amount, inside } = facts;
+  const { name, hue, mark, task, tickedBy, occurrence, details, space, amount } = facts;
   return (
     <ItemRow
       id={id}
+      place={`${id} ${line?.id ?? ""}`}
       name={name}
       hue={hue}
       mark={mark}
-      details={details}
-      aside={
-        <>
-          {inside === "nothing" ? null : <MoreInside />}
-          {amount ? <Money two={{ now: amount, was: null }} kind="amount" /> : null}
-        </>
-      }
+      marked={inName}
+      said={line}
+      details={{ ...details, space, spaceFirst: true }}
+      aside={amount ? <Money two={{ now: amount, was: null }} kind="amount" /> : null}
       {...(tickedBy === null ? {} : { tickedBy: household.penOf(tickedBy) })}
       {...(task ? { onTick: () => editor.tick(id, occurrence, tickedBy === null) } : {})}
       onOpen={onOpen}
@@ -38,14 +58,29 @@ function FoundItem({ id, onOpen }: { id: string; onOpen: () => void }) {
 
 const longAgo = Number.POSITIVE_INFINITY;
 
-/** What search found: an item with where it is, or a space. */
-export function FoundRow({ id, onOpen }: { id: string; onOpen: () => void }) {
-  const space = useView((view) => {
-    const item = view.item(id);
-    if (!item?.space) return null;
-    return { name: spaceName(view, id), hue: hueOf(view, id), shared: item.space.shared };
+function FoundSpace({ found: { id, inName, line }, onOpen }: FoundProps) {
+  const { name, hue, says } = useView((view) => {
+    const { shared, archived } = view.item(id)?.space ?? {};
+    const says = archived ? "Archived" : shared ? "Shared" : "Only you";
+    return { name: spaceName(view, id), hue: hueOf(view, id), says };
   });
-  if (!space) return <FoundItem id={id} onOpen={onOpen} />;
-  const { name, hue, shared } = space;
-  return <SpaceRow name={name} hue={hue} says={shared ? "Shared" : "Only you"} onOpen={onOpen} />;
+  return <SpaceRow name={name} hue={hue} says={says} marked={inName} said={line} onOpen={onOpen} />;
+}
+
+function FoundHeading({ found: { id, inName }, onOpen }: FoundProps) {
+  const { name, hue } = useView((view) => {
+    const { text = "", budgetKind = 0 } = view.rows.line.get(id) ?? {};
+    return { name: plainText(text), hue: factsOfKind(budgetKind).hue };
+  });
+  return (
+    <ItemRow
+      id={id}
+      name={name}
+      hue={hue}
+      mark={{ kind: "page" }}
+      marked={inName}
+      details={{ space: { name: "Budget", hue: "ochre" } }}
+      onOpen={onOpen}
+    />
+  );
 }

@@ -11,6 +11,7 @@ import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
+import { SortAll } from "../moving/sort-all";
 import { NotSentPage } from "../not-sent/not-sent-page";
 import { notSentId } from "../not-sent/page";
 import { LimitsPage } from "../settings/limits-page";
@@ -77,14 +78,32 @@ function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
 }
 
 function SpacePage({ paper }: { paper: Paper }) {
+  const { id } = paper;
+  const household = useHousehold();
   const space = useView((view) => {
-    const name = spaceName(view, paper.id) || "No name";
-    return { name, hue: hueOf(view, paper.id) };
+    const isInbox = id === view.inbox?.id;
+    const name = isInbox ? spaceName(view, id) : (view.item(id)?.title ?? "");
+    return { name, hue: hueOf(view, id), isInbox };
   });
-  const seed = paper.pageId;
+  const on = useOn(id);
+  const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
+  const isOn = on?.isTitle === true;
+  const name = isOn ? on.text : (writer?.typed?.text ?? space.name);
+  const at = { paper, id, parentId: "", isTitle: true };
   return (
-    <PlacePage seed={seed} name={space.name} hue={space.hue}>
-      <ComingUp paper={paper} />
+    <PlacePage
+      seed={paper.pageId}
+      name={name}
+      hue={space.hue}
+      nameless="Name this space"
+      field={
+        space.isInbox ? undefined : (
+          <TypingField at={at} shown={name} kind="placeTitle" label="Name of this space" />
+        )
+      }
+    >
+      {space.isInbox ? <SortAll paper={paper} /> : null}
+      <ComingUp paper={paper} asRows={space.isInbox} />
       <Document paper={paper} />
     </PlacePage>
   );

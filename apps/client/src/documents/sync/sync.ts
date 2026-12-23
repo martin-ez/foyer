@@ -12,7 +12,7 @@ import type { Holds, Typed, Updates, Welcome } from "@foyer/shared/gen/foyer/doc
 import { Connection, type ConnectionState, type OpenSocket, type Received } from "./connection";
 import { foresee } from "./foresee";
 import { type KeptDifference, Outbox, type RefusedChange } from "./outbox";
-import { type KeptAt, keyOf, noRows, type Rows, RowsEditor, rowsWithin } from "./rows";
+import { type KeptAt, keyOf, nameProblem, noRows, type Rows, RowsEditor, rowsWithin } from "./rows";
 import { type CopyState, emptyCopy, type KeptRow, type Storage, type Unsent } from "./storage";
 import { Writing } from "./writing";
 
@@ -208,6 +208,7 @@ export class Sync {
     const writing: Writing = new Writing(
       {
         rows: () => this.#state.rows,
+        takes: (id, text) => nameProblem(this.#state.rows, id, text) === null,
         save: (change) => this.#put([change]),
         hold: (lineId) => this.#hold(lineId),
         show: (lineId, text, caret) => this.#show(lineId, text, caret),

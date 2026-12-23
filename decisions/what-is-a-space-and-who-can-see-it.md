@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036 and #1081
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036, #1044 and #1081
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -46,6 +46,9 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #
 - **Sharing a private space** shows everyone all of it, and only its owner can. It can go back to private only while nothing is in it. An Inbox is never shared.
 - **Joining** gives a member only their Inbox. Nobody starts with a space called "Personal", so a new household has just the Inbox and the Budget until someone makes a space. The ones people have today move over like any other space.
 - **Sharing a space whose name another space has numbers it,** as in "Garden 2", for everyone, its owner included. Private spaces the owner can't see count too, so the number can hint that someone has one. For making and renaming a space, names are checked as today.
+- **Before a space that holds something is shared,** the app says who will see it, that it can't be undone, and that old drawings the new app doesn't show are shared too. Sharing needs a connection, so the household can answer at once.
+- **A new space stays on the device** until it has a name or something is put in it, when it's called "New space" if nobody named it. One left without either is never sent, since the household takes no space without a name.
+- **Archiving takes a space's things off the calendar and Today too,** past days included, unlike today's stickers. Search still finds them, marked as archived, and their pages open, read-only as today. What's still to come leaves Google Calendar (`how-does-the-new-app-keep-google-calendar-in-step.md`).
 - **Sharing rewrites nothing inside the space.** Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
 - **Any member** can rename, recolour, archive or restore a shared space, or show or hide its done tasks, and only its owner a private one, as today.
 - **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
@@ -54,7 +57,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #
 
 **Why:**
 - One rule per container is easier to understand and enforce than permissions on each item.
-- In a household of a few people, "shared" means the household. A shared space's audience never changes, so sync never sends a space's history to someone new or takes it back from someone removed.
+- In a household of a few people, "shared" means the household. In today's app a shared space's audience never changes, so sync never sends a space's history to someone new or takes it back from someone removed.
 - Several personal spaces keep a person's projects apart.
 - An Inbox of its own keeps unfiled captures out of every personal space's views, and every item in one space.
 - The calendar is the household's board, like one on the fridge; one shared layer of ink avoids separate boards or layers.

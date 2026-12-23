@@ -94,8 +94,9 @@ export class Moves {
     return this.#do(takeOut(outer, parentId, rows), words);
   }
 
-  /** Sends rows to the end of a space, and says so when that changes who sees them. */
-  send(ids: readonly string[], spaceId: string): boolean {
+  /** Sends rows to the end of a space, and says so when that changes who sees them. Calls `undone`
+   *  once someone undoes it. */
+  send(ids: readonly string[], spaceId: string, undone?: () => void): boolean {
     const view = this.#view;
     const rows = this.#outermost(ids).filter((id) => this.#row(id)?.parentId !== spaceId);
     const from = this.#row(rows[0])?.spaceId ?? "";
@@ -109,7 +110,8 @@ export class Moves {
     const words = `${this.#namesOf(rows)} ${are(rows)} in ${spaceName(view, spaceId)}${sees}`;
     const space = { id: spaceId, rows: view.rowsIn(spaceId) };
     const only = rows.length === 1 ? view.item(rows[0] ?? "") : undefined;
-    return this.#do(only ? moveToSpace(only, space) : moveRowsToEnd(space, rows), words);
+    const changes = only ? moveToSpace(only, space) : moveRowsToEnd(space, rows);
+    return this.#do(changes, words, undone);
   }
 
   /** Whether rows can go to a space. Nothing leaves the Budget. */
@@ -127,9 +129,12 @@ export class Moves {
     if (!this.canSend(ids)) messages.say("What’s in the Budget stays in the Budget");
   }
 
-  /** Deletes rows. Asks first when any of them has ink, which this app can't show, and does `then`
-   *  once they're deleted. */
-  delete(ids: readonly string[], then: () => void = () => {}) {
+  /** Deletes rows. Asks first when any of them has ink, which this app can't show. Calls `deleted`
+   *  once they are, and `undone` once someone undoes it. */
+  delete(
+    ids: readonly string[],
+    { deleted, undone }: { deleted?: () => void; undone?: () => void } = {},
+  ) {
     const rows = this.#outermost(ids);
     const names = this.#namesOf(rows);
     const isPicture = rows.length === 1 && this.#isPicture(rows[0]);
@@ -140,7 +145,7 @@ export class Moves {
         : `${names} deleted`;
     const go = () => {
       const changes = rows.map((id) => change({ case: "delete", value: { id } }));
-      if (this.#do(changes, words)) then();
+      if (this.#do(changes, words, undone)) deleted?.();
     };
     if (!rows.some((id) => this.#view.hasInk(id))) return go();
     ask({
@@ -240,11 +245,15 @@ export class Moves {
     return this.#do(changes, `${this.#namesOf(ids)} ${into ? `${are(ids)} in ${into}` : "moved"}`);
   }
 
-  #do(changes: ChangeValue[], words: string): boolean {
+  #do(changes: ChangeValue[], words: string, undone?: () => void): boolean {
     if (changes.length === 0) return false;
     const done = this.#doing.make(...changes);
-    if (done) messages.say(words, () => this.#doing.takeBack(done));
-    return done !== null;
+    if (!done) return false;
+    messages.say(words, () => {
+      this.#doing.takeBack(done);
+      undone?.();
+    });
+    return true;
   }
 }
 

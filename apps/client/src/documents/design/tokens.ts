@@ -130,8 +130,12 @@ const kinds = {
   sentence: { face: gabarito, size: 15, line: 28, weight: 400, colour: "label" },
   /** Longer text, as someone wrote it. */
   text: { face: shantell, size: 16, line: 26, weight: 450, colour: "strong" },
+  /** A line of longer text in what search found. */
+  said: { face: shantell, size: 15, line: 22, weight: 450, colour: "strong" },
   /** The menu's rows. */
   menuRow: { face: gabarito, size: 17, line: 22, weight: 500, colour: "ink" },
+  /** What unfolds the menu's archived spaces. */
+  menuFold: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   /** The page's title once it's in the bar. */
   barTitle: { face: gabarito, size: 18, line: 24, weight: 600, colour: "ink" },
   /** The names of the pages above, in the bar. */
@@ -147,6 +151,14 @@ const kinds = {
   /** A tool that's not set, and one that is, whose word is its value. */
   tool: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   toolSet: { face: gabarito, size: 15, line: 22, weight: 700, colour: "ink" },
+  /** What someone can choose that's explained under it, and the explanation. */
+  explained: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "strong" },
+  /** The name of a colour under it. */
+  colourName: { face: gabarito, size: 14, line: 18, weight: 500, colour: "ink" },
+  /** What a panel asks before it does something, and what would happen then. */
+  asked: { face: gabarito, size: 19, line: 25, weight: 600, colour: "ink" },
+  happens: { face: shantell, size: 16, line: 24, weight: 450, colour: "strong" },
   /** What a field of a panel is, what it says, and what it says once it's set. */
   fieldName: { face: gabarito, size: 12, line: 16, weight: 400, colour: "label" },
   field: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
@@ -289,6 +301,9 @@ export const sizes = {
   tool: 36,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
+  /** A colour a space can have, and a choice that's explained. */
+  colour: 100,
+  explained: 72,
   /** A space to send something to, and what can be done with the rows someone chose. */
   spaceTile: 74,
   tile: 56,
@@ -323,6 +338,8 @@ export const radii = {
   openedPicture: 10,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
+  /** A colour, or a choice that's explained. */
+  choice: 14,
   /** The strip of the Budget, its parts, and the bars of its rows. */
   strip: 12,
   part: 7,

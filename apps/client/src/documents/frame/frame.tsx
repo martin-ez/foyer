@@ -34,6 +34,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const { width } = useWindowDimensions();
   const pages = useRef<PagesHandle>(null);
   const [searching, setSearching] = useState(false);
+  const searched = useRef({ words: "", at: 0 });
   const menu = useMenu(sizes.menu);
   const { trail } = useStore(places.place);
   const asking = useStore(question) !== null;
@@ -45,9 +46,14 @@ export function Frame({ library, places }: { library: Library; places: Places })
   useEffect(() => {
     if (places.openedAtNothing) messages.say("There’s nothing at that address");
     const pressed = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.defaultPrevented) return;
+      const isEscape = event.key === "Escape";
+      const searches = asksToSearch(event) && question.get() === null;
+      if (!isEscape && !searches) return;
       event.preventDefault();
-      places.back();
+      if (isEscape) return places.back();
+      openThings.closeAll();
+      setSearching(true);
     };
     window.addEventListener("keydown", pressed);
     return () => window.removeEventListener("keydown", pressed);
@@ -112,12 +118,29 @@ export function Frame({ library, places }: { library: Library; places: Places })
           </MovedView>
         </View>
         <library.Over />
-        {searching ? <Search onClose={() => setSearching(false)} /> : null}
+        {searching ? (
+          <Search
+            words={Date.now() - searched.current.at < wordsKept ? searched.current.words : ""}
+            onWords={(words) => {
+              searched.current = { words, at: Date.now() };
+            }}
+            onClose={() => {
+              searched.current.at = Date.now();
+              setSearching(false);
+            }}
+          />
+        ) : null}
         <QuestionView />
         <MessageView aboveAdd={adds} />
       </View>
     </FrameContext>
   );
+}
+
+const wordsKept = 60_000;
+
+function asksToSearch({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean {
+  return key.toLowerCase() === "k" && (ctrlKey || metaKey) && !altKey && !shiftKey;
 }
 
 type MenuState = {

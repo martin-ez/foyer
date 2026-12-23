@@ -8,6 +8,7 @@ import {
   type ChangeValue,
   currentOccurrence,
   dayOf,
+  freeSpaceName,
   impliedByKind,
   layDraft,
   positionAtEnd,
@@ -51,6 +52,7 @@ import {
   budgetSpaceOf,
   holdsOf,
   type KeptAt,
+  madeSpaces,
   occurrenceId,
   planOf,
   type Rows,
@@ -247,11 +249,15 @@ class Foresight {
         if (this.#has(spaceId)) return;
         const ownerId = this.#memberId;
         const space = { kind: SpaceKind.ORDINARY, ownerId, colour, showDone: true };
-        const values = { id: spaceId, spaceId, title: name.trim(), space };
+        const title = freeSpaceName(name.trim(), namesOf(madeSpaces(this.rows)));
+        const values = { id: spaceId, spaceId, title, space };
         const made = { createdBy: this.#memberId, createdAt: timestampFromMs(at) };
         this.#editor.set("item", spaceId, create(ItemSchema, { ...values, ...made }));
         return;
       }
+      case "spaceSetShared":
+        this.#setSpace(change.value.spaceId, { shared: change.value.shared });
+        return;
       case "spaceSetColour":
         this.#setSpace(change.value.spaceId, { colour: change.value.colour });
         return;
@@ -557,4 +563,8 @@ function changed<Schema extends DescMessage>(
   values: Partial<MessageShape<Schema>>,
 ): MessageShape<Schema> {
   return Object.assign(clone(schema, message), values);
+}
+
+function namesOf(items: readonly Item[]): string[] {
+  return items.map(({ title }) => title);
 }

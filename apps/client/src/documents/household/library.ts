@@ -1,20 +1,25 @@
 import { isIsoDate, onToday, plainText } from "@foyer/shared/documents";
-import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { Tools } from "../moving/tools";
 import { OpenedPictures } from "../pictures/opened-picture";
 import { useSettingsNeeds } from "../settings/settings-needs";
+import { bringBack } from "./archiving";
 import { calendarMonth } from "./calendar-month";
 import { clock } from "./clock";
 import { dayTitle, monthName } from "./date-words";
+import { tintLine } from "./found-line";
 import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
-import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { hueOf, spaceName } from "./item-facts";
+import type { OpenedLately } from "./opened-lately";
 import { ownPageFacts, wayToOwnPage } from "./own-pages";
+import { searchIn } from "./searching";
+import { orderSpace } from "./space-order";
+import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
 
 const places: Record<string, PageFacts> = {
@@ -23,12 +28,13 @@ const places: Record<string, PageFacts> = {
   budget: { name: "Budget", hue: "ochre", seed: budgetPageId, kind: "place" },
 };
 
+/** The library without what writes in it. */
+export type HouseholdLibrary = Omit<Library, "add" | "addSpace" | "addToInbox">;
+
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
  *  the places everyone has and Foyer's own pages, such as Settings. */
-export function libraryOf(household: Household): Omit<Library, "add"> {
+export function libraryOf(household: Household, opened: OpenedLately): HouseholdLibrary {
   const { view, connection } = household;
-  const isLeft = (item: Item, now: HouseholdView) =>
-    item.task && itemFacts(now, item, { clock: clock.get(), since: Date.now() }).tickedBy === null;
   return {
     connection,
     factsOf: (id, below) => ownPageFacts(id) ?? calendarFacts(id, below) ?? factsOf(view.get(), id),
@@ -37,41 +43,40 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
       const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, (shown) => {
         const now = shown.asPlanned;
-        const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
         return {
           leftToday: onToday(now, clock.get()).filter(({ item, tick }) => item.task && !tick)
             .length,
-          inInbox: inInbox.filter((row) => row.is === "item" && isLeft(row.item, now)).length,
+          inInbox: toSort(now, clock.get()).length,
           spaces: [
-            ...(now.budget ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const }] : []),
+            ...(now.budget
+              ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const, stays: true }]
+              : []),
             ...now.spaces.map((space) => ({
               id: space.id,
-              name: space.title,
+              name: spaceName(now, space.id),
               hue: hueOf(now, space.id),
               mine: !space.space?.shared,
+              stays: space.title === "",
             })),
           ],
+          archived: now.everySpace
+            .filter(({ space }) => space?.archived)
+            .map(({ id }) => ({ id, name: spaceName(now, id), hue: hueOf(now, id) })),
         };
       });
       return { ...contents, settingsNeeds };
     },
-    opened: () => household.opened.filter((id) => wayTo(view.get(), id)),
-    search: (words) => {
-      const asked = words.toLowerCase();
-      const now = view.get();
-      const found = [...now.rows.item.values()].filter(({ id, title, space }) =>
-        (space ? spaceName(now, id) : title).toLowerCase().includes(asked),
-      );
-      return found.slice(0, longestSearch).map(({ id }) => id);
-    },
+    orderSpace: (id, after) => orderSpace(household, id, after),
+    bringBack: (id) => bringBack(household, id),
+    opened: () => opened.in(view.get()).map((id) => ({ id })),
+    search: (words) => searchIn(view.get(), clock.get(), words),
+    tintLine,
     Tools,
     Over: OpenedPictures,
     Page: HouseholdPage,
-    Found: FoundRow,
+    FoundRow,
   };
 }
-
-const longestSearch = 50;
 
 const calendar = { hue: "calendar", seed: "cal", kind: "place" } as const;
 
@@ -96,7 +101,8 @@ function factsOf(view: HouseholdView, id: string): PageFacts | null {
   if (!item || view.wayTo(id) === null) return null;
   const hue = item.budget ? factsOfKind(item.budget.kind).hue : hueOf(view, item.spaceId);
   const kind = item.space ? "place" : "item";
-  return { name: item.title || "No name", hue, seed: id, kind };
+  const name = item.space ? spaceName(view, id) : item.title || "No name";
+  return { name, hue, seed: id, kind };
 }
 
 function wayTo(view: HouseholdView, id: string): Trail | null {

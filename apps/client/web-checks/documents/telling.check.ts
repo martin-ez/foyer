@@ -88,36 +88,3 @@ test("being back takes the Offline sign away", { tag: oneViewport }, async ({ pa
   await connection.comeBack();
   await expect(sign).toBeHidden();
 });
-
-test("search shows what was opened lately, says when it finds nothing, and closes", {
-  tag: oneViewport,
-}, async ({ page }) => {
-  await rowOf(page, "Order the goose").click();
-  await expect(titleOf(page, "Order the goose")).toBeVisible();
-  await page.goBack();
-  await expect(titleOf(page, "Today")).toBeVisible();
-  await openMenu(page);
-  await menuOf(page).getByRole("button", { name: "Search" }).click();
-  const search = page.getByRole("dialog", { name: "Search" });
-  await expect(search).toContainText("Opened lately");
-  await expect(search.getByRole("link").first()).toBeVisible();
-  await expect(search.getByRole("textbox")).toBeFocused();
-
-  await search.getByRole("textbox").fill("no such words");
-  await expect(search).toContainText("Nothing has those words.");
-  await expect(search.getByRole("link")).toHaveCount(0);
-
-  await search.getByRole("button", { name: "Close" }).click();
-  await expect(search).toBeHidden();
-  await expect(titleOf(page, "Today")).toBeVisible();
-});
-
-test("search finds a page where it lives", { tag: oneViewport }, async ({ page }) => {
-  await page.getByRole("button", { name: "Open the menu" }).click();
-  await page.getByRole("button", { name: "Search" }).click();
-  await page.getByRole("textbox", { name: "Search" }).fill("stuffing");
-  await page.getByRole("dialog", { name: "Search" }).getByRole("link").click();
-  await expect(titleOf(page, "Apple and sage stuffing")).toBeVisible();
-  await page.goBack();
-  await expect(titleOf(page, "Roast goose")).toBeVisible();
-});

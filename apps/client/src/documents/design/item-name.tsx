@@ -3,6 +3,7 @@ import { type HostInstance, View } from "react-native";
 import type { Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Drawing } from "./drawing";
+import { MarkedWords } from "./marked-words";
 import { elementOf } from "./moved-view";
 import { Revealed } from "./revealed";
 import { lineDrawn, type Ticking, tickingTakes } from "./ticking";
@@ -23,6 +24,7 @@ export function ItemName({
   underline,
   pale = false,
   pencilled = false,
+  marked,
   ref,
 }: {
   name: string;
@@ -32,6 +34,8 @@ export function ItemName({
   underline?: string;
   pale?: boolean;
   pencilled?: boolean;
+  /** The part of it someone searched for. */
+  marked?: { from: number; to: number } | undefined;
   tickedBy?: Pen;
   ticking: Ticking;
   ref?: Ref<HostInstance>;
@@ -53,7 +57,7 @@ export function ItemName({
           underline !== undefined && underlined(underline),
         ]}
       >
-        {name || nameless}
+        <MarkedWords words={name || nameless} marked={marked} />
       </Words>
       {tickedBy
         ? rows.map((row, index) => (

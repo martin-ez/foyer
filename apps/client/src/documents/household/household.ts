@@ -1,9 +1,15 @@
-import type { ChangeValue, MemberColour } from "@foyer/shared/documents";
-import { memberColours } from "@foyer/shared/documents";
+import {
+  type ChangeValue,
+  change,
+  idsChangedBy,
+  type MemberColour,
+  memberColours,
+} from "@foyer/shared/documents";
+import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Pen } from "../design/colours";
 import { afterMoves } from "../design/stillness";
 import { Connection } from "../frame/connection";
-import { messages } from "../frame/messages";
+import { messages, named } from "../frame/messages";
 import { Store } from "../frame/store";
 import { foresee } from "../sync/foresee";
 import type { RefusedChange } from "../sync/outbox";
@@ -29,8 +35,6 @@ export class Household {
   readonly complete = new Store(false);
   /** Signs out, which loses what waits to be sent. */
   readonly signOut: () => void;
-  /** The pages opened since the app was, the last one first. */
-  readonly opened: string[] = [];
   /** The draft of the Budget laid over the plan, or null for the plan as it is. */
   readonly draft = new Store<string | null>(null);
   readonly #sync: Sync;
@@ -82,9 +86,14 @@ export class Household {
 
   /** Makes the changes one thing the person did takes, all or none. While a draft of the Budget is
    *  open, those to the plan go in the draft. When they need a connection that isn't there, it says
-   *  so and gives false. */
+   *  so and gives false, as it does for a change in an archived space. */
   make(...changes: ChangeValue[]): boolean {
     if (changes.length === 0) return true;
+    const archived = this.#archivedIn(changes);
+    if (archived) {
+      this.#sayArchived(archived);
+      return false;
+    }
     const view = this.view.get();
     const all = view.draft ? changesInDraft(view, view.draft.id, changes) : changes;
     const made = all.length === 0 || this.act(() => this.#sync.make(...all));
@@ -145,11 +154,24 @@ export class Household {
     return this.isDrafted(id) ? null : (this.writers.get().get(id) ?? null);
   }
 
-  /** Why words that are already there can't change now. */
-  whyNot(id: string): string {
+  /** Whether an item or a line is in an archived space, or is one. Nothing changes there until the
+   *  space is back. */
+  isArchived(id: string): boolean {
+    return this.#archivedSpaceOf(id) !== null;
+  }
+
+  /** Says why words that are already there can't change now. */
+  sayWhyNot(id: string) {
+    const archived = this.#archivedSpaceOf(id);
+    if (archived) return this.#sayArchived(archived);
     const writer = this.writerOf(id);
-    if (writer) return `${this.nameOf(writer.memberId)} is writing here`;
-    return this.isInBudget(id) ? offlineBudgetWords : offlineWords;
+    if (writer) return messages.say(`${this.nameOf(writer.memberId)} is writing here`);
+    messages.say(this.isInBudget(id) ? offlineBudgetWords : offlineWords);
+  }
+
+  /** Says that a space can't be shared until there's a connection. */
+  saySharingWaits() {
+    messages.say(offlineSharingWords);
   }
 
   /** The colour of a member's pen. */
@@ -161,6 +183,12 @@ export class Household {
   /** The name a member goes by. */
   nameOf(memberId: string): string {
     return this.view.get().rows.member.get(memberId)?.name.split(" ")[0] || "Someone";
+  }
+
+  /** The names of everyone else in the household. */
+  get others(): string[] {
+    const ids = [...this.view.get().rows.member.keys()];
+    return ids.filter((id) => id !== this.memberId).map((id) => this.nameOf(id));
   }
 
   /** Notes that something is gone, with the member who deleted it, or none for something that moved
@@ -219,13 +247,43 @@ export class Household {
     );
   }
 
+  #archivedSpaceOf(id: string): Item | null {
+    const { rows } = this.view.get();
+    const { spaceId = "" } = rows.item.get(id) ?? rows.line.get(id) ?? {};
+    const space = rows.item.get(spaceId);
+    return space?.space?.archived ? space : null;
+  }
+
+  #archivedIn(changes: readonly ChangeValue[]): Item | null {
+    for (const change of changes) {
+      if (change.case === "spaceSetArchived" || change.case === "spaceSetPosition") continue;
+      const { parentId = "" } = (change.value ?? {}) as { parentId?: string };
+      for (const id of [parentId, ...idsChangedBy(change)]) {
+        const space = this.#archivedSpaceOf(id);
+        if (space) return space;
+      }
+    }
+    return null;
+  }
+
+  #sayArchived({ id: spaceId, title }: Item) {
+    const back = change({ case: "spaceSetArchived", value: { spaceId, archived: false } });
+    messages.say(`${named(title)} is archived`, {
+      title: "Bring back",
+      go: () => this.make(back),
+    });
+  }
+
   #offlineWords(changes: readonly ChangeValue[]): string {
     const view = this.view.get();
+    if (changes.some((each) => each.case === "spaceSetShared")) return offlineSharingWords;
     return changes.some((each) => isOfBudget(each) || changesPlan(view, each))
       ? offlineBudgetWords
       : offlineWords;
   }
 }
+
+const offlineSharingWords = "You’re offline. Who sees a space can change once you’re back";
 
 /** What's said when the Budget can't change without a connection. */
 export const offlineBudgetWords = "You’re offline. The Budget can change once you’re back";

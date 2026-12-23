@@ -104,6 +104,13 @@ export class Motion {
   }
 }
 
+/** Moves an element once from how `look` starts to how it ends, where its own styles have it. */
+export function moveOnce(element: MovedElement, pace: Pace, look: MovedLook) {
+  const motion = new Motion(0);
+  const release = motion.bind(element, look);
+  motion.to(1, pace, release);
+}
+
 function write(element: MovedElement, { transform, opacity }: MovedStyle) {
   if (transform !== undefined) element.style.transform = transform;
   if (opacity !== undefined) element.style.opacity = opacity;
