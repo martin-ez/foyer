@@ -12,6 +12,7 @@ import {
 } from "@foyer/shared/documents";
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { keptDescription } from "../documents/google/event";
 import { checkBudget } from "./budget-check";
 import { Check, type CheckResult } from "./check";
 import type { Entry, Ledger, Was } from "./ledger";
@@ -145,17 +146,16 @@ function checkWords({ today, ledger, received }: Against): CheckResult {
       check.expect(itemNow(into)?.title === title, space_id, title, "Its title is different.");
     } else check.expect(title.trim() === "", space_id, title, "Its title is lost.");
     if (description.trim() === "") continue;
-    const where = intoOf(fates.get(`description ${id}`));
-    if (where === null) {
-      const google = today.googleEvents.find(({ item_id }) => item_id === id)?.description;
-      check.expect(google === description, space_id, title, "Google has other words for it.");
-      continue;
-    }
+    const where = intoOf(fates.get(`description ${id}`)) ?? "";
+    const fromGoogle = itemNow(where)?.googleDescription ?? "";
     const said = documentOf(where)
       .map(({ text }) => plainText(text))
       .join("");
-    const words = withoutBreaks(description);
-    check.expect(said.startsWith(words), space_id, title, "Its description is different.");
+    const same =
+      fromGoogle === ""
+        ? said.startsWith(withoutBreaks(description))
+        : fromGoogle === keptDescription(description);
+    check.expect(same, space_id, title, "Its description is different.");
   }
   for (const { id, markdown, space_id } of today.lines) {
     const same = sameText(lineNow(id)?.text, markdown);

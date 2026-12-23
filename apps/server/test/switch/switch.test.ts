@@ -111,6 +111,10 @@ describe("asking for a step of the switch", () => {
       wentBackAt: null,
       devices: 2,
       owesGoogle: false,
+      google: {
+        ...{ on: false, people: 0, toConnectAgain: 0 },
+        ...{ calendarsToMake: 0, toWrite: 0, calendarsToDelete: 0 },
+      },
       notReady: "Nothing has been converted yet.",
     });
     expect(await take("status")).toMatchObject({

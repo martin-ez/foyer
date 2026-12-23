@@ -24,6 +24,7 @@ import {
   noticed,
   openNewApp,
   type Person,
+  tamper,
   tamperWithTodays,
 } from "./home";
 
@@ -121,7 +122,7 @@ describe("converting events", () => {
     expect(device.items.get(dinner)?.parentId).toBe(garden);
   });
 
-  it("copies words written in Foyer into the document, and leaves Google's in Google", async () => {
+  it("copies words written in Foyer into the document, and keeps Google's over it", async () => {
     const { alex, garden, calendar } = await connected();
     const written = await make(
       alex,
@@ -154,7 +155,25 @@ describe("converting events", () => {
       "Ask Sam",
     ]);
     expect(lines.at(-1)).toBe(note);
+    expect(device.items.get(written)?.googleDescription).toBe("");
     expect(device.rowsOf(concert?.id ?? "")).toEqual([]);
+    expect(device.items.get(concert?.id ?? "")?.googleDescription).toBe("Doors at 8");
+  });
+
+  it("finds what Google says of an event missing or different", async () => {
+    const { alex, calendar } = await connected();
+    await added(calendar, {
+      summary: "Concert",
+      description: "Doors at 8",
+      start: { date: "2026-12-05" },
+      end: { date: "2026-12-06" },
+    });
+    const [concert] = await eventsNamed(alex, "Concert");
+    const says = (words: string) => () =>
+      tamper("UPDATE items SET google_description = ? WHERE id = ?", words, concert?.id ?? "");
+
+    expect(await convert({ before: { checks: says("") } })).toEqual(["The words match"]);
+    expect(await convert({ before: { checks: says("Doors") } })).toEqual(["The words match"]);
   });
 });
 
@@ -227,6 +246,23 @@ describe("converting repeating events", () => {
     expect(device.items.get(renamed)?.title).toBe("Swimming gala");
     expect(device.rowsOf(garden)).toContain(holding);
     expect(device.rowsOf(garden)).not.toContain(linked);
+  });
+
+  it("keeps what Google says of a series, and of a date with words of its own", async () => {
+    const { alex, calendar } = await connected();
+    const series = await added(calendar, { ...swimming, description: "Lane 3" });
+    fakeGoogle.changeEvent(calendar, `${series.id}_20261201T170000Z`, { description: "Lane 5" });
+    await readFromGoogle();
+
+    expect(await convert()).toEqual([]);
+
+    const { items } = await openNewApp(alex);
+    const dates = [...items.values()].filter(({ title }) => title === "Swimming");
+    expect(dates).toHaveLength(2);
+    expect(dates.find(({ repeat }) => repeat !== "")?.googleDescription).toBe("Lane 3");
+    expect(dates.find(({ occurrence }) => occurrence === "2026-12-01")?.googleDescription).toBe(
+      "Lane 5",
+    );
   });
 
   it("keeps a series as separate events, and names it, when Foyer can't repeat by its rule", async () => {

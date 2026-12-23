@@ -34,6 +34,7 @@ import {
   otherReadIntervalWhileConnected,
 } from "./other-calendars";
 import { nextSeq, type RowKey } from "./rows";
+import type { MovedGoogle } from "./switch/new-store";
 
 /** What became of connecting Google Calendar: connected, or refused because the person chose
  *  another Google account than the one they sign in with, or didn't allow calendar access, or
@@ -228,6 +229,32 @@ export class Calendars {
       read.push(found);
     }
     return read;
+  }
+
+  /** Everyone's access to their Google account and the other calendars they show, for the new app's
+   *  store to go on with. They stay here too. */
+  forNewStore(): MovedGoogle {
+    const { sql } = this.#storage;
+    return {
+      connections: sql
+        .exec<MovedGoogle["connections"][number]>(
+          `SELECT member_id, refresh_token, scope AS scopes, time_zone,
+             state = 'connected' AS connected
+           FROM google_connections ORDER BY connected_at, member_id`,
+        )
+        .toArray(),
+      otherCalendars: sql
+        .exec<MovedGoogle["otherCalendars"][number]>(
+          `SELECT id, member_id, google_calendar_id, name, busy_only FROM other_calendars
+           ORDER BY id`,
+        )
+        .toArray(),
+    };
+  }
+
+  /** Whether a member is connected, as far as Foyer knows. */
+  isConnected(memberId: string): boolean {
+    return this.#connectedMembers().includes(memberId);
   }
 
   /** Asks for Google's work to be done now, if there is any: after a change that may need a
