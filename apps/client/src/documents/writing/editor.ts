@@ -769,7 +769,6 @@ export class Editor {
 
   /** Shares a space with everyone, or while it holds nothing, makes it private again. */
   setSpaceShared(spaceId: string, shared: boolean) {
-    if (this.#view.item(spaceId)?.space?.shared === shared) return;
     this.#undo.make(change({ case: "spaceSetShared", value: { spaceId, shared } }));
   }
 

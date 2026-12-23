@@ -325,4 +325,13 @@ describe("taking back a space's colour and who sees it", () => {
     expect(device.found(id)).toBeUndefined();
     expect(canTakeBack()).toBe(false);
   });
+
+  it("forgets a new space that nobody named once another is started", () => {
+    const id = start();
+    device.editor.setSpaceColour(id, "moss");
+    start();
+
+    expect(device.found(id)).toBeUndefined();
+    expect(canTakeBack()).toBe(false);
+  });
 });
