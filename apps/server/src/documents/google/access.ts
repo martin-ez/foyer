@@ -16,7 +16,8 @@ import { nextSeq } from "../spaces";
 
 const minute = 60_000;
 
-const longestDelay = 60 * minute;
+/** The longest to wait before trying again what keeps failing. */
+export const longestDelay = 60 * minute;
 
 /** How long to wait after failing this many times in a row: twice as long each time, up to an
  *  hour. */
@@ -46,6 +47,7 @@ export type Connection = {
   connected_at: number;
   calendar_id: string | null;
   sync_token: string | null;
+  /** When it was last read, or last asked for while Google hasn't made it, or null for never. */
   read_at: number | null;
 };
 
@@ -153,7 +155,7 @@ export class Access {
   }
 
   /** Exchanges what Google sent back for access to a member's calendars, and keeps it. One who
-   *  connects again goes on with the calendar they have. */
+   *  connects again goes on with the calendar they have, read at the next run. */
   async connect(memberId: string, given: AccessGiven): Promise<Connected> {
     const client = calendarClient();
     if (!client) return "failed";
@@ -176,6 +178,7 @@ export class Access {
       refresh_token: granted.refreshToken,
       access_token: granted.accessToken,
       access_token_expires_at: granted.expiresAt,
+      read_at: null,
     };
     this.#storage.transactionSync(() => {
       const seq = nextSeq(this.#sql);

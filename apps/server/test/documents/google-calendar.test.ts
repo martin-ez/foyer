@@ -15,7 +15,7 @@ import {
   makeSpace,
   theStore,
 } from "./device";
-import { Account, passTime, readGoogle, work } from "./google";
+import { Account, allScopes, passTime, readGoogle, work } from "./google";
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
@@ -964,6 +964,97 @@ describe("access to Google", () => {
       expect(ana.googleConnections.has(ana.memberId)).toBe(false);
       expect([ana.has(dinner), ana.has(yoga)]).toEqual([true, true]);
     });
+  });
+});
+
+describe("a calendar Google refuses to make", () => {
+  const problems: [at: number, words: string][] = [];
+
+  beforeEach(() => {
+    problems.length = 0;
+    vi.spyOn(console, "error").mockImplementation((words) => {
+      problems.push([Date.now(), String(words)]);
+    });
+    fakeGoogle.refuseCalendars(true);
+  });
+
+  const stateOf = async (device: Device) => {
+    await device.sync();
+    return device.googleConnections.get(device.memberId)?.state;
+  };
+
+  it("tells only its member, from the first refused try until it's made", async () => {
+    await add(home, "Dinner", { when: at("2054-12-23T20:30") });
+    await theStore().connectGoogle(ana.memberId, {
+      subject: anas.subject,
+      code: fakeGoogle.codeFor(anas.subject, allScopes),
+      codeVerifier: "verifier",
+      redirectUri: "https://foyer.test/auth/google/callback",
+      timeZone: "Europe/Madrid",
+    });
+    expect(await stateOf(ana)).toBe(GoogleConnectionState.CONNECTED);
+
+    await work();
+    expect(await stateOf(ana)).toBe(GoogleConnectionState.CALENDAR_REFUSED);
+    expect(await stateOf(ben)).toBeUndefined();
+
+    await readGoogle();
+    expect(await stateOf(ana)).toBe(GoogleConnectionState.CALENDAR_REFUSED);
+
+    fakeGoogle.refuseCalendars(false);
+    await readGoogle();
+    expect(await stateOf(ana)).toBe(GoogleConnectionState.CONNECTED);
+    expect(anas.sees.map(({ title }) => title)).toEqual(["Dinner"]);
+  });
+
+  it("is asked for less and less often, down to once an hour, with why in the log", async () => {
+    await anas.connect();
+    const started = Date.now();
+    while (Date.now() < started + 5 * 60 * minute) {
+      passTime(minute);
+      await work();
+    }
+
+    const tries = problems.map(([tried]) => (tried - started) / minute);
+    expect(tries).toEqual([0, 15, 30, 60, 120, 180, 240, 300]);
+    for (const [, words] of problems) {
+      expect(words).toContain("403");
+      expect(words).toContain("Calendar usage limits exceeded.");
+    }
+  });
+
+  it("is asked for at once when its member connects again", async () => {
+    await anas.connect();
+    passTime(2 * day);
+    await work();
+    fakeGoogle.refuseCalendars(false);
+
+    await anas.connect();
+
+    expect(await stateOf(ana)).toBe(GoogleConnectionState.CONNECTED);
+    expect(anas.sees).toEqual([]);
+  });
+
+  it("leaves its member's other calendars showing, and kept up to date", async () => {
+    const football = fakeGoogle.addOtherCalendar(anas.subject, "Football");
+    const match = {
+      start: { dateTime: "2054-12-23T10:00:00Z" },
+      end: { dateTime: "2054-12-23T11:00:00Z" },
+    };
+    fakeGoogle.addEvent(football, { summary: "Training", ...match });
+    await anas.connect();
+
+    await theStore().showOtherCalendar(ana.memberId, football);
+    await work();
+    await ana.sync();
+    const titles = () => [...ana.otherEvents.values()].map(({ title }) => title).sort();
+    expect(titles()).toEqual(["Training"]);
+
+    fakeGoogle.addEvent(football, { summary: "Final", ...match });
+    passTime(61 * minute);
+    await work();
+    await ana.sync();
+    expect(titles()).toEqual(["Final", "Training"]);
   });
 });
 

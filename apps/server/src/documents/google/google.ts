@@ -12,6 +12,7 @@ import {
   type Connected,
   type Connection,
   connectionsOf,
+  longestDelay,
   turnOff,
   turnOffForAll,
 } from "./access";
@@ -156,10 +157,7 @@ export class Google {
   async connect(memberId: string, given: AccessGiven): Promise<Connected> {
     if (!this.isAllowed() || this.#around.holdsCopy) return "failed";
     const connected = await this.#sending(() => this.#access.connect(memberId, given));
-    if (connected === "connected") {
-      this.#sql.exec("UPDATE google_connections SET read_at = NULL WHERE member_id = ?", memberId);
-      this.#others.readSoon(memberId);
-    }
+    if (connected === "connected") this.#others.readSoon(memberId);
     return connected;
   }
 
@@ -196,9 +194,10 @@ export class Google {
   /** When there's next something to do, in milliseconds since 1970, or null when there's nothing. */
   nextAt(): number | null {
     const times = [this.#access.nextEndAt()];
-    for (const { member_id, calendar_id, read_at } of connectionsOf(this.#sql)) {
+    for (const connection of connectionsOf(this.#sql)) {
+      const { member_id, calendar_id } = connection;
       const isHere = this.#around.isHere(member_id);
-      times.push(nextReadAt(read_at, isHere), this.#others.nextReadAt(member_id, isHere));
+      times.push(nextReadAt(connection, isHere), this.#others.nextReadAt(member_id, isHere));
       if (calendar_id !== null) {
         times.push(this.#copies.nextWriteAt(member_id), this.#copies.nextOverAt(member_id));
       }
@@ -227,14 +226,17 @@ export class Google {
     const { member_id: memberId } = connection;
     const isHere = this.#around.isHere(memberId);
     try {
-      const isReadDue = nextReadAt(connection.read_at, isHere) <= Date.now();
-      if (connection.calendar_id === null && !isReadDue) return;
-      const calendar_id = connection.calendar_id ?? (await this.#makeCalendar(connection, budget));
-      if (calendar_id === null) return;
-      const { foyer, reader } = this.#toolsFor(connection, calendar_id, budget);
-      if (isReadDue && !(await this.#read(reader, connection))) return;
-      if (!(await reader.moveOn())) this.#waitAMinute();
-      await new Writer(this.#sql, this.#copies, foyer, reader).writeAll();
+      const isReadDue = nextReadAt(connection, isHere) <= Date.now();
+      let { calendar_id } = connection;
+      if (calendar_id === null && isReadDue) {
+        calendar_id = await this.#makeCalendar(connection, budget);
+      }
+      if (calendar_id !== null) {
+        const { foyer, reader } = this.#toolsFor(connection, calendar_id, budget);
+        if (isReadDue && !(await this.#read(reader, connection))) return;
+        if (!(await reader.moveOn())) this.#waitAMinute();
+        await new Writer(this.#sql, this.#copies, foyer, reader).writeAll();
+      }
       await this.#others.readDue(memberId, isHere, budget);
     } catch (error) {
       if (!(error instanceof Stop)) {
@@ -271,17 +273,28 @@ export class Google {
     if ("revoked" in made) throw new Stop("access-stopped");
     if (!("ok" in made)) {
       console.error(`Making a Foyer calendar failed: ${problemIn(made)}`);
-      this.#triedToRead(memberId);
+      this.#storage.transactionSync(() => {
+        this.#sql.exec(
+          `UPDATE google_connections SET read_at = ?, seq = ?
+           WHERE member_id = ? AND calendar_id IS NULL`,
+          Date.now(),
+          nextSeq(this.#sql),
+          memberId,
+        );
+      });
       return null;
     }
-    const isKept = this.#sql
-      .exec(
-        `UPDATE google_connections SET calendar_id = ? WHERE member_id = ? AND calendar_id IS NULL
-         RETURNING member_id`,
-        made.ok,
-        memberId,
-      )
-      .toArray();
+    const isKept = this.#storage.transactionSync(() =>
+      this.#sql
+        .exec(
+          `UPDATE google_connections SET calendar_id = ?, seq = ?
+           WHERE member_id = ? AND calendar_id IS NULL RETURNING member_id`,
+          made.ok,
+          nextSeq(this.#sql),
+          memberId,
+        )
+        .toArray(),
+    );
     if (isKept.length === 0) {
       this.#sql.exec(
         "UPDATE google_revocations SET calendar_id = ? WHERE member_id = ? AND calendar_id IS NULL",
@@ -352,8 +365,11 @@ export class Google {
   }
 }
 
-function nextReadAt(readAt: number | null, isHere: boolean): number {
-  return readAt === null
-    ? 0
-    : readAt + (isHere ? readIntervals.whileOpen : readIntervals.whileClosed);
+function nextReadAt(connection: Connection, isHere: boolean): number {
+  const { calendar_id, connected_at, read_at } = connection;
+  if (read_at === null) return 0;
+  const interval = isHere ? readIntervals.whileOpen : readIntervals.whileClosed;
+  if (calendar_id !== null) return read_at + interval;
+  const refusedFor = read_at - connected_at;
+  return read_at + Math.max(interval, Math.min(refusedFor, longestDelay));
 }
