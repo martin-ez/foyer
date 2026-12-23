@@ -28,27 +28,39 @@ export function blocksOf<Dated extends Pick<DatedItem, "shown">>(
     column: 0,
     columns: 1,
   }));
-  const endOf = ({ at, minutes }: Block<Dated>) => at + Math.max(minutes, shortest);
   blocks.sort((one, other) => one.at - other.at || endOf(other) - endOf(one));
-  let together: Block<Dated>[] = [];
-  let until = 0;
-  const share = () => {
-    const columns = Math.max(0, ...together.map(({ column }) => column)) + 1;
-    for (const block of together) block.columns = columns;
-  };
-  for (const block of blocks) {
-    if (block.at >= until) {
-      share();
-      together = [];
-      until = 0;
+  for (const group of togetherIn(blocks)) {
+    const placed: Block<Dated>[] = [];
+    for (const block of group) {
+      const taken = placed.filter((other) => endOf(other) > block.at).map(({ column }) => column);
+      while (taken.includes(block.column)) block.column += 1;
+      placed.push(block);
     }
-    const taken = together.filter((other) => endOf(other) > block.at).map(({ column }) => column);
-    while (taken.includes(block.column)) block.column += 1;
-    together.push(block);
+    const columns = Math.max(...group.map(({ column }) => column)) + 1;
+    for (const block of group) block.columns = columns;
+  }
+  return blocks;
+}
+
+type Lasting = Pick<Block, "at" | "minutes">;
+
+/** Parts blocks, the first to start first, into those that share the width of their day: each is at
+ *  the same time as another of its group. */
+export function togetherIn<Of extends Lasting>(blocks: readonly Of[]): Of[][] {
+  const groups: Of[][] = [];
+  let until = 0;
+  for (const block of blocks) {
+    const group = groups.at(-1);
+    if (group && block.at < until) group.push(block);
+    else groups.push([block]);
     until = Math.max(until, endOf(block));
   }
-  share();
-  return blocks;
+  return groups;
+}
+
+/** When a block ends, in minutes, as tall as the shortest is drawn. */
+export function endOf({ at, minutes }: Lasting): number {
+  return at + Math.max(minutes, shortest);
 }
 
 /** The hour a day's timeline starts at: 7:00, or an earlier one with something at it. */

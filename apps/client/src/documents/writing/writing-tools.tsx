@@ -77,7 +77,7 @@ function Tools({ on, stands }: { on: On; stands: Stands }) {
   if (!facts) return null;
   if (stands !== "in column") return <OverKeyboard on={on} facts={facts} />;
   return (
-    <OverPage id={on.paper.pageId}>
+    <OverPage id={on.paper.toolsOver}>
       <AtFoot on={on} facts={facts} />
     </OverPage>
   );

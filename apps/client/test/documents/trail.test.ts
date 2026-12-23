@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   backFrom,
+  companionOf,
   levelAt,
   moveBetween,
   namedAbove,
@@ -145,5 +146,15 @@ describe("moveBetween", () => {
 describe("upTo", () => {
   it("ends at the page asked for", () => {
     expect(upTo([today, goose, tin], 1)).toEqual([today, goose]);
+  });
+});
+
+describe("companionOf", () => {
+  const besideOf = (id: string) => (id === "today" ? "hours" : null);
+
+  it("stands beside a place that has one, until something opens from it", () => {
+    expect(companionOf([today], besideOf)).toEqual([{ id: "hours", way: "place" }]);
+    expect(companionOf([today, goose], besideOf)).toEqual([]);
+    expect(companionOf([{ id: "inbox", way: "place" }], besideOf)).toEqual([]);
   });
 });

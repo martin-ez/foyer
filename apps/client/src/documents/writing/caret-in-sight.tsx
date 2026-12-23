@@ -1,5 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { useLayoutEffect, useRef } from "react";
 import { type Design, useDesign } from "../design/design";
 import { afterMoves } from "../design/stillness";
 import { useCovered, useCoveredByMessage } from "../frame/covered";
@@ -12,8 +11,7 @@ import type { Paper } from "./paper";
 const clearance = 10;
 
 /** Scrolls a page so that the caret, and what a row says under its last words, is never under the
- *  keyboard, the toolbar, a message or the bar at the top. It lies at the page's end, with the room
- *  its last line needs to be over a message, which stays until someone stops typing. */
+ *  keyboard, the toolbar, a message or the bar at the top. */
 export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts }) {
   const editor = useEditor();
   const design = useDesign();
@@ -24,9 +22,6 @@ export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts 
   const on = useRead(editor.on, (now) =>
     now?.paper === paper ? { id: now.id, to: now.to, length: now.text.length } : null,
   );
-  const [room, setRoom] = useState(0);
-  const needed = on && under > 0 ? Math.max(room, message) : 0;
-  if (needed !== room) setRoom(needed);
   useLayoutEffect(() => {
     if (!on || under === 0) return;
     const look = () => {
@@ -49,7 +44,7 @@ export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts 
       if (line && isSeenOver(under, line, design)) bringOver(under + message, line, design);
     });
   }, [on, under, message, paper, parts, design]);
-  return room > 0 ? <View style={{ height: room }} /> : null;
+  return null;
 }
 
 type Line = { scroll: HTMLElement; caret: DOMRect; end: number };

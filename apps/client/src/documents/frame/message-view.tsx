@@ -11,6 +11,7 @@ import { covered, coveredByMessage } from "./covered";
 import { useFrame } from "./frame-context";
 import { type Message, messages } from "./messages";
 import { useStore } from "./store";
+import { companionOf, type Trail } from "./trail";
 
 const rising = { translateY: track(8, 0), opacity: track(0, 1) };
 const fading = { opacity: track(0, 1) };
@@ -35,7 +36,8 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
     if (!element || leaving || under === 0) return coveredByMessage.set(0);
     const { left, right } = element.getBoundingClientRect();
     const isOverUsed = !used || (left < used.left + used.width && right > used.left);
-    coveredByMessage.set(isOverUsed ? element.offsetHeight + spacing.beside : 0);
+    const top = (beside?.bottom ?? under + spacing.beside) + element.offsetHeight;
+    coveredByMessage.set(isOverUsed ? Math.max(0, top - under) : 0);
   });
   useLayoutEffect(() => () => coveredByMessage.set(0), []);
   return (
@@ -84,13 +86,16 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
 function usePlaceOnWideScreen(under: number) {
   const { beside, spacing } = useDesign();
   const { width } = useWindowDimensions();
-  const { places } = useFrame();
+  const { places, library } = useFrame();
   const { trail } = useStore(places.place);
   const inUse = useStore(places.inUse);
   if (fitOf(width) === 1) return { beside: null, used: null };
-  const { columns, first, blocksLeft } = wideLayout(trail, width, beside);
-  const used = columns[trail.slice(first).findIndex(({ id }) => id === inUse)] ?? null;
-  const other = columns.length === 2 && used === columns[0] ? columns[1] : undefined;
+  const companion = companionOf(trail, library.besideOf);
+  const steps: Trail = [...trail, ...companion];
+  const { columns, first, blocksLeft } = wideLayout(steps, width, beside);
+  const used = columns[steps.slice(first).findIndex(({ id }) => id === inUse)] ?? null;
+  const isClear = companion.length > 0 || used === columns[0];
+  const other = columns.length === 2 && isClear ? columns[1] : undefined;
   const isOver = under > 0 && !other;
   const place = {
     left: other?.left ?? blocksLeft,

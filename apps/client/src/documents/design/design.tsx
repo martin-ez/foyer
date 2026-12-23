@@ -87,9 +87,11 @@ const onInks = new WeakMap<Design, Design>();
 export function designOnInk(design: Design): Design {
   const { colours } = design;
   const { onInk } = colours;
-  const made = onInks.get(design) ?? {
+  const text = Object.entries(design.text).map(([kind, set]) => [kind, { ...set, color: onInk }]);
+  const made: Design = onInks.get(design) ?? {
     ...design,
-    colours: { ...colours, ink: onInk, label: onInk },
+    colours: { ...colours, ink: onInk, label: onInk, past: onInk, strong: onInk },
+    text: Object.fromEntries(text),
   };
   onInks.set(design, made);
   return made;

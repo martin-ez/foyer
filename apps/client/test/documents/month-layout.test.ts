@@ -8,7 +8,7 @@ import {
 } from "../../src/documents/calendar/month-layout";
 
 const lasting = (id: string, first: string, last: string) =>
-  ({ item: { id }, first, last, place: first === last ? "name" : "days" }) as DatedItem;
+  ({ item: { id }, first, last }) as DatedItem;
 
 const week = weeksOf("2026-12-01")[3] ?? [];
 
@@ -68,7 +68,14 @@ describe("the bars of a week", () => {
 
     expect(bar).toMatchObject({ from: 0, to: 6, goesOn: { before: true, after: true } });
     expect(bars(lasting("before", "2026-12-14", "2026-12-20"))).toEqual([]);
-    expect(bars(lasting("alone", "2026-12-22", "2026-12-22"))).toEqual([]);
+  });
+
+  it("are over the days of fewer than a week when it shows fewer", () => {
+    const three = ["2026-12-22", "2026-12-23", "2026-12-24"];
+
+    expect(lanesIn(three, [lasting("trip", "2026-12-21", "2026-12-23")])).toMatchObject([
+      { from: 0, to: 1, goesOn: { before: true, after: false } },
+    ]);
   });
 
   it("take room only on the days they reach over", () => {

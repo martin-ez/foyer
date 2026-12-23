@@ -8,6 +8,7 @@ import { type LimitUse, UsageService } from "@foyer/shared/gen/foyer/documents/v
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../../src/index";
 import { analyticsUrl } from "../../src/usage";
+import { refusalOf } from "../cloudflare-analytics";
 import { lineCreate } from "./device";
 import { closeApps, OpenApp, signIn } from "./open-app";
 
@@ -37,9 +38,11 @@ function getUsage(token: string | null, settings: Record<string, string> = secre
 
 function analyticsAnswer(answer: () => Response) {
   const realFetch = globalThis.fetch;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
-    new Request(input, init).url === analyticsUrl ? answer() : realFetch(input, init),
-  );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const request = new Request(input, init);
+    if (request.url !== analyticsUrl) return realFetch(input, init);
+    return refusalOf(await request.text()) ?? answer();
+  });
 }
 
 const account = {
@@ -53,7 +56,12 @@ const account = {
     { sum: { rowsRead: 640_000, rowsWritten: 9000 }, dimensions: { namespaceId: "household" } },
     { sum: { rowsRead: 0, rowsWritten: 400 }, dimensions: { namespaceId: "preview" } },
   ],
-  storage: [{ max: { storedBytes: 620_000_000 }, dimensions: { namespaceId: "household" } }],
+  storage: [
+    {
+      max: { storedBytes: 620_000_000 },
+      dimensions: { namespaceId: "household", datetime: "2026-12-22T08:30:12Z" },
+    },
+  ],
 };
 
 const numbers = (use: LimitUse | undefined) => use && [use.used, use.limit];
