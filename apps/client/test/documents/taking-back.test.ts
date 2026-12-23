@@ -190,6 +190,19 @@ describe("taking back what was done", () => {
       expect(names()).toEqual(["Rake", "/ding"]);
     });
 
+    it("leaves it there when a message's Undo takes back something else", () => {
+      write("Rake");
+      const on = device.editor.on.get();
+      if (on) device.editor.deleteOn(on);
+      device.editor.add(paper);
+      device.type("/");
+      messages.take();
+
+      expect(typing()).toBe("/");
+      device.editor.stop();
+      expect(names()).toEqual(["Rake", "/"]);
+    });
+
     it("goes with the rest of the line when it turns out to be words", () => {
       write("Rake", "/2 of the leaves");
       device.editor.takeBack();
