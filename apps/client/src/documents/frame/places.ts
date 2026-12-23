@@ -5,13 +5,23 @@ import {
   entriesGoingTo,
   entriesGoingUp,
   entriesOpening,
+  entriesTurning,
   entriesWithLayers,
   nextChange,
 } from "./browser-history";
 import type { OpenThings } from "./open-things";
 import { entriesAtOpening, leftLongAgo } from "./opening";
 import { Store } from "./store";
-import { backFrom, keyOf, lastOf, type Step, type Trail, upTo, withOpened } from "./trail";
+import {
+  backFrom,
+  keyOf,
+  lastOf,
+  type Step,
+  type Trail,
+  upTo,
+  withOpened,
+  withTurned,
+} from "./trail";
 
 /** Where someone is: the way they came, and whether to show it without a move, as when the browser
  *  has already shown one. */
@@ -72,6 +82,14 @@ export class Places {
     if (next.length <= trail.length) return this.#goUp(next);
     this.#wanted = entriesOpening(this.#wanted, next);
     this.#show(next);
+  }
+
+  /** Turns the page someone is on into another, such as a day into the next. It takes the page's
+   *  place on the way there and in the browser's history. */
+  turnTo(id: string) {
+    const next = withTurned(this.place.get().trail, id);
+    this.#wanted = entriesTurning(this.#wanted, next);
+    this.#show(next, true);
   }
 
   /** Goes to a page by the way that leads to it, as from the menu or from search, closing what's

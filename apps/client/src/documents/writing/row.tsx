@@ -1,11 +1,13 @@
-import { holdsWords, itemsLinkedIn, type RowKind } from "@foyer/shared/documents";
+import { holdsWords, linkAlone, type PictureValue, type RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Money } from "../budget/money";
 import { stylesFrom } from "../design/design";
 import { hasMouse } from "../design/device";
 import { ItemName } from "../design/item-name";
 import { ItemMark, MoreInside, UnfoldMark } from "../design/marks";
+import { Picture } from "../design/picture";
 import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
@@ -15,17 +17,22 @@ import { DetailsLine } from "../frame/item-row";
 import { useStore } from "../frame/store";
 import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
-import { useHousehold, useRead, useView } from "../household/household-context";
-import { type ItemFacts, itemFacts } from "../household/item-facts";
+import { isSame, useHousehold, useRead, useView } from "../household/household-context";
+import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-facts";
+import { pictureOf } from "../pictures/picture-of";
+import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
 import type { At } from "./editor";
 import { useEditor, useOn } from "./editor-context";
+import { LineWords, useLineWords, useNamesIn } from "./line-words";
+import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
-import { OpenArrow, useRowParts, WriterChip } from "./row-pieces";
+import { OpenArrow, useRowParts } from "./row-pieces";
+import { RowPlace } from "./row-place";
 import { kindName } from "./slash";
 import { TypingField } from "./typing-field";
-import { type NameOf, piecesOf, shownCaret, shownIn } from "./words";
-import { type OtherCaret, WrittenWords } from "./written-words";
+import { piecesOf } from "./words";
+import { WrittenWords } from "./written-words";
 
 /** What a row is given of the page it's on: where it is, and what it's counted as among numbers. */
 export type RowProps = {
@@ -35,12 +42,14 @@ export type RowProps = {
   number: number | null;
   /** The only row there is, which says that anything can be written. */
   alone: boolean;
+  /** What tells the row from others of the same item on the page. */
+  place?: string;
 };
 
-type LineFacts = { kind: LineKind; text: string };
+type LineFacts = { kind: LineKind; text: string; picture: PictureValue | null };
 
 /** A row of a page: a line of words, or an item. Its words can be typed in where they are. */
-export const Row = memo(function Row({ paper, id, parentId, number, alone }: RowProps) {
+export const Row = memo(function Row({ paper, id, parentId, number, alone, place = id }: RowProps) {
   const clock = useClock();
   const item = useView((view) => {
     const found = view.item(id);
@@ -48,42 +57,83 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone }: Row
   });
   const line = useView((view): LineFacts | null => {
     const found = view.rows.line.get(id);
-    return found ? { kind: found.kind, text: found.text } : null;
+    return found ? { kind: found.kind, text: found.text, picture: pictureOf(found) } : null;
   });
   const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
+  const linked = useView((view) => {
+    const found = view.rows.line.get(id);
+    const itemId = found ? linkAlone(found) : null;
+    return itemId !== null && view.item(itemId) ? itemId : null;
+  });
+  const isOn = useOn(id) !== null;
   const at = { paper, id, parentId, isTitle: false };
-  if (item) return <ItemOf at={at} item={item} writer={writer} />;
+  const isInner = parentId !== paper.id;
+  if (item) return <ItemOf at={at} item={item} writer={writer} place={place} isInner={isInner} />;
   if (!line) return null;
-  if (!holdsWords(line)) return <UnknownLine {...line} />;
+  if (line.picture) {
+    return <PictureRow at={at} picture={line.picture} text={line.text} writer={writer} />;
+  }
+  if (!holdsWords(line)) return <UnknownLine at={at} line={line} writer={writer} />;
+  if (linked && !isOn && !writer?.typed) return <LinkOf at={at} itemId={linked} writer={writer} />;
   return <LineOf at={at} line={line} writer={writer} number={number} alone={alone} />;
 });
 
-function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer | null }) {
-  const { paper, id, parentId } = at;
+/** The row of an item in a list of what's on a day, such as Today. A tap opens its page: only what
+ *  someone just added there is typed in where it is. */
+export const DatedRow = memo(function DatedRow({
+  paper,
+  item,
+}: {
+  paper: Paper;
+  item: DatedFacts;
+}) {
+  const { id, parentId, place } = item;
+  const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
+  const at = { paper, id, parentId, isTitle: false };
+  return <ItemOf at={at} item={item} writer={writer} place={place} isInner={false} />;
+}, isSame);
+
+function ItemOf({
+  at,
+  item,
+  writer,
+  place,
+  isInner,
+}: {
+  at: At;
+  item: ItemFacts;
+  writer: Writer | null;
+  place: string;
+  isInner: boolean;
+}) {
+  const { paper, id } = at;
   const editor = useEditor();
   const household = useHousehold();
   const { places, prepare } = useFrame();
   const styles = useStyles();
   const on = useOn(id);
-  const unfolded = useRead(paper.unfolded, (all) => all.has(id));
-  const isTyping = useRead(editor.on, (now) => now?.paper === paper);
+  const unfolded = useRead(paper.unfolded, (all) => all.has(place));
+  const isListed = paper.day !== null;
+  const isTypingHere = useRead(editor.on, (now) => now?.paper === paper);
+  const isTyping = isListed ? on !== null : isTypingHere;
   const isOnline = useStore(household.connection.online);
   const canWrite =
     isTyping && (writer === null || on !== null) && (isOnline || editor.canWrite(id));
   const pen = item.tickedBy === null ? null : household.penOf(item.tickedBy);
   const ticking = useTicking(pen !== null);
-  const parts = useRowParts(id);
+  const parts = useRowParts(id, place);
   const name = on?.text ?? writer?.typed?.text ?? item.name;
   const spoken = name || "No name";
-  const open = () => (isTyping && !canWrite ? editor.sayWhyNot(id) : places.open(id, "row"));
-  const folds = item.inside === "tasks" && parentId === paper.id;
+  const way = isListed ? "link" : "row";
+  const open = () => {
+    if (isTyping && !canWrite) editor.sayWhyNot(id);
+    else places.open(id, way, place);
+  };
+  const folds = item.inside === "tasks" && !isInner;
   const opens = on !== null && name !== "";
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
-    <View
-      ref={parts.row}
-      style={[parentId !== paper.id && styles.inner, writer !== null && styles.written]}
-    >
+    <RowPlace at={at} parts={parts} writer={writer} isInner={isInner}>
       <View style={styles.item}>
         <ItemMark
           ref={parts.mark}
@@ -110,6 +160,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
           </View>
           <DetailsLine {...item.details} />
         </View>
+        {item.amount ? <Money two={{ now: item.amount, was: null }} kind="amount" /> : null}
         {folds ? (
           <View style={styles.foldPlace} />
         ) : item.inside === "nothing" ? null : (
@@ -121,7 +172,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
           ref={parts.opens}
           role="link"
           aria-label={spoken}
-          onPressIn={isTyping ? undefined : () => prepare(id, "row")}
+          onPressIn={isTyping ? undefined : () => prepare(id, way)}
           onPress={open}
           {...opensWithEnter(open)}
           style={StyleSheet.absoluteFill}
@@ -135,7 +186,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
             onPress={() => editor.tick(id, item.occurrence, pen === null)}
           />
         </View>
-      ) : (
+      ) : isListed ? null : (
         <Pressable
           role="button"
           aria-label={`Change the icon of ${spoken}`}
@@ -150,15 +201,24 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
           aria-expanded={unfolded}
           aria-label={`${unfolded ? "Hide" : "Show"} what’s inside ${spoken}`}
           {...keepsCaret}
-          onPress={() => paper.turn(id)}
+          onPress={() => paper.turn(place)}
           style={styles.fold}
         >
           <UnfoldMark unfolded={unfolded} />
         </Pressable>
       ) : null}
       {opens ? <OpenArrow name={spoken} beside={folds} /> : null}
-      <WriterChip writer={writer} />
-    </View>
+    </RowPlace>
+  );
+}
+
+function LinkOf({ at, itemId, writer }: { at: At; itemId: string; writer: Writer | null }) {
+  const { paper, id } = at;
+  const parts = useRowParts(id);
+  return (
+    <RowPlace at={at} parts={parts} writer={writer}>
+      <LinkedItem ref={parts.opens} id={itemId} row={id} since={paper.since} />
+    </RowPlace>
   );
 }
 
@@ -180,27 +240,12 @@ function LineOf({
   number: number | null;
   alone: boolean;
 }) {
-  const { paper, id, parentId } = at;
-  const editor = useEditor();
-  const household = useHousehold();
+  const { paper } = at;
   const styles = useStyles();
-  const on = useOn(id);
-  const isOnline = useStore(household.connection.online);
-  const nameOf = useNamesIn(line.text);
-  const canWrite = (writer === null || on !== null) && (isOnline || editor.canWrite(id));
-  const parts = useRowParts(id);
+  const parts = useRowParts(at.id);
+  const now = useLineWords(at, line.text, writer, parts);
+  const { on, words } = now;
   const kind = textKinds[line.kind] ?? "text";
-  const typed = on ? null : (writer?.typed ?? null);
-  const pieces = on ? editor.piecesOn(on) : piecesOf(typed?.text ?? line.text, nameOf);
-  const words = shownIn(pieces);
-  const caret: OtherCaret | null =
-    typed && writer
-      ? {
-          at: shownCaret(typed.text, typed.caret, nameOf),
-          pen: household.penOf(writer.memberId),
-        }
-      : null;
-  const opensLinks = on === null;
   const isPlain = line.kind === LineKind.TEXT;
   const hint =
     isPlain && alone ? "Write anything here" : isPlain && on && hasMouse() ? moreHint : "";
@@ -211,9 +256,12 @@ function LineOf({
   }[kind as "heading" | "smallHeading" | "text"];
   const isHeading = kind !== "text";
   return (
-    <View
-      ref={parts.row}
-      style={[parentId !== paper.id && styles.inner, writer !== null && styles.written]}
+    <RowPlace
+      at={at}
+      parts={parts}
+      writer={writer}
+      style={now.canWrite && styles.writable}
+      {...now.startsWhereTapped}
     >
       <View style={[styles.line, top]}>
         {line.kind === LineKind.BULLET ? (
@@ -228,69 +276,62 @@ function LineOf({
           {...(isHeading ? { role: "heading", "aria-level": kind === "heading" ? 2 : 3 } : {})}
           style={styles.words}
         >
-          <View
-            ref={parts.name}
-            aria-hidden={
-              (canWrite && !(opensLinks && pieces.some(({ whole }) => whole))) || undefined
-            }
-            style={styles.drawn}
-          >
-            <WrittenWords
-              pieces={pieces}
-              kind={kind}
-              hint={hint}
-              caret={caret}
-              linksOpen={opensLinks}
-            />
-          </View>
-          {canWrite ? (
-            <TypingField at={at} shown={words} kind={kind} label={kindName(line.kind as RowKind)} />
-          ) : (
-            <Pressable
-              aria-label="Why this can’t change now"
-              role="button"
-              onPress={() => editor.sayWhyNot(id)}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
+          <LineWords
+            at={at}
+            now={now}
+            parts={parts}
+            kind={kind}
+            hint={hint}
+            label={kindName(line.kind as RowKind)}
+          />
         </View>
       </View>
       {on && words !== "" && !paper.onlyWords ? (
         <OpenArrow name={words} beside={false} at={top} />
       ) : null}
-      <WriterChip writer={writer} />
-    </View>
+      {on && isPlain && words === "" && !paper.onlyWords ? <AddPicture /> : null}
+    </RowPlace>
   );
 }
 
-function useNamesIn(text: string): NameOf {
-  const { nameOf } = useEditor();
-  useView(() => itemsLinkedIn(text).map(nameOf));
-  return nameOf;
+function AddPicture() {
+  const { pictures } = useEditor();
+  const styles = useStyles();
+  return (
+    <Pressable
+      role="button"
+      aria-label="Add a picture"
+      {...keepsCaret}
+      onPress={() => pictures.pick()}
+      style={styles.addPicture}
+    >
+      <Picture icon="picture" size={20} line="strong" tone="faint" />
+    </Pressable>
+  );
 }
 
 const moreHint = "Write, or / for more";
 
-function UnknownLine({ kind, text }: LineFacts) {
+function UnknownLine({ at, line, writer }: { at: At; line: LineFacts; writer: Writer | null }) {
   const styles = useStyles();
-  const nameOf = useNamesIn(text);
-  const says =
-    kind === LineKind.PICTURE
-      ? "A picture, which Foyer can’t show here yet"
-      : "Something this Foyer is too old to show";
+  const parts = useRowParts(at.id);
+  const nameOf = useNamesIn(line.text);
   return (
-    <View style={styles.unknown}>
-      <Words kind="text" tone="label">
-        {says}
-      </Words>
-      {text === "" ? null : <WrittenWords pieces={piecesOf(text, nameOf)} kind="text" linksOpen />}
-    </View>
+    <RowPlace at={at} parts={parts} writer={writer}>
+      <View style={styles.unknown}>
+        <Words kind="text" tone="label">
+          Something this Foyer is too old to show
+        </Words>
+        {line.text === "" ? null : (
+          <WrittenWords pieces={piecesOf(line.text, nameOf)} kind="text" linksOpen />
+        )}
+      </View>
+    </RowPlace>
   );
 }
 
 const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
-  inner: { paddingLeft: grow(34) },
-  written: { paddingRight: grow(30) },
+  writable: { cursor: "text" } as object,
   item: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -331,4 +372,13 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   bullet: { width: grow(14), textAlign: "center" },
   number: { minWidth: grow(18) },
   unknown: { paddingVertical: spacing.text, paddingHorizontal: spacing.page },
+  addPicture: {
+    position: "absolute",
+    right: grow(8),
+    top: spacing.text - grow(7),
+    width: sizes.touch,
+    height: grow(40),
+    alignItems: "center",
+    justifyContent: "center",
+  },
 }));

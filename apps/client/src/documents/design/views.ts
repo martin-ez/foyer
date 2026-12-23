@@ -4,11 +4,24 @@ import type { ViewProps, ViewStyle } from "react-native";
  *  browser bringing something inside it into sight. */
 export const clipped = { overflow: "clip" } as unknown as ViewStyle;
 
+/** Clips what's in a view at its sides alone. */
+export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
+
 /** Keeps a view laid out but out of sight. */
 export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
 
 /** Keeps a view as wide as what's in it, when an equal share of the room is less. */
 export const fitsWords = { minWidth: "min-content" } as unknown as ViewStyle;
+
+/** Leaves a view to screen readers alone. */
+export const onlySpoken = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "clip",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as unknown as ViewStyle;
 
 /** Grows and shrinks a view from its top-left corner. */
 export const fromCorner: ViewStyle = { transformOrigin: "0 0" };

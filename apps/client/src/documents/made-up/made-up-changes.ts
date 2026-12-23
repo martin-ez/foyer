@@ -19,7 +19,7 @@ import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import type { Clock } from "../household/view";
 import { madeUpBudget } from "./budget";
-import { contents, done, type Item, items, type Line, spaces, today } from "./pages";
+import { contents, done, type Item, items, type Line, onCalendar, spaces, today } from "./pages";
 
 /** The changes that add the made-up spaces, pages and plan to a household, as groups to make one
  *  after another. The pages' days are as far from today as on the pages they're from. */
@@ -54,6 +54,10 @@ export function madeUpChanges(
   return [
     ...spacesMade.flat().map((made) => [made]),
     ...[...spaces.map(({ id }) => id), "inbox"].map(pageOf),
+    onCalendar.map((item) => {
+      const place = { parentId: idOf(item.in), position: "" };
+      return itemOf(item, newId(), place, clock);
+    }),
     ...ticks.map((tick) => [tick]),
     ...(budgetId === null ? [] : [madeUpBudget(budgetId, clock.today)]),
   ];
@@ -84,11 +88,16 @@ function itemOf(item: Item, itemId: string, place: Place, clock: Clock): ChangeV
 }
 
 function whenOf(
-  { day, time, lasts = usualLength }: Item,
+  { day, time, lasts = usualLength, lastDay, ends }: Item,
   { today: now, timeZone }: Clock,
 ): WhenValue | null {
   if (day === undefined) return null;
   const when = { starts: addDays(now, day - today), ends: "", timeZone: "" };
+  if (lastDay !== undefined) {
+    const last = addDays(now, lastDay - today);
+    if (!time || !ends) return { ...when, ends: last };
+    return { ...startingAt(when, time), ends: `${last}T${ends}`, timeZone };
+  }
   return time ? lasting({ ...startingAt(when, time), timeZone }, lasts) : when;
 }
 

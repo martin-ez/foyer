@@ -96,7 +96,7 @@ export function Bar({
   );
 
   function nameOf(id: string): string {
-    return library.factsOf(id)?.name ?? "";
+    return library.factsOf(id, trail.at(-1)?.id)?.name ?? "";
   }
 }
 

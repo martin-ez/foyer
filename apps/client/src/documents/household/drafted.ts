@@ -56,9 +56,15 @@ export function changesPlan(view: HouseholdView, value: ChangeValue): boolean {
   return idsChangedBy(value).some(isIn);
 }
 
-/** The changes to make while a draft is open: those to the plan do it in the draft instead. A tick
- *  stays one, since a bill is paid whatever the household tries out, and so does a change to a
- *  draft. */
+/** Those of `changes` that an open draft takes in, which are to the plan. A tick isn't one, since a
+ *  bill is paid whatever the household tries out, and neither is a change to a draft. */
+export function changesDrafted(view: HouseholdView, changes: readonly ChangeValue[]) {
+  const staysAsItIs = ({ case: does }: ChangeValue) =>
+    does === "itemTick" || does === "itemUntick" || does?.startsWith("draft");
+  return changes.filter((each) => !staysAsItIs(each) && changesPlan(view, each));
+}
+
+/** The changes to make while a draft is open: those to the plan do it in the draft instead. */
 export function changesInDraft(
   view: HouseholdView,
   draftId: string,
@@ -66,9 +72,7 @@ export function changesInDraft(
 ): ChangeValue[] {
   const budget = view.budget;
   if (!budget) return [...changes];
-  const staysAsItIs = ({ case: does }: ChangeValue) =>
-    does === "itemTick" || does === "itemUntick" || does?.startsWith("draft");
-  const drafted = changes.filter((each) => !staysAsItIs(each) && changesPlan(view, each));
+  const drafted = changesDrafted(view, changes);
   const others = changes.filter((each) => !drafted.includes(each));
   const isItem = (id: string) => view.item(id) !== undefined;
   return [...others, ...inDraft(budget.id, draftId, drafted, isItem)];

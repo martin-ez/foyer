@@ -18,10 +18,12 @@ export type ListRules = {
 
 /** One page while it's open: which of its items are unfolded, and what was typed on it. */
 export class Paper {
-  /** The item the page is of. */
+  /** The item the page is of, or the place, when it lists what's on a day. */
   readonly id: string;
   /** What the page goes by where someone is: the item's id, or "inbox". */
   readonly pageId: string;
+  /** The day whose things the page lists, or null on an item's own page. */
+  readonly day: string | null;
   /** When it opened, in milliseconds since 1970. */
   readonly since = Date.now();
   /** The items whose rows show under them. */
@@ -33,9 +35,14 @@ export class Paper {
   /** Whether only words go here, and no items. */
   readonly onlyWords: boolean;
 
-  constructor(id: string, pageId: string, { onlyWords = false } = {}) {
+  constructor(
+    id: string,
+    pageId: string,
+    { day = null, onlyWords = false }: { day?: string | null; onlyWords?: boolean } = {},
+  ) {
     this.id = id;
     this.pageId = pageId;
+    this.day = day;
     this.onlyWords = onlyWords;
   }
 
@@ -71,6 +78,15 @@ export class Paper {
               .map((each) => ({ row: each, parentId: row.id, inside: [] }))
           : [],
     }));
+  }
+
+  /** These rows in the order the page shows them, without those it doesn't. */
+  inOrder(view: HouseholdView, ids: readonly string[]): string[] {
+    const shown = this.rows(view).flatMap(({ row, inside }) => [
+      row,
+      ...inside.map((each) => each.row),
+    ]);
+    return shown.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
   }
 
   /** The row right above another as the page shows them, or null at the top. */

@@ -10,6 +10,7 @@ import { PaintMixed } from "./design/paint";
 import { homeAt, pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
 import type { Library } from "./frame/library";
+import { messages } from "./frame/messages";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
 import { useStore } from "./frame/store";
@@ -21,6 +22,9 @@ import { Household } from "./household/household";
 import { HouseholdContext, useView } from "./household/household-context";
 import { libraryOf } from "./household/library";
 import { running } from "./household/running";
+import { Holding } from "./moving/holding";
+import { HoldingContext } from "./moving/holding-context";
+import { browserPhotos } from "./pictures/browser-photos";
 import { signInWithGoogle, useSession } from "./session";
 import { googleCalendar } from "./settings/google-of-household";
 import { isDark, look } from "./settings/look";
@@ -112,6 +116,7 @@ function InStep({
   const sync = useSync(memberId, {
     onEnded,
     onRefused: (refused) => told.household?.sayRefused(refused),
+    onPictureRefused: (why) => messages.say(why),
     onGone: (...gone) => told.household?.noteGone(...gone),
   });
   const [household] = useState(() => new Household(sync, signOut));
@@ -158,7 +163,8 @@ function Ready({
   wayTo = pages.wayTo;
   places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
   const at = places;
-  const [editor] = useState(() => new Editor(household, sync, at));
+  const [editor] = useState(() => new Editor(household, sync, at, browserPhotos));
+  const [holding] = useState(() => new Holding(editor, household));
   const library = useMemo(
     () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
     [pages, editor],
@@ -166,6 +172,8 @@ function Ready({
   useLayoutEffect(() => {
     const stops = [
       editor.follow(),
+      editor.pictures.follow(),
+      holding.follow(),
       followPages(household, at),
       followDraft(household, at),
       whenHidden(() => editor.save()),
@@ -173,10 +181,12 @@ function Ready({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [editor, household]);
+  }, [editor, holding, household]);
   return (
     <EditorContext value={editor}>
-      <Frame library={library} places={at} />
+      <HoldingContext value={holding}>
+        <Frame library={library} places={at} />
+      </HoldingContext>
     </EditorContext>
   );
 }

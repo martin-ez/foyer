@@ -1,0 +1,150 @@
+import {
+  type RefObject,
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { HostInstance, ViewProps } from "react-native";
+import { Motion } from "./motion";
+import type { MovedLook } from "./moved-look";
+import { elementOf } from "./moved-view";
+import { paces } from "./tokens";
+
+/** The part of the screen's left edge where a swipe is the frame's, for the way back or the menu. */
+export const leftEdge = 28;
+
+const takesHold = 10;
+const flick = { points: 24, speed: 0.3 };
+const wheelTurns = 30;
+
+/** What turns something such as a month to the one before or after it. */
+export type Turning = {
+  /** The view that's swiped, which is as wide as each month in it. */
+  view: RefObject<HostInstance | null>;
+  /** What moves the months in it, and how they lie as it does. */
+  shift: { motion: Motion; look: MovedLook };
+  swipes: ViewProps;
+  /** Turns to the one after, or to the one before for -1. */
+  turn: (by: number) => void;
+  /** Lets go of a swipe that began, for something else to take the finger. */
+  drop: () => void;
+};
+
+/** Turns something by a swipe to the side: `at` says which one is shown, and `onTurned` shows the
+ *  one after, or the one before for -1. A swipe turns once it's `past` that share of the width, or
+ *  quick enough. */
+export function useTurning(at: string, onTurned: (by: number) => void, past = 0.3): Turning {
+  const view = useRef<HostInstance>(null);
+  const [motion] = useState(() => new Motion(0));
+  const [width, setWidth] = useState(0);
+  const latest = useRef({ onTurned, width, past });
+  latest.current = { onTurned, width, past };
+  useLayoutEffect(() => {
+    if (!view.current) return;
+    const element = elementOf(view.current);
+    const look = () => setWidth(element.offsetWidth);
+    look();
+    const sizes = new ResizeObserver(look);
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, []);
+
+  const acts = useMemo(() => {
+    let pull: { x: number; at: number; holds: boolean } | null = null;
+    let going: number | null = null;
+    let isLanding = false;
+    const waiting: number[] = [];
+    let wheel = 0;
+    let swiped = false;
+    const land = () => {
+      const by = going;
+      if (by === null) return;
+      going = null;
+      isLanding = true;
+      latest.current.onTurned(by);
+    };
+    const turn = (by: number) => {
+      if (going !== null || isLanding) {
+        waiting.push(by);
+        land();
+        return;
+      }
+      going = by;
+      motion.to(-by, paces.turn, land);
+    };
+    const letGo = (x: number, now: number) => {
+      const from = pull;
+      pull = null;
+      if (!from?.holds) return;
+      const moved = x - from.x;
+      const isFlick =
+        Math.abs(moved) > flick.points && Math.abs(moved) / (now - from.at) > flick.speed;
+      const { width, past } = latest.current;
+      if (isFlick || Math.abs(moved) > width * past) turn(moved < 0 ? 1 : -1);
+      else motion.to(0, paces.turn);
+    };
+    const swipes = {
+      onPointerDown: ({ nativeEvent: { pageX }, timeStamp }) => {
+        swiped = false;
+        pull = pageX < leftEdge ? null : { x: pageX, at: timeStamp, holds: false };
+      },
+      onPointerMove: ({ nativeEvent: { pageX, pointerId } }) => {
+        if (!pull) return;
+        const moved = pageX - pull.x;
+        if (!pull.holds && Math.abs(moved) < takesHold) return;
+        if (!pull.holds) {
+          pull.holds = true;
+          swiped = true;
+          land();
+          if (view.current) elementOf(view.current).setPointerCapture(pointerId);
+        }
+        motion.set(Math.max(-1, Math.min(1, moved / (latest.current.width || 1))));
+      },
+      onPointerUp: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
+      onPointerCancel: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
+      onClickCapture: (event: { stopPropagation: () => void }) => {
+        if (swiped) event.stopPropagation();
+      },
+      onWheel: ({ deltaX }: { deltaX: number }) => {
+        wheel += deltaX;
+        if (Math.abs(wheel) < wheelTurns || motion.value !== 0) return;
+        turn(wheel > 0 ? 1 : -1);
+        wheel = 0;
+      },
+    } as ViewProps;
+    const drop = () => {
+      pull = null;
+      if (going === null) motion.set(0);
+    };
+    const landed = () => {
+      isLanding = false;
+      motion.set(0);
+      const by = waiting.shift();
+      if (by !== undefined) turn(by);
+    };
+    return { swipes, turn, drop, landed };
+  }, [motion]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another one starts in its place.
+  useLayoutEffect(() => acts.landed(), [acts, at]);
+  const look = { translateX: { at: [-1, 1], is: [-width, width] } };
+  return {
+    view,
+    shift: { motion, look },
+    swipes: acts.swipes,
+    turn: acts.turn,
+    drop: acts.drop,
+  };
+}
+
+/** Which of the one shown and those on its sides to draw, in order: the sides wait until there's
+ *  time for them, so that they never hold up the one shown. `beside` gives the one that's `by`
+ *  after another. */
+export function useAround(at: string, beside: (at: string, by: number) => string): string[] {
+  const readyAround = useDeferredValue<string | null>(at, null);
+  if (readyAround === null) return [at];
+  const around = [-1, 0, 1].map((by) => beside(at, by));
+  const ready = [-1, 0, 1].map((by) => beside(readyAround, by));
+  return around.filter((each) => each === at || ready.includes(each));
+}

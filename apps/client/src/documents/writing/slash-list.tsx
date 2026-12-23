@@ -3,11 +3,13 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { Pressable, type Role, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Drawing } from "../design/drawing";
+import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
 import { keepsCaret } from "../design/views";
 import { Words } from "../design/words";
 import type { Slash } from "./editor";
 import { useEditor } from "./editor-context";
+import type { SlashChoice } from "./slash";
 
 /** What an empty line can become, above the toolbar, with the one Return takes in the light. */
 export function SlashList({ slash: { choices, lit } }: { slash: Slash }) {
@@ -42,8 +44,9 @@ const marks: Record<Exclude<RowKind, "task">, string> = {
   [LineKind.NUMBER]: "1.",
 };
 
-function KindMark({ kind }: { kind: RowKind }) {
+function KindMark({ kind }: { kind: SlashChoice["kind"] }) {
   const { colours, grow } = useDesign();
+  if (kind === LineKind.PICTURE) return <Picture icon="picture" size={20} line="strong" />;
   if (kind !== "task") return <Words kind="choice">{marks[kind]}</Words>;
   return (
     <Drawing width={grow(18)} height={grow(18)} box={[22, 22]}>

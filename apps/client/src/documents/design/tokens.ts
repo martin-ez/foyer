@@ -51,6 +51,8 @@ export const paces = {
   unfold: { duration: 160, curve: curves.fade },
   /** A month taking its place after a swipe, and a wheel after a turn. */
   turn: { duration: 240, curve: curves.settle },
+  /** A picture opening large, and going back. */
+  picture: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
@@ -159,11 +161,31 @@ const kinds = {
   /** The days of a month. */
   day: { face: gabarito, size: 16, line: 28, weight: 400, colour: "ink" },
   dayChosen: { face: gabarito, size: 16, line: 28, weight: 700, colour: "ink" },
+  /** The number of a day of the calendar's month, and what's in it: something with a time or a name,
+   *  and something that lasts several days. */
+  monthDay: { face: gabarito, size: 15, line: 28, weight: 600, colour: "ink" },
+  inDay: { face: gabarito, size: 12, line: 15, weight: 500, colour: "ink" },
+  overDays: { face: gabarito, size: 12, line: 14, weight: 500, colour: "ink" },
+  /** What's named above the hours of a day. */
+  aboveHours: { face: gabarito, size: 15, line: 28, weight: 500, colour: "strong" },
+  /** An hour, something at one, and when it starts and ends. */
+  hour: { face: gabarito, size: 12, line: 12, weight: 400, colour: "label" },
+  atHour: { face: gabarito, size: 15, line: 20, weight: 500, colour: "ink" },
+  hours: { face: gabarito, size: 13, line: 20, weight: 400, colour: "strong" },
   /** The number a wheel is on, and those around it. */
   wheel: { face: gabarito, size: 19, line: 32, weight: 600, colour: "ink" },
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
   /** The initial of someone who's writing. */
   writerInitial: { face: gabarito, size: 12, line: 22, weight: 700, colour: "onInk" },
+  /** Under a large mark that's pressed, such as a space to send something to. */
+  underMark: { face: gabarito, size: 13, line: 16, weight: 500, colour: "ink" },
+  /** How many rows are chosen. */
+  chosenCount: { face: gabarito, size: 15, line: 22, weight: 500, colour: "ink" },
+  /** What a picture shows, under it, and under one that's opened. */
+  caption: { face: shantell, size: 15, line: 22, weight: 450, colour: "label" },
+  openedCaption: { face: shantell, size: 17, line: 25, weight: 450, colour: "ink" },
+  /** Over a picture, such as that it's being sent. */
+  onPicture: { face: gabarito, size: 13, line: 18, weight: 500, colour: "ink" },
   /** What a message says. */
   message: { face: gabarito, size: 15, line: 20, weight: 500, colour: "onInk" },
 } satisfies Record<string, Set>;
@@ -205,6 +227,8 @@ export const spacing = {
   heading: 16,
   /** Between two things that belong together. */
   close: 6,
+  /** Between two names in a day of the month. */
+  names: 2,
   /** Between two things side by side. */
   beside: 10,
   /** Around what's in a card. */
@@ -244,8 +268,12 @@ export const sizes = {
   shareBar: 14,
   /** The dot that says something needs a look. */
   dot: 9,
+  /** The dot at the start of the line that says when it is now. */
+  nowDot: 8,
   /** The mark in front of an item. */
   mark: 22,
+  /** The mark of a task in a block of the calendar. */
+  blockMark: 14,
   /** The mark in front of an item's title. */
   titleMark: 24,
   /** The bar at the top of a page, under what the device draws there. */
@@ -259,6 +287,12 @@ export const sizes = {
   tool: 36,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
+  /** A space to send something to, and what can be done with the rows someone chose. */
+  spaceTile: 74,
+  tile: 56,
+  /** The tallest a picture is on a page, and the widest its caption. */
+  picture: 320,
+  caption: 480,
 } as const;
 
 /** How much of the screen's top and bottom stays clear on a device that draws nothing there. */
@@ -276,8 +310,13 @@ export const radii = {
   list: 16,
   /** Rows of the menu. */
   row: 11,
+  /** What's at an hour of the calendar. */
+  block: 9,
   /** Messages. */
   message: 14,
+  /** A picture on a page, and one that's opened. */
+  picture: 12,
+  openedPicture: 10,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
   /** The strip of the Budget, its parts, and the bars of its rows. */
@@ -324,6 +363,18 @@ export const lines = {
   bold: 0.55,
   /** The caret of someone else who's writing. */
   caret: 1.5,
+  /** Under the name of something that's linked. */
+  link: 1.5,
+  /** Where a row someone holds would land. */
+  landing: 3,
+  /** The line across a day's hours that says when it is now. */
+  now: 2,
+  /** The edge in a space's colour before a name in the month. */
+  nameEdge: 2,
+  /** The small ring before how many tasks a day has. */
+  count: 1.5,
+  /** The outline of something at an hour while someone names it. */
+  naming: 2,
   /** Words crossed out. */
   crossOut: 1.9,
   /** Around what the keyboard is on. */

@@ -73,3 +73,8 @@ export function on(day: string, time?: string): When {
     timeZone: "Europe/Madrid",
   });
 }
+
+/** From one day to another, both in it. */
+export function lasting(first: string, last: string): When {
+  return create(WhenSchema, { starts: first, ends: last });
+}

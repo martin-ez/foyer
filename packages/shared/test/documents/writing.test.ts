@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import {
+  addPicture,
   addRow,
   type ChangeValue,
   type DocumentRow,
@@ -7,7 +8,6 @@ import {
   isId,
   joinToAbove,
   leaveRow,
-  moveToEnd,
   openLine,
   putInside,
   type RowKind,
@@ -177,7 +177,7 @@ describe("moving a row between documents", () => {
     );
 
   it("puts it at the end of the item above", () => {
-    const put = putInside(rowsOf(task("a"), task("b")), "b", () => inside("x", "y"));
+    const put = putInside(rowsOf(task("a"), task("b")), ["b"], () => inside("x", "y"));
     expect(put).toMatchObject({
       parentId: "a",
       changes: [{ case: "move", value: { id: "b", parentId: "a" } }],
@@ -186,20 +186,49 @@ describe("moving a row between documents", () => {
   });
 
   it("puts it nowhere without an item right above", () => {
-    expect(putInside(rowsOf(line("a"), task("b")), "b", () => [])).toBeNull();
-    expect(putInside(rowsOf(task("b")), "b", () => [])).toBeNull();
+    expect(putInside(rowsOf(line("a"), task("b")), ["b"], () => [])).toBeNull();
+    expect(putInside(rowsOf(task("b")), ["b"], () => [])).toBeNull();
   });
 
   it("takes it out to the place after the item it was in", () => {
-    const [change] = takeOut({ id: home, rows: rowsOf(task("a"), task("c")) }, "a", "x");
+    const [change] = takeOut({ id: home, rows: rowsOf(task("a"), task("c")) }, "a", ["x"]);
     expect(change).toMatchObject({ case: "move", value: { id: "x", parentId: home } });
     expect(positionIn(change) > "A" && positionIn(change) < "B").toBe(true);
   });
 
-  it("takes it to the end of another document", () => {
-    const [change] = moveToEnd({ id: "a", rows: inside("x", "y") }, "b");
-    expect(change).toMatchObject({ case: "move", value: { id: "b", parentId: "a" } });
-    expect(positionIn(change) > "C").toBe(true);
+  it("moves several together, in the order they were in", () => {
+    const rows = rowsOf(task("a"), task("b"), line("c"), task("d"));
+    const put = putInside(rows, ["b", "d"], () => []);
+    const [one, other] = put?.changes ?? [];
+    expect(put?.parentId).toBe("a");
+    expect([one, other]).toMatchObject([{ value: { id: "b" } }, { value: { id: "d" } }]);
+    expect(positionIn(one) < positionIn(other)).toBe(true);
+  });
+});
+
+describe("adding a picture", () => {
+  const picture = { pictureId: "1", width: 4, height: 3 };
+
+  it("puts it on a line of its own after the row someone is on, or first", () => {
+    const rows = rowsOf(line("a"), line("b"));
+    const { id, changes } = addPicture({ id: home, rows }, "a", picture);
+    const value = { lineId: id, parentId: home, kind: PICTURE, picture };
+    expect(changes).toMatchObject([{ case: "lineCreate", value }]);
+    const placeOf = ({ changes: [made] }: { changes: ChangeValue[] }) =>
+      made?.case === "lineCreate" ? made.value.position : "";
+    const [after, first] = [
+      placeOf({ changes }),
+      placeOf(addPicture({ id: home, rows }, null, picture)),
+    ];
+    expect(first < "A" && "A" < after && after < "B").toBe(true);
+  });
+
+  it("puts it in place of a line of text without words", () => {
+    const rows = rowsOf(line("a"), line("b", { text: "" }));
+    expect(addPicture({ id: home, rows }, "b", picture).changes).toMatchObject([
+      { case: "delete", value: { id: "b" } },
+      { case: "lineCreate" },
+    ]);
   });
 });
 

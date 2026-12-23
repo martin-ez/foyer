@@ -7,13 +7,13 @@ export { byPosition, isPosition, orderBetween, positionAtEnd } from "../order";
 export { datesBefore, datesOf, type RepeatRule, type SeriesRule, type Weekday } from "../repeat";
 export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour";
 export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
+export { minutesOf, timeOfDay } from "../time";
 export {
   type ChangeValue,
   change,
   type DocumentRow,
   documentRows,
   type ItemHolds,
-  moveRow,
   newRow,
   titleAndRest,
   turnIntoItem,
@@ -62,6 +62,16 @@ export {
 } from "./budget-plan";
 export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
 export {
+  type Clock,
+  comingUp,
+  type DatedHousehold,
+  type DatedItem,
+  type DayHolds,
+  datesBetween,
+  holdsOn,
+  onToday,
+} from "./days";
+export {
   changesBackTo,
   draftNameLimit,
   draftNameProblem,
@@ -100,6 +110,7 @@ export {
   type WhenValue,
   whenProblem,
 } from "./item";
+export { linkAlone, linkChoices, mentionsOf } from "./links";
 export {
   amountTyped,
   amountWords,
@@ -108,6 +119,7 @@ export {
   roundAmountWords,
   titleAndAmount,
 } from "./money";
+export { isHeading, moveRows, moveRowsToEnd, movesAlong, stepRows } from "./moving";
 export {
   type BudgetOften,
   budgetOftens,
@@ -121,6 +133,15 @@ export {
   pictureLimits,
   pictureStorageLimit,
 } from "./picture";
+export {
+  addAt,
+  addTaskOn,
+  inTimeZone,
+  moveDate,
+  moveToSpace,
+  putOn,
+  putOnPage,
+} from "./planning";
 export {
   formatRepeat,
   moveDates,
@@ -173,6 +194,7 @@ export {
   writeText,
 } from "./text";
 export { shownIn } from "./time-zone";
+export { type Things, takesBack, type Undoing } from "./undoing";
 export {
   endingOn,
   lasting,
@@ -183,13 +205,14 @@ export {
   withoutTime,
 } from "./when";
 export {
+  addPicture,
   addRow,
   type DocumentRows,
   holdsWords,
   joinToAbove,
   leaveRow,
-  moveToEnd,
   openLine,
+  type PictureValue,
   putInside,
   type RowKind,
   stopTask,

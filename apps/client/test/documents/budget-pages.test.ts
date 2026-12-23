@@ -149,7 +149,7 @@ describe("a kind's page", () => {
     const gym = device.item(SUBSCRIPTION, "Gym", 36_99);
     device.draft();
     const dentist = device.item(EXPENSE, "Dentist", 40_00);
-    moveTo(device.household, gym, BUDGET);
+    moveTo(device.household, device.editor, gym, BUDGET);
 
     expect(rowFacts(now(), dentist, "budget")).toMatchObject({ isAdded: true, from: null });
     expect(rowFacts(now(), gym, "budget")).toMatchObject({

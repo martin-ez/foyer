@@ -1,4 +1,4 @@
-import { plainText } from "@foyer/shared/documents";
+import { isIsoDate, plainText } from "@foyer/shared/documents";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
@@ -46,5 +46,5 @@ export function followPages(household: Household, places: Places): () => void {
 }
 
 function isOwnId(id: string): boolean {
-  return id.includes("-");
+  return id.includes("-") && !isIsoDate(id);
 }

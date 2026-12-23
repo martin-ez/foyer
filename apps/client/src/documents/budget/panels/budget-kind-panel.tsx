@@ -35,7 +35,7 @@ export function BudgetKindPanel({
         const [now, heading] = [budgetOf(view, today), view.rows.line.get(id)];
         return now && heading ? headingToItem(heading, rowsOfKind(now, chosen), today) : null;
       });
-    } else if (chosen !== kind) moveTo(household, on.id, chosen);
+    } else if (chosen !== kind) moveTo(household, editor, on.id, chosen);
     const staysOnPage = on.isTitle || on.paper.pageId === budgetPageId || chosen === kind;
     if (staysOnPage) editor.closePanel();
     else editor.stop();

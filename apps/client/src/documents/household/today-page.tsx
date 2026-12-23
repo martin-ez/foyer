@@ -1,0 +1,36 @@
+import { onToday } from "@foyer/shared/documents";
+import { use, useMemo } from "react";
+import { View } from "react-native";
+import { onlySpoken } from "../design/views";
+import { Words } from "../design/words";
+import { EmptyPlace } from "../frame/empty-place";
+import { PlacePage } from "../frame/paper-page";
+import { PagePartsContext } from "../frame/parts";
+import { NotSentRow } from "../not-sent/not-sent-row";
+import { CaretInSight } from "../writing/caret-in-sight";
+import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
+import { Paper } from "../writing/paper";
+import { useClock } from "./clock";
+import { longDayWords } from "./date-words";
+
+/** What the household has to do and where it has to be today, from wherever it lives. */
+export function TodayPage() {
+  const { today } = useClock();
+  const parts = use(PagePartsContext);
+  const paper = useMemo(() => new Paper("today", "today", { day: today }), [today]);
+  useAddsHere(paper);
+  const rows = useDatedRows(paper, onToday);
+  const tasks = rows.filter(({ task }) => task);
+  const allDone = tasks.length > 0 && tasks.every(({ tickedBy }) => tickedBy !== null);
+  return (
+    <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(today)}>
+      <NotSentRow />
+      <DatedRows paper={paper} rows={rows} />
+      {rows.length === 0 ? <EmptyPlace place="today" /> : null}
+      <View aria-live="polite" style={onlySpoken}>
+        {allDone ? <Words kind="detail">Everything for today is done</Words> : null}
+      </View>
+      <CaretInSight paper={paper} parts={parts} />
+    </PlacePage>
+  );
+}

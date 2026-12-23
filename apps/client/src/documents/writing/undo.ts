@@ -1,0 +1,193 @@
+import { type ChangeValue, idsChangedBy, takesBack, type Undoing } from "@foyer/shared/documents";
+import { messages } from "../frame/messages";
+import { clock } from "../household/clock";
+import { changesDrafted, draftAsNow } from "../household/drafted";
+import type { Household } from "../household/household";
+import type { PictureFiles } from "../sync/sync";
+
+/** Words someone typed in a row or a title: what it said before, or null when that made the row, what
+ *  it says now, and what was chosen in it before, which is where the caret goes back to. */
+export type Typed<Place extends { id: string }> = {
+  at: Place;
+  before: string | null;
+  after: string;
+  from: number;
+  to: number;
+};
+
+/** Where words are typed, for taking them back. */
+export type Words<Place extends { id: string }> = {
+  /** Whether a row or a title still says what was typed there. */
+  areAsLeft(typed: Typed<Place>): boolean;
+  /** Puts back what was typed over. False when it can't be written in, which it says. */
+  putBack(typed: Typed<Place>): boolean;
+};
+
+/** One thing someone did, which can be taken back as a whole. */
+export type Done = { readonly id: number };
+
+type Part<Place extends { id: string }> = { typed: Typed<Place> } | { undoing: Undoing };
+
+type Entry<Place extends { id: string }> = Done & {
+  parts: Part<Place>[];
+  ids: Set<string>;
+  typedAt: number;
+};
+
+const mostKept = 50;
+
+const typingPause = 1_000;
+
+/** What someone did on the pages since the app opened, to take back one thing at a time, the last one
+ *  first. Only what they did is taken back, and nothing that someone else has changed since. */
+export class Undo<Place extends { id: string }> {
+  readonly #household: Household;
+  readonly #words: Words<Place>;
+  readonly #entries: Entry<Place>[] = [];
+  #last = 0;
+  #together: Entry<Place> | null = null;
+
+  constructor(household: Household, words: Words<Place>) {
+    this.#household = household;
+    this.#words = words;
+  }
+
+  /** Makes changes as one thing someone did. Gives null when they can't be made, which it says, or
+   *  there's nothing to change. */
+  make(...changes: ChangeValue[]): Done | null {
+    const undoing = this.#changed(changes);
+    return undoing && this.#note({ undoing }, changes.flatMap(idsChangedBy));
+  }
+
+  /** Adds a picture with changes that make its line, as part of something they did when that was the
+   *  last thing. */
+  addPicture(files: PictureFiles, changes: ChangeValue[], done: Done | null): Done {
+    const undoing = this.#changedBy(changes, () => this.#household.makePicture(files, ...changes));
+    const last = this.#entries.at(-1);
+    if (!done || last?.id !== done.id) {
+      return this.#note({ undoing }, changes.flatMap(idsChangedBy));
+    }
+    last.parts.push({ undoing });
+    return last;
+  }
+
+  /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
+   *  go with it when it's taken back. */
+  follow(...changes: ChangeValue[]): boolean {
+    const undoing = this.#changed(changes);
+    const last = this.#together ?? this.#entries.at(-1);
+    if (undoing && last && changes.flatMap(idsChangedBy).some((id) => last.ids.has(id))) {
+      last.parts.push({ undoing });
+    }
+    return undoing !== null;
+  }
+
+  /** Notes words someone typed. What's typed in one row without a pause is taken back at once. */
+  typed(typed: Typed<Place>) {
+    if (typed.before === typed.after) return;
+    const last = this.#entries.at(-1);
+    const [part] = last?.parts.slice(-1) ?? [];
+    const goesOn =
+      last &&
+      !this.#together &&
+      part &&
+      "typed" in part &&
+      part.typed.at.id === typed.at.id &&
+      part.typed.after === typed.before &&
+      Date.now() - last.typedAt < typingPause;
+    if (goesOn) {
+      part.typed = { ...part.typed, after: typed.after };
+      last.typedAt = Date.now();
+    } else this.#note({ typed }, [typed.at.id]).typedAt = Date.now();
+  }
+
+  /** Runs something whose parts are taken back together. */
+  together<Result>(work: () => Result): Result {
+    if (this.#together) return work();
+    this.#last += 1;
+    const entry = { id: this.#last, parts: [], ids: new Set<string>(), typedAt: 0 };
+    this.#together = entry;
+    try {
+      return work();
+    } finally {
+      this.#together = null;
+      if (entry.parts.length > 0) this.#keep(entry);
+    }
+  }
+
+  /** Takes back one thing someone did, or the last one. False when there's nothing left of it to
+   *  take back. When it can't be, it says why. */
+  takeBack(done?: Done): boolean {
+    const at = done
+      ? this.#entries.findIndex(({ id }) => id === done.id)
+      : this.#entries.length - 1;
+    const [entry] = at < 0 ? [] : this.#entries.splice(at, 1);
+    if (!entry) return false;
+    for (const part of entry.parts.toReversed()) {
+      if (!this.#isAsLeft(part)) {
+        messages.say("It has changed since, so it can’t be undone");
+        return true;
+      }
+      if ("undoing" in part) {
+        if (!this.#household.make(...part.undoing.changes)) return true;
+      } else if (!this.#words.putBack(part.typed)) return true;
+    }
+    return true;
+  }
+
+  /** Forgets all of it, once what's shown isn't what it was done to, such as when a draft opens. */
+  forget() {
+    this.#entries.length = 0;
+  }
+
+  #isAsLeft(part: Part<Place>): boolean {
+    if ("undoing" in part) return part.undoing.isAsLeft(this.#household.view.get().rows);
+    return this.#words.areAsLeft(part.typed);
+  }
+
+  #changed(changes: readonly ChangeValue[]): Undoing | null {
+    if (changes.length === 0) return null;
+    let isMade = true;
+    const undoing = this.#changedBy(changes, () => {
+      isMade = this.#household.make(...changes);
+    });
+    return isMade ? undoing : null;
+  }
+
+  #changedBy(changes: readonly ChangeValue[], make: () => void): Undoing {
+    const before = this.#household.view.get();
+    make();
+    const after = this.#household.view.get();
+    const { today } = clock.get();
+    const takesBackOf = (some: readonly ChangeValue[]) =>
+      takesBack(before.rows, after.rows, some, today);
+    if (!before.draft) return takesBackOf(changes);
+    const drafted = changesDrafted(before, changes);
+    const inDraft = takesBackOf(drafted);
+    const others = takesBackOf(changes.filter((each) => !drafted.includes(each)));
+    const ids = [...new Set(drafted.flatMap(idsChangedBy))].filter(
+      (id) => before.has(id) || after.has(id),
+    );
+    return {
+      changes: [...others.changes, ...draftAsNow(before, before.draft.id, ids)],
+      isAsLeft: (now) => others.isAsLeft(now) && inDraft.isAsLeft(now),
+    };
+  }
+
+  #note(part: Part<Place>, ids: readonly string[]): Entry<Place> {
+    let entry = this.#together;
+    if (!entry) {
+      this.#last += 1;
+      entry = { id: this.#last, parts: [], ids: new Set(), typedAt: 0 };
+      this.#keep(entry);
+    }
+    entry.parts.push(part);
+    for (const id of ids) entry.ids.add(id);
+    return entry;
+  }
+
+  #keep(entry: Entry<Place>) {
+    this.#entries.push(entry);
+    if (this.#entries.length > mostKept) this.#entries.shift();
+  }
+}

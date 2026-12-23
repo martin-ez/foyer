@@ -1,0 +1,85 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { monthFacts } from "../../src/documents/calendar/month-facts";
+import { clock, lasting, on, PretendHousehold } from "./pretend-household";
+
+const event = { task: false, position: "" };
+
+let household: PretendHousehold;
+beforeEach(() => {
+  household = new PretendHousehold();
+});
+
+const weeks = (month = "2026-12-01") => monthFacts(household.view, clock, month);
+const dayOf = (day: string) =>
+  weeks()
+    .flatMap(({ days }) => days)
+    .find((each) => each.day === day);
+
+describe("a day of the month", () => {
+  it("names what's on, with what has no time first", () => {
+    household.item("Dinner", { ...event, when: on("2026-12-24", "20:00") });
+    household.item("Lunch", { ...event, when: on("2026-12-24", "13:00") });
+    household.item("Clara’s birthday", { ...event, when: on("2026-12-24") });
+
+    const { names = [] } = dayOf("2026-12-24") ?? {};
+
+    expect(names.map(({ name, hasTime }) => [name, hasTime])).toEqual([
+      ["Clara’s birthday", false],
+      ["Lunch", true],
+      ["Dinner", true],
+    ]);
+  });
+
+  it("counts the tasks that only have a date, without those done", () => {
+    const cards = household.item("Post the cards", { when: on("2026-12-22") });
+    household.item("Pay the plumber", { when: on("2026-12-22") });
+    expect(dayOf("2026-12-22")).toMatchObject({ names: [], toDo: 2 });
+
+    household.tick(cards);
+
+    expect(dayOf("2026-12-22")?.toDo).toBe(1);
+  });
+
+  it("names a task with a time, and shows it done", () => {
+    const vet = household.item("Take the cat to the vet", { when: on("2026-12-22", "10:00") });
+    household.tick(vet);
+
+    expect(dayOf("2026-12-22")).toMatchObject({
+      names: [{ name: "Take the cat to the vet", isDone: true }],
+      toDo: 0,
+    });
+  });
+
+  it("shows every date of what repeats, each leading to its own", () => {
+    const swimming = household.item("Swimming", {
+      ...event,
+      when: on("2026-12-15", "17:00"),
+      repeat: "FREQ=WEEKLY;BYDAY=TU",
+    });
+
+    const named = weeks()
+      .flatMap(({ days }) => days)
+      .filter(({ names }) => names.length > 0);
+
+    expect(named.map(({ day }) => day)).toEqual(["2026-12-15", "2026-12-22", "2026-12-29"]);
+    expect(new Set(named.map(({ names }) => names[0]?.place)).size).toBe(3);
+    expect(named.every(({ names }) => names[0]?.place.includes(swimming))).toBe(true);
+  });
+
+  it("says whether it's in the month", () => {
+    expect(dayOf("2026-11-30")?.isInMonth).toBe(false);
+    expect(dayOf("2026-12-01")?.isInMonth).toBe(true);
+  });
+});
+
+describe("something that lasts several days", () => {
+  it("is a bar in each week it's in, and in no day's names", () => {
+    household.item("Grandma", { ...event, when: lasting("2026-12-26", "2026-12-29") });
+
+    const bars = weeks().map(({ bars }) => bars.map(({ name, from, to }) => [name, from, to]));
+
+    expect(bars).toEqual([[], [], [], [["Grandma", 5, 6]], [["Grandma", 0, 1]]]);
+    expect(dayOf("2026-12-26")).toMatchObject({ names: [], lanes: 1 });
+    expect(dayOf("2026-12-25")?.lanes).toBe(0);
+  });
+});

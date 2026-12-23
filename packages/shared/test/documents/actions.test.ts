@@ -4,7 +4,6 @@ import {
   type DocumentRow,
   documentRows,
   isId,
-  moveRow,
   newRow,
   titleAndRest,
   turnIntoItem,
@@ -92,25 +91,6 @@ describe("a new row", () => {
       { case: "lineCreate", value: { parentId: id, text: "Ask [](item:1)" } },
     ]);
     expect(orderAfter(rows, changes)).toEqual(["bullet", "number", "task", id, "plan", "heading"]);
-  });
-});
-
-describe("moving a row", () => {
-  it("puts it after another, or first, wherever it comes from", () => {
-    const rows = rowsOf([item("b", "B")], [line("a", "A"), line("c", "C")]);
-
-    expect(orderAfter(rows, moveRow(home, rows, "c", "a"))).toEqual(["a", "c", "b"]);
-    expect(orderAfter(rows, moveRow(home, rows, "c", null))).toEqual(["c", "a", "b"]);
-    expect(orderAfter(rows, moveRow(home, rows, "new", "b"))).toEqual(["a", "b", "new", "c"]);
-    expect(moveRow(home, rows, "c", "a")).toMatchObject([
-      { case: "move", value: { id: "c", parentId: home } },
-    ]);
-  });
-
-  it("makes room between rows that share a position", () => {
-    const rows = rowsOf([], [line("a", "B"), line("b", "B"), line("c", "B")]);
-
-    expect(orderAfter(rows, moveRow(home, rows, "new", "a"))).toEqual(["a", "new", "b", "c"]);
   });
 });
 

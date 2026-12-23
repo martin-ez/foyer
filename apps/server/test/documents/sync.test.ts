@@ -567,6 +567,37 @@ describe("without a connection", () => {
     expect(phone.words(home)).toEqual(["Milk"]);
   });
 
+  it("makes a line again when its deletion is undone before either was sent", async () => {
+    phone.goOffline();
+    const eggs = newId();
+    phone.make(lineCreate(eggs, home, "Eggs"));
+    phone.make(change("delete", { id: eggs }));
+
+    phone.make(change("restore", { id: eggs }));
+
+    expect(phone.words(home)).toEqual(["Milk", "Eggs"]);
+    phone.goOnline();
+    await bothShow(home, ["Milk", "Eggs"]);
+    expect(phone.refused).toEqual([]);
+  });
+
+  it("shows what was deleted again as soon as it's undone", async () => {
+    const [trip, ticket] = [newId(), newId()];
+    phone.make(itemCreate(trip, home, { title: "Trip" }));
+    phone.make(lineCreate(ticket, trip, "Ticket"));
+    await phone.sent();
+    phone.goOffline();
+    phone.make(change("delete", { id: trip }));
+    expect(phone.words(trip)).toEqual([]);
+
+    phone.make(change("restore", { id: trip }));
+
+    expect(phone.words(home)).toEqual(["Milk", "Trip"]);
+    expect(phone.words(trip)).toEqual(["Ticket"]);
+    phone.goOnline();
+    await bothShow(trip, ["Ticket"]);
+  });
+
   it("forgets a tick that's taken back before it was sent", async () => {
     const bins = newId();
     phone.make(itemCreate(bins, home, { title: "Bins", task: true }));
@@ -848,6 +879,16 @@ describe("a picture", () => {
     await laptop.shows(() => expect(laptop.words(home)).toHaveLength(3));
   });
 
+  it("stays here when the household doesn't take it, and the app hears why", async () => {
+    const picture = { ...files(), picture: jpeg(2400, 1800) };
+    phone.makePicture(picture, lineOf(picture.pictureId));
+    await phone.shows(({ pictures }) => expect(pictures.get(picture.pictureId)).toBe("failed"));
+    expect(phone.refusedPictures).toEqual([
+      "A picture can't be more than 1920 pixels on its longest side.",
+    ]);
+    expect(await phone.sync.pictureFiles(picture.pictureId)).toMatchObject(picture);
+  });
+
   it("is sent from a browser that keeps nothing", async () => {
     const disk = { ...memoryStorage(), readPicture: async () => null };
     const app = await OpenApp.open(alex, { disk });
@@ -869,6 +910,26 @@ describe("a picture", () => {
 
     expect(phone.state.pictures.size).toBe(0);
     expect(await phone.sync.pictureFiles(picture.pictureId)).toBeNull();
+  });
+});
+
+describe("a picture deleted before it was sent", () => {
+  it("is sent with its files once the deletion is undone", async () => {
+    phone.goOffline();
+    const [pictureId, line] = [newId(), newId()];
+    const picture = { pictureId, width: 1600, height: 1200 };
+    phone.makePicture(
+      { pictureId, picture: jpeg(1600, 1200), thumbnail: jpeg(512, 384) },
+      lineCreate(line, home, "The view", { kind: LineKind.PICTURE, picture }),
+    );
+    phone.make(change("delete", { id: line }));
+    phone.make(change("restore", { id: line }));
+    expect(phone.state.pictures.get(pictureId)).toBe("waiting");
+
+    phone.goOnline();
+
+    await bothShow(home, ["Milk", "The view"]);
+    expect((await request(picturePath(pictureId, "picture"), sam.token)).status).toBe(200);
   });
 });
 

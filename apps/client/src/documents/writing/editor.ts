@@ -1,5 +1,8 @@
 import {
+  addAt,
+  addPicture,
   addRow,
+  addTaskOn,
   buildsOn,
   type ChangeValue,
   change,
@@ -9,30 +12,35 @@ import {
   changeTick,
   changeWhen,
   type DocumentRow,
+  dayOf,
   holdsWords,
   joinToAbove,
+  lastDayOf,
   leaveBudgetItem,
   leaveRow,
   limitTitle,
+  linkChoices,
   makeTask,
+  monthOf,
   moveAll,
-  moveToEnd,
+  moveToSpace,
   newId,
   newRow,
   openLine,
   plainText,
-  putInside,
+  putOnPage,
   type RepeatRule,
   type RowKind,
   stopTask,
-  takeOut,
   textLimit,
   textOf,
+  timeOf,
   titleAndAmount,
   turnRow,
   typedStart,
   type WhenValue,
   type Written,
+  shownIn as whenShownIn,
 } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
@@ -41,22 +49,27 @@ import type { ItemIcon } from "../design/icons";
 import { whenStill } from "../design/stillness";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
-import { ask } from "../frame/questions";
 import { Store } from "../frame/store";
+import { calendarMonth } from "../household/calendar-month";
 import { clock } from "../household/clock";
-import { whenWords } from "../household/date-words";
+import { movedWords, whenWords } from "../household/date-words";
 import { type Household, offlineBudgetWords } from "../household/household";
 import { spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
+import type { Photos } from "../pictures/photos";
+import { Pictures } from "../pictures/pictures";
 import { holdsOf } from "../sync/rows";
-import type { Sync } from "../sync/sync";
+import type { PictureFiles, Sync } from "../sync/sync";
 import type { Writing } from "../sync/writing";
 import { WritingInDraft } from "../sync/writing-in-draft";
+import { Moves } from "./moves";
 import type { ListRules, Paper } from "./paper";
 import { type SlashChoice, slashChoices, slashWord } from "./slash";
+import { type Done, type Typed, Undo } from "./undo";
 import {
   editedTo,
   hasStyle,
+  linkTyped,
   movedCaret,
   type NameOf,
   type Piece,
@@ -64,6 +77,7 @@ import {
   piecesOf,
   shownIn,
   storedCaret,
+  withLink,
   withStyle,
 } from "./words";
 
@@ -80,6 +94,15 @@ export type Panel =
   | "paid"
   | "owed"
   | "rate";
+
+/** Where pictures go in a document: in place of the row `rowId` when it's text without words, and
+ *  after it otherwise. When that row has gone they go after `aboveId`, and first without either. */
+export type Spot = {
+  paper: Paper;
+  parentId: string;
+  rowId: string | null;
+  aboveId: string | null;
+};
 
 /** Where someone is on a page: in a row, or in the page's title. */
 export type At = { paper: Paper; id: string; parentId: string; isTitle: boolean };
@@ -101,38 +124,69 @@ export type WantedCaret = { id: string; from: number; to: number };
 /** The list `/` opens: what it offers, and which of it Return takes. */
 export type Slash = { choices: SlashChoice[]; lit: number };
 
+/** The list `@` opens: what can be linked in place of the words between two places, nearest first,
+ *  and which of it Return takes. */
+export type Linking = {
+  choices: { id: string; name: string }[];
+  from: number;
+  to: number;
+  lit: number;
+};
+
 type Draft = { id: string; changes: ChangeValue[] };
+
+type Redated = { id: string; when: WhenValue | null };
 
 /** What someone writes on the pages, one row at a time, and what each key and tool does to it. A new
  *  row stays on this device until there's something in it, and so does a line that was opened. */
 export class Editor {
   readonly on = new Store<On | null>(null);
   readonly slash = new Store<Slash | null>(null);
+  readonly linking = new Store<Linking | null>(null);
   readonly wanted = new Store<WantedCaret | null>(null);
+  /** Moves and deletes rows, one or several at once. */
+  readonly moves: Moves;
+  readonly pictures: Pictures;
+  readonly #undo: Undo<At>;
   readonly #household: Household;
   readonly #sync: Sync;
   readonly #places: Places;
   readonly #papers = new Set<Paper>();
   readonly #made = new Set<string>();
   readonly #changedPages = new Set<string>();
+  readonly #madeAtHours = new Set<string>();
   #writing: Writing | WritingInDraft | null = null;
   #row: Draft | null = null;
   #opened: Draft | null = null;
   #nameBefore = "";
+  #redated: Redated | null = null;
+  #addsOn: string | null = null;
   #slashLeft = false;
+  #linkLeftAt: number | null = null;
+  #wordsToLink: { from: number; to: number } | null = null;
+  #typesOn = false;
   #typing: readonly ChangeValue[] = [];
   #becomes: string | null = null;
 
-  constructor(household: Household, sync: Sync, places: Places) {
+  constructor(household: Household, sync: Sync, places: Places, photos: Photos) {
     this.#household = household;
     this.#sync = sync;
     this.#places = places;
+    this.#undo = new Undo(household, {
+      areAsLeft: (typed) => this.#isAsTyped(typed),
+      putBack: (typed) => this.#putBack(typed),
+    });
+    this.moves = new Moves(household, this, this.nameOf);
+    this.pictures = new Pictures(household, this, photos);
   }
 
   /** Follows the household and where someone is until the function it gives is called. */
   follow(): () => void {
     const stops = [
-      this.#household.draft.follow(() => this.stop()),
+      this.#household.draft.follow(() => {
+        this.stop();
+        this.#undo.forget();
+      }),
       this.#household.view.follow(() => this.#viewChanged()),
       this.#household.writers.follow(() => this.#viewChanged()),
       this.#places.place.follow(() => this.#pageChanged()),
@@ -167,6 +221,11 @@ export class Editor {
     return this.#household.connection.online.get() && !this.#household.isTakenOut(id);
   }
 
+  /** Whether something was started at an hour of a day, where it's named, and not as a row. */
+  isAtHour(id: string): boolean {
+    return this.#madeAtHours.has(id);
+  }
+
   /** Says why something can't be written in. */
   sayWhyNot(id: string) {
     messages.say(this.#household.whyNot(id));
@@ -191,7 +250,7 @@ export class Editor {
     this.#nameBefore = text;
     this.#slashLeft = false;
     this.on.set({ ...at, text, from, to, typing: true, panel: null });
-    this.#lookForSlash();
+    this.#lookForLists();
     return true;
   }
 
@@ -211,6 +270,7 @@ export class Editor {
     if (!on || on.id !== id || (on.from === from && on.to === to)) return;
     this.on.set({ ...on, from, to });
     this.#writing?.type(on.text, this.#storedPlace(on, to));
+    this.#lookForLinks();
   }
 
   /** The words someone is on as they're shown. */
@@ -226,8 +286,11 @@ export class Editor {
     if (on?.id === id) this.#type(on, value, caret);
   }
 
-  #type(on: On, value: string, caret: number) {
-    if (/[\r\n]/.test(value)) return this.#paste(value, caret);
+  #type(on: On, value: string, caret: number): void {
+    if (/[\r\n]/.test(value)) {
+      this.#undo.together(() => this.#paste(value, caret));
+      return;
+    }
     const item = this.item(on);
     const edited = item
       ? { text: value, caret }
@@ -238,22 +301,29 @@ export class Editor {
       return;
     }
     if (item && on.paper.rules && !on.isTitle && /^#{1,2} /.test(value)) {
-      this.#say(value.replace(/^#+ /, ""), 0);
       const { asHeading } = on.paper.rules;
-      if (this.change((view, id) => asHeading(view, id))) return;
-      return this.#say(value, caret);
+      const isHeading = this.#undo.together(() => {
+        this.#say(value.replace(/^#+ /, ""), 0);
+        return this.change((view, id) => asHeading(view, id));
+      });
+      if (!isHeading) this.#say(value, caret);
+      return;
     }
     const start = this.#startTyped(on, edited);
     if (start) {
-      this.#say(start.text, 0);
-      return this.turn(start.kind);
+      this.#say(edited.text, edited.caret);
+      this.#undo.together(() => {
+        this.#say(start.text, 0);
+        this.turn(start.kind);
+      });
+      return;
     }
     this.#say(edited.text, edited.caret);
     const now = this.on.get();
     if (now && shownIn(this.piecesOn(now)) !== value) {
       this.wanted.set({ id: now.id, from: now.from, to: now.to });
     }
-    this.#lookForSlash();
+    this.#lookForLists();
   }
 
   /** Does what a key does here beside typing, and says whether it did anything. */
@@ -279,6 +349,26 @@ export class Editor {
         return true;
       }
     }
+    const linking = this.linking.get();
+    if (linking) {
+      const by = { ArrowDown: 1, ArrowUp: -1 }[key];
+      if (by !== undefined) {
+        const lit = Math.max(0, Math.min(linking.choices.length - 1, linking.lit + by));
+        this.linking.set({ ...linking, lit });
+        return true;
+      }
+      if (key === "Escape") {
+        this.#linkLeftAt = linking.from;
+        this.#wordsToLink = null;
+        this.linking.set(null);
+        return true;
+      }
+      const choice = linking.choices[linking.lit];
+      if (key === "Enter" && choice) {
+        this.linkTo(choice.id);
+        return true;
+      }
+    }
     if (key === "Enter") {
       this.#return(on);
       return true;
@@ -287,10 +377,89 @@ export class Editor {
     return false;
   }
 
-  /** Turns the line someone is on into what they chose from the list `/` opens. */
+  /** Turns the line someone is on into what they chose from the list `/` opens, or lets them pick
+   *  pictures to go in its place. */
   take({ kind }: SlashChoice) {
-    this.#say("", 0);
-    this.turn(kind);
+    this.#undo.together(() => {
+      this.#say("", 0);
+      this.turn(kind === LineKind.PICTURE ? LineKind.TEXT : kind);
+    });
+    if (kind === LineKind.PICTURE) this.pictures.pick();
+  }
+
+  /** Where pictures go for what someone is on, or null when they're nowhere a picture can go. */
+  spot(): Spot | null {
+    const on = this.on.get();
+    if (!on || on.paper.rules || on.paper.onlyWords || on.paper.day !== null) return null;
+    const { paper, parentId, id } = on;
+    if (on.isTitle) return { paper, parentId: paper.id, rowId: null, aboveId: null };
+    const rows = this.#rowsIn(parentId);
+    const above = rows[rows.findIndex((row) => row.id === id) - 1];
+    return { paper, parentId, rowId: id, aboveId: above?.id ?? null };
+  }
+
+  /** Adds a picture's line, as part of what someone did when `done` was the last thing. Gives null
+   *  when the document it goes in has gone. */
+  addPicture(
+    { paper, parentId, rowId, aboveId }: Spot,
+    files: PictureFiles,
+    size: { width: number; height: number },
+    done: Done | null,
+  ): { id: string; done: Done } | null {
+    const on = this.on.get();
+    if (on && on.id === rowId && !on.isTitle) this.#leaveToPicture(on);
+    if (!this.#view.item(parentId)) return null;
+    const rows = this.#rowsIn(parentId);
+    const isThere = (id: string | null) => rows.some((row) => row.id === id);
+    const isFirst = rowId === null || aboveId === null;
+    const at = [rowId, aboveId].find(isThere) ?? (isFirst ? null : (rows.at(-1)?.id ?? null));
+    const picture = { pictureId: files.pictureId, ...size };
+    const { id, changes } = addPicture({ id: parentId, rows }, at, picture);
+    const made: { done: Done | null } = { done: null };
+    this.#withOpened(changes, (all) => {
+      made.done = this.#undo.addPicture(files, all, done);
+      return true;
+    });
+    paper.noteTyped(id);
+    this.#changedPages.add(paper.id);
+    return made.done && { id, done: made.done };
+  }
+
+  /** Starts typing in a picture's caption, unless someone is typing elsewhere or has left its
+   *  page. */
+  writeCaption(at: At) {
+    if (this.on.get() || !this.#papers.has(at.paper)) return;
+    this.goTo(at, this.#lengthAt(at));
+  }
+
+  /** Starts linking something where the caret is, as typing `@` does, or finds what's called as the
+   *  chosen words are, to link it in their place. */
+  link() {
+    const on = this.on.get();
+    if (!on || on.paper.rules || this.row(on)?.is !== "line") return;
+    const words = shownIn(this.piecesOn(on));
+    if (on.from !== on.to) {
+      const chosen = words.slice(on.from, on.to);
+      this.#wordsToLink = { from: on.from, to: on.to };
+      this.#lookForLinks();
+      if (!this.linking.get()) messages.say(`Nothing is called ${named(chosen.trim())}`);
+      return;
+    }
+    const [before, after] = [words.slice(0, on.to), words.slice(on.to)];
+    const typed = /\S$/.test(before) ? " @" : "@";
+    this.#type(on, before + typed + after, before.length + typed.length);
+    this.#keepCaret();
+  }
+
+  /** Links an item where someone asked to. */
+  linkTo(itemId: string) {
+    const [on, linking] = [this.on.get(), this.linking.get()];
+    if (!on || !linking) return;
+    const { text, caret } = withLink(this.piecesOn(on), linking, itemId, this.nameOf);
+    if (Array.from(text).length > textLimit) return;
+    this.#undo.together(() => this.#say(text, caret));
+    this.#keepCaret();
+    this.#lookForLists();
   }
 
   /** Stops writing, and settles what was left: a line without words goes away, and an item that
@@ -300,7 +469,7 @@ export class Editor {
     this.#leave(null);
     this.on.set(null);
     this.wanted.set(null);
-    this.slash.set(null);
+    this.#closeLists();
   }
 
   /** Turns what someone is on into another kind, keeping its words. */
@@ -354,15 +523,19 @@ export class Editor {
   /** Makes the changes someone was typing in a panel. */
   keepTyped() {
     const changes = this.#typing;
+    if (changes.length === 0) return;
     this.#typing = [];
-    if (changes.length > 0) this.#make(...changes);
+    this.#showDrafts();
+    this.#make(...changes);
   }
 
   /** Makes what someone is on a task, or something else. */
   makeTask(task: boolean) {
     const on = this.on.get();
     if (!on) return;
-    if (this.#row?.id === on.id) return this.#redraft(on, task ? "task" : LineKind.TEXT);
+    if (this.#row?.id === on.id && on.paper.day === null) {
+      return this.#redraft(on, task ? "task" : LineKind.TEXT);
+    }
     this.#save();
     const item = this.item();
     if (!item) {
@@ -371,8 +544,9 @@ export class Editor {
     }
     const { today, timeZone } = clock.get();
     const { changed = [] } = this.#view.historyOf(item.id);
+    const page = { id: item.parentId, rows: this.#rowsIn(item.parentId) };
     const changes = task
-      ? makeTask(item, changed, today, timeZone)
+      ? [...makeTask(item, changed, today, timeZone), ...putOnPage(item, page)]
       : on.isTitle
         ? stopTask(item, { ...this.#holds(item.id), rows: true })
         : stopTask(item, this.#holds(item.id));
@@ -387,8 +561,14 @@ export class Editor {
     const item = row.is === "item" ? row.item : null;
     const { timeZone, today } = clock.get();
     const current = item ? this.#view.currentOf(item, { today, timeZone }) : null;
+    if (on.paper.day !== null && this.#redated?.id !== on.id) {
+      this.#redated = { id: on.id, when: item?.when ?? null };
+    }
     if (!this.#make(...changeWhen(row, when, current))) return;
     this.#goOnAs(on.id);
+    if (this.#madeAtHours.has(on.id) && !(when && isAtHourOn(when, on.paper.day, timeZone))) {
+      return this.stop();
+    }
     if (!item || !when || !current || !changesOneDate(item)) return;
     const { changed = [] } = this.#view.historyOf(item.id);
     const words = whenWords(when, { today, timeZone });
@@ -417,30 +597,24 @@ export class Editor {
   /** Moves what someone is on to the end of a space. */
   moveTo(spaceId: string) {
     const on = this.on.get();
+    if (!on) return;
     this.#save();
+    if (on.paper.day === null) {
+      this.stop();
+      this.moves.send([on.id], spaceId);
+      return;
+    }
     const item = this.item();
-    if (!on || !item || item.spaceId === spaceId) return;
-    const view = this.#view;
-    const before = { id: item.id, parentId: item.parentId, position: item.position };
-    const [from, to] = [item.spaceId, spaceId].map((id) => view.item(id)?.space);
-    this.#leave(null);
-    this.on.set(null);
-    if (!this.#make(...moveToEnd({ id: spaceId, rows: this.#rowsIn(spaceId) }, item.id))) return;
-    const sees =
-      from?.shared && !to?.shared
-        ? ", which only you see"
-        : to?.shared && !from?.shared
-          ? ", which everyone sees"
-          : "";
-    messages.say(`${named(item.title || "No name")} is in ${spaceName(view, spaceId)}${sees}`, () =>
-      this.#make(change({ case: "move", value: before })),
-    );
+    if (!item || item.spaceId === spaceId) return;
+    const moved = this.#make(...moveToSpace(item, { id: spaceId, rows: this.#rowsIn(spaceId) }));
+    if (moved) this.closePanel();
   }
 
   /** Whether what someone is on can go inside the item above it, or out of the one it's in. */
   placesFor(on: On | null): { inside: boolean; out: boolean } {
     const row = this.row(on);
-    if (!on || !row || on.paper.rules) return { inside: false, out: false };
+    if (!on || !row || on.paper.rules || on.paper.day !== null)
+      return { inside: false, out: false };
     const rows = this.#rowsIn(on.parentId);
     const above = rows[rows.findIndex(({ id }) => id === on.id) - 1];
     return { inside: above?.is === "item", out: on.parentId !== on.paper.id };
@@ -448,27 +622,25 @@ export class Editor {
 
   /** Puts what someone is on inside the item above it, which unfolds. */
   putInside() {
-    const on = this.on.get();
-    if (!on) return;
-    const rows = this.#rowsIn(on.parentId);
-    const put = putInside(rows, on.id, (itemId) => this.#rowsIn(itemId));
-    if (!put || !this.#move(on.id, put.changes)) return;
-    on.paper.unfold(put.parentId);
-    on.paper.noteTyped(on.id);
-    this.on.set({ ...this.#now(on), parentId: put.parentId });
-    this.#keepCaret();
+    this.#moveOn((on) => !this.#isPicture(on) && this.moves.putInside(on.paper, [on.id]));
   }
 
   /** Takes what someone is on out of the item it's in, to the place after it. */
   takeOut() {
-    const on = this.on.get();
-    if (!on || on.parentId === on.paper.id) return;
-    const outer = this.#view.item(on.parentId)?.parentId;
-    if (outer === undefined) return;
-    const rows = this.#rowsIn(outer);
-    if (!this.#move(on.id, takeOut({ id: outer, rows }, on.parentId, on.id))) return;
-    this.on.set({ ...this.#now(on), parentId: outer });
-    this.#keepCaret();
+    this.#moveOn((on) => on.parentId !== on.paper.id && this.moves.takeOut([on.id]));
+  }
+
+  /** Moves what someone is on past the row above it, or below. */
+  step(way: "up" | "down") {
+    this.#moveOn((on) => !on.isTitle && this.moves.step([on.id], way));
+  }
+
+  /** Deletes what someone is on, and stops typing there. */
+  deleteOn(on: On) {
+    if (on.paper.rules) this.stop();
+    this.moves.delete([on.id], () => {
+      if (this.on.get()?.id === on.id) this.stop();
+    });
   }
 
   /** Makes the chosen words bold or italic, or plain again. */
@@ -501,7 +673,7 @@ export class Editor {
     const now = this.on.get();
     if (now) this.on.set({ ...now, panel, typing: false });
     this.wanted.set(null);
-    this.slash.set(null);
+    this.#closeLists();
   }
 
   /** Opens a panel for an item nobody is typing in, such as its icon from its mark. */
@@ -525,15 +697,36 @@ export class Editor {
     this.#keepCaret();
   }
 
-  /** Starts a new row at the end of the page someone is on, as `add` does. */
+  /** Starts a new row at the end of the page someone is on, as `add` does. On the calendar, that's
+   *  on the page of today, or of the first day of another month. */
   addTo(pageId: string) {
+    if (pageId === "calendar") {
+      const { today } = clock.get();
+      const first = calendarMonth.get() ?? today;
+      this.#addsOn = monthOf(first) === monthOf(today) ? today : `${monthOf(first)}-01`;
+      return this.#places.open(this.#addsOn, "row");
+    }
     const paper = [...this.#papers].findLast((each) => each.pageId === pageId);
     if (paper) this.add(paper);
     else messages.say("Adding things here isn’t built yet");
   }
 
-  /** Starts a new row at the end of a page, or goes to the empty one there. */
+  /** Starts something new `at` some minutes into the day a page shows, that many minutes long, for
+   *  someone to name there. */
+  startAt(paper: Paper, at: number, minutes: number) {
+    const { inbox } = this.#view;
+    if (!inbox || paper.day === null) return;
+    this.stop();
+    const { timeZone } = clock.get();
+    const made = addAt(inbox.id, { day: paper.day, at, minutes, timeZone });
+    this.#madeAtHours.add(made.id);
+    this.#startRow(paper, inbox.id, made);
+  }
+
+  /** Starts a new row at the end of a page, or goes to the empty one there. Where a page lists what's
+   *  on a day, it's a task for that day, in the Inbox. */
   add(paper: Paper) {
+    if (paper.day !== null) return this.#addForDay(paper, paper.day);
     if (paper.rules) return this.#addBy(paper, ({ atEnd }) => atEnd(this.#view));
     const rows = this.#rowsIn(paper.id);
     const last = rows.at(-1);
@@ -559,7 +752,7 @@ export class Editor {
     const row = this.row();
     if (row?.is !== "line" || on.paper.rules) {
       this.stop();
-      this.#places.open(on.id, "row");
+      this.#places.open(on.id, on.paper.day === null ? "row" : "link");
       return;
     }
     const { id: rowId, changes } = openLine(row.line);
@@ -574,6 +767,10 @@ export class Editor {
   /** Notes that a page is on the screen. When a line was just opened as it, the caret goes there. */
   shown(paper: Paper) {
     this.#papers.add(paper);
+    if (paper.pageId === this.#addsOn) {
+      this.#addsOn = null;
+      return this.add(paper);
+    }
     const waiting = this.#waitingFor;
     if (waiting?.pageId !== paper.id) return;
     this.#waitingFor = null;
@@ -589,7 +786,7 @@ export class Editor {
     whenStill(() => {
       const row = this.#rowsIn(item.parentId).find(({ id }) => id === item.id);
       if (row && !this.#isOpen(item.id)) {
-        this.#make(
+        this.#follow(
           ...leaveRow(this.#rowsIn(item.parentId), row.id, new Set(), this.#holds(row.id)),
         );
       }
@@ -602,27 +799,26 @@ export class Editor {
     this.#make(changeTick(itemId, occurrence, ticked, clock.get().today));
   }
 
-  /** Deletes an item, with everything in it, and offers it back. Asks first when it has ink, which
-   *  this app can't show. */
-  delete(itemId: string) {
-    const item = this.#view.item(itemId);
-    if (!item) return;
-    const name = item.title || (this.on.get()?.id === itemId && this.#nameBefore) || "No name";
-    const go = () => {
-      if (this.on.get()?.id === itemId) this.stop();
-      const undo = this.#household.undoing([itemId], () => [
-        change({ case: "restore", value: { id: itemId } }),
-      ]);
-      if (!this.#make(change({ case: "delete", value: { id: itemId } }))) return;
-      messages.say(`${named(name)} is deleted`, undo);
-    };
-    if (!this.#holds(itemId).ink) return go();
-    ask({
-      title: `Delete ${named(name)}?`,
-      words: "It has handwriting in it, which goes too.",
-      stay: "Keep it",
-      go: { title: "Delete it", onPress: go },
+  /** Makes changes as one thing someone did, which can be taken back. Null when they can't be made,
+   *  which it says, or there's nothing to change. */
+  make(...changes: ChangeValue[]): Done | null {
+    let done: Done | null = null;
+    this.#withOpened(changes, (all) => {
+      done = this.#undo.make(...all);
+      return done !== null;
     });
+    return done;
+  }
+
+  /** Takes back one thing someone did, or the last one, what they typed included. */
+  takeBack(done?: Done) {
+    this.#save();
+    this.#typesOn = this.on.get()?.typing === true;
+    this.#undo.takeBack(done);
+    this.#typesOn = false;
+    this.#save();
+    const on = this.on.get();
+    if (on && this.#row?.id !== on.id) this.#goOnAs(on.id);
   }
 
   #waitingFor: { pageId: string; rowId: string } | null = null;
@@ -698,6 +894,15 @@ export class Editor {
     if (on) this.wanted.set({ id: on.id, from: on.from, to: on.to });
   }
 
+  #addForDay(paper: Paper, day: string) {
+    const on = this.on.get();
+    if (on?.paper === paper && this.#isDraft(on.id)) return this.#keepCaret();
+    const { inbox } = this.#view;
+    if (!inbox) return;
+    this.#leave(null);
+    this.#startRow(paper, inbox.id, addTaskOn({ id: inbox.id, rows: this.#rowsIn(inbox.id) }, day));
+  }
+
   #save() {
     const on = this.on.get();
     if (on && this.#row?.id === on.id) this.#commit(on.text);
@@ -713,7 +918,7 @@ export class Editor {
     const item = this.item();
     if (!on || !item?.budget) return;
     const changes = this.#splitting(item, false);
-    if (changes.length > 0 && this.#make(...changes)) this.#goOnAs(on.id);
+    if (changes.length > 0 && this.#follow(...changes)) this.#goOnAs(on.id);
   }
 
   #splitting(item: Item, isNew: boolean): ChangeValue[] {
@@ -722,11 +927,19 @@ export class Editor {
   }
 
   #make(...changes: ChangeValue[]): boolean {
+    return changes.length === 0 || this.make(...changes) !== null;
+  }
+
+  #follow(...changes: ChangeValue[]): boolean {
+    return this.#withOpened(changes, (all) => this.#undo.follow(...all));
+  }
+
+  #withOpened(changes: ChangeValue[], make: (all: ChangeValue[]) => boolean): boolean {
     if (changes.length === 0) return true;
     const opened = this.#opened;
     const all = opened && changes.some((change) => buildsOn(change, new Set([opened.id])));
     if (opened && all) this.#opened = null;
-    const made = this.#household.make(...(opened && all ? opened.changes : []), ...changes);
+    const made = make([...(opened && all ? opened.changes : []), ...changes]);
     if (opened && all && !made) this.#opened = opened;
     const on = this.on.get();
     if (made && on) this.#changedPages.add(on.paper.id);
@@ -734,9 +947,70 @@ export class Editor {
     return made;
   }
 
-  #move(id: string, changes: ChangeValue[]): boolean {
+  #moveOn(move: (on: On) => boolean) {
+    const on = this.on.get();
+    if (!on || on.paper.rules || on.paper.day !== null) return;
     this.#save();
-    return changes.length > 0 && this.row()?.id === id && this.#make(...changes);
+    if (!move(on)) return;
+    on.paper.noteTyped(on.id);
+    if (on.typing) this.#keepCaret();
+  }
+
+  #isPicture(at: At): boolean {
+    const row = this.row(at);
+    return row?.is === "line" && row.line.kind === LineKind.PICTURE;
+  }
+
+  #leaveToPicture(on: On) {
+    if (on.text !== "") return this.stop();
+    if (this.#isDraft(on.id)) {
+      this.#row = null;
+      this.#showDrafts();
+    }
+    this.#household.act(() => this.#writing?.leave());
+    this.#writing = null;
+    this.on.set(null);
+    this.#closeLists();
+  }
+
+  #isAsTyped({ at, after }: Typed<At>): boolean {
+    const on = this.on.get();
+    const { item, line } = this.#view.rows;
+    if (on?.id === at.id) return on.text === after;
+    return item.has(at.id)
+      ? item.get(at.id)?.title === after.trim()
+      : line.get(at.id)?.text === after;
+  }
+
+  #putBack({ at, before, from, to }: Typed<At>): boolean {
+    const goesThere = this.on.get()?.id === at.id || (this.#typesOn && this.#papers.has(at.paper));
+    if (goesThere) {
+      const { item, line } = this.#view.rows;
+      const { parentId } = item.get(at.id) ?? line.get(at.id) ?? at;
+      if (!this.enter({ ...at, parentId }, from, to)) return false;
+      if (before === null) this.#nameBefore = "";
+      const text = before ?? "";
+      this.#sayQuietly(text, to);
+      this.on.set({
+        ...this.#now({ ...at, text, from, to, typing: true, panel: null }),
+        from,
+      });
+      this.#keepCaret();
+      return true;
+    }
+    if (!this.canWrite(at.id)) {
+      this.sayWhyNot(at.id);
+      return false;
+    }
+    if (before === null) {
+      return this.#household.make(change({ case: "delete", value: { id: at.id } }));
+    }
+    const isItem = this.#view.item(at.id) !== undefined;
+    return this.#household.make(
+      isItem
+        ? change({ case: "itemSetTitle", value: { itemId: at.id, title: before } })
+        : change({ case: "lineSetText", value: { lineId: at.id, text: before } }),
+    );
   }
 
   #showDrafts() {
@@ -749,6 +1023,17 @@ export class Editor {
   }
 
   #say(text: string, caret: number) {
+    const on = this.on.get();
+    if (!on) return;
+    const isDraft = this.#row?.id === on.id;
+    this.#sayQuietly(text, caret);
+    if (this.#row?.id === on.id) return;
+    const { from, to } = on;
+    const at = { paper: on.paper, id: on.id, parentId: on.parentId, isTitle: on.isTitle };
+    this.#undo.typed({ at, before: isDraft ? null : on.text, after: text, from, to });
+  }
+
+  #sayQuietly(text: string, caret: number) {
     const on = this.on.get();
     if (!on) return;
     if (this.#row?.id === on.id) {
@@ -774,7 +1059,7 @@ export class Editor {
     if (!draft) return;
     const changes = withWords(draft, text);
     this.#row = null;
-    if (!this.#make(...changes)) return;
+    if (!this.#withOpened(changes, (all) => this.#household.make(...all))) return;
     this.#made.add(draft.id);
     this.#writing = this.#write(draft.id);
   }
@@ -792,7 +1077,8 @@ export class Editor {
     const on = this.on.get();
     if (!on) return;
     const { item, line } = this.#view.rows;
-    if (!item.has(id) && !line.has(id)) return this.stop();
+    const isGone = !item.has(id) && (!line.has(id) || on.paper.day !== null);
+    if (isGone) return this.stop();
     if (id !== on.id) on.paper.noteTyped(id);
     if (this.#writing) this.#writing = this.#write(id);
     const stored = this.#storedAt({ ...on, id });
@@ -804,7 +1090,7 @@ export class Editor {
     const [from, to] = [on.from, on.to].map((place) => Math.min(place, length)) as [number, number];
     this.on.set({ ...on, id, text, from, to });
     if (on.typing) this.#keepCaret();
-    this.#lookForSlash();
+    this.#lookForLists();
   }
 
   #redraft(on: On, kind: RowKind) {
@@ -819,7 +1105,7 @@ export class Editor {
     this.#showDrafts();
     this.on.set({ ...on, text: this.#storedAt(on), panel: null, typing: true });
     this.#keepCaret();
-    this.#lookForSlash();
+    this.#lookForLists();
   }
 
   #startRow(
@@ -841,12 +1127,50 @@ export class Editor {
     return this.row();
   }
 
+  #lookForLists() {
+    this.#lookForSlash();
+    this.#lookForLinks();
+  }
+
+  #closeLists() {
+    this.slash.set(null);
+    this.linking.set(null);
+    this.#wordsToLink = null;
+  }
+
+  #lookForLinks() {
+    const on = this.on.get();
+    const mayLink = this.row(on)?.is === "line" && !on?.panel && !on?.paper.rules;
+    const asked = on && mayLink ? this.#askedToLink(on) : null;
+    if (!on || !asked) return this.linking.set(null);
+    const page = this.#view.item(on.parentId);
+    const items = this.#view.rows.item.values();
+    const choices = page ? linkChoices(items, asked.typed, page, mostToLink) : [];
+    if (choices.length === 0) return this.linking.set(null);
+    const [before, { from, to }] = [this.linking.get(), asked];
+    const found = choices.map(({ id, title }) => ({ id, name: title }));
+    const isSame = before?.choices.map(({ id }) => id).join() === found.map(({ id }) => id).join();
+    this.linking.set({ choices: found, from, to, lit: isSame && before ? before.lit : 0 });
+  }
+
+  #askedToLink(on: On): { typed: string; from: number; to: number } | null {
+    const pieces = this.piecesOn(on);
+    const words = this.#wordsToLink;
+    if (words && words.from === on.from && words.to === on.to) {
+      return { typed: shownIn(pieces).slice(on.from, on.to), ...words };
+    }
+    this.#wordsToLink = null;
+    const typed = on.from === on.to ? linkTyped(pieces, on.to) : null;
+    if (typed?.from !== this.#linkLeftAt) this.#linkLeftAt = null;
+    return typed && this.#linkLeftAt === null ? { ...typed, to: on.to } : null;
+  }
+
   #lookForSlash() {
     const on = this.on.get();
     const row = this.row(on);
     const isText = row?.is === "line" && row.line.kind === LineKind.TEXT;
-    const isNewTask = row?.is === "item" && this.#row?.id === row.id;
-    const { rules = null, onlyWords = false } = on?.paper ?? {};
+    const { rules = null, onlyWords = false, day = null } = on?.paper ?? {};
+    const isNewTask = row?.is === "item" && this.#row?.id === row.id && day === null;
     const isAsked = on && !rules && (isText || isNewTask) && !on.panel;
     const word = isAsked ? slashWord(on.text) : null;
     if (word === null) this.#slashLeft = false;
@@ -860,25 +1184,33 @@ export class Editor {
 
   #return(on: On) {
     if (on.isTitle) return this.#returnInTitle(on);
+    if (on.paper.day !== null) {
+      const isTask = this.item(on)?.task ?? false;
+      if (on.text === "" || !isTask || this.#madeAtHours.has(on.id)) return this.stop();
+      return this.#addForDay(on.paper, on.paper.day);
+    }
     const row = this.row(on);
     if (!row) return;
     if (on.paper.rules) return this.#returnBy(on, on.paper);
     const pieces = this.piecesOn(on);
     const words = shownIn(pieces);
     const isInside = on.parentId !== on.paper.id;
-    if (words === "") {
+    const isPicture = this.#isPicture(on);
+    if (words === "" && !isPicture) {
       if (isInside) return this.#isDraft(on.id) ? this.#takeDraftOut(on) : this.takeOut();
       const isPlain = row.is === "line" && row.line.kind === LineKind.TEXT;
       if (!isPlain) return this.turn(LineKind.TEXT);
     }
-    if (words !== "" && on.to === 0) return this.#addAbove(on, row);
+    if (words !== "" && on.to === 0 && !isPicture) return this.#addAbove(on, row);
     const parts = partedAt(pieces, on.from, on.to);
     const rest = this.item(on) ? textOf(on.text.slice(on.to).trimStart()) : parts.after;
     const kept = this.item(on) ? on.text.slice(0, on.from).trimEnd() : parts.before;
-    if (kept !== on.text) this.#say(kept, on.from);
-    this.#save();
-    const added = newRow(on.parentId, this.#rowsIn(on.parentId), on.id, rest);
-    this.#passOn(on, added, rest !== "");
+    this.#undo.together(() => {
+      if (kept !== on.text) this.#say(kept, on.from);
+      this.#save();
+      const added = newRow(on.parentId, this.#rowsIn(on.parentId), on.id, rest);
+      this.#passOn(on, added, rest !== "");
+    });
   }
 
   #returnBy(on: On, paper: Paper) {
@@ -888,7 +1220,7 @@ export class Editor {
   }
 
   #takeAway(on: On) {
-    if (!this.#isDraft(on.id) && this.#holdsMore(on.id)) return this.delete(on.id);
+    if (!this.#isDraft(on.id) && this.#holdsMore(on.id)) return this.deleteOn(on);
     this.#dropRow(on);
     this.wanted.set(null);
   }
@@ -914,12 +1246,14 @@ export class Editor {
     const rest = on.text.slice(on.to).trimStart();
     const rows = this.#rowsIn(on.paper.id);
     const [first] = rows;
-    if (rest !== "") this.#say(on.text.slice(0, on.from).trimEnd(), on.from);
-    this.#save();
     if (rest === "" && first?.is === "line" && holdsWords(first.line) && first.line.text === "") {
       return this.goTo({ paper: on.paper, id: first.id, parentId: on.paper.id, isTitle: false }, 0);
     }
-    this.#passOn(on, newRow(on.paper.id, rows, null, textOf(rest)), rest !== "");
+    this.#undo.together(() => {
+      if (rest !== "") this.#say(on.text.slice(0, on.from).trimEnd(), on.from);
+      this.#save();
+      this.#passOn(on, newRow(on.paper.id, rows, null, textOf(rest)), rest !== "");
+    });
   }
 
   #passOn(on: On, added: { id: string; changes: ChangeValue[] }, hasWords: boolean) {
@@ -960,9 +1294,14 @@ export class Editor {
   }
 
   #backspace(on: On, isRepeated: boolean): boolean {
+    if (on.paper.day !== null) {
+      if (on.text === "" && !isRepeated) this.stop();
+      return on.text === "";
+    }
     const row = this.row(on);
     if (!row) return false;
     if (on.paper.rules) return this.#backspaceBy(on, isRepeated);
+    if (this.#isPicture(on)) return true;
     const isEmpty = on.text === "";
     const isPlain = row.is === "line" && row.line.kind === LineKind.TEXT;
     if (!isPlain) {
@@ -974,7 +1313,7 @@ export class Editor {
       const holds = this.#holds(on.id);
       const isHeld = holds.rows || holds.ink || (row.is === "item" && row.item.when !== undefined);
       if (row.is === "item" && isHeld) {
-        if (isEmpty && !isRepeated) this.delete(on.id);
+        if (isEmpty && !isRepeated) this.deleteOn(on);
         return true;
       }
       this.turn(LineKind.TEXT);
@@ -1038,7 +1377,7 @@ export class Editor {
 
   #takesWords(at: At): boolean {
     const row = this.row(at);
-    return row !== null && (row.is === "item" || holdsWords(row.line));
+    return row !== null && (row.is === "item" || holdsWords(row.line) || this.#isPicture(at));
   }
 
   #lengthAt(at: At): number {
@@ -1046,7 +1385,7 @@ export class Editor {
     return this.item(at) ? text.length : shownIn(piecesOf(text, this.nameOf)).length;
   }
 
-  #paste(value: string, caret: number) {
+  #paste(value: string, caret: number): void {
     const isReturn = /^[^\r\n]*\r?\n[^\r\n]*$/.test(value);
     const [first = "", ...rest] = value.split(/\r?\n|\r/);
     const on = this.on.get();
@@ -1054,6 +1393,11 @@ export class Editor {
     if (isReturn && caret === first.length + 1) {
       this.#keepCaret();
       this.#return(on);
+      return;
+    }
+    if (this.#madeAtHours.has(on.id)) {
+      const spaced = (words: string) => words.replace(/\s*[\r\n]+\s*/g, " ");
+      this.#type(on, spaced(value), spaced(value.slice(0, caret)).length);
       return;
     }
     const before = shownIn(this.piecesOn(on));
@@ -1094,6 +1438,7 @@ export class Editor {
       this.#keepTitle(on);
       return;
     }
+    if (on.paper.day !== null) return this.#leaveDay(on.id, on.paper.day);
     const rows = this.#rowsIn(on.parentId);
     const last = rows.at(-1);
     const id = draft && on.text === "" ? (last && this.#made.has(last.id) ? last.id : null) : on.id;
@@ -1101,16 +1446,47 @@ export class Editor {
     const changes = leaveRow(rows, id, this.#made, this.#holds(id)).filter(
       (change) => next === null || !buildsOn(change, new Set([next])),
     );
-    this.#make(...changes);
+    this.#follow(...changes);
+  }
+
+  #leaveDay(id: string, day: string) {
+    const redated = this.#redated;
+    this.#redated = null;
+    const item = this.#view.item(id);
+    if (!item) return this.#leaveLine(id);
+    const { rows, ink } = this.#holds(id);
+    if (item.title === "" && this.#made.has(id) && !rows && !ink) {
+      this.#follow(change({ case: "delete", value: { id } }));
+      return;
+    }
+    if (redated?.id !== id) return;
+    const { today, timeZone } = clock.get();
+    const when = item.when && whenShownIn(item.when, timeZone);
+    if (when && dayOf(when.starts) <= day && day <= lastDayOf(when)) return;
+    const name = named(item.title || "No name");
+    const words = when
+      ? movedWords(when, { today, timeZone })
+      : `is in ${spaceName(this.#view, item.spaceId)}, without a date`;
+    messages.say(`${name} ${words}`, () => {
+      const before = redated.when ? { when: redated.when } : {};
+      this.#make(change({ case: "itemSetWhen", value: { itemId: id, ...before } }));
+    });
+  }
+
+  #leaveLine(id: string) {
+    const line = this.#view.rows.line.get(id);
+    if (line?.text === "") this.#follow(change({ case: "delete", value: { id } }));
+    else if (line)
+      messages.say(`${named(shownIn(piecesOf(line.text, this.nameOf)))} is in your Inbox`);
   }
 
   #leaveBudgetRow(on: On) {
     const { rows } = this.#view;
     const item = rows.item.get(on.id);
     const isNew = !on.isTitle && this.#nameBefore === "" && this.#made.has(on.id);
-    if (item?.budget) this.#make(...this.#splitting(item, isNew));
+    if (item?.budget) this.#follow(...this.#splitting(item, isNew));
     else if (isNew && rows.line.get(on.id)?.text === "") {
-      this.#make(change({ case: "delete", value: { id: on.id } }));
+      this.#follow(change({ case: "delete", value: { id: on.id } }));
     }
   }
 
@@ -1120,9 +1496,9 @@ export class Editor {
     const { item, line } = this.#view.rows;
     if (item.has(on.id)) {
       const value = { itemId: on.id, title, keptAsId: newId() };
-      this.#make(change({ case: "itemSetTitle", value }));
+      this.#follow(change({ case: "itemSetTitle", value }));
     } else if (line.has(on.id)) {
-      this.#make(change({ case: "lineSetText", value: { lineId: on.id, text: title } }));
+      this.#follow(change({ case: "lineSetText", value: { lineId: on.id, text: title } }));
     }
   }
 
@@ -1140,7 +1516,7 @@ export class Editor {
       this.#writing = null;
       this.#household.act(() => writing?.leave());
       this.on.set(null);
-      this.slash.set(null);
+      this.#closeLists();
       return;
     }
     if (this.#household.isTakenOut(on.id)) return this.stop();
@@ -1183,7 +1559,14 @@ export class Editor {
   }
 }
 
+const mostToLink = 3;
+
 const plain = { bold: false, italic: false, marks: [] };
+
+function isAtHourOn(when: WhenValue, day: string | null, timeZone: string): boolean {
+  const shown = whenShownIn(when, timeZone);
+  return timeOf(shown.starts) !== "" && dayOf(shown.starts) === day && lastDayOf(shown) === day;
+}
 
 function draftOf({
   id,

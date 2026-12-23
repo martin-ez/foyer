@@ -24,6 +24,7 @@ import {
   lastOf,
   type Move,
   moveBetween,
+  sheetOf,
   type Trail,
   upTo,
   withOpened,
@@ -110,10 +111,10 @@ export function Pages({
       if (!cover.current) return null;
       const { shallower, deeper, up } = move;
       const opened = deeper[shallower.length];
-      const below = partsOf(keyOf(shallower));
+      const below = partsOf(sheetOf(shallower));
       const setting = {
         below,
-        above: partsOf(keyOf(deeper)),
+        above: partsOf(sheetOf(deeper)),
         row: opened ? rowOf(below, opened.id, opened.row) : null,
         cover: elementOf(cover.current),
         edgeColour: colours.edge,
@@ -142,7 +143,7 @@ export function Pages({
     const from = inFront.current;
     inFront.current = drawn.trail;
     if (keyOf(from) === keyOf(drawn.trail)) return;
-    focusOnRowOfOrTitle(lastOf(from).id, partsOf(keyOf(drawn.trail)));
+    focusOnRowOfOrTitle(lastOf(from).id, partsOf(sheetOf(drawn.trail)));
   }, [drawn.trail, partsOf]);
 
   useImperativeHandle(
@@ -190,14 +191,14 @@ export function Pages({
   for (const trail of [drawn.trail, drawn.other, drawn.prepared]) {
     trail?.forEach((_, index) => {
       const page = upTo(trail, index);
-      layers.set(keyOf(page), page);
+      layers.set(sheetOf(page), page);
     });
   }
   useLayoutEffect(() => {
     for (const key of parts.current.keys()) if (!layers.has(key)) parts.current.delete(key);
   });
-  const front = keyOf(drawn.trail);
-  const behind = drawn.other && keyOf(drawn.other);
+  const front = sheetOf(drawn.trail);
+  const behind = drawn.other && sheetOf(drawn.other);
   return (
     <FrameContext value={parentFrame}>
       {[...layers].map(([key, trail]) => (

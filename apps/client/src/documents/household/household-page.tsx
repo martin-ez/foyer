@@ -1,18 +1,17 @@
-import { addDays } from "@foyer/shared/documents";
+import { isIsoDate } from "@foyer/shared/documents";
 import { useRef, useState } from "react";
-import { View } from "react-native";
 import { BudgetItemPage } from "../budget/budget-item-page";
 import { BudgetPage, HeadingPage, KindPage } from "../budget/budget-page";
 import { budgetPageId, kindAt } from "../budget/kinds";
-import { stylesFrom } from "../design/design";
+import { ComingUp } from "../calendar/coming-up";
+import { DayPage } from "../calendar/day-page";
+import { MonthPage } from "../calendar/month-page";
 import { Words } from "../design/words";
-import { EmptyPlace } from "../frame/empty-place";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
 import { NotSentPage } from "../not-sent/not-sent-page";
-import { NotSentRow } from "../not-sent/not-sent-row";
 import { notSentId } from "../not-sent/page";
 import { LimitsPage } from "../settings/limits-page";
 import { OtherCalendarsPage } from "../settings/other-calendars-page";
@@ -24,19 +23,19 @@ import { useEditor, useOn } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { useClock } from "./clock";
-import { dayWords, longDayWords, monthWords, repeatWords, whenWords } from "./date-words";
-import { ListedItem } from "./found-row";
+import { repeatWords, whenWords } from "./date-words";
 import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
-import { comingDays, onToday } from "./today";
+import { TodayPage } from "./today-page";
 
-/** The page `id` of the household: a place everyone has, one of the Budget's or of Foyer's own, a
- *  space, or an item. */
+/** The page `id` of the household: a place everyone has, a day of the calendar, one of the Budget's
+ *  or of Foyer's own, a space, or an item. */
 export function HouseholdPage({ id }: { id: string }) {
   const inboxId = useView((view) => view.inbox?.id ?? null);
-  if (id === "today") return <Today />;
-  if (id === "calendar") return <Calendar />;
+  if (id === "today") return <TodayPage />;
+  if (id === "calendar") return <MonthPage />;
+  if (isIsoDate(id)) return <DayPage day={id} />;
   if (id === settingsIds.settings) return <SettingsPage />;
   if (id === settingsIds.paint) return <PaintPage />;
   if (id === settingsIds.otherCalendars) return <OtherCalendarsPage />;
@@ -45,52 +44,6 @@ export function HouseholdPage({ id }: { id: string }) {
   if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;
   const itemId = id === "inbox" ? inboxId : id;
   return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;
-}
-
-function Today() {
-  const clock = useClock();
-  const [since] = useState(Date.now);
-  const ids = useView((view) => onToday(view.asPlanned, clock, since));
-  return (
-    <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(clock.today)}>
-      <NotSentRow />
-      {ids.map((id) => (
-        <ListedItem key={id} id={id} list="today" since={since} />
-      ))}
-      {ids.length === 0 ? <EmptyPlace place="today" /> : null}
-    </PlacePage>
-  );
-}
-
-const daysAhead = 60;
-
-function Calendar() {
-  const clock = useClock();
-  const [since] = useState(Date.now);
-  const days = useView(({ asPlanned }) =>
-    comingDays(asPlanned, clock, addDays(clock.today, daysAhead)),
-  );
-  const styles = useStyles();
-  const [month = ""] = monthWords(clock.today).split(" ");
-  return (
-    <PlacePage seed="cal" name={month} hue="calendar">
-      {days.map(({ day, ids }) => (
-        <View key={day}>
-          <Words kind="smallHeading" role="heading" aria-level={3} style={styles.heading}>
-            {dayWords(day, clock.today)}
-          </Words>
-          {ids.map((id) => (
-            <ListedItem key={id} id={id} list="today" since={since} />
-          ))}
-        </View>
-      ))}
-      {days.length === 0 ? (
-        <Words kind="text" tone="label" style={styles.words}>
-          Nothing with a date yet.
-        </Words>
-      ) : null}
-    </PlacePage>
-  );
 }
 
 function PageOfBudget({ id }: { id: string }) {
@@ -131,6 +84,7 @@ function SpacePage({ paper }: { paper: Paper }) {
   const seed = paper.pageId;
   return (
     <PlacePage seed={seed} name={space.name} hue={space.hue}>
+      <ComingUp paper={paper} />
       <Document paper={paper} />
     </PlacePage>
   );
@@ -197,12 +151,3 @@ function OneItem({ paper }: { paper: Paper }) {
     </ItemPage>
   );
 }
-
-const useStyles = stylesFrom(({ spacing }) => ({
-  words: { paddingVertical: spacing.text, paddingHorizontal: spacing.page },
-  heading: {
-    paddingTop: spacing.heading,
-    paddingBottom: spacing.close,
-    paddingHorizontal: spacing.page,
-  },
-}));

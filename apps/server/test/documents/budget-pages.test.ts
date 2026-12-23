@@ -1,5 +1,6 @@
 import { reset } from "cloudflare:test";
 import {
+  type ChangeValue,
   changeAmount,
   changeDue,
   changeOften,
@@ -20,6 +21,7 @@ import {
 import { moveTo } from "../../../client/src/documents/budget/moving";
 import type { Household } from "../../../client/src/documents/household/household";
 import { budgetSpaceOf, planOf } from "../../../client/src/documents/sync/rows";
+import type { On } from "../../../client/src/documents/writing/editor";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { OpenEditor } from "./open-editor";
 
@@ -66,7 +68,7 @@ function itemOf(title: string): Item {
   return item;
 }
 
-function planOn({ state: { rows } }: OpenApp) {
+function planOn({ state }: OpenApp, rows = state.rows) {
   const { items, lines, statements } = planOf(rows, budgetSpaceOf(rows)?.id ?? "");
   return {
     items: items
@@ -99,7 +101,7 @@ function changesEverything(): void {
     ...changeOwed(card, rows.debtStatement.values(), { balance: 4120_00, rate: 19_90 }, today)
       .changes,
   );
-  moveTo(household, itemOf("Gym").id, BUDGET);
+  moveTo(household, page.editor, itemOf("Gym").id, BUDGET);
   page.tap("Music");
   page.press(..."Music".split("").map(() => "Backspace"), "Backspace");
   page.tap("Phone");
@@ -129,6 +131,53 @@ describe("the Budget's pages", () => {
       ...["[] Card", "[] Gym"],
     ]);
     await isTakenIn();
+  });
+
+  it.each([
+    ["the plan", () => {}],
+    ["a draft", () => tryChanges(household)],
+  ])("take back what someone did in %s, one thing at a time", async (_, start) => {
+    start();
+    const { editor } = page;
+    const shown = () => {
+      const { rows, draft } = household.view.get();
+      return [page.page, planOn(phone, rows), new Map(draft?.marks)];
+    };
+    const change = (title: string, how: (item: Item) => ChangeValue[]) => () => {
+      page.tap(title);
+      editor.change((view, id) => how(view.item(id) as Item));
+      editor.stop();
+    };
+    const typed = (title: string, keys: () => void) => () => {
+      page.tap(title);
+      keys();
+      editor.stop();
+    };
+    const steps = [
+      change("Phone", ({ id }) => changeAmount(id, 60_00)),
+      change("Rent", (item) => changePaidByHand(item, true, today)),
+      change("Rent", (item) => changeOften(item, "yearly", today)),
+      change("Rent", (item) => changeDue(item, "2027-01-31", today)),
+      change("Card", (item) => changeOwed(item, [], { balance: 4120_00 }, today).changes),
+      () => void moveTo(household, editor, itemOf("Gym").id, BUDGET),
+      typed("Rent", () => page.type(" and water")),
+      typed("Music", () => editor.deleteOn(editor.on.get() as On)),
+    ];
+    const before = steps.map((step) => {
+      const was = shown();
+      page.wait(5_000);
+      step();
+      expect(shown()).not.toEqual(was);
+      return was;
+    });
+    for (const was of before.reverse()) {
+      editor.takeBack();
+      expect(shown()).toEqual(was);
+    }
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
+    expect(page.page).toEqual(["[] Phone", "[] Rent", "[] Card", "[] Music", "[] Gym"]);
+    await laptop.shows(() => expect(planOn(laptop)).toEqual(planOn(phone)));
   });
 
   it("move a bill's due date on when it's ticked, and back when it's unticked", async () => {
