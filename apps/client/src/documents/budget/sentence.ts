@@ -10,7 +10,7 @@ import {
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { dayWords, monthWords } from "../household/date-words";
+import { dayInSentence, monthWords } from "../household/date-words";
 import type { HouseholdView } from "../household/view";
 import { debtOf } from "./budget-now";
 import { oftenWords, rateWords, statementDay, type Two, two } from "./budget-words";
@@ -96,12 +96,6 @@ export function sentenceOf(
     monthly: amount === 0n || isMonthly ? "" : `That’s ${cash(BigInt(inMonth))} a month.`,
     debt: kind === BudgetKind.DEBT ? debtIn(view, item, today) : null,
   };
-}
-
-/** A day in the middle of a sentence, such as "today" or "Fri 1 Jan". */
-export function dayInSentence(day: string, today: string): string {
-  const words = dayWords(day, today);
-  return words === "Today" || words === "Tomorrow" ? words.toLowerCase() : words;
 }
 
 function dueIs(kind: BudgetKind, isPast: boolean, isPaid: boolean): string {

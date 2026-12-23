@@ -6,6 +6,8 @@ import {
   shownIn,
   type WhenValue,
 } from "@foyer/shared/documents";
+import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { dueWords } from "../budget/budget-words";
 import { messages, named } from "../frame/messages";
 import { clock } from "./clock";
 import { endWords, movedAllWords, movedWords } from "./date-words";
@@ -15,7 +17,8 @@ import type { Household } from "./household";
 export type HeldDate = { id: string; occurrence: string; when: WhenValue };
 
 /** Moves one date of an item to `when`, or changes only when it `ends`, and says so, with a way to
- *  put it back, and to move all the dates of something that repeats. */
+ *  put it back, and to move all the dates of something that repeats. A bill is due from then on by
+ *  the day it moved to, so it says when it's due next. */
 export function moveOnCalendar(
   household: Household,
   { id, occurrence, when: before }: HeldDate,
@@ -26,9 +29,10 @@ export function moveOnCalendar(
   const item = view.item(id);
   if (!item || isSame(before, when)) return;
   const { changed = [] } = view.historyOf(id);
-  if (!household.make(...moveDate(item, { occurrence, when: before }, when))) return;
+  const changes = moveDate(item, { occurrence, when: before }, when);
+  if (changes.length === 0 || !household.make(...changes)) return;
   const name = named(item.title || "No name");
-  const words = ends ? endWords(when, clock.get()) : movedWords(when, clock.get());
+  const words = wordsOnceMoved(household.view.get().item(id) ?? item, when, ends);
   const undo = () => household.make(...moveDateBack(item, changed, occurrence));
   if (!changesOneDate(item)) return messages.say(`${name} ${words}`, undo);
   const moveThemAll = () => {
@@ -46,6 +50,12 @@ export function moveOnCalendar(
     { title: "Move them all", go: moveThemAll },
     undo,
   );
+}
+
+function wordsOnceMoved(item: Item, when: WhenValue, ends: boolean): string {
+  const now = clock.get();
+  if (item.budget) return dueWords(item, now.today);
+  return ends ? endWords(when, now) : movedWords(when, now);
 }
 
 function isSame(one: WhenValue, other: WhenValue): boolean {

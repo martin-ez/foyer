@@ -7,6 +7,7 @@ import {
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dayFacts } from "../../src/documents/calendar/day-facts";
 import { clock } from "../../src/documents/household/clock";
 import { datedFacts } from "../../src/documents/household/item-facts";
 import { PretendBudget, today } from "./pretend-budget";
@@ -58,6 +59,19 @@ describe("bills on Today and the calendar", () => {
       [today, "Rent"],
       ["2026-12-28", "Water"],
     ]);
+  });
+
+  it("are among the tasks of the day they're due, there to tick", () => {
+    const rent = add("Rent", 2100_00, "2027-01-01", true);
+    add("Gym", 36_99, "2027-01-01", false);
+    const on = (day: string) => dayFacts(device.view, clock.get(), day);
+    expect(on("2027-01-01")).toMatchObject({ tasks: 1, toDo: 1, names: [], hours: [] });
+
+    device.make(changeTick(rent().id, "2027-01-01", true, today));
+
+    expect(rent().when?.starts).toBe("2027-02-01");
+    expect(on("2027-01-01")).toMatchObject({ tasks: 1, toDo: 0 });
+    expect(on("2027-02-01")).toMatchObject({ tasks: 1, toDo: 1 });
   });
 
   it("stay ticked until the day is over, though the due date moves on", () => {

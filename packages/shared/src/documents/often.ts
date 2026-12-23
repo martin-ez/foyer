@@ -1,6 +1,6 @@
 import { addDays, monthOf } from "../dates";
-import { firstOccurrence, type SeriesRule } from "../repeat";
-import { formatRepeat, moveDates, parseRepeat, repeatOn } from "./repeat";
+import { datesBefore, firstOccurrence, type SeriesRule } from "../repeat";
+import { datesBack, formatRepeat, moveDates, parseRepeat, repeatOn } from "./repeat";
 
 /** How often a budget item comes, of the choices people have. */
 export type BudgetOften =
@@ -83,6 +83,20 @@ export function repeatOnceDue(repeat: string, from: string, to: string): string 
   if (!rule || from === to || isOnItsDay(rule, to)) return repeat;
   const often = oftenOf(repeat);
   return often ? budgetRepeat(often, to) : formatRepeat(moveDates(rule, from, from, to).rule);
+}
+
+/** When a budget item due on `due` is next due, and its rule, once one of its dates, `from`, moves to
+ *  another day and all the others with it. As many are due before it as there were. */
+export function dueOnceMoved(
+  repeat: string,
+  due: string,
+  from: string,
+  to: string,
+): { due: string; repeat: string } {
+  const moved = repeatOnceDue(repeat, from, to);
+  const [rule, movedRule] = [budgetRuleOf(repeat), budgetRuleOf(moved)];
+  if (!rule || !movedRule) return { due: to, repeat };
+  return { due: datesBack(movedRule, to, datesBefore(rule, due, from)), repeat: moved };
 }
 
 function isOnItsDay(rule: SeriesRule, date: string): boolean {

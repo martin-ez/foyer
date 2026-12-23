@@ -168,9 +168,9 @@ function useHolding(day: string, of: GroundOfDay, turning: ReturnType<typeof use
   return holding;
 }
 
-function whenHeld({ when, day, at, minutes, on, sized }: Held, timeZone: string) {
+function whenHeld({ when, from, day, at, minutes, on, sized }: Held, timeZone: string) {
   if (sized) return lasting(inTimeZone(when, timeZone), minutes);
-  if (at === null && on === null) return null;
+  if (at === null && on === null && day === from) return null;
   return putOn(when, { day, at, timeZone });
 }
 
@@ -277,9 +277,12 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
       parts.rows.get(place)?.row?.contains(event.target as Element),
     );
     if (!row?.when || editor.on.get()?.id === row.id) return;
-    if (household.view.get().item(row.id)?.budget) return;
+    const isTimeless = household.view.get().item(row.id)?.budget !== undefined;
+    const isPaid = isTimeless && row.tickedBy !== null;
+    if (isPaid) return;
     const { id, place, occurrence, when, name, hue } = row;
-    const held = { id, place, occurrence, when, name, hue, minutes: usualLength, on: null };
+    const minutes = usualLength;
+    const held = { id, place, occurrence, when, name, hue, minutes, on: null, isTimeless };
     holding.press(event, held, false);
   };
   return (

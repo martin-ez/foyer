@@ -14,6 +14,7 @@ import {
   putOnPage,
   type WhenValue,
 } from "@foyer/shared/documents";
+import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { type Item, ItemSchema, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { describe, expect, it } from "vitest";
 
@@ -187,6 +188,71 @@ describe("moving a date and putting it back", () => {
     expect(moveDateBack(swimming, [], occurrence, true)).toMatchObject([
       { case: "itemSetWhen", value: { itemId: "a", when: usual } },
       { case: "itemSetRepeat", value: { itemId: "a", repeat } },
+    ]);
+  });
+});
+
+describe("moving a bill's date", () => {
+  const twiceAMonth = "FREQ=MONTHLY;BYMONTHDAY=1,15";
+  const lastDays = "FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1";
+  const bill = (due: string, repeat = "FREQ=MONTHLY") =>
+    create(ItemSchema, {
+      ...{ id: "rent", when: days(due), repeat, repeatFrom: RepeatFrom.SCHEDULE, task: true },
+      budget: { kind: BudgetKind.EXPENSE },
+    });
+  const move = (item: Item, from: string, when: WhenValue) => {
+    let { when: { starts = "" } = {}, repeat } = item;
+    for (const change of moveDate(item, { occurrence: from, when: days(from) }, when)) {
+      if (change.case === "itemSetWhen") starts = change.value.when?.starts ?? "";
+      else if (change.case === "itemSetRepeat") ({ repeat } = change.value);
+      else throw new Error(`A bill can't take ${change.case}.`);
+    }
+    return [starts, repeat];
+  };
+
+  it("makes it due then from then on, not once", () => {
+    const rent = bill("2027-01-01");
+
+    expect(move(rent, "2027-01-01", days("2027-01-04"))).toEqual(["2027-01-04", "FREQ=MONTHLY"]);
+    expect(move(rent, "2027-01-01", days("2027-01-31"))).toEqual(["2027-01-31", lastDays]);
+  });
+
+  it("takes only the day of when it moves to", () => {
+    const when = at("2027-01-04T10:00", "2027-01-04T11:00");
+
+    expect(move(bill("2027-01-01"), "2027-01-01", when)).toEqual(["2027-01-04", "FREQ=MONTHLY"]);
+  });
+
+  it.each([
+    ["FREQ=WEEKLY", "2027-01-04", "2027-01-18", "2027-01-20", "2027-01-06", "FREQ=WEEKLY"],
+    [
+      ...(["FREQ=WEEKLY;INTERVAL=2", "2027-01-04", "2027-01-18"] as const),
+      ...(["2027-01-15", "2027-01-01", "FREQ=WEEKLY;INTERVAL=2"] as const),
+    ],
+    ["FREQ=MONTHLY", "2027-01-01", "2027-03-01", "2027-03-03", "2027-01-03", "FREQ=MONTHLY"],
+    ["FREQ=MONTHLY", "2027-01-01", "2027-02-01", "2027-01-28", "2026-12-28", "FREQ=MONTHLY"],
+    ["FREQ=MONTHLY", "2027-02-01", "2027-03-01", "2027-03-31", "2027-02-28", lastDays],
+    [twiceAMonth, "2027-01-15", "2027-02-01", "2027-02-15", "2027-02-01", twiceAMonth],
+    ["FREQ=YEARLY", "2027-03-14", "2028-03-14", "2028-04-02", "2027-04-02", "FREQ=YEARLY"],
+  ])(
+    "by %s, due %s, moves the ones before %s with it to %s",
+    (repeat, due, from, to, now, rule) => {
+      expect(move(bill(due, repeat), from, days(to))).toEqual([now, rule]);
+    },
+  );
+
+  it("leaves one that was paid where it is", () => {
+    const paid = { occurrence: "2026-12-01", when: days("2026-12-01") };
+
+    expect(moveDate(bill("2027-01-01"), paid, days("2026-12-03"))).toEqual([]);
+  });
+
+  it("goes back to when it was due, and how often", () => {
+    const rent = bill("2027-01-31", lastDays);
+
+    expect(moveDateBack(rent, [], "2027-01-31")).toMatchObject([
+      { case: "itemSetWhen", value: { itemId: "rent", when: days("2027-01-31") } },
+      { case: "itemSetRepeat", value: { itemId: "rent", repeat: lastDays } },
     ]);
   });
 });

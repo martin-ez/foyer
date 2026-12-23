@@ -8,7 +8,7 @@ import { isDated, isPayable } from "./budget";
 import { nextDue, workOutDebt } from "./budget-plan";
 import { latestStatements } from "./draft";
 import { limitTitle } from "./item";
-import { type BudgetOften, budgetRepeat, firstOn, repeatOnceDue } from "./often";
+import { type BudgetOften, budgetRepeat, dueOnceMoved, firstOn, repeatOnceDue } from "./often";
 import { plainText, textOf } from "./text";
 import type { Written } from "./writing";
 
@@ -121,6 +121,15 @@ export function changeOften(item: Item, often: BudgetOften, today: string): Chan
 export function changeDue(item: Item, due: string, today: string): ChangeValue[] {
   const repeat = repeatOnceDue(item.repeat, nextDue(item, today), due);
   return [...setsDue(item, firstOn(repeat, due)), ...setsRepeat(item, repeat)];
+}
+
+/** Moves one of the dates a bill paid by hand is due on to another day, and from then on, not only
+ *  once. The others still to pay move with it, so none is skipped. One that was paid stays. */
+export function moveDue(item: Item, date: string, day: string): ChangeValue[] {
+  const now = item.when?.starts ?? "";
+  if (now === "" || date < now) return [];
+  const { due, repeat } = dueOnceMoved(item.repeat, now, date, day);
+  return [...setsDue(item, due), ...setsRepeat(item, repeat)];
 }
 
 /** Makes a budget item paid by hand, from its next due date on, or paid automatically. */

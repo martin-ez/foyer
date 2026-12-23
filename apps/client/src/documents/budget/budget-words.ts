@@ -7,7 +7,7 @@ import {
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { longDayWords, repeatWords } from "../household/date-words";
+import { dayInSentence, longDayWords, repeatWords } from "../household/date-words";
 
 /** An amount as the Budget shows it, and beside it what the plan has when a draft changes it. */
 export type Two = { now: string; was: string | null };
@@ -54,6 +54,12 @@ const words: Record<BudgetOften, { every: string; short: string }> = {
 export function oftenWords(repeat: string): string {
   const often = oftenOf(repeat);
   return often ? words[often].every : repeatWords(repeat);
+}
+
+/** When a bill is due, now and from then on, to follow its name: "is due Fri 1 Jan, then every
+ *  month". */
+export function dueWords({ when, repeat }: Pick<Item, "when" | "repeat">, today: string): string {
+  return `is due ${dayInSentence(when?.starts ?? today, today)}, then ${oftenWords(repeat)}`;
 }
 
 /** How often a budget item comes, in as few words as a tool has room for, such as "2 weeks". */

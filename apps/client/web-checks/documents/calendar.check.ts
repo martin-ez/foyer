@@ -146,6 +146,39 @@ test("a day's tasks unfold above its hours, to be ticked", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Untick Pay the plumber" })).toBeVisible();
 });
 
+test("a bill carried to the next day is due then from then on, and never at an hour", async ({
+  page,
+}, testInfo) => {
+  const [due, after, monthAfter] = [rentDay(0), rentDay(1), rentDay(1, 1)];
+  await openAddress(page, due.iso);
+  await expect(titleOf(page, due.title)).toBeVisible();
+  await page.getByRole("button", { name: "1 to do" }).first().click();
+  const rent = rowOf(page, "Rent");
+  await expect(rent).toBeVisible();
+  await expect(page.getByText("2,100").first()).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-bill-on-its-day");
+  const { x, y } = await middleOf(rent);
+  const { width } = page.viewportSize() ?? { width: 0 };
+
+  const finger = await fingerOn(page);
+  await finger.down(x, y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(width - 6, y + 5 * hourTall);
+  await expect(titleOf(page, after.title)).toBeVisible();
+  await finger.slideTo(x, y + 5 * hourTall);
+  await saveScreenshot(page, testInfo, "new-app-bill-held");
+  await finger.up();
+
+  await expect(page.getByRole("status")).toContainText(/“Rent” is due .*, then every month/);
+  await expect(rent).toBeVisible();
+  await saveScreenshot(page, testInfo, "new-app-bill-moved");
+  await openAddress(page, monthAfter.iso);
+  await expect(titleOf(page, monthAfter.title)).toBeVisible();
+  await page.getByRole("button", { name: "1 to do" }).first().click();
+  await expect(rent).toBeVisible();
+});
+
 test("a space's page says what's coming up, and unfolds to all of it", async ({ page }) => {
   await openAddressOf(page, "Home");
   const staying = rowOf(page, "Marta’s parents are staying");
@@ -171,9 +204,19 @@ async function middleOf(block: Locator) {
   return { x: x + 80, y: y + height / 3 };
 }
 
+function rentDay(daysAfter: number, monthsAfter = 0) {
+  const now = new Date();
+  const next = now.getDate() === 1 ? 0 : 1;
+  return wordsOf(new Date(now.getFullYear(), now.getMonth() + next + monthsAfter, 1 + daysAfter));
+}
+
 function dayFromNow(days: number) {
   const day = new Date();
   day.setDate(day.getDate() + days);
+  return wordsOf(day);
+}
+
+function wordsOf(day: Date) {
   const words = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-GB", options).format(day);
   const two = (part: number) => String(part).padStart(2, "0");
