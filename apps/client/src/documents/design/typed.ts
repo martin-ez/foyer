@@ -37,6 +37,8 @@ export function fieldOver(words: TextStyle, caretColour: string): CSSProperties 
     whiteSpace: "pre-wrap",
     overflowWrap: "break-word",
     touchAction: "pan-y",
+    userSelect: "text",
+    WebkitUserSelect: "text",
   };
 }
 
@@ -46,6 +48,16 @@ export function styleOfRun({ bold, italic }: Pick<TextRun, "bold" | "italic">): 
   return {
     ...(bold ? { WebkitTextStroke: `${lines.bold}px currentColor` } : {}),
     ...(italic ? { fontStyle: "oblique 10deg", fontSynthesis: "style" } : {}),
+  } as TextStyle;
+}
+
+/** How the name of something that's linked looks in the space whose colour `colour` is. */
+export function underlined(colour: string): TextStyle {
+  return {
+    textDecorationLine: "underline",
+    textDecorationColor: colour,
+    textDecorationThickness: `${lines.link}px`,
+    textUnderlineOffset: "4px",
   } as TextStyle;
 }
 

@@ -1,4 +1,4 @@
-import { change, newId } from "@foyer/shared/documents";
+import { change, itemMark, newId } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { itemFacts } from "../../src/documents/household/item-facts";
@@ -33,6 +33,18 @@ describe("HouseholdView", () => {
     household.item("Bread", { parentId: shop });
     expect(household.view.rowsIn(shop)).not.toBe(before[0]);
     expect(household.view.rowsIn(trip)).toBe(before[1]);
+  });
+
+  it("finds the documents that mention an item, as links to it come and go", () => {
+    const [shop, trip] = [household.item("Shop"), household.item("Trip")];
+    const lineId = newId();
+    const text = `Before the [](${itemMark(shop)})`;
+    const line = { lineId, parentId: trip, kind: LineKind.TEXT, text };
+    household.make(change({ case: "lineCreate", value: line }));
+    expect(household.view.mentionsOf(shop)).toEqual([trip]);
+    expect(household.view.mentionsOf(trip)).toEqual([]);
+    household.make(change({ case: "lineSetText", value: { lineId, text: "Later" } }));
+    expect(household.view.mentionsOf(shop)).toEqual([]);
   });
 });
 

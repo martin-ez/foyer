@@ -1,12 +1,41 @@
-import { type FocusEvent, type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import {
+  type ClipboardEvent,
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import type { HostInstance } from "react-native";
 import { useDesign } from "../design/design";
+import { elementOf } from "../design/moved-view";
 import type { TextKind } from "../design/tokens";
 import { fieldOver } from "../design/typed";
 import { useHousehold } from "../household/household-context";
 import type { At } from "./editor";
 import { useEditor, useOn, useWanted } from "./editor-context";
+import { isUndo } from "./undo-key";
 
 const ours = "data-writes";
+
+const touches = "--fields-take-touches";
+
+const takesTouches = { pointerEvents: `var(${touches}, auto)` } as unknown as CSSProperties;
+
+/** Keeps the fields in a view from taking touches while nobody types, so that a finger that rests on
+ *  a row takes hold of it, and not of its words. */
+export function useFieldsAtRest(view: { current: HostInstance | null }) {
+  const { on } = useEditor();
+  useLayoutEffect(() => {
+    const look = () => {
+      if (!view.current) return;
+      elementOf(view.current).style.setProperty(touches, on.get() ? "auto" : "none");
+    };
+    look();
+    return on.follow(look);
+  }, [view, on]);
+}
 
 /** The field that changes the words of a row or a title, which are drawn exactly under it. What's
  *  typed goes to the editor, and `shown` is what the words say now. */
@@ -49,11 +78,30 @@ export function TypingField({
     if (hasPanel || (!isOn && editor.on.get() === null)) field.current?.blur();
   }, [editor, hasPanel, isOn]);
 
+  useEffect(() => {
+    const element = field.current;
+    const undo = (event: InputEvent) => {
+      if (event.inputType !== "historyUndo") return;
+      event.preventDefault();
+      editor.takeBack();
+    };
+    element?.addEventListener("beforeinput", undo);
+    return () => element?.removeEventListener("beforeinput", undo);
+  }, [editor]);
+
   const pressed = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const { key, metaKey, ctrlKey, altKey, shiftKey, repeat, nativeEvent } = event;
     if (nativeEvent.isComposing) return;
     const element = event.currentTarget;
     editor.choose(at.id, element.selectionStart, element.selectionEnd);
+    const isDone = () => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (isUndo(nativeEvent)) {
+      isDone();
+      return editor.takeBack();
+    }
     if (metaKey || ctrlKey) {
       const style = { b: "bold", i: "italic" }[key.toLowerCase()];
       if (style !== "bold" && style !== "italic") return;
@@ -61,9 +109,23 @@ export function TypingField({
       editor.setStyle(style);
       return;
     }
+    if (!at.isTitle && key === "Tab" && !altKey) {
+      isDone();
+      return shiftKey ? editor.takeOut() : editor.putInside();
+    }
+    if (!at.isTitle && altKey && !shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+      isDone();
+      return editor.step(key === "ArrowUp" ? "up" : "down");
+    }
     if (altKey || (shiftKey && key !== "Enter") || !editor.press(key, repeat)) return;
+    isDone();
+  };
+  const pasted = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const { files, types } = event.clipboardData;
+    const spot = editor.spot();
+    if (files.length === 0 || types.includes("text/plain") || !spot) return;
     event.preventDefault();
-    event.stopPropagation();
+    editor.pictures.add(spot, [...files]);
   };
   const left = ({ relatedTarget }: FocusEvent) => {
     const on = editor.on.get();
@@ -91,8 +153,12 @@ export function TypingField({
         editor.choose(at.id, selectionStart, selectionEnd)
       }
       onKeyDown={pressed}
+      onPaste={pasted}
       onBlur={left}
-      style={fieldOver(text[kind], colours.pens[household.penOf(household.memberId)])}
+      style={{
+        ...fieldOver(text[kind], colours.pens[household.penOf(household.memberId)]),
+        ...takesTouches,
+      }}
     />
   );
 }

@@ -10,7 +10,6 @@ import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
 import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";
-import { messages } from "../frame/messages";
 import type { On } from "./editor";
 import { useEditor } from "./editor-context";
 import { kindName } from "./slash";
@@ -20,6 +19,7 @@ import { MarkTool, PictureMark, Tool, useToolColour } from "./tool";
 export type OnFacts = {
   /** The kind of line, or null on an item. */
   kind: RowKind | null;
+  isPicture: boolean;
   task: boolean;
   /** The date in few words, or null without one. */
   date: string | null;
@@ -29,7 +29,7 @@ export type OnFacts = {
 };
 
 /** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
- *  or on those chosen in it, and on an item, on the item. */
+ *  or on those chosen in it, and on an item or a picture, on that. */
 export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
   const editor = useEditor();
   const styles = useStyles();
@@ -44,6 +44,8 @@ export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
       >
         {facts.budget ? (
           <BudgetTools on={on} facts={facts.budget} />
+        ) : facts.isPicture ? (
+          <OnPicture on={on} hue={facts.space.hue} />
         ) : facts.kind === null ? (
           <OnItem on={on} facts={facts} />
         ) : on.from === on.to ? (
@@ -132,6 +134,28 @@ function OnLine({ on, kind, hue }: { on: On; kind: RowKind; hue: Hue }) {
   );
 }
 
+function OnPicture({ on, hue }: { on: On; hue: Hue }) {
+  const editor = useEditor();
+  return (
+    <>
+      <Tool
+        mark={<PictureMark icon="openPicture" />}
+        word="Open"
+        label="Open the picture"
+        hue={hue}
+        onPress={() => editor.pictures.open(on)}
+      />
+      <Tool
+        mark={<PictureMark icon="delete" />}
+        word="Delete"
+        label="Delete the picture"
+        hue={hue}
+        onPress={() => editor.deleteOn(on)}
+      />
+    </>
+  );
+}
+
 function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
   const editor = useEditor();
   const [bold, italic] = [editor.hasStyle(on, "bold"), editor.hasStyle(on, "italic")];
@@ -164,13 +188,14 @@ function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
 }
 
 function LinkTool({ hue }: { hue: Hue }) {
+  const editor = useEditor();
   return (
     <Tool
       mark={<PictureMark icon="link" />}
       word="Link"
       label="Link something"
       hue={hue}
-      onPress={() => messages.say("Linking things isn’t built yet")}
+      onPress={() => editor.link()}
     />
   );
 }

@@ -112,7 +112,7 @@ export function SpaceRow({
   return (
     <Pressable role="link" onPress={onOpen} {...opensWithEnter(onOpen)} style={styles.row}>
       <View style={styles.tab}>
-        <SpaceTab hue={hue} tall />
+        <SpaceTab hue={hue} size="tall" />
       </View>
       <View style={styles.words}>
         <Words kind="item">{name}</Words>

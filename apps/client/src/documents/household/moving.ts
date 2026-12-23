@@ -2,13 +2,13 @@ import {
   changesOneDate,
   moveAll,
   moveDate,
-  moveDateBack,
   shownIn,
   type WhenValue,
 } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { dueWords } from "../budget/budget-words";
 import { messages, named } from "../frame/messages";
+import type { Doing } from "../writing/moves";
 import { clock } from "./clock";
 import { endWords, movedAllWords, movedWords } from "./date-words";
 import type { Household } from "./household";
@@ -21,6 +21,7 @@ export type HeldDate = { id: string; occurrence: string; when: WhenValue };
  *  the day it moved to, so it says when it's due next. */
 export function moveOnCalendar(
   household: Household,
+  doing: Doing,
   { id, occurrence, when: before }: HeldDate,
   when: WhenValue,
   ends = false,
@@ -28,22 +29,23 @@ export function moveOnCalendar(
   const view = household.view.get();
   const item = view.item(id);
   if (!item || isSame(before, when)) return;
-  const { changed = [] } = view.historyOf(id);
-  const changes = moveDate(item, { occurrence, when: before }, when);
-  if (changes.length === 0 || !household.make(...changes)) return;
+  const done = doing.make(...moveDate(item, { occurrence, when: before }, when));
+  if (!done) return;
   const name = named(item.title || "No name");
   const words = wordsOnceMoved(household.view.get().item(id) ?? item, when, ends);
-  const undo = () => household.make(...moveDateBack(item, changed, occurrence));
+  const undo = () => doing.takeBack(done);
   if (!changesOneDate(item)) return messages.say(`${name} ${words}`, undo);
   const moveThemAll = () => {
     const now = household.view.get();
     const series = now.item(id);
     const known = now.historyOf(id).changed ?? [];
-    if (!series || !household.make(...moveAll(series, known, occurrence, when))) return;
+    const all = series ? doing.make(...moveAll(series, known, occurrence, when)) : null;
+    if (!all) return;
     const { repeat = "" } = household.view.get().item(id) ?? {};
-    messages.say(`${name} ${movedAllWords(when, repeat, clock.get())}`, () =>
-      household.make(...moveDateBack(item, changed, occurrence, true)),
-    );
+    messages.say(`${name} ${movedAllWords(when, repeat, clock.get())}`, () => {
+      doing.takeBack(all);
+      undo();
+    });
   };
   messages.say(
     `${name} ${words}, just this once`,

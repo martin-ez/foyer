@@ -8,9 +8,9 @@ import { Store } from "../frame/store";
 import { foresee } from "../sync/foresee";
 import type { RefusedChange } from "../sync/outbox";
 import type { Rows } from "../sync/rows";
-import type { Sync, SyncState, Writer } from "../sync/sync";
+import type { PictureFiles, Sync, SyncState, Writer } from "../sync/sync";
 import { clock } from "./clock";
-import { changesInDraft, changesPlan, draftAsNow, rowsWithDraft } from "./drafted";
+import { changesInDraft, changesPlan, rowsWithDraft } from "./drafted";
 import { HouseholdView } from "./view";
 
 /** The household as the pages show it, in step with `sync`. What the person does shows at once, and
@@ -19,6 +19,8 @@ export class Household {
   readonly view: Store<HouseholdView>;
   /** Who else is writing where, by the line's or the item's id. */
   readonly writers = new Store<SyncState["writers"]>(new Map());
+  /** The pictures added here that the household doesn't have yet, by picture id. */
+  readonly pictures = new Store<SyncState["pictures"]>(new Map());
   readonly connection: Connection;
   /** Whether pages can show: what the device keeps is read, or on its first time, the household has
    *  sent everything or can't be reached. */
@@ -90,15 +92,19 @@ export class Household {
     return made;
   }
 
-  /** What undoes a change to the items or lines `ids`: makes the changes `undoes` gives, or in an open
-   *  draft, puts back what it does to them now. Ask for it before the change. */
-  undoing(ids: readonly string[], undoes: () => ChangeValue[]): () => void {
-    const view = this.view.get();
-    const isDrafted = view.draft !== null && ids.every((id) => this.isDrafted(id));
-    const changes = isDrafted ? draftAsNow(view, view.draft.id, ids) : undoes();
-    return () => {
-      if (!this.act(() => this.#sync.make(...changes))) messages.say(this.#offlineWords(changes));
-    };
+  /** Makes changes that add a line for a picture, whose files are sent first. */
+  makePicture(files: PictureFiles, ...changes: ChangeValue[]) {
+    this.act(() => this.#sync.makePicture(files, ...changes));
+  }
+
+  /** The files of a picture the household doesn't have yet, or null for any other. */
+  pictureFiles(pictureId: string): Promise<PictureFiles | null> {
+    return this.#sync.pictureFiles(pictureId);
+  }
+
+  /** Sends a picture that couldn't be sent again. */
+  tryPictureAgain(pictureId: string) {
+    this.#sync.tryPictureAgain(pictureId);
   }
 
   /** Lays a draft of the Budget over the plan, or for null, shows the plan again. */
@@ -175,7 +181,7 @@ export class Household {
   };
 
   #show() {
-    const { rows, loaded, complete, connection, writers, waiting } = this.#sync.state;
+    const { rows, loaded, complete, connection, writers, pictures, waiting } = this.#sync.state;
     const typed = this.#typed;
     const [draftId, { today }] = [this.draft.get(), clock.get()];
     const before = this.#shown;
@@ -187,6 +193,7 @@ export class Household {
     }
     this.connection.take(connection, waiting);
     this.writers.set(writers);
+    this.pictures.set(pictures);
     if (!loaded) return;
     if (complete || !this.connection.online.get()) this.complete.set(true);
     if (this.complete.get() || rows.item.size > 0) this.ready.set(true);

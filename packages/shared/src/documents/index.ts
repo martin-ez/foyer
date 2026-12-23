@@ -14,7 +14,6 @@ export {
   type DocumentRow,
   documentRows,
   type ItemHolds,
-  moveRow,
   newRow,
   titleAndRest,
   turnIntoItem,
@@ -111,6 +110,7 @@ export {
   type WhenValue,
   whenProblem,
 } from "./item";
+export { linkAlone, linkChoices, mentionsOf } from "./links";
 export {
   amountTyped,
   amountWords,
@@ -119,6 +119,7 @@ export {
   roundAmountWords,
   titleAndAmount,
 } from "./money";
+export { isHeading, moveRows, moveRowsToEnd, movesAlong, stepRows } from "./moving";
 export {
   type BudgetOften,
   budgetOftens,
@@ -137,7 +138,6 @@ export {
   addTaskOn,
   inTimeZone,
   moveDate,
-  moveDateBack,
   moveToSpace,
   putOn,
   putOnPage,
@@ -194,6 +194,7 @@ export {
   writeText,
 } from "./text";
 export { shownIn } from "./time-zone";
+export { type Things, takesBack, type Undoing } from "./undoing";
 export {
   endingOn,
   lasting,
@@ -204,13 +205,14 @@ export {
   withoutTime,
 } from "./when";
 export {
+  addPicture,
   addRow,
   type DocumentRows,
   holdsWords,
   joinToAbove,
   leaveRow,
-  moveToEnd,
   openLine,
+  type PictureValue,
   putInside,
   type RowKind,
   stopTask,

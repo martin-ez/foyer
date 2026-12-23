@@ -1,4 +1,4 @@
-import { linkedItem, readText, type TextRun, writeText } from "@foyer/shared/documents";
+import { itemMark, linkedItem, readText, type TextRun, writeText } from "@foyer/shared/documents";
 
 /** Finds the name of an item that words link to. */
 export type NameOf = (itemId: string) => string;
@@ -72,6 +72,32 @@ export function editedTo(pieces: readonly Piece[], after: string, caret: number)
   return { text: writeText(kept), caret: goesTo + typed.length };
 }
 
+/** What someone typed after an `@` right before the caret, to link something, and where the `@` is
+ *  in the shown words. Null when there's none that starts a word, or it's too long for a name. */
+export function linkTyped(
+  pieces: readonly Piece[],
+  caret: number,
+): { typed: string; from: number } | null {
+  const words = pieces.map(({ shown, whole }) => (whole ? linkPlace.repeat(shown.length) : shown));
+  const before = words.join("").slice(0, caret);
+  const typed = /(?:^|\s)@((?!\s)[^@\uFFFC]{0,24})$/.exec(before)?.[1];
+  return typed === undefined ? null : { typed, from: caret - typed.length - 1 };
+}
+
+/** Puts a link to an item in place of the words between two places, with a space after it. */
+export function withLink(
+  pieces: readonly Piece[],
+  { from, to }: { from: number; to: number },
+  itemId: string,
+  nameOf: NameOf,
+): Edited {
+  const [before, , after] = cut(pieces, from, to);
+  const link = { ...plain, text: "", marks: [itemMark(itemId)] };
+  const gap = /^\s/.test(shownIn(after)) ? [] : [{ ...plain, text: " " }];
+  const text = writeText([...before, link, ...gap, ...after]);
+  return { text, caret: from + nameOf(itemId).length + 1 };
+}
+
 /** Whether all the words between two places are bold, or italic. */
 export function hasStyle(
   pieces: readonly Piece[],
@@ -105,6 +131,7 @@ export function partedAt(
   return { before: writeText(before), after: writeText(after) };
 }
 
+const linkPlace = "\uFFFC";
 const caretMark = "\uE000";
 
 /** Where a place in the shown words is in the stored text, in Unicode code points. */

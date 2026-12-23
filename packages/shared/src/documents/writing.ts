@@ -6,12 +6,12 @@ import {
   change,
   type DocumentRow,
   type ItemHolds,
-  moveRow,
   newRow,
   placeAfter,
   turnIntoItem,
   turnsIntoText,
 } from "./actions";
+import { moveRows, moveRowsToEnd } from "./moving";
 import { joinTexts, plainText, textFrom, textLimit } from "./text";
 
 /** What a row of words can be: a kind of line, or a task. */
@@ -19,6 +19,9 @@ export type RowKind = Exclude<LineKind, LineKind.UNSPECIFIED | LineKind.PICTURE>
 
 /** A document, with its rows in order. */
 export type DocumentRows = { id: string; rows: readonly DocumentRow[] };
+
+/** A picture's files, by the id they're sent with, and its size in pixels. */
+export type PictureValue = { pictureId: string; width: number; height: number };
 
 /** Changes that end with someone writing in the row `id`. */
 export type Written = { id: string; changes: ChangeValue[] };
@@ -107,27 +110,27 @@ export function joinToAbove(rows: readonly DocumentRow[], id: string): Written |
   return { id: above.id, changes: [change({ case: "lineSetText", value }), deletes(id)] };
 }
 
-/** Puts a row inside the item above it, at its end, whose rows `rowsIn` gives. Gives null when no
- *  item is above it. */
+/** Puts rows of a document inside the item above the first of them, at its end, whose rows `rowsIn`
+ *  gives. Gives null when no item is above it. */
 export function putInside(
   rows: readonly DocumentRow[],
-  id: string,
+  ids: readonly string[],
   rowsIn: (itemId: string) => readonly DocumentRow[],
 ): { parentId: string; changes: ChangeValue[] } | null {
-  const above = rows[rows.findIndex((row) => row.id === id) - 1];
+  const above = rows[rows.findIndex((row) => ids.includes(row.id)) - 1];
   if (above?.is !== "item") return null;
-  return { parentId: above.id, changes: moveToEnd({ id: above.id, rows: rowsIn(above.id) }, id) };
+  const document = { id: above.id, rows: rowsIn(above.id) };
+  return { parentId: above.id, changes: moveRowsToEnd(document, ids) };
 }
 
-/** Takes a row out of the item it's inside, to the place after that item in the document it's in. */
-export function takeOut(outer: DocumentRows, parentId: string, id: string): ChangeValue[] {
-  return moveRow(outer.id, outer.rows, id, parentId);
-}
-
-/** Moves a row, with everything inside it, to the end of a document, such as another space. */
-export function moveToEnd({ id: parentId, rows }: DocumentRows, id: string): ChangeValue[] {
-  const last = rows.filter((row) => row.id !== id).at(-1);
-  return moveRow(parentId, rows, id, last?.id ?? null);
+/** Takes rows out of the item they're inside, to the place after that item in the document it's
+ *  in. */
+export function takeOut(
+  outer: DocumentRows,
+  parentId: string,
+  ids: readonly string[],
+): ChangeValue[] {
+  return moveRows(outer, ids, parentId);
 }
 
 /** Starts a row at the end of a document, which copies the last one, or gives that one when it's
@@ -140,6 +143,22 @@ export function addRow({ id, rows }: DocumentRows, isInbox: boolean): Written {
   const { position } = placeAfter(id, rows, itemId, null);
   const value = { itemId, parentId: id, position, task: true };
   return { id: itemId, changes: [change({ case: "itemCreate", value })] };
+}
+
+/** Adds a picture to a document, on a line of its own: in place of the row `at` when it's text
+ *  without words, after it otherwise, and first when there's none. */
+export function addPicture(
+  { id: parentId, rows }: DocumentRows,
+  at: string | null,
+  picture: PictureValue,
+): Written {
+  const row = rows.find(({ id }) => id === at);
+  const isReplaced = row?.is === "line" && row.line.kind === LineKind.TEXT && row.line.text === "";
+  const id = newId();
+  const { position, changes } = placeAfter(parentId, rows, id, row?.id ?? null);
+  const value = { lineId: id, parentId, position, kind: LineKind.PICTURE, picture };
+  const added = change({ case: "lineCreate", value });
+  return { id, changes: [...changes, ...(isReplaced ? [deletes(row.id)] : []), added] };
 }
 
 /** Opens a line of text as a document to write in: its first sentence is the title, the rest goes

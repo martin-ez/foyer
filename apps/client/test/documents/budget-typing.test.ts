@@ -151,6 +151,65 @@ describe("typing in the Budget", () => {
     expect(device.names()).toEqual(["Phones"]);
   });
 
+  it.each([
+    ["the plan", () => {}],
+    ["a draft", () => void device.draft()],
+  ])(
+    "takes back a new row of %s with its amount, whether someone still types or not",
+    (_, start) => {
+      device.item(EXPENSE, "Phone", 85_00);
+      start();
+      device.editor.add(device.paper("expenses"));
+      device.type("Gym 36");
+      device.editor.press("Enter", false);
+      expect(amounts()).toContainEqual(["Gym", 36_00]);
+      device.editor.takeBack();
+      device.editor.stop();
+      expect(amounts()).toEqual([["Phone", 85_00]]);
+
+      device.editor.add(device.paper("expenses"));
+      device.type("Gym 36");
+      device.editor.stop();
+      device.editor.takeBack();
+      expect(amounts()).toEqual([["Phone", 85_00]]);
+    },
+  );
+
+  it("deletes a row whose name was erased, under the name it had, and brings it back", () => {
+    const phone = device.item(EXPENSE, "Phone", 85_00);
+    device.tap(device.paper(), phone);
+    device.editor.type(phone, "", 0);
+    device.editor.press("Backspace", false);
+    expect(device.names()).toEqual([]);
+    expect(messages.shown.get()?.words).toBe("“Phone” is deleted");
+    messages.take();
+    expect(amounts()).toEqual([["Phone", 85_00]]);
+  });
+
+  it("leaves rows where they are, whatever key would move them in a document", () => {
+    device.item(EXPENSE, "Phone", 85_00);
+    const rent = device.item(EXPENSE, "Rent", 900_00);
+    device.tap(device.paper(), rent);
+    device.editor.step("up");
+    device.editor.putInside();
+
+    expect(device.names()).toEqual(["Phone", "Rent"]);
+    expect(device.found(rent)?.parentId).toBe(device.budget);
+  });
+
+  it("links nothing and takes no picture in a heading", () => {
+    const housing = device.heading(EXPENSE, "Housing");
+    device.item(EXPENSE, "Phone", 85_00);
+    device.tap(device.paper(), housing);
+    device.type(" @pho");
+    device.editor.link();
+
+    expect(device.editor.linking.get()).toBeNull();
+    expect(device.editor.spot()).toBeNull();
+    device.editor.stop();
+    expect(device.names()).toContain("# Housing @pho");
+  });
+
   it("adds nothing without a connection, and says so", () => {
     device.item(EXPENSE, "Phone", 85_00);
     device.drop();

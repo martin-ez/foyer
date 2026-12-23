@@ -8,7 +8,6 @@ import {
   isPosition,
   moveAll,
   moveDate,
-  moveDateBack,
   moveToSpace,
   putOn,
   putOnPage,
@@ -138,56 +137,33 @@ describe("a line on a page for something made on the calendar", () => {
   });
 });
 
-describe("moving a date and putting it back", () => {
+describe("moving a date", () => {
   const usual = at("2026-12-01T18:00", "2026-12-01T19:00");
-  const repeat = "FREQ=WEEKLY;BYDAY=TU";
   const swimming = create(ItemSchema, {
     id: "a",
     when: usual,
-    repeat,
+    repeat: "FREQ=WEEKLY;BYDAY=TU",
     repeatFrom: RepeatFrom.SCHEDULE,
   });
   const occurrence = "2026-12-22";
   const date = { occurrence, when: at("2026-12-22T18:00", "2026-12-22T19:00") };
   const later = at("2026-12-24T10:00", "2026-12-24T11:00");
 
-  it("moves something that doesn't repeat, and gives it back when it was", () => {
+  it("moves something that doesn't repeat", () => {
     const item = itemOf({ position: "", when: usual });
 
     expect(moveDate(item, { occurrence: "", when: usual }, later)).toMatchObject([
       { case: "itemSetWhen", value: { itemId: "a", when: later } },
     ]);
-    expect(moveDateBack(item, [], "")).toMatchObject([
-      { case: "itemSetWhen", value: { itemId: "a", when: usual } },
-    ]);
   });
 
-  it("moves one date of something that repeats, and puts it back among the others", () => {
+  it("moves one date of something that repeats, or all of them", () => {
     expect(moveDate(swimming, date, later)).toMatchObject([
       { case: "occurrenceSet", value: { itemId: "a", occurrence, when: later } },
     ]);
-    const [back] = moveDateBack(swimming, [], occurrence);
-    expect(back).toMatchObject({ case: "occurrenceSet", value: { itemId: "a", occurrence } });
-    expect(back?.value).not.toHaveProperty("when");
-  });
-
-  it("puts a date that had moved before back to where it had moved", () => {
-    const before = at("2026-12-23T18:00", "2026-12-23T19:00");
-    const changed = [{ occurrence, when: before, skipped: false }];
-
-    expect(moveDateBack(swimming, changed, occurrence)).toMatchObject([
-      { case: "occurrenceSet", value: { occurrence, when: before } },
-    ]);
-  });
-
-  it("puts all the dates back once they moved with it", () => {
     expect(moveAll(swimming, [], occurrence, later)).toMatchObject([
       { case: "itemSetWhen" },
       { case: "itemSetRepeat", value: { repeat: "FREQ=WEEKLY;BYDAY=TH" } },
-    ]);
-    expect(moveDateBack(swimming, [], occurrence, true)).toMatchObject([
-      { case: "itemSetWhen", value: { itemId: "a", when: usual } },
-      { case: "itemSetRepeat", value: { itemId: "a", repeat } },
     ]);
   });
 });
@@ -249,14 +225,5 @@ describe("moving a bill's date", () => {
     const paid = { occurrence: "2026-12-01", when: days("2026-12-01") };
 
     expect(moveDate(bill("2027-01-01"), paid, days("2026-12-03"))).toEqual([]);
-  });
-
-  it("goes back to when it was due, and how often", () => {
-    const rent = bill("2027-01-31", lastDays);
-
-    expect(moveDateBack(rent, [], "2027-01-31")).toMatchObject([
-      { case: "itemSetWhen", value: { itemId: "rent", when: days("2027-01-31") } },
-      { case: "itemSetRepeat", value: { itemId: "rent", repeat: lastDays } },
-    ]);
   });
 });
