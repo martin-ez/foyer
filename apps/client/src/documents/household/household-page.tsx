@@ -1,6 +1,9 @@
 import { addDays } from "@foyer/shared/documents";
 import { useRef, useState } from "react";
 import { View } from "react-native";
+import { BudgetItemPage } from "../budget/budget-item-page";
+import { BudgetPage, HeadingPage, KindPage } from "../budget/budget-page";
+import { budgetPageId, kindAt } from "../budget/kinds";
 import { stylesFrom } from "../design/design";
 import { Words } from "../design/words";
 import { EmptyPlace } from "../frame/empty-place";
@@ -25,8 +28,8 @@ import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
 import { comingDays, onToday } from "./today";
 
-/** The page `id` of the household: a place everyone has, one of Settings' own, a space, or an
- *  item. */
+/** The page `id` of the household: a place everyone has, one of the Budget's or of Settings' own, a
+ *  space, or an item. */
 export function HouseholdPage({ id }: { id: string }) {
   const inboxId = useView((view) => view.inbox?.id ?? null);
   if (id === "today") return <Today />;
@@ -35,6 +38,7 @@ export function HouseholdPage({ id }: { id: string }) {
   if (id === settingsIds.paint) return <PaintPage />;
   if (id === settingsIds.otherCalendars) return <OtherCalendarsPage />;
   if (id === settingsIds.limits) return <LimitsPage />;
+  if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;
   const itemId = id === "inbox" ? inboxId : id;
   return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;
 }
@@ -42,7 +46,7 @@ export function HouseholdPage({ id }: { id: string }) {
 function Today() {
   const clock = useClock();
   const [since] = useState(Date.now);
-  const ids = useView((view) => onToday(view, clock, since));
+  const ids = useView((view) => onToday(view.asPlanned, clock, since));
   return (
     <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(clock.today)}>
       {ids.map((id) => (
@@ -58,7 +62,9 @@ const daysAhead = 60;
 function Calendar() {
   const clock = useClock();
   const [since] = useState(Date.now);
-  const days = useView((view) => comingDays(view, clock, addDays(clock.today, daysAhead)));
+  const days = useView(({ asPlanned }) =>
+    comingDays(asPlanned, clock, addDays(clock.today, daysAhead)),
+  );
   const styles = useStyles();
   const [month = ""] = monthWords(clock.today).split(" ");
   return (
@@ -82,10 +88,34 @@ function Calendar() {
   );
 }
 
+function PageOfBudget({ id }: { id: string }) {
+  const budgetId = useView((view) => view.budget?.id ?? null);
+  const kind = kindAt(id);
+  if (budgetId === null) return null;
+  return kind ? <KindPage budgetId={budgetId} kind={kind} /> : <BudgetPage budgetId={budgetId} />;
+}
+
 function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
   const [paper] = useState(() => new Paper(itemId, pageId));
-  const isSpace = useView((view) => view.item(itemId)?.space !== undefined);
-  return isSpace ? <SpacePage paper={paper} /> : <OneItem paper={paper} />;
+  const found = useView((view) => {
+    const item = view.item(itemId);
+    const heading = view.rows.line.get(itemId);
+    if (heading?.budgetKind) return { is: "heading", budgetId: heading.parentId } as const;
+    if (item?.budget) return { is: "budgetItem" } as const;
+    return item ? ({ is: item.space ? "space" : "item" } as const) : null;
+  });
+  const last = useRef(found);
+  last.current = found ?? last.current;
+  switch (last.current?.is) {
+    case "heading":
+      return <HeadingPage budgetId={last.current.budgetId} id={itemId} />;
+    case "budgetItem":
+      return <BudgetItemPage id={itemId} />;
+    case "space":
+      return <SpacePage paper={paper} />;
+    default:
+      return <OneItem paper={paper} />;
+  }
 }
 
 function SpacePage({ paper }: { paper: Paper }) {

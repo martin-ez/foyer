@@ -20,11 +20,11 @@ export function slashWord(text: string): string | null {
 }
 
 /** What a line can become, of what has a word that starts with `typed`. What it is already is left
- *  out: `isTask` says that it's a task, and text otherwise. */
-export function slashChoices(typed: string, isTask = false): SlashChoice[] {
+ *  out: `isTask` says that it's a task, and text otherwise. `onlyWords` leaves out a task too. */
+export function slashChoices(typed: string, isTask = false, onlyWords = false): SlashChoice[] {
   const [task, others] = [lineKinds.slice(-1), lineKinds.slice(0, -1)];
   const [text, ...rest] = others;
-  const all = [...(isTask && text ? [text] : task), ...rest];
+  const all = [...(isTask && text ? [text] : onlyWords ? [] : task), ...rest];
   const word = typed.trim().toLowerCase();
   return all.filter(({ name }) => ` ${name.toLowerCase()}`.includes(` ${word}`));
 }

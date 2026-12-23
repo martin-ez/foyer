@@ -15,7 +15,9 @@ import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type Row, RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
-import type { SpacePosition } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { SpaceKind, type SpacePosition } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+
+type BudgetPlan = { items: Item[]; lines: Line[]; statements: DebtStatement[] };
 
 type Tables = {
   member: Member;
@@ -61,6 +63,21 @@ export const noRows: Rows = {
   otherCalendar: new Map(),
   otherEvent: new Map(),
 };
+
+/** The Budget's own space, once the device has it. */
+export function budgetSpaceOf({ item }: Rows): Item | undefined {
+  for (const each of item.values()) if (each.space?.kind === SpaceKind.BUDGET) return each;
+  return undefined;
+}
+
+/** What's in the Budget: its items, its lines, at its top and in its items, and all statements. */
+export function planOf({ item, line, debtStatement }: Rows, budgetId: string): BudgetPlan {
+  return {
+    items: [...item.values()].filter(({ spaceId, space }) => spaceId === budgetId && !space),
+    lines: [...line.values()].filter(({ spaceId }) => spaceId === budgetId),
+    statements: [...debtStatement.values()],
+  };
+}
 
 /** What an item holds that keeps it one, as far as a device can tell. */
 export function holdsOf(rows: Rows, itemId: string): ItemHolds {

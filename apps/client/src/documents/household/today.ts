@@ -1,12 +1,19 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { dayOf, lastDayOf, occurrencesBetween, shownIn, timeOf } from "@foyer/shared/documents";
+import {
+  dayOf,
+  lastDayOf,
+  occurrencesBetween,
+  shownIn,
+  showsOnDays,
+  timeOf,
+} from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Clock, HouseholdView } from "./view";
 
-/** Whether an item is on Today: anything that's on today, and a task from before that nobody has
- *  ticked. */
+/** Whether an item is on Today: anything that's on today, but for what the household pays
+ *  automatically, and a task from before that nobody has ticked. */
 export function isOnToday(view: HouseholdView, item: Item, clock: Clock): boolean {
-  if (!item.when) return false;
+  if (!item.when || !showsOnDays(item)) return false;
   const { today, timeZone } = clock;
   const isOn = occurrencesBetween(item, view.historyOf(item.id), {
     from: today,
@@ -45,7 +52,8 @@ export function onToday(view: HouseholdView, clock: Clock, since: number): strin
     .map(({ id }) => id);
 }
 
-/** What's on each of the coming days, up to `last`, leaving out the days with nothing. */
+/** What's on each of the coming days, up to `last`, leaving out the days with nothing, and what the
+ *  household pays automatically. */
 export function comingDays(
   view: HouseholdView,
   { today, timeZone }: Clock,
@@ -53,7 +61,7 @@ export function comingDays(
 ): { day: string; ids: string[] }[] {
   const days = new Map<string, { id: string; time: string }[]>();
   for (const item of view.rows.item.values()) {
-    if (!item.when) continue;
+    if (!item.when || !showsOnDays(item)) continue;
     const history = view.historyOf(item.id);
     for (const { when } of occurrencesBetween(item, history, { from: today, to: last, timeZone })) {
       const { starts } = shownIn(when, timeZone);

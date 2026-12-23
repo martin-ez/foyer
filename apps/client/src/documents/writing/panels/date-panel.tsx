@@ -12,12 +12,13 @@ import {
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { Hue } from "../../design/colours";
-import { stylesFrom, useDesign } from "../../design/design";
-import { fitsWords, keepsCaret } from "../../design/views";
+import { stylesFrom } from "../../design/design";
+import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { longDayWords, repeatWord, shortDayWords, timeWords } from "../../household/date-words";
 import { useEditor } from "../editor-context";
+import { FieldTab } from "./field-tab";
 import { MonthPicker } from "./month-picker";
 import { TimePicker } from "./time-picker";
 
@@ -112,46 +113,6 @@ export function DatePanel({
   );
 }
 
-function FieldTab({
-  name,
-  value,
-  isSet,
-  isOpen,
-  hue,
-  onPress,
-}: {
-  name: string;
-  value: string;
-  isSet: boolean;
-  isOpen: boolean;
-  hue: Hue;
-  onPress: () => void;
-}) {
-  const { colours } = useDesign();
-  const styles = useStyles();
-  return (
-    <Pressable
-      role="tab"
-      aria-selected={isOpen}
-      aria-label={`${name}: ${value}`}
-      {...keepsCaret}
-      onPress={onPress}
-      style={[styles.field, fitsWords, isOpen && { backgroundColor: colours.hues[hue].open }]}
-    >
-      <Words kind="fieldName" {...(isOpen ? { tone: "strong" } : {})}>
-        {name}
-      </Words>
-      <Words
-        kind={isSet ? "fieldSet" : "field"}
-        {...(isOpen && !isSet ? { tone: "strong" } : {})}
-        numberOfLines={1}
-      >
-        {value}
-      </Words>
-    </Pressable>
-  );
-}
-
 function Repeats({ repeat, day }: { repeat: string; day: string }) {
   const editor = useEditor();
   const styles = useStyles();
@@ -193,16 +154,9 @@ function ordinal(day: number): string {
   return `${day}${ending}`;
 }
 
-const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
   panel: { paddingVertical: spacing.beside, paddingHorizontal: spacing.mark },
   fields: { flexDirection: "row", gap: spacing.close, paddingBottom: spacing.close },
-  field: {
-    flex: 1,
-    height: grow(46),
-    justifyContent: "center",
-    paddingHorizontal: grow(8),
-    borderRadius: radii.tool,
-  },
   repeats: {
     flexDirection: "row",
     flexWrap: "wrap",

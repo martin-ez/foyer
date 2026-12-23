@@ -470,8 +470,9 @@ describe("deleting something with handwriting in it", () => {
 describe("the made-up pages", () => {
   it("are taken in by a household, for everyone in it", async () => {
     const page = new OpenEditor(phone, home);
-    const inboxId = page.household.view.get().inbox?.id ?? "";
-    for (const changes of madeUpChanges(inboxId, clock.get())) {
+    const { inbox, budget } = page.household.view.get();
+    const places = { inboxId: inbox?.id ?? "", budgetId: budget?.id ?? null };
+    for (const changes of madeUpChanges(places, clock.get())) {
       expect(phone.sync.make(...changes)).toBe(true);
     }
     await phone.sent();
@@ -482,6 +483,8 @@ describe("the made-up pages", () => {
       const names = view.spaces.map(({ id }) => view.item(id)?.title);
       expect(names).toEqual(expect.arrayContaining(["Home", "Christmas", "Garden"]));
       expect(onToday(view, clock.get(), 0).length).toBeGreaterThan(3);
+      const plan = [...view.rows.item.values()].filter((item) => item.budget);
+      expect(plan.length).toBeGreaterThan(10);
     });
   });
 });
