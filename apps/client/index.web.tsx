@@ -27,8 +27,11 @@ export async function openFoyer() {
 async function startNewApp(isUsual: boolean) {
   await import("./src/documents/start");
   keepAppFiles();
-  const { followInNewApp } = await import("./src/switch/in-new-app");
-  followInNewApp({ isUsual });
+  const { whenStill } = await import("./src/documents/design/stillness");
+  whenStill(async () => {
+    const { followInNewApp } = await import("./src/switch/in-new-app");
+    followInNewApp({ isUsual });
+  });
 }
 
 async function startTodaysApp() {
