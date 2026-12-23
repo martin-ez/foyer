@@ -1,12 +1,6 @@
 import { DurableObject, env } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import {
-  type ImageFileKind,
-  itemTitleProblem,
-  newId,
-  signedOutCloseCode,
-  strokeFixtureOf,
-} from "@foyer/shared";
+import { type ImageFileKind, newId, signedOutCloseCode, strokeFixtureOf } from "@foyer/shared";
 import {
   type Change,
   type DeviceMessage,
@@ -15,18 +9,11 @@ import {
   type Push,
 } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
 import { hasLeftAllowlist, isOnAllowlist, removeFromAllowlistLocally } from "./allowlist";
-import { Backups, type CopiesReader, finishedCopies } from "./backups";
+import { type AskedCopy, Backups, type CopiesReader, finishedCopies } from "./backups";
 import { placeAllCalendarStickers } from "./calendar-stickers";
 import { Calendars, type ConnectingAnswer, type ConnectingResult } from "./calendars";
-import {
-  type CaptureKey,
-  captureKeyOf,
-  captureTask,
-  dailyCaptureLimit,
-  makeCaptureKey,
-  removeCaptureKey,
-  useCaptureKey,
-} from "./capture";
+import { captureTask } from "./capture";
+import { type Captured, type CaptureKey, CaptureKeys } from "./capture-keys";
 import { applyPush } from "./changes";
 import type { SeriesInGoogle } from "./conversion/google-series";
 import {
@@ -39,6 +26,7 @@ import {
   type TodaysStroke,
 } from "./conversion/today";
 import { takeCurrency } from "./currency";
+import { captureLater, Freeze, type Frozen } from "./freeze";
 import { theHouseholdName } from "./households";
 import { Images, type ImageUpload, imageFile, keepImage, type Uploaded } from "./images";
 import { pullInk, strokesToRecord } from "./ink";
@@ -57,28 +45,18 @@ import { isOfflineLocally, takeOfflineLocally } from "./offline";
 import type { GoogleCalendarListing, OtherCalendarsRefusal } from "./other-calendars";
 import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
-import { hashSecret, newSecret } from "./secrets";
+import { type LiveSession, type Member, Sessions, sessionLifetime } from "./sessions";
 import { canSee, createFirstSpaces } from "./spaces";
+import { type MovedSignIns, newStoreOf } from "./switch/new-store";
 import { pageOfBlock } from "./text";
 
-/** What every member sees of a member. */
-export type Member = { id: string; name: string };
+export type { LiveSession, Member } from "./sessions";
+export { sessionLifetime, signInCodeLifetime } from "./sessions";
 
 /** A Google account that signed in: Google's id for it, its email and its owner's first name. */
 export type GoogleAccount = { subject: string; email: string; name: string };
 
 const day = 24 * 60 * 60 * 1000;
-
-/** How long a session lasts without being used. */
-export const sessionLifetime = 90 * day;
-
-/** How long the iPad app has to exchange its one-time code for a session. */
-export const signInCodeLifetime = 60 * 1000;
-
-type SignInCode = { memberId: string; expiresAt: number };
-
-/** A session that hasn't ended, and whether this use moved its last use forward. */
-export type LiveSession = { sessionId: string; member: Member; renewed: boolean };
 
 const goingAwayCloseCode = 1001;
 
@@ -93,6 +71,10 @@ type HouseholdMessageInit = MessageInitShape<typeof HouseholdMessageSchema>["mes
 
 /** Where loading a copy into the household has got to, or why it can't. */
 export type LoadingCopy = { problem: string } | { loaded: number; chunks: number; done: boolean };
+
+/** How today's store stands on the way to the new app: whether it's frozen, how many devices have it
+ *  open, and whether something still waits to be written to Google. */
+export type Standing = { frozen: Frozen | null; devices: number; owesGoogle: boolean };
 
 const householdJobs = {
   "place calendar stickers": placeAllCalendarStickers,
@@ -111,7 +93,9 @@ export const rollbackLimit = 30 * day;
  *  open while it sleeps, and answers their "ping" with "pong" without waking. */
 export class Household extends DurableObject<Env> {
   readonly #id: string;
-  readonly #signInCodes = new Map<string, SignInCode>();
+  readonly #sessions: Sessions;
+  readonly #captureKeys: CaptureKeys;
+  readonly #freeze: Freeze;
   readonly #alarm: EarliestAlarm;
   readonly #live: LiveLane;
   readonly #calendars: Calendars;
@@ -123,6 +107,9 @@ export class Household extends DurableObject<Env> {
     this.#id = ctx.id.toString();
     migrateHousehold(ctx.storage);
     runJobs(ctx.storage, householdJobs);
+    this.#sessions = new Sessions(ctx.storage.sql, this.#id, "members");
+    this.#captureKeys = new CaptureKeys(ctx.storage, this.#id, "members");
+    this.#freeze = new Freeze(ctx.storage.kv);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.#alarm = new EarliestAlarm(ctx.storage);
     const wake = (at: number) => this.#alarm.at(at);
@@ -146,13 +133,13 @@ export class Household extends DurableObject<Env> {
     this.#images = new Images(ctx.storage, wake);
     if (!this.#restoring()) {
       this.#backups.schedule();
-      this.#images.schedule();
+      if (!this.#freeze.now) this.#images.schedule();
     }
   }
 
-  /** Opens a sync connection for the session the Worker checked, unless a copy is loading, takes
-   *  the household's currency from the device's languages if it has none, and welcomes it with the
-   *  latest change, generation and member. Reads Google Calendar's changes soon after. */
+  /** Opens a sync connection for the session the Worker checked, unless a copy is loading, and
+   *  welcomes it. Takes the household's currency from the device's languages if it has none, and
+   *  reads Google Calendar's changes soon after, unless the store is frozen, which it says. */
   override async fetch(request: Request): Promise<Response> {
     const memberId = request.headers.get(syncConnectionHeaders.member);
     const sessionId = request.headers.get(syncConnectionHeaders.session);
@@ -163,9 +150,8 @@ export class Household extends DurableObject<Env> {
       return new Response(null, { status: 503 });
     }
     const { sql } = this.ctx.storage;
-    const languages = request.headers.get("Accept-Language");
-    const changed = this.ctx.storage.transactionSync(() => takeCurrency(sql, languages));
-    this.#sendUpdates(readRows(sql, changed));
+    const why = this.#freeze.why;
+    if (why === null) this.#takeCurrency(request.headers.get("Accept-Language"));
     const { 0: device, 1: household } = new WebSocketPair();
     this.ctx.acceptWebSocket(household);
     const live = newLiveConnection(Date.now());
@@ -177,13 +163,14 @@ export class Household extends DurableObject<Env> {
       case: "welcome",
       value: { seq: BigInt(latestSeq(sql)), memberId, generation },
     });
-    this.#calendars.readSoon();
+    if (why === null) this.#calendars.readSoon();
+    else sendIfOpen(household, { case: "frozen", value: { why } });
     return new Response(null, { status: 101, webSocket: device });
   }
 
-  /** Answers a device's pull, applies its pushes, and passes what it says on the live lane to the
-   *  devices on its page. A connection whose session has ended is closed instead, and one that
-   *  sends something other than a sync message is closed as broken. */
+  /** Answers a device's pull, applies its pushes, and passes what it says on the live lane to its
+   *  page's devices. While the store is frozen, it only answers pulls, and says why to a push. Closes
+   *  a connection whose session has ended, or that sends something other than a sync message. */
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const connection = this.#stillSignedIn(socket);
     if (!connection || typeof message === "string") return;
@@ -196,6 +183,11 @@ export class Household extends DurableObject<Env> {
       return;
     }
 
+    const why = this.#freeze.why;
+    if (why !== null && received.message.case !== "pull") {
+      if (received.message.case === "push") sendIfOpen(socket, { case: "frozen", value: { why } });
+      return;
+    }
     switch (received.message.case) {
       case "pull": {
         const { sql } = this.ctx.storage;
@@ -249,14 +241,16 @@ export class Household extends DurableObject<Env> {
 
   /** Takes silent devices off their pages, ends locks nobody types in, keeps Google calendars in
    *  step, copies the household to R2 when a copy is due and deletes pictures no sticker shows.
-   *  Does nothing while a copy is being loaded. */
+   *  While the store is frozen, it only copies it. Does nothing while a copy is being loaded. */
   override alarm(): Promise<void> {
     return this.#alarm.run(async () => {
       if (this.#restoring()) return;
       this.#live.checkForSilence();
       this.#live.checkLocks();
-      this.#images.work(Date.now());
-      await this.#calendars.work();
+      if (!this.#freeze.now) {
+        this.#images.work(Date.now());
+        await this.#calendars.work();
+      }
       await this.#backups.work();
     });
   }
@@ -314,7 +308,8 @@ export class Household extends DurableObject<Env> {
       return null;
     }
     const connection = socket.deserializeAttachment() as SyncConnection | null;
-    if (connection && this.#liveSession("id", connection.sessionId)) return connection;
+    const isLive = (id: string) => this.#freeze.hasSwitched || this.#sessions.withId(id);
+    if (connection && isLive(connection.sessionId)) return connection;
     this.#live.closed(socket);
     closeIfOpen(socket, signedOutCloseCode, "The session has ended.");
     return null;
@@ -330,24 +325,29 @@ export class Household extends DurableObject<Env> {
     return this.ctx.storage.sql.exec<{ status: string }>("SELECT 'ok' AS status").one().status;
   }
 
+  /** What `ping` says, and whether the household has switched to the new app. */
+  status(): { storage: string; hasSwitched: boolean } {
+    return { storage: this.ping(), hasSwitched: this.#freeze.hasSwitched };
+  }
+
   /** Lets a Google account in when its email is on the allowlist, as the member who signed in with
-   *  it before, or as a new member with their first spaces, sent to connected devices. Takes the
-   *  household's currency from their languages if it has none. Null for an account not let in. */
-  join(account: GoogleAccount, acceptLanguage: string | null = null): Member | null {
+   *  it before, or as a new one, unless the store is frozen. Takes the household's currency from their
+   *  languages if it has none. Null for an account not let in. */
+  async join(account: GoogleAccount, acceptLanguage: string | null = null): Promise<Member | null> {
     this.#refuseWhileRestoring();
+    if (this.#freeze.hasSwitched) return this.#newStore().joinWith(account);
     if (!isOnAllowlist(account.email, this.#id)) return null;
     const { sql } = this.ctx.storage;
     const [existing] = sql
       .exec<Member>("SELECT id, name FROM members WHERE google_subject = ?", account.subject)
       .toArray();
     if (existing) {
-      const changed = this.ctx.storage.transactionSync(() => {
-        sql.exec("UPDATE members SET email = ? WHERE id = ?", account.email, existing.id);
-        return takeCurrency(sql, acceptLanguage);
-      });
-      this.#sendUpdates(readRows(sql, changed));
+      if (this.#freeze.now) return existing;
+      sql.exec("UPDATE members SET email = ? WHERE id = ?", account.email, existing.id);
+      this.#takeCurrency(acceptLanguage);
       return existing;
     }
+    this.#refuseWhileFrozen();
     const member = { id: newId(), name: account.name };
     const changed = this.ctx.storage.transactionSync(() => {
       const seq = nextSeq(sql);
@@ -376,8 +376,14 @@ export class Household extends DurableObject<Env> {
   /** Lets an email on the allowlist in without Google, for local development: as the first member
    *  who signed in with it, or as a new member named after it, taking the household's currency as
    *  `join` does. Returns null for an email that isn't let in. */
-  joinWithoutGoogle(email: string, acceptLanguage: string | null = null): Member | null {
+  async joinWithoutGoogle(
+    email: string,
+    acceptLanguage: string | null = null,
+  ): Promise<Member | null> {
     this.#refuseWhileRestoring();
+    if (this.#freeze.hasSwitched) {
+      return this.#newStore().joinWithoutGoogle(email);
+    }
     const address = email.trim().toLowerCase();
     if (!isOnAllowlist(address, this.#id)) return null;
     const [existing] = this.ctx.storage.sql
@@ -387,9 +393,7 @@ export class Household extends DurableObject<Env> {
       )
       .toArray();
     if (existing) {
-      const { sql } = this.ctx.storage;
-      const changed = this.ctx.storage.transactionSync(() => takeCurrency(sql, acceptLanguage));
-      this.#sendUpdates(readRows(sql, changed));
+      if (!this.#freeze.now) this.#takeCurrency(acceptLanguage);
       return existing;
     }
     const name = address.split("@")[0] ?? "";
@@ -398,7 +402,8 @@ export class Household extends DurableObject<Env> {
 
   /** Google's id for the account a member signs in with, or null for a member who doesn't
    *  exist. */
-  googleSubjectOf(memberId: string): string | null {
+  async googleSubjectOf(memberId: string): Promise<string | null> {
+    if (this.#freeze.hasSwitched) return this.#newStore().googleSubjectOf(memberId);
     const [member] = this.ctx.storage.sql
       .exec<{ google_subject: string }>("SELECT google_subject FROM members WHERE id = ?", memberId)
       .toArray();
@@ -430,14 +435,16 @@ export class Household extends DurableObject<Env> {
    *  receives their connection, and every member who sees a space they hold its new state. */
   connectGoogle(memberId: string, answer: ConnectingAnswer): Promise<ConnectingResult> {
     this.#refuseWhileRestoring();
+    this.#refuseWhileFrozen();
     return this.#calendars.connect(memberId, answer);
   }
 
   /** Takes an email off this household's allowlist on a local backend until it restarts, and has
    *  its member leave the household's Google calendars now. Does nothing on a deployed backend. */
-  removeFromAllowlistLocally(email: string): void {
+  async removeFromAllowlistLocally(email: string): Promise<void> {
     removeFromAllowlistLocally(email, this.#id);
     this.#calendars.soon();
+    if (this.#freeze.hasSwitched) await this.#newStore().removeFromAllowlistLocally(email);
   }
 
   /** Takes the members who signed in with an email offline on a local backend for some seconds, as
@@ -472,6 +479,7 @@ export class Household extends DurableObject<Env> {
    *  Calendar, or why they can't. */
   listGoogleCalendars(memberId: string): Promise<GoogleCalendarListing[] | OtherCalendarsRefusal> {
     this.#refuseWhileRestoring();
+    this.#refuseWhileFrozen();
     return this.#calendars.listGoogleCalendars(memberId);
   }
 
@@ -482,12 +490,14 @@ export class Household extends DurableObject<Env> {
     googleCalendarId: string,
   ): Promise<string | OtherCalendarsRefusal> {
     this.#refuseWhileRestoring();
+    this.#refuseWhileFrozen();
     return this.#calendars.showGoogleCalendar(memberId, googleCalendarId);
   }
 
   /** Stops showing one of a member's other calendars, and forgets its events. */
   hideGoogleCalendar(memberId: string, otherCalendarId: string): void {
     this.#refuseWhileRestoring();
+    this.#refuseWhileFrozen();
     this.#calendars.hideGoogleCalendar(memberId, otherCalendarId);
   }
 
@@ -495,6 +505,7 @@ export class Household extends DurableObject<Env> {
    *  become paused. */
   disconnectGoogle(memberId: string): Promise<void> {
     this.#refuseWhileRestoring();
+    this.#refuseWhileFrozen();
     return this.#calendars.disconnect(memberId);
   }
 
@@ -523,116 +534,88 @@ export class Household extends DurableObject<Env> {
     return readPicture(this.ctx.storage.sql, imageId);
   }
 
-  /** Starts a session for a member and returns its token, of which only a hash is stored. Removes
-   *  the sessions that ended unused, and soon disconnects any member who left the allowlist. */
+  /** Starts a session for a member and returns its token, and soon disconnects any member who left
+   *  the allowlist. */
   async startSession(memberId: string): Promise<string> {
     this.#refuseWhileRestoring();
+    if (this.#freeze.hasSwitched) return this.#newStore().startSession(memberId);
     this.#calendars.soon();
-    const token = newSecret();
-    const tokenHash = await hashSecret(token);
-    const now = Date.now();
-    const { sql } = this.ctx.storage;
-    sql.exec("DELETE FROM sessions WHERE last_used_at <= ?", now - sessionLifetime);
-    sql.exec(
-      "INSERT INTO sessions (id, token_hash, member_id, created_at, last_used_at) VALUES (?, ?, ?, ?, ?)",
-      newId(),
-      tokenHash,
-      memberId,
-      now,
-      now,
-    );
-    return token;
+    return this.#sessions.start(memberId);
   }
 
   /** Gives a member a one-time code, valid for a minute, that the iPad app exchanges for a session.
    *  Codes are only kept in memory. */
-  issueSignInCode(memberId: string): string {
-    const code = newSecret();
-    this.#signInCodes.set(code, { memberId, expiresAt: Date.now() + signInCodeLifetime });
-    return code;
+  async issueSignInCode(memberId: string): Promise<string> {
+    if (this.#freeze.hasSwitched) return this.#newStore().issueSignInCode(memberId);
+    return this.#sessions.issueCode(memberId);
   }
 
   /** Exchanges a one-time code for a new session, once. Returns null for a code that was never
    *  given, was used, or expired, and for a member whose email has left the allowlist. */
   async finishSignIn(code: string): Promise<{ token: string; member: Member } | null> {
     this.#refuseWhileRestoring();
-    const now = Date.now();
-    const signInCode = this.#signInCodes.get(code);
-    for (const [given, { expiresAt }] of this.#signInCodes) {
-      if (given === code || expiresAt <= now) this.#signInCodes.delete(given);
-    }
-    if (!signInCode || signInCode.expiresAt <= now) return null;
-
-    const [member] = this.ctx.storage.sql
-      .exec<Member & { email: string }>(
-        "SELECT id, name, email FROM members WHERE id = ?",
-        signInCode.memberId,
-      )
-      .toArray();
-    if (!member || !isOnAllowlist(member.email, this.#id)) return null;
-    return {
-      token: await this.startSession(member.id),
-      member: { id: member.id, name: member.name },
-    };
+    if (this.#freeze.hasSwitched) return this.#newStore().finishSignIn(code);
+    const member = this.#sessions.takeCode(code);
+    return member && { token: await this.startSession(member.id), member };
   }
 
-  /** The session a token belongs to, or null once it has ended. A session ends after 90 days
-   *  without use, or once its member's email leaves the allowlist. Using a session moves its last
-   *  use forward at most once a day, and `renewed` says when this use did. */
+  /** The session a token belongs to, as `Sessions` finds it, or null once it has ended. */
   async sessionFor(token: string): Promise<LiveSession | null> {
     this.#refuseWhileRestoring();
-    return this.#liveSession("token_hash", await hashSecret(token));
+    if (this.#freeze.hasSwitched) return this.#newStore().sessionFor(token);
+    return this.#sessions.withToken(token);
   }
 
   /** Ends the session a token belongs to, if it hasn't ended already, and closes its sync
-   *  connections. */
+   *  connections. Once the household has switched, it ends in both stores, so that going back
+   *  doesn't bring it back. */
   async endSession(token: string): Promise<void> {
     this.#refuseWhileRestoring();
-    this.ctx.storage.sql.exec("DELETE FROM sessions WHERE token_hash = ?", await hashSecret(token));
+    await this.#sessions.end(token);
     for (const socket of this.ctx.getWebSockets()) this.#stillSignedIn(socket);
+    if (this.#freeze.hasSwitched) await this.#newStore().endSessionWith(token);
   }
 
   /** Makes a capture key for a member, replacing any key they had, and returns it. */
-  makeCaptureKey(memberId: string): Promise<string> {
+  async makeCaptureKey(memberId: string): Promise<string> {
     this.#refuseWhileRestoring();
-    return makeCaptureKey(this.ctx.storage, memberId, Date.now());
+    if (this.#freeze.hasSwitched) return this.#newStore().makeCaptureKey(memberId);
+    return this.#captureKeys.make(memberId);
   }
 
   /** Removes a member's capture key, if they have one. */
-  removeCaptureKey(memberId: string): void {
+  async removeCaptureKey(memberId: string): Promise<void> {
     this.#refuseWhileRestoring();
-    removeCaptureKey(this.ctx.storage.sql, memberId);
+    if (this.#freeze.hasSwitched) return this.#newStore().removeCaptureKey(memberId);
+    this.#captureKeys.remove(memberId);
   }
 
   /** A member's capture key, or null when they have none. */
-  captureKeyOf(memberId: string): CaptureKey | null {
-    return captureKeyOf(this.ctx.storage.sql, memberId);
+  async captureKeyOf(memberId: string): Promise<CaptureKey | null> {
+    if (this.#freeze.hasSwitched) return this.#newStore().captureKeyOf(memberId);
+    return this.#captureKeys.of(memberId);
   }
 
   /** Adds a task to the Inbox of a capture key's member, as their device would, and sends it to
-   *  their devices. The key must be current, its member on the allowlist, and under the day's
-   *  limit. The title is trimmed, and its problem returned if it has one. */
-  async capture(
-    key: string,
-    title: string,
-  ): Promise<"captured" | "unauthenticated" | "limited" | { problem: string }> {
+   *  their devices. While the store is frozen, it says to try later, as the Shortcut can't wait. */
+  async capture(key: string, title: string): Promise<Captured> {
     this.#refuseWhileRestoring();
-    const now = Date.now();
+    if (this.#freeze.hasSwitched) return this.#newStore().capture(key, title);
+    if (this.#freeze.now) return { later: captureLater };
     const { sql } = this.ctx.storage;
-    const used = await useCaptureKey(sql, key, now);
-    if (!used || !isOnAllowlist(used.email, this.#id)) return "unauthenticated";
-    if (used.capturesToday >= dailyCaptureLimit) return "limited";
-    const trimmed = title.trim();
-    const problem = itemTitleProblem(trimmed);
-    if (problem) return { problem };
-    this.#sendUpdates(readRows(sql, captureTask(this.ctx.storage, used, trimmed, now)));
-    return "captured";
+    let changed: RowKey[] = [];
+    const captured = await this.#captureKeys.capture(key, title, (memberId, trimmed, now) => {
+      changed = captureTask(sql, memberId, trimmed, now);
+    });
+    this.#sendUpdates(readRows(sql, changed));
+    return captured;
   }
 
   /** Keeps a picture and its thumbnail that a member uploads for a note's page, as `keepImage`
-   *  says. */
+   *  says. While the store is frozen, it fails, so the device tries again later. */
   uploadImage(memberId: string, upload: ImageUpload): Uploaded {
     this.#refuseWhileRestoring();
+    this.#refuseWhileFrozen();
     const uploaded = keepImage(this.ctx.storage.sql, memberId, upload, Date.now());
     if (uploaded === "uploaded") this.#images.schedule();
     return uploaded;
@@ -729,6 +712,128 @@ export class Household extends DurableObject<Env> {
     return bucket ? finishedCopies(bucket) : [];
   }
 
+  /** How the household stands on the way to the new app. */
+  standing(): Standing {
+    return {
+      frozen: this.#freeze.now,
+      devices: this.ctx.getWebSockets().length,
+      owesGoogle: this.#calendars.owesGoogle(),
+    };
+  }
+
+  /** Stops the store from being changed, once what Google is still owed has been written, or
+   *  `anyway`, and tells every connected device why. It can still be read. Returns why it can't
+   *  instead. */
+  async freeze({ anyway = false } = {}): Promise<{ problem: string } | null> {
+    this.#refuseWhileRestoring();
+    if (this.#freeze.now) return null;
+    if (!anyway && this.#calendars.owesGoogle()) {
+      this.#calendars.soon();
+      return { problem: "Foyer still has changes to write to Google. Try again in a minute." };
+    }
+    this.#freeze.start();
+    this.#sayFrozen();
+    await this.#calendars.untilStill();
+    return null;
+  }
+
+  /** Lets the store be changed again, and has devices connect again to send what they kept. A
+   *  household that has switched goes back with `goBack` instead. */
+  unfreeze(): { problem: string } | null {
+    if (this.#freeze.hasSwitched) {
+      return { problem: "The household has switched to the new app. Go back instead." };
+    }
+    this.#thaw();
+    return null;
+  }
+
+  /** Switches the household to the new app: gives its store everyone's sign-ins, sessions and
+   *  capture keys, which it keeps from then on. This store stays frozen. Nothing else is answered
+   *  meanwhile, so no sign-in is missed. Returns why it can't instead. */
+  async switchOver(): Promise<{ problem: string } | null> {
+    if (this.#freeze.hasSwitched) return null;
+    if (!this.#freeze.now) return { problem: "Freeze today's store first." };
+    const moved = await this.ctx.blockConcurrencyWhile(async () => {
+      const at = Date.now();
+      try {
+        await this.#newStore().takeSignIns(this.#signIns(), at);
+      } catch (error) {
+        console.error(`Moving the sign-ins failed: ${error}`);
+        return false;
+      }
+      this.#freeze.switched(at);
+      return true;
+    });
+    if (!moved) return { problem: "The new store didn't take the sign-ins. Try again." };
+    this.#sayFrozen();
+    return null;
+  }
+
+  /** Brings the household back to today's app: its store can be changed again, and keeps the
+   *  sign-ins it had. */
+  goBack(): void {
+    if (this.#freeze.now) this.#thaw();
+  }
+
+  /** Starts copying the household to R2 now, a step at each run of its alarm. */
+  startCopy(): Promise<AskedCopy> {
+    this.#refuseWhileRestoring();
+    return this.#backups.startNow();
+  }
+
+  /** What became of the copy that `startCopy` started last. */
+  askedCopy(): AskedCopy {
+    return this.#backups.asked();
+  }
+
+  #thaw(): void {
+    this.#freeze.end();
+    this.#closeEveryConnection("Today's Foyer can be changed again.");
+    this.#calendars.soon();
+    this.#calendars.readSoon();
+    this.#images.schedule();
+  }
+
+  #sayFrozen(): void {
+    const { why } = this.#freeze;
+    if (why === null) return;
+    for (const socket of this.ctx.getWebSockets()) {
+      sendIfOpen(socket, { case: "frozen", value: { why } });
+    }
+  }
+
+  #signIns(): MovedSignIns {
+    const { sql } = this.ctx.storage;
+    return {
+      people: sql
+        .exec<MovedSignIns["people"][number]>(
+          "SELECT id AS member_id, email, google_subject FROM members",
+        )
+        .toArray(),
+      sessions: sql
+        .exec<MovedSignIns["sessions"][number]>(
+          "SELECT id, token_hash, member_id, created_at, last_used_at FROM sessions",
+        )
+        .toArray(),
+      captureKeys: sql
+        .exec<MovedSignIns["captureKeys"][number]>(
+          `SELECT id, member_id, token_hash, created_at, last_used_at, captures_day, captures
+           FROM capture_keys`,
+        )
+        .toArray(),
+    };
+  }
+
+  #newStore() {
+    return newStoreOf(this.env, this.ctx.id.name);
+  }
+
+  #takeCurrency(languages: string | null): void {
+    const { sql } = this.ctx.storage;
+    const changed = this.ctx.storage.transactionSync(() => takeCurrency(sql, languages));
+    this.#sendUpdates(readRows(sql, changed));
+  }
+
   #copies(): CopiesReader | undefined {
     const { BACKUPS, COPIES } = this.env as { BACKUPS?: R2Bucket; COPIES?: CopiesReader };
     return BACKUPS ?? COPIES;
@@ -742,41 +847,16 @@ export class Household extends DurableObject<Env> {
     if (this.#restoring()) throw new Error(beingRestored);
   }
 
+  #refuseWhileFrozen(): void {
+    const { why } = this.#freeze;
+    if (why !== null) throw new Error(why);
+  }
+
   #closeEveryConnection(reason: string): void {
     for (const socket of this.ctx.getWebSockets()) {
       this.#live.closed(socket);
       closeIfOpen(socket, goingAwayCloseCode, reason);
     }
-  }
-
-  #liveSession(by: "id" | "token_hash", value: string): LiveSession | null {
-    const { sql } = this.ctx.storage;
-    const [session] = sql
-      .exec<{ id: string; last_used_at: number; member_id: string; name: string; email: string }>(
-        `SELECT sessions.id, sessions.last_used_at, members.id AS member_id, members.name, members.email
-         FROM sessions JOIN members ON members.id = sessions.member_id
-         WHERE sessions.${by} = ?`,
-        value,
-      )
-      .toArray();
-    if (!session) return null;
-
-    const now = Date.now();
-    if (session.last_used_at <= now - sessionLifetime) {
-      sql.exec("DELETE FROM sessions WHERE id = ?", session.id);
-      return null;
-    }
-    if (!isOnAllowlist(session.email, this.#id)) {
-      sql.exec("DELETE FROM sessions WHERE member_id = ?", session.member_id);
-      return null;
-    }
-    const renewed = session.last_used_at <= now - day;
-    if (renewed) sql.exec("UPDATE sessions SET last_used_at = ? WHERE id = ?", now, session.id);
-    return {
-      sessionId: session.id,
-      member: { id: session.member_id, name: session.name },
-      renewed,
-    };
   }
 }
 

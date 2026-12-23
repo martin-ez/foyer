@@ -1,5 +1,5 @@
 # How is the household's data backed up?
-Decided in #56, #230, #732 and #1035
+Decided in #56, #230, #732, #1035 and #1051
 
 **Applies when:** adding or changing what the household stores, adding a storage change, changing the household's alarm, or restoring the household.
 
@@ -10,6 +10,7 @@ Decided in #56, #230, #732 and #1035
   - **Contents:** every table, Google's ids included, but **not Google's tokens**: in `google_connections`, `refresh_token` is empty and `access_token` and `access_token_expires_at` are null, and `google_revocations`, which holds only tokens waiting to be revoked, is left out, as is `other_events`, the events of members' other calendars, which the household reads from Google again. Sessions and capture keys hold only hashes, so they are copied, and people stay signed in after a restore.
   - **Format:** a copy is named by the UTC date it started, such as `2026-12-13`. Each table's rows are JSON lines, one object per row with columns by name and blobs, such as samples, in base64, in chunks numbered from 1: `<name>/<table>/<n>.jsonl`. A blob over 64 KB, such as a picture, is a file of its own, as it is, at `<name>/files/<table>/<rowid>-<column>`, and its row holds `{"file": "<table>/<rowid>-<column>"}` in its place. A chunk holds at most what a pull reply does, 500 rows and 512 KB, counting the files its rows name, but always at least one row. `<name>/manifest.json` is written last, with the latest change (`seq`), the last storage change run (`migration`), each table's number of chunks (`tables`), and when the copy started and finished (`startedAt`, `finishedAt`). A copy without a manifest is unfinished, and is never loaded or counted.
   - **When:** 7 days after the last copy started, at 3 in the morning in the time zone of the household's first Google connection, or UTC without one. The first comes at that hour, at least an hour after the household first starts with the bucket.
+  - **On request,** the owner can start one now, before the switch to the new app (`docs/switching.md`). It is made the same way, and its name ends in a number when the day has a finished one already, such as `2026-12-13-2`.
   - **How:** the household's own alarm writes one chunk, with its files, per run, running again at once until done. A copy whose storage changes meanwhile, as after a deploy, starts again. A failed step is retried 15 minutes later.
   - **Kept:** the last 4 finished copies. When a copy finishes, older and unfinished ones are deleted, manifest first, so a copy being deleted counts as unfinished.
   - **The alarm** is shared with Google's reads and writes and the live lane. A due alarm stays until it runs: only its own run can set a later time.

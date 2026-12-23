@@ -46,7 +46,7 @@ export type DatedItem = OccurrenceValue & {
 
 /** What a day of the calendar holds: what has an hour, what's named above the hours, and the tasks
  *  with only that day. */
-export type DayHolds = { hours: DatedItem[]; names: DatedItem[]; tasks: DatedItem[] };
+export type DayHolds<Dated = DatedItem> = { hours: Dated[]; names: Dated[]; tasks: Dated[] };
 
 /** Every date something is on from a day to another, in the order they start, with those a repeating
  *  task was ticked for. Things without a time go by their space. */
@@ -68,8 +68,11 @@ export function datesBetween(
     );
 }
 
-/** What a day holds of the dates that `datesBetween` gives. */
-export function holdsOn(dates: readonly DatedItem[], day: string): DayHolds {
+/** What a day holds of `dates`, such as those `datesBetween` gives. */
+export function holdsOn<Dated extends Pick<DatedItem, "first" | "last" | "place">>(
+  dates: readonly Dated[],
+  day: string,
+): DayHolds<Dated> {
   const on = dates.filter(({ first, last }) => first <= day && day <= last);
   const placed = (place: DatedItem["place"]) => on.filter((date) => date.place === place);
   return {

@@ -34,7 +34,9 @@ export function followHolds(host: HoldHost): () => void {
 
   const rowAt = (target: EventTarget | null) => {
     if (!(target instanceof Node)) return null;
-    for (const { id, row } of parts.rows.values()) if (row?.contains(target)) return id;
+    for (const { id, row } of parts.rows.values()) {
+      if (row?.contains(target)) return holding.canHold(host.paper, id) ? id : null;
+    }
     return null;
   };
   const release = () => {

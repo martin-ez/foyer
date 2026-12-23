@@ -322,6 +322,28 @@ export const migrations: readonly Migration[] = [
      UNIQUE (calendar_id, google_event_id)
    );
    CREATE INDEX other_events_by_seq ON other_events (seq)`,
+  `CREATE TABLE sign_ins (
+     member_id TEXT PRIMARY KEY,
+     email TEXT NOT NULL,
+     google_subject TEXT NOT NULL UNIQUE
+   );
+   CREATE TABLE sessions (
+     id TEXT PRIMARY KEY,
+     token_hash TEXT NOT NULL UNIQUE,
+     member_id TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER NOT NULL
+   );
+   CREATE INDEX sessions_by_member ON sessions (member_id);
+   CREATE TABLE capture_keys (
+     id TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL UNIQUE,
+     token_hash TEXT NOT NULL UNIQUE,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER,
+     captures_day TEXT,
+     captures INTEGER NOT NULL DEFAULT 0
+   )`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, in its own transaction. One that

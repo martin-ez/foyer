@@ -37,6 +37,13 @@ describe("where held rows land", () => {
     expect(at(110, 80, rows, heading)).toMatchObject({ parentId: "page", after: "goose" });
   });
 
+  it("is nowhere above a list's own heading, and right under it at the list's start", () => {
+    const [heading, ...others] = layOut(["income"], ["salary"]);
+    const list = heading ? [{ ...heading, stays: true }, ...others] : [];
+    expect(at(10, 0, list)).toBeNull();
+    expect(at(30, 0, list)).toMatchObject({ parentId: "page", after: "income", y: 40 });
+  });
+
   it("is the start of a page with nothing else on it", () => {
     expect(at(25, 0, [])).toEqual({ parentId: "page", after: null, isInside: false, y: 25 });
   });

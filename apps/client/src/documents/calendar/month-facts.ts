@@ -2,10 +2,11 @@ import { type DatedItem, datesBetween, holdsOn } from "@foyer/shared/documents";
 import type { Hue } from "../design/colours";
 import { hueOf, placeOf } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
-import { type Lane, lanesIn, lanesOver, weeksOf } from "./month-layout";
+import { byTime, type Lane, lanesIn, lanesOver, weeksOf } from "./month-layout";
+import { type DatedEvent, otherEventsBetween } from "./other-events";
 
 /** What the calendar shows of something: its name in the colour of its space. */
-type Named = { place: string; name: string; hue: Hue; isDone: boolean; isToCome: boolean };
+type Named = { place: string; name: string; hue: Hue | null; isDone: boolean; isToCome: boolean };
 
 /** Something that lasts several days, as a bar across a week. */
 export type Bar = Named & Lane;
@@ -23,30 +24,41 @@ export type MonthDay = {
 /** A week of the month. */
 export type MonthWeek = { days: MonthDay[]; bars: Bar[] };
 
-/** What a month shows, week by week, the days of the months around it with them. */
+/** What a month shows, week by week, the days of the months around it with them. Events from the
+ *  member's other Google calendars have no hue. */
 export function monthFacts(view: HouseholdView, clock: Clock, month: string): MonthWeek[] {
   const weeks = weeksOf(month);
   const [first, last] = [weeks[0]?.[0] ?? month, weeks.at(-1)?.at(-1) ?? month];
   const dates = datesBetween(view, clock, first, last);
-  const named = ({ item, occurrence, tick, isToCome }: DatedItem): Named => ({
-    place: placeOf(item.id, occurrence),
-    name: item.title,
-    hue: hueOf(view, item.spaceId),
-    isDone: tick !== null,
-    isToCome,
-  });
+  const events = otherEventsBetween(view, clock, first, last);
+  const named = (date: DatedItem | DatedEvent): Named => {
+    if (!("item" in date)) {
+      return { place: date.id, name: date.title, hue: null, isDone: false, isToCome: false };
+    }
+    const { item, occurrence, tick, isToCome } = date;
+    return {
+      place: placeOf(item.id, occurrence),
+      name: item.title,
+      hue: hueOf(view, item.spaceId),
+      isDone: tick !== null,
+      isToCome,
+    };
+  };
   return weeks.map((week) => {
-    const bars = lanesIn(week, dates).map(({ date, ...lane }) => ({ ...named(date), ...lane }));
+    const lanes = lanesIn<DatedItem | DatedEvent>(week, [...dates, ...events]);
+    const bars = lanes.map(({ date, ...lane }) => ({ ...named(date), ...lane }));
     const days = week.map((day, index) => {
       const { hours, names, tasks } = holdsOn(dates, day);
-      const alone = names.filter(({ place }) => place === "name");
+      const others = holdsOn(events, day);
+      const alone = [...names, ...others.names].filter(({ place }) => place === "name");
+      const timed = [...hours, ...others.hours].sort(byTime);
       return {
         day,
         isInMonth: day.slice(0, 7) === month.slice(0, 7),
         lanes: lanesOver(index, bars),
         names: [
           ...alone.map((date) => ({ ...named(date), hasTime: false })),
-          ...hours.map((date) => ({ ...named(date), hasTime: true })),
+          ...timed.map((date) => ({ ...named(date), hasTime: true })),
         ],
         toDo: tasks.filter(({ tick }) => tick === null).length,
       };

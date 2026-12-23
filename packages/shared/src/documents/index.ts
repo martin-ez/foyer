@@ -50,6 +50,7 @@ export {
   showsOnDays,
 } from "./budget";
 export {
+  atStart,
   changeAmount,
   changeDue,
   changeOften,
@@ -136,7 +137,7 @@ export {
   roundAmountWords,
   titleAndAmount,
 } from "./money";
-export { isHeading, moveRows, moveRowsToEnd, movesAlong, stepRows } from "./moving";
+export { isHeading, moveRows, moveRowsToEnd, movesAlong, stepOf, stepRows } from "./moving";
 export {
   type BudgetOften,
   budgetOftens,

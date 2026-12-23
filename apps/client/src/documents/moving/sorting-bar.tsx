@@ -10,7 +10,7 @@ import { MonthPicker } from "../writing/panels/month-picker";
 import { BarAction, BottomBar } from "./bottom-bar";
 import type { Lit } from "./sorting";
 import { useSorting } from "./sorting-context";
-import { SpaceTile, SpaceTiles } from "./spaces-row";
+import { placeOfSpace, SpaceTile, SpaceTiles } from "./spaces-row";
 
 const hue = "inbox";
 
@@ -23,7 +23,7 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
   const styles = useStyles();
   const isDating = useStore(sorting.dating);
   const left = useView((view) => toSort(view, clock).length);
-  const spaces = useView((view) => view.spaces.map((space) => space.id));
+  const spaces = useView((view) => view.spaces.map((space) => placeOfSpace(view, space.id)));
   const line = useView((view) => {
     const item = view.item(id);
     return { isItem: item !== undefined, when: item ? view.currentOf(item, clock)?.when : null };
@@ -52,11 +52,12 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
         </View>
       ) : (
         <SpaceTiles>
-          {spaces.map((spaceId) => (
+          {spaces.map(({ id: spaceId, name, hue: its }) => (
             <SpaceTile
               key={spaceId}
-              spaceId={spaceId}
-              says={(name) => `Move to ${name}`}
+              name={name}
+              hue={its}
+              says={`Move to ${name}`}
               onPress={() => sorting.send(spaceId)}
             />
           ))}

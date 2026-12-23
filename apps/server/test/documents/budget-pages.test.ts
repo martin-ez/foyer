@@ -11,6 +11,7 @@ import {
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { type BudgetNow, budgetOf } from "../../../client/src/documents/budget/budget-now";
 import {
   draftsListed,
   goBackTo,
@@ -20,6 +21,7 @@ import {
 } from "../../../client/src/documents/budget/drafts";
 import { moveTo } from "../../../client/src/documents/budget/moving";
 import type { Household } from "../../../client/src/documents/household/household";
+import { Holding } from "../../../client/src/documents/moving/holding";
 import { budgetSpaceOf, planOf } from "../../../client/src/documents/sync/rows";
 import type { On } from "../../../client/src/documents/writing/editor";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
@@ -190,6 +192,45 @@ describe("the Budget's pages", () => {
     household.make(changeTick(id, "2027-01-01", false, today));
     expect(itemOf("Rent").when?.starts).toBe("2027-01-01");
     await isTakenIn();
+  });
+});
+
+describe("lines dragged on the Budget's page", () => {
+  const dragUnder = (title: string, after: string) => {
+    const holding = new Holding(page.editor, household);
+    const { lines } = planOf(household.view.get().rows, page.paper.id);
+    const id = lines.find(({ text }) => text === title)?.id ?? itemOf(title).id;
+    holding.lift(page.paper, id);
+    const place = { parentId: page.paper.id, after, isInside: false, y: 0 };
+    holding.hover({ place });
+    holding.letGo(true);
+  };
+
+  it.each([
+    ["the plan", () => {}],
+    ["a draft", () => tryChanges(household)],
+  ])("go to another kind in %s, a heading with its lines, and back with Undo", async (_, start) => {
+    await add("budgets", "Fuel 180", "# Savings", "Holiday 300");
+    const before = planOn(phone);
+    start();
+    dragUnder("Fuel", itemOf("Rent").id);
+    dragUnder("Savings", "subscriptions");
+    const { reading } = budgetOf(household.view.get(), today) as BudgetNow;
+    const inKinds = reading.sections.map(({ rows }) =>
+      rows
+        .filter(({ id }) => household.view.get().draft?.marks.get(id) !== "removed")
+        .map((row) => (row.is === "item" ? row.item.title : row.line.text)),
+    );
+    expect(inKinds).toEqual([
+      ...[[], ["Phone", "Rent", "Fuel"], ["Card"]],
+      ...[["Savings", "Holiday", "Music", "Gym"], []],
+    ]);
+    await isTakenIn();
+
+    page.editor.takeBack();
+    page.editor.takeBack();
+    await isTakenIn();
+    expect(planOn(phone, household.view.get().rows)).toEqual(before);
   });
 });
 

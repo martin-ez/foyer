@@ -1,4 +1,4 @@
-import { defaultPaint, isNewAppAddress, newAppAddress } from "@foyer/shared/documents";
+import { defaultPaint } from "@foyer/shared/documents";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import { followDraft } from "./budget/drafts";
@@ -7,7 +7,7 @@ import { useFontsReady } from "./design/fonts";
 import { grain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
-import { pageAt } from "./frame/address";
+import { homeAt, pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
 import { messages } from "./frame/messages";
 import { openThings } from "./frame/open-things";
@@ -22,6 +22,7 @@ import { Household } from "./household/household";
 import { HouseholdContext, useView } from "./household/household-context";
 import { type HouseholdLibrary, libraryOf } from "./household/library";
 import { OpenedLately } from "./household/opened-lately";
+import { running } from "./household/running";
 import { Holding } from "./moving/holding";
 import { HoldingContext } from "./moving/holding-context";
 import { Sorting } from "./moving/sorting";
@@ -102,9 +103,9 @@ function Opened() {
 }
 
 function whereToReturn(): string {
-  const { pathname } = window.location;
+  const pathname = thisBrowser.pathname();
   const reopensWhereItWas = places !== null;
-  return !reopensWhereItWas && isNewAppAddress(pathname) ? pathname : newAppAddress;
+  return reopensWhereItWas ? homeAt(pathname) : pathname;
 }
 
 function InStep({
@@ -127,6 +128,10 @@ function InStep({
   told.household = household;
   useLayoutEffect(() => household.follow(), [household]);
   useLayoutEffect(followClock, []);
+  useEffect(() => {
+    running.set(household);
+    return () => running.set(null);
+  }, [household]);
   useEffect(() => () => googleCalendar.signedOut(), []);
   useEffect(() => {
     if (__DEV__) globalThis.foyerDocuments = { sync, signOut };

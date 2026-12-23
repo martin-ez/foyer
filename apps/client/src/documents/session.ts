@@ -1,6 +1,5 @@
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { newAppAddress } from "@foyer/shared/documents";
 import { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openSession, type Session } from "../session/session";
@@ -55,8 +54,8 @@ export function useSession(): {
   return { session, check, signOut };
 }
 
-/** Leaves for Google, which returns to `address` in the new app once the person is signed in. */
-export async function signInWithGoogle(address = newAppAddress): Promise<void> {
+/** Leaves for Google, which returns to `address` once the person is signed in. */
+export async function signInWithGoogle(address: string): Promise<void> {
   const waited = new Promise((resolve) => setTimeout(resolve, longestWait));
   await Promise.race([leaving.finish(), waited]);
   leaving.drop();

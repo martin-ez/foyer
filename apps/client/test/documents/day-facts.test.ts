@@ -65,7 +65,96 @@ describe("a day of the calendar", () => {
       repeat: "FREQ=DAILY",
     });
 
-    expect(facts("2026-12-22").hours[0]?.isToCome).toBe(false);
-    expect(facts("2026-12-23").hours[0]?.isToCome).toBe(true);
+    expect(facts("2026-12-22").hours).toMatchObject([{ isToCome: false }]);
+    expect(facts("2026-12-23").hours).toMatchObject([{ isToCome: true }]);
+  });
+});
+
+describe("the events of a person's other Google calendars", () => {
+  const work = "Ana’s work";
+
+  it("share the hours with what's Foyer's", () => {
+    household.item("Haircut", { ...event, when: on("2026-12-23", "17:00") });
+    household.otherCalendar(work, { "Call with Lisbon": on("2026-12-23", "16:30") });
+
+    expect(facts("2026-12-23").hours).toMatchObject([
+      { name: "Call with Lisbon", at: 990, minutes: 60, column: 0, columns: 2 },
+      { name: "Haircut", at: 1020, minutes: 60, column: 1, columns: 2 },
+    ]);
+  });
+
+  it("are named above the hours after what's Foyer's when they have no time", () => {
+    household.otherCalendar(work, {
+      "Office closed": lasting("2026-12-22", "2026-12-24"),
+      "Team day": on("2026-12-23"),
+    });
+    household.item("Grandma visiting", { ...event, when: lasting("2026-12-22", "2026-12-24") });
+
+    expect(facts("2026-12-23").names.map(({ name, which }) => [name, which])).toEqual([
+      ["Grandma visiting", "day 2 of 3"],
+      ["Team day", ""],
+      ["Office closed", "day 2 of 3"],
+    ]);
+  });
+
+  it("don't count as something to do", () => {
+    household.otherCalendar(work, { "Team day": on("2026-12-23") });
+
+    expect(facts("2026-12-23")).toMatchObject({ tasks: 0, toDo: 0 });
+  });
+
+  it("start the hours early enough to show them", () => {
+    household.otherCalendar(work, { Flight: on("2026-12-23", "05:40") });
+
+    expect(facts("2026-12-23").firstHour).toBe(5);
+  });
+
+  it("say in one go what they are, when, and which calendar they're from", () => {
+    household.otherCalendar(work, {
+      "Call with Lisbon": on("2026-12-23", "17:30"),
+      "": on("2026-12-23"),
+    });
+
+    const { names, hours } = facts("2026-12-23");
+
+    expect([...names, ...hours].map(({ spoken }) => spoken)).toEqual([
+      "No name, from Ana’s work calendar",
+      "Call with Lisbon, 17:30 to 18:30, from Ana’s work calendar",
+    ]);
+  });
+
+  it("say on their card when they are, and lead to Google Calendar on the day they start", () => {
+    household.otherCalendar(work, {
+      "Call with Lisbon": on("2027-01-05", "17:30"),
+      "Team day": on("2027-01-05"),
+      "Office closed": lasting("2027-01-04", "2027-01-06"),
+    });
+
+    const { names, hours } = facts("2027-01-05");
+    const day = "https://calendar.google.com/calendar/r/day/2027/1";
+
+    expect([...hours, ...names]).toMatchObject([
+      { when: "Tue 5 Jan, 17:30 to 18:30", address: `${day}/5` },
+      { when: "Tue 5 Jan, all day", address: `${day}/5` },
+      { when: "Mon 4 to Wed 6 Jan, all day", address: `${day}/4` },
+    ]);
+  });
+
+  it.each([
+    ["Football", "Football calendar"],
+    ["Work Calendar", "Work Calendar"],
+    ["ana@example.com", "ana@example.com"],
+  ])("call the calendar Google names %s %s", (name, calendar) => {
+    household.otherCalendar(name, { Match: on("2026-12-23") });
+
+    expect(facts("2026-12-23").names).toMatchObject([{ calendar }]);
+  });
+
+  it("are on the day the clock here shows, when their time is another time zone's", () => {
+    const when = { ...on("2026-12-23", "22:30"), timeZone: "America/New_York" };
+    household.otherCalendar(work, { "Call with New York": when });
+
+    expect(facts("2026-12-23").hours).toEqual([]);
+    expect(facts("2026-12-24").hours).toMatchObject([{ hours: "4:30 to 5:30" }]);
   });
 });

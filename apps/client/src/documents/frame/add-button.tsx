@@ -2,17 +2,21 @@ import { Pressable } from "react-native";
 import { stylesFrom } from "../design/design";
 import { Picture } from "../design/picture";
 import { inertWhen, unseen } from "../design/views";
+import { fingerHolds } from "./finger";
+import { useStore } from "./store";
 
-/** The button that adds something, which stays where it is as pages move under it. */
+/** The button that adds something, which stays where it is as pages move under it. It's out of the
+ *  way while a finger holds something. */
 export function AddButton({ shown, onPress }: { shown: boolean; onPress: () => void }) {
+  const isShown = !useStore(fingerHolds) && shown;
   const styles = useStyles();
   return (
     <Pressable
-      {...inertWhen(!shown)}
+      {...inertWhen(!isShown)}
       role="button"
       aria-label="Add something"
       onPress={onPress}
-      style={({ pressed }) => [styles.add, pressed && styles.pressed, !shown && unseen]}
+      style={({ pressed }) => [styles.add, pressed && styles.pressed, !isShown && unseen]}
     >
       <Picture icon="add" line="strong" tone="onInk" />
     </Pressable>

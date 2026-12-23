@@ -5,8 +5,10 @@ import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
 import {
   bundleBuildTimeout,
+  fingerOn,
   goTo,
   menuOf,
+  openAddress,
   openAddressOf,
   openMenu,
   openNewApp,
@@ -100,6 +102,70 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   });
 });
 
+test("the calendar shows events from other Google calendars, only to read", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  const { iso, title, longDay } = tomorrow();
+  await openNewApp(page);
+  await page.goto("/auth/dev/allow-google-calendar");
+  await switchOf(page, "Google Calendar").click();
+  await continueAtGoogle(page);
+  await expect(othersRow(page)).toContainText("0 of 0 shown");
+  await addCalendars(page, "Ana’s work");
+  await inGoogle(page, async (google) => {
+    await addEvent(google, "Office closed", iso, dayAfter(iso, 3));
+    await addEvent(google, "Call with Lisbon", `${iso}T13:30:00Z`, `${iso}T14:30:00Z`);
+  });
+  await page.goto(`${newAppAddress}/other-calendars`);
+  await switchOf(page, "Ana’s work").click();
+  await expect(switchOf(page, "Ana’s work")).toBeChecked();
+
+  await openAddress(page, "calendar");
+  await expect(page.getByRole("link", { name: longDay })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-month-other-calendars");
+  await openAddress(page, iso);
+  await expect(titleOf(page, title)).toBeVisible();
+  const call = page.getByRole("button", {
+    name: /^Call with Lisbon, .* from Ana’s work calendar$/,
+  });
+  const closed = page.getByRole("button", { name: /^Office closed, day 1 of 3/ });
+  await expect(closed).toBeVisible();
+  await call.scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-day-other-calendars");
+
+  const spoken = (await call.getAttribute("aria-label")) ?? "";
+  const { x = 0, y = 0 } = (await call.boundingBox()) ?? {};
+  const finger = await fingerOn(page);
+  await finger.down(x + 80, y + 12);
+  await page.waitForTimeout(400);
+  await finger.slideTo(x + 80, y - 80);
+  await finger.up();
+  await expect(page.getByRole("button", { name: spoken, exact: true })).toBeVisible();
+  await expect(page.getByRole("status")).toBeEmpty();
+
+  await call.click();
+  const card = page.getByRole("dialog", { name: "Call with Lisbon" });
+  await expect(card).toContainText("From Ana’s work calendar. Foyer only shows it.");
+  const [year, month, day] = iso.split("-").map(Number);
+  await expect(card.getByRole("link", { name: "Change it in Google Calendar" })).toHaveAttribute(
+    "href",
+    `https://calendar.google.com/calendar/r/day/${year}/${month}/${day}`,
+  );
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-other-event");
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+
+  await closed.click();
+  await expect(page.getByRole("dialog", { name: "Office closed" })).toContainText("all day");
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(titleOf(page, title)).toBeVisible();
+});
+
 test("the page of other calendars says why it can't show them, and puts back what didn't work", {
   tag: oneViewport,
 }, async ({ page }) => {
@@ -149,6 +215,33 @@ async function addCalendars(page: Page, ...names: string[]) {
       await expect(google.getByRole("heading", { name })).toBeVisible();
     }
   });
+}
+
+async function addEvent(google: Page, title: string, starts: string, ends: string) {
+  const calendar = google.getByRole("region", { name: /not Foyer's/ });
+  await calendar.getByLabel("Title", { exact: true }).fill(title);
+  await calendar.getByLabel("Starts").fill(starts);
+  await calendar.getByLabel("Ends").fill(ends);
+  await calendar.getByRole("button", { name: /^Add/ }).click();
+  await expect(calendar.getByText(title, { exact: true })).toBeVisible();
+}
+
+function tomorrow() {
+  const day = new Date();
+  day.setDate(day.getDate() + 1);
+  const two = (part: number) => String(part).padStart(2, "0");
+  const title = `${day.toLocaleString("en-GB", { weekday: "long" })} ${day.getDate()}`;
+  return {
+    iso: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+    title,
+    longDay: new RegExp(`^${title} ${day.toLocaleString("en-GB", { month: "long" })}, `),
+  };
+}
+
+function dayAfter(iso: string, days: number): string {
+  const day = new Date(`${iso}T00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
 }
 
 async function inGoogle(page: Page, act: (google: Page) => Promise<void>) {

@@ -184,6 +184,8 @@ const kinds = {
   hour: { face: gabarito, size: 12, line: 12, weight: 400, colour: "label" },
   atHour: { face: gabarito, size: 15, line: 20, weight: 500, colour: "ink" },
   hours: { face: gabarito, size: 13, line: 20, weight: 400, colour: "strong" },
+  /** What's at an hour that Foyer only shows. */
+  onlyShown: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
   /** The number a wheel is on, and those around it. */
   wheel: { face: gabarito, size: 19, line: 32, weight: 600, colour: "ink" },
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
@@ -327,6 +329,8 @@ export const radii = {
   row: 11,
   /** What's at an hour of the calendar. */
   block: 9,
+  /** What Foyer only shows, which is almost square. */
+  onlyShown: 3,
   /** Messages. */
   message: 14,
   /** A picture on a page, and one that's opened. */
@@ -386,11 +390,13 @@ export const lines = {
   landing: 3,
   /** The line across a day's hours that says when it is now. */
   now: 2,
+  /** The small arrow of what people change outside Foyer. */
+  outside: 1.6,
   /** The edge in a space's colour before a name in the month. */
   nameEdge: 2,
   /** The small ring before how many tasks a day has. */
   count: 1.5,
-  /** The outline of something at an hour while someone names it. */
+  /** The outline of something at an hour while someone names it, or while its card is open. */
   naming: 2,
   /** Words crossed out. */
   crossOut: 1.9,

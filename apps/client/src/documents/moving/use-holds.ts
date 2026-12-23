@@ -26,14 +26,7 @@ export function useHolds(paper: Paper, parts: PageParts) {
       paper,
       parts,
       scale,
-      rows: () =>
-        paper.rows(household.view.get()).flatMap((each) =>
-          [each, ...each.inside].map(({ row, parentId }) => ({
-            id: row.id,
-            parentId,
-            isItem: row.is === "item",
-          })),
-        ),
+      rows: () => paper.landingRows(household.view.get()),
       lastIn: (itemId) => {
         const isHeld = (id: string) => holding.held.get()?.ids.includes(id);
         return rowsIn(itemId).findLast(({ id }) => !isHeld(id))?.id ?? null;

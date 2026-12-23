@@ -247,6 +247,17 @@ export class Calendars {
     this.#wake(Date.now());
   }
 
+  /** Whether something made in Foyer still waits to be written to Google, but for what waits until
+   *  someone connects Google again. */
+  owesGoogle(): boolean {
+    return this.#hasCalendarWork() || this.#events.nextWriteAt() !== null;
+  }
+
+  /** Done once the work under way with Google is. */
+  untilStill(): Promise<void> {
+    return this.#running;
+  }
+
   /** Revokes leavers' access and failed revocations now due, makes and renames calendars, then
    *  writes, reads and makes occurrences, longest waiting first, in runs of `callsPerRun` calls to
    *  Google. Refused access pauses its spaces; other failures wait up to `longestRetryDelay`. */

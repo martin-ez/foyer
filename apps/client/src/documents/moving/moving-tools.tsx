@@ -23,7 +23,7 @@ export function MovingTools() {
     <>
       {showsSpaces ? (
         <AlongBottom key="spaces">
-          <SpacesRow pageId={paper.id} onChoose={(id) => holding.send(id)} />
+          <SpacesRow paper={paper} onChoose={(id) => holding.send(id)} />
         </AlongBottom>
       ) : chosen && !held ? (
         <AlongBottom key="chosen">

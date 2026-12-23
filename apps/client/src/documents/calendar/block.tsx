@@ -2,8 +2,9 @@ import { memo, use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
-import { BlockRing } from "../design/marks";
+import { BlockRing, OutsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
+import { onlyShown } from "../design/only-shown";
 import { useTicking } from "../design/ticking";
 import { clipped, keepsCaret, opensWithEnter, unseen } from "../design/views";
 import { Words } from "../design/words";
@@ -14,7 +15,7 @@ import type { At } from "../writing/editor";
 import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
-import { type HourFacts, hoursWords } from "./day-facts";
+import { type EventHourFacts, type HourFacts, hoursWords } from "./day-facts";
 import type { Holding } from "./holding";
 
 const smallUnder = 50;
@@ -153,6 +154,56 @@ export const BlockOf = memo(function BlockOf({
   );
 }, isSame);
 
+/** An event from another Google calendar at an hour of a day, as tall as it lasts, which Foyer only
+ *  shows. A tap opens its card. */
+export const EventBlock = memo(function EventBlock({
+  block: { place, name, spoken, hours, minutes, column, columns },
+  top,
+  hourTall,
+  isOpen,
+  onOpen,
+}: {
+  block: EventHourFacts;
+  /** Where it starts, in points from the top of the timeline. */
+  top: number;
+  hourTall: number;
+  isOpen: boolean;
+  onOpen: (place: string) => void;
+}) {
+  const { grow } = useDesign();
+  const styles = useStyles();
+  const height = tallOf(minutes, hourTall, grow);
+  const small = height < grow(smallUnder);
+  return (
+    <Pressable
+      role="button"
+      aria-label={spoken}
+      aria-expanded={isOpen}
+      onPress={() => onOpen(place)}
+      style={[
+        styles.block,
+        clipped,
+        small && styles.small,
+        styles.onlyShown,
+        { top, height, ...columnOf(column, columns) },
+        isOpen && styles.open,
+      ]}
+    >
+      <View style={[styles.words, !small && styles.wide]}>
+        <View style={styles.arrow}>
+          <OutsideArrow tone="label" />
+        </View>
+        <Words kind="onlyShown" style={styles.name}>
+          {name || "No name"}
+        </Words>
+      </View>
+      <Words kind="hours" numberOfLines={1} style={styles.hours}>
+        {hours}
+      </Words>
+    </Pressable>
+  );
+}, isSame);
+
 /** What someone holds over the hours of a day, which stays under their finger as the days turn. It's
  *  as wide as the hours once it's anywhere but where it was. */
 export function HeldBlock({ holding, hourTall }: { holding: Holding; hourTall: number }) {
@@ -230,6 +281,8 @@ function useBlockParts(id: string, place: string) {
   return { row, opens, name };
 }
 
+const outlined = { outlineStyle: "solid", outlineOffset: -1 } as const;
+
 const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   block: {
     position: "absolute",
@@ -252,9 +305,11 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     zIndex: 1,
     userSelect: "auto",
     outlineWidth: lines.naming,
-    outlineStyle: "solid",
-    outlineOffset: -1,
+    ...outlined,
   },
+  onlyShown: onlyShown({ colours, grow, lines, radii }),
+  open: { outlineWidth: lines.naming, outlineColor: colours.faint, ...outlined },
+  arrow: { marginTop: grow(5) },
   moved: { opacity: whileHeld },
   held: {
     boxShadow: `0 ${grow(12)}px ${grow(24)}px ${grow(-8)}px ${colours.heldShadow}, 0 2px 5px ${colours.closeShadow}`,

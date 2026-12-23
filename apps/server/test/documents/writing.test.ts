@@ -583,7 +583,7 @@ describe("moving rows", () => {
     page.quiet();
     expect(moves.land(page.paper, [bread], { parentId: page.paper.id, after: milk })).toBe(false);
     expect(moves.send([milk], page.paper.id)).toBe(false);
-    expect(moves.step([milk], "up")).toBe(false);
+    expect(moves.step(page.paper, [milk], "up")).toBe(false);
     expect(moves.putInside(page.paper, [bread])).toBe(false);
     expect(page.said).toBeNull();
   });

@@ -54,6 +54,15 @@ describe("the bars of a week", () => {
     ).toEqual(["b", "a"]);
   });
 
+  it("keep the order they're given in when they're on the same days", () => {
+    const [first, last] = ["2026-12-22", "2026-12-23"];
+
+    expect(bars(lasting("b", first, last), lasting("a", first, last)).map(([id]) => id)).toEqual([
+      "b",
+      "a",
+    ]);
+  });
+
   it("stop at the week's edges, and say where they go on", () => {
     const [bar] = lanesIn(week, [lasting("closed", "2026-12-19", "2027-01-02")]);
 

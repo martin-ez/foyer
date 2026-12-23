@@ -224,7 +224,7 @@ function useLayersInAddress(store: LayersStore, inFront: string) {
     const ids = openIn(params);
     return ids.length > 0 ? { place: inFront, ids } : null;
   });
-  const caughtUp = state.status === "up-to-date";
+  const caughtUp = state.status === "up-to-date" || state.status === "frozen";
   useEffect(() => {
     if (!waiting || !caughtUp) return;
     store.reopen(waiting.place, reopened(waiting.ids, state.items));
