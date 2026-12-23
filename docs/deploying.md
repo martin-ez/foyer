@@ -52,7 +52,7 @@ Until these are done, connecting fails and says so in the app. The household tri
 
 ## Usage
 
-Usage, in the account menu, shows how much of Cloudflare's free plan the account uses, as [the decision](../decisions/how-does-foyer-show-its-use-of-the-free-plan.md) says. The real-time updates come from the household itself. The rest come from Cloudflare's GraphQL Analytics API, which the Worker reads with two optional secrets. Without them, Usage says those numbers aren't available.
+Usage, in the account menu, shows how much of Cloudflare's free plan the account uses, as [the decision](../decisions/how-does-foyer-show-its-use-of-the-free-plan.md) says. The real-time updates come from the household itself. The rest come from Cloudflare's GraphQL Analytics API, which the Worker reads with two optional secrets. Without them, Usage says those numbers aren't available. The new app shows the same numbers in its Settings, read the same way.
 
 - **`CLOUDFLARE_ANALYTICS_TOKEN`:** in the Cloudflare dashboard, under Manage account and then Account API tokens, create a token with a custom template and only the "Account Analytics: Read" permission, for the account Foyer runs on.
 - **`CLOUDFLARE_ACCOUNT_ID`:** the account's id, shown on the dashboard's Workers & Pages overview.
@@ -61,7 +61,7 @@ Set both on the household's Worker, in its settings in the Cloudflare dashboard,
 
 In a cloud session, the local backend can't read them even with both set, because the local Workers runtime doesn't send its requests through the session's proxy. Usage then shows only the real-time updates. To try the query in `apps/server/src/usage.ts` there, send it with `curl`, which goes through the proxy.
 
-The numbers are the whole account's, the preview's included, since the free plan's limits are. Usage shows the preview's part apart: from the Worker's requests marked as the preview's, and from the Durable Object namespaces that served the preview in the last month.
+The numbers are the whole account's, the preview's included, since the free plan's limits are. Usage shows the preview's part apart: from the Worker's requests marked as the preview's, and from the Durable Object namespaces that served the preview in the last month. The new app doesn't.
 
 ## Backups
 

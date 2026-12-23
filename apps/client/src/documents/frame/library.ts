@@ -9,11 +9,13 @@ export type PageFacts = { name: string; hue: Hue; seed: string; kind: "place" | 
 /** A space in the menu. `mine` says nobody else sees it. */
 export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean };
 
-/** What the menu lists besides what's always there. */
+/** What the menu lists besides what's always there. `settingsNeeds` says what in Settings needs a
+ *  look, such as "close to today’s limit", which puts a dot on it. */
 export type MenuContents = {
   leftToday: number;
   inInbox: number;
   spaces: MenuSpace[];
+  settingsNeeds?: string | null;
 };
 
 /** Every page there is, for the frame to open, name and list. */
@@ -22,8 +24,9 @@ export type Library = {
   factsOf: (id: string) => PageFacts | null;
   /** The way to a page through the places it lives in, or null when there's none. */
   wayTo: (id: string) => Trail | null;
-  /** What the menu lists, as a hook, so the menu follows it as it changes. */
-  useMenu: () => MenuContents;
+  /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
+   *  can be seen. */
+  useMenu: (open: boolean) => MenuContents;
   /** The pages opened lately, and those whose names hold `words`, for search. */
   opened: () => string[];
   search: (words: string) => string[];

@@ -1,5 +1,5 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -102,6 +102,50 @@ test("ticks an item", async ({ page, measure }) => {
     arrived: () => expect(untick).toBeVisible(),
   });
 });
+
+test("opens Settings' paint and mixes it", async ({ page, measure }) => {
+  const paint = titleOf(page, "Paint");
+  await page.getByRole("button", { name: "Open the menu" }).tap();
+  const menu = page.getByRole("navigation", { name: "Menu" });
+  await menu.getByRole("button", { name: "Settings" }).tap();
+  await expect(titleOf(page, "Settings")).toBeVisible();
+
+  await measure("opens a page of the new app's Settings", {
+    prepare: async () => {
+      if (await paint.isVisible()) await page.goBack();
+      await expect(titleOf(page, "Settings")).toBeVisible();
+    },
+    act: () => page.getByRole("link", { name: "Paint" }).tap(),
+    arrived: () => expect(paint).toBeVisible(),
+  });
+
+  const strength = page.getByRole("slider", { name: "Strength" });
+  const { x, y, width, height } = await boxOf(strength);
+  const least = x + 10;
+  const most = x + width - 10;
+  await measure("mixes the new app's paint while a slider slides", {
+    prepare: async () => {
+      await page.mouse.up();
+      await page.getByRole("button", { name: "Shuffle" }).tap();
+      await page.mouse.move(least, y + height / 2);
+      await page.mouse.down();
+    },
+    act: async () => {
+      const steps = 30;
+      for (let step = 1; step <= steps; step++) {
+        await page.mouse.move(least + ((most - least) * step) / steps, y + height / 2);
+        await page.waitForTimeout(16);
+      }
+    },
+    arrived: () => expect(strength).toHaveValue("0.8"),
+  });
+});
+
+async function boxOf(shown: Locator) {
+  const box = await shown.boundingBox();
+  if (!box) throw new Error("Not shown");
+  return box;
+}
 
 function titleOf(page: Page, name: string) {
   return page.getByRole("heading", { level: 1, name, exact: true });

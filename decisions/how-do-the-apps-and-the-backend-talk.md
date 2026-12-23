@@ -1,5 +1,5 @@
 # How do the apps and the backend talk to each other?
-Decided in #6, #22, #62, #917 and #1038
+Decided in #6, #22, #62, #917, #1038 and #1045
 
 **Applies when:** adding or changing a message, field or call the apps and the backend send or store, or deciding how an app asks the backend for something or changes household data.
 
@@ -16,6 +16,7 @@ Decided in #6, #22, #62, #917 and #1038
 **In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
 - **Its contracts are in `foyer.documents.v1`,** and its addresses under `/new`.
 - **Uploading a picture** is `foyer.documents.v1.PictureService.Upload {picture_id, picture, thumbnail}`, and its files are at `/new/pictures/<picture_id>/picture` and `/thumbnail`, for whoever sees a line that shows it.
+- **The usage of the free plan** is `foyer.documents.v1.UsageService.GetUsage` (`how-does-foyer-show-its-use-of-the-free-plan.md`).
 
 **Why:**
 - The iPad app is reinstalled at most every 7 days, so it can run behind the backend. The breaking-change check catches what an older app or stored data cannot read.

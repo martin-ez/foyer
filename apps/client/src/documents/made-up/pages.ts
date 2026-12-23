@@ -86,6 +86,7 @@ export const items: Item[] = [
   { id: "radiator", name: "Ask about the noisy radiator", in: "home", task: true },
   { id: "shelf", name: "Put up the hallway shelf", in: "home", task: true },
   { id: "manual", name: "House manual", in: "home" },
+  { id: "try", name: "Things to try", in: "home" },
   { id: "cards", name: "Post the last cards", in: "xmas", task: true, day: 18 },
   { id: "eve", name: "Christmas Eve dinner", in: "xmas", day: 24, time: "19:00" },
   { id: "menu", name: "Dinner menu", in: "xmas" },
@@ -121,7 +122,7 @@ export const contents: Record<string, Line[]> = {
     heading("This week"),
     ...["library-books", "boiler", "bins", "plumber", "insurance"].map(item),
     heading("Sometime"),
-    ...["shelf", "manual"].map(item),
+    ...["shelf", "manual", "try"].map(item),
   ],
   xmas: [
     text(
