@@ -1,13 +1,8 @@
 import type { Landing } from "../writing/moves";
+import type { LandingRow } from "../writing/paper";
 
 /** A row as it lies on the page, from its top to its bottom. */
-export type LaidRow = {
-  id: string;
-  parentId: string;
-  isItem: boolean;
-  top: number;
-  bottom: number;
-};
+export type LaidRow = LandingRow & { top: number; bottom: number };
 
 /** The rows someone holds, as they were when they took hold: whether they were inside an item, and
  *  whether one is a heading, which never goes inside. */
@@ -31,6 +26,7 @@ export function placeFor(
   const under = rows.findIndex(({ top, bottom }) => (top + bottom) / 2 > y);
   const at = under < 0 ? rows.length : under;
   const [above, below] = [rows[at - 1], rows[at]];
+  if (!above && below?.stays) return null;
   if (!above) return { parentId: pageId, after: null, isInside: false, y: below?.top ?? y };
   const isInside = ({ parentId }: LaidRow) => parentId !== pageId;
   const belowIsInside = below !== undefined && isInside(below);

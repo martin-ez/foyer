@@ -150,7 +150,7 @@ describe("signing in with Google", () => {
 
     const signedInAs = await runInDurableObject(theHousehold(), (household) =>
       withEnv({ ...env, HOUSEHOLD_MEMBERS: '["new.address@example.com"]' }, async () => {
-        const joined = household.join({
+        const joined = await household.join({
           subject: member.sub,
           email: "new.address@example.com",
           name: "Renamed",

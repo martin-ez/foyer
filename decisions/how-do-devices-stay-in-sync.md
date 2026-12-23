@@ -1,5 +1,5 @@
 # How do devices stay in sync with the household?
-Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #772, #1032, #1036 and #1038
+Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #772, #1032, #1036, #1038 and #1051
 
 **Applies when:** storing, changing or deleting anything devices hold, adding a kind of change or row, making one action send several changes, deciding which devices receive something, changing how devices connect, catch up or send changes, or changing what a device does after the household is restored. What devices store themselves is in `what-do-devices-keep-offline.md`.
 
@@ -36,6 +36,7 @@ Decided in #14, #18, #21, #25, #26, #56, #107, #151, #220, #256, #268, #334, #77
   - The same connection carries the live lane (`how-do-people-see-who-else-is-on-a-page.md`).
   - Devices send the text "ping" every 30 seconds, which the runtime answers with "pong" at no cost in requests. A device connects again after 75 seconds without a message.
   - `member_id` names the session's member. A device that holds another member's data, such as a tab left open while someone else signed in on the same browser, stops without sending anything and opens again as the new member: the web app reloads, the iPad checks its session. The first member's unsent changes stay kept for them.
+  - `Frozen {why}` says the household takes no changes, as while it moves to the new app, and why, in a sentence to show. It follows `Welcome`, answers a push, and goes to every open connection when the household freezes. Pulls are still answered. A device keeps what its member changes, and sends it once a connection opens without a `Frozen`: the household closes them all when it can be changed again.
   - `generation` changes at each restore (`how-is-the-households-data-backed-up.md`). A device keeps the last one it saw, none counting as empty. When `Welcome`'s differs, it drops everything it received, ink and cursors included, keeps its unsent changes, catches up from the start, sends those changes again, and keeps the new generation.
   - When a session ends, the household closes its connections with code 4401, and the device stops connecting until someone signs in. After any other drop, the device connects again, waiting longer after each failure, up to 30 seconds, then catches up and sends its unsent changes again as the same changes.
 

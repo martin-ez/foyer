@@ -2,8 +2,8 @@ import { isIsoDate, plainText } from "@foyer/shared/documents";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
-import { settingsFacts } from "../settings/pages";
 import type { Household } from "./household";
+import { ownPageFacts } from "./own-pages";
 
 /** Closes the page someone has open once it's gone, or one it's in, and says who took it away.
  *  Notes what's opened, too, until the function it gives is called. */
@@ -11,7 +11,7 @@ export function followPages(household: Household, places: Places): () => void {
   const { view, opened } = household;
   const names = new Map<string, string>();
   const isThere = (id: string) =>
-    !isOwnId(id) || settingsFacts(id) !== null || view.get().wayTo(id) !== null;
+    !isOwnId(id) || ownPageFacts(id) !== null || view.get().wayTo(id) !== null;
   const nameOf = (id: string) => {
     const line = view.get().rows.line.get(id);
     return view.get().item(id)?.title ?? (line && plainText(line.text));

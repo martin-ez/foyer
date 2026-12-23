@@ -15,6 +15,8 @@ Each member has one key. It works only for adding tasks to its member's Inbox, a
 
 A key can make 100 captures a day, counted by UTC, so a key that leaks can't fill your Inbox. After that, Foyer refuses its captures until midnight UTC, with "This key has made 100 captures today. Replace it if you didn't make them." A replaced key starts again at zero, and refused captures don't count.
 
+While the household [moves to the new app](switching.md), Foyer refuses captures for a few minutes, with "Foyer is moving to its new app. Try again in a few minutes." After the switch, the same key and address go on working, and tasks go to the Inbox in the new app. It has no place yet to make, replace or remove a key (#1115).
+
 ## Build the Shortcut
 
 In the Shortcuts app on the iPhone, make a new Shortcut, named "Capture" for example, with three actions:

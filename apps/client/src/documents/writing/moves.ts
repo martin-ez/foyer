@@ -18,7 +18,7 @@ import { ask } from "../frame/questions";
 import type { Household } from "../household/household";
 import { spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
-import type { Paper } from "./paper";
+import type { ListRules, MovedRows, Paper } from "./paper";
 import type { Done } from "./undo";
 import { type NameOf, piecesOf, shownIn } from "./words";
 
@@ -47,6 +47,7 @@ export class Moves {
   /** Puts rows where someone dropped them on a page. An item they land inside unfolds. */
   land(paper: Paper, ids: readonly string[], { parentId, after }: Landing): boolean {
     const rows = this.#outermost(ids);
+    if (paper.rules) return this.#doMoved(paper.rules.land(this.#view, rows, after));
     const into = parentId === paper.id ? null : this.#view.item(parentId);
     const from = this.#row(rows[0])?.parentId;
     const words = `${this.#namesOf(rows)} ${into && from !== parentId ? `${are(rows)} inside ${named(into.title || "No name")}` : "moved"}`;
@@ -57,20 +58,19 @@ export class Moves {
   }
 
   /** Moves rows past the row above them, or below. A heading takes its lines along. */
-  step(ids: readonly string[], way: "up" | "down"): boolean {
-    const { document, rows } = this.#toStep(ids);
-    return this.#do(stepRows(document, rows, way), `${this.#namesOf(rows)} moved ${way}`);
+  step(paper: Paper, ids: readonly string[], way: "up" | "down"): boolean {
+    const { changes, rows } = this.#stepped(paper, ids, way);
+    return this.#do(changes, `${this.#namesOf(rows)} moved ${way}`);
   }
 
   /** Whether rows can move past the row above them, or below. */
-  canStep(ids: readonly string[], way: "up" | "down"): boolean {
-    const { document, rows } = this.#toStep(ids);
-    return stepRows(document, rows, way).length > 0;
+  canStep(paper: Paper, ids: readonly string[], way: "up" | "down"): boolean {
+    return this.#stepped(paper, ids, way).changes.length > 0;
   }
 
   /** Whether an item is above the first of these rows, for them to go inside. */
-  canPutInside(ids: readonly string[]): boolean {
-    return this.#putInside(ids) !== null;
+  canPutInside(paper: Paper, ids: readonly string[]): boolean {
+    return !paper.rules && this.#putInside(ids) !== null;
   }
 
   /** Puts rows inside the item above the first of them, which unfolds. */
@@ -117,6 +117,16 @@ export class Moves {
     return !ids.some((id) => this.#household.isInBudget(id));
   }
 
+  /** Sends rows to one of the places that the rules of their page have for them. */
+  sendWithin(rules: ListRules, ids: readonly string[], placeId: string): boolean {
+    return this.#doMoved(rules.send(this.#view, ids, placeId));
+  }
+
+  /** Says why rows dropped where they can't land stay where they were, when their place is why. */
+  sayWhyTheyStay(ids: readonly string[]) {
+    if (!this.canSend(ids)) messages.say("What’s in the Budget stays in the Budget");
+  }
+
   /** Deletes rows. Asks first when any of them has ink, which this app can't show, and does `then`
    *  once they're deleted. */
   delete(ids: readonly string[], then: () => void = () => {}) {
@@ -141,8 +151,10 @@ export class Moves {
     });
   }
 
-  /** The rows that move when someone takes hold of one: itself, or a heading with its lines. */
-  heldWith(id: string): string[] {
+  /** The rows that move when someone takes hold of one: itself, or a heading with its lines. None
+   *  when it can't move. */
+  heldWith({ rules }: Paper, id: string): string[] {
+    if (rules) return rules.movesAlong(this.#view, id);
     return movesAlong(this.#view.rowsIn(this.#row(id)?.parentId ?? ""), id);
   }
 
@@ -192,11 +204,16 @@ export class Moves {
       .map(({ id }) => id);
   }
 
-  #toStep(ids: readonly string[]) {
+  #stepped(paper: Paper, ids: readonly string[], way: "up" | "down") {
+    if (paper.rules) {
+      const { ids: rows, changes } = paper.rules.step(this.#view, ids, way) ?? noneMoved;
+      return { changes, rows };
+    }
+    const along = ids.flatMap((id) => this.heldWith(paper, id));
     const parentId = this.#row(ids[0])?.parentId ?? "";
+    const rows = this.#rowsBeside(parentId, along);
     const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
-    const along = ids.flatMap((id) => this.heldWith(id));
-    return { document, rows: this.#rowsBeside(parentId, along) };
+    return { changes: stepRows(document, rows, way), rows };
   }
 
   #putInside(ids: readonly string[]) {
@@ -218,6 +235,11 @@ export class Moves {
     return this.#isPicture(id) ? "The picture" : named(this.nameOf(id));
   }
 
+  #doMoved(moved: MovedRows | null): boolean {
+    const { ids, changes, into } = moved ?? noneMoved;
+    return this.#do(changes, `${this.#namesOf(ids)} ${into ? `${are(ids)} in ${into}` : "moved"}`);
+  }
+
   #do(changes: ChangeValue[], words: string): boolean {
     if (changes.length === 0) return false;
     const done = this.#doing.make(...changes);
@@ -225,5 +247,7 @@ export class Moves {
     return done !== null;
   }
 }
+
+const noneMoved: MovedRows = { ids: [], changes: [], into: null };
 
 const are = (rows: readonly string[]) => (rows.length === 1 ? "is" : "are");

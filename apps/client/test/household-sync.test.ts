@@ -97,6 +97,10 @@ class HouseholdEnd {
     this.#say({ case: "welcome", value: { seq: BigInt(seq), memberId, generation } });
   }
 
+  freeze(why: string) {
+    this.#say({ case: "frozen", value: { why } });
+  }
+
   reply(rows: RowInit[], cursor: number, done = true) {
     this.#say({ case: "pullReply", value: { rows, cursor: BigInt(cursor), done } });
   }
@@ -2116,6 +2120,76 @@ describe("a restored household", () => {
 
     expect(household().pulls()).toEqual([3]);
     expect(names()).toEqual(["Home"]);
+  });
+});
+
+describe("a frozen household", () => {
+  const why = "Foyer is moving to its new app.";
+
+  function startFrozen() {
+    sync.start();
+    household().welcome(2);
+    household().freeze(why);
+    household().reply([spaceRow(1, inbox), spaceRow(2, home)], 2);
+  }
+
+  it("is read to the end, and says why it takes no changes", () => {
+    startFrozen();
+
+    expect(names()).toEqual(["Inbox", "Home"]);
+    expect(sync.getState()).toMatchObject({ status: "frozen", whyFrozen: why });
+  });
+
+  it("can freeze while the device is up to date", () => {
+    startUpToDate();
+
+    household().freeze(why);
+
+    expect(sync.getState()).toMatchObject({ status: "frozen", whyFrozen: why });
+  });
+
+  it("is sent none of what the member changes, which shows and stays on the device", () => {
+    startFrozen();
+
+    sync.renameSpace(home.id, "Our home");
+
+    expect(household().pushes()).toEqual([]);
+    expect(names()).toEqual(["Inbox", "Our home"]);
+    expect(sync.getState().unsaved).toBe(1);
+  });
+
+  it("gets what was changed meanwhile once it takes changes again", () => {
+    startFrozen();
+    sync.renameSpace(home.id, "Our home");
+
+    household().closeWith(1012);
+    vi.advanceTimersByTime(1000);
+    household().welcome(2);
+    household().reply([], 2);
+
+    expect(household().lastPush().changes.map(nameIn)).toEqual(["Our home"]);
+    expect(sync.getState()).toMatchObject({ status: "up-to-date", whyFrozen: null });
+  });
+
+  it("gets a change it never answered again once it takes changes", () => {
+    startUpToDate();
+    sync.renameSpace(home.id, "Our home");
+    household().freeze(why);
+
+    household().closeWith(1012);
+    vi.advanceTimersByTime(1000);
+    household().welcome(2);
+    household().reply([], 2);
+
+    expect(household().lastPush().changes.map(nameIn)).toEqual(["Our home"]);
+  });
+
+  it("is no longer said to be frozen once the connection is lost", () => {
+    startFrozen();
+
+    household().closeWith(1006);
+
+    expect(sync.getState()).toMatchObject({ status: "offline", whyFrozen: null });
   });
 });
 

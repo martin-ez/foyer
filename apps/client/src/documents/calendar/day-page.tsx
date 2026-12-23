@@ -28,7 +28,7 @@ import {
   View,
 } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { SpaceTab, UnfoldMark } from "../design/marks";
+import { OutsideArrow, SpaceTab, UnfoldMark } from "../design/marks";
 import { elementOf, MovedView } from "../design/moved-view";
 import { afterMoves } from "../design/stillness";
 import { useAround, useTurning } from "../design/turning";
@@ -48,9 +48,10 @@ import { CaretInSight } from "../writing/caret-in-sight";
 import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
 import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
-import { BlockOf, HeldBlock, whileHeld } from "./block";
-import { type DayFacts, dayFacts, type NameFacts } from "./day-facts";
+import { BlockOf, EventBlock, HeldBlock, whileHeld } from "./block";
+import { type DayFacts, dayFacts, type EventNameFacts, type NameFacts } from "./day-facts";
 import { startAt } from "./day-layout";
+import { EventCard } from "./event-card";
 import { type Ground, type Held, Holding } from "./holding";
 import { useMinuteOfDay } from "./minute-of-day";
 
@@ -219,6 +220,20 @@ const Day = memo(function Day({
     if (isAdding) onUnfold(true);
   }, [isAdding, onUnfold]);
   const shows = unfolded || isAdding;
+  const [openEvent, setOpenEvent] = useState<string | null>(null);
+  const openCard = useCallback(
+    (place: string) => {
+      editor.stop();
+      setOpenEvent(place);
+    },
+    [editor],
+  );
+  useEffect(() => {
+    if (!isShown) setOpenEvent(null);
+  }, [isShown]);
+  const event = [...facts.names, ...facts.hours]
+    .filter((each) => "calendar" in each)
+    .find(({ place }) => place === openEvent);
   return (
     <View style={styles.day}>
       {facts.tasks > 0 || shows ? (
@@ -234,12 +249,30 @@ const Day = memo(function Day({
         </Pressable>
       ) : null}
       <View style={styles.names}>
-        {facts.names.map((name) => (
-          <Name key={name.place} name={name} />
-        ))}
+        {facts.names.map((name) =>
+          "calendar" in name ? (
+            <EventName
+              key={name.place}
+              name={name}
+              isOpen={name.place === openEvent}
+              onOpen={openCard}
+            />
+          ) : (
+            <Name key={name.place} name={name} />
+          ),
+        )}
       </View>
       {shows ? <Tasks paper={paper} day={day} holding={holding} /> : null}
-      <Hours grid={grid} paper={paper} day={day} facts={facts} holding={holding} />
+      <Hours
+        grid={grid}
+        paper={paper}
+        day={day}
+        facts={facts}
+        holding={holding}
+        openEvent={openEvent}
+        onOpenEvent={openCard}
+      />
+      {isShown && event ? <EventCard event={event} onClose={() => setOpenEvent(null)} /> : null}
       {isShown ? <Adds paper={paper} /> : null}
       <CaretInSight paper={paper} parts={parts} />
     </View>
@@ -322,6 +355,32 @@ function Name({
   );
 }
 
+function EventName({
+  name: { place, name, which, spoken },
+  isOpen,
+  onOpen,
+}: {
+  name: EventNameFacts;
+  isOpen: boolean;
+  onOpen: (place: string) => void;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      role="button"
+      aria-label={spoken}
+      aria-expanded={isOpen}
+      onPress={() => onOpen(place)}
+      style={styles.name}
+    >
+      <OutsideArrow tone="strong" />
+      <Words kind="aboveHours" numberOfLines={1} style={styles.words}>
+        {[name || "No name", which].filter(Boolean).join(", ")}
+      </Words>
+    </Pressable>
+  );
+}
+
 const hoursInDay = 24;
 
 const Hours = memo(function Hours({
@@ -330,12 +389,16 @@ const Hours = memo(function Hours({
   day,
   facts: { hours, firstHour },
   holding,
+  openEvent,
+  onOpenEvent,
 }: {
   grid: RefObject<HostInstance | null>;
   paper: Paper;
   day: string;
   facts: DayFacts;
   holding: Holding;
+  openEvent: string | null;
+  onOpenEvent: (place: string) => void;
 }) {
   const editor = useEditor();
   const { today } = useClock();
@@ -374,16 +437,28 @@ const Hours = memo(function Hours({
           onPress={add}
           style={StyleSheet.absoluteFill}
         />
-        {hours.map((block) => (
-          <BlockOf
-            key={block.place}
-            paper={paper}
-            block={block}
-            top={(block.at / 60 - firstHour) * tall + 1}
-            hourTall={tall}
-            holding={holding}
-          />
-        ))}
+        {hours.map((block) => {
+          const top = (block.at / 60 - firstHour) * tall + 1;
+          return "calendar" in block ? (
+            <EventBlock
+              key={block.place}
+              block={block}
+              top={top}
+              hourTall={tall}
+              isOpen={block.place === openEvent}
+              onOpen={onOpenEvent}
+            />
+          ) : (
+            <BlockOf
+              key={block.place}
+              paper={paper}
+              block={block}
+              top={top}
+              hourTall={tall}
+              holding={holding}
+            />
+          );
+        })}
         {day === today ? <NowLine firstHour={firstHour} hourTall={tall} /> : null}
       </View>
     </View>

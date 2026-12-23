@@ -15,4 +15,15 @@ message GetStatusResponse {
   string app = 1;
   // "ok" when a household's storage answered.
   string storage = 2;
+  // Which app opens at Foyer's usual address.
+  UsualApp usual_app = 3;
+}
+
+// The two apps the household can use while it moves from one to the other.
+enum UsualApp {
+  USUAL_APP_UNSPECIFIED = 0;
+  // Today's app, before the switch and after going back.
+  USUAL_APP_TODAYS = 1;
+  // The new app, once the household has switched.
+  USUAL_APP_NEW = 2;
 }

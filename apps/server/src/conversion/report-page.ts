@@ -1,4 +1,5 @@
 import type { NoticeKind } from "./ledger";
+import { escaped, plainPage } from "./plain-page";
 import type { Count, ReportForMember } from "./report";
 
 /** The page a member reads a conversion's report on, or one that says there's none yet. */
@@ -116,30 +117,17 @@ function rowOf({ was, fate, why, count }: Count): string {
   return `<tr><td>${escaped(was)}</td><td>${count}</td><td>${said[fate]}${reason}</td></tr>`;
 }
 
-function escaped(text: string): string {
-  const characters: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  };
-  return text.replace(/[&<>"']/g, (character) => characters[character] ?? character);
+function pageOf(content: string): string {
+  return plainPage({
+    title: "Foyer's conversion",
+    heading: "What moving Foyer's data would do",
+    content,
+    style,
+    script,
+  });
 }
 
-function pageOf(content: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Foyer's conversion</title>
-<style>
-  body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #faf8f3;
-    max-width: 44rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
-  h1 { font-size: 1.6rem; } h2 { font-size: 1.25rem; margin-top: 2.5rem; }
-  h3 { font-size: 1rem; margin: 1.5rem 0 0; } h3 + p { margin: 0; }
+const style = `  h3 { font-size: 1rem; margin: 1.5rem 0 0; } h3 + p { margin: 0; }
   .verdict { font-size: 1.15rem; font-weight: 600; }
   .checks { list-style: none; padding: 0; }
   .checks > li { margin: .5rem 0; padding-left: 1.5rem; position: relative; }
@@ -154,13 +142,9 @@ function pageOf(content: string): string {
   .drawings p { margin: .25rem 0; }
   button { font: inherit; padding: .5rem .75rem; min-height: 2.75rem; border: 1px solid #1a1a1a;
     border-radius: .5rem; background: none; color: inherit; }
-</style>
-</head>
-<body>
-<h1>What moving Foyer's data would do</h1>
-${content}
-<script>
-  document.addEventListener("click", async (event) => {
+`;
+
+const script = `  document.addEventListener("click", async (event) => {
     const item = event.target.closest("button")?.closest("li");
     const image = item?.querySelector("img");
     if (!image) return;
@@ -181,7 +165,4 @@ ${content}
     link.click();
     URL.revokeObjectURL(link.href);
   });
-</script>
-</body>
-</html>`;
-}
+`;

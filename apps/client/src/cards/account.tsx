@@ -17,6 +17,7 @@ const statusLines: Record<SyncStatus, string> = {
   connecting: "Connecting…",
   "catching-up": "Catching up…",
   "up-to-date": "Up to date",
+  frozen: "Only to read for now",
   offline: "Offline. Changes are sent once it's back.",
   "signed-out": "Signed out",
   "another-member": "Someone else signed in. Opening Foyer as them…",

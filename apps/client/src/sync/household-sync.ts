@@ -222,13 +222,14 @@ export type DraftChangeInit = Omit<
   "draftId" | "$typeName"
 >;
 
-/** Where the device stands with the household. It stops connecting once `signed-out`, when the
- *  session has ended, and once `another-member`, when its connection carries another member's
- *  session, as after someone else signed in on the same browser. */
+/** Where the device stands with the household. It's `frozen` once it has everything from a household
+ *  that takes no changes. It stops connecting once `signed-out`, when the session has ended, and
+ *  once `another-member`, as after someone else signed in on the same browser. */
 export type SyncStatus =
   | "connecting"
   | "catching-up"
   | "up-to-date"
+  | "frozen"
   | "offline"
   | "signed-out"
   | "another-member";
@@ -238,6 +239,9 @@ export type SyncState = {
   /** Up to date once the device has everything the household has, and the changes kept from
    *  before it launched are back. */
   status: SyncStatus;
+  /** Why the household takes no changes, as a sentence, or null while it does. What the member adds
+   *  stays on the device. */
+  whyFrozen: string | null;
   members: Member[];
   /** The spaces the member sees that aren't archived, which every list and picker shows: their
    *  Inbox, their personal spaces, then the shared ones, each kind in the order they were made. */
@@ -530,6 +534,7 @@ export class HouseholdSync {
   #cursor = 0n;
   #generation = "";
   #status: SyncStatus = "offline";
+  #whyFrozen: string | null = null;
   #state: SyncState;
   #connection: Connection | null = null;
   #stopped = true;
@@ -1043,7 +1048,7 @@ export class HouseholdSync {
 
   #sendPictures(): void {
     if (!this.#upload || this.#uploading !== null || !this.#connected()) return;
-    if (this.#restored !== "done") return;
+    if (this.#restored !== "done" || this.#whyFrozen !== null) return;
     const creating = new Set(
       this.#pending.flatMap(({ change: { change } }) =>
         change.case === "pageCreate" ? [change.value.pageId] : [],
@@ -2136,7 +2141,7 @@ export class HouseholdSync {
   }
 
   #connected(): boolean {
-    return this.#status === "catching-up" || this.#status === "up-to-date";
+    return ["catching-up", "up-to-date", "frozen"].includes(this.#status);
   }
 
   #pullInk(pageId: string, cursor = this.#inkCursors.get(pageId) ?? 0n): void {
@@ -2644,6 +2649,7 @@ export class HouseholdSync {
           break;
         }
         this.#attempts = 0;
+        this.#whyFrozen = null;
         if (message.value.generation !== this.#generation) {
           this.#startOver(message.value.generation);
         }
@@ -2663,6 +2669,11 @@ export class HouseholdSync {
         this.live.connected();
         break;
       }
+      case "frozen":
+        this.#whyFrozen = message.value.why;
+        if (this.#status === "up-to-date") this.#status = "frozen";
+        this.live.disconnected();
+        break;
       case "pullReply":
         if (message.value.pageId !== "") {
           this.#receiveInk(message.value);
@@ -2675,7 +2686,7 @@ export class HouseholdSync {
           this.#spacesBefore.clear();
           this.#cursor = message.value.cursor;
           this.#store?.keepCursor("", this.#cursor);
-          this.#status = "up-to-date";
+          this.#status = this.#whyFrozen === null ? "up-to-date" : "frozen";
           this.#updateKeptPages();
           this.#pullNextInk();
         } else {
@@ -2874,7 +2885,7 @@ export class HouseholdSync {
 
   #pushUnsent(): void {
     if (this.#status !== "catching-up" && this.#status !== "up-to-date") return;
-    if (this.#restored !== "done") return;
+    if (this.#restored !== "done" || this.#whyFrozen !== null) return;
     const held = this.#heldFor((imageId) => this.#waitsToUpload(imageId));
     this.#sendPictures();
     for (;;) {
@@ -2910,6 +2921,7 @@ export class HouseholdSync {
 
   #disconnect(): void {
     this.#drop();
+    this.#whyFrozen = null;
     this.#inkQueue = [];
     this.#inkPulling = null;
     this.#inkCaughtUp.clear();
@@ -3419,9 +3431,11 @@ export class HouseholdSync {
     const inOrder = [...spaces.values()].sort(
       (a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id),
     );
-    const restoring = this.#status === "up-to-date" && this.#restored !== "done";
+    const caughtUp = this.#status === "up-to-date" || this.#status === "frozen";
+    const restoring = caughtUp && this.#restored !== "done";
     return {
       status: restoring ? "catching-up" : this.#status,
+      whyFrozen: this.#whyFrozen,
       members: [...this.#members.values()]
         .map(({ member }) => member)
         .sort((a, b) => a.id.localeCompare(b.id)),

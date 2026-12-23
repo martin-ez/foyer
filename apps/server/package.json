@@ -8,6 +8,7 @@
     "preview": "node scripts/preview.mjs",
     "restore": "node scripts/restore.mjs",
     "convert": "node scripts/convert.mjs",
+    "switch-app": "node scripts/switch.mjs",
     "types": "WRANGLER_SEND_METRICS=false wrangler types --strict-vars=false",
     "typecheck": "pnpm --filter @foyer/shared generate && WRANGLER_SEND_METRICS=false wrangler types --strict-vars=false --check && tsc --noEmit",
     "test": "pnpm --filter @foyer/shared generate && vitest run"

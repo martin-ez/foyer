@@ -58,7 +58,7 @@ import { ThrowWhenAsked } from "./throw-when-asked";
 import { OffersUndo, UndoForChecks } from "./undo-message";
 import { ViewBoundary } from "./view-boundary";
 
-/** The frame around Foyer's views: the view in front, with its layers, Capture, sync's problems,
+/** The frame around Foyer's views: the view in front, with its layers, Capture, what sync has to say,
  *  the tray of spaces that rows are carried to, Undo and sheets over it, and all the cards, which
  *  its title takes it out to and which open the view of the card tapped. */
 export function AppShell() {
@@ -154,6 +154,7 @@ export function AppShell() {
                                     onClose={capture.toggle}
                                   />
                                 ) : null}
+                                <WhyFrozen />
                                 <Problems />
                                 <WhyConnectingFailed />
                                 <CoveredByLayers>
@@ -268,6 +269,15 @@ function FlyingCard({
     >
       <Card place={place} width={way.width} />
     </Animated.View>
+  );
+}
+
+function WhyFrozen() {
+  const { whyFrozen } = useHousehold().state;
+  return whyFrozen === null ? null : (
+    <View role="status" style={styles.problems}>
+      <Text style={[styles.fill, text.detail]}>{whyFrozen}</Text>
+    </View>
   );
 }
 

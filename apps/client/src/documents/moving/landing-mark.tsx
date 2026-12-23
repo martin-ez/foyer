@@ -22,7 +22,7 @@ function Mark({ paper, parts }: { paper: Paper; parts: PageParts }) {
   const { over } = useHolding();
   const { colours, grow, spacing } = useDesign();
   const hue = useView((view) => hueOf(view, view.item(paper.id)?.spaceId ?? ""));
-  const colour = colours.hues[hue].mark;
+  const colour = colours.hues[hue].own;
   const styles = useStyles();
   const line = useRef<HostInstance>(null);
   const tint = useRef<HostInstance>(null);

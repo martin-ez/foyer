@@ -49,7 +49,8 @@ Run `pnpm check` before declaring any task done.
 The new app is built beside today's, as the root `AGENTS.md` explains. This file is about today's app, except where it says otherwise. What it says of Expo, of Skia, of moving smoothly, of the web and of tests holds for both.
 
 - **The new app's code** is in `src/documents/`, with its tests in `test/documents/` and its checks in `documents/` under `web-checks/`, `motion-checks/` and `open-checks/`.
-- **It starts on its own.** `index.web.tsx` starts one app or the other by the page's address, and loads only that one. Nothing in today's app links to the new one.
+- **It starts on its own.** `index.web.tsx` starts one app or the other, by the page's address and by which one the household uses, and loads only that one. Nothing in today's app links to the new one.
+- **Only `src/switch/` uses both apps,** to move a browser from one to the other when the household switches. Keep it to that: a part either app needs for itself goes in that app.
 - **It uses none of today's app,** its design and its helpers for checks included. When it needs something today's app has, write it again for the new app, as its boards show it. A part goes on the list in `scripts/check-apps-apart.mjs` only when it fits both as it is, such as working out repeats, and never when it's a view, a store or sync. A shared part never uses the new app's code.
 - **It imports from the shared package** through `@foyer/shared/documents`, which also passes on the shared parts it needs.
 

@@ -168,7 +168,8 @@ describe("a change made in a draft", () => {
     const [gym] = plan.items.slice(1);
     if (!gym) throw new Error("There's no gym.");
     const section = { budgetId: "budget", kind: BUDGET, rows: [] };
-    const changes = [...moveToKind(gym, section, null, today), ...changeAmount("gym", 5_00)];
+    const row = { is: "item" as const, id: "gym", position: gym.position, item: gym };
+    const changes = [...moveToKind([row], section, null, today), ...changeAmount("gym", 5_00)];
     expect(drafted(changes)).toMatchObject([
       {
         case: "draftChange",

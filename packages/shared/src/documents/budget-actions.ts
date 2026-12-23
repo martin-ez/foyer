@@ -8,12 +8,16 @@ import { isDated, isPayable } from "./budget";
 import { nextDue, workOutDebt } from "./budget-plan";
 import { latestStatements } from "./draft";
 import { limitTitle } from "./item";
+import { moveRows } from "./moving";
 import { type BudgetOften, budgetRepeat, dueOnceMoved, firstOn, repeatOnceDue } from "./often";
 import { plainText, textOf } from "./text";
 import type { Written } from "./writing";
 
 /** The section of a kind of budget item, in the Budget `budgetId`, with its rows in order. */
 export type KindRows = { budgetId: string; kind: BudgetKind; rows: readonly DocumentRow[] };
+
+/** What stands for the start of a kind's section, where the row that something goes after is asked. */
+export const atStart = "";
 
 /** Starts a budget item without an amount in the section of its kind, after a row, or for null,
  *  after the last item outside a heading. It comes monthly and is paid automatically, from the next
@@ -52,22 +56,45 @@ export function changeAmount(itemId: string, amount: number): ChangeValue[] {
   return [change({ case: "budgetSetAmount", value: { itemId, amount: BigInt(amount) } })];
 }
 
-/** Moves a budget item within the section of its kind or into another's, which changes its kind:
- *  after a row there, or for null, after the last item outside a heading. A Budget that becomes
- *  something with a due date is due on the next first of a month. */
+/** Moves rows to a kind, in order, after a row there, or for null, after the last item outside a
+ *  heading. What needs a due date there is due on the next first of a month. A heading never changes
+ *  kind, so a new one with its words takes its place. */
 export function moveToKind(
-  item: Item,
+  moved: readonly DocumentRow[],
   section: KindRows,
   after: string | null,
   today: string,
 ): ChangeValue[] {
-  const { budgetId: parentId, kind } = section;
-  const others = section.rows.filter(({ id }) => id !== item.id);
-  const { position, changes } = placeAfter(parentId, others, item.id, after ?? lastLoose(others));
-  const due = isDated(kind) && !item.when ? firstDue(today) : "";
-  const becomes = change({ case: "budgetSetKind", value: { itemId: item.id, kind, due } });
-  const moves = change({ case: "move", value: { id: item.id, parentId, position } });
-  return [...(item.budget?.kind === kind ? [] : [becomes]), ...changes, moves];
+  const { budgetId, kind } = section;
+  const ids = new Set(moved.map(({ id }) => id));
+  const others = section.rows.filter(({ id }) => !ids.has(id));
+  const comeIn = moved.filter((row) => kindOf(row) !== kind);
+  const items = comeIn.flatMap((row) => (row.is === "item" ? [row.item] : []));
+  const headings = comeIn.flatMap((row) => (row.is === "line" ? [row.line] : []));
+  const madeAgain = new Map(headings.map(({ id }) => [id, newId()]));
+  const places = moveRows(
+    { id: budgetId, rows: section.rows },
+    moved.map(({ id }) => madeAgain.get(id) ?? id),
+    after ?? lastLoose(others) ?? atStart,
+  );
+  const positions = new Map(
+    places.flatMap((each) => (each.case === "move" ? [[each.value.id, each.value.position]] : [])),
+  );
+  const isNew = new Set(madeAgain.values());
+  return [
+    ...items.map(({ id: itemId, when }) => {
+      const due = isDated(kind) && !when ? firstDue(today) : "";
+      return change({ case: "budgetSetKind", value: { itemId, kind, due } });
+    }),
+    ...headings.map(({ id, kind: size, text }) => {
+      const lineId = madeAgain.get(id) ?? "";
+      const place = { parentId: budgetId, position: positions.get(lineId) ?? "" };
+      const value = { lineId, ...place, kind: size, text, budgetKind: kind };
+      return change({ case: "lineCreate", value });
+    }),
+    ...places.filter((each) => each.case !== "move" || !isNew.has(each.value.id)),
+    ...headings.map(({ id }) => deletes(id)),
+  ];
 }
 
 /** Puts a budget item back in the kind and the place it has here, with what the kind it was moved to
@@ -96,7 +123,7 @@ export function headingToItem(heading: Line, section: KindRows, today: string): 
   const above = section.rows[section.rows.findIndex(({ id }) => id === heading.id) - 1];
   const rows = section.rows.filter(({ id }) => id !== heading.id);
   const stays = heading.budgetKind === section.kind;
-  const after = stays ? (above?.id ?? startsAt) : null;
+  const after = stays ? (above?.id ?? atStart) : null;
   const title = limitTitle(plainText(heading.text)).trim();
   const { id, changes } = newBudgetItem({ ...section, rows }, after, today, title);
   return { id, changes: [...changes, deletes(heading.id)] };
@@ -106,7 +133,7 @@ export function headingToItem(heading: Line, section: KindRows, today: string): 
 export function itemToHeading(item: Item, section: KindRows): Written {
   const above = section.rows[section.rows.findIndex(({ id }) => id === item.id) - 1];
   const rows = section.rows.filter(({ id }) => id !== item.id);
-  const added = newBudgetHeading({ ...section, rows }, above?.id ?? startsAt, textOf(item.title));
+  const added = newBudgetHeading({ ...section, rows }, above?.id ?? atStart, textOf(item.title));
   return { id: added.id, changes: [...added.changes, deletes(item.id)] };
 }
 
@@ -175,7 +202,9 @@ export function leaveBudgetItem(
   return [names, ...changeAmount(item.id, typed.amount)];
 }
 
-const startsAt = "";
+function kindOf(row: DocumentRow): BudgetKind | undefined {
+  return row.is === "item" ? row.item.budget?.kind : row.line.budgetKind;
+}
 
 function deletes(id: string): ChangeValue {
   return change({ case: "delete", value: { id } });

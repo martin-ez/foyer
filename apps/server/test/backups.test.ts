@@ -585,6 +585,44 @@ describe("restoring", () => {
     expect(await response.json()).toEqual({ copies: ["2036-11-16", "2036-11-09"] });
   });
 
+  it("are made when the owner asks for one, even while nothing can be changed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    const alexs = await connected(alex);
+    const garden = spaceCreate({ name: "Garden", kind: SpaceKind.SHARED });
+    await alexs.device.push(garden);
+    await theHousehold().freeze();
+    const today = new Date(startedAt).toISOString().slice(0, 10);
+    const make = async () => {
+      const started = await theHousehold().startCopy();
+      for (let runs = 0; runs < 200; runs++) {
+        const asked = await theHousehold().askedCopy();
+        if ("done" in asked) return { started, asked };
+        await runAlarm();
+      }
+      throw new Error("The copy didn't finish");
+    };
+
+    const first = await make();
+    const second = await make();
+    await theHousehold().unfreeze();
+    const again = await connected(alex);
+    await again.device.push(spaceRename(idOf(garden), "Allotment"));
+    await loadCopy(`${today}-2`);
+
+    expect(first).toEqual({ started: { copying: today }, asked: { done: today } });
+    expect(second.asked).toEqual({ done: `${today}-2` });
+    const { copies } = await (await restore({ list: true })).json<{ copies: string[] }>();
+    expect(copies).toEqual([`${today}-2`, today]);
+    const after = await connected(alex);
+    expect(namesOfSpaces(await received(after.device))).toContain("Garden");
+  });
+
+  it("aren't made without a bucket", async () => {
+    const answer = await onABackendWith({}, (household) => household.startCopy());
+
+    expect(answer).toEqual({ problem: "This backend makes no copies." });
+  });
+
   it("has no copies to list or load without a bucket", async () => {
     await backups.put(`${firstCopy}/manifest.json`, "{}");
 

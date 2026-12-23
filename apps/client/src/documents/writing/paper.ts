@@ -1,12 +1,23 @@
-import type { DocumentRow, Written } from "@foyer/shared/documents";
+import type { ChangeValue, DocumentRow, Written } from "@foyer/shared/documents";
+import type { Hue } from "../design/colours";
 import { Store } from "../frame/store";
 import type { HouseholdView } from "../household/view";
 
 /** A row as a page shows it, with what's inside it when it's unfolded. */
 export type ShownRow = { row: DocumentRow; parentId: string; inside: readonly ShownRow[] };
 
-/** What writing does on a page whose rows aren't like those of other documents, such as one of the
- *  Budget's. */
+/** A row that held ones can land after. One that `stays` heads the page's own list, so it's never
+ *  held, and nothing lands above the first. */
+export type LandingRow = { id: string; parentId: string; isItem: boolean; stays?: boolean };
+
+/** Somewhere rows can be sent, as the app shows it. */
+export type SendingPlace = { id: string; name: string; hue: Hue };
+
+/** Which rows move, what that changes, and the name of where they go when it's somewhere else. */
+export type MovedRows = { ids: string[]; changes: ChangeValue[]; into: string | null };
+
+/** What writing and moving rows do on a page whose rows aren't like those of other documents, such
+ *  as one of the Budget's. Nothing from elsewhere goes on it. */
 export type ListRules = {
   /** Starts a row at the end of the page. */
   atEnd: (view: HouseholdView) => Written | null;
@@ -14,6 +25,16 @@ export type ListRules = {
   after: (view: HouseholdView, id: string) => Written | null;
   /** Makes what starts with "# " a heading, when it can be one. */
   asHeading: (view: HouseholdView, id: string) => Written | null;
+  /** The rows that move along with one, itself included, or none when it can't move. */
+  movesAlong: (view: HouseholdView, id: string) => string[];
+  /** Moves rows after one that they can land after, or for null, to the start of the page. */
+  land: (view: HouseholdView, ids: readonly string[], after: string | null) => MovedRows | null;
+  /** Moves rows past the row above them, or below. */
+  step: (view: HouseholdView, ids: readonly string[], way: "up" | "down") => MovedRows | null;
+  /** Where rows of the page can be sent. */
+  places: readonly SendingPlace[];
+  /** Sends rows to one of those places. */
+  send: (view: HouseholdView, ids: readonly string[], placeId: string) => MovedRows | null;
 };
 
 /** One page while it's open: which of its items are unfolded, and what was typed on it. */
@@ -78,6 +99,17 @@ export class Paper {
               .map((each) => ({ row: each, parentId: row.id, inside: [] }))
           : [],
     }));
+  }
+
+  /** What held rows can land after, in the order the page shows it. */
+  landingRows(view: HouseholdView): LandingRow[] {
+    return this.rows(view).flatMap((each) =>
+      [each, ...each.inside].map(({ row, parentId }) => ({
+        id: row.id,
+        parentId,
+        isItem: row.is === "item",
+      })),
+    );
   }
 
   /** These rows in the order the page shows them, without those it doesn't. */

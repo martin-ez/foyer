@@ -72,6 +72,44 @@ describe("a day of the month", () => {
   });
 });
 
+describe("the events of a person's other Google calendars", () => {
+  it("are among a day's names by their time, in no space's colour", () => {
+    household.otherCalendar("Ana’s work", {
+      "Team lunch": on("2026-12-24", "14:00"),
+      "Office closed": on("2026-12-24"),
+    });
+    household.item("Dinner", { ...event, when: on("2026-12-24", "20:00") });
+    household.item("Haircut", { ...event, when: on("2026-12-24", "10:00") });
+    household.item("Clara’s birthday", { ...event, when: on("2026-12-24") });
+
+    const { names = [], toDo } = dayOf("2026-12-24") ?? {};
+
+    expect(names.map(({ name, hasTime, hue }) => [name, hasTime, hue])).toEqual([
+      ["Clara’s birthday", false, "sage"],
+      ["Office closed", false, null],
+      ["Haircut", true, "sage"],
+      ["Team lunch", true, null],
+      ["Dinner", true, "sage"],
+    ]);
+    expect(toDo).toBe(0);
+  });
+
+  it("are bars beside what's Foyer's when they last several days", () => {
+    household.otherCalendar("Ana’s work", { "Office closed": lasting("2026-12-24", "2026-12-28") });
+    household.item("Grandma", { ...event, when: lasting("2026-12-23", "2026-12-27") });
+
+    const bars = weeks().flatMap(({ bars }) =>
+      bars.map(({ name, hue, lane }) => [name, hue, lane]),
+    );
+
+    expect(bars).toEqual([
+      ["Grandma", "sage", 0],
+      ["Office closed", null, 1],
+      ["Office closed", null, 0],
+    ]);
+  });
+});
+
 describe("something that lasts several days", () => {
   it("is a bar in each week it's in, and in no day's names", () => {
     household.item("Grandma", { ...event, when: lasting("2026-12-26", "2026-12-29") });
