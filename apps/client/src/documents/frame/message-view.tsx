@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { track } from "../design/moved-look";
+import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { Words } from "../design/words";
 import { fitOf, wideLayout } from "./columns";
-import { covered } from "./covered";
+import { covered, coveredByMessage } from "./covered";
 import { useFrame } from "./frame-context";
 import { type Message, messages } from "./messages";
 import { useStore } from "./store";
@@ -23,11 +24,20 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   const { spacing } = useDesign();
   const styles = useStyles();
   const under = useStore(covered);
-  const beside = usePlaceOnWideScreen(under);
+  const { beside, used } = usePlaceOnWideScreen(under);
   useEffect(() => {
     if (message) setDrawn(message);
   }, [message]);
   const leaving = message === null;
+  const box = useRef<HostInstance>(null);
+  useLayoutEffect(() => {
+    const element = box.current && elementOf(box.current);
+    if (!element || leaving || under === 0) return coveredByMessage.set(0);
+    const { left, right } = element.getBoundingClientRect();
+    const isOverUsed = !used || (left < used.left + used.width && right > used.left);
+    coveredByMessage.set(isOverUsed ? element.offsetHeight + spacing.beside : 0);
+  });
+  useLayoutEffect(() => () => coveredByMessage.set(0), []);
   return (
     <View
       role="status"
@@ -48,7 +58,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
           left={() => setDrawn(null)}
           style={beside ? styles.fits : styles.wide}
         >
-          <View style={styles.message}>
+          <View ref={box} style={styles.message}>
             <Words kind="message" style={styles.words}>
               {drawn.words}
             </Words>
@@ -77,15 +87,17 @@ function usePlaceOnWideScreen(under: number) {
   const { places } = useFrame();
   const { trail } = useStore(places.place);
   const inUse = useStore(places.inUse);
-  if (fitOf(width) === 1) return null;
+  if (fitOf(width) === 1) return { beside: null, used: null };
   const { columns, first, blocksLeft } = wideLayout(trail, width, beside);
-  const other = columns.length === 2 && trail[first]?.id === inUse ? columns[1] : undefined;
+  const used = columns[trail.slice(first).findIndex(({ id }) => id === inUse)] ?? null;
+  const other = columns.length === 2 && used === columns[0] ? columns[1] : undefined;
   const isOver = under > 0 && !other;
-  return {
+  const place = {
     left: other?.left ?? blocksLeft,
     right: beside.edge,
     bottom: isOver ? under + spacing.beside : beside.message,
   };
+  return { beside: place, used };
 }
 
 const useStyles = stylesFrom(({ beside, colours, edges, grow, radii, sizes, spacing }) => ({

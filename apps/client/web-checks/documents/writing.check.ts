@@ -69,6 +69,39 @@ test("the line someone types stays between the bar and the toolbar, over the key
   await expect.poll(async () => bottomOf(await fieldOf(page, "/"))).toBeLessThan(await topOf(list));
 });
 
+test("the line someone types stays over a message, and where it is once the message goes", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Christmas");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await showTouchKeyboard(page, keyboardHeight);
+  for (let line = 1; line <= 8; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  const message = page.getByRole("status");
+  for (const [length, words] of [
+    ["short", "Lametta"],
+    ["long", "WARM WINTER WOOLLENS WANTED"],
+  ] as const) {
+    await page.keyboard.type(words);
+    await page.keyboard.press("Shift+Home");
+    await page.getByRole("button", { name: "Link something" }).click();
+    await expect(message).toContainText("Nothing is called");
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, `new-app-${length}-message-over-typing`);
+    const field = await fieldOf(page, words);
+    expect(await bottomOf(field)).toBeLessThanOrEqual(await topOf(message));
+
+    const before = await topOf(field);
+    await expect(message).toHaveText("", { timeout: 8000 });
+    await untilNothingMoves(page);
+    expect(await topOf(field)).toBe(before);
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+  }
+});
+
 test("a panel takes the keyboard's place, and gives it back", async ({ page }, testInfo) => {
   await goTo(page, "Garden");
   await tapIn(page, "Nothing much");

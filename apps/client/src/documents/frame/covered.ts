@@ -25,6 +25,17 @@ export function useCovered(): number {
   return isInUse ? Math.max(0, height - beside.bottom) : 0;
 }
 
+/** How much further up than `covered` a message covers the page someone uses, in points: 0 without
+ *  one, or while it's only over the page beside. */
+export const coveredByMessage = new Store(0);
+
+/** How much further up than `useCovered` says a message covers the page a view is on, in points. */
+export function useCoveredByMessage(): number {
+  const isCovered = useCovered() > 0;
+  const height = useStore(coveredByMessage);
+  return isCovered ? height : 0;
+}
+
 /** Whether something covers the whole screen, such as an opened picture, and nothing under it can be
  *  reached. */
 export const coveredWhole = new Store(false);
