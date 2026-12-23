@@ -1,0 +1,184 @@
+import { reset } from "cloudflare:test";
+import {
+  changeAmount,
+  changeDue,
+  changeOften,
+  changeOwed,
+  changePaidByHand,
+  changeTick,
+} from "@foyer/shared/documents";
+import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  draftsListed,
+  goBackTo,
+  makeThePlan,
+  rename,
+  tryChanges,
+} from "../../../client/src/documents/budget/drafts";
+import { moveTo } from "../../../client/src/documents/budget/moving";
+import type { Household } from "../../../client/src/documents/household/household";
+import { budgetSpaceOf, planOf } from "../../../client/src/documents/sync/rows";
+import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
+import { OpenEditor } from "./open-editor";
+
+const { BUDGET, EXPENSE, SUBSCRIPTION } = BudgetKind;
+const today = "2026-12-22";
+
+let alex: SignedIn;
+let phone: OpenApp;
+let laptop: OpenApp;
+let page: OpenEditor;
+let household: Household;
+
+beforeEach(async () => {
+  alex = await signIn("member@example.com");
+  const sam = await signIn("housemate@example.com");
+  [phone, laptop] = await Promise.all([OpenApp.open(alex), OpenApp.open(sam)]);
+  page = new OpenEditor(phone, "budget");
+  ({ household } = page);
+  await add("expenses", "Phone 85", "Rent 2100");
+  await add("subscriptions", "Music 11.99", "Gym 36.99");
+  await add("debt", "Card 250");
+});
+
+afterEach(async () => {
+  await closeApps();
+  await reset();
+});
+
+async function add(kind: string, ...rows: string[]): Promise<void> {
+  const list = new OpenEditor(phone, kind, page);
+  list.add();
+  for (const row of rows) {
+    list.type(row);
+    list.press("Enter");
+  }
+  list.press("Enter");
+  await phone.sent();
+}
+
+function itemOf(title: string): Item {
+  const items = [...household.view.get().rows.item.values()];
+  const item = items.find((each) => each.title === title);
+  if (!item) throw new Error(`There's no ${title}.`);
+  return item;
+}
+
+function planOn({ state: { rows } }: OpenApp) {
+  const { items, lines, statements } = planOf(rows, budgetSpaceOf(rows)?.id ?? "");
+  return {
+    items: items
+      .map(({ title, budget, repeat, when, task, position }) => ({
+        ...{ title, kind: budget?.kind, amount: budget?.amount, repeat, task, position },
+        due: when?.starts,
+      }))
+      .sort((one, other) => (one.title < other.title ? -1 : 1)),
+    lines: lines.map(({ text, kind, budgetKind, position }) => [text, kind, budgetKind, position]),
+    statements: statements.map(({ on, balance, rate }) => [on, balance, rate]),
+  };
+}
+
+async function isTakenIn(): Promise<void> {
+  const foreseen = planOn(phone);
+  await phone.sent();
+  expect(phone.refused).toEqual([]);
+  expect(planOn(phone)).toEqual(foreseen);
+  await laptop.shows(() => expect(planOn(laptop)).toEqual(foreseen));
+}
+
+function changesEverything(): void {
+  const { rows } = household.view.get();
+  const card = itemOf("Card");
+  household.make(...changeAmount(itemOf("Phone").id, 60_00));
+  household.make(...changePaidByHand(itemOf("Rent"), true, today));
+  household.make(...changeOften(itemOf("Rent"), "yearly", today));
+  household.make(...changeDue(itemOf("Rent"), "2027-01-31", today));
+  household.make(
+    ...changeOwed(card, rows.debtStatement.values(), { balance: 4120_00, rate: 19_90 }, today)
+      .changes,
+  );
+  moveTo(household, itemOf("Gym").id, BUDGET);
+  page.tap("Music");
+  page.press(..."Music".split("").map(() => "Backspace"), "Backspace");
+  page.tap("Phone");
+  page.press("Enter");
+  page.type("# Health");
+  page.press("Enter");
+  page.type("Dentist 40");
+  page.editor.stop();
+}
+
+describe("the Budget's pages", () => {
+  it("add what's typed, with its amount, for everyone", async () => {
+    await isTakenIn();
+    expect(planOn(laptop).items).toMatchObject([
+      { title: "Card", amount: 250_00n },
+      { title: "Gym", amount: 36_99n, kind: SUBSCRIPTION },
+      { title: "Music", amount: 11_99n },
+      { title: "Phone", amount: 85_00n, kind: EXPENSE },
+      { title: "Rent", amount: 2100_00n },
+    ]);
+  });
+
+  it("change the plan as the household then has it", async () => {
+    changesEverything();
+    expect(page.page).toEqual([
+      ...["[] Phone", "# Health", "[] Dentist", "[ ] Rent"],
+      ...["[] Card", "[] Gym"],
+    ]);
+    await isTakenIn();
+  });
+
+  it("move a bill's due date on when it's ticked, and back when it's unticked", async () => {
+    household.make(...changePaidByHand(itemOf("Rent"), true, today));
+    const { id } = itemOf("Rent");
+    household.make(changeTick(id, "2027-01-01", true, today));
+    expect(itemOf("Rent").when?.starts).toBe("2027-02-01");
+    await isTakenIn();
+
+    household.make(changeTick(id, "2027-01-01", false, today));
+    expect(itemOf("Rent").when?.starts).toBe("2027-01-01");
+    await isTakenIn();
+  });
+});
+
+describe("a draft of the Budget", () => {
+  it("leaves the plan alone, and becomes what the household has as the plan", async () => {
+    const before = planOn(laptop);
+    tryChanges(household);
+    rename(household, "Tighter");
+    changesEverything();
+    const shown = page.page;
+    await isTakenIn();
+    expect(planOn(laptop)).toEqual(before);
+
+    makeThePlan(household);
+    expect(page.page).toEqual(shown.filter((row) => row !== "[] Music"));
+    await isTakenIn();
+  });
+
+  it("can be undone once it's the plan, and an earlier plan gone back to", async () => {
+    const before = planOn(phone);
+    tryChanges(household);
+    household.make(...changeAmount(itemOf("Phone").id, 60_00));
+    household.make(...changePaidByHand(itemOf("Rent"), true, today));
+    await phone.sent();
+    makeThePlan(household);
+    await phone.sent();
+    await phone.shows(({ rows }) => expect(rows.budgetVersion.size).toBe(1));
+    page.takeOffer();
+    await phone.sent();
+
+    expect(page.said).toBe("The plan is as it was");
+    await phone.shows(() => expect(planOn(phone)).toEqual(before));
+    expect(phone.refused).toEqual([]);
+
+    const { earlier } = draftsListed(household, household.view.get(), today);
+    const tighter = earlier.find(({ name }) => name.includes("undone"));
+    goBackTo(household, tighter?.id ?? "");
+    await phone.sent();
+    await phone.shows(() => expect(Number(itemOf("Phone").budget?.amount)).toBe(60_00));
+  });
+});
