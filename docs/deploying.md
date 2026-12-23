@@ -67,24 +67,30 @@ The numbers are the whole account's, the preview's included, since the free plan
 
 ## Backups
 
-The household can be rolled back to any moment in the last 30 days, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says, which needs nothing set up. It also copies itself every week to an R2 bucket, pictures included, and keeps the last 4 copies. Deploys fail unless the bucket exists. To create it, once for a Cloudflare account:
+The household can be rolled back to any moment in the last 30 days, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says, which needs nothing set up. It's also copied every week to an R2 bucket, pictures included. Deploys fail unless the bucket exists. To create it, once for a Cloudflare account:
 
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
 
-Before the switch to the new app, [a copy can be made at any time](switching.md#on-the-day). Its name has a number when that day has a copy already, such as `2027-01-10-2`.
+Today's app and the new one each have a store. Today's is always copied, to the top of the bucket. The new one is copied only once the household [has switched](switching.md) to it, from the next night on, to the bucket's `documents/` folder. Each keeps its own last 4 copies.
+
+[A copy can also be made at any time](switching.md#on-the-day), of the store the household uses. Its name has a number when that day has a copy already, such as `2027-01-10-2`.
 
 The preview makes no copies, and only reads the household's, to [load one](#previewing-a-branch). The local backend and the backend's tests have buckets of their own, which Wrangler keeps on the computer.
 
 ### Restoring
 
-Only the owner restores, from the command line, never from the app. A restore is all or nothing: everything after that moment is lost for everyone, and open apps download the household again.
+Only the owner restores, from the command line, never from the app. A restore is all or nothing: everything after that moment is lost for everyone, and open apps download the household again. The store restored is always the one the household uses: today's until the switch to the new app, and the new app's from then on. The script says which before it restores anything.
 
 1. Set a `RESTORE_TOKEN` secret on the household's Worker, a long random value such as one from `openssl rand -base64 32`, in its settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put RESTORE_TOKEN`. Without it, the Worker refuses every restore. Delete it again afterwards if you like.
 2. Set `FOYER_BACKEND_URL` to the household's address, `https://foyer.<subdomain>.workers.dev`, and `RESTORE_TOKEN` to the same value, in your shell.
 3. Run one of:
-   - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it.
-   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+   - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it. The new app's store can only go back to a moment since the switch.
+   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. The new app's copies have their folder in their names, such as `--copy documents/2027-01-17`. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+
+Once members connect Google again, what was done since the restored moment to events in Foyer's calendars comes back from Google, deletions included (#1130).
+
+To bring back a household that was deleted after it switched to the new app, first switch the empty one: sign in, then take the [steps from the freeze to the switch](switching.md#on-the-day). Then load the copy, which replaces everything, and sign in again.
 
 To try loading a copy into the local household, set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`. The local household copies itself every week too, but it can't roll back to a moment: the local Workers runtime doesn't support it.
 
@@ -95,7 +101,7 @@ The script asks before restoring; `--yes` skips the question. While a copy loads
 There are two ways to deploy a branch to the preview, at `https://preview-foyer.<subdomain>.workers.dev`:
 
 - **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy, and the `preview: converted copy` label then [converts it](#converting-to-the-new-app) into the new app's store.
-- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy, and with `--convert` too, it converts it.
+- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy, and with `--convert` too, it converts it. These are only ever today's store's copies, also after the switch (#1131).
 
 Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
 

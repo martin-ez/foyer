@@ -13,7 +13,6 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch` and `go-back`, in pla
 
 - **Try it all on a preview,** with the household's latest copy, as [below](#trying-it-first).
 - **Check the free plan.** Converting writes every row again, which counts towards the 100,000 rows written a day. Look at Usage, and don't convert on the preview on the day itself.
-- **Copies of the new store:** the weekly copies are of today's store. Until #1082, nothing copies the new one.
 
 ## On the day
 
@@ -30,12 +29,14 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch` and `go-back`, in pla
 8. **The iPad's app** still opens today's Foyer, only to read, until the new one is installed (#1050).
 9. **Turn on Google Calendar,** last. Not built yet: #1100 adds its steps here.
 
+The new app's store is copied every week from then on, starting the next night, as [Deploying](deploying.md#backups) explains. `switch-app copy` now copies that one, for a copy before then.
+
 Then write the date for removing today's app, two weeks later, in #1052. A device that never opens in those weeks loses what it didn't send.
 
 During those weeks:
 
 - **Never convert again.** It would replace everything written since the switch, so the backend refuses.
-- **Don't roll today's store back** to before it was frozen. That undoes the freeze and the switch with it: everyone would be back in today's Foyer, with changes made to it again.
+- **Restoring** only reaches the new app's store, and never undoes the switch. To restore today's, go back first.
 
 ## Going back
 
@@ -46,6 +47,7 @@ During those weeks:
 - **Signing in:** anyone who signed in since the switch signs in once more. Everyone else stays signed in, and a member who joined since joins again.
 - **Changes from before the switch that a device never sent** are sent now, but for those ticked off. A device that has to sign in again loses them.
 - **Google Calendar:** not built yet, #1100 adds it here.
+- **A copy that's being loaded** into the new app has to be finished first: run the restore script again until it's done.
 
 The new store keeps what it has until the next conversion replaces it, and still opens at `/new`. To switch again, start from the freeze.
 

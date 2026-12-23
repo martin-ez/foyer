@@ -1,5 +1,5 @@
 import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { env, withEnv } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   a4Portrait,
@@ -18,10 +18,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chunkLimits, copyInterval, keptCopies } from "../src/backups";
 import { fakeGoogle } from "../src/fake-google";
 import { Household, theHousehold } from "../src/household";
-import worker from "../src/index";
 import { householdMigrations } from "../src/migrations";
 import { backendUrl, captureClient, imageClient, requestBackend, sessionClient } from "./backend";
 import { calendars, connectGoogle } from "./calendar-helpers";
+import {
+  backups,
+  emptyBucket,
+  keys,
+  linesOf,
+  loadCopy,
+  type Manifest,
+  manifestOf,
+  restore,
+  rowsOf,
+} from "./copies";
 import { jpegOf } from "./pictures";
 import {
   type ChangeInit,
@@ -36,70 +46,27 @@ import {
 } from "./sync-device";
 
 const alex = "member@example.com";
+const minute = 60_000;
 const startedAt = Date.parse("2036-11-15T12:00:00Z");
 const firstCopyAt = Date.parse("2036-11-16T03:00:00Z");
 const firstCopy = "2036-11-16";
-const restoreToken = "restore-token";
 const day = dayPageId("2036-11-15");
 
 const devices: Device[] = [];
-const backups = (env as unknown as { BACKUPS: R2Bucket }).BACKUPS;
 
 afterEach(async () => {
   for (const device of devices.splice(0)) device.close();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   fakeGoogle.reset();
   await emptyBucket();
   await reset();
 });
 
-async function emptyBucket(): Promise<void> {
-  for (;;) {
-    const listed = await backups.list();
-    if (listed.objects.length === 0) return;
-    await backups.delete(listed.objects.map(({ key }) => key));
-  }
-}
-
-async function keys(prefix = ""): Promise<string[]> {
-  return (await backups.list({ prefix })).objects.map(({ key }) => key).sort();
-}
-
 async function folders(): Promise<string[]> {
   return (await backups.list({ delimiter: "/" })).delimitedPrefixes.map((folder) =>
     folder.slice(0, -1),
   );
-}
-
-type Manifest = {
-  seq: number;
-  migration: number;
-  tables: Record<string, number>;
-  startedAt: string;
-  finishedAt: string;
-};
-
-async function manifestOf(name: string): Promise<Manifest | null> {
-  const object = await backups.get(`${name}/manifest.json`);
-  return object ? object.json<Manifest>() : null;
-}
-
-async function linesOf(key: string): Promise<Record<string, unknown>[]> {
-  const object = await backups.get(key);
-  const text = (await object?.text()) ?? "";
-  return text
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line));
-}
-
-async function rowsOf(name: string, table: string): Promise<Record<string, unknown>[]> {
-  const chunks = (await manifestOf(name))?.tables[table] ?? 0;
-  const rows: Record<string, unknown>[] = [];
-  for (let chunk = 1; chunk <= chunks; chunk++) {
-    rows.push(...(await linesOf(`${name}/${table}/${chunk}.jsonl`)));
-  }
-  return rows;
 }
 
 function runAlarm(): Promise<void> {
@@ -142,31 +109,6 @@ function strokes(count: number, points = 2): ChangeInit[] {
     force: Array.from({ length: points }, (_, index) => 0.3 + (index % 7) / 10),
   });
   return Array.from({ length: count }, () => strokeAdd({ pageId: day, samples }));
-}
-
-function restore(
-  body: unknown,
-  init: { token?: string; method?: string; secret?: string; text?: string } = {},
-) {
-  const { token = restoreToken, method = "POST", secret = restoreToken } = init;
-  const request = new Request(`${backendUrl}/restore`, {
-    method,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    body: method === "POST" ? (init.text ?? JSON.stringify(body)) : undefined,
-  });
-  return withEnv({ ...env, RESTORE_TOKEN: secret }, () =>
-    worker.fetch(request as Parameters<typeof worker.fetch>[0]),
-  ) as Promise<Response>;
-}
-
-async function loadCopy(name: string): Promise<number> {
-  for (let steps = 1; steps <= 200; steps++) {
-    const response = await restore({ copy: name });
-    if (!response.ok) throw new Error(await response.text());
-    const step = await response.json<{ done: boolean }>();
-    if (step.done) return steps;
-  }
-  throw new Error(`Loading ${name} didn't finish`);
 }
 
 async function uploadPictures(
@@ -452,6 +394,39 @@ describe("the household's weekly copy", () => {
       "2036-10-26/members/1.jsonl",
     ]);
   });
+
+  it("tries a step that fails again 15 minutes later", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+    vi.setSystemTime(firstCopyAt);
+    vi.spyOn(backups, "put").mockRejectedValueOnce(new Error("R2 can't be reached."));
+
+    await runAlarm();
+    await runAlarm();
+    const whileWaiting = await keys();
+    const tried = await runInDurableObject(theHousehold(), (_, { storage }) => storage.getAlarm());
+    await copyAt(firstCopyAt + 15 * minute, firstCopy);
+
+    expect(whileWaiting).toEqual([]);
+    expect(tried).toBeLessThanOrEqual(firstCopyAt + 15 * minute);
+    expect(await folders()).toEqual([firstCopy]);
+  });
+
+  it("leaves the new store's copies alone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: startedAt });
+    await connected(alex);
+    const newStores = ["documents/2036-11-09/manifest.json", "documents/2036-11-12/items/1.jsonl"];
+    for (const key of newStores) await backups.put(key, "{}");
+
+    await copyAt(firstCopyAt, firstCopy);
+    const listed = await restore({ list: true });
+    const refused = await restore({ copy: "documents/2036-11-09" });
+
+    expect(await keys("documents/")).toEqual(newStores);
+    expect(await listed.json()).toMatchObject({ copies: [firstCopy] });
+    expect(refused.status).toBe(400);
+    expect(await refused.text()).toContain(`are ${firstCopy}.`);
+  });
 });
 
 describe("restoring", () => {
@@ -582,7 +557,10 @@ describe("restoring", () => {
 
     const response = await restore({ list: true });
 
-    expect(await response.json()).toEqual({ copies: ["2036-11-16", "2036-11-09"] });
+    expect(await response.json()).toEqual({
+      copies: ["2036-11-16", "2036-11-09"],
+      hasSwitched: false,
+    });
   });
 
   it("are made when the owner asks for one, even while nothing can be changed", async () => {

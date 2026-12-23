@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
-import { idsChangedBy, type PictureFile, syncCloseCodes } from "@foyer/shared/documents";
+import { idsChangedBy, newId, type PictureFile, syncCloseCodes } from "@foyer/shared/documents";
 import {
   type ChangeResult,
   type Push,
@@ -8,6 +8,7 @@ import {
   PushReplySchema,
   PushSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
+import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import {
   InkSchema,
   PullReplySchema,
@@ -17,10 +18,13 @@ import {
   type DeviceMessage,
   DeviceMessageSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
+import { type AskedCopy, Backups, copyBuckets } from "../backups";
 import type { Captured, CaptureKey } from "../capture-keys";
 import { drawingPicture, type ReportForMember, reportFor } from "../conversion/report";
 import { Conversion, type Step } from "../conversion/run";
 import { todaysStore } from "../conversion/todays-store";
+import { beingRestored, CopyLoader, type LoadingCopy } from "../load-copy";
+import { rollBackAtNextStart } from "../rollback";
 import type { LiveSession, Member } from "../sessions";
 import type { MovedSignIns } from "../switch/new-store";
 import { type WrittenSince, writtenSince } from "../switch/written-since";
@@ -33,7 +37,7 @@ import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
 import { inkOf, keepDrawing } from "./ink";
 import { isDailyLimit } from "./limits";
 import { Live, send } from "./live";
-import { migrate } from "./migrations";
+import { migrate, migrations } from "./migrations";
 import {
   erasePictures,
   keepPicture,
@@ -46,9 +50,12 @@ import { latestSeq, pullRows } from "./rows";
 import { type Account, SignIns, type Switched } from "./sign-ins";
 import { join, nextSeq } from "./spaces";
 
-const day = 24 * 60 * 60 * 1000;
+const minute = 60 * 1000;
+const day = 24 * 60 * minute;
 
 const eraseAt = "erase-at";
+
+const copiesFolder = "documents/";
 
 /** How long a connection lasts before the device has to open another, which checks its session
  *  again. */
@@ -72,10 +79,21 @@ export class Documents extends DurableObject<Env> {
   readonly #conversion: Conversion;
   readonly #google: Google;
   readonly #signIns: SignIns;
+  readonly #backups: Backups;
+  readonly #loader: CopyLoader;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
-    migrate(ctx.storage);
+    const { copyTo, loadFrom } = copyBuckets(bindings);
+    this.#backups = new Backups(ctx.storage, copyTo, { folder: copiesFolder, latestSeq });
+    this.#loader = new CopyLoader(ctx.storage, loadFrom, {
+      folder: copiesFolder,
+      migrations: migrations.length,
+      makeTables: (last) => migrate(ctx.storage, last),
+      replacing: () => this.#live.closeAll(1012, beingRestored, Date.now()),
+      filled: (seq) => this.#filledFromCopy(seq),
+    });
+    if (!this.#loader.isLoading) migrate(ctx.storage);
     this.#sql = ctx.storage.sql;
     this.#live = new Live(ctx);
     this.#signIns = new SignIns(ctx.storage, ctx.id.toString());
@@ -102,7 +120,7 @@ export class Documents extends DurableObject<Env> {
   /** Adds a member, with a colour and their Inbox, or takes the new name of one who's here
    *  already. */
   join(member: { id: string; name: string }): void {
-    this.#refuseWhileConverting();
+    this.#refuseWhilePartial();
     const before = latestSeq(this.#sql);
     this.ctx.storage.transactionSync(() => join(this.#sql, member, Date.now()));
     this.#sendUpdates(before);
@@ -120,7 +138,7 @@ export class Documents extends DurableObject<Env> {
     if (!memberId || !sessionId || !deviceId || request.headers.get("Upgrade") !== "websocket") {
       return new Response(null, { status: 400 });
     }
-    if (this.#conversion.isUnfinished()) return new Response(null, { status: 503 });
+    if (this.#isPartial()) return new Response(null, { status: 503 });
     this.join({ id: memberId, name: decodeURIComponent(memberName ?? "") });
     const { 0: device, 1: household } = new WebSocketPair();
     const now = Date.now();
@@ -185,10 +203,12 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Takes everyone's sign-ins, sessions and capture keys as the household switches to this store,
-   *  which keeps them from then on. */
-  takeSignIns(signIns: MovedSignIns, at: number): void {
-    this.#refuseWhileConverting();
+   *  which keeps them from then on, and is copied every week from the next quiet hour. */
+  async takeSignIns(signIns: MovedSignIns, at: number): Promise<void> {
+    this.#refuseWhilePartial();
     this.#signIns.take(signIns, at, latestSeq(this.#sql));
+    this.#backups.forget();
+    await this.#wakeInTime();
   }
 
   /** Marks that the household went back to today's store, which keeps the sign-ins again. Devices
@@ -206,23 +226,26 @@ export class Documents extends DurableObject<Env> {
   /** What a member can see that was written since the household last switched to this store, or null
    *  when it never did. */
   writtenSince(memberId: string): WrittenSince | null {
-    this.#refuseWhileConverting();
+    this.#refuseWhilePartial();
     const switched = this.#signIns.switched;
     return switched && { ...switched, written: writtenSince(this.#sql, memberId, switched) };
   }
 
   /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. */
   joinWith(account: Account): Member | null {
+    this.#refuseWhilePartial();
     return this.#signIns.join(account, (member) => this.join(member));
   }
 
   /** Lets an email in without Google, for local development. */
   joinWithoutGoogle(email: string): Member | null {
+    this.#refuseWhilePartial();
     return this.#signIns.joinWithoutGoogle(email, (member) => this.join(member));
   }
 
   /** Google's id for the account a member signs in with, or null for someone who isn't one. */
   googleSubjectOf(memberId: string): string | null {
+    this.#refuseWhilePartial();
     return this.#signIns.googleSubjectOf(memberId);
   }
 
@@ -232,49 +255,57 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Starts a session for a member and returns its token. */
-  startSession(memberId: string): Promise<string> {
+  async startSession(memberId: string): Promise<string> {
+    this.#refuseWhilePartial();
     return this.#signIns.sessions.start(memberId);
   }
 
   /** Gives a member a one-time code that the iPad app exchanges for a session. */
   issueSignInCode(memberId: string): string {
+    this.#refuseWhilePartial();
     return this.#signIns.sessions.issueCode(memberId);
   }
 
   /** Exchanges a one-time code for a new session, once, or gives null for one that isn't valid. */
   async finishSignIn(code: string): Promise<{ token: string; member: Member } | null> {
+    this.#refuseWhilePartial();
     const member = this.#signIns.sessions.takeCode(code);
     return member && { token: await this.#signIns.sessions.start(member.id), member };
   }
 
   /** The session a token belongs to, or null once it has ended. */
-  sessionFor(token: string): Promise<LiveSession | null> {
+  async sessionFor(token: string): Promise<LiveSession | null> {
+    this.#refuseWhilePartial();
     return this.#signIns.sessions.withToken(token);
   }
 
   /** Ends the session a token belongs to, if it hasn't ended already. */
-  endSessionWith(token: string): Promise<void> {
+  async endSessionWith(token: string): Promise<void> {
+    this.#refuseWhilePartial();
     return this.#signIns.sessions.end(token);
   }
 
   /** Makes a capture key for a member, replacing any key they had, and returns it. */
-  makeCaptureKey(memberId: string): Promise<string> {
+  async makeCaptureKey(memberId: string): Promise<string> {
+    this.#refuseWhilePartial();
     return this.#signIns.captureKeys.make(memberId);
   }
 
   /** Removes a member's capture key, if they have one. */
   removeCaptureKey(memberId: string): void {
+    this.#refuseWhilePartial();
     this.#signIns.captureKeys.remove(memberId);
   }
 
   /** A member's capture key, or null when they have none. */
   captureKeyOf(memberId: string): CaptureKey | null {
+    this.#refuseWhilePartial();
     return this.#signIns.captureKeys.of(memberId);
   }
 
   /** Adds a task to the Inbox of a capture key's member, and sends it to their devices. */
   async capture(key: string, title: string): Promise<Captured> {
-    this.#refuseWhileConverting();
+    this.#refuseWhilePartial();
     const captured = await this.#signIns.captureKeys.capture(
       key,
       title,
@@ -376,7 +407,7 @@ export class Documents extends DurableObject<Env> {
 
   /** Lets the household's members turn on Google Calendar, or no longer. */
   allowGoogleCalendar(allowed: boolean): void {
-    this.#refuseWhileConverting();
+    this.#refuseWhilePartial();
     const before = latestSeq(this.#sql);
     this.ctx.storage.transactionSync(() => {
       const seq = nextSeq(this.#sql);
@@ -423,9 +454,69 @@ export class Documents extends DurableObject<Env> {
     await this.#google.hideOther(memberId, otherCalendarId);
   }
 
-  /** Erases what was deleted long enough ago, once a day while there's anything to erase later, and
-   *  keeps members' Google calendars in step. */
+  /** Has the store be as it was at a moment in the last 30 days, since the household switched to it,
+   *  the next time it starts, which `restart` makes it do now. Returns why it can't instead. */
+  async rollBackTo(at: number): Promise<{ problem: string } | null> {
+    const switchedAt = this.#signIns.switched?.at ?? 0;
+    if (at < switchedAt + minute) {
+      const since = new Date(switchedAt).toISOString();
+      return {
+        problem: `The household has used the new app since ${since}, and can only be rolled back to a moment at least a minute after that. To use today's Foyer again, go back instead.`,
+      };
+    }
+    return rollBackAtNextStart(this.ctx.storage, at);
+  }
+
+  /** Restarts the store, as a deploy does, which rolls it back if `rollBackTo` asked for it. The call
+   *  that makes it restart fails. */
+  restart(): void {
+    this.ctx.abort("Restarting to roll back.");
+  }
+
+  /** Gives the store a new generation, after it's restored, and closes every connection, so devices
+   *  connect again and download everything. Returns the new generation. */
+  async startNewGeneration(): Promise<string> {
+    const generation = this.#renewGeneration();
+    await this.#wakeInTime();
+    return generation;
+  }
+
+  /** Loads a finished copy of this store from R2 in place of everything, a step at each call, as
+   *  `CopyLoader` does. Until the last, the store refuses everything else. */
+  async loadCopy(name: string): Promise<LoadingCopy> {
+    const step = await this.#loader.load(name);
+    if ("done" in step && step.done) await this.#wakeInTime();
+    return step;
+  }
+
+  /** The names of this store's finished copies that can be loaded, newest first. */
+  copies(): Promise<string[]> {
+    return this.#loader.copies();
+  }
+
+  /** Whether the store holds only part of a copy, and can't be used until all of it is loaded. */
+  isRestoring(): boolean {
+    return this.#loader.isLoading;
+  }
+
+  /** Starts copying the store to R2 now, a step at each run of its alarm. */
+  async startCopy(): Promise<AskedCopy> {
+    this.#refuseWhilePartial();
+    const started = await this.#backups.startNow();
+    await this.#wakeInTime();
+    return started;
+  }
+
+  /** What became of the copy that `startCopy` started last. */
+  askedCopy(): AskedCopy {
+    return this.#backups.asked();
+  }
+
+  /** Erases what was deleted long enough ago, once a day while there's anything to erase later,
+   *  keeps members' Google calendars in step, and copies the store to R2 when a copy is due, while
+   *  the household uses it. Does nothing while a copy is being loaded. */
   override async alarm(): Promise<void> {
+    if (this.#loader.isLoading) return;
     const { kv } = this.ctx.storage;
     const now = Date.now();
     if ((kv.get<number>(eraseAt) ?? now + day) <= now) {
@@ -436,6 +527,7 @@ export class Documents extends DurableObject<Env> {
       });
     }
     if (!this.#conversion.isUnfinished()) await this.#google.run();
+    if (this.#signIns.areHere) await this.#backups.work();
     await this.#wakeInTime();
   }
 
@@ -498,8 +590,10 @@ export class Documents extends DurableObject<Env> {
   }
 
   async #wakeInTime(): Promise<void> {
+    if (this.#loader.isLoading) return;
     const times = [this.#nextErasure()];
     if (!this.#conversion.isUnfinished()) times.push(this.#google.nextAt());
+    if (this.#signIns.areHere) times.push(this.#backups.nextAt());
     const next = times.filter((at) => at !== null);
     if (next.length === 0) return;
     const at = Math.max(Math.min(...next), Date.now());
@@ -523,12 +617,37 @@ export class Documents extends DurableObject<Env> {
     return at;
   }
 
-  #refuseWhileConverting(): void {
+  #filledFromCopy(seq: number): void {
+    this.ctx.storage.transactionSync(() => {
+      this.#sql.exec("UPDATE household SET last_seq = max(last_seq, ?)", seq);
+      this.#sql.exec(
+        "UPDATE google_connections SET state = ? WHERE refresh_token = ''",
+        GoogleConnectionState.NEEDS_CONNECTING_AGAIN,
+      );
+    });
+    migrate(this.ctx.storage);
+    this.#backups.startAgain();
+    this.#renewGeneration();
+  }
+
+  #renewGeneration(): string {
+    const generation = newId();
+    this.#sql.exec("UPDATE household SET generation = ?", generation);
+    this.#live.closeAll(1012, "The household was restored.", Date.now());
+    return generation;
+  }
+
+  #isPartial(): boolean {
+    return this.#loader.isLoading || this.#conversion.isUnfinished();
+  }
+
+  #refuseWhilePartial(): void {
+    if (this.#loader.isLoading) throw new Error(beingRestored);
     if (this.#conversion.isUnfinished()) throw new Error("The household is being converted.");
   }
 
   #check(memberId: string): void {
-    this.#refuseWhileConverting();
+    this.#refuseWhilePartial();
     if (!finds(this.#sql, "SELECT 1 FROM members WHERE id = ?", memberId)) {
       throw new Error("There's no such member.");
     }

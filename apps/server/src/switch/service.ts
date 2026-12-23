@@ -49,8 +49,10 @@ async function takeStep(request: Request): Promise<Response> {
   const problem = await problemWith(request, asked);
   if (problem !== null) return new Response(problem, { status: 409 });
   if (asked.step === "copy") {
-    const household = householdOf(request.headers, new URL(request.url));
-    const copy = await (asked.start === true ? household.startCopy() : household.askedCopy());
+    const todays = householdOf(request.headers, new URL(request.url));
+    const { frozen } = await todays.standing();
+    const store = frozen?.switchedAt ? documentsOf(request) : todays;
+    const copy = await (asked.start === true ? store.startCopy() : store.askedCopy());
     if ("problem" in copy) return new Response(copy.problem, { status: 409 });
     return Response.json(copy);
   }
@@ -84,6 +86,9 @@ async function problemWith(request: Request, { step, anyway }: Asked): Promise<s
       const switched = await store.switched();
       if (!frozen?.switchedAt && switched?.wentBackAt !== null) {
         return switched ? null : "The household hasn't switched.";
+      }
+      if (await store.isRestoring()) {
+        return "A copy is being loaded into the new app. Run the restore script again until it's done, then go back.";
       }
       await todays.goBack();
       await store.wentBack(Date.now());

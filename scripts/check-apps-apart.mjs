@@ -41,6 +41,12 @@ const askingGoogle = [
   "apps/server/src/secrets",
 ];
 
+const copyingAndRestoring = [
+  "apps/server/src/backups",
+  "apps/server/src/load-copy",
+  "apps/server/src/rollback",
+];
+
 const runningTheChecks = [
   "apps/client/motion-checks/frames",
   "apps/client/motion-checks/measure",
@@ -56,6 +62,7 @@ const shared = [
   ...signingIn,
   ...readingCloudflaresUsage,
   ...askingGoogle,
+  ...copyingAndRestoring,
   ...runningTheChecks,
 ];
 
@@ -66,6 +73,7 @@ const usesBoth = [
   "apps/client/web-checks/switch",
   "apps/server/src/index",
   "apps/server/src/conversion",
+  "apps/server/src/restore",
   "apps/server/src/switch",
   "apps/server/test/conversion",
   "apps/server/test/switch",

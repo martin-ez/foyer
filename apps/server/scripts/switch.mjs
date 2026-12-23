@@ -46,7 +46,7 @@ async function take(question, options = {}) {
 
 async function copy() {
   let made = await ask("/switch", { step, start: true });
-  console.log(`Copying today's Foyer as ${made.copying}…`);
+  console.log(`Copying the household as ${made.copying}…`);
   while (made.copying) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     made = await ask("/switch", { step });

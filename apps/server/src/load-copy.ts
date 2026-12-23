@@ -3,17 +3,36 @@ import {
   chunkKey,
   type FileInCopy,
   fileKey,
+  finishedCopies,
   fromBase64,
-  householdTables,
+  isCopyIn,
   type Manifest,
   manifestKey,
+  tablesIn,
 } from "./backups";
-import { householdMigrations, migrate } from "./migrations";
-import { inJson } from "./rows";
 
-/** A copy being loaded into the household: its manifest, its tables in the order they load, and
- *  the next chunk to load. */
-export type Loading = {
+/** What loading a copy needs of the store it's loaded into. */
+export type LoadedStore = {
+  /** The folder of the bucket that the store's own copies are in, as copying them has it. */
+  folder: string;
+  /** How many storage changes the store's code has. */
+  migrations: number;
+  /** Makes the tables of an emptied store as they were after a storage change, by its number. */
+  makeTables: (migration: number) => void;
+  /** Called just before a copy replaces everything the store holds. */
+  replacing: () => void;
+  /** Called once everything the copy holds is in, with the number of its latest change, to run the
+   *  storage changes newer than the copy's and to have devices download everything again. */
+  filled: (seq: number) => void;
+};
+
+/** Where loading a copy into a store has got to, or why it can't. */
+export type LoadingCopy = { problem: string } | { loaded: number; chunks: number; done: boolean };
+
+/** What someone hears who needs the household while a copy loads. */
+export const beingRestored = "The household is being restored. Try again in a few minutes.";
+
+type Loading = {
   name: string;
   manifest: Manifest;
   order: string[];
@@ -23,23 +42,90 @@ export type Loading = {
   chunks: number;
 };
 
-type Revocation = { refresh_token: string; tries: number; next_attempt_at: number };
+type Revocation = Record<string, SqlStorageValue>;
 
 const revocationsKey = "google_revocations kept";
 
 type ForeignKey = { table: string; from: string; to: string | null };
 
-/** A finished copy's manifest, or null for a copy that doesn't exist or isn't finished. */
-export async function readManifest(bucket: CopiesReader, name: string): Promise<Manifest | null> {
+type Restoring = { name: string; loading?: Loading };
+
+const restoringKey = "restoring";
+
+/** Loads finished copies of a store from R2 in place of everything it holds. The store can't be used
+ *  from the first step until the last. */
+export class CopyLoader {
+  readonly #storage: DurableObjectStorage;
+  readonly #bucket: CopiesReader | undefined;
+  readonly #store: LoadedStore;
+
+  constructor(storage: DurableObjectStorage, bucket: CopiesReader | undefined, store: LoadedStore) {
+    this.#storage = storage;
+    this.#bucket = bucket;
+    this.#store = store;
+  }
+
+  /** Whether the store holds only part of a copy, and can't be used until it holds all of it. */
+  get isLoading(): boolean {
+    return this.#storage.kv.get(restoringKey) !== undefined;
+  }
+
+  /** The names of the store's finished copies that can be loaded, newest first. */
+  async copies(): Promise<string[]> {
+    return this.#bucket ? finishedCopies(this.#bucket, this.#store.folder) : [];
+  }
+
+  /** Takes the next step of loading a copy: the first empties the store, each next loads a chunk, and
+   *  the last makes it usable again. Naming another copy starts again with it. */
+  async load(name: string): Promise<LoadingCopy> {
+    const bucket = this.#bucket;
+    if (!bucket) return { problem: "This backend has no copies to load." };
+    const { kv } = this.#storage;
+    const restoring = kv.get<Restoring>(restoringKey);
+    const loading = restoring?.name === name ? restoring.loading : undefined;
+    if (!loading) return this.#start(bucket, name);
+    const next = await loadNextChunk(this.#storage, bucket, loading);
+    if (next) {
+      kv.put(restoringKey, { name, loading: next } satisfies Restoring);
+      return { loaded: next.loaded, chunks: next.chunks, done: false };
+    }
+    this.#store.filled(loading.manifest.seq);
+    putRevocationsBack(this.#storage);
+    kv.delete(restoringKey);
+    return { loaded: loading.chunks, chunks: loading.chunks, done: true };
+  }
+
+  async #start(bucket: CopiesReader, name: string): Promise<LoadingCopy> {
+    const { folder, migrations, replacing } = this.#store;
+    const manifest = isCopyIn(folder, name) ? await readManifest(bucket, name) : null;
+    if (!manifest) {
+      const finished = await finishedCopies(bucket, folder);
+      const listed =
+        finished.length > 0
+          ? `The finished copies of the store it uses are ${finished.join(", ")}.`
+          : "There are no finished copies of the store it uses.";
+      return { problem: `The household can't load a copy named “${name}”. ${listed}` };
+    }
+    if (manifest.migration > migrations) {
+      return { problem: "That copy was made by newer code than this backend runs." };
+    }
+    const { kv } = this.#storage;
+    replacing();
+    kv.put(restoringKey, { name } satisfies Restoring);
+    const loading = startLoading(this.#storage, this.#store, name, manifest);
+    kv.put(restoringKey, { name, loading } satisfies Restoring);
+    return { loaded: 0, chunks: loading.chunks, done: false };
+  }
+}
+
+async function readManifest(bucket: CopiesReader, name: string): Promise<Manifest | null> {
   const object = await bucket.get(manifestKey(name));
   return object ? object.json<Manifest>() : null;
 }
 
-/** Empties the household's storage and remakes its tables as they were after the copy's last
- *  storage change, ready to load the copy's tables, each after those its rows refer to. Keeps the
- *  Google tokens waiting to be revoked for `putRevocationsBack`. */
-export function startLoading(
+function startLoading(
   storage: DurableObjectStorage,
+  store: LoadedStore,
   name: string,
   manifest: Manifest,
 ): Loading {
@@ -47,12 +133,12 @@ export function startLoading(
   storage.transactionSync(() => {
     keepRevocations(storage);
     sql.exec("PRAGMA defer_foreign_keys = on");
-    for (const table of referredToFirst(sql, householdTables(sql)).reverse()) {
+    for (const table of referredToFirst(sql, tablesIn(sql)).reverse()) {
       sql.exec(`DROP TABLE "${table}"`);
     }
   });
-  migrate(storage, householdMigrations.slice(0, manifest.migration));
-  const tables = householdTables(sql).filter((table) => table !== "migrations");
+  store.makeTables(manifest.migration);
+  const tables = tablesIn(sql).filter((table) => table !== "migrations");
   storage.transactionSync(() => {
     for (const table of referredToFirst(sql, tables).reverse()) sql.exec(`DELETE FROM "${table}"`);
   });
@@ -64,10 +150,7 @@ export function startLoading(
   return { name, manifest, order, table: 0, chunk: 1, loaded: 0, chunks };
 }
 
-/** Loads the next chunk of a copy, leaving out rows that refer to rows the copy doesn't hold, as
- *  when they changed while it was made. Returns where loading has got to, or null once every
- *  chunk is loaded. */
-export async function loadNextChunk(
+async function loadNextChunk(
   storage: DurableObjectStorage,
   bucket: CopiesReader,
   loading: Loading,
@@ -97,7 +180,7 @@ export async function loadNextChunk(
     for (const key of keys) {
       const to = key.to ?? primaryKeyOf(sql, key.table);
       sql.exec(
-        `DELETE FROM "${table}" WHERE rowid IN ${inJson} AND "${key.from}" IS NOT NULL
+        `DELETE FROM "${table}" WHERE rowid IN (SELECT value FROM json_each(?)) AND "${key.from}" IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM "${key.table}" WHERE "${key.table}"."${to}" = "${table}"."${key.from}")`,
         JSON.stringify(rowids),
       );
@@ -106,32 +189,14 @@ export async function loadNextChunk(
   return { ...loading, table: index, chunk: chunk + 1, loaded: loading.loaded + 1 };
 }
 
-/** Finishes loading a copy: the household's sequence goes on from the copy's latest change, and
- *  the members whose Google tokens the copy left out are asked to connect Google again. */
-export function finishLoading(storage: DurableObjectStorage, loading: Loading): void {
-  const { sql } = storage;
-  storage.transactionSync(() => {
-    sql.exec("INSERT OR IGNORE INTO household (id, seq) VALUES (1, 0)");
-    sql.exec("UPDATE household SET seq = max(seq, ?)", loading.manifest.seq);
-    sql.exec(
-      `UPDATE google_connections SET state = 'needs_reconnecting', access_token = NULL,
-         access_token_expires_at = NULL
-       WHERE refresh_token = ''`,
-    );
-  });
-}
-
-/** Puts back the Google tokens that were waiting to be revoked when loading a copy started, once
- *  every storage change has run. */
-export function putRevocationsBack(storage: DurableObjectStorage): void {
+function putRevocationsBack(storage: DurableObjectStorage): void {
   storage.transactionSync(() => {
     for (const waiting of storage.kv.get<Revocation[]>(revocationsKey) ?? []) {
+      const columns = Object.keys(waiting);
       storage.sql.exec(
-        `INSERT OR REPLACE INTO google_revocations (refresh_token, tries, next_attempt_at)
-         VALUES (?, ?, ?)`,
-        waiting.refresh_token,
-        waiting.tries,
-        waiting.next_attempt_at,
+        `INSERT OR REPLACE INTO google_revocations (${columns.join(", ")})
+         VALUES (${columns.map(() => "?").join(", ")})`,
+        ...Object.values(waiting),
       );
     }
     storage.kv.delete(revocationsKey);
@@ -140,10 +205,8 @@ export function putRevocationsBack(storage: DurableObjectStorage): void {
 
 function keepRevocations(storage: DurableObjectStorage): void {
   const { sql, kv } = storage;
-  if (!householdTables(sql).includes("google_revocations")) return;
-  const waiting = sql
-    .exec<Revocation>("SELECT refresh_token, tries, next_attempt_at FROM google_revocations")
-    .toArray();
+  if (!tablesIn(sql).includes("google_revocations")) return;
+  const waiting = sql.exec<Revocation>("SELECT * FROM google_revocations").toArray();
   if (waiting.length === 0) return;
   kv.put(revocationsKey, [...(kv.get<Revocation[]>(revocationsKey) ?? []), ...waiting]);
 }
