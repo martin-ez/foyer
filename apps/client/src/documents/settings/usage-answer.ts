@@ -4,7 +4,7 @@ import type { Limit, Usage } from "./usage";
 
 /** The usage as Settings shows it, from the backend's answer. */
 export function usageFrom(answer: GetUsageResponse): Usage {
-  const { requests, liveUpdates, saves, reads, storage, readAt, limitsLiftAt } = answer;
+  const { requests, liveUpdates, saves, reads, storage, pictures, readAt, limitsLiftAt } = answer;
   if (!readAt || !limitsLiftAt) throw new Error("The usage came without its times.");
   const answered: Record<Limit, LimitUse | undefined> = {
     requests,
@@ -12,6 +12,7 @@ export function usageFrom(answer: GetUsageResponse): Usage {
     saves,
     reads,
     storage,
+    pictures,
   };
   const limits: Usage["limits"] = {};
   for (const [name, use] of Object.entries(answered) as [Limit, LimitUse | undefined][]) {

@@ -26,12 +26,7 @@ export function keepPicture(
   if (finds(sql, "SELECT 1 FROM pictures WHERE id = ?", pictureId)) return "uploaded";
   const problem = pictureFilesProblem({ picture, thumbnail });
   if (problem) return { refused: problem };
-  const { used } = sql
-    .exec<{ used: number }>(
-      "SELECT coalesce(sum(length(picture) + length(thumbnail)), 0) AS used FROM pictures",
-    )
-    .one();
-  if (used + picture.length + thumbnail.length > pictureStorageLimit) return "full";
+  if (picturesSize(sql) + picture.length + thumbnail.length > pictureStorageLimit) return "full";
   insert(sql, "pictures", {
     id: pictureId,
     uploaded_by: memberId,
@@ -40,6 +35,15 @@ export function keepPicture(
     thumbnail: thumbnail.slice().buffer as ArrayBuffer,
   });
   return "uploaded";
+}
+
+/** How many bytes the files of all the household's pictures take. */
+export function picturesSize(sql: SqlStorage): number {
+  return sql
+    .exec<{ size: number }>(
+      "SELECT coalesce(sum(length(picture) + length(thumbnail)), 0) AS size FROM pictures",
+    )
+    .one().size;
 }
 
 /** One of a picture's files, for a member who sees a line that shows it, or null for anyone else
