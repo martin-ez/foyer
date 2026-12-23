@@ -1,7 +1,7 @@
 # How is Foyer being rebuilt around documents?
-Decided in #1032, #1033, #1034, #1051 and #1100
+Decided in #1032, #1033, #1034, #1051, #1100 and #1145
 
-**Applies when:** building anything in Foyer, changing today's app, using code of one app in the other, or reading another record while both apps are here.
+**Applies when:** building anything in Foyer, changing today's app, finding a bug in it, using code of one app in the other, or reading another record while both apps are here.
 
 **Answer:**
 - **Everything is a document.** Foyer stores one kind of thing, an item, and whatever is in it is its document: lines of text and other items, in one order. A task, a note, an event and a space are the same item with different things set on it. The [data model](https://claude.ai/artifact/6FZYDeDHqdwRp48awwdgR9) says what's stored and who sees it, and the [boards](https://claude.ai/artifact/S7NPiDMmStoxUHGrmK6cEu) how it looks and what people can do. The owner approved both.
@@ -15,7 +15,7 @@ Decided in #1032, #1033, #1034, #1051 and #1100
   - Today's store is kept, frozen, for two weeks, and the household can go back to it until then. What was written since isn't copied back: each member gets a list of what they can see of it. Whoever signed in since signs in once more.
   - Google Calendar is turned on last, as `how-does-the-new-app-keep-google-calendar-in-step.md` says.
 - **No hybrid:** the two never share a screen, a store or a switch inside the app. They share only parts that work the same in both, listed in `scripts/check-apps-apart.mjs`, such as signing in and working out repeats. Only the conversion and the switch use both.
-- **Today's app only gets fixes,** for something lost, refused or broken. What it stores doesn't change, so the conversion always knows what it reads.
+- **Today's app gets no fixes until the switch,** even for something lost, refused or broken, unless the owner asks for one. Its bugs aren't filed, unless they also affect the new app, the conversion or the switch, and an issue that's only about today's app is closed. What it stores doesn't change, so the conversion always knows what it reads.
 - **The iPad keeps an app of its own,** which moves to the new app at the switch (#1050).
 - **The other records** say how today's app works. In the new app:
   - These no longer hold, and say so at their top: `what-is-a-page.md`, `what-is-a-sticker.md`, `what-does-a-stickers-position-mean.md`, `what-does-the-notebook-show.md`, `how-is-a-notebook-page-written-on.md`, `which-tools-does-a-pen-offer-and-when-do-they-show.md`, `how-do-people-move-around-foyer.md` and `where-do-calendar-events-live.md`.
@@ -25,9 +25,11 @@ Decided in #1032, #1033, #1034, #1051 and #1100
 - Tasks, notes, events and spaces each had rules of their own for what they hold, and a task that became a note or an event couldn't turn back. As one kind of thing, any of them can hold text, be ticked, have a date and turn back.
 - Phones come first now, and a document fits any screen, while a page of paper has one size.
 - Today's app never depends on the new one. It stays the household's real one until the switch, and is there to go back to after it. If the work stalls, the new app can be deleted as a set of folders.
+- A bug that's only in today's app goes away with it at the switch, so a fix would soon be thrown away.
 
 **Rejected:**
 - **Changing today's app and its store in place,** a step at a time: each step would also have to keep today's paper views working, and those are being removed.
+- **Fixing what's lost, refused or broken in today's app,** which was the rule until #1145: agents went on filing issues that the owner then closed, because they go away with that app.
 - **Copying what was written since the switch back into today's store:** it would need a second conversion, the other way, for a case that should never come. The owner chose a list.
 - **A button to add an unsent change again:** each kind of change would need one, for a list that's short and seen once. The owner chose words.
 - **Each device sending its old changes into the new store by itself:** they were made against today's store as it was, and may say again what someone has changed since.
