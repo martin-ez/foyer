@@ -42,10 +42,28 @@ describe("wideLayout", () => {
 
   it("shares the window between the pages, to its edge", () => {
     const { columns } = layoutOf([place("xmas"), ...rows("menu", "goose")], 1440);
-    const [first, second, third] = columns;
-    expect(second?.width).toBeCloseTo(first?.width ?? 0);
-    expect(third?.width).toBeCloseTo(first?.width ?? 0);
-    expect((third?.left ?? 0) + (third?.width ?? 0)).toBeCloseTo(1440 - beside.edge);
+    const widths = columns.map(({ width }) => width);
+    const last = columns.at(-1);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    expect((last?.left ?? 0) + (last?.width ?? 0)).toBe(1440 - beside.edge);
+  });
+
+  it.each<[string, Trail]>([
+    ["two pages", [place("xmas"), ...rows("menu")]],
+    ["three pages", [place("xmas"), ...rows("menu", "goose")]],
+    ["the calendar and a day", [place("calendar"), ...rows("2026-12-21")]],
+  ])("stands %s on whole points, always the same gap apart", (_, trail) => {
+    for (let width = 1280; width < 1300; width++) {
+      const { columns } = layoutOf(trail, width);
+      const gaps = columns.slice(1).map(({ left }, index) => {
+        const before = columns[index];
+        return left - (before?.left ?? 0) - (before?.width ?? 0);
+      });
+      expect(columns.flatMap(({ left, width }) => [left, width]).every(Number.isInteger)).toBe(
+        true,
+      );
+      expect(new Set(gaps)).toEqual(new Set([beside.gap]));
+    }
   });
 
   it("stands a page that a link opened further apart", () => {

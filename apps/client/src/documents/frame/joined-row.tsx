@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
-import { type HostInstance, View } from "react-native";
+import { type HostInstance, View, type ViewStyle } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
+import { grain } from "../design/grain";
 import { elementOf } from "../design/moved-view";
 import { useFrame } from "./frame-context";
 import { type PageParts, rowOf } from "./parts";
@@ -20,13 +21,14 @@ export function JoinedRow({
   level: number;
 }) {
   const { library } = useFrame();
-  const { colours, beside, grow, radii } = useDesign();
+  const { colours, beside, grow, lines, radii } = useDesign();
   const styles = useStyles();
   const { hue } = library.useFacts(opened.id) ?? { hue: "inbox" as const };
   const { levels, levelEdge } = colours.hues[hue];
   const paper = levels[level] ?? colours.paper;
   const view = useRef<HostInstance>(null);
   const { id, row: key } = opened;
+  const aroundCorner = radii.card + beside.gap;
   useLayoutEffect(() => {
     const { scroll, words } = parts;
     const joined = view.current && elementOf(view.current);
@@ -36,10 +38,11 @@ export function JoinedRow({
     const lie = () => {
       const { row, standsApart } = rowOf(parts, id, key) ?? {};
       const place = row && !standsApart ? placeOn(page, row) : null;
-      const { bar, atTop, underBar, atBottom, least } = colourKeepsFrom;
-      const top = Math.max(place?.top ?? 0, grow(scroll.scrollTop > grow(bar) ? underBar : atTop));
+      const { bar, underBar, least } = colourKeepsFrom;
+      const highest = scroll.scrollTop > grow(bar) ? grow(underBar) : aroundCorner;
+      const top = Math.max(place?.top ?? 0, highest);
       const end = place ? place.top + place.height : 0;
-      const bottom = Math.min(end, page.offsetHeight - grow(atBottom));
+      const bottom = Math.min(end, page.offsetHeight - aroundCorner);
       const isInSight = place !== null && bottom - top >= grow(least);
       joined.style.visibility = isInSight ? "" : "hidden";
       joined.style.height = isInSight ? `${bottom - top}px` : "0";
@@ -60,14 +63,13 @@ export function JoinedRow({
       scroll.removeEventListener("scroll", lie);
       if (parts.joined === joined) parts.joined = null;
     };
-  }, [parts, id, key, grow]);
-  const size = grow(cornerSize);
-  const line = { stroke: levelEdge, fill: "none" };
+  }, [parts, id, key, grow, aroundCorner]);
+  const colour = { paper, edge: levelEdge };
   return (
     <View
       ref={view}
       aria-hidden
-      style={[styles.joined, { right: -(beside.gap + grow(overEdge)), height: 0 }]}
+      style={[styles.joined, { right: -(beside.gap + lines.hair), height: 0 }]}
     >
       <Pieces
         paper={paper}
@@ -75,26 +77,8 @@ export function JoinedRow({
         corner={radii.tool}
         corners={
           <>
-            <svg
-              aria-hidden
-              width={size}
-              height={size}
-              viewBox="0 0 11 11"
-              style={{ ...inCorner, ...above }}
-            >
-              <path d="M0 11.5V10.5A10 10 0 0 0 10 .5L11.5 0V11.5Z" fill={paper} />
-              <path d="M0 10.5A10 10 0 0 0 10 .5" {...line} />
-            </svg>
-            <svg
-              aria-hidden
-              width={size}
-              height={size}
-              viewBox="0 0 11 11"
-              style={{ ...inCorner, ...below }}
-            >
-              <path d="M0 -.5V.5A10 10 0 0 1 10 10.5L11.5 11V-.5Z" fill={paper} />
-              <path d="M0 .5A10 10 0 0 1 10 10.5" {...line} />
-            </svg>
+            <Corner {...colour} side="above" />
+            <Corner {...colour} side="below" />
           </>
         }
       />
@@ -102,14 +86,40 @@ export function JoinedRow({
   );
 }
 
-const colourKeepsFrom = { bar: 60, atTop: 26, underBar: 58, atBottom: 24, least: 14 };
+const colourKeepsFrom = { bar: 60, underBar: 58, least: 14 };
 
-const cornerSize = 11;
-const overEdge = 1.5;
-
-const inCorner = { position: "absolute", right: 0, display: "block", overflow: "visible" } as const;
-const above = { bottom: "100%" };
-const below = { top: "100%" };
+function Corner({ paper, edge, side }: { paper: string; edge: string; side: "above" | "below" }) {
+  const { beside, lines } = useDesign();
+  const styles = useStyles();
+  const { gap } = beside;
+  const size = gap + lines.hair;
+  const middle = gap + lines.hair / 2;
+  const outside = {
+    above: `M${size} ${size - gap}V${size}H0V${middle}A${middle} ${middle} 0 0 0 ${middle} 0V${size - gap}Z`,
+    below: `M${size} ${gap}V0H0V${size - middle}A${middle} ${middle} 0 0 1 ${middle} ${size}V${gap}Z`,
+  };
+  const clipPath = `path("${outside[side]}")`;
+  return (
+    <>
+      <View
+        style={[
+          styles.fill,
+          styles[side],
+          grain,
+          { width: size, height: size, backgroundColor: paper, clipPath } as ViewStyle,
+        ]}
+      />
+      <View
+        style={[
+          styles.line,
+          styles[side],
+          side === "above" ? styles.lineAbove : styles.lineBelow,
+          { height: gap, borderColor: edge },
+        ]}
+      />
+    </>
+  );
+}
 
 type RowOnPage = { top: number; left: number; height: number };
 
@@ -127,6 +137,21 @@ function placeOn(page: HTMLElement, row: HTMLElement): RowOnPage | null {
   return { top, left, height: row.offsetHeight };
 }
 
-const useStyles = stylesFrom(() => ({
-  joined: { position: "absolute", pointerEvents: "none" },
-}));
+const useStyles = stylesFrom(({ beside, lines, radii }) => {
+  const size = beside.gap + lines.hair;
+  return {
+    joined: { position: "absolute", pointerEvents: "none" },
+    fill: { position: "absolute", right: 0 },
+    above: { bottom: "100%" },
+    below: { top: "100%" },
+    line: {
+      position: "absolute",
+      left: 0,
+      width: radii.tool - lines.hair,
+      boxSizing: "content-box",
+      borderRightWidth: lines.hair,
+    },
+    lineAbove: { borderBottomWidth: lines.hair, borderBottomRightRadius: size },
+    lineBelow: { borderTopWidth: lines.hair, borderTopRightRadius: size },
+  };
+});
