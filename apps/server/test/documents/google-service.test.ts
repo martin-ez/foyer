@@ -1,4 +1,4 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { env, exports, withEnv } from "cloudflare:workers";
 import { Code, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
@@ -9,6 +9,7 @@ import {
   GoogleConnectionState,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Documents } from "../../src/documents/documents";
 import { fakeGoogle } from "../../src/fake-google";
 import worker from "../../src/index";
 import { change, type Device, itemCreate, join, makeSpace, theStore } from "./device";
@@ -136,6 +137,61 @@ describe("connecting Google Calendar", () => {
     await expect(service(ana.token, without).startConnecting(asked)).rejects.toMatchObject({
       code: Code.FailedPrecondition,
     });
+  });
+});
+
+describe("a preview that holds a copy of the household's data", () => {
+  const holdingACopy = { HOLDS_COPY: "1" };
+  const onThePreview = <Answer>(ask: (store: Documents) => Promise<Answer>) =>
+    runInDurableObject(theStore(), (_, state) =>
+      ask(new Documents(state, { ...env, ...holdingACopy })),
+    );
+
+  it("doesn't send anyone to Google, for the first time or to connect again", async () => {
+    const { startConnecting } = service(ana.token, holdingACopy);
+    const asked = { app: ConnectingApp.WEB, timeZone: "Europe/Madrid" };
+
+    await expect(startConnecting(asked)).rejects.toMatchObject({ code: Code.PermissionDenied });
+
+    await connect(ConnectingApp.WEB);
+    fakeGoogle.revokeAccessOf([...fakeGoogle.calendars.values()][0]?.subject ?? "");
+    await readGoogle();
+    expect(await state()).toBe(GoogleConnectionState.NEEDS_CONNECTING_AGAIN);
+    await expect(startConnecting(asked)).rejects.toMatchObject({ code: Code.PermissionDenied });
+  });
+
+  it("takes no access that Google sends back", async () => {
+    const subject = "dev:member@example.com";
+    const given = {
+      subject,
+      code: fakeGoogle.codeFor(subject, allScopes),
+      codeVerifier: "verifier",
+      redirectUri: "https://foyer.test/auth/google/callback",
+      timeZone: "Europe/Madrid",
+    };
+
+    expect(await onThePreview((store) => store.connectGoogle(ana.memberId, given))).toBe("failed");
+    await work();
+
+    expect(await state()).toBeUndefined();
+    expect(fakeGoogle.calendars.size).toBe(0);
+  });
+
+  it("takes no access from today's app when the switch turns Google Calendar on", async () => {
+    await theStore().allowGoogleCalendar(false);
+    const connection = {
+      member_id: ana.memberId,
+      refresh_token: "given in today's app",
+      scopes: allScopes,
+      time_zone: "Europe/Madrid",
+      connected: 1,
+    };
+
+    await onThePreview((store) =>
+      store.turnOnGoogle({ connections: [connection], otherCalendars: [] }),
+    );
+
+    expect(await theStore().googleStanding()).toMatchObject({ on: true, people: 0 });
   });
 });
 

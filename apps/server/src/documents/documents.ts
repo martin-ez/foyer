@@ -18,7 +18,7 @@ import {
   type DeviceMessage,
   DeviceMessageSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
-import { type AskedCopy, Backups, copyBuckets } from "../backups";
+import { type AskedCopy, Backups, copyBuckets, holdsCopy } from "../backups";
 import type { Captured, CaptureKey } from "../capture-keys";
 import { drawingPicture, type ReportForMember, reportFor } from "../conversion/report";
 import { Conversion, type Step } from "../conversion/run";
@@ -116,6 +116,7 @@ export class Documents extends DurableObject<Env> {
       todaysAppUses: async (memberId) =>
         !(this.#signIns.areHere && this.#google.isAllowed()) &&
         (await todays().usesGoogleOf(memberId)),
+      holdsCopy: holdsCopy(bindings),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }

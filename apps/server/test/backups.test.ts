@@ -140,17 +140,17 @@ async function fetchedFile(token: string, imageId: string, kind: "picture" | "th
 }
 
 function onABackendWith<T>(
-  buckets: { COPIES?: R2Bucket },
+  settings: { COPIES?: R2Bucket; HOLDS_COPY?: string },
   work: (household: Household) => Promise<T>,
 ): Promise<T> {
   return runInDurableObject(theHousehold(), (_, state) => {
-    const bindings = { ...env, BACKUPS: undefined, ...buckets } as unknown as Env;
+    const bindings = { ...env, BACKUPS: undefined, ...settings } as unknown as Env;
     return work(new Household(state, bindings));
   });
 }
 
 function onAPreview<T>(work: (household: Household) => Promise<T>): Promise<T> {
-  return onABackendWith({ COPIES: backups }, work);
+  return onABackendWith({ COPIES: backups, HOLDS_COPY: "1" }, work);
 }
 
 async function received(device: Device): Promise<Row[]> {
@@ -601,10 +601,13 @@ describe("restoring", () => {
     expect(answer).toEqual({ problem: "This backend makes no copies." });
   });
 
-  it("has no copies to list or load without a bucket", async () => {
+  it.each([
+    ["without a bucket", {}],
+    ["on a preview that wasn't deployed to hold one", { COPIES: backups, HOLDS_COPY: "0" }],
+  ])("has no copies to list or load %s", async (_, settings) => {
     await backups.put(`${firstCopy}/manifest.json`, "{}");
 
-    const answers = await onABackendWith({}, async (household) => ({
+    const answers = await onABackendWith(settings, async (household) => ({
       copies: await household.copies(),
       step: await household.loadCopy(firstCopy),
     }));
