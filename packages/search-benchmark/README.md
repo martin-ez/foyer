@@ -34,7 +34,7 @@ With 62 searches wanting something in each half, a difference of three or four b
 4. Two judges, apart from each other, compared every search with every page. They agreed on what was wanted for 167 of the 168.
 5. Other models looked for answers the judges had missed, and every page that holds the words typed was checked too. What was left was settled by one rule: `related` is what the person would be glad to see, or would understand seeing, for those words.
 
-The writers, the searchers and the judges were all AI models, so they can share blind spots. Agreement between them says the answers are consistent, not that people would type these searches.
+The writers, the searchers and the judges were all AI models, so they can share blind spots. Agreement between them says the answers are consistent, not that people would type these searches. For that, Foyer's owner read 20 of them, drawn at random, and said they look real.
 
 ## Changing it
 
