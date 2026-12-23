@@ -18,7 +18,7 @@ import { elementOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
 import { useTicking } from "../design/ticking";
-import { keepsCaret, scrollsDown } from "../design/views";
+import { fromCorner, keepsCaret, scrollsDown } from "../design/views";
 import { Words } from "../design/words";
 import { Bar } from "./bar";
 import { covered } from "./covered";
@@ -26,26 +26,34 @@ import { PagePartsContext, useFading } from "./parts";
 import { Store, useStore } from "./store";
 import { TickButton } from "./tick-button";
 
-/** The page of a place or a space: its name in large letters under its watercolour, whose shapes
- *  `seed` decides, with what's beside the name, such as the day, and what's on the page. */
+/** The page of a place or a space, or one of Settings' own: its name in large letters under its
+ *  watercolour, whose shapes `seed` decides, with what's beside the name, such as the day, and
+ *  what's on the page. One that `wears` a dab has only that in its corner. */
 export function PlacePage({
   seed,
   name,
   hue,
   beside,
+  wears = "band",
   children,
 }: {
   seed: string;
   name: string;
   hue: Hue;
   beside?: string;
+  wears?: "band" | "dab";
   children: ReactNode;
 }) {
   const parts = use(PagePartsContext);
+  const fading = useFading();
   const styles = useStyles();
   const paint = { seed, hue };
   return (
-    <Page name={name} paint={paint} behind={<PlacePaint {...paint} />}>
+    <Page
+      name={name}
+      paint={wears === "band" ? paint : null}
+      behind={wears === "band" ? <PlacePaint {...paint} /> : <ItemDab {...paint} done={false} />}
+    >
       <View style={styles.placeTitle}>
         <View
           ref={(view) => {
@@ -55,13 +63,15 @@ export function PlacePage({
           role="heading"
           aria-level={1}
           tabIndex={-1}
-          style={styles.quiet}
+          style={[styles.quiet, fromCorner]}
         >
           <Words kind="placeTitle">{name}</Words>
         </View>
         {beside ? <Words kind="besideTitle">{beside}</Words> : null}
       </View>
-      {children}
+      <View ref={fading} style={styles.rest}>
+        {children}
+      </View>
     </Page>
   );
 }

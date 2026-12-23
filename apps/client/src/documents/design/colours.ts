@@ -31,6 +31,10 @@ const paperAndInk = {
   rule: ["#DDD5C7", "#37322A"],
   /** The row someone is on. */
   chosen: ["#DAD3C2", "#3A342C"],
+  /** Behind a few choices side by side. */
+  choices: ["rgba(110,90,50,.12)", "rgba(222,204,166,.12)"],
+  /** What a slider or a bar hasn't filled. */
+  groove: ["rgba(110,90,50,.16)", "rgba(222,204,166,.16)"],
   /** Titles, items and main buttons. */
   ink: ["#1F1D1A", "#EFE8DA"],
   /** What's written on ink. */

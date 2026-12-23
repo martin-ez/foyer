@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { watercolour } from "../../src/documents/design/tokens";
 import { type Painting, type Picture, paint } from "../../src/documents/design/watercolour";
 
-const { band, dab, mix, open, ticked } = watercolour;
+const { band, dab, open, ticked } = watercolour;
+const mix = { strength: 0.35, wet: 0.4, range: 0.4, variety: 1, shuffle: 0 };
 const xmas: Painting = { ...band, seed: "xmas", colour: "#A8434A", dark: false };
 const item: Painting = { ...dab, seed: "goose", colour: "#A8434A", dark: false, dab: open };
 
@@ -27,6 +28,13 @@ describe("paint", () => {
     expect(strengthOf(after)).toBeGreaterThan(strengthOf(before));
     expect(visibleWidthOf(after)).toBeLessThanOrEqual(visibleWidthOf(before));
     expect(visibleWidthOf(before)).toBeLessThan(before.width);
+  });
+
+  it("paints the way it's told to, whatever the seed would choose", () => {
+    const calm = { ...mix, variety: 0 };
+    const chosen = paint(xmas, calm);
+    expect(paint({ ...xmas, look: "wash" }, calm)).toEqual(chosen);
+    expect(paint({ ...xmas, look: "blooms" }, calm)).not.toEqual(chosen);
   });
 });
 

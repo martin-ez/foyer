@@ -3,7 +3,6 @@ import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
-  goTo,
   menuOf,
   openMenu,
   openNewApp,
@@ -53,32 +52,6 @@ test("ticking counts, and being offline says how many changes wait", async ({ pa
   await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
-});
-
-test("signing out asks first when changes would be lost, and anything else is a no", async ({
-  page,
-}, testInfo) => {
-  await connection.goOffline();
-  await page.getByRole("button", { name: "Tick Pay the plumber" }).click();
-  await goTo(page, "Settings");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  const question = page.getByRole("alertdialog", { name: "Sign out?" });
-  await expect(question).toContainText("1 change isn’t sent yet. Signing out loses it.");
-  await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-question");
-
-  await page.goBack();
-  await expect(question).toBeHidden();
-  await expect(titleOf(page, "Settings")).toBeVisible();
-
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await question.getByRole("button", { name: "Stay signed in" }).click();
-  await expect(question).toBeHidden();
-  await expect(page.getByRole("status")).toHaveText("");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await connection.letThrough();
-  await question.getByRole("button", { name: "Sign out anyway" }).click();
-  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 });
 
 test("an item ticked on its page is ticked in its list, and counts no more in the menu", {

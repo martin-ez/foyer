@@ -43,3 +43,8 @@ async function signInAt(
 export function problemFromSignIn(): string | undefined {
   return undefined;
 }
+
+/** The iPad app hears of an error as signing in finishes, never as it opens. */
+export function errorFromSignIn(): string | undefined {
+  return undefined;
+}

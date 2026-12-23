@@ -1,3 +1,5 @@
+import { type ChangeValue, change } from "./actions";
+
 /** The household's mix of paint: how strong its watercolours are, how far their edges bleed, how
  *  many colours they hold and how much they differ, each from 0 to 1, and which way everything is
  *  painted. */
@@ -22,6 +24,12 @@ export const defaultPaint: PaintValue = {
 export function paintProblem({ strength, edges, colours, variety }: PaintValue): string | null {
   const within = [strength, edges, colours, variety].every((value) => value >= 0 && value <= 1);
   return within ? null : "Each part of the paint is from 0 to 1.";
+}
+
+/** Mixes the household's paint another way, for everyone. */
+export function mixPaint({ strength, edges, colours, variety, shuffle }: PaintValue): ChangeValue {
+  const paint = { strength, edges, colours, variety, shuffle };
+  return change({ case: "paintSet", value: { paint } });
 }
 
 /** The colours people's ticks and carets take, by the names they're stored under, in the order new

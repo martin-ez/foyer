@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917 and #1038
+Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038 and #1045
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -41,7 +41,8 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917 and #1038
 - **What waits for the household** is kept beside it: changes, and the files of pictures, which are uploaded before their line is sent. A picture that can't be sent holds back only its own line.
 - **Open tabs share the copy.** Each sends its own changes, and those of tabs that have closed.
 - **Offline,** everything works but these: changing words that are already there, changing the Budget's plan, though its bills can be ticked, and sharing a space or making it private. A line or an item added offline can be changed until it's sent.
-- **Signing out** deletes the member's database. A session that ends by itself, or another member signing in, deletes all but what wasn't sent, which waits for that member to sign in again.
+- **Light, dark or like the device** is chosen on each device and kept only there, in the browser's local storage.
+- **Signing out** deletes the member's database and takes effect at once, with a connection or without. Without one, the browser keeps a note to end the session on the backend, which it does as soon as it can, and opens as nobody until then. A session that ends by itself, or another member signing in, deletes all but what wasn't sent, which waits for that member to sign in again.
 - Not built yet: the iPad's copy, #1050.
 
 **Why:**
@@ -56,6 +57,7 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917 and #1038
 - The iPad cannot tell who left the household: member records stay, and emails never leave the server.
 - Writing on a page whose ink the iPad lacks would put new ink over ink nobody there can see.
 - A picture stuck offline exists nowhere else until it's uploaded, like any unsent change, and a picture on a kept page should show offline as its ink does. A browser already keeps what an address sends it, so the web app needs no copy of its own.
+- Changes mostly wait to be sent when there's no connection, so a sign-out that needed one would refuse exactly those who were just asked whether to lose them.
 - The new app holds no ink on its devices, so what a member sees is small enough for a browser to keep, and phones, which have only the web app, open at once and can be read anywhere.
 
 **Rejected:**

@@ -3,10 +3,15 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { Words } from "../design/words";
+import { EmptyPlace } from "../frame/empty-place";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
+import { LimitsPage } from "../settings/limits-page";
+import { settingsIds } from "../settings/pages";
+import { PaintPage } from "../settings/paint-page";
+import { SettingsPage } from "../settings/settings-page";
 import { Document } from "../writing/document";
 import { useEditor, useOn } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
@@ -16,15 +21,17 @@ import { dayWords, longDayWords, monthWords, repeatWords, whenWords } from "./da
 import { ListedItem } from "./found-row";
 import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
-import { SettingsPage } from "./settings-page";
 import { comingDays, onToday } from "./today";
 
-/** The page `id` of the household: a place everyone has, a space, or an item. */
+/** The page `id` of the household: a place everyone has, one of Settings' own, a space, or an
+ *  item. */
 export function HouseholdPage({ id }: { id: string }) {
   const inboxId = useView((view) => view.inbox?.id ?? null);
   if (id === "today") return <Today />;
   if (id === "calendar") return <Calendar />;
-  if (id === "settings") return <SettingsPage />;
+  if (id === settingsIds.settings) return <SettingsPage />;
+  if (id === settingsIds.paint) return <PaintPage />;
+  if (id === settingsIds.limits) return <LimitsPage />;
   const itemId = id === "inbox" ? inboxId : id;
   return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;
 }
@@ -33,17 +40,12 @@ function Today() {
   const clock = useClock();
   const [since] = useState(Date.now);
   const ids = useView((view) => onToday(view, clock, since));
-  const styles = useStyles();
   return (
     <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(clock.today)}>
       {ids.map((id) => (
         <ListedItem key={id} id={id} list="today" since={since} />
       ))}
-      {ids.length === 0 ? (
-        <Words kind="text" tone="label" style={styles.words}>
-          Nothing for today. What you add here waits in your Inbox, dated today.
-        </Words>
-      ) : null}
+      {ids.length === 0 ? <EmptyPlace place="today" /> : null}
     </PlacePage>
   );
 }

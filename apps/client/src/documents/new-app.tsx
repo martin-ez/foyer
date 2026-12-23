@@ -1,11 +1,11 @@
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button } from "./design/button";
+import { defaultPaint, isNewAppAddress, newAppAddress } from "@foyer/shared/documents";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { StyleSheet, useColorScheme, View } from "react-native";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
 import { grain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
-import { Words } from "./design/words";
+import { PaintMixed } from "./design/paint";
 import { pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
 import type { Library } from "./frame/library";
@@ -17,9 +17,11 @@ import type { Trail } from "./frame/trail";
 import { followClock } from "./household/follow-clock";
 import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
-import { HouseholdContext } from "./household/household-context";
+import { HouseholdContext, useView } from "./household/household-context";
 import { libraryOf } from "./household/library";
 import { signInWithGoogle, useSession } from "./session";
+import { isDark, look } from "./settings/look";
+import { SignInPage } from "./sign-in-page";
 import type { Sync } from "./sync/sync";
 import { useSync } from "./sync/use-sync";
 import { Editor } from "./writing/editor";
@@ -35,8 +37,9 @@ let wayTo: (id: string) => Trail | null = () => null;
 
 /** The new app: the household's pages for whoever is signed in, or the way to sign in. */
 export function NewApp() {
+  const dark = isDark(useStore(look), useColorScheme() === "dark");
   return (
-    <DesignProvider>
+    <DesignProvider dark={dark}>
       <LookOfBrowsersPage />
       <Opened />
     </DesignProvider>
@@ -52,25 +55,28 @@ function LookOfBrowsersPage() {
 function Opened() {
   const { session, check, signOut } = useSession();
   const [round, setRound] = useState(0);
+  const leave = useCallback(async () => {
+    await signOut();
+    places?.goTo([{ id: "today", way: "place" }]);
+  }, [signOut]);
   const ready = useFontsReady();
   if (!ready || session.status === "checking") return <Paper />;
   switch (session.status) {
     case "unreachable":
       return (
-        <Paper>
-          <Problem>{session.problem}</Problem>
-          <Button title="Try again" main onPress={check} />
-        </Paper>
+        <SignInPage
+          problem="Foyer can’t be reached. Check your connection and try again."
+          goesOn="Try again"
+          onPress={check}
+        />
       );
     case "signed-out":
       return (
-        <Paper>
-          <Words kind="placeTitle" role="heading" aria-level={1}>
-            Foyer
-          </Words>
-          {session.problem ? <Problem>{session.problem}</Problem> : null}
-          <Button title="Sign in with Google" main onPress={signInWithGoogle} />
-        </Paper>
+        <SignInPage
+          problem={session.problem}
+          goesOn="Sign in with Google"
+          onPress={() => signInWithGoogle(whereToReturn())}
+        />
       );
     case "signed-in":
       return (
@@ -78,10 +84,16 @@ function Opened() {
           key={`${session.member.id} ${round}`}
           memberId={session.member.id}
           onEnded={() => check().then(() => setRound((before) => before + 1))}
-          signOut={signOut}
+          signOut={leave}
         />
       );
   }
+}
+
+function whereToReturn(): string {
+  const { pathname } = window.location;
+  const reopensWhereItWas = places !== null;
+  return !reopensWhereItWas && isNewAppAddress(pathname) ? pathname : newAppAddress;
 }
 
 function InStep({
@@ -114,9 +126,16 @@ function InStep({
   if (waits) return <Paper />;
   return (
     <HouseholdContext value={household}>
-      <Ready household={household} sync={sync} pages={library} />
+      <HouseholdsPaint>
+        <Ready household={household} sync={sync} pages={library} />
+      </HouseholdsPaint>
     </HouseholdContext>
   );
+}
+
+function HouseholdsPaint({ children }: { children: ReactNode }) {
+  const paint = useView(({ rows }) => rows.household?.paint) ?? defaultPaint;
+  return <PaintMixed paint={paint}>{children}</PaintMixed>;
 }
 
 function Ready({
@@ -149,32 +168,11 @@ function Ready({
   );
 }
 
-function Paper({ children }: { children?: ReactNode }) {
+function Paper() {
   const styles = useStyles();
-  return (
-    <View style={[styles.paper, grain]}>
-      <View style={styles.middle}>{children}</View>
-    </View>
-  );
+  return <View style={[styles.paper, grain]} />;
 }
 
-function Problem({ children }: { children: string }) {
-  const styles = useStyles();
-  return (
-    <Words kind="text" tone="red" role="alert" style={styles.problem}>
-      {children}
-    </Words>
-  );
-}
-
-const useStyles = stylesFrom(({ colours, spacing }) => ({
+const useStyles = stylesFrom(({ colours }) => ({
   paper: { ...StyleSheet.absoluteFill, backgroundColor: colours.paper },
-  middle: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.heading,
-    padding: spacing.page,
-  },
-  problem: { textAlign: "center" },
 }));

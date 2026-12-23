@@ -6,6 +6,7 @@ import { stylesFrom } from "../design/design";
 import { whenStill } from "../design/stillness";
 import { keepsCaret } from "../design/views";
 import { Words } from "../design/words";
+import { EmptyPlace } from "../frame/empty-place";
 import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useRead, useView } from "../household/household-context";
@@ -75,13 +76,13 @@ export function Document({ paper }: { paper: Paper }) {
         onPress={() => editor.add(paper)}
         style={styles.empty}
       >
-        {rows.length === 0 ? (
-          <Words kind="text" tone={isInbox ? "label" : "faint"} style={styles.words}>
-            {isInbox
-              ? "All sorted. Whatever you add without a space lands here."
-              : "Write anything here"}
+        {rows.length > 0 ? null : isInbox ? (
+          <EmptyPlace place="inbox" />
+        ) : (
+          <Words kind="text" tone="faint" style={styles.words}>
+            Write anything here
           </Words>
-        ) : null}
+        )}
       </Pressable>
       <CaretInSight paper={paper} parts={parts} />
     </>

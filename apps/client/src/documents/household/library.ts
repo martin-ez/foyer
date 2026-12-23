@@ -1,6 +1,8 @@
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
+import { settingsFacts, wayInSettings } from "../settings/pages";
+import { useSettingsNeeds } from "../settings/settings-needs";
 import { WritingTools } from "../writing/writing-tools";
 import { clock } from "./clock";
 import { FoundRow } from "./found-row";
@@ -15,21 +17,21 @@ const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
   calendar: { name: "Calendar", hue: "calendar", seed: "cal", kind: "place" },
   inbox: { name: "Inbox", hue: "inbox", seed: "inbox", kind: "place" },
-  settings: { name: "Settings", hue: "slate", seed: "me", kind: "place" },
 };
 
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
- *  the places everyone has. */
+ *  the places everyone has and Settings' own pages. */
 export function libraryOf(household: Household): Omit<Library, "add"> {
   const { view, connection } = household;
   const isLeft = (item: Item, now: HouseholdView) =>
     item.task && itemFacts(now, item, { clock: clock.get(), since: Date.now() }).tickedBy === null;
   return {
     connection,
-    factsOf: (id) => factsOf(view.get(), id),
-    wayTo: (id) => wayTo(view.get(), id),
-    useMenu: () =>
-      useRead(view, (now) => {
+    factsOf: (id) => settingsFacts(id) ?? factsOf(view.get(), id),
+    wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
+    useMenu: (open) => {
+      const settingsNeeds = useSettingsNeeds(connection, open);
+      const contents = useRead(view, (now) => {
         const items = [...now.rows.item.values()];
         const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
         return {
@@ -44,7 +46,9 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
             mine: !space.space?.shared,
           })),
         };
-      }),
+      });
+      return { ...contents, settingsNeeds };
+    },
     opened: () => household.opened.filter((id) => wayTo(view.get(), id)),
     search: (words) => {
       const asked = words.toLowerCase();

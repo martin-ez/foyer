@@ -1,9 +1,28 @@
 import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { type Member, MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import type { KeptSignIn } from "../session/session";
+import type { KeptLeaving } from "./leaving";
 import { browserStorage } from "./sync/browser-storage";
 
 const key = "foyer-documents-member";
+const leavingKey = "foyer-documents-signed-out";
+
+/** Whether someone signed out on this browser without the backend knowing yet. */
+export const keptLeaving: KeptLeaving = {
+  read: () => {
+    try {
+      return localStorage.getItem(leavingKey) !== null;
+    } catch {
+      return false;
+    }
+  },
+  write: (leaving) => {
+    try {
+      if (leaving) localStorage.setItem(leavingKey, "true");
+      else localStorage.removeItem(leavingKey);
+    } catch {}
+  },
+};
 
 /** Who the new app last opened as on this browser, to open as them again without a connection. When
  *  their session ends, or someone else signs in, what the browser holds of their household is

@@ -54,13 +54,14 @@ test("the new app takes the session of someone signed in to today's app", {
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
 });
 
-test("the new app says why signing in didn't work", { tag: oneViewport }, async ({ page }) => {
+test("the new app says why signing in didn't work", async ({ page }, testInfo) => {
   await signIn(page, "someone@example.com", newAppAddress);
 
   await expect(page.getByRole("alert")).toHaveText(
-    "That Google account isn't part of this household.",
+    "That Google account isn’t part of this household. Try another one.",
     { timeout: bundleBuildTimeout },
   );
+  await saveScreenshot(page, testInfo, "new-app-another-account");
   await expect(page).toHaveURL(newAppAddress);
 });
 

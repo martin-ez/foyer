@@ -34,6 +34,7 @@ export {
   defaultPaint,
   type MemberColour,
   memberColours,
+  mixPaint,
   type PaintValue,
   paintProblem,
 } from "./household";

@@ -94,7 +94,7 @@ export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
       aria-label={`${name} is writing here`}
       style={[styles.writer, { backgroundColor: colours.pens[pen] }]}
     >
-      <Words kind="initial">{name.charAt(0).toUpperCase()}</Words>
+      <Words kind="writerInitial">{name.charAt(0).toUpperCase()}</Words>
     </View>
   );
 }

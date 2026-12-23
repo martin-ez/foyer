@@ -1,14 +1,14 @@
-import { Code, ConnectError, createConnectRouter, type ServiceImpl } from "@connectrpc/connect";
-import { createFetchHandler } from "@connectrpc/connect/protocol";
+import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { pictureAt } from "@foyer/shared/documents";
-import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
+import type { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { sessionIn, signedInMember } from "../signed-in";
 import { documentsOf } from "./sync";
 
 const full =
   "Pictures already take all the room the household keeps for them. Delete some to make room.";
 
-const pictureService: ServiceImpl<typeof PictureService> = {
+/** Keeps the pictures members upload. */
+export const pictureService: ServiceImpl<typeof PictureService> = {
   async upload({ pictureId, picture, thumbnail }, context) {
     const member = await signedInMember(context);
     const store = documentsOf({ headers: context.requestHeader, url: context.url });
@@ -20,22 +20,11 @@ const pictureService: ServiceImpl<typeof PictureService> = {
   },
 };
 
-const router = createConnectRouter({ grpc: false, grpcWeb: false }).service(
-  PictureService,
-  pictureService,
-);
-
-const handlers = new Map(
-  router.handlers.map((handler) => [handler.requestPath, createFetchHandler(handler)]),
-);
-
-/** Answers a call to the new app's services, or a request for one of its pictures' files, or gives
- *  null for any other request. A file goes only to a member who sees a line that shows it, as a JPEG
- *  they keep for good. Anyone else gets the same 404 as for one that doesn't exist. */
-export async function handlePictures(request: Request): Promise<Response | null> {
+/** Answers a request for one of the new app's pictures' files, or gives null for any other. A file
+ *  goes only to a member who sees a line that shows it, as a JPEG they keep for good. Anyone else
+ *  gets the same 404 as for one that doesn't exist. */
+export async function handlePictureFiles(request: Request): Promise<Response | null> {
   const { pathname } = new URL(request.url);
-  const call = handlers.get(pathname);
-  if (call) return call(request);
   const asked = pictureAt(pathname);
   if (!asked) return null;
   if (request.method !== "GET" && request.method !== "HEAD") {

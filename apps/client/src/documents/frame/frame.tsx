@@ -75,8 +75,8 @@ export function Frame({ library, places }: { library: Library; places: Places })
     () => (menu.shown || trail.length === 1 ? sizes.menu : width) / 3,
   );
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
-  const { id } = lastOf(trail);
-  const adds = id !== "settings";
+  const [root] = trail;
+  const adds = root.id !== "settings";
   const isWriting = useSyncExternalStore(covered.follow, () => covered.get() > 0);
   return (
     <FrameContext value={shared}>
@@ -92,7 +92,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
               <Pages ref={pages}>
                 <AddButton
                   shown={adds && !menu.inSight && !isWriting}
-                  onPress={() => library.add(id)}
+                  onPress={() => library.add(lastOf(trail).id)}
                 />
                 <library.Tools />
                 <PageCards />
