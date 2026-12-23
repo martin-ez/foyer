@@ -60,23 +60,32 @@ export function drawingOf(row: StoredDrawing): Drawing {
 /** The stored ink of an item's document, or for a space, of its document and what only the space
  *  has. Empty for something the member can't see. */
 export function inkOf(sql: SqlStorage, memberId: string, itemId: string): Ink {
+  return inkWhere(sql, "coalesce(drawings.item_id, drawings.space_id) = ?", itemId, memberId);
+}
+
+/** One drawing with its strokes, or nothing for one the member can't see. */
+export function inkOfDrawing(sql: SqlStorage, memberId: string, drawingId: string): Ink {
+  return inkWhere(sql, "drawings.id = ?", drawingId, memberId);
+}
+
+function inkWhere(sql: SqlStorage, condition: string, id: string, memberId: string): Ink {
   const drawings = sql
     .exec<StoredDrawing>(
       `SELECT drawings.id, drawings.item_id, drawings.space_id, drawings.width, drawings.height,
          drawings.guides, drawings.date, drawings.under
        FROM drawings JOIN spaces ON spaces.item_id = drawings.space_id
          LEFT JOIN items ON items.id = drawings.item_id
-       WHERE coalesce(drawings.item_id, drawings.space_id) = ? AND items.deleted_at IS NULL
+       WHERE ${condition} AND items.deleted_at IS NULL
          AND (spaces.shared = 1 OR spaces.owner_id = ?)
        ORDER BY drawings.id`,
-      itemId,
+      id,
       memberId,
     )
     .toArray();
   const strokes = sql
     .exec<StoredStroke>(
       `SELECT * FROM strokes WHERE drawing_id ${inJson} ORDER BY id`,
-      JSON.stringify(drawings.map(({ id }) => id)),
+      JSON.stringify(drawings.map((drawing) => drawing.id)),
     )
     .toArray();
   return create(InkSchema, { drawings: drawings.map(drawingOf), strokes: strokes.map(strokeOf) });

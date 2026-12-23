@@ -28,6 +28,16 @@ import {
   useCaptureKey,
 } from "./capture";
 import { applyPush } from "./changes";
+import type { SeriesInGoogle } from "./conversion/google-series";
+import {
+  readPicture,
+  readStrokes,
+  readToday,
+  type TodaysHousehold,
+  type TodaysPicture,
+  type TodaysSeries,
+  type TodaysStroke,
+} from "./conversion/today";
 import { takeCurrency } from "./currency";
 import { theHouseholdName } from "./households";
 import { Images, type ImageUpload, imageFile, keepImage, type Uploaded } from "./images";
@@ -466,6 +476,31 @@ export class Household extends DurableObject<Env> {
   disconnectGoogle(memberId: string): Promise<void> {
     this.#refuseWhileRestoring();
     return this.#calendars.disconnect(memberId);
+  }
+
+  /** Everything the new store is converted from, but for ink and pictures' files. */
+  readToday(): TodaysHousehold {
+    this.#refuseWhileRestoring();
+    return readToday(this.ctx.storage.sql);
+  }
+
+  /** What Google has of these repeating events, in the same order, as many as one run's calls
+   *  allow. */
+  readSeries(series: TodaysSeries[]): Promise<SeriesInGoogle[]> {
+    this.#refuseWhileRestoring();
+    return this.#calendars.readSeries(series);
+  }
+
+  /** The strokes on a page that aren't erased. */
+  readStrokes(pageId: string): TodaysStroke[] {
+    this.#refuseWhileRestoring();
+    return readStrokes(this.ctx.storage.sql, pageId);
+  }
+
+  /** A picture's files, with who uploaded them and when, or null when they never arrived. */
+  readPicture(imageId: string): TodaysPicture | null {
+    this.#refuseWhileRestoring();
+    return readPicture(this.ctx.storage.sql, imageId);
   }
 
   /** Starts a session for a member and returns its token, of which only a hash is stored. Removes

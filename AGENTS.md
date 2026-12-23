@@ -36,7 +36,7 @@ Locally, sign in without Google at `http://localhost:8787/auth/dev?email=…`, w
 
 ## Previewing a branch
 
-Start the preview only when the owner asks. Add the `preview` label to the branch's pull request, or `preview: copy` to load the household's latest weekly copy too. The Preview workflow replaces whatever was on the preview, comments with its address and removes the label, as `docs/deploying.md` explains. A cloud session can't run the `preview` script itself: Cloudflare refuses its upload, after the old preview is already deleted.
+Start the preview only when the owner asks. Add the `preview` label to the branch's pull request, `preview: copy` to load the household's latest weekly copy too, or `preview: converted copy` to also convert that copy into the new app's store. The Preview workflow replaces whatever was on the preview, comments with its address and removes the label, as `docs/deploying.md` explains. A cloud session can't run the `preview` script itself: Cloudflare refuses its upload, after the old preview is already deleted.
 
 For Wrangler's other commands, such as listing the previews' secrets, a cloud session needs a Cloudflare token and the account id:
 
