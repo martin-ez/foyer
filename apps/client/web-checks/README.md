@@ -30,6 +30,7 @@ Add one only for a flow that's easy to break unnoticed and hard to confirm any o
 - **Who is on a page:** a check that counts them meets on a page no other check opens, such as a day page a year ahead: every check opens on the Calendar's day and is counted there.
 - **Waiting for a change to be saved:** wait on what shows it, with Playwright's own `expect`, or with `expect.poll` and short, even `intervals`, such as `[100]`. Its usual intervals grow to a second, so each wait can lose up to that long.
 - **Something moving,** such as a marker gliding: record until it has arrived and ask for one position on the way, not a number of frames: a busy machine draws fewer.
+- **After a move in the new app:** expect what the move brings, such as the new page's title, then wait with `untilNothingMoves` from `documents/new-app.ts` before measuring or touching anything. Scroll to a row before recording a move that starts from it, since a tap scrolls to it first.
 - **Finding things:** by role and text, as a person would, such as `getByRole("button", { name: "Sign out" })`, never by the page's structure or styles, which change as views follow the design. A list's rows are list items. The view under an open layer is hidden from screen readers, so `getByRole` finds only the top layer's buttons.
 - **Screenshots:** save what a check shows with `saveScreenshot` from `screenshot.ts`, into `screenshots/`.
 - Code that runs only on the iPad, such as a file with a `.web.ts` sibling, never runs in these checks.

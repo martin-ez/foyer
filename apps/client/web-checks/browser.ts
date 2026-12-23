@@ -1,5 +1,10 @@
 import { existsSync } from "node:fs";
-import { chromium, devices, type PlaywrightTestConfig } from "@playwright/test";
+import {
+  type BrowserContext,
+  chromium,
+  devices,
+  type PlaywrightTestConfig,
+} from "@playwright/test";
 
 const cloudSessionChromium = "/opt/pw-browsers/chromium";
 const pinnedChromiumIsMissing = !existsSync(chromium.executablePath());
@@ -12,6 +17,16 @@ export const browser = {
   browserName: "chromium",
   launchOptions: { executablePath },
 } satisfies PlaywrightTestConfig["use"];
+
+/** Keeps Expo's badge off the pages of `context`: a lightning bolt that fades in and out on all of
+ *  them whenever a file of the project changes, over what a check looks at. */
+export async function withoutExpoBadge(context: BrowserContext) {
+  await context.addInitScript(() => {
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(".__expo_fast_refresh { display: none !important }");
+    document.adoptedStyleSheets.push(styles);
+  });
+}
 
 /** The tag of a check whose behaviour doesn't depend on the screen, such as how a change syncs,
  *  which runs in the iPad's viewport only, unless `CHECK_EVERY_VIEWPORT=1` asks for both. */

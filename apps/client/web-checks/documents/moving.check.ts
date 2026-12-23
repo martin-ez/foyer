@@ -45,15 +45,18 @@ test("an item opens from its row, and Back returns to the same line and place", 
 test("the item's name is in sight from the first moment of the move to the last", {
   tag: onlyPhone,
 }, async ({ page }) => {
+  await goTo(page, "Christmas");
   const row = rowOf(page, "Order the goose");
-  const watching = page.evaluate(seenAtEachFrameUntilStill, "Order the goose");
+  await row.scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  const watching = page.evaluate(seenAtEachFrameOfTheNextMove, "Order the goose");
   await row.tap();
   const seen = await watching;
 
-  expect(seen.length).toBeGreaterThan(5);
   expect(Math.min(...seen.map(({ shown }) => shown))).toBeGreaterThan(0.6);
   const tops = seen.map(({ top }) => Math.round(top));
   expect(tops).toEqual([...tops].sort((a, b) => b - a));
+  expect(tops.at(-1)).toBeLessThan(tops[0] ?? 0);
 });
 
 test("a move turns back from where it is when someone changes their mind", async ({ page }) => {
@@ -211,6 +214,7 @@ test("a page someone starts to pull back stays under their finger", { tag: onlyP
 test("moves are instant for someone who asked for less motion", {
   tag: oneViewport,
 }, async ({ page }) => {
+  await untilNothingMoves(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await rowOf(page, "Order the goose").tap();
   await expect(titleOf(page, "Order the goose")).toBeVisible();
@@ -248,7 +252,7 @@ async function swipeSlowly(page: Page, from: number, to: number) {
   await finger.up();
 }
 
-function seenAtEachFrameUntilStill(name: string): Promise<{ top: number; shown: number }[]> {
+function seenAtEachFrameOfTheNextMove(name: string): Promise<{ top: number; shown: number }[]> {
   return new Promise((resolve) => {
     const seen: { top: number; shown: number }[] = [];
     const look = () => {
@@ -256,10 +260,10 @@ function seenAtEachFrameUntilStill(name: string): Promise<{ top: number; shown: 
       if (!moving && seen.length > 0) return resolve(seen);
       if (moving) {
         const drawn = [...document.querySelectorAll<HTMLElement>("[dir]")]
-          .filter((words) => words.textContent === name)
-          .map((words) => ({ top: words.getBoundingClientRect().top, shown: shownOf(words) }))
-          .filter(({ shown }) => shown > 0);
-        const top = Math.min(...drawn.map((each) => each.top));
+          .filter((words) => words.textContent === name && !words.closest("[inert]"))
+          .map((words) => ({ top: words.getBoundingClientRect().top, shown: shownOf(words) }));
+        const all = drawn.reduce((sum, { shown }) => sum + shown, 0);
+        const top = drawn.reduce((sum, each) => sum + (each.top * each.shown) / all, 0);
         const hidden = drawn.reduce((left, { shown }) => left * (1 - shown), 1);
         seen.push({ top, shown: 1 - hidden });
       }
