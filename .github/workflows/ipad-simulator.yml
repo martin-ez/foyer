@@ -62,10 +62,13 @@ jobs:
           (pnpm --filter @foyer/server dev > "$RUNNER_TEMP/backend.log" 2>&1 &)
           (CI=1 pnpm --filter @foyer/client start > "$RUNNER_TEMP/metro.log" 2>&1 &)
           xcrun simctl boot "$DEVICE" || true
-          xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
           until curl -sf -o /dev/null http://localhost:8081/status; do sleep 1; done
           until curl -s -o /dev/null http://localhost:8787; do sleep 1; done
+          curl -s -H "expo-platform: ios" -H "accept: application/expo+json" http://localhost:8081 > "$RUNNER_TEMP/manifest.json"
+          bundle=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["launchAsset"]["url"])' "$RUNNER_TEMP/manifest.json")
+          curl -s -o "$RUNNER_TEMP/bundle.js" -w "%{http_code} in %{time_total}s, %{size_download} bytes\n" "$bundle"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
           pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/look-around.yaml
       - name: Show the logs
         if: always()
@@ -73,6 +76,8 @@ jobs:
           tail -300 "$RUNNER_TEMP/metro.log" || true
           cp "$RUNNER_TEMP"/*.log apps/client/ios-checks/results/ || true
           tail -30 "$RUNNER_TEMP/backend.log" || true
+          for report in ~/Library/Logs/DiagnosticReports/Foyer*; do [ -f "$report" ] && head -c 6000 "$report"; done || true
+          xcrun simctl spawn "$DEVICE" log show --last 15m --style compact --predicate 'process == "Foyer" AND messageType >= 16' | cut -c1-400 | tail -150 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
