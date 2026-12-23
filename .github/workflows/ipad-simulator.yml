@@ -1,0 +1,75 @@
+name: iPad simulator
+
+on:
+  push:
+    branches: [claude/nice-turing-jtpw38]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      EXPO_NO_TELEMETRY: 1
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      DEVICE: iPad Pro 11-inch (M5)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install the dependencies and Maestro
+        run: ./scripts/setup.sh
+      - name: Find the built app
+        id: app
+        uses: actions/cache@v6
+        with:
+          path: apps/client/built
+          key: app-${{ hashFiles('pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/modules/**') }}
+      - name: Build the app
+        if: steps.app.outputs.cache-hit != 'true'
+        working-directory: apps/client
+        run: |
+          set -o pipefail
+          pnpm --filter @foyer/shared generate
+          pnpm exec expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          xcodebuild -workspace ios/Foyer.xcworkspace -scheme Foyer -configuration Debug \
+            -sdk iphonesimulator -destination "platform=iOS Simulator,name=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -nE "error:|BUILD FAILED" -A3 "$RUNNER_TEMP/build.log" | head -200; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+          mkdir -p built
+          cp -R "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Foyer.app" built/
+      - name: Run the flows
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          cp apps/server/.dev.vars.example apps/server/.dev.vars
+          (pnpm --filter @foyer/server dev > "$RUNNER_TEMP/backend.log" 2>&1 &)
+          (CI=1 pnpm --filter @foyer/client start > "$RUNNER_TEMP/metro.log" 2>&1 &)
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
+          until curl -sf -o /dev/null http://localhost:8081/status; do sleep 1; done
+          until curl -s -o /dev/null http://localhost:8787; do sleep 1; done
+          pnpm --filter @foyer/client check-ios-simulator ios-checks/smoke.yaml
+      - name: Show the logs
+        if: always()
+        run: |
+          tail -80 "$RUNNER_TEMP/metro.log" || true
+          tail -30 "$RUNNER_TEMP/backend.log" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            apps/client/ios-checks/screenshots
+            apps/client/ios-checks/results
