@@ -48,7 +48,7 @@ Each member connects their own Google account from the account menu, and the hou
 2. Add the `.../auth/calendar.app.created`, `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly` scopes to the consent screen's data access.
 3. Publish the app "In production", without asking Google to verify it. In testing, Google stops accepting its access after 7 days. Unverified, Google shows a "Google hasn't verified this app" screen when someone connects, which they continue past.
 
-The new app keeps one Foyer calendar for each person instead, as [its own decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says, with the same client, callback address and permissions, all asked for at once. No household can turn it on yet.
+The new app keeps one Foyer calendar for each person instead, as [its own decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says, with the same client, callback address and permissions, all asked for at once. A household can turn it on once the last step of [the switch](switching.md#on-the-day) has.
 
 Until these are done, connecting fails and says so in the app. The household tries Google again later when it can't reach it, and a member whose access Google stops accepting is asked to reconnect.
 

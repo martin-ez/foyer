@@ -10,8 +10,18 @@ const standing = {
   wentBackAt: null,
   devices: 0,
   owesGoogle: false,
+  google: {
+    on: false,
+    people: 0,
+    toConnectAgain: 0,
+    calendarsToMake: 0,
+    toWrite: 0,
+    calendarsToDelete: 0,
+  },
   notReady: null,
 };
+
+const switched = { ...standing, frozenAt: 1, switchedAt: 2 };
 
 let backend;
 
@@ -43,11 +53,43 @@ describe("the switch script", () => {
     }
   });
 
+  it("says that Google Calendar is still to be turned on after the switch", async () => {
+    const before = await run(["status"], standing);
+    const after = await run(["status"], switched);
+
+    expect(before.said).not.toContain("Google Calendar");
+    expect(after.said).toContain("Google Calendar is off in the new app.");
+  });
+
+  it("says what's left to do in Google", async () => {
+    const filling = { on: true, people: 3, toConnectAgain: 1, calendarsToMake: 1, toWrite: 240 };
+    const deleting = { ...standing.google, calendarsToDelete: 2 };
+
+    const on = await run(["status"], { ...switched, google: { ...standing.google, ...filling } });
+    const back = await run(["status"], { ...standing, wentBackAt: 3, google: deleting });
+
+    for (const part of [
+      "Google Calendar is on in the new app, for 3 people.",
+      "1 person has to connect again in Settings.",
+      "1 calendar called Foyer still to make.",
+      "240 events still to write to Google.",
+    ]) {
+      expect(on.said).toContain(part);
+    }
+    expect(back.said).toContain("2 calendars called Foyer still to delete.");
+  });
+
   it.each([
     [["freeze"], { step: "freeze", anyway: false }, { frozenAt: 1 }, "is frozen, since"],
     [["freeze", "--anyway"], { step: "freeze", anyway: true }, { frozenAt: 1 }, "is frozen"],
     [["unfreeze"], { step: "unfreeze" }, {}, "can be changed."],
     [["switch"], { step: "switch" }, { frozenAt: 1, switchedAt: 2 }, "switched to the new app at"],
+    [
+      ["google"],
+      { step: "google" },
+      { switchedAt: 2, google: { ...standing.google, on: true, people: 2 } },
+      "Google Calendar is on in the new app, for 2 people.",
+    ],
     [["go-back"], { step: "go-back" }, { wentBackAt: 3 }, "/since-the-switch.html"],
   ])("takes the step in %j, and says how it left things", async (args, body, after, says) => {
     const { code, said, asked } = await run([...args, "--yes"], { ...standing, ...after });

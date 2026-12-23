@@ -40,7 +40,7 @@ export async function startConnecting(
 }
 
 /** Answers Google's return to the backend after it asked for access to a Foyer calendar, and on a
- *  local backend, the address that lets the household turn on Google Calendar, which none can yet.
+ *  local backend, the address that lets the household turn on Google Calendar without switching.
  *  Gives null for any other request. */
 export async function handleGoogleCalendar(request: Request): Promise<Response | null> {
   const url = new URL(request.url);

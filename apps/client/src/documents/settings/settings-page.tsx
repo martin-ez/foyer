@@ -20,8 +20,8 @@ import { type ShownLimit, storageUsed, storageWords, syncingToday, syncingWords 
 import { usageReading } from "./usage-of-household";
 
 /** Settings: who is in the household and signing out, how Foyer looks on this device, the way to
- *  the household's paint, Google Calendar once the household can turn it on, how much of the free
- *  plan is used, and made-up pages to try. */
+ *  the household's paint, Google Calendar once the household can turn it on, the way to the key of
+ *  an iPhone's Shortcut, how much of the free plan is used, and made-up pages to try. */
 export function SettingsPage() {
   return (
     <PlacePage seed="me" name="Settings" hue="slate">
@@ -31,6 +31,7 @@ export function SettingsPage() {
       <LookChooser />
       <PageRow id={settingsIds.paint} name="Paint" />
       <GoogleCalendarPart />
+      <PageRow leads id={settingsIds.shortcut} name="Shortcut" />
       <Heading words="Usage" />
       <Usage />
       <PageRow id={settingsIds.limits} name="All limits" />

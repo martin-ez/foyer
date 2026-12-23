@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046 and #1087
+Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046, #1087 and #1107
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -87,6 +87,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #
 - Devices receive budget items as `Item` with `budget_kind`, `amount` and `paid_by_hand`, lines as `ListLine` with `budget_kind`, statements as `DebtStatement`, drafts as `BudgetDraft` and `BudgetDraftChange`, earlier plans as `BudgetVersion`, and the Budget space as `Space` with `currency`.
 
 **In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **A household that starts in the new app takes its currency the same way,** once, from the languages of the first sign-in or sync connection that name a region with a currency of its own. A converted household keeps the one it has. Devices receive it as `Household.currency`, since it belongs to no document.
 - **A budget item is an item at the top of the Budget,** with a kind and an amount. Being a task is what says it's paid by hand. An amount of 0 means nobody has given one yet.
 - **Turning into another kind** changes everything that kind implies in one change, `BudgetSetKind {item_id, kind, due}`, with a due date for a Budget that needs one.
 - **A draft** still holds only its changes, each value the one set last. Making it the plan applies them all or none, but for changes to what was deleted since, and keeps the plan before as an earlier plan.

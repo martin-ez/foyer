@@ -9,8 +9,19 @@ import { useFrame } from "./frame-context";
 import { PagePartsContext } from "./parts";
 
 /** A row that leads to a page which isn't an item, such as one of Settings' own, by its name, with
- *  what it `says` at the end. The page grows from here. */
-export function PageRow({ id, name, says }: { id: string; name: string; says?: string }) {
+ *  what it `says` at the end. One that `leads` is as large as a heading. The page grows from
+ *  here. */
+export function PageRow({
+  id,
+  name,
+  says,
+  leads = false,
+}: {
+  id: string;
+  name: string;
+  says?: string;
+  leads?: boolean;
+}) {
   const { places, prepare } = useFrame();
   const { rows } = use(PagePartsContext);
   const styles = useStyles();
@@ -32,10 +43,10 @@ export function PageRow({ id, name, says }: { id: string; name: string; says?: s
       onPressIn={() => prepare(id, "row")}
       onPress={open}
       {...opensWithEnter(open)}
-      style={styles.row}
+      style={[styles.row, leads ? styles.leading : styles.following]}
     >
       <View ref={nameView} style={[styles.name, fromCorner]}>
-        <Words kind="menuRow">{name}</Words>
+        <Words kind={leads ? "heading" : "menuRow"}>{name}</Words>
       </View>
       {says ? <Words kind="facts">{says}</Words> : null}
       <Picture icon="next" size={14} line="leading" tone="faint" />
@@ -49,8 +60,9 @@ const useStyles = stylesFrom(({ sizes, spacing }) => ({
     alignItems: "center",
     justifyContent: "space-between",
     gap: spacing.beside,
-    minHeight: sizes.menuRow,
     paddingHorizontal: spacing.page,
   },
+  leading: { paddingTop: spacing.page + spacing.close, paddingBottom: spacing.close },
+  following: { minHeight: sizes.menuRow },
   name: { marginRight: "auto" },
 }));

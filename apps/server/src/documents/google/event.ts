@@ -72,13 +72,16 @@ export function valuesIn(event: GoogleEvent, calendarZone: string): EventValues 
   const when = whenIn(event, calendarZone);
   if (!when) return null;
   const title = limitTitle((event.summary ?? "").trim().replace(/\s*[\n\r]+\s*/g, " "));
-  const description = plainTextOf(event.description ?? "")
-    .slice(0, descriptionLimit)
-    .trim();
+  const description = keptDescription(plainTextOf(event.description ?? ""));
   const [rule = "", ...others] = event.recurrence ?? [];
   const counted = others.length === 0 && /^RRULE:/i.test(rule) && repeatFromGoogle(rule, when);
   const values = { title, description, when, repeat: counted || [rule, ...others].join("\n") };
   return event.status === "cancelled" ? { ...values, cancelled: true } : values;
+}
+
+/** What Foyer keeps of an event's description, in plain text: as much as Google takes back. */
+export function keptDescription(description: string): string {
+  return description.slice(0, descriptionLimit).trim();
 }
 
 /** When an event from Google is, or null when Foyer can't read it. */

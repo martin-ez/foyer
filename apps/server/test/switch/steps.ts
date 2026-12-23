@@ -11,6 +11,14 @@ export type Standing = {
   wentBackAt: number | null;
   devices: number;
   owesGoogle: boolean;
+  google: {
+    on: boolean;
+    people: number;
+    toConnectAgain: number;
+    calendarsToMake: number;
+    toWrite: number;
+    calendarsToDelete: number;
+  };
   notReady: string | null;
 };
 
@@ -31,7 +39,7 @@ export function askFor(
 
 /** Takes a step of the switch, which can't be refused, and gives how the household then stands. */
 export async function take(
-  step: "status" | "freeze" | "unfreeze" | "switch" | "go-back",
+  step: "status" | "freeze" | "unfreeze" | "switch" | "google" | "go-back",
 ): Promise<Standing> {
   const response = await askFor({ step });
   if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`);

@@ -1,5 +1,5 @@
 # How does capture work?
-Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590, #770, #772, #773 and #1051
+Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590, #770, #772, #773, #1051 and #1115
 
 **Applies when:** capturing anything in the app or from an iOS Shortcut, or changing capture keys.
 
@@ -28,9 +28,10 @@ Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590, #770
   - While today's store is frozen for the switch to the new app, it is refused as unavailable, with "Foyer is moving to its new app. Try again in a few minutes." After the switch, the same call and key add the task to the member's Inbox in the new store.
   - The Shortcuts app cannot queue, so a capture made offline is lost, and sending one twice makes two tasks.
 - **Capture keys:** each member has at most one, in the `capture_keys` table: `id` (a UUID version 7), `member_id`, `token_hash` (a SHA-256 hash of the key, which is 32 random bytes, as for sessions), `created_at`, `last_used_at` (updated at most once a day), and `captures_day` with `captures`, the UTC day of its last capture and how many it made that day, stored so the limit holds while the household sleeps. A replaced key starts at zero, in a row of its own.
-  - At the switch, the new store takes over the keys, in a `capture_keys` table like today's, so a Shortcut goes on working. The new app has no place yet to make, replace or remove one, #1115.
+  - At the switch, the new store takes over the keys, in a `capture_keys` table like today's, so a Shortcut goes on working.
   - The key is shown once, when made, and never sent again. It works only for `Capture`, and does not expire. It stops when replaced or removed, or while its member's email is off the allowlist.
-  - `CaptureService` calls, for a signed-in member: `MakeKey {}` returns `{key}`, replacing any key they had; `RemoveKey {}`; `GetKey {}` returns `{exists, created_at, last_used_at}`, shown in the account menu's Shortcuts entry.
+  - `CaptureService` calls, for a signed-in member: `MakeKey {}` returns `{key}`, replacing any key they had; `RemoveKey {}`; `GetKey {}` returns `{exists, created_at, last_used_at}`. Today's app calls them from the account menu's Shortcuts entry.
+  - In the new app, a "Shortcut" row in Settings, after Google Calendar, opens a page of its own, with the address and the key. Replacing or removing a key asks first.
 
 
 **Why:**
@@ -45,6 +46,7 @@ Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590, #770
 - A repeat is chosen once the day is, so its common rules can be worded from that day; Custom keeps every rule a task's details allow. A day, a time and a repeat are fields every task already has, so picking them adds nothing to what is stored.
 - The native app is iPad-only, and the Action Button is on the iPhone, so a Shortcut calling the household works there without Foyer open or native code. A Shortcut has no sync connection or offline queue to share.
 - A Shortcut may go unused for months, so its key does not expire. It can only add tasks to its member's Inbox, so one key each is enough.
+- In the new app's Settings, what rarely changes has a page of its own. Foyer keeps only a key's hash, so a key replaced or removed by mistake can't be put back.
 - A leaked key, from a shared Shortcut or a screenshot, could fill an Inbox with thousands of tasks before anyone notices, and each capture counts against the free plan's daily requests. 100 a day is far more than anyone captures by hand.
 
 **Rejected:**
@@ -66,3 +68,5 @@ Decided in #22, #157, #329, #364, #498, #584, #585, #587, #588, #589, #590, #770
 - Capturing plain text and choosing its kind later: one more decision for every item.
 - A Shortcut that opens Foyer at its capture field: Safari or the app opens for every capture.
 - App Intents and a widget in the iPad app: native code and new dependencies, and no help on the iPhone.
+- The new app's key inside "Connected apps" (#1115): it comes after the switch, so a leaked key couldn't be replaced until then, and it would put a key that only adds tasks beside keys that can do all their member can.
+- No place for the key in the new app (#1115): nobody could set up a Shortcut or replace a leaked key after the switch.

@@ -1,7 +1,10 @@
 import { dayOf } from "@foyer/shared/documents";
+import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { createCalendar } from "../../google-calendar";
+import type { MovedGoogle } from "../../switch/new-store";
 import { finds } from "../act";
 import { latestSeq } from "../rows";
+import { nextSeq } from "../spaces";
 import {
   Access,
   type AccessGiven,
@@ -10,6 +13,7 @@ import {
   type Connection,
   connectionsOf,
   turnOff,
+  turnOffForAll,
 } from "./access";
 import { FoyerCalendar, problemIn, Stop } from "./calendar";
 import { Copies } from "./copies";
@@ -42,6 +46,20 @@ export type Surroundings = {
   whoLeft: (memberIds: string[]) => Promise<string[]>;
   /** Google's ids for the calendars today's app made. */
   todaysCalendars: () => Promise<string[]>;
+  /** Whether today's app goes on using the access a member gave Foyer. */
+  todaysAppUses: (memberId: string) => Promise<boolean>;
+};
+
+/** How Google Calendar stands in the household: whether its members can turn it on, how many did,
+ *  how many of those have to connect again, and what's still to be made, written and deleted in
+ *  Google. */
+export type GoogleStanding = {
+  on: boolean;
+  people: number;
+  toConnectAgain: number;
+  calendarsToMake: number;
+  toWrite: number;
+  calendarsToDelete: number;
 };
 
 /** Keeps what each member sees in step with a calendar called Foyer in their Google account, both
@@ -60,7 +78,7 @@ export class Google {
     this.#storage = storage;
     this.#sql = storage.sql;
     this.#around = around;
-    this.#access = new Access(storage);
+    this.#access = new Access(storage, around.todaysAppUses);
     this.#copies = new Copies(storage.sql);
     this.#others = new OtherCalendars(storage, this.#access);
   }
@@ -68,6 +86,65 @@ export class Google {
   /** Whether the household's members can turn on Google Calendar. */
   isAllowed(): boolean {
     return finds(this.#sql, "SELECT 1 FROM household WHERE google_calendar != 0");
+  }
+
+  /** Lets the household's members turn on Google Calendar, or no longer. */
+  async allow(allowed: boolean): Promise<void> {
+    await this.#sending(async () => this.#storage.transactionSync(() => this.#allow(allowed)));
+  }
+
+  /** Turns Google Calendar on for the household, with the access its members gave in today's app.
+   *  Does nothing once it's on, so whoever turned it off since stays without it. */
+  async turnOnWith(moved: MovedGoogle): Promise<void> {
+    if (this.isAllowed()) return;
+    await this.#sending(async () =>
+      this.#storage.transactionSync(() => {
+        this.#allow(true);
+        this.#access.take(moved);
+      }),
+    );
+  }
+
+  /** Turns Google Calendar off for the household and everyone in it, once what changed in their
+   *  Foyer calendars since they were last read is taken in, as far as Google answers. */
+  async turnOffForHousehold(): Promise<void> {
+    if (!this.isAllowed()) return;
+    const budget = { left: callsPerRun };
+    await this.#sending(async () => {
+      for (const connection of connectionsOf(this.#sql)) {
+        const { calendar_id } = connection;
+        if (calendar_id === null) continue;
+        try {
+          await this.#read(this.#toolsFor(connection, calendar_id, budget).reader, connection);
+        } catch (error) {
+          console.error(`Reading a Foyer calendar for the last time failed: ${error}`);
+        }
+      }
+      this.#storage.transactionSync(() => {
+        turnOffForAll(this.#sql);
+        this.#allow(false);
+      });
+    });
+  }
+
+  /** How Google Calendar stands in the household. */
+  standing(): GoogleStanding {
+    const { CONNECTED } = GoogleConnectionState;
+    const counts = this.#sql
+      .exec<Omit<GoogleStanding, "on">>(
+        `SELECT
+           (SELECT count(*) FROM google_connections) AS people,
+           (SELECT count(*) FROM google_connections WHERE state != ?1) AS toConnectAgain,
+           (SELECT count(*) FROM google_connections
+             WHERE state = ?1 AND calendar_id IS NULL) AS calendarsToMake,
+           (SELECT count(*) FROM google_writes JOIN google_connections USING (member_id)
+             WHERE state = ?1) AS toWrite,
+           (SELECT count(*) FROM google_revocations
+             WHERE calendar_id IS NOT NULL) AS calendarsToDelete`,
+        CONNECTED,
+      )
+      .one();
+    return { on: this.isAllowed(), ...counts };
   }
 
   /** Turns Google Calendar on for a member with what Google sent back, or connects them again. */
@@ -149,12 +226,7 @@ export class Google {
       if (connection.calendar_id === null && !isReadDue) return;
       const calendar_id = connection.calendar_id ?? (await this.#makeCalendar(connection, budget));
       if (calendar_id === null) return;
-      const foyer = new FoyerCalendar(this.#sql, this.#access, budget, {
-        ...connection,
-        calendar_id,
-      });
-      const { heldLines } = this.#around;
-      const reader = new Reader(this.#storage, this.#copies, foyer, heldLines);
+      const { foyer, reader } = this.#toolsFor(connection, calendar_id, budget);
       if (isReadDue && !(await this.#read(reader, connection))) return;
       if (!(await reader.moveOn())) this.#waitAMinute();
       await new Writer(this.#sql, this.#copies, foyer, reader).writeAll();
@@ -169,6 +241,13 @@ export class Google {
         this.#turnOff(memberId, { keepCalendar: true });
       }
     }
+  }
+
+  #toolsFor(connection: Connection, calendar_id: string, budget: CallBudget) {
+    const about = { ...connection, calendar_id };
+    const foyer = new FoyerCalendar(this.#sql, this.#access, budget, about);
+    const { heldLines } = this.#around;
+    return { foyer, reader: new Reader(this.#storage, this.#copies, foyer, heldLines) };
   }
 
   async #read(reader: Reader, { member_id, sync_token }: Connection): Promise<boolean> {
@@ -238,6 +317,11 @@ export class Google {
       .toArray()
       .map(({ id }) => id);
     return new Set([...own, ...(await this.#around.todaysCalendars())]);
+  }
+
+  #allow(allowed: boolean): void {
+    const seq = nextSeq(this.#sql);
+    this.#sql.exec("UPDATE household SET google_calendar = ?, seq = ?", allowed ? 1 : 0, seq);
   }
 
   #turnOff(memberId: string, how?: { keepCalendar: boolean }): void {

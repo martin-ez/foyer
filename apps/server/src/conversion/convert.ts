@@ -5,6 +5,7 @@ import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { SetAt } from "../documents/act";
+import { keptDescription } from "../documents/google/event";
 import { whenOnDays } from "../documents/google/times";
 import { budgetKindFrom, draftChangeFrom, planFrom } from "./budget";
 import { calendarPageOf } from "./calendar-page";
@@ -206,7 +207,8 @@ class Converter {
         for (const [id, day] of one.covered) {
           covered.add(id);
           this.#ledger.folded("event", id, home, seriesId, `It's the date ${day} of one item.`);
-          this.#accountForGooglesWords(id);
+          if ((this.#items.get(id)?.description ?? "").trim() === "") continue;
+          this.#ledger.folded("description", id, home, seriesId, stillGoogles);
         }
       }
     }
@@ -218,6 +220,7 @@ class Converter {
       ...blankItem(seriesId, spaceId),
       ...columnsOf(one.when),
       title: limitTitle(one.title),
+      google_description: keptDescription(one.description),
       repeat: one.repeat,
       repeat_from: RepeatFrom.SCHEDULE,
       created_at: one.createdAt,
@@ -316,8 +319,10 @@ class Converter {
     const { id, space_id, description, title, kind } = item;
     if (description.trim() === "") return [];
     const inGoogle = this.#inGoogle.get(id)?.description;
-    if (item.described_here === 0 && inGoogle === description) {
-      this.#accountForGooglesWords(id);
+    const made = this.#made.get(id);
+    if (made && item.described_here === 0 && inGoogle === description) {
+      made.google_description = keptDescription(description);
+      this.#ledger.moved("description", id, space_id, id, stillGoogles);
       return [];
     }
     this.#ledger.moved("description", id, space_id, id, "It's now the document's first lines.");
@@ -326,12 +331,6 @@ class Converter {
       this.#ledger.notice(notice);
     }
     return linesOfWords(description);
-  }
-
-  #accountForGooglesWords(id: string): void {
-    const item = this.#items.get(id);
-    if (!item || item.description.trim() === "") return;
-    this.#ledger.leftOut("description", id, item.space_id, wordsAreGoogles);
   }
 
   #convertLine(line: TodaysLine, position: string): void {
@@ -647,7 +646,7 @@ class Converter {
   }
 }
 
-const wordsAreGoogles = "Google has its words, which show at the top of the document.";
+const stillGoogles = "It's still from Google, over the document.";
 const blankText = "It's blank.";
 const needsSpace = "There's no shared space for what's on calendar pages.";
 const oldTick = "It's from when the task repeated on its own, and would tick it now.";
@@ -670,6 +669,7 @@ function childOf(thing: {
 function blankItem(id: string, spaceId: string): NewItem {
   return {
     ...{ id, parent_id: spaceId, space_id: spaceId, position: "", title: "", task: 0 },
+    google_description: "",
     ...{ starts: "", ends: "", time_zone: "", repeat: "", repeat_from: RepeatFrom.UNSPECIFIED },
     ...{ series_id: "", occurrence: "", created_by: "", created_at: 0, set_at: {} },
   };

@@ -1,5 +1,3 @@
-import { nextSeq, type RowKey } from "./rows";
-
 const regionsByCurrency: Record<string, string> = {
   AED: "AE",
   AFN: "AF",
@@ -162,7 +160,10 @@ const currencyByRegion = new Map(
   ),
 );
 
-function currencyOfLanguages(acceptLanguage: string | null): string | null {
+/** The currency of the first region with one of its own that the languages of an `Accept-Language`
+ *  header name, the most wanted first, or null when none does. A language without a region counts
+ *  as the region it's most used in. */
+export function currencyOfLanguages(acceptLanguage: string | null): string | null {
   for (const tag of languagesWanted(acceptLanguage ?? "")) {
     try {
       const region = new Intl.Locale(tag).maximize().region;
@@ -186,19 +187,4 @@ function languagesWanted(acceptLanguage: string): string[] {
     .filter(({ tag, quality }) => tag !== "" && tag !== "*" && quality > 0)
     .sort((a, b) => b.quality - a.quality || a.index - b.index)
     .map(({ tag }) => tag);
-}
-
-/** Sets the household's currency from the languages a member's sign-in or device asked for,
- *  unless it has one, and returns the Budget space's row, which carries it, if it changed. */
-export function takeCurrency(sql: SqlStorage, acceptLanguage: string | null): RowKey[] {
-  const { currency } = sql.exec<{ currency: string }>("SELECT currency FROM household").one();
-  if (currency !== "") return [];
-  const wanted = currencyOfLanguages(acceptLanguage);
-  if (!wanted) return [];
-  const seq = nextSeq(sql);
-  sql.exec("UPDATE household SET currency = ?", wanted);
-  return sql
-    .exec<{ id: string }>("UPDATE spaces SET seq = ? WHERE kind = 'budget' RETURNING id", seq)
-    .toArray()
-    .map(({ id }): RowKey => ({ kind: "space", id }));
 }

@@ -1,5 +1,5 @@
 # How is Foyer being rebuilt around documents?
-Decided in #1032, #1033, #1034 and #1051
+Decided in #1032, #1033, #1034, #1051 and #1100
 
 **Applies when:** building anything in Foyer, changing today's app, using code of one app in the other, or reading another record while both apps are here.
 
@@ -13,7 +13,7 @@ Decided in #1032, #1033, #1034 and #1051
   - The backend keeps which app opens at Foyer's usual address, and says so in `foyer.status.v1.StatusService.GetStatus`, to anyone. Each browser keeps the last answer, opens that app at once, asks again in the background, and changes over by itself when the answer is another. After the switch, `/new/…` leads to the usual address.
   - What a device changed in today's app and never sent isn't dropped or added by itself: the new app lists it in words, from a row at the top of Today, until the member ticks it off. The iPad's list isn't built yet, #1050.
   - Today's store is kept, frozen, for two weeks, and the household can go back to it until then. What was written since isn't copied back: each member gets a list of what they can see of it. Whoever signed in since signs in once more.
-  - Google Calendar is turned on last. Not built yet, #1100.
+  - Google Calendar is turned on last, as `how-does-the-new-app-keep-google-calendar-in-step.md` says.
 - **No hybrid:** the two never share a screen, a store or a switch inside the app. They share only parts that work the same in both, listed in `scripts/check-apps-apart.mjs`, such as signing in and working out repeats. Only the conversion and the switch use both.
 - **Today's app only gets fixes,** for something lost, refused or broken. What it stores doesn't change, so the conversion always knows what it reads.
 - **The iPad keeps an app of its own,** which moves to the new app at the switch (#1050).

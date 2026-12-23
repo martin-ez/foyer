@@ -26,13 +26,13 @@ import { todaysStore } from "../conversion/todays-store";
 import { beingRestored, CopyLoader, type LoadingCopy } from "../load-copy";
 import { rollBackAtNextStart } from "../rollback";
 import type { LiveSession, Member } from "../sessions";
-import type { MovedSignIns } from "../switch/new-store";
+import type { MovedGoogle, MovedSignIns } from "../switch/new-store";
 import { type WrittenSince, writtenSince } from "../switch/written-since";
 import { finds } from "./act";
 import { captureTask } from "./capture";
 import { applyChanges } from "./changes";
 import type { AccessGiven, Connected } from "./google/access";
-import { Google } from "./google/google";
+import { Google, type GoogleStanding } from "./google/google";
 import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
 import { inkOf, keepDrawing } from "./ink";
 import { isDailyLimit } from "./limits";
@@ -48,7 +48,7 @@ import {
 import { erase } from "./places";
 import { latestSeq, pullRows } from "./rows";
 import { type Account, SignIns, type Switched } from "./sign-ins";
-import { join, nextSeq } from "./spaces";
+import { join, nextSeq, takeCurrency } from "./spaces";
 
 const minute = 60 * 1000;
 const day = 24 * 60 * minute;
@@ -113,6 +113,9 @@ export class Documents extends DurableObject<Env> {
       whoLeft: async (memberIds) =>
         this.#signIns.areHere ? this.#signIns.whoLeft(memberIds) : todays().whoLeft(memberIds),
       todaysCalendars: () => todays().spaceCalendars(),
+      todaysAppUses: async (memberId) =>
+        !(this.#signIns.areHere && this.#google.isAllowed()) &&
+        (await todays().usesGoogleOf(memberId)),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -127,7 +130,8 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Opens a device's sync connection for the member the Worker found signed in, adding them if
-   *  they're new here. */
+   *  they're new here. Takes the household's currency from the device's languages if it has
+   *  none. */
   override async fetch(request: Request): Promise<Response> {
     const [memberId, memberName, sessionId, deviceId] = [
       connectionHeaders.memberId,
@@ -140,6 +144,7 @@ export class Documents extends DurableObject<Env> {
     }
     if (this.#isPartial()) return new Response(null, { status: 503 });
     this.join({ id: memberId, name: decodeURIComponent(memberName ?? "") });
+    this.#takeCurrency(request.headers.get("Accept-Language"));
     const { 0: device, 1: household } = new WebSocketPair();
     const now = Date.now();
     this.#live.open(household, { memberId, sessionId, deviceId }, now);
@@ -211,11 +216,15 @@ export class Documents extends DurableObject<Env> {
     await this.#wakeInTime();
   }
 
-  /** Marks that the household went back to today's store, which keeps the sign-ins again. Devices
-   *  connect again, so each finds out. */
-  wentBack(at: number): void {
-    if (!this.#signIns.wentBack(at)) return;
-    this.#live.closeAll(1012, "The household went back to today's app.", Date.now());
+  /** Marks that the household went back to today's store, which keeps the sign-ins again, and turns
+   *  Google Calendar off here. Devices connect again, so each finds out. */
+  async wentBack(at: number): Promise<void> {
+    if (this.#signIns.wentBack(at)) {
+      this.#live.closeAll(1012, "The household went back to today's app.", Date.now());
+    }
+    if (!this.#signIns.switched) return;
+    await this.#google.turnOffForHousehold();
+    await this.#wakeInTime();
   }
 
   /** When the household last switched to this store and went back, or null when it never did. */
@@ -231,16 +240,22 @@ export class Documents extends DurableObject<Env> {
     return switched && { ...switched, written: writtenSince(this.#sql, memberId, switched) };
   }
 
-  /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. */
-  joinWith(account: Account): Member | null {
+  /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. Takes the
+   *  household's currency from their languages if it has none. */
+  joinWith(account: Account, acceptLanguage: string | null = null): Member | null {
     this.#refuseWhilePartial();
-    return this.#signIns.join(account, (member) => this.join(member));
+    const member = this.#signIns.join(account, (added) => this.join(added));
+    if (member) this.#takeCurrency(acceptLanguage);
+    return member;
   }
 
-  /** Lets an email in without Google, for local development. */
-  joinWithoutGoogle(email: string): Member | null {
+  /** Lets an email in without Google, for local development, taking the household's currency as
+   *  `joinWith` does. */
+  joinWithoutGoogle(email: string, acceptLanguage: string | null = null): Member | null {
     this.#refuseWhilePartial();
-    return this.#signIns.joinWithoutGoogle(email, (member) => this.join(member));
+    const member = this.#signIns.joinWithoutGoogle(email, (added) => this.join(added));
+    if (member) this.#takeCurrency(acceptLanguage);
+    return member;
   }
 
   /** Google's id for the account a member signs in with, or null for someone who isn't one. */
@@ -406,14 +421,22 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Lets the household's members turn on Google Calendar, or no longer. */
-  allowGoogleCalendar(allowed: boolean): void {
+  async allowGoogleCalendar(allowed: boolean): Promise<void> {
     this.#refuseWhilePartial();
-    const before = latestSeq(this.#sql);
-    this.ctx.storage.transactionSync(() => {
-      const seq = nextSeq(this.#sql);
-      this.#sql.exec("UPDATE household SET google_calendar = ?, seq = ?", allowed ? 1 : 0, seq);
-    });
-    this.#sendUpdates(before);
+    await this.#google.allow(allowed);
+  }
+
+  /** Turns Google Calendar on for the household as today's app has it, and makes the calendar of
+   *  each member who's connected there. Does nothing once it's on. */
+  async turnOnGoogle(moved: MovedGoogle): Promise<void> {
+    this.#refuseWhilePartial();
+    await this.#google.turnOnWith(moved);
+    await this.#wakeInTime();
+  }
+
+  /** How Google Calendar stands in the household. */
+  googleStanding(): GoogleStanding {
+    return this.#google.standing();
   }
 
   /** Turns Google Calendar on for a member with what Google sent back, or connects them again. */
@@ -576,6 +599,12 @@ export class Documents extends DurableObject<Env> {
     this.#live.changed(socket, ids, now);
     await this.#wakeInTime();
     return create(PushReplySchema, { results });
+  }
+
+  #takeCurrency(acceptLanguage: string | null): void {
+    const before = latestSeq(this.#sql);
+    this.ctx.storage.transactionSync(() => takeCurrency(this.#sql, acceptLanguage));
+    this.#sendUpdates(before);
   }
 
   #sendUpdates(after: number): void {
