@@ -6,12 +6,14 @@ CI doesn't run them, and their numbers depend on the computer: compare a change 
 
 ## What it measures
 
-Each move is made once to warm up, then five times while Chrome traces it. A move lasts from the touch that starts it until nothing on the page has changed for 400 ms. The table at the end gives the median of the five:
+Each move is made once to warm up, then five times while Chrome traces it. A move lasts from the touch that starts it, once it reaches the page, until nothing on the page has changed for 400 ms. The table at the end gives the median of the five:
 
-- **response:** from the touch to the first frame shown after it.
+- **response:** from the touch to the first frame shown after it. No budget covers it, so look here for a move that freezes before it shows anything.
 - **duration:** from the touch to the last change on the page.
 - **dropped %:** the frames Chrome dropped while it moved, of all the frames it had to draw.
-- **worst gap:** the longest time between two frames shown while it moved, so the worst stutter. A screen shows a frame every 17 ms at 60 Hz: a gap of 50 ms is a visible jump. "Worst gap of all" is the worst of the five.
+- **worst gap:** the longest wait for a frame after the first, so the worst stutter. A screen shows a frame every 17 ms at 60 Hz: a gap of 50 ms is a visible jump. "Worst gap of all" is the worst of the five.
+  - It leaves out pauses with nothing to draw, such as a finger resting. After one, the wait starts when the page next has something to draw.
+  - It counts a task of 50 ms or more that the next frame had to wait for, even right after a pause. The checks' finger waits for the page before it moves again, so Chrome sees nothing to draw during the task and calls the page idle. A real finger keeps moving.
 - **budget:** the worst gap the move may have, marked OVER when it had more.
 - **longest task:** the longest the page's main thread was busy without a break. Moves driven from JavaScript can't draw a frame meanwhile.
 - **script, style and layout, paint:** the main thread's time on each while it moved.
