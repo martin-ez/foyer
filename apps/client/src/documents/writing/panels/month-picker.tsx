@@ -1,5 +1,5 @@
 import { addDays, addMonths, daysIn } from "@foyer/shared/documents";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 import {
   type HostInstance,
   Pressable,
@@ -54,6 +54,7 @@ export function MonthPicker({
     setSeen(chosen);
     if (chosen) setMonth(`${chosen.slice(0, 7)}-01`);
   }
+  const drawn = useMonthsDrawn(month);
   const { view, shift, swipes, turn } = useTurning(month, setMonth);
   const pick = useLatest(onPick);
   return (
@@ -101,16 +102,18 @@ export function MonthPicker({
       ) : (
         <View ref={view} {...swipes} style={[styles.window, clipped, scrollsDown]}>
           <MovedView motion={shift.motion} look={shift.look}>
-            {[-1, 0, 1].map((by) => (
+            {drawn.map((each) => (
               <View
-                key={addMonths(month, by)}
-                {...inertWhen(by !== 0)}
+                key={each}
+                {...inertWhen(each !== month)}
                 style={
-                  by === 0 ? null : [StyleSheet.absoluteFill, by < 0 ? styles.before : styles.after]
+                  each === month
+                    ? null
+                    : [StyleSheet.absoluteFill, each < month ? styles.before : styles.after]
                 }
               >
                 <Month
-                  month={addMonths(month, by)}
+                  month={each}
                   first={first}
                   last={last}
                   today={today}
@@ -242,6 +245,14 @@ function Months({ month, onPick }: { month: string; onPick: (month: string) => v
       </View>
     </View>
   );
+}
+
+function useMonthsDrawn(month: string): string[] {
+  const readyAround = useDeferredValue<string | null>(month, null);
+  if (readyAround === null) return [month];
+  const around = [-1, 0, 1].map((by) => addMonths(month, by));
+  const ready = [-1, 0, 1].map((by) => addMonths(readyAround, by));
+  return around.filter((each) => each === month || ready.includes(each));
 }
 
 function useTurning(month: string, setMonth: (month: string) => void) {

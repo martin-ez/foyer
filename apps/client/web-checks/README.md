@@ -8,7 +8,7 @@ CI doesn't run the web checks, and no change needs them to pass: they're a tool,
 
 Each file is named after the part of the app it checks, such as `capture`, `notebook` or `calendar-month`, and each check's name says what it does, such as "moves a task in its list by dragging it". Search the checks for the words of the flow you changed, such as `grep -n "repeat" apps/client/web-checks/*.check.ts`, and run only what you find, by file name or with `--grep "<name>"`. Never run them all: that takes over 20 minutes, longer than a command may run in a cloud session's foreground.
 
-The new app's checks are in `documents/`, and open it at its own address, `/new`. They use `browser.ts`, `screenshot.ts` and `sign-in.ts`, and none of the other helpers, which know today's app. Run only them with `check-web web-checks/documents`.
+The new app's checks are in `documents/`, and open it at its own address, `/new`. They use `browser.ts`, `screenshot.ts` and `sign-in.ts`, and none of the other helpers, which know today's app. `openNewApp` in `documents/new-app.ts` signs in and fills the check's own household with made-up pages, as **Settings > Add made-up pages** does. Run only them with `check-web web-checks/documents`.
 
 ## When a check fails
 

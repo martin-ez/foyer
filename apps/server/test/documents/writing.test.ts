@@ -1,6 +1,11 @@
 import { reset } from "cloudflare:test";
 import { newId } from "@foyer/shared/documents";
+import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { clock } from "../../../client/src/documents/household/clock";
+import { onToday } from "../../../client/src/documents/household/today";
+import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
+import type { On } from "../../../client/src/documents/writing/editor";
 import { itemCreate, lineCreate } from "./device";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { linkTo, OpenEditor } from "./open-editor";
@@ -23,7 +28,6 @@ afterEach(async () => {
   await reset();
 });
 
-/** The page of the space on the phone, with these rows in it: text, or a task for "[ ] …". */
 async function pageWith(...rows: string[]): Promise<OpenEditor> {
   for (const [index, row] of rows.entries()) {
     const position = String.fromCharCode(97 + index);
@@ -38,8 +42,7 @@ async function pageWith(...rows: string[]): Promise<OpenEditor> {
   return new OpenEditor(phone, home);
 }
 
-/** The same page as the other member has it open. */
-async function samePage(rows: string[]): Promise<OpenEditor> {
+async function samePageOnLaptop(rows: string[]): Promise<OpenEditor> {
   await laptop.shows(({ rows: { item } }) => expect(item.has(home)).toBe(true));
   const page = new OpenEditor(laptop, home);
   await page.shows(laptop, rows);
@@ -87,7 +90,7 @@ describe("leaving a row", () => {
     page.add();
     page.type("Bread");
     page.editor.stop();
-    await (await samePage(["Milk", "Bread"])).shows(laptop, ["Milk", "Bread"]);
+    await (await samePageOnLaptop(["Milk", "Bread"])).shows(laptop, ["Milk", "Bread"]);
   });
 });
 
@@ -101,6 +104,20 @@ describe("what a line starts with", () => {
     page.press("Enter");
     page.type("Bakery");
     expect(page.page).toEqual(["Milk", "# Bakery"]);
+  });
+
+  it("becomes what the arrows chose on the list", async () => {
+    const page = await pageWith("Milk");
+    page.tap("Milk");
+    page.press("Enter");
+    page.type("/");
+    const { choices = [] } = page.editor.slash.get() ?? {};
+    page.press("ArrowDown", "ArrowRight");
+    const lit = choices[page.editor.slash.get()?.lit ?? -1];
+    expect(lit?.name).toBe("Bullets");
+    page.press("Enter");
+    page.type("Bread");
+    expect(page.page).toEqual(["Milk", "- Bread"]);
   });
 
   it("stays as it was typed after Escape", async () => {
@@ -143,7 +160,7 @@ describe("words and items", () => {
     expect(page.page).toEqual(["Milk"]);
     page.type(" and bread");
     page.editor.stop();
-    await samePage(["Milk and bread"]);
+    await samePageOnLaptop(["Milk and bread"]);
   });
 
   it("keep a link's name out of what's typed around it", async () => {
@@ -158,10 +175,62 @@ describe("words and items", () => {
   });
 });
 
+describe("the toolbar", () => {
+  it("makes the chosen words bold, and plain again", async () => {
+    const page = await pageWith("Buy milk soon");
+    page.tap("Buy milk");
+    const { id = "" } = page.editor.on.get() ?? {};
+    page.editor.choose(id, 4, 8);
+    page.editor.setStyle("bold");
+    expect(page.editor.hasStyle(page.editor.on.get() as On, "bold")).toBe(true);
+    page.editor.stop();
+    expect(phone.words(home)).toEqual(["Buy **milk** soon"]);
+
+    page.tap("Buy");
+    page.editor.choose(id, 4, 8);
+    page.editor.setStyle("bold");
+    page.editor.stop();
+    expect(phone.words(home)).toEqual(["Buy milk soon"]);
+  });
+
+  it("turns a row into another kind, keeping its words", async () => {
+    const page = await pageWith("Bakery", "Milk");
+    page.tap("Bakery");
+    page.editor.turn(LineKind.HEADING);
+    page.tap("Milk");
+    page.editor.turn("task");
+    expect(page.page).toEqual(["# Bakery", "[ ] Milk"]);
+    page.type(" and bread");
+    page.editor.stop();
+    await samePageOnLaptop(["# Bakery", "[ ] Milk and bread"]);
+  });
+
+  it("makes something repeat, and stops it on the date it's on", async () => {
+    const page = await pageWith("Put the bins out");
+    page.tap("Put");
+    page.editor.openPanel("date");
+    page.editor.setRepeat("weekly");
+    expect(page.editor.item()?.repeat).toContain("FREQ=WEEKLY");
+    page.editor.setRepeat(null);
+    expect(page.editor.item()).toMatchObject({ repeat: "", when: { starts: "2026-12-22" } });
+  });
+
+  it("gives an item an icon, and takes it away", async () => {
+    const page = await pageWith("[ ] Dinner");
+    page.tap("Dinner");
+    page.editor.setIcon("wine");
+    await laptop.shows(({ rows }) =>
+      expect([...rows.item.values()].map(({ icon }) => icon)).toContain("wine"),
+    );
+    page.editor.setIcon(null);
+    expect(page.editor.item()?.icon).toBe("");
+  });
+});
+
 describe("two people on one page", () => {
   it("write in rows of their own at once, and both have everything", async () => {
     const mine = await pageWith("Shopping", "Notes");
-    const theirs = await samePage(["Shopping", "Notes"]);
+    const theirs = await samePageOnLaptop(["Shopping", "Notes"]);
     mine.tap("Shopping");
     theirs.tap("Notes");
     for (const [one, other] of [
@@ -184,7 +253,7 @@ describe("two people on one page", () => {
 
   it("can't write in the same row, and hear who is there", async () => {
     const mine = await pageWith("Shopping");
-    const theirs = await samePage(["Shopping"]);
+    const theirs = await samePageOnLaptop(["Shopping"]);
     mine.tap("Shopping");
     mine.type(" list");
     await laptop.shows(({ writers }) => expect(writers.size).toBe(1));
@@ -199,7 +268,7 @@ describe("two people on one page", () => {
 
   it("keep the caret in its row when the other one adds above it", async () => {
     const mine = await pageWith("Shopping", "Notes");
-    const theirs = await samePage(["Shopping", "Notes"]);
+    const theirs = await samePageOnLaptop(["Shopping", "Notes"]);
     mine.tap("Notes");
     theirs.tap("Shopping");
     theirs.press("Enter");
@@ -295,7 +364,7 @@ describe("without a connection", () => {
     expect(page.page).toEqual(["Milk", "Bread", "Butter"]);
     phone.goOnline();
     await phone.sent();
-    await samePage(["Milk", "Bread", "Butter"]);
+    await samePageOnLaptop(["Milk", "Bread", "Butter"]);
   });
 });
 
@@ -316,11 +385,30 @@ describe("deleting", () => {
 describe("a tick", () => {
   it("shows for both, and comes off again", async () => {
     const mine = await pageWith("[ ] Milk");
-    const theirs = await samePage(["[ ] Milk"]);
+    const theirs = await samePageOnLaptop(["[ ] Milk"]);
     const milk = mine.household.view.get().rowsIn(home)[0]?.id ?? "";
     mine.editor.tick(milk, "", true);
     await laptop.shows(({ rows }) => expect([...rows.tick.values()]).toHaveLength(1));
     theirs.editor.tick(milk, "", false);
     await phone.shows(({ rows }) => expect([...rows.tick.values()]).toHaveLength(0));
+  });
+});
+
+describe("the made-up pages", () => {
+  it("are taken in by a household, for everyone in it", async () => {
+    const page = new OpenEditor(phone, home);
+    const inboxId = page.household.view.get().inbox?.id ?? "";
+    for (const changes of madeUpChanges(inboxId, clock.get())) {
+      expect(phone.sync.make(...changes)).toBe(true);
+    }
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
+    const other = new OpenEditor(laptop, home);
+    await laptop.shows(() => {
+      const view = other.household.view.get();
+      const names = view.spaces.map(({ id }) => view.item(id)?.title);
+      expect(names).toEqual(expect.arrayContaining(["Home", "Christmas", "Garden"]));
+      expect(onToday(view, clock.get(), 0).length).toBeGreaterThan(3);
+    });
   });
 });

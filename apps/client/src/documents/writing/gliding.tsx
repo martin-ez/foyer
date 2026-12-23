@@ -6,12 +6,9 @@ import { paces } from "../design/tokens";
 import type { PageParts } from "../frame/parts";
 
 type GlidingProps = {
-  /** The ids of the rows, in order. */
-  order: readonly string[];
-  /** The page the rows are on. */
+  rowIds: readonly string[];
   parts: PageParts;
-  /** The row that's being typed, which is where it is at once. */
-  still: () => string | null;
+  rowBeingTyped: () => string | null;
   children: ReactNode;
 };
 
@@ -21,21 +18,23 @@ const rises = 6;
  *  in, unless it's the one being typed. */
 export class Gliding extends Component<GlidingProps> {
   override getSnapshotBeforeUpdate(before: GlidingProps): Map<string, number> | null {
-    const { order } = this.props;
+    const { rowIds } = this.props;
     const same =
-      order.length === before.order.length && order.every((id, at) => id === before.order[at]);
-    return same || movesAreInstant() ? null : this.#tops(before.order);
+      rowIds.length === before.rowIds.length && rowIds.every((id, at) => id === before.rowIds[at]);
+    return same || movesAreInstant() ? null : this.#tops(before.rowIds);
   }
 
   override componentDidUpdate(before: GlidingProps, _: object, tops: Map<string, number> | null) {
     if (!tops || tops.size === 0) return;
-    const { order, parts, still } = this.props;
-    const now = this.#tops(order);
+    const { rowIds, parts, rowBeingTyped } = this.props;
+    const now = this.#tops(rowIds);
     const box = parts.page?.getBoundingClientRect();
     if (!box) return;
-    const typed = still();
-    const appended = order.slice(0, before.order.length).every((id, at) => id === before.order[at]);
-    const added = order.filter((id) => !tops.has(id));
+    const typed = rowBeingTyped();
+    const appended = rowIds
+      .slice(0, before.rowIds.length)
+      .every((id, at) => id === before.rowIds[at]);
+    const added = rowIds.filter((id) => !tops.has(id));
     for (const [id, top] of now) {
       const from = tops.get(id);
       const element = parts.rows.get(id)?.row;

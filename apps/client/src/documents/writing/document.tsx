@@ -53,9 +53,9 @@ export function Document({ paper }: { paper: Paper }) {
         </Words>
       ) : null}
       <Gliding
-        order={drawn.map(({ id }) => id)}
+        rowIds={drawn.map(({ id }) => id)}
         parts={parts}
-        still={() => editor.on.get()?.id ?? null}
+        rowBeingTyped={() => editor.on.get()?.id ?? null}
       >
         {drawn.map(({ id, parentId, number }) => (
           <Row

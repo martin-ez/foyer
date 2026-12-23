@@ -68,7 +68,8 @@ test("unfolds the tasks inside a task", async ({ page, measure }) => {
 
 test("opens the date panel and turns its months", async ({ page, measure }) => {
   await goTo(page, "Garden");
-  await tapIn(page, "Bring the lemon pots");
+  await tapIn(page, "Nothing much");
+  await page.getByRole("button", { name: "Give it a date" }).tap();
   const panel = page.getByRole("dialog", { name: "Date" });
   const date = page.getByRole("button", { name: /^Date: / });
 

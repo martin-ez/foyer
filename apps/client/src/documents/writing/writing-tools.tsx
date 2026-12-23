@@ -41,7 +41,7 @@ function Tools({ on }: { on: On }) {
   const { edges, colours } = useDesign();
   const styles = useStyles();
   const facts = useFactsOf(on);
-  const under = useUnder(on.panel);
+  const under = useHeightUnderToolbar(on.panel);
   const tools = useRef<HostInstance>(null);
   useLayoutEffect(() => {
     if (!tools.current) return;
@@ -101,9 +101,7 @@ function PanelPlace({ panel, children }: { panel: Panel; children: ReactNode }) 
   );
 }
 
-/** How much is under the toolbar: the keyboard, or a panel as tall as it, which stays until the
- *  keyboard is back. */
-function useUnder(panel: Panel | null): number {
+function useHeightUnderToolbar(panel: Panel | null): number {
   const { sizes, edges } = useDesign();
   const keyboard = useKeyboardHeight();
   const [kept, setKept] = useState(0);

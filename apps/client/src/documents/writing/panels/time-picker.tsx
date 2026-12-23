@@ -61,7 +61,7 @@ export function TimePicker({
         <Half
           title="Starts"
           typed={isSet ? timeWords(start) : ""}
-          onTyped={(typed) => {
+          takesTyped={(typed) => {
             const time = timeFrom(typed);
             if (time) setStart(time);
             return time !== null;
@@ -73,7 +73,7 @@ export function TimePicker({
           <Half
             title={`Ends, ${shortDayWords(lastDay, today)}`}
             typed={isSet ? timeWords(end) : ""}
-            onTyped={(typed) => {
+            takesTyped={(typed) => {
               const time = timeFrom(typed);
               if (time) setEnd(time);
               return time !== null;
@@ -85,7 +85,7 @@ export function TimePicker({
           <Half
             title="Lasts"
             typed={isSet ? lengthWords(length) : ""}
-            onTyped={(typed) => {
+            takesTyped={(typed) => {
               const lasts = lengthFrom(typed);
               if (lasts) setLength(lasts);
               return lasts !== null;
@@ -174,20 +174,19 @@ function TimeWheels({
 function Half({
   title,
   typed,
-  onTyped,
+  takesTyped,
   children,
 }: {
   title: string;
   typed: string;
-  /** Takes in what was typed, and says whether it could be read. */
-  onTyped: (typed: string) => boolean;
+  takesTyped: (typed: string) => boolean;
   children: ReactNode;
 }) {
   const { text } = useDesign();
   const styles = useStyles();
   const [typing, setTyping] = useState<string | null>(null);
   const done = () => {
-    if (typing !== null && typing.trim() !== "") onTyped(typing);
+    if (typing !== null && typing.trim() !== "") takesTyped(typing);
     setTyping(null);
   };
   return (

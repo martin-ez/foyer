@@ -1026,7 +1026,6 @@ export class Editor {
 
 const plain = { bold: false, italic: false, marks: [] };
 
-/** A new row of a kind, as a change. */
 function draftOf({
   id,
   parentId,
