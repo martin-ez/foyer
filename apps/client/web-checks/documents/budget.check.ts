@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { holdingFingerOn, type Place } from "./fingers";
 import {
@@ -71,6 +72,25 @@ test("a draft offers to take back only the statement it sets for a Debt", async 
   await saveScreenshot(page, testInfo, "new-app-budget-drafts-statement");
   await takeBack.click();
   await expect(sentence).toContainText("$4,120");
+});
+
+test("a draft that's kept says in the list who made it and how much it changes", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const drafts = page.getByRole("button", { name: "Drafts and earlier plans" }).last();
+  await drafts.click();
+  await page.getByRole("button", { name: "Try some changes" }).click();
+  await untilNothingMoves(page);
+  await page.getByRole("button", { name: /^Amount of Phone/ }).click();
+  await expect(page.getByRole("dialog", { name: "Amount" })).toBeVisible();
+  for (const key of ["6", "0", "Enter"]) await page.keyboard.press(key);
+  const card = page.getByRole("region", { name: "New draft" });
+  await expect(card).toContainText("Draft by you · 1 change");
+
+  await card.getByRole("button", { name: "Back to the plan" }).click();
+  await drafts.click();
+  const kept = page.getByRole("button", { name: "New draft By you · 1 change", exact: true });
+  await expect(kept).toBeVisible();
 });
 
 test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {

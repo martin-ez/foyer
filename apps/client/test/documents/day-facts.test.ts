@@ -204,9 +204,9 @@ describe("the events of a day in its list", () => {
     const events = eventsOfDay(household.view, clock, "2026-12-23");
 
     expect(events.map(({ name, says }) => [name, says])).toEqual([
-      ["Call with Lisbon", "17:30 to 18:30 · Ana’s work calendar"],
-      ["Team day", "Ana’s work calendar"],
-      ["Office closed", "Day 2 of 3 · Ana’s work calendar"],
+      ["Call with Lisbon", ["17:30 to 18:30", "Ana’s work calendar"]],
+      ["Team day", ["Ana’s work calendar"]],
+      ["Office closed", ["Day 2 of 3", "Ana’s work calendar"]],
     ]);
   });
 });

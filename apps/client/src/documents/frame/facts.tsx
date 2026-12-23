@@ -4,11 +4,23 @@ import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { Dotted } from "../design/dotted";
 import { SpaceTab } from "../design/marks";
+import { Words } from "../design/words";
 
-/** The line under an item's title, which says when it is and where it lives. */
-export function Facts({ children }: { children: ReactNode }) {
+/** The line under an item's title, which says when it is and the space it's in. "in" stays with the
+ *  space, and lines up with the rest when they start a line of their own. */
+export function Facts({ when, space }: { when: ReactNode; space: ReactNode }) {
   const styles = useStyles();
-  return <View style={styles.facts}>{children}</View>;
+  return (
+    <View style={styles.facts}>
+      <View style={styles.when}>{when}</View>
+      <View style={styles.inSpace}>
+        <Words kind="facts" style={styles.in}>
+          in
+        </Words>
+        {space}
+      </View>
+    </View>
+  );
 }
 
 /** A fact that opens something, such as the space an item is in, with that space's tab. What it says
@@ -24,8 +36,12 @@ export function FactsButton({
 }) {
   const styles = useStyles();
   return (
-    <Pressable role="button" onPress={onPress} style={styles.button}>
-      {tab ? <SpaceTab hue={tab} /> : null}
+    <Pressable role="button" onPress={onPress} style={[styles.button, tab && styles.withTab]}>
+      {tab ? (
+        <View style={styles.tab}>
+          <SpaceTab hue={tab} />
+        </View>
+      ) : null}
       <Dotted kind="facts" style={styles.underlined}>
         {children}
       </Dotted>
@@ -33,7 +49,7 @@ export function FactsButton({
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, spacing, text }) => ({
   facts: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -42,14 +58,26 @@ const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
     paddingTop: grow(1),
     paddingBottom: spacing.close + grow(3),
   },
+  when: { maxWidth: "100%", marginRight: -(spacing.close + 2) },
+  inSpace: {
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    paddingLeft: spacing.close + 2,
+    pointerEvents: "box-none",
+  },
+  in: { paddingTop: grow(6) },
   button: {
     maxWidth: "100%",
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.close,
     minHeight: grow(36),
     paddingHorizontal: spacing.close + 2,
   },
+  withTab: { alignItems: "flex-start", paddingVertical: grow(6) },
+  tab: { height: text.facts.lineHeight, justifyContent: "center" },
   underlined: {
     textDecorationLine: "underline",
     textDecorationColor: colours.underline,
