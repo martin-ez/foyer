@@ -76,13 +76,15 @@ describe("the report", () => {
     const report = reportOf([
       outcomeOf(search("bins", ["bins"]), ["bins"]),
       outcomeOf(search("rain", ["gutters"]), ["tent", "bins"]),
+      outcomeOf(search("trash", ["bins"]), ["a", "b", "c", "d", "e", "bins"]),
       outcomeOf(search("dentist", []), ["tent"]),
     ]);
 
     expect(report).toContain("| same words | 1 of 1 | 1 of 1 | 0.0 |");
-    expect(report).toContain("| other words | 0 of 1 | 0 of 1 | 2.0 |");
-    expect(report).toContain("| **all** | 1 of 3 | 1 of 2 | 1.0 |");
+    expect(report).toContain("| other words | 0 of 2 | 0 of 2 | 3.5 |");
+    expect(report).toContain("| **all** | 1 of 4 | 1 of 3 | 2.0 |");
     expect(report).toContain("“rain” (rain, other words): not among the 2 shown");
+    expect(report).toContain("“trash” (trash, other words): at place 6");
     expect(report).toContain("“dentist” (dentist, nothing): 1 of the first five stray");
     expect(report).not.toContain("“bins”");
   });
