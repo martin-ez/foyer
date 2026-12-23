@@ -436,6 +436,20 @@ describe("a change in Google", () => {
     expect(anas.events).toHaveLength(1);
   });
 
+  it("puts it on the Inbox's page, after what's there and in the order it came", async () => {
+    const inbox = ana.space(SpaceKind.INBOX);
+    const bulbs = await add(inbox, "Buy bulbs", { task: true });
+    for (const [title, hour] of [
+      ["Dentist", "14"],
+      ["Swimming", "09"],
+    ] as const) {
+      await anas.add(event(title, `2055-01-08T${hour}:00:00Z`, `2055-01-08T${hour}:45:00Z`));
+    }
+
+    const [dentist, swimming] = [await called(ana, "Dentist"), await called(ana, "Swimming")];
+    expect(ana.rowsOf(inbox)).toEqual([bulbs, dentist.id, swimming.id]);
+  });
+
   it("takes all-day events, and shows them in Foyer", async () => {
     await anas.add({
       summary: "Holiday",
@@ -667,9 +681,14 @@ describe("a change in Google", () => {
       ]);
     });
 
-    it("puts what comes after “this and all later ones” beside the series it continues", async () => {
+    it.each([
+      ["on its page", "a5", 2],
+      ["off the rows of its page", "", 0],
+    ])("puts what comes after “this and all later ones” beside a series %s", async (...given) => {
+      const [, position, rows] = given;
       const when = at("2054-12-28T18:00");
-      await add(home, "Bins", { task: true, icon: "trash-can", when, ...weekly("MO") });
+      const bins = { task: true, icon: "trash-can", when, position, ...weekly("MO") };
+      await add(home, "Bins", bins);
       const series = anas.event("Bins");
 
       const until = "RRULE:FREQ=WEEKLY;UNTIL=20550110T225959Z;BYDAY=MO";
@@ -688,6 +707,7 @@ describe("a change in Google", () => {
 
       const item = await called(ben, "Bins and glass");
       expect([item.parentId, item.task, item.icon]).toEqual([home, true, "trash-can"]);
+      expect(ben.rowsOf(home)).toHaveLength(rows);
     });
 
     it("shows the next date of a rule Foyer can't count, and moves on once it's over", async () => {

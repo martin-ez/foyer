@@ -16,7 +16,7 @@ import { createItem, setGoogleDescription, setRepeat, setTitle, setWhen } from "
 import { seriesOf, setOccurrence } from "../occurrences";
 import { remove } from "../places";
 import { nextSeq } from "../spaces";
-import { type StoredItem, setAtOf, storedItem, whenOf } from "../things";
+import { positionIn, type StoredItem, setAtOf, storedItem, whenOf } from "../things";
 import { type FoyerCalendar, problemIn } from "./calendar";
 import type { Copies, Copy } from "./copies";
 import {
@@ -184,6 +184,8 @@ export class Reader {
       SpaceKind.INBOX,
       memberId,
     );
+    const parentId = beside?.parent_id ?? inbox?.id ?? "";
+    const isRow = beside?.position !== "";
     const itemId = newId();
     const act = this.#act();
     const { title, description } = values;
@@ -192,7 +194,8 @@ export class Reader {
       act,
       create(ItemCreateSchema, {
         itemId,
-        parentId: beside?.parent_id ?? inbox?.id ?? "",
+        parentId,
+        position: isRow ? positionIn(this.#sql, parentId, "") : "",
         title,
         when: values.next?.when ?? values.when,
         repeat,

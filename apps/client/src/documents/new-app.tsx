@@ -20,6 +20,7 @@ import { Household } from "./household/household";
 import { HouseholdContext, useView } from "./household/household-context";
 import { libraryOf } from "./household/library";
 import { signInWithGoogle, useSession } from "./session";
+import { googleCalendar } from "./settings/google-of-household";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
 import type { Sync } from "./sync/sync";
@@ -115,6 +116,7 @@ function InStep({
   told.household = household;
   useLayoutEffect(() => household.follow(), [household]);
   useLayoutEffect(followClock, []);
+  useEffect(() => () => googleCalendar.signedOut(), []);
   useEffect(() => {
     if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
   }, [sync, signOut]);

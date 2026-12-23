@@ -5,6 +5,11 @@ import type {
   BudgetDraftChange,
   BudgetVersion,
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import type {
+  GoogleConnection,
+  OtherCalendar,
+  OtherEvent,
+} from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -24,6 +29,9 @@ type Tables = {
   budgetDraftChange: BudgetDraftChange;
   budgetVersion: BudgetVersion;
   drawing: Drawing;
+  googleConnection: GoogleConnection;
+  otherCalendar: OtherCalendar;
+  otherEvent: OtherEvent;
 };
 
 type Table = keyof Tables;
@@ -49,6 +57,9 @@ export const noRows: Rows = {
   budgetDraftChange: new Map(),
   budgetVersion: new Map(),
   drawing: new Map(),
+  googleConnection: new Map(),
+  otherCalendar: new Map(),
+  otherEvent: new Map(),
 };
 
 /** What an item holds that keeps it one, as far as a device can tell. */
@@ -117,7 +128,11 @@ export class RowsEditor {
   #goesWith(gone: RowKind, id: string): [Table, string][] {
     if (gone !== RowKind.ITEM) {
       const kind = goneKinds[gone];
-      return kind ? [[kind, id]] : [];
+      const inCalendar = [...this.#rows.otherEvent.values()].filter(
+        ({ calendarId }) => kind === "otherCalendar" && calendarId === id,
+      );
+      const events = inCalendar.map((event): [Table, string] => ["otherEvent", event.id]);
+      return kind ? [[kind, id], ...events] : [];
     }
     const { item, line, tick, occurrence, debtStatement, drawing } = this.#rows;
     const items = new Set([id]);
@@ -167,6 +182,9 @@ const goneKinds: { [Kind in RowKind]?: Table } = {
   [RowKind.DEBT_STATEMENT]: "debtStatement",
   [RowKind.BUDGET_DRAFT]: "budgetDraft",
   [RowKind.BUDGET_DRAFT_CHANGE]: "budgetDraftChange",
+  [RowKind.GOOGLE_CONNECTION]: "googleConnection",
+  [RowKind.OTHER_CALENDAR]: "otherCalendar",
+  [RowKind.OTHER_EVENT]: "otherEvent",
 };
 
 /** The id a device gives one date of something that repeats, moved or skipped on its own. */
@@ -176,5 +194,6 @@ export function occurrenceId(itemId: string, occurrence: string): string {
 
 function idOf(row: Extract<Row["row"], { case: Table }>): string {
   if (row.case === "occurrence") return occurrenceId(row.value.itemId, row.value.occurrence);
+  if (row.case === "googleConnection") return row.value.memberId;
   return row.case === "spacePosition" ? row.value.spaceId : row.value.id;
 }

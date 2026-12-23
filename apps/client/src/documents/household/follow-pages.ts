@@ -1,6 +1,7 @@
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
+import { settingsFacts } from "../settings/pages";
 import type { Household } from "./household";
 
 /** Closes the page someone has open once it's gone, or one it's in, and says who took it away.
@@ -8,7 +9,8 @@ import type { Household } from "./household";
 export function followPages(household: Household, places: Places): () => void {
   const { view, opened } = household;
   const names = new Map<string, string>();
-  const isThere = (id: string) => !isOwnId(id) || view.get().wayTo(id) !== null;
+  const isThere = (id: string) =>
+    !isOwnId(id) || settingsFacts(id) !== null || view.get().wayTo(id) !== null;
   const look = () => {
     const { trail } = places.place.get();
     for (const { id } of trail) names.set(id, view.get().item(id)?.title ?? names.get(id) ?? "");

@@ -43,6 +43,8 @@ export const paces = {
   row: { duration: 220, curve: curves.settle },
   /** A row someone else added, or one that came some other way than by typing it. */
   newRow: { duration: 200, curve: curves.settle },
+  /** The knob of a switch sliding to its other end. */
+  switch: { duration: 140, curve: curves.fade },
   /** The mark that shows what's inside an item turning over. */
   unfold: { duration: 160, curve: curves.fade },
   /** A month taking its place after a swipe, and a wheel after a turn. */
@@ -62,7 +64,7 @@ type Set = {
   size: number;
   line: number;
   weight: 400 | 450 | 500 | 600 | 700;
-  colour: keyof Colours & ("ink" | "onInk" | "strong" | "label");
+  colour: keyof Colours & ("ink" | "onInk" | "strong" | "label" | "red");
   closerLetters?: number;
 };
 
@@ -101,6 +103,8 @@ const kinds = {
   detail: { face: gabarito, size: 13, line: 20, weight: 400, colour: "label" },
   /** The line under an item's title, which says when it is and where it lives. */
   facts: { face: gabarito, size: 15, line: 24, weight: 400, colour: "label" },
+  /** What's wrong, for someone to put right. */
+  problem: { face: gabarito, size: 16, line: 23, weight: 400, colour: "red" },
   /** Longer text, as someone wrote it. */
   text: { face: shantell, size: 16, line: 26, weight: 450, colour: "strong" },
   /** The menu's rows. */
@@ -209,6 +213,11 @@ export const sizes = {
   /** What slides along a slider, and the groove it slides in, which a bar fills too. */
   knob: 16,
   groove: 8,
+  /** A switch, its knob, and how far the knob stays from the switch's edge. */
+  switchWidth: 44,
+  switchHeight: 26,
+  switchKnob: 19,
+  switchInset: 2,
   /** The dot that says something needs a look. */
   dot: 9,
   /** The mark in front of an item. */
@@ -277,6 +286,8 @@ export const lines = {
   leafRings: 1.8,
   /** The lines that say there's more inside an item. */
   moreInside: 1.4,
+  /** Around a switch. */
+  switch: 1.5,
   /** A tick. */
   tick: 2.4,
   /** A bold letter, drawn around its outline. */

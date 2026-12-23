@@ -30,7 +30,7 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
     factsOf: (id) => settingsFacts(id) ?? factsOf(view.get(), id),
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     useMenu: (open) => {
-      const settingsNeeds = useSettingsNeeds(connection, open);
+      const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, (now) => {
         const items = [...now.rows.item.values()];
         const inInbox = now.inbox ? now.rowsIn(now.inbox.id) : [];
