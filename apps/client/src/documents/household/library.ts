@@ -2,6 +2,7 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { Tools } from "../moving/tools";
+import { OpenedPictures } from "../pictures/opened-picture";
 import { settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { clock } from "./clock";
@@ -58,6 +59,7 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
       return found.slice(0, longestSearch).map(({ id }) => id);
     },
     Tools,
+    Over: OpenedPictures,
     Page: HouseholdPage,
     Found: FoundRow,
   };

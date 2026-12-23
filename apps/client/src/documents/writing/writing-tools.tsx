@@ -1,4 +1,5 @@
 import type { RowKind } from "@foyer/shared/documents";
+import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type HostInstance, ScrollView, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
@@ -133,6 +134,7 @@ function useFactsOf({ id }: On) {
     const plainItem = item && { ...item, icon: "" };
     return {
       kind: line ? (line.kind as RowKind) : null,
+      isPicture: line?.kind === LineKind.PICTURE,
       task: item?.task ?? false,
       date: when && shortWhenWords(when, clock),
       when: when && { starts: when.starts, ends: when.ends, timeZone: when.timeZone },

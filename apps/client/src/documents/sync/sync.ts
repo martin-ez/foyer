@@ -19,8 +19,9 @@ import { Writing } from "./writing";
 /** A picture's files, as they're uploaded. */
 export type PictureFiles = { pictureId: string; picture: Uint8Array; thumbnail: Uint8Array };
 
-/** Sends a picture's files to the household, and says whether it has them. */
-export type UploadPicture = (files: PictureFiles) => Promise<boolean>;
+/** Sends a picture's files to the household. Gives null once it has them, or why it doesn't take
+ *  them, and throws when it can't be reached. */
+export type UploadPicture = (files: PictureFiles) => Promise<{ refused: string } | null>;
 
 /** Where a picture made on this device is, until the household has its line. */
 export type PictureState = "waiting" | "sending" | "sent" | "failed";
@@ -55,6 +56,8 @@ export type SyncOptions = {
   uploadPicture: UploadPicture;
   /** Told of each change the household refuses. */
   onRefused?: (refused: RefusedChange) => void;
+  /** Told why the household doesn't take a picture, which stays here as one that failed. */
+  onPictureRefused?: (why: string) => void;
   /** Told of each item or line that goes, just before it does, with the member who deleted it, or
    *  none when it moved out of this member's sight. */
   onGone?: (id: string, deletedBy: string) => void;
@@ -536,11 +539,15 @@ export class Sync {
     this.#pictures.set(pictureId, "sending");
     this.#publish();
     const files = await this.pictureFiles(pictureId);
-    const has = files !== null && (await this.#options.uploadPicture(files).catch(() => false));
+    const answer = files && (await this.#options.uploadPicture(files).catch(() => "unreachable"));
+    const has = files !== null && answer === null;
     if (this.#pictures.has(pictureId)) {
       this.#pictures.set(pictureId, has ? "sent" : this.#isOnline() ? "failed" : "waiting");
       if (has) this.#storage.keepPicture({ ...files, uploaded: true });
       this.#publish();
+      if (answer !== null && typeof answer === "object") {
+        this.#options.onPictureRefused?.(answer.refused);
+      }
     }
     this.#next();
     this.#uploadNext();

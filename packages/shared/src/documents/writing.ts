@@ -145,28 +145,20 @@ export function addRow({ id, rows }: DocumentRows, isInbox: boolean): Written {
   return { id: itemId, changes: [change({ case: "itemCreate", value })] };
 }
 
-/** Adds pictures to a document, one after another, each on a line of its own: in place of the row
- *  `at` when it's text without words, and after it otherwise. Gives the line of each, with the
- *  changes that add it, which can wait for its files without holding up the others. */
-export function addPictures(
+/** Adds a picture to a document, on a line of its own: in place of the row `at` when it's text
+ *  without words, after it otherwise, and first when there's none. */
+export function addPicture(
   { id: parentId, rows }: DocumentRows,
   at: string | null,
-  pictures: readonly PictureValue[],
-): Written[] {
+  picture: PictureValue,
+): Written {
   const row = rows.find(({ id }) => id === at);
   const isReplaced = row?.is === "line" && row.line.kind === LineKind.TEXT && row.line.text === "";
-  const ids = pictures.map(() => newId());
-  const moves = moveRows({ id: parentId, rows }, ids, row?.id ?? null);
-  const added = pictures.map((picture, index): Written => {
-    const id = ids[index] ?? "";
-    const place = moves.find((each) => each.case === "move" && each.value.id === id);
-    const position = place?.case === "move" ? place.value.position : "";
-    const value = { lineId: id, parentId, position, kind: LineKind.PICTURE, picture };
-    return { id, changes: [change({ case: "lineCreate", value })] };
-  });
-  const others = moves.filter((each) => each.case === "move" && !ids.includes(each.value.id));
-  added[0]?.changes.unshift(...others, ...(isReplaced ? [deletes(row.id)] : []));
-  return added;
+  const id = newId();
+  const { position, changes } = placeAfter(parentId, rows, id, row?.id ?? null);
+  const value = { lineId: id, parentId, position, kind: LineKind.PICTURE, picture };
+  const added = change({ case: "lineCreate", value });
+  return { id, changes: [...changes, ...(isReplaced ? [deletes(row.id)] : []), added] };
 }
 
 /** Opens a line of text as a document to write in: its first sentence is the title, the rest goes

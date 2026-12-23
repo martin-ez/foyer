@@ -18,6 +18,7 @@ import { MarkTool, Tool, useToolColour } from "./tool";
 export type OnFacts = {
   /** The kind of line, or null on an item. */
   kind: RowKind | null;
+  isPicture: boolean;
   task: boolean;
   /** The date in few words, or null without one. */
   date: string | null;
@@ -25,7 +26,7 @@ export type OnFacts = {
 };
 
 /** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
- *  or on those chosen in it, and on an item, on the item. */
+ *  or on those chosen in it, and on an item or a picture, on that. */
 export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
   const editor = useEditor();
   const styles = useStyles();
@@ -38,7 +39,9 @@ export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
         style={styles.tools}
         contentContainerStyle={styles.inRow}
       >
-        {facts.kind === null ? (
+        {facts.isPicture ? (
+          <OnPicture on={on} hue={facts.space.hue} />
+        ) : facts.kind === null ? (
           <OnItem on={on} facts={facts} />
         ) : on.from === on.to ? (
           <OnLine on={on} kind={facts.kind} hue={facts.space.hue} />
@@ -118,6 +121,28 @@ function OnLine({ on, kind, hue }: { on: On; kind: RowKind; hue: Hue }) {
         label="Give it a date"
         hue={hue}
         onPress={() => editor.openPanel("date")}
+      />
+    </>
+  );
+}
+
+function OnPicture({ on, hue }: { on: On; hue: Hue }) {
+  const editor = useEditor();
+  return (
+    <>
+      <Tool
+        mark={<Mark icon="openPicture" />}
+        word="Open"
+        label="Open the picture"
+        hue={hue}
+        onPress={() => editor.pictures.open(on)}
+      />
+      <Tool
+        mark={<Mark icon="delete" />}
+        word="Delete"
+        label="Delete the picture"
+        hue={hue}
+        onPress={() => editor.deleteOn(on)}
       />
     </>
   );

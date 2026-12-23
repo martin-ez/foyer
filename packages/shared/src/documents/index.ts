@@ -121,7 +121,7 @@ export {
   withoutTime,
 } from "./when";
 export {
-  addPictures,
+  addPicture,
   addRow,
   type DocumentRows,
   holdsWords,

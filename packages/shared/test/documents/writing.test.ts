@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import {
-  addPictures,
+  addPicture,
   addRow,
   type ChangeValue,
   type DocumentRow,
@@ -206,28 +206,29 @@ describe("moving a row between documents", () => {
   });
 });
 
-describe("adding pictures", () => {
-  const picture = (pictureId: string) => ({ pictureId, width: 400, height: 300 });
-  const placesOf = (added: { changes: ChangeValue[] }[]) =>
-    added.flatMap(({ changes }) =>
-      changes.flatMap((each) => (each.case === "lineCreate" ? [each.value.position] : [])),
-    );
+describe("adding a picture", () => {
+  const picture = { pictureId: "1", width: 4, height: 3 };
 
-  it("puts each on a line of its own, in order, after the row someone is on", () => {
+  it("puts it on a line of its own after the row someone is on, or first", () => {
     const rows = rowsOf(line("a"), line("b"));
-    const added = addPictures({ id: home, rows }, "a", [picture("1"), picture("2")]);
-    expect(added.map(({ changes }) => changes)).toMatchObject([
-      [{ case: "lineCreate", value: { parentId: home, kind: PICTURE, picture: picture("1") } }],
-      [{ case: "lineCreate", value: { parentId: home, kind: PICTURE, picture: picture("2") } }],
-    ]);
-    const [first = "", second = ""] = placesOf(added);
-    expect("A" < first && first < second && second < "B").toBe(true);
+    const { id, changes } = addPicture({ id: home, rows }, "a", picture);
+    const value = { lineId: id, parentId: home, kind: PICTURE, picture };
+    expect(changes).toMatchObject([{ case: "lineCreate", value }]);
+    const placeOf = ({ changes: [made] }: { changes: ChangeValue[] }) =>
+      made?.case === "lineCreate" ? made.value.position : "";
+    const [after, first] = [
+      placeOf({ changes }),
+      placeOf(addPicture({ id: home, rows }, null, picture)),
+    ];
+    expect(first < "A" && "A" < after && after < "B").toBe(true);
   });
 
-  it("puts them in place of a line of text without words", () => {
+  it("puts it in place of a line of text without words", () => {
     const rows = rowsOf(line("a"), line("b", { text: "" }));
-    const [{ changes } = { changes: [] }] = addPictures({ id: home, rows }, "b", [picture("1")]);
-    expect(changes).toMatchObject([{ case: "delete", value: { id: "b" } }, { case: "lineCreate" }]);
+    expect(addPicture({ id: home, rows }, "b", picture).changes).toMatchObject([
+      { case: "delete", value: { id: "b" } },
+      { case: "lineCreate" },
+    ]);
   });
 });
 

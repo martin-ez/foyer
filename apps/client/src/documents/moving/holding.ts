@@ -35,6 +35,8 @@ export class Holding {
   readonly held = new Store<Held | null>(null);
   readonly over = new Store<Over | null>(null);
   readonly chosen = new Store<Chosen | null>(null);
+  /** The page that files are dragged over, from outside Foyer. */
+  readonly dropping = new Store<Paper | null>(null);
   /** Whether the spaces show for the chosen rows to go to. */
   readonly sending = new Store(false);
   readonly views: HeldViews = { card: null, spaces: null, tiles: new Map() };

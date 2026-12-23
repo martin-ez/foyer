@@ -116,7 +116,7 @@ describe("what a line starts with", () => {
     page.press("Enter");
     page.type("/");
     const { choices = [] } = page.editor.slash.get() ?? {};
-    page.press("ArrowDown", "ArrowRight");
+    page.press("ArrowDown", "ArrowRight", "ArrowDown", "ArrowLeft");
     const lit = choices[page.editor.slash.get()?.lit ?? -1];
     expect(lit?.name).toBe("Bullets");
     page.press("Enter");

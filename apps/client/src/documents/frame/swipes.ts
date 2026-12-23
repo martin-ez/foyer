@@ -1,7 +1,8 @@
 import { useMemo, useRef } from "react";
 import { type GestureResponderEvent, PanResponder, type PanResponderInstance } from "react-native";
 
-const fromEdge = 28;
+/** How far from the screen's left edge a finger can start to swipe back, in points. */
+export const fromEdge = 28;
 const takesAfter = 8;
 const quick = 0.35;
 

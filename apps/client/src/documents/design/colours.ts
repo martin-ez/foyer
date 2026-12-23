@@ -59,6 +59,8 @@ const paperAndInk = {
   heldShadow: ["rgba(60,48,30,.42)", "rgba(0,0,0,.42)"],
   /** Under what barely lies over the page, or close to it. */
   closeShadow: ["rgba(60,48,30,.14)", "rgba(0,0,0,.14)"],
+  /** Around a picture. */
+  pictureEdge: ["rgba(60,48,30,.10)", "rgba(0,0,0,.10)"],
   /** Over the page behind a question. */
   dim: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
 } satisfies Record<string, Pair>;

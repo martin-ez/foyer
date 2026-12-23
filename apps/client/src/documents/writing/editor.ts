@@ -1,4 +1,5 @@
 import {
+  addPicture,
   addRow,
   buildsOn,
   type ChangeValue,
@@ -41,8 +42,10 @@ import { clock } from "../household/clock";
 import { whenWords } from "../household/date-words";
 import { type Household, offlineWords } from "../household/household";
 import type { HouseholdView } from "../household/view";
+import type { Photos } from "../pictures/photos";
+import { Pictures } from "../pictures/pictures";
 import { holdsOf } from "../sync/rows";
-import type { Sync } from "../sync/sync";
+import type { PictureFiles, Sync } from "../sync/sync";
 import type { Writing } from "../sync/writing";
 import { Moves } from "./moves";
 import type { Paper } from "./paper";
@@ -65,6 +68,15 @@ import {
 
 /** What a tool opens in the keyboard's place. */
 export type Panel = "kind" | "date" | "space" | "icon";
+
+/** Where pictures go in a document: in place of the row `rowId` when it's text without words, and
+ *  after it otherwise. When that row has gone they go after `aboveId`, and first without either. */
+export type Spot = {
+  paper: Paper;
+  parentId: string;
+  rowId: string | null;
+  aboveId: string | null;
+};
 
 /** Where someone is on a page: in a row, or in the page's title. */
 export type At = { paper: Paper; id: string; parentId: string; isTitle: boolean };
@@ -106,6 +118,7 @@ export class Editor {
   readonly wanted = new Store<WantedCaret | null>(null);
   /** Moves and deletes rows, one or several at once. */
   readonly moves: Moves;
+  readonly pictures: Pictures;
   readonly #undo: Undo<At>;
   readonly #household: Household;
   readonly #sync: Sync;
@@ -122,7 +135,7 @@ export class Editor {
   #wordsToLink: { from: number; to: number } | null = null;
   #typesOn = false;
 
-  constructor(household: Household, sync: Sync, places: Places) {
+  constructor(household: Household, sync: Sync, places: Places, photos: Photos) {
     this.#household = household;
     this.#sync = sync;
     this.#places = places;
@@ -131,6 +144,7 @@ export class Editor {
       putBack: (typed) => this.#putBack(typed),
     });
     this.moves = new Moves(household, this, this.nameOf);
+    this.pictures = new Pictures(household, this, photos);
   }
 
   /** Follows the household and where someone is until the function it gives is called. */
@@ -309,12 +323,59 @@ export class Editor {
     return false;
   }
 
-  /** Turns the line someone is on into what they chose from the list `/` opens. */
+  /** Turns the line someone is on into what they chose from the list `/` opens, or lets them pick
+   *  pictures to go in its place. */
   take({ kind }: SlashChoice) {
     this.#undo.together(() => {
       this.#say("", 0);
-      this.turn(kind);
+      this.turn(kind === LineKind.PICTURE ? LineKind.TEXT : kind);
     });
+    if (kind === LineKind.PICTURE) this.pictures.pick();
+  }
+
+  /** Where pictures go for what someone is on, or null when they're nowhere. */
+  spot(): Spot | null {
+    const on = this.on.get();
+    if (!on) return null;
+    const { paper, parentId, id } = on;
+    if (on.isTitle) return { paper, parentId: paper.id, rowId: null, aboveId: null };
+    const rows = this.#rowsIn(parentId);
+    const above = rows[rows.findIndex((row) => row.id === id) - 1];
+    return { paper, parentId, rowId: id, aboveId: above?.id ?? null };
+  }
+
+  /** Adds a picture's line, as part of what someone did when `done` was the last thing. Gives null
+   *  when the document it goes in has gone. */
+  addPicture(
+    { paper, parentId, rowId, aboveId }: Spot,
+    files: PictureFiles,
+    size: { width: number; height: number },
+    done: Done | null,
+  ): { id: string; done: Done } | null {
+    const on = this.on.get();
+    if (on && on.id === rowId && !on.isTitle) this.#leaveToPicture(on);
+    if (!this.#view.item(parentId)) return null;
+    const rows = this.#rowsIn(parentId);
+    const isThere = (id: string | null) => rows.some((row) => row.id === id);
+    const isFirst = rowId === null || aboveId === null;
+    const at = [rowId, aboveId].find(isThere) ?? (isFirst ? null : (rows.at(-1)?.id ?? null));
+    const picture = { pictureId: files.pictureId, ...size };
+    const { id, changes } = addPicture({ id: parentId, rows }, at, picture);
+    const made: { done: Done | null } = { done: null };
+    this.#withOpened(changes, (all) => {
+      made.done = this.#undo.addPicture(files, all, done);
+      return true;
+    });
+    paper.noteTyped(id);
+    this.#changedPages.add(paper.id);
+    return made.done && { id, done: made.done };
+  }
+
+  /** Starts typing in a picture's caption, unless someone is typing elsewhere or has left its
+   *  page. */
+  writeCaption(at: At) {
+    if (this.on.get() || !this.#papers.has(at.paper)) return;
+    this.goTo(at, this.#lengthAt(at));
   }
 
   /** Starts linking something where the caret is, as typing `@` does, or finds what's called as the
@@ -447,7 +508,7 @@ export class Editor {
 
   /** Puts what someone is on inside the item above it, which unfolds. */
   putInside() {
-    this.#moveOn((on) => this.moves.putInside(on.paper, [on.id]));
+    this.#moveOn((on) => !this.#isPicture(on) && this.moves.putInside(on.paper, [on.id]));
   }
 
   /** Takes what someone is on out of the item it's in, to the place after it. */
@@ -458,6 +519,13 @@ export class Editor {
   /** Moves what someone is on past the row above it, or below. */
   step(way: "up" | "down") {
     this.#moveOn((on) => !on.isTitle && this.moves.step([on.id], way));
+  }
+
+  /** Deletes what someone is on, and stops typing there. */
+  deleteOn(on: On) {
+    this.moves.delete([on.id], () => {
+      if (this.on.get()?.id === on.id) this.stop();
+    });
   }
 
   /** Makes the chosen words bold or italic, or plain again. */
@@ -701,10 +769,21 @@ export class Editor {
     if (on.typing) this.#keepCaret();
   }
 
-  #deleteOn(on: On) {
-    this.moves.delete([on.id], () => {
-      if (this.on.get()?.id === on.id) this.stop();
-    });
+  #isPicture(at: At): boolean {
+    const row = this.row(at);
+    return row?.is === "line" && row.line.kind === LineKind.PICTURE;
+  }
+
+  #leaveToPicture(on: On) {
+    if (on.text !== "") return this.stop();
+    if (this.#isDraft(on.id)) {
+      this.#row = null;
+      this.#showDrafts();
+    }
+    this.#household.act(() => this.#writing?.leave());
+    this.#writing = null;
+    this.on.set(null);
+    this.#closeLists();
   }
 
   #isAsTyped({ at, after }: Typed<At>): boolean {
@@ -912,12 +991,13 @@ export class Editor {
     const pieces = this.piecesOn(on);
     const words = shownIn(pieces);
     const isInside = on.parentId !== on.paper.id;
-    if (words === "") {
+    const isPicture = this.#isPicture(on);
+    if (words === "" && !isPicture) {
       if (isInside) return this.#isDraft(on.id) ? this.#takeDraftOut(on) : this.takeOut();
       const isPlain = row.is === "line" && row.line.kind === LineKind.TEXT;
       if (!isPlain) return this.turn(LineKind.TEXT);
     }
-    if (words !== "" && on.to === 0) return this.#addAbove(on, row);
+    if (words !== "" && on.to === 0 && !isPicture) return this.#addAbove(on, row);
     const parts = partedAt(pieces, on.from, on.to);
     const rest = this.item(on) ? textOf(on.text.slice(on.to).trimStart()) : parts.after;
     const kept = this.item(on) ? on.text.slice(0, on.from).trimEnd() : parts.before;
@@ -983,6 +1063,7 @@ export class Editor {
   #backspace(on: On, isRepeated: boolean): boolean {
     const row = this.row(on);
     if (!row) return false;
+    if (this.#isPicture(on)) return true;
     const isEmpty = on.text === "";
     const isPlain = row.is === "line" && row.line.kind === LineKind.TEXT;
     if (!isPlain) {
@@ -994,7 +1075,7 @@ export class Editor {
       const holds = this.#holds(on.id);
       const isHeld = holds.rows || holds.ink || (row.is === "item" && row.item.when !== undefined);
       if (row.is === "item" && isHeld) {
-        if (isEmpty && !isRepeated) this.#deleteOn(on);
+        if (isEmpty && !isRepeated) this.deleteOn(on);
         return true;
       }
       this.turn(LineKind.TEXT);
@@ -1058,7 +1139,7 @@ export class Editor {
 
   #takesWords(at: At): boolean {
     const row = this.row(at);
-    return row !== null && (row.is === "item" || holdsWords(row.line));
+    return row !== null && (row.is === "item" || holdsWords(row.line) || this.#isPicture(at));
   }
 
   #lengthAt(at: At): number {

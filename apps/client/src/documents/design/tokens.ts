@@ -47,6 +47,8 @@ export const paces = {
   unfold: { duration: 160, curve: curves.fade },
   /** A month taking its place after a swipe, and a wheel after a turn. */
   turn: { duration: 240, curve: curves.settle },
+  /** A picture opening large, and going back. */
+  picture: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
@@ -143,6 +145,11 @@ const kinds = {
   underMark: { face: gabarito, size: 13, line: 16, weight: 500, colour: "ink" },
   /** How many rows are chosen. */
   chosenCount: { face: gabarito, size: 15, line: 22, weight: 500, colour: "ink" },
+  /** What a picture shows, under it, and under one that's opened. */
+  caption: { face: shantell, size: 15, line: 22, weight: 450, colour: "label" },
+  openedCaption: { face: shantell, size: 17, line: 25, weight: 450, colour: "ink" },
+  /** Over a picture, such as that it's being sent. */
+  onPicture: { face: gabarito, size: 13, line: 18, weight: 500, colour: "ink" },
   /** What a message says. */
   message: { face: gabarito, size: 15, line: 20, weight: 500, colour: "onInk" },
 } satisfies Record<string, Set>;
@@ -233,6 +240,9 @@ export const sizes = {
   /** A space to send something to, and what can be done with the rows someone chose. */
   spaceTile: 74,
   tile: 56,
+  /** The tallest a picture is on a page, and the widest its caption. */
+  picture: 320,
+  caption: 480,
 } as const;
 
 /** How much of the screen's top and bottom stays clear on a device that draws nothing there. */
@@ -252,6 +262,9 @@ export const radii = {
   row: 11,
   /** Messages. */
   message: 14,
+  /** A picture on a page, and one that's opened. */
+  picture: 12,
+  openedPicture: 10,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
   /** Buttons, which are fully round. */

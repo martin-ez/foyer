@@ -8,7 +8,7 @@ import { Store } from "../frame/store";
 import { foresee } from "../sync/foresee";
 import type { RefusedChange } from "../sync/outbox";
 import type { Rows } from "../sync/rows";
-import type { Sync, SyncState } from "../sync/sync";
+import type { PictureFiles, Sync, SyncState } from "../sync/sync";
 import { HouseholdView } from "./view";
 
 /** The household as the pages show it, in step with `sync`. What the person does shows at once, and
@@ -17,6 +17,8 @@ export class Household {
   readonly view: Store<HouseholdView>;
   /** Who else is writing where, by the line's or the item's id. */
   readonly writers = new Store<SyncState["writers"]>(new Map());
+  /** The pictures added here that the household doesn't have yet, by picture id. */
+  readonly pictures = new Store<SyncState["pictures"]>(new Map());
   readonly connection: Connection;
   /** Whether pages can show: what the device keeps is read, or on its first time, the household has
    *  sent everything or can't be reached. */
@@ -80,6 +82,21 @@ export class Household {
     return made;
   }
 
+  /** Makes changes that add a line for a picture, whose files are sent first. */
+  makePicture(files: PictureFiles, ...changes: ChangeValue[]) {
+    this.act(() => this.#sync.makePicture(files, ...changes));
+  }
+
+  /** The files of a picture the household doesn't have yet, or null for any other. */
+  pictureFiles(pictureId: string): Promise<PictureFiles | null> {
+    return this.#sync.pictureFiles(pictureId);
+  }
+
+  /** Sends a picture that couldn't be sent again. */
+  tryPictureAgain(pictureId: string) {
+    this.#sync.tryPictureAgain(pictureId);
+  }
+
   /** Shows changes nobody has made yet, only here, or none any more for null. */
   setDraft(changes: readonly ChangeValue[] | null) {
     this.#draft = changes && { changes, at: Date.now() };
@@ -115,7 +132,7 @@ export class Household {
   };
 
   #show() {
-    const { rows, loaded, complete, connection, writers, waiting } = this.#sync.state;
+    const { rows, loaded, complete, connection, writers, pictures, waiting } = this.#sync.state;
     const draft = this.#draft;
     if (this.#shown?.rows !== rows || this.#shown.draft !== draft) {
       this.#shown = { rows, draft };
@@ -125,6 +142,7 @@ export class Household {
     }
     this.connection.take(connection, waiting);
     this.writers.set(writers);
+    this.pictures.set(pictures);
     if (!loaded) return;
     if (complete || !this.connection.online.get()) this.complete.set(true);
     if (this.complete.get() || rows.item.size > 0) this.ready.set(true);

@@ -1,24 +1,14 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
 import { fingerHolds } from "../frame/finger";
-import type { PageParts } from "../frame/parts";
-import type { Paper } from "../writing/paper";
 import type { HeldViews, Holding } from "./holding";
-import { type LaidRow, placeFor } from "./landing";
+import { type PageRows, placeUnder } from "./place-under";
 
 /** What a hold needs of the page it's on, and of what shows over it while something is held. */
-export type HoldHost = {
-  paper: Paper;
-  parts: PageParts;
+export type HoldHost = PageRows & {
   holding: Holding;
   /** Whether a finger on a row can take hold of it now. */
   isFree: () => boolean;
-  /** The rows of the page as they're shown, top to bottom. */
-  rows: () => { id: string; parentId: string; isItem: boolean }[];
-  /** The last row in an item that isn't held. */
-  lastIn: (itemId: string) => string | null;
-  /** How many times larger than usual everything is drawn. */
-  scale: number;
   /** How far down the screen the page can scroll something up to, clear of the bar. */
   top: number;
 };
@@ -167,7 +157,9 @@ function follow(host: HoldHost, from: Point, pointer: () => Point): () => void {
     if (looks === looked) return;
     looked = looks;
     const had = JSON.stringify(holding.over.get());
-    holding.hover(point.y > spacesTop ? spaceUnder(views, point) : placeUnder(host, point, from));
+    const held = holding.held.get();
+    const place = held && placeUnder(host, held, { y: point.y, across: point.x - from.x });
+    holding.hover(point.y > spacesTop ? spaceUnder(views, point) : place && { place });
     if (had !== "null" && had !== JSON.stringify(holding.over.get())) tapFinger();
   };
   frame = requestAnimationFrame(each);
@@ -184,22 +176,6 @@ function placeCard(
   const down = Math.min(point.y - card.above * scale, spacesTop - card.clear * scale);
   view.style.transform = `translate(${left}px, ${down}px) rotate(${card.leans}deg)`;
   view.style.opacity = "1";
-}
-
-function placeUnder(host: HoldHost, point: Point, from: Point) {
-  const held = host.holding.held.get();
-  if (!held) return null;
-  const isHeld = new Set(held.ids);
-  const rows = host.rows().flatMap(({ id, parentId, isItem }): LaidRow[] => {
-    const element = host.parts.rows.get(id)?.row;
-    if (!element || isHeld.has(id) || isHeld.has(parentId)) return [];
-    const { top, bottom } = element.getBoundingClientRect();
-    return [{ id, parentId, isItem, top, bottom }];
-  });
-  const finger = { y: point.y, across: (point.x - from.x) / host.scale };
-  const place = placeFor(host.paper.id, rows, finger, held, host.lastIn);
-  const top = host.parts.scroll?.scrollTop ?? 0;
-  return place && { place: { ...place, y: Math.round(place.y + top) } };
 }
 
 function spaceUnder({ tiles }: HeldViews, { x, y }: Point) {

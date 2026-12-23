@@ -8,7 +8,7 @@ import { MovedView } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
-import { covered } from "./covered";
+import { covered, coveredWhole } from "./covered";
 import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts } from "./frame-context";
 import type { Library } from "./library";
@@ -37,6 +37,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const menu = useMenu(sizes.menu);
   const { trail } = useStore(places.place);
   const asking = useStore(question) !== null;
+  const isCovered = useStore(coveredWhole);
   const { name } = library.factsOf(lastOf(trail).id) ?? { name: "Foyer" };
   useEffect(() => {
     document.title = `${name} · Foyer`;
@@ -83,7 +84,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
-        <View {...inertWhen(searching || asking)} style={StyleSheet.absoluteFill}>
+        <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           <Menu open={menu.shown} seen={menu.inSight} onClose={menu.close} />
           <MovedView
             motion={menu.pageAside}
@@ -110,6 +111,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
             ) : null}
           </MovedView>
         </View>
+        <library.Over />
         {searching ? <Search onClose={() => setSearching(false)} /> : null}
         <QuestionView />
         <MessageView aboveAdd={adds} />

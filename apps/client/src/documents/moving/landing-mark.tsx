@@ -9,11 +9,13 @@ import { hueOf } from "../household/item-facts";
 import type { Paper } from "../writing/paper";
 import { useHolding } from "./holding-context";
 
-/** Shows on a page where the rows someone holds would land: a line between two rows, and a tint on
+/** Shows on a page where the rows someone holds, or the files they drag over it, would land: a line between two rows, and a tint on
  *  the item they'd go inside. It follows the finger without drawing the page again. */
 export function LandingMark({ paper, parts }: { paper: Paper; parts: PageParts }) {
-  const { held } = useHolding();
-  return useStore(held)?.paper === paper ? <Mark paper={paper} parts={parts} /> : null;
+  const { held, dropping } = useHolding();
+  const isHeld = useStore(held)?.paper === paper;
+  const isDropping = useStore(dropping) === paper;
+  return isHeld || isDropping ? <Mark paper={paper} parts={parts} /> : null;
 }
 
 function Mark({ paper, parts }: { paper: Paper; parts: PageParts }) {

@@ -8,13 +8,26 @@ import { Places } from "../../../client/src/documents/frame/places";
 import type { Trail } from "../../../client/src/documents/frame/trail";
 import { clock } from "../../../client/src/documents/household/clock";
 import { Household } from "../../../client/src/documents/household/household";
+import type { Photos } from "../../../client/src/documents/pictures/photos";
 import { Editor } from "../../../client/src/documents/writing/editor";
 import { Paper } from "../../../client/src/documents/writing/paper";
 import { shownIn } from "../../../client/src/documents/writing/words";
-import { itemCreate, lineCreate } from "./device";
+import { itemCreate, jpeg, lineCreate } from "./device";
 import type { OpenApp } from "./open-app";
 
 const today = "2026-12-22";
+
+/** A browser where files whose names end in ".jpg" are pictures, and no others are. Someone who's
+ *  asked to pick some picks one. */
+const photos: Photos = {
+  pick: async () => [new File([], "picked.jpg")],
+  prepare: async (file) =>
+    file.name.endsWith(".jpg")
+      ? { picture: jpeg(1600, 1200), thumbnail: jpeg(512, 384), width: 1600, height: 1200 }
+      : null,
+  show: () => "blob:here",
+  hide: () => {},
+};
 
 /** A page of the new app someone writes on, on a device with a keyboard: the household, the page's
  *  paper and the editor, without the views. */
@@ -37,8 +50,9 @@ export class OpenEditor {
     this.household = new Household(app.sync, () => {});
     this.household.follow();
     this.places = new Places(browserAt(`/new/${pageId}`), new OpenThings(), (id) => wayTo(id));
-    this.editor = new Editor(this.household, app.sync, this.places);
+    this.editor = new Editor(this.household, app.sync, this.places, photos);
     this.editor.follow();
+    this.editor.pictures.follow();
     this.editor.shown(this.paper);
   }
 
@@ -76,7 +90,10 @@ export class OpenEditor {
       [each, ...each.inside].map(({ row, parentId }) => {
         const stored = row.is === "item" ? row.item.title : row.line.text;
         const words = on?.id === row.id ? on.text : stored;
-        const mark = row.is === "line" ? ["", "", "# ", "## ", "- ", "1. "][row.line.kind] : null;
+        const mark =
+          row.is === "line"
+            ? ["", "", "# ", "## ", "- ", "1. ", "(picture) "][row.line.kind]
+            : null;
         const box = row.is === "item" && (row.item.task ? "[ ] " : "[] ");
         return `${parentId === this.paper.id ? "" : "  "}${mark ?? box}${words}`;
       }),
@@ -145,6 +162,17 @@ export class OpenEditor {
   type(words: string): void {
     this.#focus();
     for (const letter of words) this.#edit((before, after) => [before + letter, after]);
+  }
+
+  /** Pastes files with these names where someone is. */
+  async addPictures(...names: string[]): Promise<void> {
+    const spot = this.editor.spot();
+    if (!spot) throw new Error("Nobody is writing.");
+    await this.editor.pictures.add(
+      spot,
+      names.map((name) => new File([], name)),
+    );
+    this.#focus();
   }
 
   /** Pastes this text at the caret. */

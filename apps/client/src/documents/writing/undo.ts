@@ -2,6 +2,7 @@ import { type ChangeValue, idsChangedBy, takesBack, type Undoing } from "@foyer/
 import { messages } from "../frame/messages";
 import { clock } from "../household/clock";
 import type { Household } from "../household/household";
+import type { PictureFiles } from "../sync/sync";
 
 /** Words someone typed in a row or a title: what it said before, what it says now, and what was
  *  chosen in it before, which is where the caret goes back to. */
@@ -55,6 +56,18 @@ export class Undo<Place extends { id: string }> {
   make(...changes: ChangeValue[]): Done | null {
     const undoing = this.#changed(changes);
     return undoing && this.#note({ undoing }, changes.flatMap(idsChangedBy));
+  }
+
+  /** Adds a picture with changes that make its line, as part of something they did when that was the
+   *  last thing. */
+  addPicture(files: PictureFiles, changes: ChangeValue[], done: Done | null): Done {
+    const undoing = this.#changedBy(changes, () => this.#household.makePicture(files, ...changes));
+    const last = this.#entries.at(-1);
+    if (!done || last?.id !== done.id) {
+      return this.#note({ undoing }, changes.flatMap(idsChangedBy));
+    }
+    last.parts.push({ undoing });
+    return last;
   }
 
   /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
@@ -128,8 +141,16 @@ export class Undo<Place extends { id: string }> {
 
   #changed(changes: readonly ChangeValue[]): Undoing | null {
     if (changes.length === 0) return null;
+    let isMade = true;
+    const undoing = this.#changedBy(changes, () => {
+      isMade = this.#household.make(...changes);
+    });
+    return isMade ? undoing : null;
+  }
+
+  #changedBy(changes: readonly ChangeValue[], make: () => void): Undoing {
     const before = this.#household.view.get().rows;
-    if (!this.#household.make(...changes)) return null;
+    make();
     const after = this.#household.view.get().rows;
     return takesBack(before, after, changes, clock.get().today);
   }

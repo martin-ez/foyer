@@ -2,15 +2,18 @@ import { linkAlone } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { useEffect } from "react";
 import { View } from "react-native";
-import { stylesFrom } from "../design/design";
+import { stylesFrom, useDesign } from "../design/design";
 import { ItemMark } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
+import { clipped } from "../design/views";
 import { Words } from "../design/words";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
 import { itemFacts } from "../household/item-facts";
+import { Photo } from "../pictures/photo";
+import { pictureOf } from "../pictures/picture-of";
 import { useEditor } from "../writing/editor-context";
 import type { Held } from "./holding";
 import { useHolding } from "./holding-context";
@@ -28,6 +31,7 @@ export function HeldCard({ held }: { held: Held }) {
   const household = useHousehold();
   const clock = useClock();
   const styles = useStyles();
+  const { sizes } = useDesign();
   const { id, ids } = held;
   const row = useView((view) => {
     const line = view.rows.line.get(id);
@@ -35,6 +39,7 @@ export function HeldCard({ held }: { held: Held }) {
     return {
       item: item ? itemFacts(view, item, { clock, since: held.paper.since }) : null,
       kind: line?.kind ?? null,
+      picture: line ? pictureOf(line) : null,
     };
   });
   useEffect(() => {
@@ -61,6 +66,11 @@ export function HeldCard({ held }: { held: Held }) {
           {...(tickedBy ? { tickedBy } : {})}
         />
       ) : null}
+      {row.picture ? (
+        <View style={[styles.picture, clipped]}>
+          <Photo picture={row.picture} width={sizes.touch} ahead />
+        </View>
+      ) : null}
       {row.kind === LineKind.BULLET ? <Words kind="text">•</Words> : null}
       <Words kind={kind} tone={tickedBy ? "label" : "ink"} numberOfLines={1} style={styles.name}>
         {moves.nameOf(id)}
@@ -70,7 +80,7 @@ export function HeldCard({ held }: { held: Held }) {
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, radii, sizes, spacing }) => ({
   card: {
     position: "absolute",
     left: spacing.beside,
@@ -87,5 +97,6 @@ const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
     opacity: 0,
     pointerEvents: "none",
   },
+  picture: { width: sizes.touch, height: sizes.touch, borderRadius: radii.openedPicture },
   name: { flex: 1, minWidth: 0 },
 }));

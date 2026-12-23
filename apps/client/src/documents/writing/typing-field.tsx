@@ -1,4 +1,5 @@
 import {
+  type ClipboardEvent,
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
@@ -119,6 +120,13 @@ export function TypingField({
     if (altKey || (shiftKey && key !== "Enter") || !editor.press(key, repeat)) return;
     isDone();
   };
+  const pasted = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const { files, types } = event.clipboardData;
+    const spot = editor.spot();
+    if (files.length === 0 || types.includes("text/plain") || !spot) return;
+    event.preventDefault();
+    editor.pictures.add(spot, [...files]);
+  };
   const left = ({ relatedTarget }: FocusEvent) => {
     const on = editor.on.get();
     const goesOn = relatedTarget instanceof Element && relatedTarget.hasAttribute(ours);
@@ -145,6 +153,7 @@ export function TypingField({
         editor.choose(at.id, selectionStart, selectionEnd)
       }
       onKeyDown={pressed}
+      onPaste={pasted}
       onBlur={left}
       style={{
         ...fieldOver(text[kind], colours.pens[household.penOf(household.memberId)]),

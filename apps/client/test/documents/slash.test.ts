@@ -23,8 +23,9 @@ describe("slashChoices", () => {
     slashChoices(typed, isTask).map(({ name }) => name);
 
   it("offers everything the line isn't yet", () => {
-    expect(names("")).toEqual(["Task", "Heading", "Small heading", "Bullets", "Numbers"]);
-    expect(names("", true)).toEqual(["Text", "Heading", "Small heading", "Bullets", "Numbers"]);
+    const others = ["Picture", "Heading", "Small heading", "Bullets", "Numbers"];
+    expect(names("")).toEqual(["Task", ...others]);
+    expect(names("", true)).toEqual(["Text", ...others]);
   });
 
   it("narrows to those with a word that starts with what's typed", () => {

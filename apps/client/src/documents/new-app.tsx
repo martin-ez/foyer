@@ -9,6 +9,7 @@ import { PaintMixed } from "./design/paint";
 import { pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
 import type { Library } from "./frame/library";
+import { messages } from "./frame/messages";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
 import { useStore } from "./frame/store";
@@ -21,6 +22,7 @@ import { HouseholdContext, useView } from "./household/household-context";
 import { libraryOf } from "./household/library";
 import { Holding } from "./moving/holding";
 import { HoldingContext } from "./moving/holding-context";
+import { browserPhotos } from "./pictures/browser-photos";
 import { signInWithGoogle, useSession } from "./session";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
@@ -111,6 +113,7 @@ function InStep({
   const sync = useSync(memberId, {
     onEnded,
     onRefused: (refused) => told.household?.sayRefused(refused),
+    onPictureRefused: (why) => messages.say(why),
     onGone: (...gone) => told.household?.noteGone(...gone),
   });
   const [household] = useState(() => new Household(sync, signOut));
@@ -152,14 +155,19 @@ function Ready({
   wayTo = pages.wayTo;
   places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
   const at = places;
-  const [editor] = useState(() => new Editor(household, sync, at));
+  const [editor] = useState(() => new Editor(household, sync, at, browserPhotos));
   const [holding] = useState(() => new Holding(editor, household));
   const library = useMemo(
     () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
     [pages, editor],
   );
   useLayoutEffect(() => {
-    const stops = [editor.follow(), holding.follow(), followPages(household, at)];
+    const stops = [
+      editor.follow(),
+      editor.pictures.follow(),
+      holding.follow(),
+      followPages(household, at),
+    ];
     return () => {
       for (const stop of stops) stop();
     };

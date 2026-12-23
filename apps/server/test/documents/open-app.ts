@@ -1,15 +1,14 @@
 import { env, exports } from "cloudflare:workers";
 import { create } from "@bufbuild/protobuf";
-import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { deviceParameter, newId, syncPath } from "@foyer/shared/documents";
 import { ChangeSchema } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
-import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { expect, vi } from "vitest";
 import type { OpenSocket, SocketEvents } from "../../../client/src/documents/sync/connection";
 import type { RefusedChange } from "../../../client/src/documents/sync/outbox";
 import { memoryStorage, type Storage } from "../../../client/src/documents/sync/storage";
 import { type PictureFiles, Sync, type SyncState } from "../../../client/src/documents/sync/sync";
+import { uploadsOver } from "../../../client/src/documents/sync/upload";
 import type { Writing } from "../../../client/src/documents/sync/writing";
 import { type ChangeInit, change } from "./device";
 
@@ -51,6 +50,8 @@ export async function closeApps(): Promise<void> {
 export class OpenApp {
   readonly sync: Sync;
   readonly refused: RefusedChange[] = [];
+  /** Why the household didn't take pictures. */
+  readonly refusedPictures: string[] = [];
   /** What the app was told is gone, by its id, with who deleted it. */
   readonly gone: [id: string, deletedBy: string][] = [];
   /** Whether the app's person was told that nobody is signed in any more. */
@@ -71,6 +72,7 @@ export class OpenApp {
       openSocket: this.#openSocket,
       uploadPicture: (files) => this.#upload(files),
       onRefused: (refused) => this.refused.push(refused),
+      onPictureRefused: (why) => this.refusedPictures.push(why),
       onGone: (...gone) => this.gone.push(gone),
       onEnded: () => {
         this.ended = true;
@@ -214,14 +216,13 @@ export class OpenApp {
     };
   };
 
-  async #upload(files: PictureFiles): Promise<boolean> {
-    if (!this.#connected || this.failUploads) return false;
+  async #upload(files: PictureFiles) {
+    if (!this.#connected || this.failUploads) throw new Error("The household can't be reached.");
     const transport = createConnectTransport({
       baseUrl: backend,
       useBinaryFormat: true,
       fetch: (input, init) => request(new URL(input.toString()).pathname, this.#token, init),
     });
-    await createClient(PictureService, transport).upload(files);
-    return true;
+    return uploadsOver(transport)(files);
   }
 }

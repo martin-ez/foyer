@@ -879,6 +879,16 @@ describe("a picture", () => {
     await laptop.shows(() => expect(laptop.words(home)).toHaveLength(3));
   });
 
+  it("stays here when the household doesn't take it, and the app hears why", async () => {
+    const picture = { ...files(), picture: jpeg(2400, 1800) };
+    phone.makePicture(picture, lineOf(picture.pictureId));
+    await phone.shows(({ pictures }) => expect(pictures.get(picture.pictureId)).toBe("failed"));
+    expect(phone.refusedPictures).toEqual([
+      "A picture can't be more than 1920 pixels on its longest side.",
+    ]);
+    expect(await phone.sync.pictureFiles(picture.pictureId)).toMatchObject(picture);
+  });
+
   it("is sent from a browser that keeps nothing", async () => {
     const disk = { ...memoryStorage(), readPicture: async () => null };
     const app = await OpenApp.open(alex, { disk });
