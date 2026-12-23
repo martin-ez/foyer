@@ -11,7 +11,8 @@ import {
   type BudgetPlan,
 } from "../gen/foyer/documents/v1/draft_pb";
 import type { Item } from "../gen/foyer/documents/v1/item_pb";
-import { occurrenceAfter, parseRepeat } from "../repeat";
+import { occurrenceAfter } from "../repeat";
+import { budgetRuleOf } from "./often";
 
 /** The most characters a draft's name can have, counted as Unicode code points. */
 export const draftNameLimit = 100;
@@ -27,7 +28,7 @@ export function draftNameProblem(name: string): string | null {
  *  empty, already on or after `from`, or its rule can't count it. */
 export function dueFrom(due: string, repeat: string, from: string): string {
   if (due === "" || due >= from) return due;
-  const rule = parseRepeat(repeat);
+  const rule = budgetRuleOf(repeat);
   return (rule && occurrenceAfter(rule, due, addDays(from, -1))) ?? due;
 }
 

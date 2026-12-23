@@ -1,6 +1,6 @@
 import { budgetAmountLimit, timesAYear } from "./budget";
 import { addDays, addMonths, daysBetween, isIsoDate, monthOf } from "./dates";
-import { occurrenceAfter, parseRepeat, type RepeatRule } from "./repeat";
+import { occurrenceAfter, parseRepeat, type SeriesRule } from "./repeat";
 
 /** The highest yearly rate a Debt can have, in hundredths of a percent: 1,000%. */
 export const debtRateLimit = 100_000;
@@ -62,8 +62,18 @@ export function workOutDebt(
   today: string,
 ): DebtWorkedOut | null {
   const rule = parseRepeat(debt.repeat);
-  const perYear = rule && timesAYear(rule);
-  if (!rule || !perYear || !isIsoDate(debt.date)) return null;
+  return rule && workOutDebtBy(rule, debt, statements, today);
+}
+
+/** Works out a Debt whose rule is already read, as `workOutDebt` says. */
+export function workOutDebtBy(
+  rule: SeriesRule,
+  debt: { amount: number | bigint; date: string },
+  statements: Iterable<DebtStatementOn>,
+  today: string,
+): DebtWorkedOut | null {
+  const perYear = timesAYear(rule);
+  if (!perYear || !isIsoDate(debt.date)) return null;
   const known = [...statements].filter(({ on }) => on <= today).sort(bySetting);
   const base = known.at(-1);
   const rate = known.findLast((statement) => statement.rate !== undefined)?.rate;
@@ -117,7 +127,12 @@ export function paidOffBefore(
   statements: Iterable<DebtStatementOn>,
   day: string,
 ): boolean {
-  const payoff = workOutDebt(debt, statements, day)?.payoff;
+  return wasPaidOffBefore(workOutDebt(debt, statements, day), day);
+}
+
+/** Whether a Debt worked out on `day` was paid off before its month, as `paidOffBefore` says. */
+export function wasPaidOffBefore(worked: DebtWorkedOut | null, day: string): boolean {
+  const payoff = worked?.payoff;
   return payoff?.kind === "paid-off" && payoff.month < monthOf(day);
 }
 
@@ -131,7 +146,7 @@ function numbers({ payment, interest, due }: { payment: bigint; interest: bigint
   return due ? { payment: Number(payment), interest: Number(interest) } : null;
 }
 
-function* dueDatesAfter(rule: RepeatRule, anchor: string, after: string): Generator<string> {
+function* dueDatesAfter(rule: SeriesRule, anchor: string, after: string): Generator<string> {
   const { aligned, start } = startOnOrBefore(rule, anchor, after);
   for (let last = after; ; ) {
     const next = occurrenceAfter(aligned, start, last);
@@ -142,10 +157,10 @@ function* dueDatesAfter(rule: RepeatRule, anchor: string, after: string): Genera
 }
 
 function startOnOrBefore(
-  rule: RepeatRule,
+  rule: SeriesRule,
   anchor: string,
   day: string,
-): { aligned: RepeatRule; start: string } {
+): { aligned: SeriesRule; start: string } {
   if (anchor <= day) return { aligned: rule, start: anchor };
   const [year, month, dayOfMonth] = anchor.split("-").map(Number) as [number, number, number];
   const [dayYear, dayMonth] = day.split("-").map(Number) as [number, number];
