@@ -223,6 +223,40 @@ export async function fingerOn(page: Page): Promise<Finger> {
   };
 }
 
+/** Drags the row of the item `name` by the dots a mouse sees beside it, to the middle of `to` or to a
+ *  point of the window. */
+export async function dragByDots(
+  page: Page,
+  name: string,
+  to: Locator | Point,
+  whileHeld = async () => {},
+) {
+  const row = rowOf(page, name);
+  await row.scrollIntoViewIfNeeded();
+  await row.hover();
+  const dots = await middleOf(page.locator("[data-dots]").last());
+  await drag(page, dots, "x" in to ? to : await middleOf(to), whileHeld);
+}
+
+/** A point of the window. */
+export type Point = { x: number; y: number };
+
+/** Drags with a mouse from a point to another. */
+export async function drag(page: Page, from: Point, to: Point, whileHeld = async () => {}) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await whileHeld();
+  await page.mouse.up();
+}
+
+/** The middle of something on the page. */
+export async function middleOf(thing: Locator): Promise<Point> {
+  const box = await thing.boundingBox();
+  if (!box) throw new Error(`There's no ${thing} on the screen.`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 /** Waits until nothing on the page moves. */
 export async function untilNothingMoves(page: Page) {
   await page.waitForFunction(

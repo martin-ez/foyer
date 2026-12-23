@@ -3,10 +3,14 @@ import { useRef, useState } from "react";
 import { BudgetItemPage } from "../budget/budget-item-page";
 import { BudgetPage, HeadingPage, KindPage } from "../budget/budget-page";
 import { budgetPageId, kindAt } from "../budget/kinds";
+import { CalendarPage } from "../calendar/calendar-page";
 import { ComingUp } from "../calendar/coming-up";
+import { DayListPage } from "../calendar/day-list-page";
 import { DayPage } from "../calendar/day-page";
 import { MonthPage } from "../calendar/month-page";
+import { TodayHours } from "../calendar/today-hours";
 import { Words } from "../design/words";
+import { useColumn } from "../frame/column";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
@@ -29,15 +33,18 @@ import { repeatWords, whenWords } from "./date-words";
 import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { hoursOfToday } from "./library";
 import { TodayPage } from "./today-page";
 
 /** The page `id` of the household: a place everyone has, a day of the calendar, one of the Budget's
  *  or of Foyer's own, a space, or an item. */
 export function HouseholdPage({ id }: { id: string }) {
   const inboxId = useView((view) => view.inbox?.id ?? null);
+  const isBeside = useColumn() !== null;
   if (id === "today") return <TodayPage />;
-  if (id === "calendar") return <MonthPage />;
-  if (isIsoDate(id)) return <DayPage day={id} />;
+  if (id === hoursOfToday) return <TodayHours />;
+  if (id === "calendar") return isBeside ? <CalendarPage /> : <MonthPage />;
+  if (isIsoDate(id)) return isBeside ? <DayListPage day={id} /> : <DayPage day={id} />;
   if (id === settingsIds.settings) return <SettingsPage />;
   if (id === settingsIds.paint) return <PaintPage />;
   if (id === settingsIds.otherCalendars) return <OtherCalendarsPage />;

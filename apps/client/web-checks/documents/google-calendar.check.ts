@@ -127,10 +127,10 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await saveScreenshot(page, testInfo, "new-app-month-other-calendars");
   await openAddress(page, iso);
   await expect(titleOf(page, title)).toBeVisible();
-  const call = page.getByRole("button", {
-    name: /^Call with Lisbon, .* from Ana’s work calendar$/,
-  });
-  const closed = page.getByRole("button", { name: /^Office closed, day 1 of 3/ });
+  const call = page
+    .getByRole("button", { name: /^Call with Lisbon, .* from Ana’s work calendar$/ })
+    .first();
+  const closed = page.getByRole("button", { name: /^Office closed, day 1 of 3/i });
   await expect(closed).toBeVisible();
   await call.scrollIntoViewIfNeeded();
   await untilNothingMoves(page);
@@ -143,7 +143,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await page.waitForTimeout(400);
   await finger.slideTo(x + 80, y - 80);
   await finger.up();
-  await expect(page.getByRole("button", { name: spoken, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: spoken, exact: true }).first()).toBeVisible();
   await expect(page.getByRole("status")).toBeEmpty();
 
   await call.click();

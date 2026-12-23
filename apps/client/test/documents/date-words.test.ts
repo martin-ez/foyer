@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   countWords,
   dayInSentence,
+  dayInWeek,
   dayOfWords,
   dayTitle,
   dayWords,
@@ -39,6 +40,10 @@ describe("a day in words", () => {
     expect(dayInSentence("2026-12-21", clock.today)).toBe("today");
     expect(dayInSentence("2026-12-22", clock.today)).toBe("tomorrow");
     expect(dayInSentence("2027-01-01", clock.today)).toBe("Fri 1 Jan");
+  });
+
+  it("says a day among others near it", () => {
+    expect(dayInWeek("2026-12-25")).toBe("Fri 25");
   });
 
   it("says a whole day, and a month", () => {
@@ -143,6 +148,13 @@ describe("where something went", () => {
 
   it("says the days of what lasts several", () => {
     expect(movedWords(at("2026-12-26", "2026-12-28"), clock)).toBe("is now Sat 26 to Mon 28 Dec");
+  });
+
+  it("says the days something is on once its last one changed", () => {
+    expect(endWords(at("2026-12-26", "2026-12-28"), clock, true)).toBe(
+      "is now Sat 26 to Mon 28 Dec",
+    );
+    expect(endWords(at("2026-12-26"), clock, true)).toBe("is now only on Sat 26 Dec");
   });
 
   it("says how it goes on once every date moved", () => {

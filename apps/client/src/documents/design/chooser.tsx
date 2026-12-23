@@ -8,11 +8,14 @@ export function Chooser<Choice extends string>({
   name,
   choices,
   chosen,
+  isSnug = false,
   onChoose,
 }: {
   name: string;
   choices: readonly { choice: Choice; says: string }[];
   chosen: Choice;
+  /** Whether there's little room for it. */
+  isSnug?: boolean;
   onChoose: (choice: Choice) => void;
 }) {
   const styles = useStyles();
@@ -24,7 +27,7 @@ export function Chooser<Choice extends string>({
           role="button"
           aria-pressed={choice === chosen}
           onPress={() => onChoose(choice)}
-          style={[styles.choice, choice === chosen && styles.chosen]}
+          style={[styles.choice, isSnug && styles.snug, choice === chosen && styles.chosen]}
         >
           <Words kind="button" numberOfLines={1}>
             {says}
@@ -53,5 +56,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     borderWidth: lines.hair,
     borderColor: "transparent",
   },
+  snug: { paddingHorizontal: spacing.row },
   chosen: { borderColor: colours.edge, backgroundColor: colours.card },
 }));

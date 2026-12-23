@@ -20,15 +20,16 @@ export type Lane = {
   goesOn: { before: boolean; after: boolean };
 };
 
-/** The bars of what lasts several days in a week, each as high as the ones before it let it, the
- *  first to start on top, and the longest of those. Those on the same days are as `dates` has them. */
-export function lanesIn<Dated extends Pick<DatedItem, "place" | "first" | "last">>(
+/** The bars of `dates` that last several days in a week, or in fewer days, each as high as the ones
+ *  before it let it, the first to start on top, and the longest of those. Those on the same days are
+ *  as `dates` has them. */
+export function lanesIn<Dated extends Pick<DatedItem, "first" | "last">>(
   week: readonly string[],
   dates: readonly Dated[],
 ): (Lane & { date: Dated })[] {
   const [monday = "", sunday = ""] = [week[0], week.at(-1)];
   const lasting = dates
-    .filter(({ place, first, last }) => place === "days" && first <= sunday && last >= monday)
+    .filter(({ first, last }) => first <= sunday && last >= monday)
     .sort((one, other) => compare(one.first, other.first) || compare(other.last, one.last));
   const ends: number[] = [];
   return lasting.map((date) => {

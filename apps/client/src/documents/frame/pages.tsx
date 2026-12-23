@@ -29,6 +29,7 @@ import type { Place } from "./places";
 import { linkStage, openingStage, type Stage } from "./stage";
 import {
   backFrom,
+  companionOf,
   keyOf,
   lastOf,
   type Move,
@@ -64,7 +65,7 @@ export function Pages({
   children: ReactNode;
 }) {
   const frame = useFrame();
-  const { places } = frame;
+  const { places, library } = frame;
   const { colours, grow, beside } = useDesign();
   const { width, height: windowHeight } = useWindowDimensions();
   const isWide = fitOf(width) > 1;
@@ -74,6 +75,10 @@ export function Pages({
     other: null,
     prepared: null,
   }));
+  const columnsOf = useCallback(
+    (trail: Trail) => columnsIn(trail, library.besideOf, (each) => wideLayout(each, width, beside)),
+    [library, width, beside],
+  );
   const cover = useRef<HostInstance>(null);
   const parts = useRef(new Map<string, PageParts>());
   const running = useRef<Running | null>(null);
@@ -161,9 +166,7 @@ export function Pages({
     const { trail, other } = drawn;
     if (!other || running.current || runningBeside.current) return;
     if (isWide) {
-      const columns = movingColumns(other, trail, partsOf, (each) =>
-        wideLayout(each, width, beside),
-      );
+      const columns = movingColumns(columnsOf(other), columnsOf(trail), partsOf);
       const stage = besideStage({
         columns,
         leftRows: leftRows.current,
@@ -182,7 +185,7 @@ export function Pages({
     running.current = { stage, move };
     if (pulled) stage.motion.set(1 - pulled.share);
     else stage.motion.to(move.up ? 0 : 1, move.up ? stage.going : stage.coming, land);
-  }, [drawn, stageFor, land, isWide, width, height, grow, beside, partsOf]);
+  }, [drawn, stageFor, land, isWide, height, grow, beside, columnsOf, partsOf]);
 
   const inFront = useRef(drawn.trail);
   useLayoutEffect(() => {
@@ -244,9 +247,7 @@ export function Pages({
   );
   const parentFrame = useMemo(() => ({ ...frame, prepare, open }), [frame, prepare, open]);
 
-  const layers = isWide
-    ? columnLayers(drawn, boxes.current, (trail) => wideLayout(trail, width, beside))
-    : screenLayers(drawn);
+  const layers = isWide ? columnLayers(drawn, boxes.current, columnsOf) : screenLayers(drawn);
   for (const key of layers.keys()) partsOf(key);
   const columns = new Map<string, ColumnBox>();
   for (const { trail, front, box } of layers.values()) {
@@ -298,26 +299,39 @@ function screenLayers({ trail, other, prepared }: Drawn): Map<string, LayerOf> {
   return layers;
 }
 
+type ColumnOf = { page: Trail; index: number; box: ColumnBox | null; opened: Step | null };
+
+type Columns = ReadonlyMap<string, ColumnOf>;
+
+function columnsIn(
+  trail: Trail,
+  besideOf: (id: string) => string | null,
+  layoutOf: (trail: Trail) => WideLayout,
+): Columns {
+  const companion = companionOf(trail, besideOf);
+  const { columns, first } = layoutOf([...trail, ...companion]);
+  return new Map(
+    [...pagesOf(trail), ...companion.map((step): Trail => [step])].map((page, index) => {
+      const box = columns[index - first] ?? null;
+      return [sheetOf(page), { page, index, box, opened: trail[index + 1] ?? null }];
+    }),
+  );
+}
+
 function columnLayers(
   { trail, other, prepared }: Drawn,
   lastBoxes: ReadonlyMap<string, ColumnBox>,
-  layoutOf: (trail: Trail) => WideLayout,
+  columnsOf: (trail: Trail) => Columns,
 ): Map<string, LayerOf> {
-  const drawingsOf = (each: Trail | null): Drawings => {
-    const layout = each && layoutOf(each);
-    return new Map(
-      (each ? pagesOf(each) : []).map((page, index) => {
-        const box = layout?.columns[index - layout.first] ?? null;
-        return [sheetOf(page), { page, index, box, opened: each?.[index + 1] ?? null }];
-      }),
-    );
-  };
-  const [now, was, next] = [drawingsOf(trail), drawingsOf(other), drawingsOf(prepared)];
-  const [first] = layoutOf(trail).columns;
+  const none: Columns = new Map();
+  const now = columnsOf(trail);
+  const was = other ? columnsOf(other) : none;
+  const next = prepared ? columnsOf(prepared) : none;
+  const [first] = [...now.values()].flatMap(({ box }) => (box ? [box] : []));
   const layers = new Map<string, LayerOf>();
   for (const key of new Set([...now.keys(), ...was.keys(), ...next.keys()])) {
     const [isNow, wasOne, isNext] = [now.get(key), was.get(key), next.get(key)];
-    const { page, index } = (isNow ?? wasOne ?? isNext) as Drawing;
+    const { page, index } = (isNow ?? wasOne ?? isNext) as ColumnOf;
     const inSight = isNow?.box ? isNow : wasOne?.box ? wasOne : null;
     const front = isNow?.box != null;
     layers.set(key, {
@@ -332,32 +346,19 @@ function columnLayers(
   return layers;
 }
 
-type Drawing = { page: Trail; index: number; box: ColumnBox | null; opened: Step | null };
-
-type Drawings = ReadonlyMap<string, Drawing>;
-
 function pagesOf(trail: Trail): Trail[] {
   return trail.map((_, index) => upTo(trail, index));
 }
 
 function movingColumns(
-  from: Trail,
-  to: Trail,
+  before: Columns,
+  after: Columns,
   partsOf: (key: string) => PageParts,
-  layoutOf: (trail: Trail) => WideLayout,
 ): MovingColumn[] {
-  const boxesOf = (trail: Trail) => {
-    const { columns, first } = layoutOf(trail);
-    return new Map(
-      pagesOf(trail).map((page, index) => [sheetOf(page), columns[index - first] ?? null]),
-    );
-  };
-  const [before, after] = [boxesOf(from), boxesOf(to)];
-  const pages = [...pagesOf(to), ...pagesOf(from).filter((page) => !after.has(sheetOf(page)))];
-  return pages.flatMap((page): MovingColumn[] => {
-    const key = sheetOf(page);
-    const was = before.get(key) ?? null;
-    const now = after.get(key) ?? null;
+  const gone = [...before].filter(([key]) => !after.has(key));
+  return [...after, ...gone].flatMap(([key, { page }]): MovingColumn[] => {
+    const was = before.get(key)?.box ?? null;
+    const now = after.get(key)?.box ?? null;
     if (!was && !now) return [];
     const isLinked = lastOf(page).way === "link";
     const change = now

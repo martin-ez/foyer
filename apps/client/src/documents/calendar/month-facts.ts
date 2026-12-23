@@ -31,6 +31,7 @@ export function monthFacts(view: HouseholdView, clock: Clock, month: string): Mo
   const [first, last] = [weeks[0]?.[0] ?? month, weeks.at(-1)?.at(-1) ?? month];
   const dates = datesBetween(view, clock, first, last);
   const events = otherEventsBetween(view, clock, first, last);
+  const long = [...dates, ...events].filter(({ place }) => place === "days");
   const named = (date: DatedItem | DatedEvent): Named => {
     if (!("item" in date)) {
       return { place: date.id, name: date.title, hue: null, isDone: false, isToCome: false };
@@ -45,7 +46,7 @@ export function monthFacts(view: HouseholdView, clock: Clock, month: string): Mo
     };
   };
   return weeks.map((week) => {
-    const lanes = lanesIn<DatedItem | DatedEvent>(week, [...dates, ...events]);
+    const lanes = lanesIn<DatedItem | DatedEvent>(week, long);
     const bars = lanes.map(({ date, ...lane }) => ({ ...named(date), ...lane }));
     const days = week.map((day, index) => {
       const { hours, names, tasks } = holdsOn(dates, day);

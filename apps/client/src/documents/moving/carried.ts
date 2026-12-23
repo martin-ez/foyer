@@ -1,3 +1,4 @@
+import { placeAt } from "../calendar/day-grounds";
 import { spotOf } from "../frame/drop-spots";
 import type { HoldHost } from "./hold";
 import type { Over } from "./holding";
@@ -46,8 +47,8 @@ export function carriedOnPage(host: HoldHost, from: Point): Carried {
 
 const across = { left: -26, below: 10, goesInside: 90, top: 90, bottom: 70 };
 
-/** Rows carried over the `pages` that show side by side on a wide screen, the blocks of the levels
- *  above and the menu. */
+/** Rows carried over the `pages` that show side by side on a wide screen, the days of the calendar,
+ *  the blocks of the levels above and the menu. */
 export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<PageRows>): Carried {
   const { holding, scale } = host;
   const leftOf = ({ parts }: PageRows) => parts.page?.getBoundingClientRect().left ?? 0;
@@ -67,16 +68,21 @@ export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<Pa
       const spot = spotOf(element);
       under = [...pages].find(({ parts }) => parts.page?.contains(element)) ?? null;
       if (spot) return holding.takes(spot) ? { spot } : null;
+      const place = placeAt({ x, y });
+      if (place && place.over !== "list") {
+        const on = holding.goesOn(place);
+        return on && { on };
+      }
       const held = holding.held.get();
       if (!under || !held || !holding.canLandOn(under.paper)) return null;
       const isHome = under.paper === host.paper;
       const moved = x - from.x - (leftOf(under) - startedAt);
-      const place = placeUnder(
+      const landing = placeUnder(
         under,
         { ...held, wereInside: isHome && held.wereInside },
         { y, across: isHome ? moved : moved - across.goesInside * scale },
       );
-      return place && { paper: under.paper, place };
+      return landing && { paper: under.paper, place: landing };
     },
   };
 }

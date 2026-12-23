@@ -43,6 +43,9 @@ export type Library = {
   useFacts: (id: string, below?: string) => PageFacts | null;
   /** The way to a page through the places it lives in, or null when there's none. */
   wayTo: (id: string) => Trail | null;
+  /** The page that stands beside the place `id` on a wide screen while nothing is open from it, or
+   *  null when none does. There's no way to it but that place. */
+  besideOf: (id: string) => string | null;
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
    *  can be seen. */
   useMenu: (open: boolean) => MenuContents;
