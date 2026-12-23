@@ -10,6 +10,7 @@ const settingsInPlaceOfDevVars: Record<string, string> = {
   GOOGLE_CLIENT_SECRET: "google-client-secret",
   DEV_SIGN_IN: "1",
   WEB_APP_DEV_SERVER: "",
+  HOLDS_COPY: "0",
   CLOUDFLARE_ANALYTICS_TOKEN: "",
   CLOUDFLARE_ACCOUNT_ID: "",
   RESTORE_TOKEN: "",

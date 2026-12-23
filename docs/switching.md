@@ -62,6 +62,6 @@ The new store keeps what it has until the next conversion replaces it, and still
 
 ## Trying it first
 
-On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar there. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies.
+On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar in today's app there; the new app refuses to. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies.
 
 On your computer, with the local household: set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`.

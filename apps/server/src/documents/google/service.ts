@@ -1,8 +1,10 @@
+import { env } from "cloudflare:workers";
 import { Code, ConnectError, type HandlerContext, type ServiceImpl } from "@connectrpc/connect";
 import {
   ConnectingApp as App,
   type GoogleCalendarService,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
+import { holdsCopy } from "../../backups";
 import { householdOfCall, signedInMember } from "../../signed-in";
 import { documentsOf } from "../sync";
 import { type ConnectingApp, startConnecting } from "./connecting";
@@ -15,6 +17,12 @@ const apps: Partial<Record<App, ConnectingApp>> = { [App.WEB]: "web", [App.IPAD]
 export const googleCalendarService: ServiceImpl<typeof GoogleCalendarService> = {
   async startConnecting({ app, timeZone }, context) {
     const { memberId } = await allowedMember(context);
+    if (holdsCopy(env)) {
+      throw new ConnectError(
+        "This preview holds a copy of the household's data, so it doesn't connect to Google.",
+        Code.PermissionDenied,
+      );
+    }
     const returnTo = apps[app];
     if (!returnTo) throw new ConnectError("Say which app is connecting.", Code.InvalidArgument);
     if (!isTimeZone(timeZone)) {

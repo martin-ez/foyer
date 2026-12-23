@@ -35,6 +35,9 @@ export function googleStateOf(rows: Rows, memberId: string): GoogleConnectionSta
 
 const didNotConnect = "Connecting didn’t work. Try again.";
 
+const onlyACopy =
+  "This preview holds a copy of your household’s data, so it doesn’t connect to Google.";
+
 /** Says why Google returned without letting Foyer in, from the backend's name for it. */
 export function connectingProblem(error: string): string {
   if (error === "other-account") {
@@ -82,9 +85,9 @@ export class GoogleCalendar {
     this.turning.set(true);
     try {
       this.#leaveFor(await this.#calls.startConnecting(timeZone));
-    } catch {
+    } catch (error) {
       this.turning.set(null);
-      this.problem.set(didNotConnect);
+      this.problem.set(isRefusal(error) ? onlyACopy : didNotConnect);
     }
   }
 
@@ -137,9 +140,8 @@ export class GoogleCalendar {
       this.others.set({ calendars, problem: null });
     } catch (error) {
       if (round !== this.#round) return;
-      const isRefused = error instanceof ConnectError && error.code === Code.PermissionDenied;
       const { calendars } = this.others.get();
-      this.others.set({ calendars, problem: isRefused ? "not-allowed" : "failed" });
+      this.others.set({ calendars, problem: isRefusal(error) ? "not-allowed" : "failed" });
     } finally {
       if (this.#readingRound === round) this.#readingRound = null;
     }
@@ -192,4 +194,8 @@ export class GoogleCalendar {
       problem,
     });
   }
+}
+
+function isRefusal(error: unknown): boolean {
+  return error instanceof ConnectError && error.code === Code.PermissionDenied;
 }

@@ -69,11 +69,16 @@ const rowidColumn = "rowid_in_copy";
 
 const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations", "other_events"]);
 
+/** Whether this is a preview that was deployed to hold a copy of the household's data. */
+export function holdsCopy(bindings: Env): boolean {
+  return bindings.HOLDS_COPY === "1";
+}
+
 /** The buckets a backend was given: the one it copies to, which previews don't have, and the one it
- *  loads copies from. */
+ *  loads copies from, which only a preview deployed to hold a copy has. */
 export function copyBuckets(bindings: Env): { copyTo?: R2Bucket; loadFrom?: CopiesReader } {
   const { BACKUPS, COPIES } = bindings as { BACKUPS?: R2Bucket; COPIES?: CopiesReader };
-  return { copyTo: BACKUPS, loadFrom: BACKUPS ?? COPIES };
+  return { copyTo: BACKUPS, loadFrom: BACKUPS ?? (holdsCopy(bindings) ? COPIES : undefined) };
 }
 
 /** A store's tables, by name, leaving out SQLite's and Cloudflare's own. */
