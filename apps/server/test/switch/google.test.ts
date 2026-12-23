@@ -342,7 +342,7 @@ describe("going back once Google Calendar is on", () => {
     await addToTodays(old, concert);
     await moveToTheNewApp();
     await turnOn();
-    fakeGoogle.calendars.delete(old);
+    fakeGoogle.deleteCalendar(old);
 
     await goBack();
     await readInTodays();

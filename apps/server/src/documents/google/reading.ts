@@ -86,11 +86,16 @@ export class Reader {
     }
     const nexts = await this.#nextsFor(events);
     if (!nexts) return "failed";
+    const missing = syncToken === null ? this.#missingFrom(events) : [];
+    const deletes = missing.length > 0 || events.some((event) => this.#isDeletion(event));
+    if (deletes && !(await this.#calendar.isStillThere())) return "failed";
 
     this.#storage.transactionSync(() => {
       const { memberId } = this.#calendar;
       this.#takeAll(events, nexts);
-      if (syncToken === null) this.#dropMissing(new Set(events.map(({ id }) => id)));
+      for (const copy of missing) {
+        this.#safely({ id: copy.eventId }, () => this.#takeDeletion(copy));
+      }
       this.#sql.exec(
         "UPDATE google_connections SET sync_token = ?, read_at = ? WHERE member_id = ?",
         nextSyncToken,
@@ -104,6 +109,7 @@ export class Reader {
   /** Takes one event as the calendar has it now, and says whether it could, which it can't while
    *  someone writes its title in Foyer, or while Google can't be reached. */
   async take(event: GoogleEvent): Promise<boolean> {
+    if (this.#isDeletion(event) && !(await this.#calendar.isStillThere())) return false;
     const nexts = await this.#nextsFor([event]);
     if (!nexts) return false;
     return this.#storage.transactionSync(() => this.#takeAll([event], nexts));
@@ -158,7 +164,9 @@ export class Reader {
   #takeOne(event: GoogleEvent, nexts: Map<string, Next>): void {
     const { memberId, timeZone } = this.#calendar;
     const copy = this.#copies.at(memberId, event.id);
-    if (event.recurringEventId !== undefined && copy?.occurrence !== "") {
+    if (isDropped(event)) {
+      if (copy) this.#copies.findAgain(memberId, copy);
+    } else if (event.recurringEventId !== undefined && copy?.occurrence !== "") {
       this.#takeDate(event, event.recurringEventId);
     } else if (copy && copy.etag === "" && isDateId(event.id)) {
       this.#foundAgain(copy, event);
@@ -327,6 +335,7 @@ export class Reader {
       this.#calendar,
       this.#copies,
     );
+    if (mine && sameEvent(mine, read)) return;
     const bothChanged = mine !== null && !sameEvent(before, mine);
     const act = this.#act(bothChanged ? updatedAt(event) : null, changed?.at);
     const when = timesFrom(read, item, null, timeZone).when;
@@ -383,12 +392,17 @@ export class Reader {
     if (item) setGoogleDescription(act, item, description);
   }
 
-  #dropMissing(listed: ReadonlySet<string>): void {
-    for (const copy of this.#copies.allOf(this.#calendar.memberId)) {
-      const isSeriesOrSingle = copy.occurrence === "" && !isDateId(copy.eventId);
-      if (!isSeriesOrSingle || copy.etag === null || listed.has(copy.eventId)) continue;
-      this.#safely({ id: copy.eventId }, () => this.#takeDeletion(copy));
-    }
+  #missingFrom(events: readonly GoogleEvent[]): Copy[] {
+    const listed = new Set(events.map(({ id }) => id));
+    return this.#copies.allOf(this.#calendar.memberId).filter(({ occurrence, eventId, etag }) => {
+      const isSeriesOrSingle = occurrence === "" && !isDateId(eventId);
+      return isSeriesOrSingle && etag !== null && !listed.has(eventId);
+    });
+  }
+
+  #isDeletion(event: GoogleEvent): boolean {
+    if (event.status !== "cancelled" || isDropped(event)) return false;
+    return this.#copies.at(this.#calendar.memberId, event.id) !== null;
   }
 
   #keep(copy: Copy, sent: GoogleEvent, event: EventValues | null): void {
@@ -445,6 +459,13 @@ export class Reader {
     const known = values.next ?? { eventId: "", when: values.when };
     return soonest ?? { ...known, last: true };
   }
+}
+
+/** Whether an event was one date of a series that isn't on it any more, as after its time or rule
+ *  changed: Google says that it's cancelled, but not which date it was, as it does of one that
+ *  someone deleted. */
+function isDropped({ id, status, recurringEventId }: GoogleEvent): boolean {
+  return status === "cancelled" && recurringEventId === undefined && isDateId(id);
 }
 
 function updatedAt(event: GoogleEvent): number {
