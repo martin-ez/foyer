@@ -8,7 +8,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import type { HostInstance } from "react-native";
+import type { HostInstance, ViewProps } from "react-native";
 import { useDesign } from "../design/design";
 import { fieldOver } from "../design/field-over";
 import { elementOf } from "../design/moved-view";
@@ -38,6 +38,11 @@ export function useFieldsAtRest(view: { current: HostInstance | null }) {
     look();
     return on.follow(look);
   }, [view, on]);
+}
+
+/** What makes a view start typing where it's tapped. */
+export function typesWhereTapped(tapped: (event: MouseEvent) => void): ViewProps {
+  return { onClick: tapped } as object;
 }
 
 /** The field that changes the words of a row or a title, which are drawn exactly under it. What's

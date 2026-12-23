@@ -31,6 +31,12 @@ name: Trying more
     text: "Undo"
     optional: true
 - tapOn:
+    text: ".*Pay the plumber.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-tapped-line
+- tapOn:
     text: "Open the menu"
     optional: true
 - waitForAnimationToEnd:

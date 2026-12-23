@@ -328,10 +328,8 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
       row.style.removeProperty("opacity");
     };
   }, [parts, heldPlace]);
-  const pressed = (event: PointerEvent) => {
-    const row = rows.find(({ place }) =>
-      parts.rows.get(place)?.row?.contains(event.target as Element),
-    );
+  const pressed = (event: PointerEvent, on: Node) => {
+    const row = rows.find(({ place }) => parts.rows.get(place)?.row?.contains(on));
     if (!row?.when || editor.on.get()?.id === row.id) return;
     const isTimeless = household.view.get().item(row.id)?.budget !== undefined;
     const isPaid = isTimeless && row.tickedBy !== null;
@@ -342,7 +340,11 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
     holding.press(event, held, false);
   };
   return (
-    <View onPointerDown={({ nativeEvent }) => pressed(nativeEvent as unknown as PointerEvent)}>
+    <View
+      onPointerDown={({ nativeEvent, target }) =>
+        pressed(nativeEvent as unknown as PointerEvent, elementOf(target as HostInstance))
+      }
+    >
       <DatedRows paper={paper} rows={rows} />
     </View>
   );
