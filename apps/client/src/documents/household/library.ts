@@ -1,6 +1,6 @@
 import { isIsoDate, onToday, plainText } from "@foyer/shared/documents";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
-import type { Library, PageFacts } from "../frame/library";
+import type { Library, MenuContents, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { OverAll, Tools } from "../moving/tools";
 import { useSettingsNeeds } from "../settings/settings-needs";
@@ -45,31 +45,9 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     useFacts: (id, below) => useRead(view, (now) => factsIn(now, id, below)),
     wayTo: (id) => wayToOwnPage(id) ?? wayTo(view.get(), id),
     besideOf,
-    useMenu: (open) => {
+    useMenu: (open, seen) => {
       const settingsNeeds = useSettingsNeeds(household, open);
-      const contents = useRead(view, (shown) => {
-        const now = shown.asPlanned;
-        return {
-          leftToday: onToday(now, clock.get()).filter(({ item, tick }) => item.task && !tick)
-            .length,
-          inInbox: toSort(now, clock.get()).length,
-          spaces: [
-            ...(now.budget
-              ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const, stays: true }]
-              : []),
-            ...now.spaces.map((space) => ({
-              id: space.id,
-              name: spaceName(now, space.id),
-              hue: hueOf(now, space.id),
-              mine: !space.space?.shared,
-              stays: space.title === "",
-            })),
-          ],
-          archived: now.everySpace
-            .filter(({ space }) => space?.archived)
-            .map(({ id }) => ({ id, name: spaceName(now, id), hue: hueOf(now, id) })),
-        };
-      });
+      const contents = useRead(view, menuContentsIn, !seen);
       return { ...contents, settingsNeeds };
     },
     orderSpace: (id, after) => orderSpace(household, id, after),
@@ -83,6 +61,29 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     PageMark,
     Page: HouseholdPage,
     FoundRow,
+  };
+}
+
+function menuContentsIn({ asPlanned: now }: HouseholdView): Omit<MenuContents, "settingsNeeds"> {
+  const at = clock.get();
+  return {
+    leftToday: onToday(now, at).filter(({ item, tick }) => item.task && !tick).length,
+    inInbox: toSort(now, at).length,
+    spaces: [
+      ...(now.budget
+        ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const, stays: true }]
+        : []),
+      ...now.spaces.map((space) => ({
+        id: space.id,
+        name: spaceName(now, space.id),
+        hue: hueOf(now, space.id),
+        mine: !space.space?.shared,
+        stays: space.title === "",
+      })),
+    ],
+    archived: now.everySpace
+      .filter(({ space }) => space?.archived)
+      .map(({ id }) => ({ id, name: spaceName(now, id), hue: hueOf(now, id) })),
   };
 }
 

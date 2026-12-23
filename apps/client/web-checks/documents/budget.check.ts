@@ -1,7 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
+import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { holdingFingerOn, type Place } from "./fingers";
-import { bundleBuildTimeout, goTo, openNewApp, untilNothingMoves } from "./new-app";
+import {
+  bundleBuildTimeout,
+  goTo,
+  openNewApp,
+  pageOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
 
 const housing = ["Housing", "Rent", "Electric company", "Water"];
 
@@ -66,6 +74,25 @@ test("a draft offers to take back only the statement it sets for a Debt", async 
   await expect(sentence).toContainText("$4,120");
 });
 
+test("a draft that's kept says in the list who made it and how much it changes", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const drafts = page.getByRole("button", { name: "Drafts and earlier plans" }).last();
+  await drafts.click();
+  await page.getByRole("button", { name: "Try some changes" }).click();
+  await untilNothingMoves(page);
+  await page.getByRole("button", { name: /^Amount of Phone/ }).click();
+  await expect(page.getByRole("dialog", { name: "Amount" })).toBeVisible();
+  for (const key of ["6", "0", "Enter"]) await page.keyboard.press(key);
+  const card = page.getByRole("region", { name: "New draft" });
+  await expect(card).toContainText("Draft by you · 1 change");
+
+  await card.getByRole("button", { name: "Back to the plan" }).click();
+  await drafts.click();
+  const kept = page.getByRole("button", { name: "New draft By you · 1 change", exact: true });
+  await expect(kept).toBeVisible();
+});
+
 test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {
   const finger = await holdingFingerOn(page);
   await finger.hold(await placeOf(page, "Salary"));
@@ -79,6 +106,24 @@ test("chosen lines of the Budget go to the kind picked for them", async ({ page 
   await expect(page.getByRole("status")).toContainText("“Salary” is in Expenses");
   const order = ["Expenses", "Phone", "Salary", "Housing"];
   await expect.poll(() => inOrder(page, ...order)).toEqual(order);
+});
+
+test("a tap on a heading's name puts the caret where it lands", async ({ page }, testInfo) => {
+  await goInto(page, "Expenses");
+  const heading = pageOf(page, "Expenses").getByRole("textbox", { name: "Heading" }).first();
+  await expect(heading).toHaveValue("Housing");
+  const box = await heading.boundingBox();
+  await page.touchscreen.tap((box?.x ?? 0) + 4, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  await expect(heading).toBeFocused();
+  await page.keyboard.type("Our ");
+  await expect(heading).toHaveValue("Our Housing");
+  await saveScreenshot(page, testInfo, "new-app-budget-heading-typed");
+});
+
+test("a tap on a heading's sum opens it", async ({ page }) => {
+  await goInto(page, "Expenses");
+  await page.getByRole("link", { name: /^Open Housing/ }).tap();
+  await expect(titleOf(page, "Housing")).toBeVisible();
 });
 
 test("an amount being typed is taken back by Undo, and its keys start over", async ({ page }) => {
@@ -110,6 +155,12 @@ test("a photo dropped on the Budget goes nowhere, and doesn't open", async ({ pa
   await expect(page.getByRole("textbox", { name: "Caption" })).toHaveCount(0);
   await expect(page.getByRole("status")).toBeEmpty();
 });
+
+async function goInto(page: Page, kind: string) {
+  await page.getByRole("link", { name: new RegExp(`^Open ${kind},`) }).tap();
+  await expect(titleOf(page, kind)).toBeVisible();
+  await untilNothingMoves(page);
+}
 
 async function drag(page: Page, name: string, under: string, whileHeld = async () => {}) {
   const finger = await holdingFingerOn(page);

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
 import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
+import { Dotted } from "../design/dotted";
 import { typeIn } from "../design/focus";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
@@ -28,6 +29,7 @@ export function DraftCard() {
   if (!facts) return null;
   const { id, name, madeBy, changes, out } = facts;
   const isNothing = changes === 0;
+  const says = [`Draft by ${household.nameOf(madeBy)}`, changesWords(changes)];
   return (
     <View role="region" aria-label={name} style={styles.card}>
       <View style={styles.top}>
@@ -42,9 +44,7 @@ export function DraftCard() {
         </PictureButton>
       </View>
       <View style={styles.words}>
-        <Words kind="besideHeading">
-          {`Draft by ${household.nameOf(madeBy)} · ${changesWords(changes)}`}
-        </Words>
+        <Dotted kind="besideHeading">{says}</Dotted>
         {out.was === null ? null : (
           <Money two={out} kind="besideHeading" after={" a month going out"} />
         )}

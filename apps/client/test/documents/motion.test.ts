@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Motion, type MovedElement } from "../../src/documents/design/motion";
+import { Motion, type MovedElement, moveOnce } from "../../src/documents/design/motion";
 import { track } from "../../src/documents/design/moved-look";
+import { whenStill } from "../../src/documents/design/stillness";
 import type { Pace } from "../../src/documents/design/tokens";
 
 const even: Pace = { duration: 1000, curve: [0, 0, 1, 1] };
@@ -10,14 +11,16 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  vi.runAllTimers();
   vi.useRealTimers();
 });
 
-function moved() {
+function moved({ takes = 0 } = {}) {
   const animations: { keyframes: Keyframe[]; duration: unknown; cancelled: boolean }[] = [];
   const element: MovedElement = {
     style: { transform: "", opacity: "" },
     animate: (keyframes, { duration }) => {
+      vi.advanceTimersByTime(takes);
       const animation = { keyframes, duration, cancelled: false };
       animations.push(animation);
       return { cancel: () => (animation.cancelled = true) } as unknown as Animation;
@@ -54,6 +57,16 @@ describe("Motion", () => {
     expect(animations[0]?.cancelled).toBe(true);
   });
 
+  it("starts all it moves from the same point, however long each takes to start", () => {
+    const [first, last] = [moved({ takes: 100 }), moved({ takes: 100 })];
+    const motion = new Motion(0);
+    motion.bind(first.element, slide);
+    motion.bind(last.element, slide);
+    motion.to(1, even);
+    expect(last.animations[0]?.keyframes[0]).toMatchObject({ transform: "translate(0px, 0px)" });
+    expect(last.animations).toEqual(first.animations);
+  });
+
   it("changes course from where it is, and never calls back for the move it left", () => {
     const { element, animations } = moved();
     const motion = new Motion(0);
@@ -87,5 +100,26 @@ describe("Motion", () => {
     release();
     motion.set(0.5);
     expect(element.style).toEqual({ transform: "", opacity: "" });
+  });
+});
+
+describe("moveOnce", () => {
+  it("moves an element to where its own styles have it", () => {
+    const { element, animations } = moved();
+    moveOnce(element, even, { translateY: track(-30, 0) });
+    expect(animations[0]?.keyframes[0]).toMatchObject({ transform: "translate(0px, -30px)" });
+    expect(animations[0]?.keyframes.at(-1)).toMatchObject({ transform: "translate(0px, 0px)" });
+    expect(animations[0]?.duration).toBe(even.duration);
+    expect(element.style).toEqual({ transform: "", opacity: "" });
+  });
+
+  it("keeps work that can wait until it has landed", () => {
+    const work = vi.fn();
+    moveOnce(moved().element, even, { translateY: track(-30, 0) });
+    whenStill(work);
+    vi.advanceTimersByTime(even.duration);
+    expect(work).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(work).toHaveBeenCalledTimes(1);
   });
 });

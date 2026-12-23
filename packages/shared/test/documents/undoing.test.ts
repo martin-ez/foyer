@@ -22,6 +22,7 @@ import {
   WhenSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { describe, expect, it } from "vitest";
 
 const [home, id, other] = [newId(), newId(), newId()];
@@ -154,6 +155,42 @@ describe("taking back what someone did", () => {
   });
 });
 
+describe("taking back a change to a space", () => {
+  const space = (values: { colour?: string; shared?: boolean; title?: string } = {}) => {
+    const { title = "Garden", colour = "sage", shared = false } = values;
+    const facts = create(SpaceSchema, { kind: SpaceKind.ORDINARY, colour, shared });
+    return item({ parentId: "", position: "", title, space: facts });
+  };
+
+  it("puts back its colour, unless someone has changed it since", () => {
+    const { changes, isAsLeft } = back(
+      things([space()]),
+      things([space({ colour: "plum" })]),
+      change({ case: "spaceSetColour", value: { spaceId: id, colour: "plum" } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetColour", value: { spaceId: id, colour: "sage" } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ colour: "plum", shared: true })]))).toBe(true);
+    expect(isAsLeft(things([space({ colour: "moss" })]))).toBe(false);
+  });
+
+  it("puts back who sees it, whatever the household called it since", () => {
+    const { changes, isAsLeft } = back(
+      things([space()]),
+      things([space({ shared: true })]),
+      change({ case: "spaceSetShared", value: { spaceId: id, shared: true } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetShared", value: { spaceId: id, shared: false } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ shared: true, title: "Garden 2" })]))).toBe(true);
+    expect(isAsLeft(things([space()]))).toBe(false);
+  });
+});
+
 describe("taking back what someone did in the Budget", () => {
   const { BUDGET, SUBSCRIPTION } = BudgetKind;
   const monthly = "FREQ=MONTHLY;BYMONTHDAY=1";
@@ -196,17 +233,21 @@ describe("taking back what someone did in the Budget", () => {
       case: "debtSetStatement",
       value: { statementId: other, itemId: id, on: today, balance: 4_000_00n, rate: 19_90 },
     });
-    expect(back(before, after, sets).changes).toMatchObject([
+    const undoing = back(before, after, sets);
+    expect(undoing.changes).toMatchObject([
       { case: "debtDeleteStatement", value: { statementId: other } },
     ]);
+    expect(undoing.newIds.size).toBe(0);
 
     const deletes = change({ case: "debtDeleteStatement", value: { statementId: other } });
-    const [again, ...more] = back(after, before, deletes).changes;
+    const { changes, newIds } = back(after, before, deletes);
+    const [again, ...more] = changes;
     expect(again).toMatchObject({
       case: "debtSetStatement",
       value: { itemId: id, on: today, balance: 4_000_00n, rate: 19_90 },
     });
-    expect(again?.value).not.toMatchObject({ statementId: other });
+    expect(newIds.get(other)).not.toBe(other);
+    expect(again?.value).toMatchObject({ statementId: newIds.get(other) });
     expect(more).toEqual([]);
   });
 });

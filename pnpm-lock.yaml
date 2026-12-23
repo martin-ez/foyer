@@ -164,7 +164,16 @@ settings:
 
 catalogs:
   default:
+    '@biomejs/biome':
+      specifier: 2.6.7
+      version: 2.6.7
+    '@bufbuild/buf':
+      specifier: ^1.75.0
+      version: 1.75.0
     '@bufbuild/protobuf':
+      specifier: ^2.17.0
+      version: 2.17.0
+    '@bufbuild/protoc-gen-es':
       specifier: ^2.17.0
       version: 2.17.0
     '@cloudflare/vitest-plugin':
@@ -179,6 +188,9 @@ catalogs:
     '@playwright/test':
       specifier: 1.63.0
       version: 1.63.0
+    qrcode-terminal:
+      specifier: 0.12.0
+      version: 0.12.0
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -194,13 +206,13 @@ importers:
   .:
     devDependencies:
       '@biomejs/biome':
-        specifier: 2.6.7
+        specifier: 'catalog:'
         version: 2.6.7
       node:
         specifier: runtime:^24.22.0
         version: runtime:24.22.3
       qrcode-terminal:
-        specifier: 0.12.0
+        specifier: 'catalog:'
         version: 0.12.0
 
   apps/client:
@@ -332,10 +344,10 @@ importers:
         version: 2.17.0
     devDependencies:
       '@bufbuild/buf':
-        specifier: ^1.75.0
+        specifier: 'catalog:'
         version: 1.75.0
       '@bufbuild/protoc-gen-es':
-        specifier: ^2.17.0
+        specifier: 'catalog:'
         version: 2.17.0(@bufbuild/protobuf@2.17.0)(supports-color@10.2.2)
       typescript:
         specifier: 'catalog:'

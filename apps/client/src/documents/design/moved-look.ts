@@ -80,6 +80,25 @@ export function keyframesOf(
   });
 }
 
+/** The keyframes of a whole `run` for a view that moves on its own: only where it starts and ends
+ *  when its curve says the rest, which start sooner than those a frame apart. */
+export function fewestKeyframesOf(
+  look: MovedLook,
+  run: Run,
+): (MovedStyle & { offset: number; easing?: string })[] {
+  if (!isStraight(look)) return keyframesOf(look, run);
+  return [
+    { ...styleAt(look, run.from), offset: 0, easing: `cubic-bezier(${run.pace.curve})` },
+    { ...styleAt(look, run.to), offset: 1 },
+  ];
+}
+
+function isStraight(look: MovedLook): boolean {
+  const { scale, widen, heighten } = look;
+  const isEven = ({ at }: Track) => at.length === 2 && at[0] === 0 && at[1] === 1;
+  return Object.values(look).every(isEven) && [scale, widen, heighten].filter(Boolean).length < 2;
+}
+
 function at(track: Track | undefined, value: number, without = 0): number {
   return track ? Math.round(trackAt(track, value) * precision) / precision : without;
 }

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { whenStill } from "../design/stillness";
 
 /** A value that views follow without rendering what's around them. */
 export class Store<Value> {
@@ -21,6 +22,20 @@ export class Store<Value> {
   follow = (changed: () => void): (() => void) => {
     this.#followers.add(changed);
     return () => this.#followers.delete(changed);
+  };
+
+  /** Calls `changed` once nothing has moved for a moment after a change, however many came before
+   *  that, until what it gives is called. */
+  followOnceStill = (changed: () => void): (() => void) => {
+    let drop = () => {};
+    const stop = this.follow(() => {
+      drop();
+      drop = whenStill(changed);
+    });
+    return () => {
+      stop();
+      drop();
+    };
   };
 }
 

@@ -36,8 +36,8 @@ function Mark({ paper, parts }: { paper: Paper; parts: PageParts }) {
       mark.style.opacity = place ? "1" : "0";
       const into = place?.isInside ? parts.rows.get(place.parentId)?.row : null;
       wash.style.opacity = into ? "1" : "0";
-      const list = mark.offsetParent;
-      if (!place || !list) return;
+      const list = place && mark.offsetParent;
+      if (!list) return;
       const top = list.getBoundingClientRect().top + (parts.scroll?.scrollTop ?? 0);
       const down = Math.min(place.y - top, (list as HTMLElement).offsetHeight);
       mark.style.transform = `translateY(${down}px)`;

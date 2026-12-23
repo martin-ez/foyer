@@ -34,6 +34,21 @@ export function useClickOnItem(
   };
 }
 
+/** What a tap does in a row whose words take no touches until someone types on its page: it puts the
+ *  caret where it falls in them, which are `length` characters long. */
+export function useTapOnWords(
+  at: At,
+  parts: RowViews,
+): (event: MouseEvent, length: number) => void {
+  const editor = useEditor();
+  return ({ target, clientX, clientY }, length) => {
+    if (editor.on.get() || !parts.name.current) return;
+    if (target instanceof Element && target.closest("a, [role=button]")) return;
+    const place = placeIn(elementOf(parts.name.current), clientX, clientY);
+    editor.goTo(at, Math.min(place, length));
+  };
+}
+
 /** What a click with a mouse does in words someone types in on a wide screen: on those that link
  *  something, it opens that beside. */
 export function useClickOnLinks(at: At): (event: MouseEvent, pieces: readonly Piece[]) => void {

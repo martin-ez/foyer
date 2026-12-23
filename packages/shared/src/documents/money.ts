@@ -2,23 +2,28 @@ import { budgetAmountLimit } from "../budget";
 
 const locale = "en-GB";
 
+type Currency = { digits: number; whole: Intl.NumberFormat; exact: Intl.NumberFormat };
+
+const currencies = new Map<string, Currency>();
+
 /** How many digits a currency's minor units take, such as 2 for cents. Without a currency, or with
  *  a code that isn't one, a minor unit is a hundredth. */
 export function minorDigits(currency: string): number {
-  return formatIn(currency)?.resolvedOptions().maximumFractionDigits ?? 2;
+  return currencyOf(currency).digits;
 }
 
 /** An amount in a currency's minor units as people read it, such as "$120" or "$12.50": with the
  *  currency's symbol, and its cents only when there are any. */
 export function amountWords(amount: number | bigint, currency: string): string {
-  const digits = minorDigits(currency);
+  const { digits, whole, exact } = currencyOf(currency);
   const value = Number(amount) / 10 ** digits;
-  return written(value, currency, Number.isInteger(value) ? 0 : digits);
+  return (Number.isInteger(value) ? whole : exact).format(value);
 }
 
 /** An amount to the nearest whole unit of its currency, such as "$75" for 74.96. */
 export function roundAmountWords(amount: number | bigint, currency: string): string {
-  return written(Math.round(Number(amount) / 10 ** minorDigits(currency)), currency, 0);
+  const { digits, whole } = currencyOf(currency);
+  return whole.format(Math.round(Number(amount) / 10 ** digits));
 }
 
 /** An amount as someone types it, such as "250" or "12.50", or nothing for 0. */
@@ -53,18 +58,29 @@ export function titleAndAmount(
   return amount ? { title, amount } : { title: words, amount: null };
 }
 
-function written(value: number, currency: string, digits: number): string {
-  const cents = { minimumFractionDigits: digits, maximumFractionDigits: digits };
-  const format = formatIn(currency, cents) ?? new Intl.NumberFormat(locale, cents);
-  return format.format(value);
+function currencyOf(code: string): Currency {
+  const known = currencies.get(code);
+  if (known) return known;
+  const style = styleOf(code);
+  const { maximumFractionDigits } = new Intl.NumberFormat(locale, style).resolvedOptions();
+  const digits = style.currency ? (maximumFractionDigits ?? 2) : 2;
+  const formatWith = (cents: number) =>
+    new Intl.NumberFormat(locale, {
+      ...style,
+      minimumFractionDigits: cents,
+      maximumFractionDigits: cents,
+    });
+  const currency = { digits, whole: formatWith(0), exact: formatWith(digits) };
+  currencies.set(code, currency);
+  return currency;
 }
 
-function formatIn(currency: string, options: Intl.NumberFormatOptions = {}) {
-  if (currency === "") return null;
+function styleOf(code: string): Intl.NumberFormatOptions {
+  const style = { style: "currency", currency: code, currencyDisplay: "narrowSymbol" } as const;
   try {
-    const style = { ...options, style: "currency", currency } as const;
-    return new Intl.NumberFormat(locale, { ...style, currencyDisplay: "narrowSymbol" });
+    new Intl.NumberFormat(locale, style);
+    return style;
   } catch {
-    return null;
+    return {};
   }
 }

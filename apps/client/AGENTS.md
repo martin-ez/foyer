@@ -103,7 +103,7 @@ Build views from the building blocks below, never from React Native's own or fro
 
 ## Moving smoothly
 
-Paper moves in and out of sight all the time in Foyer, and a phone shows every stutter. `check-motion` measures each move and fails one that stutters past its budget (`motion-checks/README.md`).
+Paper moves in and out of sight all the time in Foyer, and a phone shows every stutter. `check-motion` measures each move and fails one that stutters past its budget, or, in the new app, takes too long to show anything (`motion-checks/README.md`).
 
 - **Only where a view lies, its scale and its opacity move,** as `MovedView`'s `look` says. A move that changes a size, a margin, a colour or a layout lays the page out and paints it again on every frame.
 - **A move never renders.** `Motion` moves its views on the compositor on the web and on the native driver on the iPad, and `Motion.set` writes a finger's place straight to them. Keep a moving value out of React state and context.

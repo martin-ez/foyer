@@ -1,11 +1,9 @@
 import {
   type ChangeValue,
-  change,
   idsChangedBy,
   inDraft,
   type LaidDraft,
   layDraft,
-  undoInDraft,
 } from "@foyer/shared/documents";
 import { budgetSpaceOf, planOf, type Rows } from "../sync/rows";
 import type { HouseholdView } from "./view";
@@ -88,28 +86,4 @@ export function changesInDraft(
   const others = changes.filter((each) => !drafted.includes(each));
   const isItem = (id: string) => view.item(id) !== undefined;
   return [...others, ...inDraft(budget.id, draftId, drafted, isItem)];
-}
-
-/** The changes that put back what a draft does now to some items and lines, whatever is done to them
- *  in the meantime. */
-export function draftAsNow(
-  { rows }: HouseholdView,
-  draftId: string,
-  ids: readonly string[],
-): ChangeValue[] {
-  const own = [...rows.budgetDraftChange.values()].filter((each) => each.draftId === draftId);
-  const isUnder = (parentId: string) => parentId !== "" && ids.includes(parentId);
-  const kept = own.filter(
-    ({ targetId, target }) =>
-      ids.includes(targetId) || (target.case === "line" && isUnder(target.value.parentId)),
-  );
-  const itemsFirst = kept.sort(
-    (one, other) => Number(one.target.case === "line") - Number(other.target.case === "line"),
-  );
-  return [
-    ...ids.flatMap((id) => undoInDraft(draftId, id)),
-    ...itemsFirst.map(({ targetId, change: does, target }) =>
-      change({ case: "draftChange", value: { draftId, targetId, change: does, target } }),
-    ),
-  ];
 }

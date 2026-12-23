@@ -298,6 +298,15 @@ describe("a Debt", () => {
     expect(workOutDebt(loan, statements, "2027-02-27")?.balance).toBe(200_00);
   });
 
+  it("follows a statement that's corrected, and one that's added", () => {
+    const wrong = statement("card", "2026-11-29", 4_120_00, 19_90);
+    const corrected = statement("card", "2026-11-29", 3_000_00, 19_90);
+    const added = statement("card", "2026-12-15", 2_500_00);
+    expect(workOutDebt(card, [wrong], today)?.balance).toBe(4_120_00);
+    expect(workOutDebt(card, [corrected], today)?.balance).toBe(3_000_00);
+    expect(workOutDebt(card, [corrected, added], today)?.balance).toBe(2_500_00);
+  });
+
   it("isn't worked out until it has a balance and a rate", () => {
     expect(workOutDebt(card, [], today)).toBe(null);
     expect(workOutDebt(card, [statement("card", "2026-12-01", 5_00)], today)).toBe(null);

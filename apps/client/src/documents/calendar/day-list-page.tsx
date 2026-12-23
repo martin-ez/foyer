@@ -2,6 +2,7 @@ import { type DatedItem, datesBetween, holdsOn } from "@foyer/shared/documents";
 import { use, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
+import { Dotted } from "../design/dotted";
 import { OutsideArrow } from "../design/marks";
 import { Hatching, onlyShown } from "../design/only-shown";
 import { Words } from "../design/words";
@@ -92,7 +93,7 @@ function EventRow({
       </View>
       <View style={styles.words}>
         <Words kind="tool">{name || "No name"}</Words>
-        <Words kind="detail">{says}</Words>
+        <Dotted kind="detail">{says}</Dotted>
       </View>
     </Pressable>
   );

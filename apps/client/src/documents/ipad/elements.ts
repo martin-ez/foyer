@@ -1,9 +1,9 @@
 import { type HostInstance, StyleSheet } from "react-native";
 import { type MoveStart, moveViews } from "../../../modules/documents";
 import {
+  framesOf,
   isFromCorner,
   nameInReactNative,
-  placeOf,
   unsetInReactNative,
   valueInReactNative,
 } from "./written-styles";
@@ -93,25 +93,23 @@ let stops: string[] = [];
 function animate(this: OnIpad, keyframes: Keyframe[], options: KeyframeAnimationOptions) {
   moves += 1;
   const key = String(moves);
-  const isPlaced = keyframes[0]?.transform !== undefined;
-  const isShown = keyframes[0]?.opacity !== undefined;
+  const duration = Number(options.duration);
   const origin = this.style.transformOrigin || ownStyles(this).transformOrigin;
   inTurn();
   starts.set(key, {
     key,
     view: tagOf(this),
-    duration: Number(options.duration),
-    places: isPlaced ? keyframes.flatMap(({ transform }) => placeOf(String(transform))) : [],
-    shows: isShown ? keyframes.map(({ opacity }) => Number(opacity)) : [],
+    duration,
+    ...framesOf(keyframes, duration),
     fromCorner: isFromCorner({ transformOrigin: origin }),
   });
-  return {
-    cancel: () => {
-      if (starts.delete(key)) return;
-      inTurn();
-      stops.push(key);
-    },
+  const cancel = () => {
+    if (starts.delete(key)) return;
+    inTurn();
+    stops.push(key);
   };
+  if (options.fill !== "forwards") setTimeout(cancel, duration);
+  return { cancel };
 }
 
 function inTurn() {
