@@ -30,7 +30,11 @@ const address = deploy(restoreToken);
 if (restoreToken) {
   const answer = await untilItTakes(restoreToken, address);
   if (answer) fail(`The new preview doesn't answer yet at ${address}: ${answer}`);
-  const preview = { FOYER_BACKEND_URL: address, RESTORE_TOKEN: restoreToken };
+  const preview = {
+    FOYER_BACKEND_URL: address,
+    RESTORE_TOKEN: restoreToken,
+    DEPLOY_SPREADS_FOR_SECONDS: "120",
+  };
   run("node", ["scripts/restore.mjs", "--copy", values.copy, "--yes"], preview);
   if (values.convert) run("node", ["scripts/convert.mjs", "--yes", "--allow-failed"], preview);
 }
