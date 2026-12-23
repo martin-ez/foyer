@@ -232,6 +232,10 @@ describe("moving a bill's date", () => {
     ["FREQ=MONTHLY", "2027-01-01", "2027-03-01", "2027-03-03", "2027-01-03", "FREQ=MONTHLY"],
     ["FREQ=MONTHLY", "2027-01-01", "2027-02-01", "2027-01-28", "2026-12-28", "FREQ=MONTHLY"],
     ["FREQ=MONTHLY", "2027-02-01", "2027-03-01", "2027-03-31", "2027-02-28", lastDays],
+    [
+      ...(["FREQ=MONTHLY;INTERVAL=2", "2027-01-05", "2027-03-05"] as const),
+      ...(["2027-03-08", "2027-01-08", "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=8"] as const),
+    ],
     [twiceAMonth, "2027-01-15", "2027-02-01", "2027-02-15", "2027-02-01", twiceAMonth],
     ["FREQ=YEARLY", "2027-03-14", "2028-03-14", "2028-04-02", "2027-04-02", "FREQ=YEARLY"],
   ])(

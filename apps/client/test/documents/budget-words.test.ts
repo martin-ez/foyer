@@ -1,10 +1,12 @@
 import { create } from "@bufbuild/protobuf";
 import { type BudgetOften, budgetRepeat } from "@foyer/shared/documents";
 import { BudgetItemSchema, BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import { ItemSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { describe, expect, it } from "vitest";
 import {
   aMonth,
   changesWords,
+  dueWords,
   eachTimeWords,
   leftWords,
   oftenChoice,
@@ -74,6 +76,15 @@ describe("how often a budget item comes", () => {
   it("is said for a rule that isn't one of the choices", () => {
     expect(oftenWords(every5Months)).toBe("every 5 months");
     expect(shortOftenWords(every5Months)).toBe("5 months");
+  });
+
+  it("follows when a bill is due", () => {
+    const bill = create(ItemSchema, {
+      when: { starts: "2027-01-01" },
+      repeat: comes("fortnightly"),
+    });
+    expect(dueWords(bill, "2026-12-22")).toBe("is due Fri 1 Jan, then every 2 weeks");
+    expect(dueWords(bill, "2026-12-31")).toBe("is due tomorrow, then every 2 weeks");
   });
 
   it("says what it makes in a month only when that isn't what comes each time", () => {

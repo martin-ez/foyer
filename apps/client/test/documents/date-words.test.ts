@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countWords,
+  dayInSentence,
   dayOfWords,
   dayTitle,
   dayWords,
@@ -32,6 +33,12 @@ describe("a day in words", () => {
     ["2027-12-24", "Fri 24 Dec 2027"],
   ])("%s", (day, words) => {
     expect(dayWords(day, clock.today)).toBe(words);
+  });
+
+  it("fits in the middle of a sentence", () => {
+    expect(dayInSentence("2026-12-21", clock.today)).toBe("today");
+    expect(dayInSentence("2026-12-22", clock.today)).toBe("tomorrow");
+    expect(dayInSentence("2027-01-01", clock.today)).toBe("Fri 1 Jan");
   });
 
   it("says a whole day, and a month", () => {

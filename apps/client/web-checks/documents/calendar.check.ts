@@ -146,6 +146,33 @@ test("a day's tasks unfold above its hours, to be ticked", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Untick Pay the plumber" })).toBeVisible();
 });
 
+test("a task carried to the next day goes there without a time, let go above its hours", async ({
+  page,
+}) => {
+  const [today, tomorrow] = [dayFromNow(0), dayFromNow(1)];
+  await openAddress(page, today.iso);
+  await expect(titleOf(page, today.title)).toBeVisible();
+  const toDo = page.getByRole("button", { name: /^\d+ to do$/ }).first();
+  const aboveHours = await middleOf(toDo);
+  await toDo.click();
+  const plumber = rowOf(page, "Pay the plumber");
+  await plumber.scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  const { x, y } = await middleOf(plumber);
+  const { width } = page.viewportSize() ?? { width: 0 };
+
+  const finger = await fingerOn(page);
+  await finger.down(x, y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(width - 6, y);
+  await expect(titleOf(page, tomorrow.title)).toBeVisible();
+  await finger.slideTo(x, aboveHours.y);
+  await finger.up();
+
+  await expect(page.getByRole("status")).toContainText("“Pay the plumber” is tomorrow");
+  await expect(page.getByRole("button", { name: "Tick Pay the plumber" })).toBeVisible();
+});
+
 test("a bill carried to the next day is due then from then on, and never at an hour", async ({
   page,
 }, testInfo) => {
