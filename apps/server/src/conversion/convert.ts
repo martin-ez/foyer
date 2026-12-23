@@ -5,6 +5,7 @@ import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { SetAt } from "../documents/act";
+import { whenOnDays } from "../documents/google/times";
 import { budgetKindFrom, draftChangeFrom, planFrom } from "./budget";
 import { calendarPageOf } from "./calendar-page";
 import type { SeriesInGoogle } from "./google-series";
@@ -23,7 +24,7 @@ import {
   type TodaysPage,
   type TodaysSpace,
 } from "./today";
-import { whenOfEvent, whenOnDays } from "./when";
+import { whenOfEvent } from "./when";
 
 /** What the conversion is given beside today's store. */
 export type Given = {

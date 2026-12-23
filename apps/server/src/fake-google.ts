@@ -1,5 +1,5 @@
 import { newId } from "@foyer/shared";
-import { type FakeOccurrence, fakeOccurrences } from "./fake-series";
+import { type FakeOccurrence, fakeOccurrences, momentIn } from "./fake-series";
 import { theHouseholdName } from "./households";
 import { toBase64Url } from "./secrets";
 
@@ -384,6 +384,10 @@ export class FakeGoogle {
       return Response.json(calendarAnswer(calendarId, calendar));
     }
     if (request.method === "GET") return Response.json(calendarAnswer(calendarId, calendar));
+    if (request.method === "DELETE") {
+      this.calendars.delete(calendarId);
+      return new Response(null, { status: 204 });
+    }
     return new Response(null, { status: 405 });
   }
 
@@ -405,8 +409,6 @@ export class FakeGoogle {
       const id = String(body.id ?? `google${newId().replaceAll("-", "")}`);
       if (!/^[a-v0-9]{5,1024}$/.test(id)) return invalid("Invalid resource id value.");
       if (calendar.events.has(id)) return Response.json({ error: { code: 409 } }, { status: 409 });
-      const problem = this.#eventProblem(body);
-      if (problem) return invalid(problem);
       const now = new Date().toISOString();
       const event: FakeEvent = {
         id,
@@ -419,6 +421,8 @@ export class FakeGoogle {
         version: 0,
       };
       applyFields(event, body);
+      const problem = this.#eventProblem(event);
+      if (problem) return invalid(problem);
       calendar.events.set(id, event);
       this.#touch(calendarId, event);
       return Response.json(eventAnswer(event));
@@ -440,7 +444,8 @@ export class FakeGoogle {
     }
     if (action !== undefined) return notFound();
     if (request.method === "GET") return Response.json(eventAnswer(event));
-    if (event.status === "cancelled") return new Response(null, { status: 410 });
+    const isBroughtBack = event.recurringEventId !== undefined && body.status === "confirmed";
+    if (event.status === "cancelled" && !isBroughtBack) return new Response(null, { status: 410 });
     if (request.method === "DELETE") {
       this.removeEvent(calendarId, eventId);
       return new Response(null, { status: 204 });
@@ -454,13 +459,43 @@ export class FakeGoogle {
     applyFields(changed, body);
     const problem = this.#eventProblem(changed);
     if (problem) return invalid(problem);
+    if (event.recurrence && (body.start || body.end || body.recurrence !== undefined)) {
+      this.#forgetOccurrences(calendar, eventId);
+    }
+    if (changed.recurrence === undefined) delete event.recurrence;
     Object.assign(event, changed);
     calendar.events.set(eventId, event);
     this.#touch(calendarId, event);
     return Response.json(eventAnswer(event));
   }
 
+  #forgetOccurrences(calendar: FakeCalendar, seriesId: string): void {
+    for (const event of [...calendar.events.values()]) {
+      if (event.recurringEventId === seriesId) calendar.events.delete(event.id);
+    }
+  }
+
+  #instanceAt(calendar: FakeCalendar, seriesId: string, originalStart: string): FakeEvent[] {
+    const series = calendar.events.get(seriesId);
+    const at = Date.parse(originalStart);
+    if (!series) return [];
+    return fakeOccurrences(series, calendar.timeZone, at + 1)
+      .filter((occurrence) => momentOf(occurrence.start) === at)
+      .map((occurrence) => {
+        const id = `${seriesId}_${occurrence.suffix}`;
+        return calendar.events.get(id) ?? occurrenceMadeFrom(series, occurrence);
+      });
+  }
+
   #listInstances(calendarId: string, calendar: FakeCalendar, seriesId: string, url: URL) {
+    const originalStart = url.searchParams.get("originalStart");
+    if (originalStart !== null) {
+      const deletedToo = url.searchParams.get("showDeleted") === "true";
+      const found = this.#instanceAt(calendar, seriesId, originalStart).filter(
+        ({ status }) => deletedToo || status !== "cancelled",
+      );
+      return Response.json({ kind: "calendar#events", items: found.map(eventAnswer) });
+    }
     const momentIn = (name: string) => {
       const at = Date.parse(url.searchParams.get(name) ?? "");
       return Number.isNaN(at) ? undefined : at;
@@ -557,7 +592,7 @@ export class FakeGoogle {
     const events = [...calendar.events.values()]
       .filter((event) =>
         since === null
-          ? event.status !== "cancelled" || event.recurringEventId !== undefined
+          ? event.status !== "cancelled" || isCancelledDate(calendar, event)
           : event.version > since,
       )
       .sort((a, b) => a.version - b.version);
@@ -588,6 +623,7 @@ export class FakeGoogle {
     const to = Date.parse(end.date ?? end.dateTime ?? "");
     if (Number.isNaN(from) || Number.isNaN(to)) return "Invalid time.";
     if (start.date ? to <= from : to < from) return "The specified time range is empty.";
+    if (event.recurrence && start.dateTime && !start.timeZone) return "Missing time zone.";
     return null;
   }
 
@@ -676,6 +712,11 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
             fakeEventFields(form, fakeGoogle.calendars.get(calendarId)),
           );
           break;
+        case "change-description":
+          fakeGoogle.changeEvent(calendarId, eventId, {
+            description: form.get("description") ?? "",
+          });
+          break;
         case "change-title":
           fakeGoogle.changeEvent(calendarId, eventId, { summary: form.get("title") ?? "" });
           break;
@@ -741,8 +782,11 @@ ${fields}<button>${escapeHtml(label)}</button></form>`;
       const one = event.recurringEventId ? ", one occurrence changed in its series" : "";
       const when = `${from} to ${to}${repeats}${one}`;
       const title = `<input name="title" aria-label="New title of ${summary}" value="${summary}">`;
+      const about = escapeHtml(event.description ?? "");
+      const description = `<input name="description" aria-label="New description of ${summary}" value="${about}">`;
       return `<li><strong>${escapeHtml(event.summary ?? "(No title)")}</strong>, ${escapeHtml(when)}
 ${form("change-title", title, "Change title", id, event.id)}
+${form("change-description", description, "Change description", id, event.id)}
 ${form("delete-event", "", `Delete ${event.summary ?? "event"}`, id, event.id)}</li>`;
     });
     return `<section aria-label="${escapeHtml(name)}">
@@ -838,19 +882,32 @@ function calendarAnswer(id: string, calendar: FakeCalendar) {
 }
 
 function eventAnswer({ version: _, ...event }: FakeEvent) {
-  return { kind: "calendar#event", ...event };
+  const { id, status, etag, recurringEventId, originalStartTime } = event;
+  const known = status === "cancelled" ? { id, status, etag, recurringEventId } : event;
+  return { kind: "calendar#event", ...known, ...(originalStartTime ? { originalStartTime } : {}) };
 }
 
 function applyFields(event: FakeEvent, body: Record<string, unknown>): void {
   if (typeof body.summary === "string") event.summary = body.summary;
   if (typeof body.description === "string") event.description = body.description;
+  if (body.status === "confirmed") event.status = "confirmed";
+  if (Array.isArray(body.recurrence)) event.recurrence = body.recurrence.map(String);
+  else if (body.recurrence === null) delete event.recurrence;
   for (const end of ["start", "end"] as const) {
     const time = body[end];
     if (time === undefined || time === null || typeof time !== "object") continue;
     const merged: Record<string, unknown> = { ...event[end], ...time };
     for (const [key, value] of Object.entries(merged)) if (value === null) delete merged[key];
-    event[end] = merged as FakeEventTime;
+    event[end] = atMoment(merged as FakeEventTime);
   }
+}
+
+function atMoment(time: FakeEventTime): FakeEventTime {
+  const [, date = "", hours, minutes] =
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):00$/.exec(time.dateTime ?? "") ?? [];
+  if (date === "" || !time.timeZone) return time;
+  const at = momentIn(date, Number(hours) * 60 + Number(minutes), time.timeZone);
+  return { ...time, dateTime: new Date(at).toISOString().replace(".000Z", "Z") };
 }
 
 const day = 24 * 60 * 60_000;
@@ -971,4 +1028,9 @@ function escapeHtml(text: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function isCancelledDate({ events }: FakeCalendar, { recurringEventId }: FakeEvent): boolean {
+  const series = events.get(recurringEventId ?? "");
+  return series !== undefined && series.status !== "cancelled";
 }

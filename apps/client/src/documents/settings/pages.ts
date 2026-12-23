@@ -2,11 +2,20 @@ import type { PageFacts } from "../frame/library";
 import type { Trail } from "../frame/trail";
 
 /** The ids of Settings and of its own pages, as their addresses name them. */
-export const settingsIds = { settings: "settings", paint: "paint", limits: "limits" } as const;
+export const settingsIds = {
+  settings: "settings",
+  paint: "paint",
+  otherCalendars: "other-calendars",
+  limits: "limits",
+} as const;
 
 const pages = new Map<string, PageFacts>([
   [settingsIds.settings, { name: "Settings", hue: "slate", seed: "me", kind: "place" }],
   [settingsIds.paint, { name: "Paint", hue: "slate", seed: "me_paint", kind: "place" }],
+  [
+    settingsIds.otherCalendars,
+    { name: "Other calendars", hue: "slate", seed: "me_cals", kind: "item" },
+  ],
   [settingsIds.limits, { name: "All limits", hue: "slate", seed: "me_use", kind: "item" }],
 ]);
 

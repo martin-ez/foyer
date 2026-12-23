@@ -51,7 +51,7 @@ export function itemFacts(
   const { tick, occurrence, when } = shownDate(view, item, clock, since);
   const rows = view.rowsIn(item.id);
   const hasTasks = rows.some((row) => row.is === "item" && row.item.task);
-  const hasMore = rows.length > 0 || view.hasInk(item.id);
+  const hasMore = rows.length > 0 || item.googleDescription !== "" || view.hasInk(item.id);
   return {
     id: item.id,
     name: item.title,

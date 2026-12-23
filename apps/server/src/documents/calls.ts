@@ -1,11 +1,14 @@
 import { createConnectRouter } from "@connectrpc/connect";
 import { createFetchHandler } from "@connectrpc/connect/protocol";
+import { GoogleCalendarService } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { UsageService } from "@foyer/shared/gen/foyer/documents/v1/usage_pb";
+import { googleCalendarService } from "./google/service";
 import { pictureService } from "./picture-service";
 import { usageService } from "./usage-service";
 
 const router = createConnectRouter({ grpc: false, grpcWeb: false })
+  .service(GoogleCalendarService, googleCalendarService)
   .service(PictureService, pictureService)
   .service(UsageService, usageService);
 

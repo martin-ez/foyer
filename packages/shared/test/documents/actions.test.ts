@@ -150,6 +150,7 @@ describe("turning an item back into text", () => {
       { when: { starts: "2026-12-22" } },
       { space: { kind: SpaceKind.ORDINARY } },
       { budget: { kind: BudgetKind.EXPENSE } },
+      { googleDescription: "Ask for Eva" },
     ]) {
       expect(turnsIntoText(create(ItemSchema, values), nothing)).toBe(false);
     }

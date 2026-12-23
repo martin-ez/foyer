@@ -255,6 +255,73 @@ export const migrations: readonly Migration[] = [
     sql.exec("UPDATE household SET generation = ?", newId());
     sql.exec("CREATE TABLE live_updates (day TEXT PRIMARY KEY, updates INTEGER NOT NULL)");
   },
+  `ALTER TABLE household ADD COLUMN google_calendar INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE items ADD COLUMN google_description TEXT NOT NULL DEFAULT '';
+   CREATE TABLE google_connections (
+     member_id TEXT PRIMARY KEY,
+     state INTEGER NOT NULL,
+     scopes TEXT NOT NULL,
+     refresh_token TEXT NOT NULL,
+     access_token TEXT,
+     access_token_expires_at INTEGER,
+     time_zone TEXT NOT NULL,
+     connected_at INTEGER NOT NULL,
+     calendar_id TEXT,
+     sync_token TEXT,
+     read_at INTEGER,
+     seq INTEGER NOT NULL
+   );
+   CREATE TABLE google_copies (
+     member_id TEXT NOT NULL,
+     item_id TEXT NOT NULL,
+     occurrence TEXT NOT NULL,
+     event_id TEXT NOT NULL,
+     etag TEXT,
+     event TEXT,
+     over_at INTEGER,
+     PRIMARY KEY (member_id, item_id, occurrence)
+   );
+   CREATE UNIQUE INDEX google_copies_by_event ON google_copies (member_id, event_id);
+   CREATE INDEX google_copies_by_item ON google_copies (item_id);
+   CREATE INDEX google_copies_over ON google_copies (member_id, over_at) WHERE over_at IS NOT NULL;
+   CREATE TABLE google_writes (
+     member_id TEXT NOT NULL,
+     item_id TEXT NOT NULL,
+     version INTEGER NOT NULL,
+     tries INTEGER NOT NULL,
+     next_attempt_at INTEGER NOT NULL,
+     PRIMARY KEY (member_id, item_id)
+   );
+   CREATE INDEX google_writes_due ON google_writes (member_id, next_attempt_at);
+   CREATE TABLE google_revocations (
+     refresh_token TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL,
+     calendar_id TEXT,
+     tries INTEGER NOT NULL,
+     next_attempt_at INTEGER NOT NULL
+   );
+   CREATE TABLE other_calendars (
+     id TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL,
+     google_calendar_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     busy_only INTEGER NOT NULL,
+     read_at INTEGER,
+     seq INTEGER NOT NULL,
+     UNIQUE (member_id, google_calendar_id)
+   );
+   CREATE TABLE other_events (
+     id TEXT PRIMARY KEY,
+     calendar_id TEXT NOT NULL,
+     google_event_id TEXT NOT NULL,
+     title TEXT NOT NULL,
+     starts TEXT NOT NULL,
+     ends TEXT NOT NULL,
+     time_zone TEXT NOT NULL,
+     seq INTEGER NOT NULL,
+     UNIQUE (calendar_id, google_event_id)
+   );
+   CREATE INDEX other_events_by_seq ON other_events (seq)`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, in its own transaction. One that

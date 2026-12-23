@@ -11,11 +11,12 @@ import {
   whenProblem,
 } from "@foyer/shared/documents";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { sameWhen, whenBetween, whenOnDays } from "../documents/google/times";
 import type { GoogleEventTime } from "../google-calendar";
 import { type EventFields, eventFieldsOf } from "../google-events";
 import type { SeriesInGoogle } from "./google-series";
 import type { TodaysItem, TodaysSeries } from "./today";
-import { sameWhen, whenBetween, whenOfEvent, whenOnDays } from "./when";
+import { whenOfEvent } from "./when";
 
 /** The dates of one repeating event in today's store, each an event of its own there. */
 export type TodaysDates = {
