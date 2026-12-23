@@ -135,24 +135,25 @@ test(
 );
 
 test(
-  "a message stays over the toolbar of what someone names at an hour of today",
+  "a message leaves the tools in reach for what someone names at an hour of today, and its Undo too",
   { tag: onlyWide },
   async ({ page }, testInfo) => {
     const today = dayFromNow(0);
+    const hours = pageOf(page, "Today, hour by hour");
+    const plumber = hours.getByRole("link", { name: "Pay the plumber" });
     await dragByDots(page, "Pay the plumber", await pointAt(page, today, 13.1));
-    const message = says(page).getByText("“Pay the plumber” is today, 13:00");
-    await expect(message).toBeVisible();
+    await expect(says(page)).toContainText("“Pay the plumber” is today, 13:00");
+    await expect(plumber).toBeVisible();
     const free = await pointAt(page, today, 11.6);
     await page.mouse.click(free.x, free.y);
     await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
     await untilNothingMoves(page);
     await saveScreenshot(page, testInfo, "new-app-message-over-naming");
 
-    const box = await message.boundingBox();
-    const tools = await page.getByRole("toolbar", { name: "Tools" }).boundingBox();
-    const hours = await pageOf(page, "Today, hour by hour").boundingBox();
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(tools?.y ?? 0);
-    expect(box?.x).toBeGreaterThan(hours?.x ?? 0);
+    const space = page.getByRole("button", { name: "Space: Inbox" });
+    await space.click({ trial: true, timeout: 1000 });
+    await says(page).getByRole("button", { name: "Undo" }).click();
+    await expect(plumber).toHaveCount(0);
   },
 );
 

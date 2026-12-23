@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
@@ -118,13 +118,14 @@ test("a message on the page beside leaves the line someone types where it is", {
 });
 
 test(
-  "a message on the page beside stays over the keyboard and its toolbar",
+  "a message on the page beside stays in sight over the keyboard, clear of the toolbar",
   { tag: onlyWide },
   async ({ page }, testInfo) => {
     await goTo(page, "Christmas");
     await openFrom(page, "Christmas", "Dinner menu");
     await pageOf(page, "Christmas").getByRole("button", { name: "Write at the end" }).tap();
-    await showTouchKeyboard(page, 340);
+    const keyboardHeight = 340;
+    await showTouchKeyboard(page, keyboardHeight);
     await page.keyboard.type("Lametta");
     await page.keyboard.press("Shift+Home");
     await page.getByRole("button", { name: "Link something" }).tap();
@@ -133,9 +134,10 @@ test(
     await untilNothingMoves(page);
     await saveScreenshot(page, testInfo, "new-app-message-over-keyboard");
 
-    const { x, bottom } = await placeOf(message);
-    expect(bottom).toBeLessThan((await placeOf(page.getByRole("toolbar", { name: "Tools" }))).y);
-    expect(x).toBeGreaterThan((await placeOf(pageOf(page, "Dinner menu"))).x);
+    const { y = 0, height = 0 } = (await message.boundingBox()) ?? {};
+    expect(y + height).toBeLessThan((page.viewportSize()?.height ?? 0) - keyboardHeight);
+    const stop = page.getByRole("button", { name: "Stop typing" });
+    await stop.click({ trial: true, timeout: 1000 });
   },
 );
 
@@ -172,11 +174,6 @@ async function openFrom(page: Page, name: string, row: string) {
   await pageOf(page, name).getByRole("link", { name: row }).first().tap();
   await expect(titleOf(page, row)).toBeVisible();
   await untilNothingMoves(page);
-}
-
-async function placeOf(thing: Locator) {
-  const { x = 0, y = 0, height = 0 } = (await thing.boundingBox()) ?? {};
-  return { x, y, bottom: y + height };
 }
 
 function columnsOf(page: Page): Promise<(string | null)[]> {

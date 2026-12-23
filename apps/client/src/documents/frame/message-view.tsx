@@ -5,6 +5,7 @@ import { Entering } from "../design/entering";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
+import { keepsCaret } from "../design/views";
 import { Words } from "../design/words";
 import { fitOf, wideLayout } from "./columns";
 import { covered, coveredByMessage, coveredPage } from "./covered";
@@ -60,7 +61,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
           left={() => setDrawn(null)}
           style={beside ? styles.fits : styles.wide}
         >
-          <View ref={box} style={styles.message}>
+          <View ref={box} {...keepsCaret} style={styles.message}>
             <Words kind="message" style={styles.words}>
               {drawn.words}
             </Words>
