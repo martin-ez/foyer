@@ -30,64 +30,69 @@ describe("tableOf", () => {
     ]);
   });
 
-  it("gives two versions side by side, with how much more the second is", () => {
+  it("gives both versions' medians, and how much more the second's median and lowest are", () => {
     const opens = [
       opened(main, "first open", { "page shows": 1_000, "downloaded KB": 40 }),
       opened(change, "first open", { "page shows": 1_250, "downloaded KB": 30 }),
-      opened(change, "re-open", { "page shows": 300, "downloaded KB": 0 }),
-      opened(main, "re-open", { "page shows": 310, "downloaded KB": 0 }),
+      opened(change, "first open", { "page shows": 1_900, "downloaded KB": 30 }),
+      opened(main, "first open", { "page shows": 980, "downloaded KB": 40 }),
+      opened(main, "first open", { "page shows": 1_700, "downloaded KB": 40 }),
+      opened(change, "first open", { "page shows": 1_100, "downloaded KB": 30 }),
     ];
-    const good4G = { network: "good 4G" };
 
     expect(tableOf(opens, [main, change])).toEqual([
       {
-        ...good4G,
+        network: "good 4G",
         open: "first open",
         number: "page shows",
         [main]: 1_000,
         [change]: 1_250,
         difference: 250,
+        "difference of lowest": 120,
       },
       {
-        ...good4G,
+        network: "good 4G",
         open: "first open",
         number: "downloaded KB",
         [main]: 40,
         [change]: 30,
         difference: -10,
-      },
-      {
-        ...good4G,
-        open: "re-open",
-        number: "page shows",
-        [main]: 310,
-        [change]: 300,
-        difference: -10,
-      },
-      {
-        ...good4G,
-        open: "re-open",
-        number: "downloaded KB",
-        [main]: 0,
-        [change]: 0,
-        difference: 0,
+        "difference of lowest": -10,
       },
     ]);
   });
 
-  it("keeps the versions in the order asked for, whichever was opened first", () => {
+  it("compares each open on each network on its own", () => {
+    const opens = [
+      opened(main, "first open", { "page shows": 1_000 }),
+      opened(change, "first open", { "page shows": 1_250 }),
+      opened(change, "re-open", { "page shows": 300 }),
+      opened(main, "re-open", { "page shows": 310 }),
+      { ...opened(main, "re-open", { "page shows": 500 }), network: "weak signal" },
+      { ...opened(change, "re-open", { "page shows": 540 }), network: "weak signal" },
+    ];
+
+    const rows = tableOf(opens, [main, change]);
+
+    expect(rows.map((row) => [row.network, row.open, row.difference])).toEqual([
+      ["good 4G", "first open", 250],
+      ["good 4G", "re-open", -10],
+      ["weak signal", "re-open", 40],
+    ]);
+  });
+
+  it("puts the versions' columns in the order asked for, whichever was opened first", () => {
     const opens = [
       opened(change, "first open", { "page shows": 1_250 }),
       opened(main, "first open", { "page shows": 1_000 }),
     ];
 
-    const [row] = tableOf(opens, [main, change]);
+    const columns = Object.keys(tableOf(opens, [main, change])[0] ?? {});
 
-    expect(Object.keys(row ?? {}).slice(-3)).toEqual([main, change, "difference"]);
-    expect(row?.difference).toBe(250);
+    expect(columns.indexOf(main)).toBeLessThan(columns.indexOf(change));
   });
 
-  it("shows no difference for an open that only one version made", () => {
+  it("gives no difference for an open that only one version made", () => {
     const opens = [opened(change, "first open", { "page shows": 1_250 })];
 
     const [row] = tableOf(opens, [main, change]);

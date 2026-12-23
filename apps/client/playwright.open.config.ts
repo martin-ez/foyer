@@ -1,9 +1,10 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { versions } from "./open-checks/versions";
+import { versionsToOpen } from "./open-checks/versions";
 import { browser } from "./web-checks/browser";
 import { checksHouseholdMembers } from "./web-checks/sign-in";
 
+const versions = versionsToOpen();
 const storage = ".wrangler/open-checks";
 const settings = {
   HOUSEHOLD_MEMBERS: JSON.stringify(checksHouseholdMembers),

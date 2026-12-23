@@ -11,12 +11,17 @@ git fetch origin main
 ```
 
 ```bash
-OPEN_AGAINST=origin/main pnpm --filter @foyer/client check-open
+OPEN_AGAINST=origin/main pnpm --filter @foyer/client check-open open-checks/documents
 ```
 
-`OPEN_AGAINST` takes any commit. The check copies that commit's files to a temporary folder, installs and exports them there, and starts a backend of its own for it, from its own code, beside this checkout's. This checkout is measured as its files are, committed or not. The folder is deleted when the run ends.
+`OPEN_AGAINST` takes any commit, and `open-checks/documents` keeps the run to the new app. The check copies that commit's files to a temporary folder, installs and exports them there, and starts a backend of its own for it, from its own code, beside this checkout's. This checkout is measured as its files are, committed or not. The folder is deleted when the run ends.
 
-Each open is made in both versions, one right after the other, and they take turns at going first, so whatever slows the computer slows both. The table then has a row for each number, with the median in each version and the difference: more than 0 means this checkout takes longer, or downloads more.
+Each open is made six times in both versions, one right after the other, and they take turns at going first, so whatever slows the computer slows both. The table then has a row for each number, with the median in each version and two differences, where more than 0 means this checkout takes longer, or downloads more:
+
+- **difference:** between the medians, which is what people usually get.
+- **difference of lowest:** between the fastest open of each, which other work on the computer changes much less.
+
+Single opens vary a lot, so the same code on both sides comes out apart too. In two such runs in a cloud session, the new app's page showed up to 100 ms apart by the medians and 70 ms by the lowest. Today's app, measured once, came out up to 330 ms and 210 ms apart. A difference no larger than that says nothing: make more opens, with `OPEN_REPEATS=12`, to see a smaller one.
 
 - **Bring your branch up to date with `main` first.** Otherwise what `main` has gained since counts as a difference too.
 - **Keep the computer free of other work,** such as tests or a build, while it runs.

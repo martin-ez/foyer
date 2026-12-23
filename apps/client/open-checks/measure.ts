@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, type Page, test } from "@playwright/test";
 import { checksHousehold, member } from "../web-checks/sign-in";
-import { type Version, versions } from "./versions";
+import { type Version, versionsToOpen } from "./versions";
 
 /** Where the open checks write what they measured: every open, one line each. */
 export const resultsFolder = path.join(__dirname, "results");
@@ -20,8 +20,11 @@ export const networks: Network[] = [
 /** How many times slower than this computer's the page's main thread runs: about a phone's. */
 export const cpuSlowdown = 4;
 
-/** How many times the open checks make each open, `OPEN_REPEATS` or 3. */
-export const repeats = Number(process.env.OPEN_REPEATS ?? 3);
+const versions = versionsToOpen();
+
+/** How many times the open checks make each open: `OPEN_REPEATS`, or 3, or 6 of each version when
+ *  they compare two, since small differences only show over more opens. */
+export const repeats = Number(process.env.OPEN_REPEATS ?? (versions.length > 1 ? 6 : 3));
 
 /** The opens the open checks measure: just signed in with nothing kept, from what the app keeps,
  *  and from what it keeps without a connection. */
