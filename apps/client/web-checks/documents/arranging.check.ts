@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
-import { fingerOn, type Place } from "./fingers";
+import { holdingFingerOn, type Place } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a held line goes where it's dragged, and Undo brings it back", async ({ page }, testInfo) => {
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
   await finger.hold(from);
   await finger.drag({ x: from.x, y: to.y - 30 }, 320);
@@ -34,7 +34,7 @@ test("a held line goes where it's dragged, and Undo brings it back", async ({ pa
 });
 
 test("a held line dragged to a space along the bottom goes there", async ({ page }) => {
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   await finger.hold(await middleOf(page, seeds));
   const home = page.getByRole("group", { name: "Move to a space" }).getByText("Home");
   await expect(home).toBeVisible();
@@ -48,7 +48,7 @@ test("a held line dragged to a space along the bottom goes there", async ({ page
 });
 
 test("lines held and let go are chosen, and are deleted together", async ({ page }, testInfo) => {
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   await finger.hold(await middleOf(page, seeds));
   await finger.lift();
   const tools = page.getByRole("toolbar", { name: "Chosen lines" });
@@ -67,7 +67,7 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
 });
 
 test("Ctrl Z takes back what was typed, then the line moved before it", async ({ page }) => {
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
   await finger.hold(from);
   await finger.drag({ x: from.x, y: to.y - 30 }, 320);

@@ -39,9 +39,9 @@ export class OpenEditor {
   readonly paper: Paper;
   readonly places: Places;
 
-  constructor(app: OpenApp, pageId: string, from?: OpenEditor) {
+  constructor(app: OpenApp, pageId: string, from?: OpenEditor, day: string | null = null) {
     this.#app = app;
-    this.paper = paperOf(app, pageId);
+    this.paper = day === null ? paperOf(app, pageId) : new Paper(pageId, pageId, { day });
     if (from) {
       ({ household: this.household, editor: this.editor, places: this.places } = from);
       this.editor.shown(this.paper);
@@ -72,6 +72,13 @@ export class OpenEditor {
     }
     await app.sent();
     return new OpenEditor(app, pageId);
+  }
+
+  /** Opens the page that lists what's on a day, over another when it's given. */
+  static onDay(app: OpenApp, day: string, from?: OpenEditor): OpenEditor {
+    const opened = new OpenEditor(app, day, from, day);
+    opened.#focus();
+    return opened;
   }
 
   /** Opens the page of the row someone is on, over this one. */
@@ -156,6 +163,12 @@ export class OpenEditor {
   /** Taps the button that adds a row. */
   add(): void {
     this.editor.add(this.paper);
+    this.#focus();
+  }
+
+  /** Taps the hours of the day the page shows, `at` some minutes into it. */
+  startAt(at: number, minutes: number): void {
+    this.editor.startAt(this.paper, at, minutes);
     this.#focus();
   }
 

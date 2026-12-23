@@ -16,6 +16,7 @@ export function RowPlace({
   at: { paper, id, parentId },
   parts,
   writer,
+  isInner = parentId !== paper.id,
   style,
   children,
   ...rest
@@ -23,6 +24,7 @@ export function RowPlace({
   at: At;
   parts: RowViews;
   writer: Writer | null;
+  isInner?: boolean;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -33,7 +35,7 @@ export function RowPlace({
       ref={parts.row}
       {...rest}
       style={[
-        parentId !== paper.id && styles.inner,
+        isInner && styles.inner,
         writer !== null && styles.written,
         held === "held" && styles.held,
         style,

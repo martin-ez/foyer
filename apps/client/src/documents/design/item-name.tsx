@@ -11,8 +11,8 @@ import { underlined } from "./typed";
 import { fromCorner } from "./views";
 import { Words } from "./words";
 
-/** The name of an item, crossed out by the pen of whoever ticked it, before it turns grey. Without
- *  a name it says so in pale letters, or what `nameless` says. `underline` gives the colour under
+/** The name of an item, crossed out by the pen of whoever ticked it before it turns as grey as a
+ *  `pale` one. Without a name it says so, or what `nameless` says. `underline` gives the colour under
  *  the name of something that lives elsewhere, and one a draft writes is `pencilled`. */
 export function ItemName({
   name,
@@ -21,14 +21,16 @@ export function ItemName({
   ticking,
   nameless = "No name",
   underline,
+  pale = false,
   pencilled = false,
   ref,
 }: {
   name: string;
-  kind: Extract<TextKind, "item" | "itemTitle" | "smallHeading">;
+  kind: Extract<TextKind, "item" | "itemTitle" | "smallHeading" | "atHour">;
   /** What it says in place of a name while there's none. */
   nameless?: string;
   underline?: string;
+  pale?: boolean;
   pencilled?: boolean;
   tickedBy?: Pen;
   ticking: Ticking;
@@ -44,7 +46,7 @@ export function ItemName({
       <Words
         ref={words}
         kind={kind}
-        tone={name ? (tickedBy ? "label" : pencilled ? "pencil" : "ink") : "faint"}
+        tone={name ? (tickedBy || pale ? "label" : pencilled ? "pencil" : "ink") : "faint"}
         style={[
           styles.words,
           { transitionDelay: `${greyAfter}ms` },

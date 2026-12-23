@@ -7,6 +7,7 @@ import {
   moveRows,
   moveRowsToEnd,
   movesAlong,
+  moveToSpace,
   putInside,
   stepRows,
   takeOut,
@@ -106,7 +107,9 @@ export class Moves {
           ? ", which everyone sees"
           : "";
     const words = `${this.#namesOf(rows)} ${are(rows)} in ${spaceName(view, spaceId)}${sees}`;
-    return this.#do(moveRowsToEnd({ id: spaceId, rows: view.rowsIn(spaceId) }, rows), words);
+    const space = { id: spaceId, rows: view.rowsIn(spaceId) };
+    const only = rows.length === 1 ? view.item(rows[0] ?? "") : undefined;
+    return this.#do(only ? moveToSpace(only, space) : moveRowsToEnd(space, rows), words);
   }
 
   /** Whether rows can go to a space. Nothing leaves the Budget. */

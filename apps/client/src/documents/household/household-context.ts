@@ -32,7 +32,8 @@ export function useRead<Value, Read>(store: Store<Value>, read: (value: Value) =
   );
 }
 
-function isSame(one: unknown, other: unknown): boolean {
+/** Whether two values hold the same, as plain objects and lists do whose every part is the same. */
+export function isSame(one: unknown, other: unknown): boolean {
   if (Object.is(one, other)) return true;
   if (!isPlain(one) || !isPlain(other)) return false;
   const [mine, its] = [Object.keys(one), Object.keys(other)];

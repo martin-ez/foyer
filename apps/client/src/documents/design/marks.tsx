@@ -75,6 +75,27 @@ export function ItemMark({
   );
 }
 
+/** The ring of a task as small as in a block of the calendar, with the tick of whoever `tickedBy`
+ *  says. */
+export function BlockRing({
+  hue,
+  ticking,
+  tickedBy,
+}: {
+  hue: Hue;
+  ticking: Motion;
+  tickedBy?: Pen;
+}) {
+  const { colours, grow } = useDesign();
+  const size = grow(sizes.blockMark);
+  return (
+    <View style={{ width: size, height: size }}>
+      <Ring colour={colours.hues[hue].mark} inside={colours.card} size={size} line="strong" />
+      {tickedBy ? <Tick colour={colours.pens[tickedBy]} size={size} ticking={ticking} /> : null}
+    </View>
+  );
+}
+
 /** Shows whether what's inside an item is in sight under it, turning over as that changes. */
 export function UnfoldMark({ unfolded }: { unfolded: boolean }) {
   const styles = useStyles();
@@ -140,10 +161,20 @@ const largePictures = 1.2;
 const tickBox = { width: 28, height: 24 };
 const tickOutline = "M6.2 13.1 C7.6 14.2 9 16.3 10.1 18.2 C12.6 12.3 17.2 6 23.4 1.9";
 
-function Ring({ colour, size }: { colour: string; size: number }) {
+function Ring({
+  colour,
+  inside,
+  size,
+  line = "mark",
+}: {
+  colour: string;
+  inside?: string;
+  size: number;
+  line?: "mark" | "strong";
+}) {
   return (
     <Drawing width={size} height={size} box={[22, 22]}>
-      <circle cx="11" cy="11" r="10" stroke={colour} strokeWidth={lines.mark} />
+      <circle cx="11" cy="11" r="10" fill={inside} stroke={colour} strokeWidth={lines[line]} />
     </Drawing>
   );
 }

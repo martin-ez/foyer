@@ -2,6 +2,7 @@ import { holdsWords, linkAlone, type PictureValue, type RowKind } from "@foyer/s
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Money } from "../budget/money";
 import { stylesFrom } from "../design/design";
 import { hasMouse } from "../design/device";
 import { ItemName } from "../design/item-name";
@@ -16,8 +17,8 @@ import { DetailsLine } from "../frame/item-row";
 import { useStore } from "../frame/store";
 import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
-import { useHousehold, useRead, useView } from "../household/household-context";
-import { type ItemFacts, itemFacts } from "../household/item-facts";
+import { isSame, useHousehold, useRead, useView } from "../household/household-context";
+import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-facts";
 import { pictureOf } from "../pictures/picture-of";
 import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
@@ -41,12 +42,14 @@ export type RowProps = {
   number: number | null;
   /** The only row there is, which says that anything can be written. */
   alone: boolean;
+  /** What tells the row from others of the same item on the page. */
+  place?: string;
 };
 
 type LineFacts = { kind: LineKind; text: string; picture: PictureValue | null };
 
 /** A row of a page: a line of words, or an item. Its words can be typed in where they are. */
-export const Row = memo(function Row({ paper, id, parentId, number, alone }: RowProps) {
+export const Row = memo(function Row({ paper, id, parentId, number, alone, place = id }: RowProps) {
   const clock = useClock();
   const item = useView((view) => {
     const found = view.item(id);
@@ -64,7 +67,8 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone }: Row
   });
   const isOn = useOn(id) !== null;
   const at = { paper, id, parentId, isTitle: false };
-  if (item) return <ItemOf at={at} item={item} writer={writer} />;
+  const isInner = parentId !== paper.id;
+  if (item) return <ItemOf at={at} item={item} writer={writer} place={place} isInner={isInner} />;
   if (!line) return null;
   if (line.picture) {
     return <PictureRow at={at} picture={line.picture} text={line.text} writer={writer} />;
@@ -74,29 +78,62 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone }: Row
   return <LineOf at={at} line={line} writer={writer} number={number} alone={alone} />;
 });
 
-function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer | null }) {
-  const { paper, id, parentId } = at;
+/** The row of an item in a list of what's on a day, such as Today. A tap opens its page: only what
+ *  someone just added there is typed in where it is. */
+export const DatedRow = memo(function DatedRow({
+  paper,
+  item,
+}: {
+  paper: Paper;
+  item: DatedFacts;
+}) {
+  const { id, parentId, place } = item;
+  const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
+  const at = { paper, id, parentId, isTitle: false };
+  return <ItemOf at={at} item={item} writer={writer} place={place} isInner={false} />;
+}, isSame);
+
+function ItemOf({
+  at,
+  item,
+  writer,
+  place,
+  isInner,
+}: {
+  at: At;
+  item: ItemFacts;
+  writer: Writer | null;
+  place: string;
+  isInner: boolean;
+}) {
+  const { paper, id } = at;
   const editor = useEditor();
   const household = useHousehold();
   const { places, prepare } = useFrame();
   const styles = useStyles();
   const on = useOn(id);
-  const unfolded = useRead(paper.unfolded, (all) => all.has(id));
-  const isTyping = useRead(editor.on, (now) => now?.paper === paper);
+  const unfolded = useRead(paper.unfolded, (all) => all.has(place));
+  const isListed = paper.day !== null;
+  const isTypingHere = useRead(editor.on, (now) => now?.paper === paper);
+  const isTyping = isListed ? on !== null : isTypingHere;
   const isOnline = useStore(household.connection.online);
   const canWrite =
     isTyping && (writer === null || on !== null) && (isOnline || editor.canWrite(id));
   const pen = item.tickedBy === null ? null : household.penOf(item.tickedBy);
   const ticking = useTicking(pen !== null);
-  const parts = useRowParts(id);
+  const parts = useRowParts(id, place);
   const name = on?.text ?? writer?.typed?.text ?? item.name;
   const spoken = name || "No name";
-  const open = () => (isTyping && !canWrite ? editor.sayWhyNot(id) : places.open(id, "row"));
-  const folds = item.inside === "tasks" && parentId === paper.id;
+  const way = isListed ? "link" : "row";
+  const open = () => {
+    if (isTyping && !canWrite) editor.sayWhyNot(id);
+    else places.open(id, way, place);
+  };
+  const folds = item.inside === "tasks" && !isInner;
   const opens = on !== null && name !== "";
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
-    <RowPlace at={at} parts={parts} writer={writer}>
+    <RowPlace at={at} parts={parts} writer={writer} isInner={isInner}>
       <View style={styles.item}>
         <ItemMark
           ref={parts.mark}
@@ -123,6 +160,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
           </View>
           <DetailsLine {...item.details} />
         </View>
+        {item.amount ? <Money two={{ now: item.amount, was: null }} kind="amount" /> : null}
         {folds ? (
           <View style={styles.foldPlace} />
         ) : item.inside === "nothing" ? null : (
@@ -134,7 +172,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
           ref={parts.opens}
           role="link"
           aria-label={spoken}
-          onPressIn={isTyping ? undefined : () => prepare(id, "row")}
+          onPressIn={isTyping ? undefined : () => prepare(id, way)}
           onPress={open}
           {...opensWithEnter(open)}
           style={StyleSheet.absoluteFill}
@@ -148,7 +186,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
             onPress={() => editor.tick(id, item.occurrence, pen === null)}
           />
         </View>
-      ) : (
+      ) : isListed ? null : (
         <Pressable
           role="button"
           aria-label={`Change the icon of ${spoken}`}
@@ -163,7 +201,7 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
           aria-expanded={unfolded}
           aria-label={`${unfolded ? "Hide" : "Show"} what’s inside ${spoken}`}
           {...keepsCaret}
-          onPress={() => paper.turn(id)}
+          onPress={() => paper.turn(place)}
           style={styles.fold}
         >
           <UnfoldMark unfolded={unfolded} />

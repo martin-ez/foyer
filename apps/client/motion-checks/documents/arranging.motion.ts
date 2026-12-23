@@ -1,6 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
-import { fingerOn, type Place } from "../../web-checks/documents/fingers";
+import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
 import { addMadeUpPages, goTo, rowOf, titleOf } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("drags a line above another", async ({ page, measure }) => {
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   let [below, above] = [seeds, pots];
   let [from, to] = [await middleOf(page, below), await middleOf(page, above)];
 
@@ -39,7 +39,7 @@ test("drags a line above another", async ({ page, measure }) => {
 });
 
 test("chooses a line", async ({ page, measure }) => {
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const tools = page.getByRole("toolbar", { name: "Chosen lines" });
   let at = await middleOf(page, seeds);
 

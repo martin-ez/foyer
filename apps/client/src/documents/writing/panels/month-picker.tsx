@@ -1,19 +1,11 @@
 import { addDays, addMonths, daysIn } from "@foyer/shared/documents";
-import { memo, useDeferredValue, useLayoutEffect, useRef, useState } from "react";
-import {
-  type HostInstance,
-  Pressable,
-  type Role,
-  StyleSheet,
-  View,
-  type ViewProps,
-} from "react-native";
+import { memo, useRef, useState } from "react";
+import { Pressable, type Role, StyleSheet, View } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom, useDesign } from "../../design/design";
-import { Motion } from "../../design/motion";
-import { elementOf, MovedView } from "../../design/moved-view";
+import { MovedView } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
-import { paces } from "../../design/tokens";
+import { useAround, useTurning } from "../../design/turning";
 import { clipped, inertWhen, keepsCaret, scrollsDown } from "../../design/views";
 import { Words } from "../../design/words";
 import { longDayWords, monthWords } from "../../household/date-words";
@@ -21,10 +13,6 @@ import { longDayWords, monthWords } from "../../household/date-words";
 /** What's offered beside the month's name, faint once it's so already. */
 export type Beside = { title: string; isSo: boolean; onPress: () => void };
 
-const takesHold = 8;
-const turnsPast = 0.3;
-const flick = { points: 24, speed: 0.3 };
-const wheelTurns = 30;
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** A month to pick a day in, whose name is always there. A swipe to the side turns to the month
@@ -54,8 +42,8 @@ export function MonthPicker({
     setSeen(chosen);
     if (chosen) setMonth(`${chosen.slice(0, 7)}-01`);
   }
-  const drawn = useMonthsDrawn(month);
-  const { view, shift, swipes, turn } = useTurning(month, setMonth);
+  const drawn = useAround(month, addMonths);
+  const { view, shift, swipes, turn } = useTurning(month, (by) => setMonth(addMonths(month, by)));
   const pick = useLatest(onPick);
   return (
     <View
@@ -245,72 +233,6 @@ function Months({ month, onPick }: { month: string; onPick: (month: string) => v
       </View>
     </View>
   );
-}
-
-function useMonthsDrawn(month: string): string[] {
-  const readyAround = useDeferredValue<string | null>(month, null);
-  if (readyAround === null) return [month];
-  const around = [-1, 0, 1].map((by) => addMonths(month, by));
-  const ready = [-1, 0, 1].map((by) => addMonths(readyAround, by));
-  return around.filter((each) => each === month || ready.includes(each));
-}
-
-function useTurning(month: string, setMonth: (month: string) => void) {
-  const view = useRef<HostInstance>(null);
-  const kept = useRef<Motion>(null);
-  kept.current ??= new Motion(0);
-  const motion = kept.current;
-  const [width, setWidth] = useState(0);
-  const pull = useRef<{ x: number; at: number; holds: boolean } | null>(null);
-  const wheel = useRef(0);
-  const swiped = useRef(false);
-  useLayoutEffect(() => {
-    if (view.current) setWidth(elementOf(view.current).offsetWidth);
-  }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another month starts in its place.
-  useLayoutEffect(() => motion.set(0), [motion, month]);
-  const turn = (by: number) => motion.to(-by, paces.turn, () => setMonth(addMonths(month, by)));
-  const letGo = (x: number, now: number) => {
-    const from = pull.current;
-    pull.current = null;
-    if (!from?.holds) return;
-    const moved = x - from.x;
-    const isFlick =
-      Math.abs(moved) > flick.points && Math.abs(moved) / (now - from.at) > flick.speed;
-    if (isFlick || Math.abs(moved) > width * turnsPast) turn(moved < 0 ? 1 : -1);
-    else motion.to(0, paces.turn);
-  };
-  const swipes = {
-    onPointerDown: ({ nativeEvent: { pageX }, timeStamp }) => {
-      swiped.current = false;
-      pull.current = { x: pageX, at: timeStamp, holds: false };
-    },
-    onPointerMove: ({ nativeEvent: { pageX, pointerId } }) => {
-      const from = pull.current;
-      if (!from) return;
-      const moved = pageX - from.x;
-      if (!from.holds && Math.abs(moved) < takesHold) return;
-      if (!from.holds) {
-        from.holds = true;
-        swiped.current = true;
-        if (view.current) elementOf(view.current).setPointerCapture(pointerId);
-      }
-      motion.set(Math.max(-1, Math.min(1, moved / (width || 1))));
-    },
-    onPointerUp: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
-    onPointerCancel: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
-    onClickCapture: (event: { stopPropagation: () => void }) => {
-      if (swiped.current) event.stopPropagation();
-    },
-    onWheel: ({ deltaX }: { deltaX: number }) => {
-      wheel.current += deltaX;
-      if (Math.abs(wheel.current) < wheelTurns || motion.value !== 0) return;
-      turn(wheel.current > 0 ? 1 : -1);
-      wheel.current = 0;
-    },
-  } as ViewProps;
-  const shift = { motion, look: { translateX: { at: [-1, 1], is: [-width, width] } } };
-  return { view, shift, swipes, turn };
 }
 
 function weeksOf(month: string): (string | null)[][] {

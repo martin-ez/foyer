@@ -6,7 +6,8 @@ import type { ItemIcon } from "../design/icons";
 export type Space = { id: string; name: string; hue: Hue; mine?: boolean };
 
 /** A made-up item. `day` is a day of December 2026, on whose 21st the pages are written, and
- *  `lasts` how long it takes, in minutes. */
+ *  `lasts` how long it takes, in minutes. One that takes several days lasts until its `lastDay`, and
+ *  ends then at `ends`. */
 export type Item = {
   id: string;
   name: string;
@@ -15,6 +16,8 @@ export type Item = {
   day?: number;
   time?: string;
   lasts?: number;
+  lastDay?: number;
+  ends?: string;
   repeats?: RepeatRule["frequency"];
   icon?: ItemIcon;
 };
@@ -103,6 +106,40 @@ export const items: Item[] = [
   { id: "lamp", name: "Lamp for the hallway", in: "inbox", task: true },
   { id: "tickets", name: "Print the train tickets", in: "inbox", task: true, day: 24 },
   { id: "unnamed", name: "", in: "inbox", task: true },
+];
+
+/** What was made on the calendar, which isn't on its space's page. */
+export const onCalendar: Item[] = [
+  { id: "school", name: "Meeting at the school", in: "home", day: 17, time: "09:00", lasts: 45 },
+  {
+    id: "swim",
+    name: "Leo’s swimming",
+    in: "home",
+    day: 22,
+    time: "17:00",
+    repeats: "weekly",
+  },
+  {
+    id: "parents",
+    name: "Marta’s parents are staying",
+    in: "home",
+    day: 23,
+    lastDay: 27,
+    icon: "house",
+  },
+  { id: "sofa", name: "Sofa delivery", in: "home", day: 23, time: "15:30", lasts: 90 },
+  { id: "haircut", name: "Haircut", in: "home", day: 23, time: "16:00" },
+  { id: "birthday", name: "Grandpa’s birthday", in: "home", day: 27, icon: "cake" },
+  {
+    id: "cabin",
+    name: "Cabin in the mountains",
+    in: "home",
+    day: 33,
+    time: "09:00",
+    lastDay: 36,
+    ends: "18:00",
+  },
+  { id: "tuner", name: "Piano tuner", in: "home", day: 37, time: "10:00" },
 ];
 
 const text = (words: string): Line => ({ kind: "text", words });

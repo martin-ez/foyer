@@ -3,7 +3,7 @@ import { Motion as Move } from "../design/motion";
 import { track } from "../design/moved-look";
 import { holdMoving } from "../design/stillness";
 import { paces } from "../design/tokens";
-import { fromEdge } from "../frame/swipes";
+import { leftEdge } from "../design/turning";
 import { type Bounds, keptIn, type Point, unzoomed, type Zoom, zoomedTo } from "./zoom";
 
 /** An opened picture and what's around it, for fingers to move. */
@@ -121,7 +121,7 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     if (event.button !== 0 || fingers.size > 1) return;
     fingers.set(event.pointerId, inStage(event));
     stage.setPointerCapture(event.pointerId);
-    begin(event.clientX < fromEdge);
+    begin(event.clientX < leftEdge);
   };
   const move = (event: PointerEvent) => {
     if (!fingers.has(event.pointerId)) return;

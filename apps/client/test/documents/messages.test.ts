@@ -31,14 +31,26 @@ describe("Messages", () => {
     const messages = new Messages();
     const undo = vi.fn();
     messages.say("It's in Home", undo);
-    expect(messages.shown.get()?.offer?.title).toBe("Undo");
+    expect(messages.shown.get()?.offers).toMatchObject([{ title: "Undo" }]);
     messages.take();
     messages.take();
     expect(undo).toHaveBeenCalledTimes(1);
     expect(messages.shown.get()).toBeNull();
 
     messages.say("Just this once", { title: "Move them all", go: undo });
-    expect(messages.shown.get()?.offer?.title).toBe("Move them all");
+    expect(messages.shown.get()?.offers).toMatchObject([{ title: "Move them all" }]);
+  });
+
+  it("does only the thing taken of several it offers", () => {
+    const messages = new Messages();
+    const [moveAll, undo] = [vi.fn(), vi.fn()];
+    messages.say("Just this once", { title: "Move them all", go: moveAll }, undo);
+
+    messages.take(messages.shown.get()?.offers[1]);
+
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(moveAll).not.toHaveBeenCalled();
+    expect(messages.shown.get()).toBeNull();
   });
 
   it("can be taken away with what it offers", () => {

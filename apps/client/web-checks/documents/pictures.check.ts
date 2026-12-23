@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
-import { fingerOn } from "./fingers";
+import { holdingFingerOn } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
@@ -70,7 +70,7 @@ test("an opened picture turns to the others by a swipe, and a pull down puts it 
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-picture-opened");
 
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
   const middle = { x: width / 2, y: height / 2 };
   await finger.press(middle);
@@ -93,7 +93,7 @@ test("a swipe while the pictures still turn goes on to the one after", async ({ 
   await picturesOn(page).first().click();
   await expect(openedPicture(page).getByText("1 of 3")).toBeVisible();
   await untilNothingMoves(page);
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const { width = 0, height = 0 } = page.viewportSize() ?? {};
   for (const _ of ["to the second", "to the third"]) {
     await finger.press({ x: width * 0.7, y: height / 2 });

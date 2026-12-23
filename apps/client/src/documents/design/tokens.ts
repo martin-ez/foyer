@@ -161,6 +161,17 @@ const kinds = {
   /** The days of a month. */
   day: { face: gabarito, size: 16, line: 28, weight: 400, colour: "ink" },
   dayChosen: { face: gabarito, size: 16, line: 28, weight: 700, colour: "ink" },
+  /** The number of a day of the calendar's month, and what's in it: something with a time or a name,
+   *  and something that lasts several days. */
+  monthDay: { face: gabarito, size: 15, line: 28, weight: 600, colour: "ink" },
+  inDay: { face: gabarito, size: 12, line: 15, weight: 500, colour: "ink" },
+  overDays: { face: gabarito, size: 12, line: 14, weight: 500, colour: "ink" },
+  /** What's named above the hours of a day. */
+  aboveHours: { face: gabarito, size: 15, line: 28, weight: 500, colour: "strong" },
+  /** An hour, something at one, and when it starts and ends. */
+  hour: { face: gabarito, size: 12, line: 12, weight: 400, colour: "label" },
+  atHour: { face: gabarito, size: 15, line: 20, weight: 500, colour: "ink" },
+  hours: { face: gabarito, size: 13, line: 20, weight: 400, colour: "strong" },
   /** The number a wheel is on, and those around it. */
   wheel: { face: gabarito, size: 19, line: 32, weight: 600, colour: "ink" },
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
@@ -216,6 +227,8 @@ export const spacing = {
   heading: 16,
   /** Between two things that belong together. */
   close: 6,
+  /** Between two names in a day of the month. */
+  names: 2,
   /** Between two things side by side. */
   beside: 10,
   /** Around what's in a card. */
@@ -255,8 +268,12 @@ export const sizes = {
   shareBar: 14,
   /** The dot that says something needs a look. */
   dot: 9,
+  /** The dot at the start of the line that says when it is now. */
+  nowDot: 8,
   /** The mark in front of an item. */
   mark: 22,
+  /** The mark of a task in a block of the calendar. */
+  blockMark: 14,
   /** The mark in front of an item's title. */
   titleMark: 24,
   /** The bar at the top of a page, under what the device draws there. */
@@ -293,6 +310,8 @@ export const radii = {
   list: 16,
   /** Rows of the menu. */
   row: 11,
+  /** What's at an hour of the calendar. */
+  block: 9,
   /** Messages. */
   message: 14,
   /** A picture on a page, and one that's opened. */
@@ -348,6 +367,14 @@ export const lines = {
   link: 1.5,
   /** Where a row someone holds would land. */
   landing: 3,
+  /** The line across a day's hours that says when it is now. */
+  now: 2,
+  /** The edge in a space's colour before a name in the month. */
+  nameEdge: 2,
+  /** The small ring before how many tasks a day has. */
+  count: 1.5,
+  /** The outline of something at an hour while someone names it. */
+  naming: 2,
   /** Words crossed out. */
   crossOut: 1.9,
   /** Around what the keyboard is on. */

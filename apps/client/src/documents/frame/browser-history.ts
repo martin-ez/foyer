@@ -40,6 +40,12 @@ export function entriesGoingUp(entries: Entry[], trail: Trail): Entry[] {
   return shown < 0 ? [...pages.slice(0, -1), { trail, layers: 0 }] : pages.slice(0, shown + 1);
 }
 
+/** The entries once the page someone is on turned into the one `trail` ends on, which takes its
+ *  place. */
+export function entriesTurning(entries: Entry[], trail: Trail): Entry[] {
+  return [...pagesOf(entries).slice(0, -1), { trail, layers: 0 }];
+}
+
 /** The entries with `layers` things open over the last page, one for each, so that the browser's
  *  Back closes them one at a time. */
 export function entriesWithLayers(entries: Entry[], layers: number): Entry[] {

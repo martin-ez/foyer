@@ -47,7 +47,6 @@ export function PlacePage({
   end?: ReactNode;
   children: ReactNode;
 }) {
-  const parts = use(PagePartsContext);
   const fading = useFading();
   const styles = useStyles();
   const paint = { seed, hue };
@@ -58,25 +57,34 @@ export function PlacePage({
       end={end}
       behind={wears === "band" ? <PlacePaint {...paint} /> : <ItemDab {...paint} done={false} />}
     >
-      <View style={styles.placeTitle}>
-        <View
-          ref={(view) => {
-            parts.title.name = view && elementOf(view);
-            parts.heading = parts.title.name;
-          }}
-          role="heading"
-          aria-level={1}
-          tabIndex={-1}
-          style={[styles.quiet, fromCorner]}
-        >
-          <Words kind="placeTitle">{name}</Words>
-        </View>
-        {beside ? <Words kind="besideTitle">{beside}</Words> : null}
-      </View>
+      <PlaceTitle name={name} beside={beside} />
       <View ref={fading} style={styles.rest}>
         {children}
       </View>
     </Page>
+  );
+}
+
+/** The name of a place in large letters, with what's beside it. */
+export function PlaceTitle({ name, beside }: { name: string; beside?: string | undefined }) {
+  const parts = use(PagePartsContext);
+  const styles = useStyles();
+  return (
+    <View style={styles.placeTitle}>
+      <View
+        ref={(view) => {
+          parts.title.name = view && elementOf(view);
+          parts.heading = parts.title.name;
+        }}
+        role="heading"
+        aria-level={1}
+        tabIndex={-1}
+        style={[styles.quiet, fromCorner]}
+      >
+        <Words kind="placeTitle">{name}</Words>
+      </View>
+      {beside ? <Words kind="besideTitle">{beside}</Words> : null}
+    </View>
   );
 }
 
@@ -191,7 +199,9 @@ export function ItemPage({
 
 const titleGoneAfter = 44;
 
-function Page({
+/** Any page: what scrolls, over what's painted `behind` it and under the bar, which says its `name`
+ *  over its `paint` once the title is out of sight. */
+export function Page({
   name,
   paint,
   behind,
@@ -201,6 +211,7 @@ function Page({
   name: string;
   paint: { seed: string; hue: Hue } | null;
   behind: ReactNode;
+  /** What's at the end of the bar. */
   end?: ReactNode;
   children: ReactNode;
 }) {

@@ -1,8 +1,7 @@
 import { useMemo, useRef } from "react";
 import { type GestureResponderEvent, PanResponder, type PanResponderInstance } from "react-native";
+import { leftEdge } from "../design/turning";
 
-/** How far from the screen's left edge a finger can start to swipe back, in points. */
-export const fromEdge = 28;
 const takesAfter = 8;
 const quick = 0.35;
 
@@ -38,7 +37,7 @@ export function useSwipes(
         const down = event.nativeEvent.pageY - touched.y;
         if (Math.abs(across) < takesAfter || Math.abs(across) < Math.abs(down) * 1.5) return false;
         right = across > 0;
-        swiped = latest.current.start({ edge: touched.x < fromEdge, right });
+        swiped = latest.current.start({ edge: touched.x < leftEdge, right });
         return swiped !== null;
       },
       onPanResponderMove: (event) => swiped?.pull(moved(event)),

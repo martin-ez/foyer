@@ -1,5 +1,5 @@
 # What does a space's list hold?
-Decided in #753, #772, #876, #810, #1032 and #1036
+Decided in #753, #772, #876, #810, #1032, #1036 and #1043
 
 **Applies when:** storing, syncing, ordering or showing what a space's list holds beside its items, such as lines of text and headings, turning a line into a task or back, putting a line under an item, what a task's or an event's document holds, or the Notes and Events sections a space's list ends with.
 
@@ -33,7 +33,7 @@ Decided in #753, #772, #876, #810, #1032 and #1036
   - Tapping a row opens the note in its notebook, or the event's document, as a line does.
 - **Done tasks** show in a space's list unless the space hides them, the same for everyone in it (`what-is-a-space-and-who-can-see-it.md`). Lines never hide.
 
-**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), a space's list is its document, like any other item's, so this record's rules for lines are those in `how-is-typed-text-stored.md` and `can-items-hold-other-items.md`. A line can go in any item, a line and an item turn into each other with the same id and place, and there are no Notes and Events sections.
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), a space's list is its document, like any other item's, so this record's rules for lines are those in `how-is-typed-text-stored.md` and `can-items-hold-other-items.md`. A line can go in any item, a line and an item turn into each other with the same id and place, and there are no Notes and Events sections. Something made on the calendar isn't a line on its space's page unless it becomes a task: the page shows it above its lines, under "Coming up", until it's past.
 
 **Why:**
 - People plan in a list the way they write a page: a heading, a few notes, the tasks under them. One order for lines and items lets dragging, ⌥↑ and ⌥↓, and Tab move either the same way, and moving one changes only its own position.
@@ -42,6 +42,7 @@ Decided in #753, #772, #876, #810, #1032 and #1036
 - A turn the household makes in one change keeps the row's place on every device, and lets it refuse a turn that would lose a tick made meanwhile.
 - Titles are shown on stickers, on Today, in capture and in Google Calendar, which draw plain text.
 - A note or an event shows as a line only while it holds a task, so the list stays one of things to do; the sections at its end still let people find every note and coming event from the space they belong to, without leaving it for the notebook or the Calendar (#810).
+- In the new app, lines are what people wrote on the page, in their order. What was made on the calendar was never put there, so it shows apart, and only while it's still ahead.
 - `can-items-hold-other-items.md` turned down a depth limit; the list only draws three steps.
 
 **Rejected:**

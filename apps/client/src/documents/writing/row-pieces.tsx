@@ -56,8 +56,9 @@ export function OpenArrow({
   );
 }
 
-/** Refs for a row and its parts, which moves between pages take hold of by the row's `id`. */
-export function useRowParts(id: string) {
+/** Refs for a row and its parts, which moves between pages take hold of by the row's `id`, or by its
+ *  `place` where the page can have several of the same item. */
+export function useRowParts(id: string, place = id) {
   const { rows } = use(PagePartsContext);
   const row = useRef<HostInstance>(null);
   const opens = useRef<HostInstance>(null);
@@ -65,7 +66,7 @@ export function useRowParts(id: string) {
   const name = useRef<HostInstance>(null);
   useLayoutEffect(() => {
     const element = (view: HostInstance | null) => view && elementOf(view);
-    rows.set(id, {
+    rows.set(place, {
       id,
       get row() {
         return element(row.current);
@@ -81,9 +82,9 @@ export function useRowParts(id: string) {
       },
     });
     return () => {
-      rows.delete(id);
+      rows.delete(place);
     };
-  }, [rows, id]);
+  }, [rows, id, place]);
   return { row, opens, mark, name };
 }
 

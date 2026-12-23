@@ -1,6 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect } from "@playwright/test";
-import { fingerOn } from "../../web-checks/documents/fingers";
+import { holdingFingerOn } from "../../web-checks/documents/fingers";
 import { addMadeUpPages, goTo, titleOf } from "../../web-checks/documents/new-app";
 import { addPictures, openedPicture, picturesOn } from "../../web-checks/documents/photos";
 import { signIn } from "../../web-checks/sign-in";
@@ -28,7 +28,7 @@ test("opens a picture, turns to the next, and puts it back", async ({ page, meas
     arrived: () => expect(opened).toBeVisible(),
   });
 
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const { width, height } = await sizeOf(page);
   const middle = { x: width / 2, y: height / 2 };
   let turns = 0;

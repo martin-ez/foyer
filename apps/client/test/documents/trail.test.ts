@@ -4,9 +4,11 @@ import {
   moveBetween,
   namedAbove,
   type Step,
+  sheetOf,
   type Trail,
   upTo,
   withOpened,
+  withTurned,
 } from "../../src/documents/frame/trail";
 
 const today: Step = { id: "today", way: "place" };
@@ -22,6 +24,24 @@ describe("withOpened", () => {
 
   it("goes back to a page that's already open instead of opening it twice", () => {
     expect(withOpened([today, goose, tin], { id: "goose", way: "link" })).toEqual([today, goose]);
+  });
+});
+
+describe("turning a page into another", () => {
+  const calendar: Step = { id: "calendar", way: "place" };
+  const monday: Step = { id: "2026-12-21", way: "row" };
+
+  it("puts it in the place of the last one", () => {
+    expect(withTurned([calendar, monday], "2026-12-22")).toEqual([
+      calendar,
+      { id: "2026-12-22", way: "row" },
+    ]);
+  });
+
+  it("keeps two days on the same sheet, and nothing else", () => {
+    expect(sheetOf([calendar, monday])).toBe(sheetOf([calendar, { ...monday, id: "2027-01-01" }]));
+    expect(sheetOf([today, goose])).not.toBe(sheetOf([today, tin]));
+    expect(sheetOf([calendar, monday, goose])).not.toBe(sheetOf([calendar, monday]));
   });
 });
 
