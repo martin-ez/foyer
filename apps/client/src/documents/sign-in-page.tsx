@@ -33,7 +33,11 @@ export function SignInPage({
         </Words>
       ) : null}
       <Button title={goesOn} main large onPress={onPress} />
-      {onWithoutGoogle ? <Button title="Sign in without Google" onPress={onWithoutGoogle} /> : null}
+      {onWithoutGoogle ? (
+        <View style={styles.without}>
+          <Button title="Sign in without Google" onPress={onWithoutGoogle} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -52,4 +56,5 @@ const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
   },
   name: { marginBottom: spacing.page + spacing.close },
   problem: { maxWidth: grow(300), marginBottom: spacing.page, textAlign: "center" },
+  without: { marginTop: spacing.page },
 }));

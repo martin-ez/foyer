@@ -1,6 +1,12 @@
 import { type HostInstance, StyleSheet } from "react-native";
 import { type MoveStart, moveViews } from "../../../modules/documents";
-import { isFromCorner, nameInReactNative, placeOf, valueInReactNative } from "./written-styles";
+import {
+  isFromCorner,
+  nameInReactNative,
+  placeOf,
+  unsetInReactNative,
+  valueInReactNative,
+} from "./written-styles";
 
 type Styles = Record<string, unknown>;
 
@@ -73,7 +79,10 @@ class WrittenStyle {
     if (value === "") this.#values.delete(own);
     else this.#values.set(own, value);
     const now = value === "" ? ownStyles(this.#element)[own] : valueInReactNative(own, value);
-    this.#element.setNativeProps({ collapsable: false, style: { [own]: now ?? null } });
+    this.#element.setNativeProps({
+      collapsable: false,
+      style: { [own]: now ?? unsetInReactNative(own) },
+    });
   }
 }
 

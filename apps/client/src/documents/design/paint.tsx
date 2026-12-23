@@ -96,7 +96,7 @@ function Painted({ painting, style }: { painting: Painting; style?: StyleProp<Vi
     };
   }, []);
   const size: StyleProp<ViewStyle> = {
-    width: painting.dab ? grow(painting.width) : "100%",
+    ...(painting.dab ? { width: grow(painting.width) } : { right: 0 }),
     height: grow(painting.height),
     top: edges.paint,
   };

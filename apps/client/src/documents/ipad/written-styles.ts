@@ -14,6 +14,11 @@ export function valueInReactNative(name: string, value: string): unknown {
   return value;
 }
 
+/** What React Native takes for a style `name` that nothing sets any more. */
+export function unsetInReactNative(name: string): unknown {
+  return name === "transform" ? [] : null;
+}
+
 /** Where a view lies and how it's scaled and turned, as a page writes it all in one transform:
  *  `[across, down, wide, tall, degrees]`. */
 export function placeOf(transform: string): [number, number, number, number, number] {

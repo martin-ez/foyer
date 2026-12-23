@@ -3,6 +3,7 @@ import {
   isFromCorner,
   nameInReactNative,
   placeOf,
+  unsetInReactNative,
   valueInReactNative,
 } from "../../../src/documents/ipad/written-styles";
 
@@ -28,6 +29,11 @@ describe("the styles that move views on the iPad", () => {
       { scaleY: 1 },
     ]);
     expect(valueInReactNative("transform", "translateY(12px)")).toContainEqual({ translateY: 12 });
+  });
+
+  it("are unset as React Native takes it", () => {
+    expect(unsetInReactNative("transform")).toEqual([]);
+    expect(unsetInReactNative("opacity")).toBeNull();
   });
 
   it("say where a view lies, how it's scaled and how far it's turned", () => {

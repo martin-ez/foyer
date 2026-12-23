@@ -1,0 +1,198 @@
+appId: io.github.martin-ez.foyer
+name: Trying more
+---
+- runFlow: ../steps/open.yaml
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 60000
+- tapOn:
+    text: "Today"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-today
+- swipe:
+    start: 50%,70%
+    end: 50%,30%
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-today-scrolled
+- swipe:
+    start: 50%,30%
+    end: 50%,80%
+- tapOn:
+    text: "Tick Pay the plumber"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-ticked
+- tapOn:
+    text: "Undo"
+    optional: true
+- tapOn:
+    text: "Open the menu"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-menu
+- tapOn:
+    text: "Close the menu"
+    optional: true
+- tapOn:
+    text: "Search"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-search
+- tapOn:
+    text: "Close"
+    optional: true
+- tapOn:
+    point: 50%,96%
+- tapOn:
+    text: "Calendar"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-calendar
+- swipe:
+    start: 80%,50%
+    end: 20%,50%
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-calendar-swiped
+- tapOn:
+    text: "Week"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-week
+- tapOn:
+    text: "Day"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-day
+- tapOn:
+    text: "Month"
+    optional: true
+- tapOn:
+    text: "Home"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-home
+- swipe:
+    start: 50%,80%
+    end: 50%,20%
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-home-scrolled
+- tapOn:
+    text: "Budget"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-budget
+- swipe:
+    start: 50%,80%
+    end: 50%,20%
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-budget-scrolled
+- tapOn:
+    text: "Garden"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-garden
+- tapOn:
+    text: "Kyoto trip"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-kyoto
+- tapOn:
+    text: "Christmas"
+    optional: true
+- tapOn:
+    text: ".*Dinner menu.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-dinner
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-sideways-dinner
+- tapOn:
+    text: "Today"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-sideways-today
+- tapOn:
+    text: "Calendar"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-sideways-calendar
+- tapOn:
+    text: "Christmas"
+    optional: true
+- tapOn:
+    text: ".*Dinner menu.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-sideways-beside
+- tapOn:
+    text: ".*Roast goose.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-sideways-levels
+- tapOn:
+    text: "Settings"
+    optional: true
+- tapOn:
+    text: "Paint"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-sideways-paint
+- tapOn:
+    text: "Settings"
+    optional: true
+- tapOn:
+    text: "Dark"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-dark-settings
+- tapOn:
+    text: "Today"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-dark-today
+- setOrientation: PORTRAIT
+- tapOn:
+    text: "Christmas"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-dark-space
+- tapOn:
+    text: "Settings"
+    optional: true
+- tapOn:
+    text: "Like this iPad"
+    optional: true
+- tapOn:
+    text: "Shortcut"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: try-shortcut
