@@ -57,7 +57,7 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone }: Row
   const at = { paper, id, parentId, isTitle: false };
   if (item) return <ItemOf at={at} item={item} writer={writer} />;
   if (!line) return null;
-  if (!holdsWords(line)) return <UnknownLine kind={line.kind} />;
+  if (!holdsWords(line)) return <UnknownLine {...line} />;
   return <LineOf at={at} line={line} writer={writer} number={number} alone={alone} />;
 });
 
@@ -272,14 +272,20 @@ function useNamesIn(text: string): NameOf {
 
 const moreHint = "Write, or / for more";
 
-function UnknownLine({ kind }: { kind: LineKind }) {
+function UnknownLine({ kind, text }: LineFacts) {
   const styles = useStyles();
+  const nameOf = useNamesIn(text);
+  const says =
+    kind === LineKind.PICTURE
+      ? "A picture, which Foyer can’t show here yet"
+      : "Something this Foyer is too old to show";
   return (
-    <Words kind="text" tone="label" style={styles.unknown}>
-      {kind === LineKind.PICTURE
-        ? "A picture, which Foyer can’t show here yet"
-        : "Something this Foyer is too old to show"}
-    </Words>
+    <View style={styles.unknown}>
+      <Words kind="text" tone="label">
+        {says}
+      </Words>
+      {text === "" ? null : <WrittenWords pieces={piecesOf(text, nameOf)} kind="text" linksOpen />}
+    </View>
   );
 }
 
