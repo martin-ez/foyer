@@ -4,18 +4,18 @@ An iOS Shortcut can add a task to your Inbox in a few seconds, from the Action B
 
 ## Make a capture key
 
-In Foyer, open the account menu and choose **Shortcuts**, then **Make key**. Foyer shows two things to copy into the Shortcut:
+In the new app, open **Settings**, choose **Shortcut**, then **Make a key**. In today's app, open the account menu and choose **Shortcuts**, then **Make key**. Foyer shows two things to copy into the Shortcut:
 
 - **The address** to send captures to, `https://foyer.<subdomain>.workers.dev/foyer.capture.v1.CaptureService/Capture` for the household.
 - **The key**, shown only this once. Foyer keeps only a hash of it.
 
 Making the key on the iPhone, in the web app in Safari, saves moving it between devices.
 
-Each member has one key. It works only for adding tasks to its member's Inbox, and doesn't expire. It stops working when you replace or remove it, under Shortcuts, or when your email leaves the household's allowlist. Replace it if someone else may have seen it.
+Each member has one key. It works only for adding tasks to its member's Inbox, and doesn't expire. It stops working when you replace or remove it, in the same place, or when your email leaves the household's allowlist. Replace it if someone else may have seen it.
 
 A key can make 100 captures a day, counted by UTC, so a key that leaks can't fill your Inbox. After that, Foyer refuses its captures until midnight UTC, with "This key has made 100 captures today. Replace it if you didn't make them." A replaced key starts again at zero, and refused captures don't count.
 
-While the household [moves to the new app](switching.md), Foyer refuses captures for a few minutes, with "Foyer is moving to its new app. Try again in a few minutes." After the switch, the same key and address go on working, and tasks go to the Inbox in the new app. It has no place yet to make, replace or remove a key (#1115).
+While the household [moves to the new app](switching.md), Foyer refuses captures for a few minutes, with "Foyer is moving to its new app. Try again in a few minutes." After the switch, the same key and address go on working, and tasks go to the Inbox in the new app.
 
 ## Build the Shortcut
 

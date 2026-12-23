@@ -6,6 +6,7 @@ export const settingsIds = {
   settings: "settings",
   paint: "paint",
   otherCalendars: "other-calendars",
+  shortcut: "shortcut",
   limits: "limits",
 } as const;
 
@@ -16,6 +17,7 @@ const pages = new Map<string, PageFacts>([
     settingsIds.otherCalendars,
     { name: "Other calendars", hue: "slate", seed: "me_cals", kind: "item" },
   ],
+  [settingsIds.shortcut, { name: "Shortcut", hue: "slate", seed: "me_shortcut", kind: "item" }],
   [settingsIds.limits, { name: "All limits", hue: "slate", seed: "me_use", kind: "item" }],
 ]);
 
