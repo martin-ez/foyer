@@ -278,6 +278,7 @@ describe("taking back what was done", () => {
     const erase = change({ case: "delete", value: { id: gym } });
     device.editor.make(...changeAmount(phone, 60_00));
     start("Tighter");
+    expect(device.editor.canTakeBack.get()).toBe(false);
     device.editor.takeBack();
     expect(amountOf(phone)).toBe(60_00);
     device.editor.make(erase);

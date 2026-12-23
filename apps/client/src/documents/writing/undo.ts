@@ -1,5 +1,6 @@
 import { type ChangeValue, idsChangedBy, takesBack, type Undoing } from "@foyer/shared/documents";
 import { messages } from "../frame/messages";
+import { Store } from "../frame/store";
 import { clock } from "../household/clock";
 import { changesDrafted, draftAsNow, idsDrafted } from "../household/drafted";
 import type { Household } from "../household/household";
@@ -41,6 +42,8 @@ const typingPause = 1_000;
 /** What someone did on the pages since the app opened, to take back one thing at a time, the last one
  *  first. Only what they did is taken back, and nothing that someone else has changed since. */
 export class Undo<Place extends { id: string }> {
+  /** Whether there's anything to take back. */
+  readonly canTakeBack = new Store(false);
   readonly #household: Household;
   readonly #words: Words<Place>;
   readonly #entries: Entry<Place>[] = [];
@@ -98,6 +101,7 @@ export class Undo<Place extends { id: string }> {
     if (goesOn) {
       part.typed = { ...part.typed, after: typed.after };
       last.typedAt = Date.now();
+      if (part.typed.before === typed.after) this.#drop(this.#entries.length - 1);
     } else this.#note({ typed }, [typed.at.id]).typedAt = Date.now();
   }
 
@@ -121,7 +125,7 @@ export class Undo<Place extends { id: string }> {
     const at = done
       ? this.#entries.findIndex(({ id }) => id === done.id)
       : this.#entries.length - 1;
-    const [entry] = at < 0 ? [] : this.#entries.splice(at, 1);
+    const entry = this.#drop(at);
     if (!entry) return false;
     for (const part of entry.parts.toReversed()) {
       if (!this.#isAsLeft(part)) {
@@ -138,6 +142,7 @@ export class Undo<Place extends { id: string }> {
   /** Forgets all of it, once what's shown isn't what it was done to, such as when a draft opens. */
   forget() {
     this.#entries.length = 0;
+    this.canTakeBack.set(false);
   }
 
   #isAsLeft(part: Part<Place>): boolean {
@@ -187,5 +192,12 @@ export class Undo<Place extends { id: string }> {
   #keep(entry: Entry<Place>) {
     this.#entries.push(entry);
     if (this.#entries.length > mostKept) this.#entries.shift();
+    this.canTakeBack.set(true);
+  }
+
+  #drop(at: number): Entry<Place> | undefined {
+    const [entry] = at < 0 ? [] : this.#entries.splice(at, 1);
+    this.canTakeBack.set(this.#entries.length > 0);
+    return entry;
   }
 }

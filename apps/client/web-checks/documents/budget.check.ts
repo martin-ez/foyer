@@ -81,6 +81,22 @@ test("chosen lines of the Budget go to the kind picked for them", async ({ page 
   await expect.poll(() => inOrder(page, ...order)).toEqual(order);
 });
 
+test("an amount being typed is taken back by Undo, and its keys start over", async ({ page }) => {
+  await page.getByRole("button", { name: /^Amount of Phone/ }).click();
+  const panel = page.getByRole("dialog", { name: "Amount" });
+  const amount = page.getByRole("toolbar", { name: "Tools" }).getByRole("button", {
+    name: /^Amount: /,
+  });
+  const before = (await amount.getAttribute("aria-label")) ?? "";
+  await panel.getByRole("button", { name: "7", exact: true }).click();
+  await expect(amount).toHaveAccessibleName("Amount: $7");
+  await page.getByRole("button", { name: "Undo the last thing" }).click();
+  await expect(amount).toHaveAccessibleName(before);
+
+  await panel.getByRole("button", { name: "8", exact: true }).click();
+  await expect(amount).toHaveAccessibleName("Amount: $8");
+});
+
 test("a photo dropped on the Budget goes nowhere, and doesn't open", async ({ page }) => {
   const isStopped = await rowNamed(page, "Phone").evaluate((row) => {
     const dataTransfer = new DataTransfer();

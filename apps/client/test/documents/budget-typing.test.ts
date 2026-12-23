@@ -110,6 +110,19 @@ describe("typing in the Budget", () => {
     expect(device.waiting).toBe(waiting + 1);
   });
 
+  it("takes back an amount that's still being typed", () => {
+    const phone = device.item(EXPENSE, "Phone", 85_00);
+    device.tap(device.paper(), phone);
+    device.editor.openPanel("amount");
+    expect(device.editor.canTakeBack.get()).toBe(false);
+    device.editor.typeChanges(changeAmount(phone, 60_00));
+    expect(device.editor.canTakeBack.get()).toBe(true);
+    device.editor.takeBack();
+
+    expect(amounts()).toEqual([["Phone", 85_00]]);
+    expect(device.editor.canTakeBack.get()).toBe(false);
+  });
+
   it("saves what's typed without leaving it, as when the browser is hidden", () => {
     const phone = device.item(EXPENSE, "Phone", 85_00);
     device.tap(device.paper(), phone);

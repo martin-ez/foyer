@@ -12,6 +12,7 @@ import { lines } from "../design/tokens";
 import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
+import { useStore } from "../frame/store";
 import { archiveSpace } from "../household/archiving";
 import { useHousehold } from "../household/household-context";
 import type { On } from "./editor";
@@ -37,8 +38,8 @@ export type OnFacts = {
 };
 
 /** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
- *  or on those chosen in it, and on an item, a space or a picture, on that. One that `floats` is
- *  only as wide as its tools. */
+ *  or on those chosen in it, and on an item, a space or a picture, on that. Undo is in the same
+ *  place in all of them. One that `floats` is only as wide as its tools. */
 export function Toolbar({
   on,
   facts,
@@ -67,6 +68,7 @@ export function Toolbar({
     return (
       <Card role="toolbar" aria-label="Tools" style={styles.floating}>
         {tools}
+        <UndoTool />
       </Card>
     );
   }
@@ -81,10 +83,21 @@ export function Toolbar({
       >
         {tools}
       </ScrollView>
+      <UndoTool />
       <MarkTool label="Stop typing" onPress={() => editor.stop()}>
         <Picture icon="stopTyping" size={22} line="strong" tone="label" />
       </MarkTool>
     </View>
+  );
+}
+
+function UndoTool() {
+  const editor = useEditor();
+  const can = useStore(editor.canTakeBack);
+  return (
+    <MarkTool label="Undo the last thing" can={can} onPress={() => editor.takeBack()}>
+      <Picture icon="undo" size={20} line="strong" tone="label" />
+    </MarkTool>
   );
 }
 
