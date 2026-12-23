@@ -673,12 +673,12 @@ export class Editor {
 
   /** Puts what someone is on inside the item above it, which unfolds. */
   putInside() {
-    this.#moveOn((on) => !this.#isPicture(on) && this.moves.putInside(on.paper, [on.id]));
+    this.#moveInOrOut((on) => !this.#isPicture(on) && this.moves.putInside(on.paper, [on.id]));
   }
 
   /** Takes what someone is on out of the item it's in, to the place after it. */
   takeOut() {
-    this.#moveOn((on) => on.parentId !== on.paper.id && this.moves.takeOut([on.id]));
+    this.#moveInOrOut((on) => on.parentId !== on.paper.id && this.moves.takeOut([on.id]));
   }
 
   /** Moves what someone is on past the row above it, or below. */
@@ -1108,9 +1108,13 @@ export class Editor {
     return made;
   }
 
+  #moveInOrOut(move: (on: On) => boolean) {
+    if (!this.on.get()?.paper.rules) this.#moveOn(move);
+  }
+
   #moveOn(move: (on: On) => boolean) {
     const on = this.on.get();
-    if (!on || on.paper.rules || on.paper.day !== null) return;
+    if (!on || on.paper.day !== null) return;
     this.#save();
     if (!move(on)) return;
     on.paper.noteTyped(on.id);
