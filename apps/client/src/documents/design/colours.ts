@@ -53,6 +53,11 @@ const paperAndInk = {
   past: ["#7A7266", "#9E9484"],
   /** Behind the hours of today. */
   today: ["rgba(200,150,60,.05)", "rgba(200,150,60,.05)"],
+  /** What Foyer only shows, such as an event from another Google calendar, with the lines hatched
+   *  over it and its dashed edge. */
+  onlyShown: ["#F6F2E9", "#262320"],
+  hatching: ["rgba(90,80,62,.11)", "rgba(214,198,162,.11)"],
+  dashes: ["#A79E8F", "#7C7365"],
   /** What a draft of the Budget changes, as in blue pencil, and around the draft itself. */
   pencil: ["#2255AA", "#8DB2EE"],
   pencilEdge: ["#C5D0E4", "#3B4A65"],

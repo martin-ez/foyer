@@ -4,6 +4,7 @@ import { type HostInstance, Pressable, useWindowDimensions, View } from "react-n
 import { stylesFrom, useDesign } from "../design/design";
 import { Drawing } from "../design/drawing";
 import { elementOf } from "../design/moved-view";
+import { hatched, onlyShown } from "../design/only-shown";
 import { useAround, useTurning } from "../design/turning";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
@@ -201,19 +202,14 @@ function NameIn({
 }) {
   const { colours } = useDesign();
   const styles = useStyles();
-  const { own, block } = colours.hues[hue];
+  const own = hue && colours.hues[hue];
+  const timed = own ? { borderLeftColor: own.own } : styles.timedElsewhere;
+  const alone = own ? [styles.alone, { backgroundColor: own.block }] : styles.aloneElsewhere;
   return (
-    <View
-      style={[
-        styles.name,
-        clipped,
-        hasTime ? { borderLeftColor: own } : [styles.alone, { backgroundColor: block }],
-        isToCome && styles.toCome,
-      ]}
-    >
+    <View style={[styles.name, clipped, hasTime ? timed : alone, isToCome && styles.toCome]}>
       <Words
         kind="inDay"
-        tone={name ? "ink" : "faint"}
+        tone={!name ? "faint" : hasTime && !own ? "label" : "ink"}
         numberOfLines={1}
         style={[styles.unbroken, isDone && styles.done]}
       >
@@ -226,7 +222,7 @@ function NameIn({
 function BarOf({ bar }: { bar: Bar }) {
   const { colours, grow } = useDesign();
   const styles = useStyles();
-  const { block, blockEdge, toCome } = colours.hues[bar.hue];
+  const own = bar.hue && colours.hues[bar.hue];
   const { before, after } = bar.goesOn;
   const [left, right] = [before ? 0 : grow(3), after ? 0 : grow(3)];
   return (
@@ -238,16 +234,17 @@ function BarOf({ bar }: { bar: Bar }) {
           left: `calc(${(bar.from / 7) * 100}% + ${left}px)`,
           right: `calc(${((6 - bar.to) / 7) * 100}% + ${right}px)`,
           top: grow(barsFrom + bar.lane * laneTall),
-          borderColor: blockEdge,
-          backgroundColor: bar.isToCome ? toCome : block,
         },
+        own
+          ? { borderColor: own.blockEdge, backgroundColor: bar.isToCome ? own.toCome : own.block }
+          : styles.barElsewhere,
         before && styles.goesOnBefore,
         after && styles.goesOnAfter,
       ]}
     >
       <Words
         kind="overDays"
-        tone={bar.isToCome || bar.isDone ? "label" : bar.name ? "ink" : "faint"}
+        tone={!own || bar.isToCome || bar.isDone ? "label" : bar.name ? "ink" : "faint"}
         numberOfLines={1}
         style={[styles.unbroken, bar.isDone && styles.done]}
       >
@@ -283,7 +280,7 @@ const laneTall = 18;
 const nameTall = 17;
 const countTall = 16;
 
-const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   month: {
     marginTop: -grow(aboveWeekdays),
     marginHorizontal: spacing.close,
@@ -305,6 +302,8 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     borderLeftColor: "transparent",
   },
   alone: { borderRadius: grow(3) },
+  timedElsewhere: { borderStyle: "dashed", borderLeftColor: colours.dashes },
+  aloneElsewhere: hatched({ colours, grow, lines, radii }),
   toCome: { opacity: 0.6 },
   done: { textDecorationLine: "line-through" },
   unbroken: { textOverflow: "clip" } as object,
@@ -331,6 +330,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     borderWidth: lines.hair,
     borderRadius: grow(7),
   },
+  barElsewhere: onlyShown({ colours, grow, lines, radii }),
   goesOnBefore: { borderLeftWidth: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
   goesOnAfter: { borderRightWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 },
 }));

@@ -9,8 +9,8 @@ export const step = 15;
 
 /** Something at an hour of a day: how many minutes into it, how long it lasts, and which of how many
  *  columns it takes beside what's there at the same time. */
-export type Block = {
-  date: DatedItem;
+export type Block<Dated = DatedItem> = {
+  date: Dated;
   at: number;
   minutes: number;
   column: number;
@@ -18,7 +18,9 @@ export type Block = {
 };
 
 /** The blocks of what has an hour on a day, the first to start first. */
-export function blocksOf(dates: readonly DatedItem[]): Block[] {
+export function blocksOf<Dated extends Pick<DatedItem, "shown">>(
+  dates: readonly Dated[],
+): Block<Dated>[] {
   const blocks = dates.map((date) => ({
     date,
     at: minutesOf(timeOf(date.shown.starts)),
@@ -26,9 +28,9 @@ export function blocksOf(dates: readonly DatedItem[]): Block[] {
     column: 0,
     columns: 1,
   }));
-  const endOf = ({ at, minutes }: Block) => at + Math.max(minutes, shortest);
+  const endOf = ({ at, minutes }: Block<Dated>) => at + Math.max(minutes, shortest);
   blocks.sort((one, other) => one.at - other.at || endOf(other) - endOf(one));
-  let together: Block[] = [];
+  let together: Block<Dated>[] = [];
   let until = 0;
   const share = () => {
     const columns = Math.max(0, ...together.map(({ column }) => column)) + 1;
