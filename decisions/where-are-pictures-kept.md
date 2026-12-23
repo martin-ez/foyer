@@ -1,5 +1,5 @@
 # Where are pictures kept, and how large may they be?
-Decided in #917, #1032, #1036 and #1041
+Decided in #917, #1032, #1036, #1041 and #1072
 
 **Applies when:** making, uploading, storing, serving or deleting the files of a picture stuck on a page, or changing their sizes. What a picture's sticker is, is in `what-is-a-sticker.md`.
 
@@ -23,6 +23,7 @@ Decided in #917, #1032, #1036 and #1041
 
 **Why:**
 - Within Cloudflare's free plan, the database's 5 GB is the only storage the household has; 1.5 GB of pictures, about 3,000 of them, leaves the rest for ink and everything else. A picture and its thumbnail fit in one row, and seeing its page is what lets a member see it, which the household already checks.
+- The household's database can hold more than 1 GB. One page of Cloudflare's docs gives a Durable Object 10 GB in one place and 1 GB on the free plan in another, so it was tested on 23 December 2026: a throwaway one on the free plan reached 1.18 GB and still took writes, also after a restart and once Cloudflare had measured its size.
 - A phone's photo is several megabytes, with where it was taken: a smaller copy shows as well on a page and opened large on an iPad, and tells nothing more than its pixels. A thumbnail lets a page of stickers show without fetching every picture.
 - Binary keeps an upload within the Worker's 10 ms of CPU; JSON would encode the files in base64.
 - 30 days keeps Undo working after a picture is peeled off, and changes from devices that were offline, without keeping files nothing shows for good.
