@@ -7,7 +7,7 @@ import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { Words } from "../design/words";
 import { fitOf, wideLayout } from "./columns";
-import { covered, coveredByMessage } from "./covered";
+import { covered, coveredByMessage, coveredPage } from "./covered";
 import { useFrame } from "./frame-context";
 import { type Message, messages } from "./messages";
 import { useStore } from "./store";
@@ -89,14 +89,18 @@ function usePlaceOnWideScreen(under: number) {
   const { places, library } = useFrame();
   const { trail } = useStore(places.place);
   const inUse = useStore(places.inUse);
+  const pageUnder = useStore(coveredPage);
   if (fitOf(width) === 1) return { beside: null, used: null };
   const companion = companionOf(trail, library.besideOf);
   const steps: Trail = [...trail, ...companion];
   const { columns, first, blocksLeft } = wideLayout(steps, width, beside);
-  const used = columns[steps.slice(first).findIndex(({ id }) => id === inUse)] ?? null;
+  const columnOf = (page: string) =>
+    columns[steps.slice(first).findIndex(({ id }) => id === page)] ?? null;
+  const used = columnOf(inUse);
   const isClear = companion.length > 0 || used === columns[0];
   const other = columns.length === 2 && isClear ? columns[1] : undefined;
-  const isOver = under > 0 && !other;
+  const isUncovered = other && pageUnder !== null && columnOf(pageUnder) !== other;
+  const isOver = under > 0 && !isUncovered;
   const place = {
     left: other?.left ?? blocksLeft,
     right: beside.edge,

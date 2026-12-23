@@ -135,6 +135,28 @@ test(
 );
 
 test(
+  "a message stays over the toolbar of what someone names at an hour of today",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    const today = dayFromNow(0);
+    await dragByDots(page, "Pay the plumber", await pointAt(page, today, 13.1));
+    const message = says(page).getByText("“Pay the plumber” is today, 13:00");
+    await expect(message).toBeVisible();
+    const free = await pointAt(page, today, 11.6);
+    await page.mouse.click(free.x, free.y);
+    await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "new-app-message-over-naming");
+
+    const box = await message.boundingBox();
+    const tools = await page.getByRole("toolbar", { name: "Tools" }).boundingBox();
+    const hours = await pageOf(page, "Today, hour by hour").boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(tools?.y ?? 0);
+    expect(box?.x).toBeGreaterThan(hours?.x ?? 0);
+  },
+);
+
+test(
   "a day opens beside the week, of which an upright iPad then shows three days",
   { tag: onlyWide },
   async ({ page }, testInfo) => {
