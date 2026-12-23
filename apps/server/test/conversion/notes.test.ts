@@ -8,8 +8,10 @@ import {
   weekPageId,
   weekPageSize,
 } from "@foyer/shared";
+import { StrokeInput, StrokeTool } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind as NewSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { Input, Tool } from "@foyer/shared/gen/foyer/ink/v1/ink_pb";
 import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
 import { StickerKind } from "@foyer/shared/gen/foyer/sticker/v1/sticker_pb";
@@ -153,7 +155,10 @@ describe("converting notes", () => {
     const [words = ""] = await type(alex, pageId, { x: 36, y: 40 }, "Beds");
     const task = await make(alex, itemCreate({ spaceId: garden, title: "Dig" }));
     await change(alex, stickerPlace({ pageId, itemId: task, x: 50, y: 90 }));
-    const kept = await make(alex, strokeAdd({ pageId, colour: 0x336699, size: 3 }));
+    const kept = await make(
+      alex,
+      strokeAdd({ pageId, colour: 0x336699, size: 3, input: Input.FINGER, tool: Tool.MONOLINE }),
+    );
     const erased = await make(alex, strokeAdd({ pageId }));
     await change(alex, strokeErase([erased]));
 
@@ -168,7 +173,10 @@ describe("converting notes", () => {
     expect(under.items).toMatchObject([{ item: task, x: 50, y: 90 }]);
     expect(JSON.stringify(under)).not.toContain("Dig");
     expect(strokes.map(({ id }) => id)).toEqual([kept]);
-    expect(strokes[0]).toMatchObject({ colour: 0x336699, size: 3, drawnBy: alex.memberId });
+    expect(strokes[0]).toMatchObject({
+      ...{ colour: 0x336699, size: 3, drawnBy: alex.memberId },
+      ...{ input: StrokeInput.FINGER, tool: StrokeTool.MONOLINE },
+    });
   });
 
   it("keeps an untitled note that holds only a drawing out of view, and lists it", async () => {

@@ -189,14 +189,14 @@ describe("a conversion", () => {
     expect(app.state.rows.item.get(secret)?.title).toBe("Buy Sam a present");
     await change(alex, itemSetTitle(secret, "Buy Sam a cake"));
 
-    expect(await convert()).toEqual([]);
+    const disconnected = () => app.shows(({ connection }) => expect(connection).not.toBe("open"));
+    expect(await convert({ before: { ink: disconnected } })).toEqual([]);
 
     const after = await openNewApp(alex);
     expect(after.items.get(secret)?.title).toBe("Buy Sam a cake");
     expect([...after.items.keys()].sort()).toEqual([...before.items.keys()].sort());
     expect([...after.lines.keys()].sort()).toEqual([...before.lines.keys()].sort());
     expect([...after.drawings.keys()]).toEqual([...before.drawings.keys()]);
-    app.goOffline();
     app.goOnline();
     await app.shows(({ rows }) => expect(rows.item.get(secret)?.title).toBe("Buy Sam a cake"));
   });

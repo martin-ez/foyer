@@ -11,11 +11,14 @@ import {
   convert,
   make,
   makeNote,
+  makeSpace,
   moveIn,
   moveOut,
   open,
   type Person,
   reportFor,
+  tamper,
+  type,
 } from "./home";
 
 let alex: Person;
@@ -38,6 +41,18 @@ describe("asking for a conversion", () => {
     expect((await ask({})).status).toBe(405);
     expect((await ask({ method: "POST", body: "{}" })).status).toBe(403);
     expect((await askToConvert({ start: "" }, "another-secret")).status).toBe(401);
+  });
+
+  it("refuses anything but JSON", async () => {
+    const response = await askToConvert("not JSON");
+
+    expect(response.status).toBe(400);
+  });
+
+  it("runs one at a time", async () => {
+    const both = await Promise.all([askToConvert({ start: "" }), askToConvert({ start: "" })]);
+
+    expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
   });
 
   it("goes on only with a conversion that was started", async () => {
@@ -63,10 +78,27 @@ describe("a conversion's report", () => {
 
     expect((await requestBackend(`${backendUrl}${reportPath}`)).status).toBe(401);
     expect((await open(alex, reportPath)).status).toBe(200);
+    const posted = await requestBackend(`${backendUrl}${reportPath}`, { method: "POST" });
+    expect(posted.status).toBe(405);
   });
 
   it("says so when nothing was converted yet", async () => {
     expect(await (await open(alex, reportPath)).text()).toContain("Nothing has been converted");
+  });
+
+  it("says which checks failed, about what, and what needs a look", async () => {
+    const { pageId } = await makeNote(alex, await makeSpace(alex, "Garden"), "Shopping");
+    const [seeds = ""] = await type(alex, pageId, { x: 36, y: 40 }, "- Seeds", "  - Basil");
+    await convert({
+      before: { checks: () => tamper("UPDATE lines SET text = 'Seed' WHERE id = ?", seeds) },
+    });
+
+    const page = await (await open(alex, reportPath)).text();
+
+    expect(page).toContain("1 of 8 checks failed");
+    expect(page).toContain("Seeds, in Garden");
+    expect(page).toContain("Lists inside lists");
+    expect(page).toContain("Shopping");
   });
 
   it("shows each drawing-only note's ink to whoever sees its space, whatever it's called", async () => {

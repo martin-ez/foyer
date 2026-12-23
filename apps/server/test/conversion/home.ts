@@ -144,14 +144,17 @@ export async function putPicture(
 }
 
 /** Asks for the next step of a conversion, as the owner's script does, or starts one. */
-export function askToConvert(body: { start?: string }, token = restoreToken): Promise<Response> {
+export function askToConvert(
+  body: { start?: string } | string,
+  token = restoreToken,
+): Promise<Response> {
   const settings: Partial<Cloudflare.Env> & { RESTORE_TOKEN: string } = {
     RESTORE_TOKEN: restoreToken,
   };
   return requestBackendWith(settings, `${backendUrl}/convert`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 
