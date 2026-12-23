@@ -549,7 +549,10 @@ async function callCalendars(
   if (ok.status === 409) return { conflict: true };
   if (ok.status === 412) return { changedSince: true };
   if (ok.status === 400) return { invalid: await ok.text() };
-  if (!ok.ok) return { failed: `Google's Calendar API answered ${ok.status}` };
+  if (!ok.ok) {
+    const reason = await ok.text().catch(() => "");
+    return { failed: `Google's Calendar API answered ${ok.status}: ${reason}` };
+  }
   if (ok.status === 204) return { ok: null };
   return { ok: await ok.json().catch(() => null) };
 }

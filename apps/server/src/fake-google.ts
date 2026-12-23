@@ -71,6 +71,7 @@ export class FakeGoogle {
   readonly #justDeleted = new Map<string, { calendar: FakeCalendar; until: number }>();
   readonly #grants = new Map<string, Holder>();
   readonly #revoked = new Set<string>();
+  readonly #refusedCalendars = new Set<string>();
 
   /** A code that the token endpoint exchanges for access to an account, with the permissions in
    *  `scope`, separated by spaces, given to a household: the one household unless named. */
@@ -92,6 +93,18 @@ export class FakeGoogle {
     return [...this.#grants].some(
       ([grant, holder]) => gaveTo(holder, subject, household) && !this.#revoked.has(grant),
     );
+  }
+
+  /** Refuses every calendar a household asks for, as when its accounts have made too many lately, or
+   *  no longer does. */
+  refuseCalendars(refused: boolean, household = theHouseholdName): void {
+    if (refused) this.#refusedCalendars.add(household);
+    else this.#refusedCalendars.delete(household);
+  }
+
+  /** Whether it refuses every calendar a household asks for. */
+  refusesCalendars(household: string): boolean {
+    return this.#refusedCalendars.has(household);
   }
 
   /** The calendars Foyer made in an account. */
@@ -251,6 +264,7 @@ export class FakeGoogle {
     this.#justDeleted.clear();
     this.#grants.clear();
     this.#revoked.clear();
+    this.#refusedCalendars.clear();
     this.down = false;
     this.refusingEvents = false;
     this.failingToList = false;
@@ -435,6 +449,7 @@ export class FakeGoogle {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (calendarId === "" && request.method === "POST") {
+      if (this.#refusedCalendars.has(held.household)) return tooManyCalendars();
       const id = `fake-${newId()}@group.calendar.google.com`;
       const calendar: FakeCalendar = {
         subject: held.subject,
@@ -793,8 +808,8 @@ export function fakeConsentPage(url: URL, household: string): Response {
 }
 
 /** A backend page of the fake Google's calendars a household made, to change them as if in Google:
- *  add, rename or delete an event, delete a calendar or drop its sync tokens, or stop accepting an
- *  account's access. Each change returns to the page. */
+ *  add, rename or delete an event, delete a calendar or drop its sync tokens, stop accepting an
+ *  account's access, or refuse the calendars it asks for. Each change returns to the page. */
 export async function fakeCalendarPage(request: Request, household: string): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "POST") {
@@ -829,6 +844,9 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
         case "stop-accepting-access":
           fakeGoogle.revokeAccessOf(form.get("account") ?? "", household);
           break;
+        case "refuse-calendars":
+          fakeGoogle.refuseCalendars(form.get("refused") === "yes", household);
+          break;
         case "add-calendar":
           fakeGoogle.addOtherCalendar(form.get("account") ?? "", form.get("name") ?? "", {
             household,
@@ -849,6 +867,12 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
 <input type="hidden" name="calendar" value="${escapeHtml(calendarId)}">
 <input type="hidden" name="event" value="${escapeHtml(eventId)}">
 ${fields}<button>${escapeHtml(label)}</button></form>`;
+  const refuses = fakeGoogle.refusesCalendars(household);
+  const refusing = `<p>${refuses ? "Refuses" : "Makes"} the calendars Foyer asks for.
+<form method="post" style="display: inline">
+<input type="hidden" name="action" value="refuse-calendars">
+<input type="hidden" name="refused" value="${refuses ? "no" : "yes"}">
+<button>${refuses ? "Make" : "Refuse"} new calendars</button></form></p>`;
   const made = [...fakeGoogle.calendars].filter(([, calendar]) => calendar.household === household);
   const accounts = [...new Set(made.map(([, calendar]) => calendar.subject))].map((account) => {
     const stop = `<form method="post" style="display: inline">
@@ -909,6 +933,7 @@ ${form("drop-sync-tokens", "", "Drop sync tokens", id)}
 <body style="font-family: sans-serif; padding: 24px">
 <h1>Fake Google Calendar</h1>
 <p>Stands in for Google Calendar while developing Foyer. All-day events end the day after their last day, as in Google. A repeating event repeats by an iCalendar rule, as FREQ=WEEKLY;BYDAY=TU or FREQ=DAILY;COUNT=5; changing its title or deleting it changes the whole series.</p>
+${refusing}
 ${accounts.length > 0 ? `<h2>Accounts</h2>\n<ul>${accounts.join("")}</ul>` : ""}
 ${calendars.join("") || "<p>No calendars yet.</p>"}
 </body>
@@ -968,6 +993,12 @@ function forbidden(): Response {
     { error: { code: 403, message: "Insufficient Permission" } },
     { status: 403 },
   );
+}
+
+function tooManyCalendars(): Response {
+  const message = "Calendar usage limits exceeded.";
+  const errors = [{ domain: "usageLimits", reason: "quotaExceeded", message }];
+  return Response.json({ error: { code: 403, message, errors } }, { status: 403 });
 }
 
 async function formIn(request: Request): Promise<URLSearchParams> {

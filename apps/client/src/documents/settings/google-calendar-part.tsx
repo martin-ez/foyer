@@ -19,9 +19,9 @@ export function useGoogleConnection(): GoogleConnectionState | null {
   return useView(({ rows }) => googleStateOf(rows, memberId));
 }
 
-/** The switch for Google Calendar, for whoever is signed in, with the way to their other calendars
- *  under it once it's on, or to connect again once Google has stopped letting Foyer in. Nothing
- *  while the household can't turn it on. */
+/** The switch for Google Calendar, for whoever is signed in. Under it once it's on, the way to their
+ *  other calendars, and what's wrong when Google has stopped letting Foyer in or won't make their
+ *  calendar. Nothing while the household can't turn it on. */
 export function GoogleCalendarPart() {
   const canTurnOn = useView(({ rows }) => rows.household?.googleCalendar ?? false);
   return canTurnOn ? <GoogleCalendarSwitch /> : null;
@@ -36,7 +36,9 @@ function GoogleCalendarSwitch() {
   useEffect(() => () => googleCalendar.left(), []);
   const connect = () => googleCalendar.connect(clock.get().timeZone);
   const isOn = turning ?? state !== null;
-  const isStopped = isOn && state === GoogleConnectionState.NEEDS_CONNECTING_AGAIN;
+  const { NEEDS_CONNECTING_AGAIN, CALENDAR_REFUSED, CONNECTED } = GoogleConnectionState;
+  const isStopped = isOn && state === NEEDS_CONNECTING_AGAIN;
+  const isRefused = isOn && state === CALENDAR_REFUSED;
   return (
     <>
       <Switch
@@ -52,7 +54,10 @@ function GoogleCalendarSwitch() {
           offers={{ title: "Connect again", onPress: connect }}
         />
       ) : null}
-      {isOn && state === GoogleConnectionState.CONNECTED ? <OtherCalendarsRow /> : null}
+      {isRefused ? (
+        <Problem words="Google hasn’t let Foyer make its calendar yet. Foyer keeps trying." />
+      ) : null}
+      {isRefused || (isOn && state === CONNECTED) ? <OtherCalendarsRow /> : null}
     </>
   );
 }
