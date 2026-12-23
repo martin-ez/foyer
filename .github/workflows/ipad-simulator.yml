@@ -21,6 +21,8 @@ jobs:
       MAESTRO_CLI_NO_ANALYTICS: 1
       DEVICE: iPad Pro 11-inch (M5)
     steps:
+      - name: Start the simulator
+        run: xcrun simctl boot "$DEVICE"
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -61,7 +63,6 @@ jobs:
           cp apps/server/.dev.vars.example apps/server/.dev.vars
           (pnpm --filter @foyer/server dev > "$RUNNER_TEMP/backend.log" 2>&1 &)
           (CI=1 pnpm --filter @foyer/client start > "$RUNNER_TEMP/metro.log" 2>&1 &)
-          xcrun simctl boot "$DEVICE" || true
           until curl -sf -o /dev/null http://localhost:8081/status; do sleep 1; done
           until curl -s -o /dev/null http://localhost:8787; do sleep 1; done
           curl -s -H "expo-platform: ios" -H "accept: application/expo+json" http://localhost:8081 > "$RUNNER_TEMP/manifest.json"
@@ -69,6 +70,12 @@ jobs:
           curl -s -o "$RUNNER_TEMP/bundle.js" -w "%{http_code} in %{time_total}s, %{size_download} bytes\n" "$bundle"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
+          for i in $(seq 60); do
+            busy=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $busy"
+            [ "$busy" -lt 5 ] && break
+            sleep 10
+          done
           pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/look-around.yaml ios-checks/documents/try-more.yaml
       - name: Show the logs
         if: always()
