@@ -72,6 +72,8 @@ The household can be rolled back to any moment in the last 30 days, as [the deci
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
 
+Before the switch to the new app, [a copy can be made at any time](switching.md#on-the-day). Its name has a number when that day has a copy already, such as `2027-01-10-2`.
+
 The preview makes no copies, and only reads the household's, to [load one](#previewing-a-branch). The local backend and the backend's tests have buckets of their own, which Wrangler keeps on the computer.
 
 ### Restoring
@@ -119,6 +121,8 @@ To convert any other household, such as the local one:
 3. Sign in, and open `/conversion.html` on the same address for the report. It says why each check failed, what became of everything, and what to look at before the switch, such as the untitled notes that hold only drawings, with a button to save each as a picture. Each member's report has the words only of what they can see.
 
 While a conversion runs, the new app can't sync. If something changes in today's Foyer meanwhile, the script stops and says to convert again, and the new app stays out of reach until a conversion finishes.
+
+[Switching to the new app](switching.md) has the steps for the day the household moves to it, and for going back. Once it has switched, the backend refuses to convert, which would replace everything written since.
 
 ## Which backend an app build calls
 

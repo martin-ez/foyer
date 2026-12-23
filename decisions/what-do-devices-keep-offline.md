@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038 and #1045
+Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038, #1045 and #1051
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -43,6 +43,8 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038 and #
 - **Offline,** everything works but these: changing words that are already there, changing the Budget's plan, though its bills can be ticked, and sharing a space or making it private. A line or an item added offline can be changed until it's sent.
 - **Light, dark or like the device** is chosen on each device and kept only there, in the browser's local storage.
 - **Signing out** deletes the member's database and takes effect at once, with a connection or without. Without one, the browser keeps a note to end the session on the backend, which it does as soon as it can, and opens as nobody until then. A session that ends by itself, or another member signing in, deletes all but what wasn't sent, which waits for that member to sign in again.
+- **What was never sent from today's app** before the switch stays in that app's own database, for the new app to list, until its member ticks it off. Signing out of the new app keeps it for them.
+- **Which app opens** at Foyer's usual address is kept in each browser's local storage, until the backend says another (`how-is-foyer-being-rebuilt-around-documents.md`).
 - Not built yet: the iPad's copy, #1050.
 
 **Why:**

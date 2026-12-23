@@ -3,7 +3,6 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
-import { settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { WritingTools } from "../writing/writing-tools";
 import { clock } from "./clock";
@@ -12,6 +11,7 @@ import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { ownPageFacts, wayToOwnPage } from "./own-pages";
 import { isOnToday } from "./today";
 import type { HouseholdView } from "./view";
 
@@ -23,15 +23,15 @@ const places: Record<string, PageFacts> = {
 };
 
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
- *  the places everyone has and Settings' own pages. */
+ *  the places everyone has and Foyer's own pages, such as Settings. */
 export function libraryOf(household: Household): Omit<Library, "add"> {
   const { view, connection } = household;
   const isLeft = (item: Item, now: HouseholdView) =>
     item.task && itemFacts(now, item, { clock: clock.get(), since: Date.now() }).tickedBy === null;
   return {
     connection,
-    factsOf: (id) => settingsFacts(id) ?? factsOf(view.get(), id),
-    wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
+    factsOf: (id) => ownPageFacts(id) ?? factsOf(view.get(), id),
+    wayTo: (id) => wayToOwnPage(id) ?? wayTo(view.get(), id),
     useMenu: (open) => {
       const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, (shown) => {

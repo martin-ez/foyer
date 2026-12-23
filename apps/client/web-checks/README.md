@@ -10,6 +10,8 @@ Each file is named after the part of the app it checks, such as `capture`, `note
 
 The new app's checks are in `documents/`, and open it at its own address, `/new`. They use `browser.ts`, `screenshot.ts` and `sign-in.ts`, and none of the other helpers, which know today's app. `openNewApp` in `documents/new-app.ts` signs in and fills the check's own household with made-up pages, as **Settings > Add made-up pages** does. Run only them with `check-web web-checks/documents`.
 
+The checks in `switch/` move a household from today's app to the new one and back, so they use both apps' helpers. They take the owner's steps themselves, with the token in `sign-in.ts`.
+
 ## When a check fails
 
 If it fails because your change changed its flow on purpose, update the check, or delete it if the flow is gone, in the same pull request. If it fails on something your change doesn't touch, the check may be out of date or flaky: search the open issues for its name, file it if it isn't there, and carry on, rather than fix it on the spot or rerun it until it passes.

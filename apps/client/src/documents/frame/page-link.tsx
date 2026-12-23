@@ -4,6 +4,7 @@ import { Text } from "react-native";
 import { stylesFrom } from "../design/design";
 import { addressOf } from "./address";
 import { useFrame } from "./frame-context";
+import { thisBrowser } from "./this-browser";
 
 /** Words in longer text that open the page `id`, which slides over the one they're on, or only look
  *  as if they do while someone types there and nothing `opens`. */
@@ -20,7 +21,7 @@ export function PageLink({
   const styles = useStyles();
   if (!opens) return <Text style={styles.link}>{children}</Text>;
   const link = {
-    href: addressOf(id),
+    href: addressOf(id, thisBrowser.pathname()),
     onPointerDown: () => prepare(id, "link"),
   };
   return (

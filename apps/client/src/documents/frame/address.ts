@@ -1,13 +1,20 @@
-import { newAppAddress } from "@foyer/shared/documents";
+import { isNewAppAddress, newAppAddress } from "@foyer/shared/documents";
 
-/** The address of the page `id`. */
-export function addressOf(id: string): string {
-  return `${newAppAddress}/${encodeURIComponent(id)}`;
+/** The address the new app opens at when it's open at `pathname`: its own, or Foyer's usual one once
+ *  the household has switched to it. */
+export function homeAt(pathname: string): string {
+  return isNewAppAddress(pathname) ? newAppAddress : "/";
 }
 
-/** The page an address names, or null when it only names the new app. */
+/** The address of the page `id` when the new app is open at `pathname`. */
+export function addressOf(id: string, pathname: string): string {
+  return `${isNewAppAddress(pathname) ? newAppAddress : ""}/${encodeURIComponent(id)}`;
+}
+
+/** The page an address names, or null when it only names the app. */
 export function pageAt(pathname: string): string | null {
-  const [name] = pathname.slice(newAppAddress.length).split("/").filter(Boolean);
+  const start = isNewAppAddress(pathname) ? newAppAddress.length : 0;
+  const [name] = pathname.slice(start).split("/").filter(Boolean);
   if (!name) return null;
   try {
     return decodeURIComponent(name);

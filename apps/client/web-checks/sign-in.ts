@@ -9,6 +9,10 @@ export const housemate = "housemate@example.com";
 /** Everyone the checks' backend lets in, in place of `HOUSEHOLD_MEMBERS` in `.dev.vars`. */
 export const checksHouseholdMembers = [member, housemate];
 
+/** The token the checks' backend takes from the owner's scripts, in place of `RESTORE_TOKEN` in
+ *  `.dev.vars`. */
+export const checksRestoreToken = "checks";
+
 /** The name of the household of the check that's running: one of its own on the checks' backend,
  *  which starts empty, named after the check's id in its viewport and which time it runs. */
 export function checksHousehold(): string {
