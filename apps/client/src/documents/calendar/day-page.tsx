@@ -8,7 +8,18 @@ import {
   putOn,
   usualLength,
 } from "@foyer/shared/documents";
-import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  type RefObject,
+  use,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type GestureResponderEvent,
   type HostInstance,
@@ -40,14 +51,15 @@ import { Paper } from "../writing/paper";
 import { BlockOf, HeldBlock, whileHeld } from "./block";
 import { type DayFacts, dayFacts, type NameFacts } from "./day-facts";
 import { startAt } from "./day-layout";
-import { type Ground, type Held, Holding, nothingHeld } from "./holding";
+import { type Ground, type Held, Holding } from "./holding";
 import { useMinuteOfDay } from "./minute-of-day";
 
 const hourTall = 44;
 
 /** A day of the calendar: how many tasks it has, what's named above its hours, and what's at each of
  *  them. A swipe or an arrow turns to the day before or after. */
-export function DayPage({ day }: { day: string }) {
+export function DayPage({ day: opened }: { day: string }) {
+  const day = useDeferredValue(opened);
   const { today } = useClock();
   const { places } = useFrame();
   const [unfolded, setUnfolded] = useState(false);
@@ -97,7 +109,8 @@ export function DayPage({ day }: { day: string }) {
           day={id}
           unfolded={unfolded}
           onUnfold={setUnfolded}
-          holding={isShown ? holding : null}
+          isShown={isShown}
+          holding={holding}
           ground={ground}
         />
       )}
@@ -155,7 +168,6 @@ function useHolding(day: string, of: GroundOfDay, turning: ReturnType<typeof use
   return holding;
 }
 
-/** When something is once it's let go of where it's held, or null when that's nowhere. */
 function whenHeld({ when, day, at, minutes, on, sized }: Held, timeZone: string) {
   if (sized) return lasting(inTimeZone(when, timeZone), minutes);
   if (at === null && on === null) return null;
@@ -175,17 +187,19 @@ function Over({ holding }: { holding: Holding }) {
   );
 }
 
-function Day({
+const Day = memo(function Day({
   day,
   unfolded,
   onUnfold,
+  isShown,
   holding,
   ground,
 }: {
   day: string;
   unfolded: boolean;
   onUnfold: (unfolded: boolean) => void;
-  holding: Holding | null;
+  isShown: boolean;
+  holding: Holding;
   ground: GroundOfDay;
 }) {
   const now = useClock();
@@ -194,6 +208,12 @@ function Day({
   const styles = useStyles();
   const [paper] = useState(() => new Paper(day, day, day));
   const facts = useView((view) => dayFacts(view, now, day));
+  const { firstHour } = facts;
+  const grid = useRef<HostInstance>(null);
+  useLayoutEffect(() => {
+    if (!isShown || !grid.current) return;
+    Object.assign(ground, { hours: elementOf(grid.current), firstHour });
+  }, [isShown, ground, firstHour]);
   const isAdding = useRead(editor.on, (on) => on?.paper === paper && !editor.isAtHour(on.id));
   useEffect(() => {
     if (isAdding) onUnfold(true);
@@ -219,19 +239,19 @@ function Day({
         ))}
       </View>
       {shows ? <Tasks paper={paper} day={day} holding={holding} /> : null}
-      <Hours paper={paper} day={day} facts={facts} holding={holding} ground={ground} />
-      {holding ? <Adds paper={paper} /> : null}
+      <Hours grid={grid} paper={paper} day={day} facts={facts} holding={holding} />
+      {isShown ? <Adds paper={paper} /> : null}
       <CaretInSight paper={paper} parts={parts} />
     </View>
   );
-}
+});
 
 function Adds({ paper }: { paper: Paper }) {
   useAddsHere(paper);
   return null;
 }
 
-function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Holding | null }) {
+function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Holding }) {
   const parts = use(PagePartsContext);
   const editor = useEditor();
   const read = useCallback(
@@ -240,7 +260,7 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
     [day],
   );
   const rows = useDatedRows(paper, read);
-  const heldPlace = useRead(holding?.held ?? nothingHeld, (held) =>
+  const heldPlace = useRead(holding.held, (held) =>
     held?.on === null && held.from === day ? held.place : null,
   );
   useLayoutEffect(() => {
@@ -258,7 +278,7 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
     if (!row?.when || row.amount !== null || editor.on.get()?.id === row.id) return;
     const { id, place, occurrence, when, name, hue } = row;
     const held = { id, place, occurrence, when, name, hue, minutes: usualLength, on: null };
-    holding?.press(event, held, false);
+    holding.press(event, held, false);
   };
   return (
     <View onPointerDown={({ nativeEvent }) => pressed(nativeEvent as unknown as PointerEvent)}>
@@ -299,29 +319,24 @@ function Name({
 
 const hoursInDay = 24;
 
-function Hours({
+const Hours = memo(function Hours({
+  grid,
   paper,
   day,
   facts: { hours, firstHour },
   holding,
-  ground,
 }: {
+  grid: RefObject<HostInstance | null>;
   paper: Paper;
   day: string;
   facts: DayFacts;
-  holding: Holding | null;
-  ground: GroundOfDay;
+  holding: Holding;
 }) {
   const editor = useEditor();
   const { today } = useClock();
   const { grow } = useDesign();
   const styles = useStyles();
-  const grid = useRef<HostInstance>(null);
   const wasTyping = useRef(false);
-  useLayoutEffect(() => {
-    if (!holding || !grid.current) return;
-    Object.assign(ground, { hours: elementOf(grid.current), firstHour });
-  }, [holding, ground, firstHour]);
   const tall = grow(hourTall);
   const shown = Array.from({ length: hoursInDay - firstHour }, (_, index) => firstHour + index);
   const add = ({ nativeEvent }: GestureResponderEvent) => {
@@ -368,7 +383,7 @@ function Hours({
       </View>
     </View>
   );
-}
+});
 
 const usualStart = 9 * 60;
 

@@ -21,7 +21,6 @@ import {
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 
-/** Tuesday 22 December 2026, in Madrid. */
 const clock: Clock = { today: "2026-12-22", timeZone: "Europe/Madrid" };
 const at = (starts: string, ends = "", timeZone = ""): WhenValue => ({ starts, ends, timeZone });
 const weekly = { repeat: "FREQ=WEEKLY;BYDAY=TU", repeatFrom: RepeatFrom.SCHEDULE };

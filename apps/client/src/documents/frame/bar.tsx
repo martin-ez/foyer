@@ -23,8 +23,7 @@ const leaving = { opacity: track(1, 0) };
 
 /** The bar along the top of a page: the menu on a place, or the way back and the names of the pages
  *  above. Once the page's title has scrolled out of sight, which `titleGone` says, the bar shows it
- *  instead of the names, over the page's own paint, and a tap on it goes back to the top. At its end
- *  are the page's own `buttons`, such as those that turn a month. */
+ *  instead of the names, over the page's own paint, and a tap on it goes back to the top. */
 export function Bar({
   name,
   paint,
@@ -37,6 +36,7 @@ export function Bar({
   paint: { seed: string; hue: Hue } | null;
   titleGone: Store<boolean>;
   onTop: () => void;
+  /** The page's own, at the end of the bar, such as those that turn a month. */
   buttons?: ReactNode;
 }) {
   const { places, openMenu, library } = useFrame();

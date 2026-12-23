@@ -25,7 +25,7 @@ export function TodayPage() {
     <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(today)}>
       <DatedRows paper={paper} rows={rows} />
       {rows.length === 0 ? <EmptyPlace place="today" /> : null}
-      <View role="status" style={onlySpoken}>
+      <View aria-live="polite" style={onlySpoken}>
         {allDone ? <Words kind="detail">Everything for today is done</Words> : null}
       </View>
       <CaretInSight paper={paper} parts={parts} />

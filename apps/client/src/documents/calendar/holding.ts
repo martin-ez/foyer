@@ -38,9 +38,6 @@ export type Ground = {
   under: { top: number; bottom: number };
 };
 
-/** What's held where nothing can be. */
-export const nothingHeld = new Store<Held | null>(null);
-
 const takesHold = 340;
 const staysWithin = 8;
 const mouseTakes = 4;
@@ -110,7 +107,7 @@ export class Holding {
         const now = this.#ground();
         const held = this.held.get();
         if (now && held) {
-          scrollNear(now, at.y);
+          scrollNear(now, from.y, at.y);
           const by = sized ? 0 : at.x < leftEdge ? -1 : at.x > window.innerWidth - leftEdge ? 1 : 0;
           atEdge = by === 0 ? 0 : atEdge + 1;
           this.#follow(now, held, at.y, grab);
@@ -220,8 +217,9 @@ function minutesAt({ hours, hourTall, firstHour }: Ground, y: number): number {
   return ((y - hours.getBoundingClientRect().top) / hourTall + firstHour) * 60;
 }
 
-function scrollNear({ scroll, under }: Ground, y: number) {
+function scrollNear({ scroll, under }: Ground, from: number, y: number) {
   const { top, bottom } = scroll.getBoundingClientRect();
-  if (y < top + under.top + nearEnds) scroll.scrollTop -= scrollsBy;
-  else if (y > bottom - under.bottom - nearEnds) scroll.scrollTop += scrollsBy;
+  const goesTo = Math.abs(y - from) > staysWithin ? Math.sign(y - from) : 0;
+  if (goesTo < 0 && y < top + under.top + nearEnds) scroll.scrollTop -= scrollsBy;
+  else if (goesTo > 0 && y > bottom - under.bottom - nearEnds) scroll.scrollTop += scrollsBy;
 }

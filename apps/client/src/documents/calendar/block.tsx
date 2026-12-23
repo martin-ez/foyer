@@ -15,7 +15,7 @@ import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { type HourFacts, hoursWords } from "./day-facts";
-import { type Holding, nothingHeld } from "./holding";
+import type { Holding } from "./holding";
 
 const smallUnder = 50;
 const shortestBlock = 24;
@@ -45,8 +45,7 @@ export const BlockOf = memo(function BlockOf({
   /** Where it starts, in points from the top of the timeline. */
   top: number;
   hourTall: number;
-  /** What holds it, on the day that's shown. */
-  holding: Holding | null;
+  holding: Holding;
 }) {
   const { id, place, name, hue, task, parentId, column, columns, minutes, hours, isToCome } = block;
   const editor = useEditor();
@@ -64,14 +63,14 @@ export const BlockOf = memo(function BlockOf({
   const small = height < grow(smallUnder) && !isNamed;
   const says = isNamed ? on.text : name;
   const { own, block: fill, blockEdge, toCome } = colours.hues[hue];
-  const away = useRead(holding?.held ?? nothingHeld, (held) =>
+  const away = useRead(holding.held, (held) =>
     held?.place === place && held.from === paper.day ? (held.sized ? "sized" : "moved") : null,
   );
   const open = () => places.open(id, "link", place);
   return (
     <View
       ref={parts.row}
-      {...(holding && !isNamed
+      {...(!isNamed
         ? {
             onPointerDown: ({ nativeEvent }: { nativeEvent: unknown }) => {
               const event = nativeEvent as PointerEvent;
@@ -149,7 +148,7 @@ export const BlockOf = memo(function BlockOf({
       <Words kind="hours" aria-hidden numberOfLines={1} style={styles.hours}>
         {hours}
       </Words>
-      {holding && !isToCome && !isNamed ? <View aria-hidden style={styles.edge} /> : null}
+      {!isToCome && !isNamed ? <View aria-hidden style={styles.edge} /> : null}
     </View>
   );
 }, isSame);
@@ -237,6 +236,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     flexDirection: "column",
     flexWrap: "wrap",
     alignContent: "flex-start",
+    columnGap: spacing.beside,
     paddingVertical: grow(5) - lines.hair,
     paddingHorizontal: spacing.beside - lines.hair,
     borderWidth: lines.hair,

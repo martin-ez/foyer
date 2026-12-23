@@ -60,6 +60,7 @@ export function TurningPage({
             <View
               key={sheet.id}
               {...inertWhen(sheet.id !== at)}
+              aria-hidden={sheet.id !== at}
               style={[
                 styles.sheet,
                 sheet.id !== at && [

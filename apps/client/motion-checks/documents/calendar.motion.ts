@@ -1,0 +1,116 @@
+import { newAppAddress } from "@foyer/shared/documents";
+import { expect, type Page } from "@playwright/test";
+import {
+  addMadeUpPages,
+  fingerOn,
+  menuOf,
+  openMenu,
+  titleOf,
+} from "../../web-checks/documents/new-app";
+import { signIn } from "../../web-checks/sign-in";
+import { test } from "../measure";
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page, undefined, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await addMadeUpPages(page);
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Calendar" }).tap();
+  await expect(titleOf(page, monthName(0))).toBeVisible();
+});
+
+test("turns the month", async ({ page, measure }) => {
+  const toToday = page.getByRole("button", { name: "Today", exact: true });
+  const finger = await fingerOn(page);
+  const { width, height } = page.viewportSize() ?? { width: 390, height: 844 };
+
+  await measure("turns the new app's month with a swipe", {
+    prepare: async () => {
+      if (await toToday.isVisible()) await toToday.tap();
+      await expect(titleOf(page, monthName(0))).toBeVisible();
+    },
+    act: async () => {
+      await finger.down(width - 60, height / 2);
+      await finger.slideTo(width / 3, height / 2);
+      await finger.up();
+    },
+    arrived: () => expect(titleOf(page, monthName(1))).toBeVisible(),
+  });
+});
+
+test("opens a day from the month, and turns it", async ({ page, measure }) => {
+  const [today, tomorrow] = [dayTitle(0), dayTitle(1)];
+  const isOnMonth = () => titleOf(page, monthName(0)).isVisible();
+  const open = () => page.getByRole("link", { name: new RegExp(`^${today} `) }).tap();
+
+  await measure("opens a day from the new app's month", {
+    prepare: async () => {
+      if (!(await isOnMonth())) await page.goBack();
+      await expect(titleOf(page, monthName(0))).toBeVisible();
+    },
+    act: open,
+    arrived: () => expect(titleOf(page, today)).toBeVisible(),
+  });
+  await measure("goes back to the new app's month from a day", {
+    prepare: async () => {
+      if (await isOnMonth()) await open();
+      await expect(titleOf(page, today)).toBeVisible();
+    },
+    act: () =>
+      page
+        .getByRole("button", { name: `Back to ${monthName(0)}` })
+        .first()
+        .tap(),
+    arrived: () => expect(titleOf(page, monthName(0))).toBeVisible(),
+  });
+  if (await isOnMonth()) await open();
+  await measure("turns the new app's day", {
+    prepare: async () => {
+      if (await titleOf(page, tomorrow).isVisible()) await turn(page, "before");
+      await expect(titleOf(page, today)).toBeVisible();
+    },
+    act: () => turn(page, "after"),
+    arrived: () => expect(titleOf(page, tomorrow)).toBeVisible(),
+  });
+});
+
+test("holds something over a day's hours", async ({ page, measure }) => {
+  await page.getByRole("link", { name: new RegExp(`^${dayTitle(2)} `) }).tap();
+  await expect(titleOf(page, dayTitle(2))).toBeVisible();
+  const finger = await fingerOn(page);
+  const sofa = page.getByRole("link", { name: /^Sofa delivery/ });
+  const undo = page.getByRole("button", { name: "Undo" });
+
+  await measure("moves something over the hours of the new app's day", {
+    prepare: async () => {
+      if (await undo.isVisible()) await undo.tap();
+      await expect(page.getByRole("link", { name: /^Sofa delivery, 15:30/ })).toBeVisible();
+      await sofa.scrollIntoViewIfNeeded();
+    },
+    act: async () => {
+      const { x, y } = (await sofa.boundingBox()) ?? { x: 0, y: 0 };
+      await finger.down(x + 40, y + 12);
+      await page.waitForTimeout(400);
+      await finger.slideTo(x + 40, y - 120);
+      await finger.up();
+    },
+    arrived: () => expect(page.getByRole("link", { name: /^Sofa delivery, 12:30/ })).toBeVisible(),
+  });
+});
+
+async function turn(page: Page, way: "before" | "after") {
+  await page.getByRole("button", { name: `The day ${way}` }).tap();
+}
+
+function monthName(away: number): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() + away, 1).toLocaleString("en-GB", {
+    month: "long",
+  });
+}
+
+function dayTitle(away: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() + away);
+  return `${day.toLocaleString("en-GB", { weekday: "long" })} ${day.getDate()}`;
+}

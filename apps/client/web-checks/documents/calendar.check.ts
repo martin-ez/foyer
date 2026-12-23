@@ -1,0 +1,127 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { saveScreenshot } from "../screenshot";
+import {
+  bundleBuildTimeout,
+  fingerOn,
+  menuOf,
+  openAddress,
+  openMenu,
+  openNewApp,
+  rowOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
+
+const hourTall = 44;
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 30_000);
+  await openNewApp(page);
+});
+
+test("the month turns with a swipe, and a day opens from it and turns too", async ({
+  page,
+}, testInfo) => {
+  const [today, tomorrow] = [dayFromNow(0), dayFromNow(1)];
+  await goToCalendar(page, today.month);
+  await saveScreenshot(page, testInfo, "new-app-month");
+
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const finger = await fingerOn(page);
+  await finger.down(width - 60, height / 2);
+  await finger.slideTo(60, height / 2);
+  await finger.up();
+  await expect(titleOf(page, today.month)).toBeHidden();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(titleOf(page, today.month)).toBeVisible();
+  await untilNothingMoves(page);
+
+  await page.getByRole("link", { name: new RegExp(`^${today.long}`) }).click();
+  await expect(titleOf(page, today.title)).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-day");
+  const next = page.getByRole("button", { name: "The day after" });
+  await next.click();
+  await expect(titleOf(page, tomorrow.title)).toBeVisible();
+  for (let tap = 0; tap < 3; tap += 1) await next.click();
+  await expect(titleOf(page, dayFromNow(4).title)).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, today.month)).toBeVisible();
+});
+
+test("something held goes with the finger, to the next day too, and once when it repeats", async ({
+  page,
+}, testInfo) => {
+  const [tomorrow, after] = [dayFromNow(1), dayFromNow(2)];
+  await openAddress(page, tomorrow.iso);
+  await expect(titleOf(page, tomorrow.title)).toBeVisible();
+  const swimming = rowOf(page, "Leo’s swimming, 17:00 to 18:00");
+  await swimming.scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  const { x, y } = await middleOf(swimming);
+  const { width } = page.viewportSize() ?? { width: 0 };
+
+  const finger = await fingerOn(page);
+  await finger.down(x, y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(x, y - 2 * hourTall);
+  await finger.up();
+  await expect(rowOf(page, "Leo’s swimming, 15:00 to 16:00")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("is tomorrow, 15:00, just this once");
+  await expect(page.getByRole("button", { name: "Move them all" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(swimming).toBeVisible();
+
+  await finger.down(x, y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(width - 6, y);
+  await expect(titleOf(page, after.title)).toBeVisible();
+  await saveScreenshot(page, testInfo, "new-app-held");
+  await finger.slideTo(x, y);
+  await finger.up();
+  await expect(rowOf(page, "Leo’s swimming")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText(/is on .*, just this once/);
+});
+
+test("a tap on an hour starts something there, for someone to name", async ({ page }, testInfo) => {
+  const day = dayFromNow(3);
+  await openAddress(page, day.iso);
+  await expect(titleOf(page, day.title)).toBeVisible();
+  await untilNothingMoves(page);
+  const hours = page.getByRole("button", { name: "Add something at an hour" }).first();
+  const box = await hours.boundingBox();
+
+  await page.touchscreen.tap((box?.x ?? 0) + 120, (box?.y ?? 0) + 150);
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.type("Dentist");
+  await saveScreenshot(page, testInfo, "new-app-named-at-an-hour");
+  await page.keyboard.press("Enter");
+
+  await expect(rowOf(page, "Dentist, 10:00 to 11:00")).toBeVisible();
+});
+
+async function goToCalendar(page: Page, month: string) {
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Calendar" }).click();
+  await expect(titleOf(page, month)).toBeVisible();
+  await untilNothingMoves(page);
+}
+
+async function middleOf(block: Locator) {
+  const { x = 0, y = 0, height = 0 } = (await block.boundingBox()) ?? {};
+  return { x: x + 80, y: y + height / 3 };
+}
+
+function dayFromNow(days: number) {
+  const day = new Date();
+  day.setDate(day.getDate() + days);
+  const words = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-GB", options).format(day);
+  const two = (part: number) => String(part).padStart(2, "0");
+  return {
+    iso: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`,
+    title: `${words({ weekday: "long" })} ${day.getDate()}`,
+    long: `${words({ weekday: "long" })} ${day.getDate()} ${words({ month: "long" })}`,
+    month: words({ month: "long" }),
+  };
+}

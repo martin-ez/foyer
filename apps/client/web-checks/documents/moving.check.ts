@@ -3,6 +3,7 @@ import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
+  fingerOn,
   goTo,
   menuOf,
   openMenu,
@@ -187,14 +188,14 @@ test("a page someone starts to pull back stays under their finger", { tag: oneVi
   const rests = await title.boundingBox();
 
   const finger = await fingerOn(page);
-  await finger("touchStart", 5);
-  await finger("touchMove", 16);
+  await finger.down(5, 420);
+  await finger.moveTo(16, 420);
   await page.waitForTimeout(80);
 
   const now = await title.boundingBox();
   expect(Math.abs((now?.y ?? 0) - (rests?.y ?? 0))).toBeLessThan(12);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-  await finger("touchEnd");
+  await finger.up();
   await expect(title).toBeVisible();
 });
 
@@ -232,24 +233,10 @@ async function sizesOf(page: Page): Promise<Record<string, number>> {
 }
 
 async function swipeSlowly(page: Page, from: number, to: number) {
-  const touch = await fingerOn(page);
-  await touch("touchStart", from);
-  for (let step = 1; step <= 10; step++) {
-    await touch("touchMove", from + ((to - from) * step) / 10);
-    await page.waitForTimeout(16);
-  }
-  await page.waitForTimeout(150);
-  await touch("touchMove", to);
-  await touch("touchEnd");
-}
-
-async function fingerOn(page: Page) {
-  const session = await page.context().newCDPSession(page);
-  return (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
-    session.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: x === undefined ? [] : [{ x, y: 420 }],
-    });
+  const finger = await fingerOn(page);
+  await finger.down(from, 420);
+  await finger.slideTo(to, 420);
+  await finger.up();
 }
 
 function seenAtEachFrameUntilStill(name: string): Promise<{ top: number; shown: number }[]> {

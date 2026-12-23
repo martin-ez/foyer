@@ -54,16 +54,19 @@ export function useTurning(at: string, onTurned: (by: number) => void, past = 0.
   const acts = useMemo(() => {
     let pull: { x: number; at: number; holds: boolean } | null = null;
     let going: number | null = null;
+    let isLanding = false;
     const waiting: number[] = [];
     let wheel = 0;
     let swiped = false;
     const land = () => {
       const by = going;
+      if (by === null) return;
       going = null;
-      if (by !== null) latest.current.onTurned(by);
+      isLanding = true;
+      latest.current.onTurned(by);
     };
     const turn = (by: number) => {
-      if (going !== null) {
+      if (going !== null || isLanding) {
         waiting.push(by);
         land();
         return;
@@ -116,6 +119,7 @@ export function useTurning(at: string, onTurned: (by: number) => void, past = 0.
       if (going === null) motion.set(0);
     };
     const landed = () => {
+      isLanding = false;
       motion.set(0);
       const by = waiting.shift();
       if (by !== undefined) turn(by);

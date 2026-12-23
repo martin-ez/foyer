@@ -11,6 +11,18 @@ import {
 } from "@foyer/shared/documents";
 import type { Clock } from "./view";
 
+const words = {
+  wholeDay: dates({ weekday: "long", day: "numeric", month: "long" }),
+  weekday: dates({ weekday: "long" }),
+  month: dates({ month: "long", year: "numeric" }),
+  shortWeekday: dates({ weekday: "short" }),
+  shortMonth: dates({ month: "short" }),
+};
+
+function dates(how: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat("en-GB", { ...how, timeZone: "UTC" });
+}
+
 /** A day in words, such as "Today" or "Sat 26 Dec", with its year when it's far from today. */
 export function dayWords(day: string, today: string): string {
   const away = daysBetween(today, day);
@@ -26,17 +38,17 @@ export function shortDayWords(day: string, today: string): string {
 
 /** A day in all its words, such as "Monday 21 December". */
 export function longDayWords(day: string): string {
-  return formatted(day, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+  return inWords(day, words.wholeDay).replace(",", "");
 }
 
 /** A day in the words of its page's title, such as "Monday 21". */
 export function dayTitle(day: string): string {
-  return `${formatted(day, { weekday: "long" })} ${dayNumber(day)}`;
+  return `${inWords(day, words.weekday)} ${dayNumber(day)}`;
 }
 
 /** A month in words, from any of its days, such as "December 2026". */
 export function monthWords(day: string): string {
-  return formatted(day, { month: "long", year: "numeric" });
+  return inWords(day, words.month);
 }
 
 /** The name of a month, with its year beside it when that isn't the one it is. */
@@ -197,17 +209,17 @@ function dayNumber(day: string): string {
 }
 
 function weekdayOf(day: string): string {
-  return formatted(day, { weekday: "short" });
+  return inWords(day, words.shortWeekday);
 }
 
 function shortDay(day: string): string {
-  return `${dayNumber(day)} ${formatted(day, { month: "short" }).slice(0, 3)}`;
+  return `${dayNumber(day)} ${inWords(day, words.shortMonth).slice(0, 3)}`;
 }
 
 function listed(words: string[]): string {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
-function formatted(day: string, how: Intl.DateTimeFormatOptions): string {
-  return new Date(`${day}T00:00Z`).toLocaleDateString("en-GB", { ...how, timeZone: "UTC" });
+function inWords(day: string, format: Intl.DateTimeFormat): string {
+  return format.format(new Date(`${day}T00:00Z`));
 }
