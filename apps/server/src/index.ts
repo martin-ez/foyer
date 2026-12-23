@@ -11,6 +11,7 @@ import { serveImageFile } from "./image-service";
 import { handleRestore, restorePath } from "./restore";
 import { handleSignIn } from "./sign-in";
 import { sessionIn } from "./signed-in";
+import { handleSwitch } from "./switch/service";
 import { handleSyncConnection } from "./sync";
 import { serveWebApp } from "./web-app";
 
@@ -34,6 +35,7 @@ export default {
     if (imageFile) return serveImageFile(request, imageFile);
     return (
       (await handleConversion(request)) ??
+      (await handleSwitch(request)) ??
       (await handleDocumentsCall(request)) ??
       (await handlePictureFiles(request)) ??
       serveWebApp(request)

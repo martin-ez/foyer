@@ -13,6 +13,8 @@ export type Count = { was: Was; fate: Entry["fate"]; why: string; count: number 
  *  into others or left out, and what to look at before the switch. */
 export type Report = {
   at: number;
+  /** A hash of everything the conversion read of today's store, but for ink and pictures' files. */
+  digestOfToday: string;
   checks: CheckResult[];
   counts: Count[];
   notices: Notice[];
@@ -39,7 +41,7 @@ export function reportOf(
   today: Pick<TodaysHousehold, "spaces">,
   { entries, notices }: Ledger,
   checks: CheckResult[],
-  at: number,
+  { at, digestOfToday }: Pick<Report, "at" | "digestOfToday">,
 ): Report {
   const alike = Map.groupBy(entries, (entry) => {
     const why = entry.fate === "folded" && entry.was === "event" ? datesOfOneItem : entry.why;
@@ -50,7 +52,7 @@ export function reportOf(
     return { was, fate, why, count: entries.length };
   });
   const spaces = today.spaces.map(({ id, kind, name, owner_id }) => ({ id, kind, name, owner_id }));
-  return { at, checks, counts, notices, spaces };
+  return { at, digestOfToday, checks, counts, notices, spaces };
 }
 
 /** Keeps the report of the last conversion that finished. */
@@ -58,9 +60,9 @@ export function keepReport(kv: SyncKvStorage, report: Report): void {
   keep(kv, name, report);
 }
 
-/** How the checks of the last conversion went, or null when none finished. */
-export function lastChecks(kv: SyncKvStorage): CheckResult[] | null {
-  return kept<Report>(kv, name)?.checks ?? null;
+/** The report of the last conversion, or null when none finished. */
+export function lastReport(kv: SyncKvStorage): Report | null {
+  return kept<Report>(kv, name);
 }
 
 /** The last conversion's report as a member may read it, or null when none finished. */

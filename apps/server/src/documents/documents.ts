@@ -17,10 +17,15 @@ import {
   type DeviceMessage,
   DeviceMessageSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
+import type { Captured, CaptureKey } from "../capture-keys";
 import { drawingPicture, type ReportForMember, reportFor } from "../conversion/report";
 import { Conversion, type Step } from "../conversion/run";
 import { todaysStore } from "../conversion/todays-store";
+import type { LiveSession, Member } from "../sessions";
+import type { MovedSignIns } from "../switch/new-store";
+import { type WrittenSince, writtenSince } from "../switch/written-since";
 import { finds } from "./act";
+import { captureTask } from "./capture";
 import { applyChanges } from "./changes";
 import type { AccessGiven, Connected } from "./google/access";
 import { Google } from "./google/google";
@@ -38,6 +43,7 @@ import {
 } from "./pictures";
 import { erase } from "./places";
 import { latestSeq, pullRows } from "./rows";
+import { type Account, SignIns, type Switched } from "./sign-ins";
 import { join, nextSeq } from "./spaces";
 
 const day = 24 * 60 * 60 * 1000;
@@ -65,23 +71,29 @@ export class Documents extends DurableObject<Env> {
   readonly #live: Live;
   readonly #conversion: Conversion;
   readonly #google: Google;
+  readonly #signIns: SignIns;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
     migrate(ctx.storage);
     this.#sql = ctx.storage.sql;
     this.#live = new Live(ctx);
+    this.#signIns = new SignIns(ctx.storage, ctx.id.toString());
     this.#conversion = new Conversion(
       ctx.storage,
       () => todaysStore(bindings, ctx.id.name),
-      () => this.#live.closeAll(1012, "The household is being converted.", Date.now()),
+      () => {
+        this.#live.closeAll(1012, "The household is being converted.", Date.now());
+        this.#signIns.forgetSwitch();
+      },
     );
     const todays = () => bindings.HOUSEHOLD.getByName(ctx.id.name ?? "");
     this.#google = new Google(ctx.storage, {
       heldLines: () => this.#live.heldElsewhere(null, Date.now()),
       isHere: (memberId) => this.#live.connected().has(memberId),
       sendChanges: (after) => this.#sendUpdates(after),
-      whoLeft: (memberIds) => todays().whoLeft(memberIds),
+      whoLeft: async (memberIds) =>
+        this.#signIns.areHere ? this.#signIns.whoLeft(memberIds) : todays().whoLeft(memberIds),
       todaysCalendars: () => todays().spaceCalendars(),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -165,6 +177,115 @@ export class Documents extends DurableObject<Env> {
   /** Closes the connections of a session that ended. */
   endSession(sessionId: string): void {
     this.#live.endSession(sessionId, Date.now());
+  }
+
+  /** Why the household can't switch to this store yet, or null when it can. */
+  whyNotReady(): Promise<string | null> {
+    return this.#conversion.whyNotReady();
+  }
+
+  /** Takes everyone's sign-ins, sessions and capture keys as the household switches to this store,
+   *  which keeps them from then on. */
+  takeSignIns(signIns: MovedSignIns, at: number): void {
+    this.#refuseWhileConverting();
+    this.#signIns.take(signIns, at, latestSeq(this.#sql));
+  }
+
+  /** Marks that the household went back to today's store, which keeps the sign-ins again. Devices
+   *  connect again, so each finds out. */
+  wentBack(at: number): void {
+    if (!this.#signIns.wentBack(at)) return;
+    this.#live.closeAll(1012, "The household went back to today's app.", Date.now());
+  }
+
+  /** When the household last switched to this store and went back, or null when it never did. */
+  switched(): Switched | null {
+    return this.#signIns.switched;
+  }
+
+  /** What a member can see that was written since the household last switched to this store, or null
+   *  when it never did. */
+  writtenSince(memberId: string): WrittenSince | null {
+    this.#refuseWhileConverting();
+    const switched = this.#signIns.switched;
+    return switched && { ...switched, written: writtenSince(this.#sql, memberId, switched) };
+  }
+
+  /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. */
+  joinWith(account: Account): Member | null {
+    return this.#signIns.join(account, (member) => this.join(member));
+  }
+
+  /** Lets an email in without Google, for local development. */
+  joinWithoutGoogle(email: string): Member | null {
+    return this.#signIns.joinWithoutGoogle(email, (member) => this.join(member));
+  }
+
+  /** Google's id for the account a member signs in with, or null for someone who isn't one. */
+  googleSubjectOf(memberId: string): string | null {
+    return this.#signIns.googleSubjectOf(memberId);
+  }
+
+  /** Takes an email off the household's allowlist on a local backend until it restarts. */
+  removeFromAllowlistLocally(email: string): void {
+    this.#signIns.removeFromAllowlistLocally(email);
+  }
+
+  /** Starts a session for a member and returns its token. */
+  startSession(memberId: string): Promise<string> {
+    return this.#signIns.sessions.start(memberId);
+  }
+
+  /** Gives a member a one-time code that the iPad app exchanges for a session. */
+  issueSignInCode(memberId: string): string {
+    return this.#signIns.sessions.issueCode(memberId);
+  }
+
+  /** Exchanges a one-time code for a new session, once, or gives null for one that isn't valid. */
+  async finishSignIn(code: string): Promise<{ token: string; member: Member } | null> {
+    const member = this.#signIns.sessions.takeCode(code);
+    return member && { token: await this.#signIns.sessions.start(member.id), member };
+  }
+
+  /** The session a token belongs to, or null once it has ended. */
+  sessionFor(token: string): Promise<LiveSession | null> {
+    return this.#signIns.sessions.withToken(token);
+  }
+
+  /** Ends the session a token belongs to, if it hasn't ended already. */
+  endSessionWith(token: string): Promise<void> {
+    return this.#signIns.sessions.end(token);
+  }
+
+  /** Makes a capture key for a member, replacing any key they had, and returns it. */
+  makeCaptureKey(memberId: string): Promise<string> {
+    return this.#signIns.captureKeys.make(memberId);
+  }
+
+  /** Removes a member's capture key, if they have one. */
+  removeCaptureKey(memberId: string): void {
+    this.#signIns.captureKeys.remove(memberId);
+  }
+
+  /** A member's capture key, or null when they have none. */
+  captureKeyOf(memberId: string): CaptureKey | null {
+    return this.#signIns.captureKeys.of(memberId);
+  }
+
+  /** Adds a task to the Inbox of a capture key's member, and sends it to their devices. */
+  async capture(key: string, title: string): Promise<Captured> {
+    this.#refuseWhileConverting();
+    const captured = await this.#signIns.captureKeys.capture(
+      key,
+      title,
+      (memberId, trimmed, now) => {
+        const before = latestSeq(this.#sql);
+        captureTask(this.ctx.storage, memberId, trimmed, now);
+        this.#sendUpdates(before);
+      },
+    );
+    await this.#wakeInTime();
+    return captured;
   }
 
   /** How many live updates devices have sent today, by UTC, which count towards the day's limit. */

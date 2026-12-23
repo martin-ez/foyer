@@ -25,7 +25,7 @@ export function usePictureSource(imageId: string, kind: ImageFileKind): ImageURI
   const held = state.picturesHere.get(imageId);
   const key = `${imageId} ${kind}`;
   const [read, setRead] = useState<{ key: string; uri: string } | null>(null);
-  const online = state.status === "up-to-date";
+  const online = state.status === "up-to-date" || state.status === "frozen";
   // biome-ignore lint/correctness/useExhaustiveDependencies: coming online reads what offline couldn't.
   useEffect(() => {
     if (held || shown.has(key)) return;

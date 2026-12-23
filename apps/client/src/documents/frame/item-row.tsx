@@ -96,6 +96,42 @@ export function ItemRow({
   );
 }
 
+/** A row of something to tick off that has no page of its own, with what's under its words. */
+export function TickedRow({
+  name,
+  hue,
+  tickedBy,
+  onTick,
+  details,
+}: {
+  name: string;
+  hue: Hue;
+  tickedBy?: Pen;
+  onTick: () => void;
+  details: Details;
+}) {
+  const styles = useStyles();
+  const ticking = useTicking(tickedBy !== undefined);
+  const ticked = tickedBy ? { tickedBy } : {};
+  return (
+    <View role="listitem">
+      <View style={styles.row}>
+        <ItemMark mark={{ kind: "ring" }} hue={hue} ticking={ticking.motion} {...ticked} />
+        <View style={styles.words}>
+          <ItemName name={name} kind="item" ticking={ticking} {...ticked} />
+          <DetailsLine {...details} />
+        </View>
+      </View>
+      <TickButton
+        name={name}
+        ticked={tickedBy !== undefined}
+        onPress={onTick}
+        style={styles.tick}
+      />
+    </View>
+  );
+}
+
 /** A space in a list, by its tab and what it `says` of who sees it. */
 export function SpaceRow({
   name,

@@ -1,7 +1,7 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { CaptureService } from "@foyer/shared/gen/foyer/capture/v1/capture_pb";
-import { dailyCaptureLimit } from "./capture";
+import { dailyCaptureLimit } from "./capture-keys";
 import { householdOfCall, signedInMember } from "./signed-in";
 
 const keyNotValid =
@@ -16,8 +16,9 @@ export const captureService: ServiceImpl<typeof CaptureService> = {
     const captured = key ? await householdOfCall(context).capture(key, title) : "unauthenticated";
     if (captured === "unauthenticated") throw new ConnectError(keyNotValid, Code.Unauthenticated);
     if (captured === "limited") throw new ConnectError(keyLimited, Code.ResourceExhausted);
-    if (captured !== "captured") throw new ConnectError(captured.problem, Code.InvalidArgument);
-    return {};
+    if (captured === "captured") return {};
+    if ("later" in captured) throw new ConnectError(captured.later, Code.Unavailable);
+    throw new ConnectError(captured.problem, Code.InvalidArgument);
   },
 
   async makeKey(_, context) {

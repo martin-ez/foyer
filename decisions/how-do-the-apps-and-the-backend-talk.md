@@ -1,5 +1,5 @@
 # How do the apps and the backend talk to each other?
-Decided in #6, #22, #62, #917, #1038 and #1045
+Decided in #6, #22, #62, #917, #1038, #1045 and #1051
 
 **Applies when:** adding or changing a message, field or call the apps and the backend send or store, or deciding how an app asks the backend for something or changes household data.
 
@@ -11,6 +11,7 @@ Decided in #6, #22, #62, #917, #1038 and #1045
 - **Calls use Connect RPC,** for what happens outside a household's sync, such as signing in, connecting Google Calendar, search, uploading images and the backend's status. They are declared as services beside the messages, giving the apps a typed client and the Worker a typed handler, and travel as plain HTTP POST, in JSON or binary.
 - **Changes to household data go through sync** (`how-do-devices-stay-in-sync.md`), even when they look like a request, such as a capture in the app. The answer is the change committed or refused, not a reply.
   - The one exception is a capture from an iOS Shortcut, `foyer.capture.v1.CaptureService.Capture`, which the household turns into a change as if the member's device had pushed it (`how-does-capture-work.md`).
+- **What only the owner's scripts ask for** is plain JSON over HTTP, with the `RESTORE_TOKEN` secret, and not a contract, since the scripts and the backend change together: `POST /restore`, `POST /convert` and `POST /switch`. Each answers one short step, which the script asks for again until it's done.
 - **Pictures' files are fetched from web addresses,** `GET /images/<image_id>/thumbnail` and `GET /images/<image_id>/picture`, with the session's cookie on the web or its bearer token on the iPad: the one exception to calls using Connect. They answer the JPEG with `Cache-Control: private, max-age=31536000, immutable`, and 404 when there's no such image or the member doesn't see its page. Uploading them is a call, `foyer.image.v1.ImageService.Upload`, in binary (`where-are-pictures-kept.md`).
 
 **In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):

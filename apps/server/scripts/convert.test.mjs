@@ -1,7 +1,6 @@
-import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { run as runScript, answering as startAnswering } from "./test-backend.mjs";
 
 const script = fileURLToPath(new URL("convert.mjs", import.meta.url));
 const checked = (passed) => ({
@@ -17,33 +16,11 @@ let backend;
 afterEach(() => backend?.close());
 
 async function answering(...answers) {
-  const asked = [];
-  backend = createServer(async (request, response) => {
-    let body = "";
-    for await (const piece of request) body += piece;
-    const { method, url, headers } = request;
-    asked.push({ method, url, token: headers.authorization, body: JSON.parse(body) });
-    const { status = 200, text, ...step } = answers.shift() ?? { status: 404, text: "No more." };
-    response.writeHead(status).end(text ?? JSON.stringify(step));
-  });
-  await new Promise((resolve) => backend.listen(0, "127.0.0.1", resolve));
-  return { asked, address: `http://127.0.0.1:${backend.address().port}` };
+  backend = await startAnswering(...answers);
+  return backend;
 }
 
-async function run(args, env) {
-  const child = spawn(process.execPath, [script, ...args], {
-    env: { PATH: process.env.PATH, ...env },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let said = "";
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on("data", (piece) => {
-      said += piece;
-    });
-  }
-  const code = await new Promise((resolve) => child.on("close", resolve));
-  return { code, said };
-}
+const run = (args, env) => runScript(script, args, env);
 
 const settings = (address) => ({ FOYER_BACKEND_URL: address, RESTORE_TOKEN: "secret" });
 
