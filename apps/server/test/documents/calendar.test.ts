@@ -83,6 +83,19 @@ describe("adding on a day", () => {
     expect(titlesOn(page, today).tasks).toEqual([]);
   });
 
+  it("doesn't move it on the page it lives on, or take a picture", () => {
+    const page = OpenEditor.onDay(phone, today);
+    for (const title of ["Buy bread", "Call the vet"]) {
+      page.add();
+      page.type(title);
+    }
+    expect(page.editor.spot()).toBeNull();
+    page.editor.step("up");
+    page.editor.stop();
+
+    expect(rowsIn(page, inboxOf(page))).toEqual(["Buy bread", "Call the vet"]);
+  });
+
   it("keeps the task on Today while someone picks its date and space, and then says where it went", () => {
     const page = OpenEditor.onDay(phone, today);
     page.add();
@@ -144,7 +157,7 @@ describe("moving something on the calendar", () => {
   it("says where it went, and puts it back", () => {
     const page = OpenEditor.onDay(phone, today);
     const sofa = dated("Sofa delivery", today);
-    moveOnCalendar(page.household, sofa, at("2026-12-23", "15:30", "16:30"));
+    moveOnCalendar(page.household, page.editor, sofa, at("2026-12-23", "15:30", "16:30"));
     expect(page.said).toBe("“Sofa delivery” is tomorrow, 15:30");
     expect(titlesOn(page, "2026-12-23").hours).toEqual(["Sofa delivery"]);
 
@@ -157,10 +170,10 @@ describe("moving something on the calendar", () => {
   it("says when it ends after changing how long it lasts, and nothing when nothing changed", () => {
     const page = OpenEditor.onDay(phone, today);
     const sofa = dated("Sofa delivery", today);
-    moveOnCalendar(page.household, sofa, sofa.when);
+    moveOnCalendar(page.household, page.editor, sofa, sofa.when);
     expect(page.said).toBeNull();
 
-    moveOnCalendar(page.household, sofa, at(today, "17:00", "18:30"), true);
+    moveOnCalendar(page.household, page.editor, sofa, at(today, "17:00", "18:30"), true);
 
     expect(page.said).toBe("“Sofa delivery” ends at 18:30");
   });
@@ -168,7 +181,7 @@ describe("moving something on the calendar", () => {
   it("moves one date of what repeats, and all of them when asked", () => {
     const page = OpenEditor.onDay(phone, today);
     const swimming = dated("Swimming", today, "FREQ=WEEKLY;BYDAY=TU");
-    moveOnCalendar(page.household, swimming, at("2026-12-23", "10:00", "11:00"));
+    moveOnCalendar(page.household, page.editor, swimming, at("2026-12-23", "10:00", "11:00"));
     expect(page.said).toBe("“Swimming” is tomorrow, 10:00, just this once");
     expect(titlesOn(page, "2026-12-29").hours).toEqual(["Swimming"]);
 
@@ -183,5 +196,39 @@ describe("moving something on the calendar", () => {
     expect(titlesOn(page, today).hours).toEqual(["Swimming"]);
     expect(titlesOn(page, "2026-12-29").hours).toEqual(["Swimming"]);
     expect(titlesOn(page, "2026-12-30").hours).toEqual([]);
+  });
+
+  it("is taken back before what was done earlier", () => {
+    const page = OpenEditor.onDay(phone, today);
+    page.add();
+    page.type("Buy bread");
+    page.editor.stop();
+    const sofa = dated("Sofa delivery", today);
+    moveOnCalendar(page.household, page.editor, sofa, at("2026-12-23", "15:30", "16:30"));
+
+    page.editor.takeBack();
+
+    expect(titlesOn(page, today)).toEqual({
+      hours: ["Sofa delivery"],
+      names: [],
+      tasks: ["Buy bread"],
+    });
+    page.editor.takeBack();
+    expect(titlesOn(page, today).tasks).toEqual([]);
+  });
+
+  it("goes to another space without a line on its page, and back", async () => {
+    const plans = phone.makeSpace("Plans");
+    const sofa = dated("Sofa delivery", today);
+    await phone.sent();
+    const page = new OpenEditor(phone, sofa.id);
+    page.editor.goTo({ paper: page.paper, id: sofa.id, parentId: home, isTitle: true }, 0);
+    page.editor.moveTo(plans);
+
+    const spaceOf = () => page.household.view.get().item(sofa.id)?.spaceId;
+    expect(page.said).toBe("“Sofa delivery” is in Plans");
+    expect([spaceOf(), rowsIn(page, plans)]).toEqual([plans, []]);
+    page.takeOffer();
+    expect([spaceOf(), rowsIn(page, home)]).toEqual([home, []]);
   });
 });

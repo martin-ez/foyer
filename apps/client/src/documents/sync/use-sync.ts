@@ -4,7 +4,10 @@ import { browserStorage } from "./browser-storage";
 import { Sync, type SyncOptions } from "./sync";
 
 /** What a browser's sync tells of. */
-export type SyncListeners = Pick<Required<SyncOptions>, "onEnded" | "onRefused" | "onGone">;
+export type SyncListeners = Pick<
+  Required<SyncOptions>,
+  "onEnded" | "onRefused" | "onPictureRefused" | "onGone"
+>;
 
 /** A member's household on this browser, in step while the calling component shows. Tells the latest
  *  `listeners` what happens, such as that their session ended. */
@@ -20,6 +23,7 @@ export function useSync(memberId: string, listeners: Partial<SyncListeners>): Sy
         uploadPicture: uploadFromBrowser,
         onEnded: () => latest.current.onEnded?.(),
         onRefused: (refused) => latest.current.onRefused?.(refused),
+        onPictureRefused: (why) => latest.current.onPictureRefused?.(why),
         onGone: (...gone) => latest.current.onGone?.(...gone),
       }),
   );

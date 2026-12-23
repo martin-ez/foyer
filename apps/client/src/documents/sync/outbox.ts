@@ -30,6 +30,7 @@ type Entry = OrderedChange & {
  *  they were made. Those of one action are sent together. */
 export class Outbox {
   #entries: Entry[] = [];
+  readonly #neverMade = new Map<string, Entry[]>();
   #lastOrder = 0;
 
   /** Puts in changes the device kept from before, ahead of those made since. They may have been sent
@@ -50,7 +51,8 @@ export class Outbox {
   }
 
   /** Adds the changes of one thing a person did. One that only changes or takes back something not
-   *  sent yet is folded into it. */
+   *  sent yet is folded into it, and bringing back something deleted before it was sent makes it
+   *  again. */
   add(values: readonly ChangeValue[], now: number): KeptDifference {
     const [value] = values;
     const folded = value && values.length === 1 ? this.#fold(value, now) : null;
@@ -226,6 +228,12 @@ export class Outbox {
     if (value.case === "lineSetText" || value.case === "itemSetTitle")
       return this.#foldWords(value, now);
     const [id = ""] = idsChangedBy(value);
+    const neverMade = value.case === "restore" ? this.#neverMade.get(id) : undefined;
+    if (neverMade) {
+      this.#neverMade.delete(id);
+      this.#entries.push(...neverMade);
+      return { keep: neverMade, forget: [] };
+    }
     const about = this.#entries.filter(({ change }) => buildsOn(change.change, new Set([id])));
     const last = about.at(-1);
     if (last?.change.actionId !== "") return null;
@@ -247,7 +255,9 @@ export class Outbox {
           idsChangedBy(change).includes(id) &&
           !(change.case === "itemCreate" && change.value.seriesId !== ""),
       );
-      return first && makes(first.change.change, id) && onlyHere ? this.#takeBack(about) : null;
+      if (!first || !makes(first.change.change, id) || !onlyHere) return null;
+      this.#neverMade.set(id, about);
+      return this.#takeBack(about);
     }
     return null;
   }

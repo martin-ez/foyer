@@ -31,6 +31,8 @@ const paperAndInk = {
   rule: ["#DDD5C7", "#37322A"],
   /** The row someone is on. */
   chosen: ["#DAD3C2", "#3A342C"],
+  /** Over the rows someone chose. */
+  selected: ["rgba(110,90,50,.14)", "rgba(222,204,166,.14)"],
   /** Behind a few choices side by side. */
   choices: ["rgba(110,90,50,.12)", "rgba(222,204,166,.12)"],
   /** What a slider or a bar hasn't filled. */
@@ -73,6 +75,8 @@ const paperAndInk = {
   heldShadow: ["rgba(60,48,30,.45)", "rgba(0,0,0,.45)"],
   /** Under what barely lies over the page, or close to it. */
   closeShadow: ["rgba(60,48,30,.14)", "rgba(0,0,0,.14)"],
+  /** Around a picture. */
+  pictureEdge: ["rgba(60,48,30,.10)", "rgba(0,0,0,.10)"],
   /** Over the page behind a question. */
   dim: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
 } satisfies Record<string, Pair>;
@@ -102,11 +106,12 @@ const pens: Record<Pen, Pair> = {
   green: ["#5A9A44", "#84BD6E"],
 };
 
-/** The colours of a hue: its own, that of thin lines drawn in it, and those of a panel that's about
- *  it, of a block of the calendar and of a painted part of a chart. */
+/** The colours of a hue: its own, those of thin lines in it and under a link there, and those of a
+ *  panel that's about it, of a block of the calendar and of a painted part of a chart. */
 export type HueColours = {
   own: string;
   mark: string;
+  link: string;
   panel: string;
   open: string;
   panelEdge: string;
@@ -146,6 +151,7 @@ export function coloursIn(dark: boolean): Colours {
     return {
       own,
       mark: pick(deeperMarks[hue] ?? paint),
+      link: mixed(plain.paper, own, 0.85),
       panel: mixed(under, own, dark ? 0.08 : 0.14),
       open: mixed(under, own, 0.28),
       panelEdge: mixed(under, own, dark ? 0.28 : 0.4),

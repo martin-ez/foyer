@@ -138,7 +138,7 @@ describe("a draft of the Budget", () => {
     if (!item) throw new Error("There's no card.");
     start("Tighter");
     device.make(...changeOwed(item, [], { balance: 4000_00, rate: 19_90 }, today).changes);
-    moveTo(device.household, gym, BUDGET);
+    moveTo(device.household, device.editor, gym, BUDGET);
     device.item(EXPENSE, "Dentist", 40_00);
 
     expect(device.view.asPlanned.rows.debtStatement.size).toBe(0);
@@ -175,13 +175,41 @@ describe("undoing in a draft", () => {
   it("puts back what the draft had, not the plan", () => {
     start("Tighter");
     device.make(...changeAmount(gym, 20_00));
-    moveTo(device.household, gym, BUDGET);
+    moveTo(device.household, device.editor, gym, BUDGET);
     expect(said()).toBe("“Gym” is in Budgets");
     messages.take();
 
     expect(device.found(gym)?.budget?.kind).toBe(SUBSCRIPTION);
     expect(amountOf(gym)).toBe(20_00);
     expect(device.found(gym)?.when?.starts).toBe("2027-01-01");
+  });
+});
+
+describe("taking back what was done", () => {
+  it("unticks a bill in the plan while a draft is open", () => {
+    const item = device.found(phone);
+    if (!item) throw new Error("There's no phone.");
+    device.make(...changePaidByHand(item, true, today));
+    start("Tighter");
+    device.editor.tick(phone, "2027-01-01", true);
+    device.editor.takeBack();
+
+    expect(device.view.asPlanned.item(phone)?.when?.starts).toBe("2027-01-01");
+    expect(device.view.rows.tick.size).toBe(0);
+  });
+
+  it("leaves what was done before a draft opened or closed", () => {
+    const erase = change({ case: "delete", value: { id: gym } });
+    device.editor.make(...changeAmount(phone, 60_00));
+    start("Tighter");
+    device.editor.takeBack();
+    expect(amountOf(phone)).toBe(60_00);
+    device.editor.make(erase);
+    closeDraft(device.household);
+    device.editor.takeBack();
+
+    expect(amountOf(phone)).toBe(60_00);
+    expect(listed().drafts[0]?.says).toBe("By Alex · 1 change");
   });
 });
 

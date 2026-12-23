@@ -38,6 +38,8 @@ export type Library = {
   add: (id: string) => void;
   /** The tools for whoever is writing on a page, over everything on it. */
   Tools: ComponentType;
+  /** What covers the whole screen, such as a picture someone opened. */
+  Over: ComponentType;
   /** What's on the page `id`. */
   Page: ComponentType<{ id: string }>;
   /** An item's row in a list of what search found. */

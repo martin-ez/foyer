@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   editedTo,
   hasStyle,
+  linkTyped,
   movedCaret,
   piecesOf,
   shownCaret,
   shownIn,
   storedCaret,
+  withLink,
   withStyle,
 } from "../../src/documents/writing/words";
 
@@ -91,5 +93,32 @@ describe("where the caret is", () => {
     expect(movedCaret("Buy milk", "Buy oat milk", 8)).toBe(12);
     expect(movedCaret("Buy milk", "Buy milk now", 3)).toBe(3);
     expect(movedCaret("Buy oat milk", "Buy milk", 6)).toBe(4);
+  });
+});
+
+describe("a link someone types", () => {
+  const typedAt = (words: string) => linkTyped(pieces(words), shownIn(pieces(words)).length);
+
+  it("is what follows an @ that starts a word, up to the caret", () => {
+    expect(typedAt("See @")).toEqual({ typed: "", from: 4 });
+    expect(typedAt("See @house man")).toEqual({ typed: "house man", from: 4 });
+    expect(linkTyped(pieces("@house now"), 6)).toEqual({ typed: "house", from: 0 });
+  });
+
+  it("isn't an address, an @ by itself, nor anything too long for a name", () => {
+    expect(typedAt("ana@home")).toBeNull();
+    expect(typedAt("Meet @ the station")).toBeNull();
+    expect(typedAt("See @and then a lot more words")).toBeNull();
+    expect(typedAt(`See @a ${link}`)).toBeNull();
+  });
+
+  it("takes the place of what was typed for it, with one space after", () => {
+    const text = "**See** @hou";
+    const linked = withLink(pieces(text), { from: 4, to: 8 }, manual, nameOf);
+    expect(linked).toEqual({ text: `**See** ${link} `, caret: 17 });
+    expect(withLink(pieces("@hou now"), { from: 0, to: 4 }, manual, nameOf)).toEqual({
+      text: `${link} now`,
+      caret: 13,
+    });
   });
 });

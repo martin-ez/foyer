@@ -156,7 +156,7 @@ function useHolding(day: string, of: GroundOfDay, turning: ReturnType<typeof use
       },
       dropped: (held) => {
         const when = whenHeld(held, clock.get().timeZone);
-        if (when) moveOnCalendar(household, held, when, held.sized);
+        if (when) moveOnCalendar(household, editor, held, when, held.sized);
       },
     });
   }, [household, editor, parts, of]);

@@ -1,0 +1,229 @@
+import {
+  type ChangeValue,
+  change,
+  type DocumentRow,
+  documentRows,
+  isHeading,
+  moveRows,
+  moveRowsToEnd,
+  movesAlong,
+  moveToSpace,
+  putInside,
+  stepRows,
+  takeOut,
+} from "@foyer/shared/documents";
+import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { messages, named } from "../frame/messages";
+import { ask } from "../frame/questions";
+import type { Household } from "../household/household";
+import { spaceName } from "../household/item-facts";
+import type { HouseholdView } from "../household/view";
+import type { Paper } from "./paper";
+import type { Done } from "./undo";
+import { type NameOf, piecesOf, shownIn } from "./words";
+
+/** Where rows land: in a document, after another row of it, or at its start for null. */
+export type Landing = { parentId: string; after: string | null };
+
+/** What makes changes as one thing someone did, and takes it back. */
+export type Doing = {
+  make(...changes: ChangeValue[]): Done | null;
+  takeBack(done: Done): void;
+};
+
+/** Moves and deletes rows of the pages, one or several at once, and says what it did with a way to
+ *  undo it. Rows go with everything inside them. Each gives false when it changed nothing. */
+export class Moves {
+  readonly #household: Household;
+  readonly #doing: Doing;
+  readonly #nameOf: NameOf;
+
+  constructor(household: Household, doing: Doing, nameOf: NameOf) {
+    this.#household = household;
+    this.#doing = doing;
+    this.#nameOf = nameOf;
+  }
+
+  /** Puts rows where someone dropped them on a page. An item they land inside unfolds. */
+  land(paper: Paper, ids: readonly string[], { parentId, after }: Landing): boolean {
+    const rows = this.#outermost(ids);
+    const into = parentId === paper.id ? null : this.#view.item(parentId);
+    const from = this.#row(rows[0])?.parentId;
+    const words = `${this.#namesOf(rows)} ${into && from !== parentId ? `${are(rows)} inside ${named(into.title || "No name")}` : "moved"}`;
+    const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
+    const changes = moveRows(document, rows, after);
+    if (into && changes.length > 0) this.#showInside(paper, into.id, rows);
+    return this.#do(changes, words);
+  }
+
+  /** Moves rows past the row above them, or below. A heading takes its lines along. */
+  step(ids: readonly string[], way: "up" | "down"): boolean {
+    const { document, rows } = this.#toStep(ids);
+    return this.#do(stepRows(document, rows, way), `${this.#namesOf(rows)} moved ${way}`);
+  }
+
+  /** Whether rows can move past the row above them, or below. */
+  canStep(ids: readonly string[], way: "up" | "down"): boolean {
+    const { document, rows } = this.#toStep(ids);
+    return stepRows(document, rows, way).length > 0;
+  }
+
+  /** Whether an item is above the first of these rows, for them to go inside. */
+  canPutInside(ids: readonly string[]): boolean {
+    return this.#putInside(ids) !== null;
+  }
+
+  /** Puts rows inside the item above the first of them, which unfolds. */
+  putInside(paper: Paper, ids: readonly string[]): boolean {
+    const put = this.#putInside(ids);
+    if (!put) return false;
+    const into = named(this.#view.item(put.parentId)?.title || "No name");
+    const words = `${this.#namesOf(put.rows)} ${are(put.rows)} inside ${into}`;
+    this.#showInside(paper, put.parentId, put.rows);
+    return this.#do(put.changes, words);
+  }
+
+  /** Takes rows out of the item the first of them is in, to the place after it. */
+  takeOut(ids: readonly string[]): boolean {
+    const parentId = this.#row(ids[0])?.parentId ?? "";
+    const from = this.#view.item(parentId);
+    if (!from || from.space) return false;
+    const rows = this.#rowsBeside(parentId, ids);
+    const outer = { id: from.parentId, rows: this.#view.rowsIn(from.parentId) };
+    const words = `${this.#namesOf(rows)} ${are(rows)} out of ${named(from.title || "No name")}`;
+    return this.#do(takeOut(outer, parentId, rows), words);
+  }
+
+  /** Sends rows to the end of a space, and says so when that changes who sees them. */
+  send(ids: readonly string[], spaceId: string): boolean {
+    const view = this.#view;
+    const rows = this.#outermost(ids).filter((id) => this.#row(id)?.parentId !== spaceId);
+    const from = this.#row(rows[0])?.spaceId ?? "";
+    const [wasShared, isShared] = [from, spaceId].map((id) => view.item(id)?.space?.shared);
+    const sees =
+      wasShared && !isShared
+        ? ", which only you see"
+        : isShared && !wasShared
+          ? ", which everyone sees"
+          : "";
+    const words = `${this.#namesOf(rows)} ${are(rows)} in ${spaceName(view, spaceId)}${sees}`;
+    const space = { id: spaceId, rows: view.rowsIn(spaceId) };
+    const only = rows.length === 1 ? view.item(rows[0] ?? "") : undefined;
+    return this.#do(only ? moveToSpace(only, space) : moveRowsToEnd(space, rows), words);
+  }
+
+  /** Whether rows can go to a space. Nothing leaves the Budget. */
+  canSend(ids: readonly string[]): boolean {
+    return !ids.some((id) => this.#household.isInBudget(id));
+  }
+
+  /** Deletes rows. Asks first when any of them has ink, which this app can't show, and does `then`
+   *  once they're deleted. */
+  delete(ids: readonly string[], then: () => void = () => {}) {
+    const rows = this.#outermost(ids);
+    const names = this.#namesOf(rows);
+    const isPicture = rows.length === 1 && this.#isPicture(rows[0]);
+    const words = isPicture
+      ? "The picture is deleted"
+      : rows.length === 1
+        ? `${names} is deleted`
+        : `${names} deleted`;
+    const go = () => {
+      const changes = rows.map((id) => change({ case: "delete", value: { id } }));
+      if (this.#do(changes, words)) then();
+    };
+    if (!rows.some((id) => this.#view.hasInk(id))) return go();
+    ask({
+      title: `Delete ${names}?`,
+      words: `${rows.length === 1 ? "It has" : "They have"} handwriting in ${rows.length === 1 ? "it" : "them"}, which goes too.`,
+      stay: rows.length === 1 ? "Keep it" : "Keep them",
+      go: { title: rows.length === 1 ? "Delete it" : "Delete them", onPress: go },
+    });
+  }
+
+  /** The rows that move when someone takes hold of one: itself, or a heading with its lines. */
+  heldWith(id: string): string[] {
+    return movesAlong(this.#view.rowsIn(this.#row(id)?.parentId ?? ""), id);
+  }
+
+  /** What a row says, as plain words. */
+  nameOf(id: string): string {
+    const row = this.#row(id);
+    if (!row) return "";
+    if ("title" in row) return row.title || "No name";
+    const words = shownIn(piecesOf(row.text, this.#nameOf)).trim();
+    return words || (row.kind === LineKind.PICTURE ? "Picture" : "An empty line");
+  }
+
+  /** Whether a row is a heading, which can't go inside an item. */
+  isHeading(id: string): boolean {
+    const line = this.#view.rows.line.get(id);
+    const [row] = line ? documentRows(line.parentId, [], [line]) : [];
+    return row !== undefined && isHeading(row);
+  }
+
+  get #view(): HouseholdView {
+    return this.#household.view.get();
+  }
+
+  #row(id = "") {
+    const { item, line } = this.#view.rows;
+    return item.get(id) ?? line.get(id);
+  }
+
+  #isPicture(id = ""): boolean {
+    return this.#view.rows.line.get(id)?.kind === LineKind.PICTURE;
+  }
+
+  #outermost(ids: readonly string[]): string[] {
+    const all = new Set(ids);
+    return ids.filter((id) => {
+      for (let up = this.#row(id); up; up = this.#row(up.parentId)) {
+        if (up.id !== id && all.has(up.id)) return false;
+      }
+      return this.#row(id) !== undefined;
+    });
+  }
+
+  #rowsBeside(parentId: string, ids: readonly string[]): string[] {
+    return this.#view
+      .rowsIn(parentId)
+      .filter((row: DocumentRow) => ids.includes(row.id))
+      .map(({ id }) => id);
+  }
+
+  #toStep(ids: readonly string[]) {
+    const parentId = this.#row(ids[0])?.parentId ?? "";
+    const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
+    const along = ids.flatMap((id) => this.heldWith(id));
+    return { document, rows: this.#rowsBeside(parentId, along) };
+  }
+
+  #putInside(ids: readonly string[]) {
+    const parentId = this.#row(ids[0])?.parentId ?? "";
+    const rows = this.#rowsBeside(parentId, ids);
+    if (rows.some((id) => this.isHeading(id))) return null;
+    const put = putInside(this.#view.rowsIn(parentId), rows, (id) => this.#view.rowsIn(id));
+    return put && { ...put, rows };
+  }
+
+  #showInside(paper: Paper, itemId: string, rows: readonly string[]) {
+    paper.unfold(itemId);
+    for (const id of rows) paper.noteTyped(id);
+  }
+
+  #namesOf(ids: readonly string[]): string {
+    const [id = ""] = ids;
+    if (ids.length > 1) return `${ids.length} lines`;
+    return this.#isPicture(id) ? "The picture" : named(this.nameOf(id));
+  }
+
+  #do(changes: ChangeValue[], words: string): boolean {
+    if (changes.length === 0) return false;
+    const done = this.#doing.make(...changes);
+    if (done) messages.say(words, () => this.#doing.takeBack(done));
+    return done !== null;
+  }
+}
+
+const are = (rows: readonly string[]) => (rows.length === 1 ? "is" : "are");

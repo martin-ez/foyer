@@ -1,9 +1,8 @@
-import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { deviceParameter, syncPath } from "@foyer/shared/documents";
-import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import type { OpenSocket } from "./connection";
 import type { UploadPicture } from "./sync";
+import { uploadsOver } from "./upload";
 
 /** Opens the web app's connection to the household. The browser sends the session's cookie with
  *  it. */
@@ -22,9 +21,7 @@ export const openBrowserSocket: OpenSocket = (deviceId, events) => {
 };
 
 /** Uploads a picture's files from the web app. */
-export const uploadFromBrowser: UploadPicture = async (files) => {
+export const uploadFromBrowser: UploadPicture = (files) => {
   const baseUrl = window.location.origin;
-  const transport = createConnectTransport({ baseUrl, useBinaryFormat: true });
-  await createClient(PictureService, transport).upload(files);
-  return true;
+  return uploadsOver(createConnectTransport({ baseUrl, useBinaryFormat: true }))(files);
 };

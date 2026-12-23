@@ -6,6 +6,7 @@ import {
   type DatedHousehold,
   type DocumentRow,
   documentRows,
+  mentionsOf,
   type OccurrenceValue,
   occurrenceOf,
   type SeriesHistory,
@@ -31,6 +32,7 @@ export class HouseholdView implements DatedHousehold {
   readonly #ticks: ReadonlyMap<string, readonly Tick[]>;
   readonly #changed: ReadonlyMap<string, readonly ChangedDate[]>;
   readonly #withInk: ReadonlySet<string>;
+  readonly #mentions: Map<string, readonly string[]>;
   #budget: Item | undefined;
 
   constructor(rows: Rows, before: HouseholdView | null = null, draft: OpenDraft | null = null) {
@@ -45,6 +47,7 @@ export class HouseholdView implements DatedHousehold {
     this.#ticks = same?.tick === rows.tick && before ? before.#ticks : byItem(rows.tick);
     this.#changed =
       same?.occurrence === rows.occurrence && before ? before.#changed : byItem(rows.occurrence);
+    this.#mentions = same?.line === rows.line && before ? before.#mentions : new Map();
     this.#withInk = new Set([...rows.drawing.values()].map(({ itemId }) => itemId));
   }
 
@@ -58,16 +61,32 @@ export class HouseholdView implements DatedHousehold {
     return this.rows.item.get(id);
   }
 
-  /** The rows of an item's document, in order. */
+  /** Whether the member sees an item or a line with this id. */
+  has(id: string): boolean {
+    return this.rows.item.has(id) || this.rows.line.has(id);
+  }
+
+  /** The rows of an item's document, in order, without those an open draft takes out. */
   rowsIn(itemId: string): readonly DocumentRow[] {
     const known = this.#documents.get(itemId);
     if (known) return known;
     const { items, lines } = this.#inside.get(itemId) ?? { items: [], lines: [] };
-    const made = documentRows(itemId, items, lines);
+    const { marks } = this.draft ?? {};
+    const all = documentRows(itemId, items, lines);
+    const made = marks ? all.filter(({ id }) => marks.get(id) !== "removed") : all;
     const last = this.#before.get(itemId);
     const rows = last && isSameRows(last, made) ? last : made;
     this.#documents.set(itemId, rows);
     return rows;
+  }
+
+  /** The ids of the documents that link to an item, of those the member sees. */
+  mentionsOf(itemId: string): readonly string[] {
+    const known = this.#mentions.get(itemId);
+    if (known) return known;
+    const found = mentionsOf(this.rows.line.values(), itemId);
+    this.#mentions.set(itemId, found);
+    return found;
   }
 
   /** The household as it is, without the draft someone is trying out. */

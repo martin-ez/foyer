@@ -80,6 +80,15 @@ export class Paper {
     }));
   }
 
+  /** These rows in the order the page shows them, without those it doesn't. */
+  inOrder(view: HouseholdView, ids: readonly string[]): string[] {
+    const shown = this.rows(view).flatMap(({ row, inside }) => [
+      row,
+      ...inside.map((each) => each.row),
+    ]);
+    return shown.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
+  }
+
   /** The row right above another as the page shows them, or null at the top. */
   above(view: HouseholdView, id: string): { id: string; parentId: string } | null {
     let above: { id: string; parentId: string } | null = null;

@@ -22,6 +22,7 @@ import { Places } from "../../src/documents/frame/places";
 import { clock } from "../../src/documents/household/clock";
 import { Household } from "../../src/documents/household/household";
 import type { HouseholdView } from "../../src/documents/household/view";
+import type { Photos } from "../../src/documents/pictures/photos";
 import type { SocketEvents } from "../../src/documents/sync/connection";
 import { emptyCopy, type KeptRow, memoryStorage } from "../../src/documents/sync/storage";
 import { Sync } from "../../src/documents/sync/sync";
@@ -33,6 +34,13 @@ import { PretendBrowser } from "./pretend-browser";
 export const today = "2026-12-22";
 
 type RowOf = NonNullable<MessageInitShape<typeof RowSchema>["row"]>;
+
+const noPhotos: Photos = {
+  pick: async () => [],
+  prepare: async () => null,
+  show: () => "",
+  hide: () => {},
+};
 
 /** Alex's device, open on a household's Budget in dollars, with a pen in every row. What it sends is
  *  never answered, so it shows what the device foresees. */
@@ -73,12 +81,12 @@ export class PretendBudget {
         this.#socket = events;
         return { send: () => {}, close: () => {} };
       },
-      uploadPicture: async () => true,
+      uploadPicture: async () => null,
     });
     this.household = new Household(this.#sync, () => {});
     const browser = new PretendBrowser("/new/budget");
     this.places = new Places(browser.load(), new OpenThings(), (id) => [{ id, way: "place" }]);
-    this.editor = new Editor(this.household, this.#sync, this.places);
+    this.editor = new Editor(this.household, this.#sync, this.places, noPhotos);
   }
 
   /** Reads what the device keeps and connects. */

@@ -1,4 +1,4 @@
-import { holdsWords, itemsLinkedIn, type RowKind } from "@foyer/shared/documents";
+import { holdsWords, linkAlone, type PictureValue, type RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -7,6 +7,7 @@ import { stylesFrom } from "../design/design";
 import { hasMouse } from "../design/device";
 import { ItemName } from "../design/item-name";
 import { ItemMark, MoreInside, UnfoldMark } from "../design/marks";
+import { Picture } from "../design/picture";
 import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
@@ -18,15 +19,20 @@ import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { isSame, useHousehold, useRead, useView } from "../household/household-context";
 import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-facts";
+import { pictureOf } from "../pictures/picture-of";
+import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
 import type { At } from "./editor";
 import { useEditor, useOn } from "./editor-context";
+import { LineWords, useLineWords, useNamesIn } from "./line-words";
+import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
-import { OpenArrow, useRowParts, WriterChip } from "./row-pieces";
+import { OpenArrow, useRowParts } from "./row-pieces";
+import { RowPlace } from "./row-place";
 import { kindName } from "./slash";
 import { TypingField } from "./typing-field";
-import { type NameOf, piecesOf, shownCaret, shownIn } from "./words";
-import { type OtherCaret, WrittenWords } from "./written-words";
+import { piecesOf } from "./words";
+import { WrittenWords } from "./written-words";
 
 /** What a row is given of the page it's on: where it is, and what it's counted as among numbers. */
 export type RowProps = {
@@ -40,7 +46,7 @@ export type RowProps = {
   place?: string;
 };
 
-type LineFacts = { kind: LineKind; text: string };
+type LineFacts = { kind: LineKind; text: string; picture: PictureValue | null };
 
 /** A row of a page: a line of words, or an item. Its words can be typed in where they are. */
 export const Row = memo(function Row({ paper, id, parentId, number, alone, place = id }: RowProps) {
@@ -51,14 +57,24 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone, place
   });
   const line = useView((view): LineFacts | null => {
     const found = view.rows.line.get(id);
-    return found ? { kind: found.kind, text: found.text } : null;
+    return found ? { kind: found.kind, text: found.text, picture: pictureOf(found) } : null;
   });
   const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
+  const linked = useView((view) => {
+    const found = view.rows.line.get(id);
+    const itemId = found ? linkAlone(found) : null;
+    return itemId !== null && view.item(itemId) ? itemId : null;
+  });
+  const isOn = useOn(id) !== null;
   const at = { paper, id, parentId, isTitle: false };
   const isInner = parentId !== paper.id;
   if (item) return <ItemOf at={at} item={item} writer={writer} place={place} isInner={isInner} />;
   if (!line) return null;
-  if (!holdsWords(line)) return <UnknownLine {...line} />;
+  if (line.picture) {
+    return <PictureRow at={at} picture={line.picture} text={line.text} writer={writer} />;
+  }
+  if (!holdsWords(line)) return <UnknownLine at={at} line={line} writer={writer} />;
+  if (linked && !isOn && !writer?.typed) return <LinkOf at={at} itemId={linked} writer={writer} />;
   return <LineOf at={at} line={line} writer={writer} number={number} alone={alone} />;
 });
 
@@ -117,7 +133,7 @@ function ItemOf({
   const opens = on !== null && name !== "";
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
-    <View ref={parts.row} style={[isInner && styles.inner, writer !== null && styles.written]}>
+    <RowPlace at={at} parts={parts} writer={writer} isInner={isInner}>
       <View style={styles.item}>
         <ItemMark
           ref={parts.mark}
@@ -192,8 +208,17 @@ function ItemOf({
         </Pressable>
       ) : null}
       {opens ? <OpenArrow name={spoken} beside={folds} /> : null}
-      <WriterChip writer={writer} />
-    </View>
+    </RowPlace>
+  );
+}
+
+function LinkOf({ at, itemId, writer }: { at: At; itemId: string; writer: Writer | null }) {
+  const { paper, id } = at;
+  const parts = useRowParts(id);
+  return (
+    <RowPlace at={at} parts={parts} writer={writer}>
+      <LinkedItem ref={parts.opens} id={itemId} row={id} since={paper.since} />
+    </RowPlace>
   );
 }
 
@@ -215,27 +240,12 @@ function LineOf({
   number: number | null;
   alone: boolean;
 }) {
-  const { paper, id, parentId } = at;
-  const editor = useEditor();
-  const household = useHousehold();
+  const { paper } = at;
   const styles = useStyles();
-  const on = useOn(id);
-  const isOnline = useStore(household.connection.online);
-  const nameOf = useNamesIn(line.text);
-  const canWrite = (writer === null || on !== null) && (isOnline || editor.canWrite(id));
-  const parts = useRowParts(id);
+  const parts = useRowParts(at.id);
+  const now = useLineWords(at, line.text, writer, parts);
+  const { on, words } = now;
   const kind = textKinds[line.kind] ?? "text";
-  const typed = on ? null : (writer?.typed ?? null);
-  const pieces = on ? editor.piecesOn(on) : piecesOf(typed?.text ?? line.text, nameOf);
-  const words = shownIn(pieces);
-  const caret: OtherCaret | null =
-    typed && writer
-      ? {
-          at: shownCaret(typed.text, typed.caret, nameOf),
-          pen: household.penOf(writer.memberId),
-        }
-      : null;
-  const opensLinks = on === null;
   const isPlain = line.kind === LineKind.TEXT;
   const hint =
     isPlain && alone ? "Write anything here" : isPlain && on && hasMouse() ? moreHint : "";
@@ -246,9 +256,12 @@ function LineOf({
   }[kind as "heading" | "smallHeading" | "text"];
   const isHeading = kind !== "text";
   return (
-    <View
-      ref={parts.row}
-      style={[parentId !== paper.id && styles.inner, writer !== null && styles.written]}
+    <RowPlace
+      at={at}
+      parts={parts}
+      writer={writer}
+      style={now.canWrite && styles.writable}
+      {...now.startsWhereTapped}
     >
       <View style={[styles.line, top]}>
         {line.kind === LineKind.BULLET ? (
@@ -263,69 +276,62 @@ function LineOf({
           {...(isHeading ? { role: "heading", "aria-level": kind === "heading" ? 2 : 3 } : {})}
           style={styles.words}
         >
-          <View
-            ref={parts.name}
-            aria-hidden={
-              (canWrite && !(opensLinks && pieces.some(({ whole }) => whole))) || undefined
-            }
-            style={styles.drawn}
-          >
-            <WrittenWords
-              pieces={pieces}
-              kind={kind}
-              hint={hint}
-              caret={caret}
-              linksOpen={opensLinks}
-            />
-          </View>
-          {canWrite ? (
-            <TypingField at={at} shown={words} kind={kind} label={kindName(line.kind as RowKind)} />
-          ) : (
-            <Pressable
-              aria-label="Why this can’t change now"
-              role="button"
-              onPress={() => editor.sayWhyNot(id)}
-              style={StyleSheet.absoluteFill}
-            />
-          )}
+          <LineWords
+            at={at}
+            now={now}
+            parts={parts}
+            kind={kind}
+            hint={hint}
+            label={kindName(line.kind as RowKind)}
+          />
         </View>
       </View>
       {on && words !== "" && !paper.onlyWords ? (
         <OpenArrow name={words} beside={false} at={top} />
       ) : null}
-      <WriterChip writer={writer} />
-    </View>
+      {on && isPlain && words === "" && !paper.onlyWords ? <AddPicture /> : null}
+    </RowPlace>
   );
 }
 
-function useNamesIn(text: string): NameOf {
-  const { nameOf } = useEditor();
-  useView(() => itemsLinkedIn(text).map(nameOf));
-  return nameOf;
+function AddPicture() {
+  const { pictures } = useEditor();
+  const styles = useStyles();
+  return (
+    <Pressable
+      role="button"
+      aria-label="Add a picture"
+      {...keepsCaret}
+      onPress={() => pictures.pick()}
+      style={styles.addPicture}
+    >
+      <Picture icon="picture" size={20} line="strong" tone="faint" />
+    </Pressable>
+  );
 }
 
 const moreHint = "Write, or / for more";
 
-function UnknownLine({ kind, text }: LineFacts) {
+function UnknownLine({ at, line, writer }: { at: At; line: LineFacts; writer: Writer | null }) {
   const styles = useStyles();
-  const nameOf = useNamesIn(text);
-  const says =
-    kind === LineKind.PICTURE
-      ? "A picture, which Foyer can’t show here yet"
-      : "Something this Foyer is too old to show";
+  const parts = useRowParts(at.id);
+  const nameOf = useNamesIn(line.text);
   return (
-    <View style={styles.unknown}>
-      <Words kind="text" tone="label">
-        {says}
-      </Words>
-      {text === "" ? null : <WrittenWords pieces={piecesOf(text, nameOf)} kind="text" linksOpen />}
-    </View>
+    <RowPlace at={at} parts={parts} writer={writer}>
+      <View style={styles.unknown}>
+        <Words kind="text" tone="label">
+          Something this Foyer is too old to show
+        </Words>
+        {line.text === "" ? null : (
+          <WrittenWords pieces={piecesOf(line.text, nameOf)} kind="text" linksOpen />
+        )}
+      </View>
+    </RowPlace>
   );
 }
 
 const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
-  inner: { paddingLeft: grow(34) },
-  written: { paddingRight: grow(30) },
+  writable: { cursor: "text" } as object,
   item: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -366,4 +372,13 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   bullet: { width: grow(14), textAlign: "center" },
   number: { minWidth: grow(18) },
   unknown: { paddingVertical: spacing.text, paddingHorizontal: spacing.page },
+  addPicture: {
+    position: "absolute",
+    right: grow(8),
+    top: spacing.text - grow(7),
+    width: sizes.touch,
+    height: grow(40),
+    alignItems: "center",
+    justifyContent: "center",
+  },
 }));
