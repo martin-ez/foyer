@@ -154,7 +154,8 @@ export class Editor {
   /** Moves and deletes rows, one or several at once. */
   readonly moves: Moves;
   readonly pictures: Pictures;
-  /** Whether there's anything to take back, counting what someone still types in a panel. */
+  /** Whether there's anything to take back, counting what someone still types in a panel or a new
+   *  row. */
   readonly canTakeBack = new Store(false);
   /** How many times something was taken back since the app opened. */
   readonly timesTakenBack = new Store(0);
@@ -561,7 +562,6 @@ export class Editor {
    *  amount. They're made once they go on, or with `keepTyped`. */
   typeChanges(changes: readonly ChangeValue[]) {
     this.#typing = changes;
-    this.#lookForDone();
     this.#showDrafts();
   }
 
@@ -577,7 +577,6 @@ export class Editor {
     this.#typing = [];
     this.#showDrafts();
     this.#make(...changes);
-    this.#lookForDone();
   }
 
   /** Makes what someone is on a task, or something else. */
@@ -913,6 +912,11 @@ export class Editor {
 
   /** Takes back one thing someone did, or the last one, what they typed included. */
   takeBack(done?: Done) {
+    if (done || !this.#emptyNewRow()) this.#takeBackStored(done);
+    this.timesTakenBack.set(this.timesTakenBack.get() + 1);
+  }
+
+  #takeBackStored(done?: Done) {
     this.#save();
     const before = this.on.get();
     const rows = before ? this.#rowsIn(before.parentId) : [];
@@ -923,7 +927,19 @@ export class Editor {
     const on = this.on.get();
     if (on && this.#row?.id !== on.id) this.#goOnAs(on.id);
     if (before && !this.on.get()) this.#goOnInPlaceOf(before, rows);
-    this.timesTakenBack.set(this.timesTakenBack.get() + 1);
+  }
+
+  #emptyNewRow(): boolean {
+    if (!this.#hasWordsInNewRow()) return false;
+    this.#say("", 0);
+    if (this.on.get()?.typing) this.#keepCaret();
+    this.#lookForLists();
+    return true;
+  }
+
+  #hasWordsInNewRow(): boolean {
+    const on = this.on.get();
+    return on !== null && this.#isDraft(on.id) && on.text !== "";
   }
 
   #waitingFor: { pageId: string; goes: (paper: Paper) => void } | null = null;
@@ -1191,17 +1207,19 @@ export class Editor {
       ...this.#typing,
     ];
     this.#household.showTyped(changes.length > 0 ? changes : null);
+    this.#lookForDone();
   }
 
   #say(text: string, caret: number) {
     const on = this.on.get();
     if (!on) return;
-    const isDraft = this.#row?.id === on.id;
+    const isDraft = this.#isDraft(on.id);
     this.#sayQuietly(text, caret);
-    if (this.#row?.id === on.id) return;
-    const { from, to } = on;
-    const at = { paper: on.paper, id: on.id, parentId: on.parentId, isTitle: on.isTitle };
-    this.#undo.typed({ at, before: isDraft ? null : on.text, after: text, from, to });
+    if (!isDraft) this.#noteTyped(on, on.text, text);
+  }
+
+  #noteTyped({ paper, id, parentId, isTitle, from, to }: On, before: string | null, after: string) {
+    this.#undo.typed({ at: { paper, id, parentId, isTitle }, before, after, from, to });
   }
 
   #sayQuietly(text: string, caret: number) {
@@ -1226,6 +1244,7 @@ export class Editor {
   }
 
   #commit(text: string) {
+    const on = this.on.get();
     const draft = this.#row;
     if (!draft) return;
     const changes = withWords(draft, text);
@@ -1233,6 +1252,7 @@ export class Editor {
     if (!this.#withOpened(changes, (all) => this.#household.make(...all))) return;
     this.#made.add(draft.id);
     this.#writing = this.#write(draft.id);
+    if (on && text !== "") this.#noteTyped({ ...on, from: 0, to: 0 }, null, text);
   }
 
   #startTyped(on: On, { text, caret }: { text: string; caret: number }) {
@@ -1314,7 +1334,8 @@ export class Editor {
   }
 
   #lookForDone() {
-    this.canTakeBack.set(this.#undo.canTakeBack.get() || this.#typing.length > 0);
+    const isTyping = this.#typing.length > 0 || this.#hasWordsInNewRow();
+    this.canTakeBack.set(this.#undo.canTakeBack.get() || isTyping);
   }
 
   #lookForLists() {
@@ -1395,6 +1416,7 @@ export class Editor {
     const parts = partedAt(pieces, on.from, on.to);
     const rest = this.item(on) ? textOf(on.text.slice(on.to).trimStart()) : parts.after;
     const kept = this.item(on) ? on.text.slice(0, on.from).trimEnd() : parts.before;
+    if (this.#isDraft(on.id)) this.#save();
     this.#undo.together(() => {
       if (kept !== on.text) this.#say(kept, on.from);
       this.#save();
