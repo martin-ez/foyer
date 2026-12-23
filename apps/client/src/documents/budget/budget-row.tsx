@@ -19,7 +19,6 @@ import { TypingField } from "../writing/typing-field";
 import { budgetOf, type RowFacts, rowFacts, typedMonthly } from "./budget-now";
 import type { BudgetPaper } from "./budget-paper";
 import { putBackInDraft } from "./drafts";
-import { factsOfKind } from "./kinds";
 import { Money } from "./money";
 
 /** A row of the Budget: an item with what it comes to in a month, or a heading. Inside a kind, a bar
@@ -66,7 +65,6 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
   const typed = useView((view) => (on ? typedMonthly(view, id, name) : null));
   const spoken = name || (isHeading ? "Heading" : "No name");
   const { bar } = facts;
-  const { hue } = factsOfKind(facts.kind);
   const openPage = () => openRow(id, "row");
   const clicked = useClickOnItem(at, parts, "row", id);
   const tapOnWords = useTapOnWords(at, parts);
@@ -150,7 +148,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
           style={[styles.groove, isHeading && styles.grooveOfHeading]}
         >
           <ChartPart
-            hue={hue}
+            hue={bar.hue}
             shape={`${bar.start} ${bar.share}`}
             style={[styles.bar, barPlace(bar, grow(4))]}
           />

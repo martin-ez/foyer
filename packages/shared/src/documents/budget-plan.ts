@@ -163,22 +163,41 @@ export function billsInOrder(items: Iterable<Item>): Item[] {
     .sort((a, b) => place(a) - place(b) || byPosition(a, b));
 }
 
+type Debt = Pick<Item, "id" | "budget" | "repeat" | "when">;
+
+const workedOut = new WeakMap<
+  Debt,
+  { today: string; own: readonly DebtStatement[]; worked: DebtWorkedOut | null }
+>();
+
 /** What Foyer works out for a Debt on a day from its statements and its payments since, or null
- *  until it has a balance and a rate. */
+ *  until it has a balance and a rate. It keeps the answer for the same item, statements and day, so
+ *  an item and its statements are replaced when they change, never changed themselves. */
 export function workOutDebt(
-  item: Pick<Item, "id" | "budget" | "repeat" | "when">,
+  item: Debt,
   statements: Iterable<DebtStatement>,
   today: string,
 ): DebtWorkedOut | null {
+  const own = [...statements].filter(({ itemId }) => itemId === item.id);
+  const known = workedOut.get(item);
+  const isSame =
+    known?.today === today &&
+    known.own.length === own.length &&
+    known.own.every((statement, at) => statement === own[at]);
+  if (isSame) return known.worked;
+  const worked = workOut(item, own, today);
+  workedOut.set(item, { today, own, worked });
+  return worked;
+}
+
+function workOut(item: Debt, own: DebtStatement[], today: string): DebtWorkedOut | null {
   const rule = budgetRuleOf(item.repeat);
   if (!rule || !item.budget) return null;
-  const own = [...statements]
-    .filter(({ itemId }) => itemId === item.id)
-    .map(({ id, on, balance, rate, setAt }) => {
-      return { id, on, balance, rate, setAt: setAt ? timestampMs(setAt) : 0 };
-    });
+  const statements = own.map(({ id, on, balance, rate, setAt }) => {
+    return { id, on, balance, rate, setAt: setAt ? timestampMs(setAt) : 0 };
+  });
   const debt = { amount: item.budget.amount, date: item.when?.starts ?? "" };
-  return workOutDebtBy(rule, debt, own, today);
+  return workOutDebtBy(rule, debt, statements, today);
 }
 
 function sizeOf(row: DocumentRow): number {

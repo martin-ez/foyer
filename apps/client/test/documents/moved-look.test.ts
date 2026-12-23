@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  fewestKeyframesOf,
   keyframesOf,
   styleAt,
   track,
@@ -51,5 +52,29 @@ describe("keyframesOf", () => {
     expect(shown).toEqual([...shown].sort((a, b) => a - b));
     expect(frames.at(0)?.offset).toBe(0);
     expect(frames.at(-1)?.offset).toBe(1);
+  });
+});
+
+describe("fewestKeyframesOf", () => {
+  const run = { from: 0, to: 1, pace: paces.row };
+
+  it("leaves the way to the curve when a view moves evenly with its value", () => {
+    const frames = fewestKeyframesOf({ translateY: track(-40, 0), opacity: track(0, 1) }, run);
+    expect(frames).toEqual([
+      {
+        transform: "translate(0px, -40px)",
+        opacity: "0",
+        offset: 0,
+        easing: `cubic-bezier(${paces.row.curve.join(",")})`,
+      },
+      { transform: "translate(0px, 0px)", opacity: "1", offset: 1 },
+    ]);
+  });
+
+  it.each([
+    ["fades in only part of the way", { opacity: { at: [0, 0.2], is: [0, 1] } }],
+    ["widens as it grows", { scale: track(0.5, 1), widen: track(2, 1) }],
+  ])("goes frame by frame when a view %s", (_, look) => {
+    expect(fewestKeyframesOf(look, run)).toEqual(keyframesOf(look, run));
   });
 });

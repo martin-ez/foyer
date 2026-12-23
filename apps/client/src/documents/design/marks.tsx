@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { memo, type Ref } from "react";
 import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
@@ -163,12 +163,18 @@ export function OutsideArrow({ tone }: { tone: "ink" | "strong" | "label" }) {
 }
 
 /** The square of a kind of the Budget, in its colour, `size` points wide. */
-export function KindSquare({ hue, size }: { hue: Hue; size: 11 | 14 | 15 | 17 }) {
+export const KindSquare = memo(function KindSquare({
+  hue,
+  size,
+}: {
+  hue: Hue;
+  size: 11 | 14 | 15 | 17;
+}) {
   const { colours, grow } = useDesign();
   const styles = useStyles();
   const side = { width: grow(size), height: grow(size) };
   return <View style={[styles.square, side, { backgroundColor: colours.hues[hue].own }]} />;
-}
+});
 
 const largePictures = 1.2;
 const tickBox = { width: 28, height: 24 };

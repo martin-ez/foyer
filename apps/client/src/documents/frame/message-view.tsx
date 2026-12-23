@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
@@ -28,7 +28,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   const under = useStore(covered);
   const { beside, used } = usePlaceOnWideScreen(under);
   useEffect(() => {
-    if (message) setDrawn(message);
+    if (message) startTransition(() => setDrawn(message));
   }, [message]);
   const leaving = message === null;
   const box = useRef<HostInstance>(null);

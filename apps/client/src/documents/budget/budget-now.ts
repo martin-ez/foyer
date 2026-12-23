@@ -141,13 +141,13 @@ export function outOf({ reading, planned, currency }: BudgetNow): Two {
   return two(reading.out, planned?.out ?? null, (amount) => roundAmountWords(amount, currency));
 }
 
-/** Where a row's bar starts and how far it goes, from 0 to 1, with its share in words. */
-export type Bar = { start: number; share: number; says: string };
+/** Where a row's bar starts and how far it goes, from 0 to 1, with its share in words, in the colour
+ *  of its kind. */
+export type Bar = { start: number; share: number; says: string; hue: KindFacts["hue"] };
 
 /** What a row of the Budget shows. */
 export type RowFacts = {
   is: "item" | "heading";
-  kind: BudgetKind;
   name: string;
   /** Whether a draft gives it its name, adds it, or takes it out. */
   isNew: boolean;
@@ -179,7 +179,6 @@ export function rowFacts(budget: BudgetNow, id: string, pageId: string): RowFact
   const hasBars = parts.filter(({ sum }) => sum > 0).length > 1;
   const isMoved = plannedPlace && plannedPlace.section.kind !== kind;
   const facts = {
-    kind,
     name,
     isNew: planned !== null && !isRemoved && plannedName !== name,
     isAdded: planned !== null && !isRemoved && !plannedRow,
@@ -187,7 +186,12 @@ export function rowFacts(budget: BudgetNow, id: string, pageId: string): RowFact
     from: isMoved ? factsOfKind(plannedPlace.section.kind).name : null,
     bar:
       hasBars && part && part.sum > 0
-        ? { start: part.start, share: part.share, says: shareWords(part.share, "<1%") }
+        ? {
+            start: part.start,
+            share: part.share,
+            says: shareWords(part.share, "<1%"),
+            hue: factsOfKind(kind).hue,
+          }
         : null,
     hasBars,
   };

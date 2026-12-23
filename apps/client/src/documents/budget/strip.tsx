@@ -1,3 +1,4 @@
+import { memo, useDeferredValue } from "react";
 import { Pressable, View } from "react-native";
 import { ChartPart } from "../design/chart-part";
 import { stylesFrom } from "../design/design";
@@ -5,22 +6,31 @@ import { opensWithEnter } from "../design/views";
 import { useFrame } from "../frame/frame-context";
 import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
-import { budgetOf, leftOf, stripOf } from "./budget-now";
+import { budgetOf, leftOf, type StripFacts, stripOf } from "./budget-now";
 import { Money } from "./money";
 
 const whole = 100;
 
 /** What comes in each month as a strip, cut by the kinds it goes to, with how much is left under
- *  it, or how much too much goes out. A tap on a part opens its kind. */
+ *  it, or how much too much goes out. A tap on a part opens its kind. It draws a change just after
+ *  the rows do, so that a row lands without waiting for it. */
 export function Strip() {
   const { today } = useClock();
-  const { open: openPage, prepare } = useFrame();
-  const styles = useStyles();
   const facts = useView((view) => {
     const now = budgetOf(view, today);
     return now && { ...stripOf(now), left: leftOf(now) };
   });
-  if (!facts) return null;
+  const later = useDeferredValue(facts);
+  return later && <DrawnStrip facts={later} />;
+}
+
+const DrawnStrip = memo(function DrawnStrip({
+  facts,
+}: {
+  facts: StripFacts & { left: ReturnType<typeof leftOf> };
+}) {
+  const { open: openPage, prepare } = useFrame();
+  const styles = useStyles();
   const { parts, incomeEnds, left } = facts;
   const rest = 1 - parts.reduce((sum, { share }) => sum + share, 0);
   const shape = parts.map(({ id, share }) => `${id} ${share}`).join();
@@ -67,7 +77,7 @@ export function Strip() {
       ) : null}
     </>
   );
-}
+});
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({
   strip: {
