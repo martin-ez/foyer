@@ -28,7 +28,8 @@ export function moveViews(starts: MoveStart[], stops: string[]): void {
   native.move(starts, stops);
 }
 
-/** Has touches on the screen the view `view` is on sent as pointers too, as a browser sends them. */
+/** Has touches on the screen the view `view` is on sent as pointers too, as a browser sends them.
+ *  React Native has to show the view first, which it does after the task that made it. */
 export function sendPointers(view: number): void {
   native.sendPointers(view);
 }

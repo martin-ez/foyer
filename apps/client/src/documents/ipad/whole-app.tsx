@@ -10,7 +10,7 @@ import { tagOf } from "./elements";
  *  a clock that's right once someone touches it. */
 export function WholeApp() {
   const root = useCallback((view: HostInstance | null) => {
-    if (view) sendPointers(tagOf(view));
+    if (view) setTimeout(() => sendPointers(tagOf(view)));
   }, []);
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>

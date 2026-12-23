@@ -57,7 +57,7 @@ export function useTurning(
   }, []);
 
   const acts = useMemo(() => {
-    let pull: { x: number; at: number; holds: boolean } | null = null;
+    let pull: { x: number; last: number; at: number; holds: boolean } | null = null;
     let going: number | null = null;
     let isLanding = false;
     const waiting: number[] = [];
@@ -96,10 +96,12 @@ export function useTurning(
         swiped = false;
         const isElsewhere = pageX < leftEdge;
         const isMouse = latest.current.byTouch && pointerType === "mouse";
-        pull = isElsewhere || isMouse ? null : { x: pageX, at: timeStamp, holds: false };
+        pull =
+          isElsewhere || isMouse ? null : { x: pageX, last: pageX, at: timeStamp, holds: false };
       },
       onPointerMove: ({ nativeEvent: { pageX, pointerId } }) => {
         if (!pull) return;
+        pull.last = pageX;
         const moved = pageX - pull.x;
         if (!pull.holds && Math.abs(moved) < takesHold) return;
         if (!pull.holds) {
@@ -111,7 +113,7 @@ export function useTurning(
         motion.set(Math.max(-1, Math.min(1, moved / (latest.current.width || 1))));
       },
       onPointerUp: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
-      onPointerCancel: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
+      onPointerCancel: ({ timeStamp }) => letGo(pull?.last ?? 0, timeStamp),
       onClickCapture: (event: { stopPropagation: () => void }) => {
         if (swiped) event.stopPropagation();
       },

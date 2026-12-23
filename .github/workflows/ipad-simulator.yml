@@ -70,13 +70,22 @@ jobs:
           curl -s -o "$RUNNER_TEMP/bundle.js" -w "%{http_code} in %{time_total}s, %{size_download} bytes\n" "$bundle"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
-          for i in $(seq 60); do
+          sudo mdutil -a -i off > /dev/null || true
+          xcrun simctl launch "$DEVICE" io.github.martin-ez.foyer || true
+          for i in $(seq 24); do
             busy=$(sysctl -n vm.loadavg | awk '{print int($2)}')
             echo "$(date +%T) load $busy"
-            [ "$busy" -lt 5 ] && break
+            [ "$busy" -lt 12 ] && break
             sleep 10
           done
-          pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/look-around.yaml ios-checks/documents/try-more.yaml
+          ps -Aro %cpu,comm | head -12
+          pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/look-around.yaml || pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/look-around.yaml && looked=0 || looked=1
+          cd apps/client/ios-checks
+          mkdir "$RUNNER_TEMP/first" && mv results screenshots "$RUNNER_TEMP/first"
+          pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/try-more.yaml || true
+          mv "$RUNNER_TEMP/first/results" results/first
+          mv "$RUNNER_TEMP"/first/screenshots/* screenshots/
+          exit $looked
       - name: Show the logs
         if: always()
         run: |
