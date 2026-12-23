@@ -1,7 +1,7 @@
-import { useLayoutEffect } from "react";
-import { useDesign } from "../design/design";
+import { useLayoutEffect, useRef } from "react";
+import { type Design, useDesign } from "../design/design";
 import { afterMoves } from "../design/stillness";
-import { useCovered } from "../frame/covered";
+import { useCovered, useCoveredByMessage } from "../frame/covered";
 import type { PageParts } from "../frame/parts";
 import { useRead } from "../household/household-context";
 import { boxAt } from "./caret-place";
@@ -11,30 +11,22 @@ import type { Paper } from "./paper";
 const clearance = 10;
 
 /** Scrolls a page so that the caret, and what a row says under its last words, is never under the
- *  keyboard, the toolbar or the bar at the top. */
+ *  keyboard, the toolbar, a message or the bar at the top. */
 export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts }) {
   const editor = useEditor();
-  const { edges, sizes, grow } = useDesign();
+  const design = useDesign();
   const under = useCovered();
+  const message = useCoveredByMessage();
+  const latestMessage = useRef(message);
+  latestMessage.current = message;
   const on = useRead(editor.on, (now) =>
     now?.paper === paper ? { id: now.id, to: now.to, length: now.text.length } : null,
   );
   useLayoutEffect(() => {
     if (!on || under === 0) return;
     const look = () => {
-      const { scroll, rows, title } = parts;
-      const row = rows.get(on.id)?.row;
-      const name = on.id === paper.id ? title.name : rows.get(on.id)?.name;
-      if (!scroll || !name) return;
-      const box = scroll.getBoundingClientRect();
-      const caret = boxAt(name, on.to);
-      const isLastLine = name.getBoundingClientRect().bottom - caret.bottom < caret.height / 2;
-      const end = isLastLine && row ? row.getBoundingClientRect().bottom : caret.bottom;
-      const [top, bottom] = [box.top + edges.top + sizes.bar, box.bottom - under];
-      const past = end + grow(clearance) - bottom;
-      const short = top + grow(clearance) - caret.top;
-      if (past > 0) scroll.scrollTop += past;
-      else if (short > 0) scroll.scrollTop -= short;
+      const line = lineAt(on, paper, parts);
+      if (line) bringOver(under + latestMessage.current, line, design);
     };
     const row = parts.rows.get(on.id)?.row;
     const sizesOfRow = new ResizeObserver(() => afterMoves(look));
@@ -44,6 +36,49 @@ export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts 
       stop();
       sizesOfRow.disconnect();
     };
-  }, [on, under, paper, parts, edges, sizes, grow]);
+  }, [on, under, paper, parts, design]);
+  useLayoutEffect(() => {
+    if (!on || message === 0) return;
+    return afterMoves(() => {
+      const line = lineAt(on, paper, parts);
+      if (line && isSeenOver(under, line, design)) bringOver(under + message, line, design);
+    });
+  }, [on, under, message, paper, parts, design]);
   return null;
+}
+
+type Line = { scroll: HTMLElement; caret: DOMRect; end: number };
+
+function lineAt(
+  on: { id: string; to: number },
+  paper: Paper,
+  { scroll, rows, title }: PageParts,
+): Line | null {
+  const row = rows.get(on.id)?.row;
+  const name = on.id === paper.id ? title.name : rows.get(on.id)?.name;
+  if (!scroll || !name) return null;
+  const caret = boxAt(name, on.to);
+  const isLastLine = name.getBoundingClientRect().bottom - caret.bottom < caret.height / 2;
+  const end = isLastLine && row ? row.getBoundingClientRect().bottom : caret.bottom;
+  return { scroll, caret, end };
+}
+
+function inSight(under: number, { scroll }: Line, { edges, sizes }: Design) {
+  const box = scroll.getBoundingClientRect();
+  return { top: box.top + edges.top + sizes.bar, bottom: box.bottom - under };
+}
+
+function isSeenOver(under: number, line: Line, design: Design): boolean {
+  const { top, bottom } = inSight(under, line, design);
+  return line.caret.bottom > top && line.caret.top < bottom;
+}
+
+function bringOver(under: number, line: Line, design: Design) {
+  const { scroll, caret, end } = line;
+  const { top, bottom } = inSight(under, line, design);
+  const around = design.grow(clearance);
+  const past = Math.max(0, end + around - bottom);
+  const spare = caret.top - around - top;
+  const by = Math.min(past, spare);
+  if (by !== 0) scroll.scrollTop += by;
 }
