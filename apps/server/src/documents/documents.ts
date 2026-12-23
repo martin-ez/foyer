@@ -43,6 +43,7 @@ import {
   keepPicture,
   type PictureUpload,
   pictureFile,
+  picturesSize,
   type Uploaded,
 } from "./pictures";
 import { erase } from "./places";
@@ -335,9 +336,13 @@ export class Documents extends DurableObject<Env> {
     return captured;
   }
 
-  /** How many live updates devices have sent today, by UTC, which count towards the day's limit. */
-  liveUpdatesToday(): number {
-    return this.#live.updatesToday(Date.now());
+  /** What the household counts itself towards its limits: the live updates devices have sent today,
+   *  by UTC, and the bytes its pictures take. */
+  ownUse(): { liveUpdates: number; pictures: number } {
+    return {
+      liveUpdates: this.#live.updatesToday(Date.now()),
+      pictures: picturesSize(this.#sql),
+    };
   }
 
   /** Applies a member's changes, an encoded `Push`, sends what they changed to the connected

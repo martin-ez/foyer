@@ -1,11 +1,8 @@
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, type Page, test } from "@playwright/test";
-import { checksBackendAt } from "../web-checks/addresses";
 import { checksHousehold, member } from "../web-checks/sign-in";
-
-/** The address of the open checks' backend, which serves the web app as deploys export it. */
-export const openChecksBackend = checksBackendAt(8791);
+import { type Version, versionsToOpen } from "./versions";
 
 /** Where the open checks write what they measured: every open, one line each. */
 export const resultsFolder = path.join(__dirname, "results");
@@ -23,19 +20,29 @@ export const networks: Network[] = [
 /** How many times slower than this computer's the page's main thread runs: about a phone's. */
 export const cpuSlowdown = 4;
 
-/** How many times the open checks make each open, `OPEN_REPEATS` or 3. */
-export const repeats = Number(process.env.OPEN_REPEATS ?? 3);
+const versions = versionsToOpen();
+
+/** How many times the open checks make each open: `OPEN_REPEATS`, or 3, or 6 of each version when
+ *  they compare two, since small differences only show over more opens. */
+export const repeats = Number(process.env.OPEN_REPEATS ?? (versions.length > 1 ? 6 : 3));
 
 /** The opens the open checks measure: just signed in with nothing kept, from what the app keeps,
  *  and from what it keeps without a connection. */
-export type Open = "first open" | "re-open" | "offline open";
+export type Open = (typeof opens)[number];
+const opens = ["first open", "re-open", "offline open"] as const;
 
 /** Numbers the report shows, by the name of their column. Times are in milliseconds from asking
  *  for the page. */
 export type Milestones = Record<string, number>;
 
 /** One open, as `opensFile` keeps it. */
-export type Opened = { app: string; network: string; open: Open; milestones: Milestones };
+export type Opened = {
+  app: string;
+  version: string;
+  network: string;
+  open: Open;
+  milestones: Milestones;
+};
 
 /** An app to open: the address it answers at, what watches its page from before it loads, and
  *  what uses the page as a person would until it's open, and gives when it got there. */
@@ -47,30 +54,40 @@ export type AppToOpen = {
 };
 
 /** Declares a check for each network that signs in with nothing kept, then makes every open of
- *  `app`, `repeats` times. */
+ *  `app`, `repeats` times. With two versions, each open is made in both, one right after the
+ *  other, and they take turns at going first, so that what slows the computer slows both. */
 export function measureOpens(app: AppToOpen) {
   for (const network of networks) {
     test(`opens ${app.name} on ${network.name}`, async ({ browser }, testInfo) => {
-      for (let time = 1; time <= repeats; time++) {
-        const context = await browser.newContext(testInfo.project.use);
-        await context.request.get(
-          `/auth/dev?email=${encodeURIComponent(member)}&household=${checksHousehold()}`,
+      for (let time = 0; time < repeats; time++) {
+        const signedIn = await Promise.all(
+          versions.map(async (version) => {
+            const use = { ...testInfo.project.use, baseURL: version.backend };
+            const context = await browser.newContext(use);
+            await context.request.get(
+              `/auth/dev?email=${encodeURIComponent(member)}&household=${checksHousehold()}`,
+            );
+            return { version, context };
+          }),
         );
-        await allOpens((open) => measureOpen(context, network, open, app));
-        await context.close();
+        for (const [index, open] of opens.entries()) {
+          const inTurn = (time + index) % 2 === 0 ? signedIn : signedIn.toReversed();
+          for (const { version, context } of inTurn) {
+            const page = await measureOpen(context, network, open, app, version);
+            if (open === "first open") await untilFilesAreKept(page);
+            await page.close();
+          }
+        }
+        await Promise.all(signedIn.map(({ context }) => context.close()));
       }
     });
   }
 }
 
-async function allOpens(open: (open: Open) => Promise<Page>): Promise<void> {
-  const first = await open("first open");
-  await first.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+async function untilFilesAreKept(page: Page): Promise<void> {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
     timeout: 300_000,
   });
-  await first.close();
-  await (await open("re-open")).close();
-  await (await open("offline open")).close();
 }
 
 async function measureOpen(
@@ -78,6 +95,7 @@ async function measureOpen(
   network: Network,
   open: Open,
   app: AppToOpen,
+  version: Version,
 ): Promise<Page> {
   await context.setOffline(open === "offline open");
   const page = await context.newPage();
@@ -91,7 +109,9 @@ async function measureOpen(
     downloadThroughput: (network.downKbps * 1000) / 8,
     uploadThroughput: (network.upKbps * 1000) / 8,
   });
-  page.on("pageerror", (error) => console.error(`${open} on ${network.name}: ${error.message}`));
+  page.on("pageerror", (error) =>
+    console.error(`${open} on ${network.name}, ${version.name}: ${error.message}`),
+  );
   await page.goto(app.address, { waitUntil: "commit" });
   const untilOpen = await app.untilOpen(page);
   const { firstPaint, downloadedKB } = await page.evaluate(paintAndDownloads);
@@ -100,7 +120,13 @@ async function measureOpen(
     ...untilOpen,
     "downloaded KB": downloadedKB,
   };
-  const opened: Opened = { app: app.name, network: network.name, open, milestones };
+  const opened: Opened = {
+    app: app.name,
+    version: version.name,
+    network: network.name,
+    open,
+    milestones,
+  };
   appendFileSync(opensFile, `${JSON.stringify(opened)}\n`);
   return page;
 }

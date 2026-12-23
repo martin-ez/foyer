@@ -22,7 +22,6 @@ if (values.convert && values.copy === undefined) {
 }
 
 checkSecrets();
-run("pnpm", ["--filter", "@foyer/shared", "generate"]);
 run("pnpm", ["--filter", "@foyer/client", "export-web"]);
 deletePreview();
 const restoreToken = values.copy === undefined ? null : randomBytes(32).toString("base64url");

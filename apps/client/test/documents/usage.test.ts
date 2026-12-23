@@ -33,6 +33,7 @@ function usage(changed: Usage["limits"] = {}): Usage {
       saves: { used: 9_400, limit: 100_000 },
       reads: { used: 640_000, limit: 5_000_000 },
       storage: { used: 620_000_000, limit: 5_000_000_000 },
+      pictures: { used: 90_000_000, limit: 1_500_000_000 },
       ...changed,
     },
   };
@@ -121,6 +122,45 @@ describe("the storage", () => {
       "The storage is full. Pictures can’t be added. Everything else works.",
     );
   });
+
+  const pictures = (used: number) => ({ pictures: { used, limit: 1_500_000_000 } });
+
+  it("shows the pictures instead when they're closer to their own limit, and says so", () => {
+    expect(storageUsed(usage(pictures(600_000_000)))).toMatchObject({ says: "40%", close: false });
+    expect(storageWords(usage(pictures(600_000_000)))).toBeNull();
+    expect(storageUsed(usage(pictures(1_260_000_000)))).toMatchObject({ says: "84%", close: true });
+    expect(storageWords(usage(pictures(1_260_000_000)))).toBe(
+      "The storage for pictures is nearly full. Once it is, pictures can’t be added. Everything else works.",
+    );
+  });
+
+  it("is about everything stored when that's closer than the pictures", () => {
+    const both = usage({
+      ...pictures(1_260_000_000),
+      storage: { used: 4_600_000_000, limit: 5_000_000_000 },
+    });
+    expect(storageUsed(both).says).toBe("92%");
+    expect(storageWords(both)).toContain("The storage is nearly full");
+  });
+
+  it("is full once the largest picture wouldn't fit, since the household refuses it", () => {
+    const largest = 1_650_000;
+    const room = usage(pictures(1_500_000_000 - largest));
+    expect(storageUsed(room).says).toBe("99%");
+
+    const none = usage(pictures(1_500_000_000 - largest + 1));
+    expect(storageUsed(none)).toMatchObject({ says: "100%", share: 1 });
+    expect(storageWords(none)).toBe(
+      "The storage for pictures is full. Pictures can’t be added. Everything else works.",
+    );
+  });
+
+  it("isn't known while everything stored can't be read, unless the pictures are close", () => {
+    const only = (used: number): Usage => ({ ...usage(), limits: pictures(used) });
+    expect(storageUsed(only(600_000_000))).toMatchObject({ says: "Not known here", share: null });
+    expect(storageWords(only(600_000_000))).toBeNull();
+    expect(storageUsed(only(1_260_000_000))).toMatchObject({ says: "84%", close: true });
+  });
 });
 
 describe("all limits", () => {
@@ -131,6 +171,7 @@ describe("all limits", () => {
       "Saves: 9,400 of 100,000",
       "Reads: 640,000 of 5,000,000",
       "Storage: 620 MB of 5 GB",
+      "Pictures: 90 MB of 1.5 GB",
     ]);
   });
 
@@ -143,7 +184,7 @@ describe("all limits", () => {
 
   it("says when they were read and when the daily ones start again", () => {
     expect(whenWords(usage())).toBe(
-      `Read at ${clockAt(morning)}, a few minutes behind. All but storage start again at ${midnight}.`,
+      `Read at ${clockAt(morning)}, a few minutes behind. All but storage and pictures start again at ${midnight}.`,
     );
   });
 });
@@ -158,6 +199,7 @@ describe("the backend's answer", () => {
       saves: { used: 9_400n, limit: 100_000n },
       reads: { used: 640_000n, limit: 5_000_000n },
       storage: { used: 620_000_000n, limit: 5_000_000_000n },
+      pictures: { used: 90_000_000n, limit: 1_500_000_000n },
       liveUpdates: { used: 6_900n, limit: 33_333n },
     });
     expect(usageFrom(answer)).toEqual(usage());
