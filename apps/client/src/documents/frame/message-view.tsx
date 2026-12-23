@@ -48,13 +48,18 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
             <Words kind="message" style={styles.words}>
               {drawn.words}
             </Words>
-            {drawn.offer ? (
-              <Pressable role="button" onPress={() => messages.take()} style={styles.offer}>
+            {drawn.offers.map((offer) => (
+              <Pressable
+                key={offer.title}
+                role="button"
+                onPress={() => messages.take(offer)}
+                style={styles.offer}
+              >
                 <Words kind="button" tone="onInk" style={styles.underlined}>
-                  {drawn.offer.title}
+                  {offer.title}
                 </Words>
               </Pressable>
-            ) : null}
+            ))}
           </View>
         </Entering>
       ) : null}
@@ -77,18 +82,25 @@ const useStyles = stylesFrom(({ colours, edges, grow, radii, sizes, spacing }) =
   message: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.mark,
     minHeight: sizes.touch,
     paddingLeft: spacing.heading,
     borderRadius: radii.message,
     backgroundColor: colours.ink,
   },
-  words: { flex: 1, minWidth: 0, paddingVertical: spacing.beside, paddingRight: spacing.mark },
+  words: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: spacing.beside,
+    paddingRight: spacing.close,
+    marginRight: spacing.close,
+  },
   offer: {
     minWidth: sizes.touch,
     height: sizes.touch,
+    alignItems: "center",
     justifyContent: "center",
-    paddingRight: spacing.heading,
+    paddingHorizontal: spacing.close,
+    marginRight: spacing.close,
   },
   underlined: { textDecorationLine: "underline", textUnderlineOffset: 3 } as object,
 }));

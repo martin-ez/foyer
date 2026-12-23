@@ -47,6 +47,10 @@ const paperAndInk = {
   faint: ["#8C8477", "#958B7B"],
   /** Under words that open something. */
   underline: ["#B9B1A3", "#625A4D"],
+  /** The number of a day that went by. */
+  past: ["#7A7266", "#9E9484"],
+  /** Behind the hours of today. */
+  today: ["rgba(200,150,60,.05)", "rgba(200,150,60,.05)"],
   /** What a draft of the Budget changes, as in blue pencil, and around the draft itself. */
   pencil: ["#2255AA", "#8DB2EE"],
   pencilEdge: ["#C5D0E4", "#3B4A65"],
@@ -65,6 +69,8 @@ const paperAndInk = {
   focus: ["#3A6EA5", "#7FA9DB"],
   /** Under what lies over the page. */
   shadow: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
+  /** Under what someone holds over the page. */
+  heldShadow: ["rgba(60,48,30,.45)", "rgba(0,0,0,.45)"],
   /** Under what barely lies over the page, or close to it. */
   closeShadow: ["rgba(60,48,30,.14)", "rgba(0,0,0,.14)"],
   /** Over the page behind a question. */
@@ -96,17 +102,21 @@ const pens: Record<Pen, Pair> = {
   green: ["#5A9A44", "#84BD6E"],
 };
 
-/** The colours of a hue: its own, that of thin lines drawn in it, those of a panel that's about it,
- *  what's open in the panel, and the panel's edge, and those of a painted part of a chart, its edge
- *  and the shade inside it. */
+/** The colours of a hue: its own, that of thin lines drawn in it, and those of a panel that's about
+ *  it, of a block of the calendar and of a painted part of a chart. */
 export type HueColours = {
   own: string;
   mark: string;
   panel: string;
   open: string;
   panelEdge: string;
+  block: string;
+  blockEdge: string;
+  /** A block of the calendar that's only to come. */
+  toCome: string;
   part: string;
   partEdge: string;
+  /** The shade inside a painted part. */
   partShade: string;
 };
 
@@ -139,6 +149,9 @@ export function coloursIn(dark: boolean): Colours {
       panel: mixed(under, own, dark ? 0.08 : 0.14),
       open: mixed(under, own, 0.28),
       panelEdge: mixed(under, own, dark ? 0.28 : 0.4),
+      block: mixed(plain.card, own, 0.17),
+      blockEdge: mixed(plain.card, own, 0.34),
+      toCome: mixed(plain.card, own, 0.07),
       part: mixed(plain.paper, own, 0.46),
       partEdge: mixed(plain.paper, own, 0.7),
       partShade: mixed(plain.paper, own, 0.62),

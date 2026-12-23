@@ -11,21 +11,23 @@ import { fromCorner } from "./views";
 import { Words } from "./words";
 
 /** The name of an item, in a list or as its page's title. Once it's ticked, the pen of whoever
- *  ticked it crosses out each line of its words, and then they turn grey. An item without a name
- *  says so in pale letters, or whatever `nameless` says. One a draft writes is `pencilled`. */
+ *  ticked it crosses out each line of its words, which then turn as grey as those of a `pale` one.
+ *  One a draft writes is `pencilled`. */
 export function ItemName({
   name,
   kind,
   tickedBy,
   ticking,
   nameless = "No name",
+  pale = false,
   pencilled = false,
   ref,
 }: {
   name: string;
-  kind: Extract<TextKind, "item" | "itemTitle" | "smallHeading">;
+  kind: Extract<TextKind, "item" | "itemTitle" | "smallHeading" | "atHour">;
   /** What it says in place of a name while there's none. */
   nameless?: string;
+  pale?: boolean;
   pencilled?: boolean;
   tickedBy?: Pen;
   ticking: Ticking;
@@ -41,7 +43,7 @@ export function ItemName({
       <Words
         ref={words}
         kind={kind}
-        tone={name ? (tickedBy ? "label" : pencilled ? "pencil" : "ink") : "faint"}
+        tone={name ? (tickedBy || pale ? "label" : pencilled ? "pencil" : "ink") : "faint"}
         style={[styles.words, { transitionDelay: `${greyAfter}ms` }]}
       >
         {name || nameless}

@@ -1,0 +1,90 @@
+import type { DatedItem } from "@foyer/shared/documents";
+import { use, useLayoutEffect } from "react";
+import { PagePartsContext } from "../frame/parts";
+import { useStore } from "../frame/store";
+import { useClock } from "../household/clock";
+import { useRead, useView } from "../household/household-context";
+import { type DatedFacts, datedFacts, itemFacts, placeOf } from "../household/item-facts";
+import type { Clock, HouseholdView } from "../household/view";
+import { useEditor } from "./editor-context";
+import { Gliding } from "./gliding";
+import type { Paper } from "./paper";
+import { DatedRow, Row } from "./row";
+
+/** Takes what someone adds to the day a page shows, for as long as it's on the screen. */
+export function useAddsHere(paper: Paper) {
+  const editor = useEditor();
+  useLayoutEffect(() => {
+    editor.shown(paper);
+    return () => editor.left(paper);
+  }, [editor, paper]);
+}
+
+/** What a list of the day a page shows has: what `read` gives, and at its end the row someone is
+ *  adding, which stays there until they stop typing even when it's for another day by then. */
+export function useDatedRows(
+  paper: Paper,
+  read: (view: HouseholdView, clock: Clock) => readonly DatedItem[],
+): DatedFacts[] {
+  const clock = useClock();
+  const editor = useEditor();
+  const typed = useRead(editor.on, (on) =>
+    on?.paper === paper && !editor.isAtHour(on.id) ? on.id : null,
+  );
+  const day = paper.day ?? clock.today;
+  return useView(({ asPlanned: view }) => {
+    const dates = read(view, clock);
+    const others = dates.filter(({ item }) => item.id !== typed);
+    const rows = others.map((date) => datedFacts(view, date, { clock, day }));
+    const item = typed === null ? undefined : view.item(typed);
+    if (!item) return rows;
+    const date = dates.find((each) => each.item === item);
+    const facts = date
+      ? datedFacts(view, date, { clock, day })
+      : itemFacts(view, item, { clock, since: paper.since, list: "mixed" });
+    return [...rows, { ...facts, place: item.id, parentId: item.parentId }];
+  });
+}
+
+/** The rows of a list of a day, each with the tasks inside it under it once it's unfolded. */
+export function DatedRows({ paper, rows }: { paper: Paper; rows: readonly DatedFacts[] }) {
+  const editor = useEditor();
+  const parts = use(PagePartsContext);
+  const unfolded = useStore(paper.unfolded);
+  const inside = useView((view) =>
+    rows.map(({ id, place }) =>
+      unfolded.has(place)
+        ? view.rowsIn(id).flatMap((row) => (row.is === "item" ? [row.id] : []))
+        : [],
+    ),
+  );
+  const drawn = rows.map((item, index) => ({
+    item,
+    inside: (inside[index] ?? []).map((id) => ({ id, place: placeOf(id, item.place) })),
+  }));
+  return (
+    <Gliding
+      rowIds={drawn.flatMap(({ item, inside }) => [
+        item.place,
+        ...inside.map(({ place }) => place),
+      ])}
+      parts={parts}
+      rowBeingTyped={() => editor.on.get()?.id ?? null}
+    >
+      {drawn.flatMap(({ item, inside }) => [
+        <DatedRow key={item.place} paper={paper} item={item} />,
+        ...inside.map(({ id, place }) => (
+          <Row
+            key={place}
+            paper={paper}
+            id={id}
+            parentId={item.id}
+            number={null}
+            alone={false}
+            place={place}
+          />
+        )),
+      ])}
+    </Gliding>
+  );
+}

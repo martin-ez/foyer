@@ -1,10 +1,12 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   amountWords,
+  type DatedItem,
   dayOf,
   isSpaceColour,
   movedTo,
   shownIn,
+  timeOf,
   type WhenValue,
 } from "@foyer/shared/documents";
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -15,11 +17,11 @@ import type { Hue } from "../design/colours";
 import { type ItemIcon, itemIcons } from "../design/icons";
 import type { Mark } from "../design/mark";
 import type { Details } from "../frame/details";
-import { isLate, repeatWords, whenWords } from "./date-words";
+import { dayOfWords, isLate, repeatWords, timeWords, whenWords } from "./date-words";
 import type { Clock, HouseholdView } from "./view";
 
-/** A list an item is in: Today, one that mixes spaces, or the page where it lives. */
-export type List = "today" | "mixed" | "own";
+/** A list an item is in: one that mixes spaces, or the page where it lives. */
+export type List = "mixed" | "own";
 
 /** What a list or a page shows of an item. */
 export type ItemFacts = {
@@ -41,6 +43,9 @@ export type ItemFacts = {
   inside: "nothing" | "something" | "tasks";
 };
 
+/** What a list shows of one of an item's dates, with what tells it from the item's others there. */
+export type DatedFacts = ItemFacts & { place: string; parentId: string };
+
 /** What a list or a page shows of an item, `since` it opened, in milliseconds since 1970: a task
  *  that repeats stays ticked there, on the day it was ticked for, until someone leaves. */
 export function itemFacts(
@@ -49,21 +54,67 @@ export function itemFacts(
   { clock, since, list = "own" }: { clock: Clock; since: number; list?: List },
 ): ItemFacts {
   const { tick, occurrence, when } = shownDate(view, item, clock, since);
+  return {
+    ...unchangingFacts(view, item),
+    mark: markOf(item, when, clock),
+    tickedBy: tick?.doneBy ?? null,
+    occurrence,
+    when,
+    details: detailsOf(view, item, {
+      when: when ? whenWords(when, clock) : "",
+      late: when !== null && isLateTask(item, when, tick, clock),
+      list,
+    }),
+  };
+}
+
+/** What a list of a day shows of something that's on it: its time, or which of its days it is. What
+ *  was for an earlier day says which. */
+export function datedFacts(
+  view: HouseholdView,
+  date: DatedItem,
+  { clock, day }: { clock: Clock; day: string },
+): DatedFacts {
+  const { item, occurrence, when, shown, first, last, ticksFor, tick } = date;
+  const words =
+    last < day
+      ? whenWords(when, clock)
+      : first !== last
+        ? dayOfWords(when, day, clock)
+        : timeWords(timeOf(shown.starts));
+  return {
+    ...unchangingFacts(view, item),
+    place: placeOf(item.id, occurrence),
+    parentId: item.parentId,
+    mark: markOf(item, when, clock),
+    tickedBy: tick?.doneBy ?? null,
+    occurrence: ticksFor,
+    when,
+    details: detailsOf(view, item, {
+      when: words,
+      late: isLateTask(item, when, tick, clock),
+      list: "mixed",
+    }),
+  };
+}
+
+/** What tells one date of an item from its others in a list. */
+export function placeOf(itemId: string, occurrence: string): string {
+  return occurrence === "" ? itemId : `${itemId} ${occurrence}`;
+}
+
+function unchangingFacts(view: HouseholdView, item: Item) {
   const rows = view.rowsIn(item.id);
   const hasTasks = rows.some((row) => row.is === "item" && row.item.task);
   const hasMore = rows.length > 0 || item.googleDescription !== "" || view.hasInk(item.id);
+  const inside: ItemFacts["inside"] = hasTasks ? "tasks" : hasMore ? "something" : "nothing";
   return {
     id: item.id,
     name: item.title,
     hue: hueOf(view, item.spaceId),
-    mark: markOf(item, when, clock),
     task: item.task,
-    tickedBy: tick?.doneBy ?? null,
-    occurrence,
-    when,
-    details: detailsOf(view, item, { when, clock, list, isTicked: tick !== null }),
     amount: amountOf(view, item),
-    inside: hasTasks ? "tasks" : hasMore ? "something" : "nothing",
+    inside,
   };
 }
 
@@ -121,22 +172,17 @@ function markOf(item: Item, when: WhenValue | null, { timeZone }: Clock): Mark {
   return { kind: "day", day: Number(dayOf(shownIn(when, timeZone).starts).slice(8)) };
 }
 
+function isLateTask(item: Item, when: WhenValue, tick: Tick | null, clock: Clock): boolean {
+  return item.task && tick === null && isLate(when, clock);
+}
+
 function detailsOf(
   view: HouseholdView,
   item: Item,
-  {
-    when,
-    clock,
-    list,
-    isTicked,
-  }: { when: WhenValue | null; clock: Clock; list: List; isTicked: boolean },
+  { when, late, list }: { when: string; late: boolean; list: List },
 ): Details {
-  const late = when !== null && item.task && !isTicked && isLate(when, clock);
-  const isToday = when && dayOf(shownIn(when, clock.timeZone).starts) === clock.today;
-  const words = when ? whenWords(when, clock) : "";
-  const time = isToday && list === "today" ? words.replace(/^Today(, )?/, "") : words;
   const often = item.budget ? oftenWords(item.repeat) : repeatWords(item.repeat);
-  const says = [time, often].filter(Boolean).join(" · ");
+  const says = [when, often].filter(Boolean).join(" · ");
   const space = { name: spaceName(view, item.spaceId), hue: hueOf(view, item.spaceId) };
   return {
     ...(says ? { when: says } : {}),

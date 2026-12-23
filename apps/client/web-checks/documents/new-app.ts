@@ -139,6 +139,42 @@ export async function goTo(page: Page, name: string) {
   await expect(titleOf(page, name)).toBeVisible();
 }
 
+/** One finger on the page: where it goes down, where it moves to, and up again. */
+export type Finger = {
+  down(x: number, y: number): Promise<void>;
+  /** Moves in as many steps as a slow finger would, and rests at the end. */
+  slideTo(x: number, y: number): Promise<void>;
+  moveTo(x: number, y: number): Promise<void>;
+  up(): Promise<void>;
+};
+
+/** Takes a finger to the page, which touches it as a real one does. */
+export async function fingerOn(page: Page): Promise<Finger> {
+  const session = await page.context().newCDPSession(page);
+  let at = { x: 0, y: 0 };
+  const touch = async (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => {
+    at = { x, y };
+    const touchPoints = type === "touchEnd" ? [] : [at];
+    await session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  };
+  return {
+    down: (x, y) => touch("touchStart", x, y),
+    moveTo: (x, y) => touch("touchMove", x, y),
+    up: () => touch("touchEnd"),
+    async slideTo(x, y) {
+      const from = at;
+      const steps = 10;
+      for (let step = 1; step <= steps; step++) {
+        const part = step / steps;
+        await touch("touchMove", from.x + (x - from.x) * part, from.y + (y - from.y) * part);
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(150);
+      await touch("touchMove", x, y);
+    },
+  };
+}
+
 /** Waits until nothing on the page moves. */
 export async function untilNothingMoves(page: Page) {
   await page.waitForFunction(

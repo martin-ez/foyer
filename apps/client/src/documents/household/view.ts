@@ -1,7 +1,9 @@
 import {
   byPosition,
   type ChangedDate,
+  type Clock,
   currentOccurrence,
+  type DatedHousehold,
   type DocumentRow,
   documentRows,
   type OccurrenceValue,
@@ -14,12 +16,11 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { budgetSpaceOf, type Rows } from "../sync/rows";
 import type { OpenDraft } from "./drafted";
 
-/** The day it is where someone is, and their time zone, an IANA name. */
-export type Clock = { today: string; timeZone: string };
+export type { Clock } from "@foyer/shared/documents";
 
 /** The household as pages read it: its rows, found by what they're in. It never changes. What's
  *  the same as in the view `before` is the same object. */
-export class HouseholdView {
+export class HouseholdView implements DatedHousehold {
   readonly rows: Rows;
   /** The draft of the Budget laid over the plan, or null when this is the plan. */
   readonly draft: OpenDraft | null;
@@ -45,6 +46,11 @@ export class HouseholdView {
     this.#changed =
       same?.occurrence === rows.occurrence && before ? before.#changed : byItem(rows.occurrence);
     this.#withInk = new Set([...rows.drawing.values()].map(({ itemId }) => itemId));
+  }
+
+  /** Every item the member sees, the spaces among them. */
+  get items(): Iterable<Item> {
+    return this.rows.item.values();
   }
 
   /** An item, or a space, or undefined when the member sees none with this id. */

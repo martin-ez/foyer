@@ -1,5 +1,5 @@
 # How do tasks work?
-Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753, #760, #876, #884 and #1037
+Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #575, #610, #753, #760, #876, #884, #1037 and #1043
 
 **Applies when:** ticking, repeating, listing or ordering tasks, or building Today. Capture is in `how-does-capture-work.md`; turning a task into a note or an event is in `what-is-an-item.md`.
 
@@ -34,6 +34,8 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
 - **The tasks inside something that repeats** open again when it moves on: a tick on one is for the outer thing's date.
 - **One date can be moved or skipped** without changing the others, or put back. Renaming it or writing in it makes it an item of its own (`what-is-an-item.md`).
 - **Changing "this and all later ones"** ends the series the day before and starts another item from that date.
+- **Today** lists late tasks first, with their date in red, then what starts today at a time, then the rest by space, tasks before what isn't one. Something lasting several days is there on each of them, saying which it is, such as "Day 2 of 5".
+- **A task done today stays in its place on Today,** crossed out, until the day ends, on every device.
 
 **Why:**
 - Finished work staying in its list is satisfying, and visible progress is part of designing Foyer like a game whose goal is an organised household.
@@ -45,6 +47,7 @@ Decided in #10, #21, #23, #27, #28, #59, #330, #331, #333, #334, #431, #574, #57
 - Anyone can untick, as anyone can edit what is in a space they see.
 - Today and the Calendar's days gather every space's dated tasks, and undated ones belong to their space, so no list of every space's tasks is needed.
 - Keeping ticked tasks in place, on Today and in a space's list, stops rows moving under a finger, shows what was done, and allows undoing a mistaken tick; a tick from another device must not move the list either. Lists keep the order people gave them. A repeating task that opened again on its next date at once would show nothing done, and ticking would look different on Today and in a space's list.
+- In the new app a done task stays on Today all day, so the list shows what the household got done, and nobody's tick takes a row away from someone else.
 - Timed tasks first puts the next fixed thing, such as bins out at 19:00, near the top.
 - Nothing can work out the order people want, so it is stored. A position for each item means moves on two devices rarely clash.
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { memo, type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
 import { type HostInstance, Pressable, ScrollView, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { useFocusWhile } from "../design/focus";
@@ -12,11 +12,10 @@ import { inertWhen, unseen } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "./frame-context";
 import { messages } from "./messages";
-import { useStore } from "./store";
 
 /** The menu, under the page: search, the places everyone has, the household's spaces, and settings.
  *  `open` lets it take touches and the focus, and `seen` says any of it is in sight. */
-export function Menu({
+export const Menu = memo(function Menu({
   open,
   seen,
   onClose,
@@ -27,13 +26,13 @@ export function Menu({
 }) {
   const { library, places, openSearch } = useFrame();
   const { leftToday, inInbox, spaces, settingsNeeds } = library.useMenu(open);
-  const [root] = useStore(places.place).trail;
+  const rootId = useSyncExternalStore(places.place.follow, () => places.place.get().trail[0].id);
   const styles = useStyles();
   const menu = useRef<HostInstance>(null);
   useFocusWhile(menu, open);
   usePaintReady(["calendar", "inbox", ...spaces.map(({ id }) => id), "settings"]);
   const place = (id: string) => ({
-    chosen: root.id === id,
+    chosen: rootId === id,
     onPress: () => {
       onClose();
       places.goTo([{ id, way: "place" }]);
@@ -101,7 +100,7 @@ export function Menu({
       </ScrollView>
     </View>
   );
-}
+});
 
 function usePaintReady(ids: string[]) {
   const { library } = useFrame();
