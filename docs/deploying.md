@@ -90,6 +90,8 @@ Only the owner restores, from the command line, never from the app. A restore is
 
 Once members connect Google again, what was done since the restored moment to events in Foyer's calendars comes back from Google, deletions included (#1130).
 
+If the new app is restored to before the switch's last step, which turned on Google Calendar, take [that step](switching.md#on-the-day) again. Each person then gets a second calendar called Foyer, and deletes the older one by hand.
+
 To bring back a household that was deleted after it switched to the new app, first switch the empty one: sign in, then take the [steps from the freeze to the switch](switching.md#on-the-day). Then load the copy, which replaces everything, and sign in again.
 
 To try loading a copy into the local household, set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`. The local household copies itself every week too, but it can't roll back to a moment: the local Workers runtime doesn't support it.

@@ -9,6 +9,7 @@ import { copyInterval, keptCopies } from "../../src/backups";
 import { fakeGoogle } from "../../src/fake-google";
 import { theHousehold } from "../../src/household";
 import { captureClient, sessionClient } from "../backend";
+import { connectGoogle, work as workInTodays } from "../calendar-helpers";
 import {
   change,
   convert,
@@ -303,7 +304,9 @@ describe("loading a copy after the switch", () => {
     );
     expect(calls).not.toContain("answered");
     expect(app.state.connection).not.toBe("open");
-    expect(await refusalOf("go-back")).toContain("A copy is being loaded");
+    for (const step of ["google", "go-back"]) {
+      expect(await refusalOf(step)).toContain("A copy is being loaded");
+    }
 
     await loadCopy(firstCopy);
     app.sync.tryNow();
@@ -330,6 +333,28 @@ describe("loading a copy after the switch", () => {
     ]);
     expect(account.calendarId).toBe(calendar);
     expect(await eventsInOtherCalendars(alex)).toEqual(["Standup"]);
+  });
+
+  it("leaves the calendar of whoever hasn't connected Google again, when going back", async () => {
+    const sam = await moveIn("housemate@example.com");
+    for (const { token } of [alex, sam]) await connectGoogle(token);
+    await workInTodays();
+    await moveToTheNewApp();
+    await take("google");
+    await copyAt(firstCopyAt, firstCopy);
+    const account = new Account(await openNewApp(alex), "dev:member@example.com");
+
+    await loadCopy(firstCopy);
+    await account.connect();
+    const restored = (await take("status")).google;
+    const { google: after } = await take("go-back");
+    await work();
+
+    expect(restored).toMatchObject({ on: true, people: 2, toConnectAgain: 1 });
+    expect(after).toMatchObject({ on: false, people: 0, calendarsToDelete: 1 });
+    expect((await take("status")).google.calendarsToDelete).toBe(0);
+    const left = [...fakeGoogle.calendars.values()].filter(({ name }) => name === "Foyer");
+    expect(left.map(({ subject }) => subject)).toEqual(["dev:housemate@example.com"]);
   });
 
   it("runs the storage changes newer than the copy's", async () => {
