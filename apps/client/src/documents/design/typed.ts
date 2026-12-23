@@ -51,6 +51,16 @@ export function styleOfRun({ bold, italic }: Pick<TextRun, "bold" | "italic">): 
   } as TextStyle;
 }
 
+/** How the name of something that's linked looks in the space whose colour `colour` is. */
+export function underlined(colour: string): TextStyle {
+  return {
+    textDecorationLine: "underline",
+    textDecorationColor: colour,
+    textDecorationThickness: `${lines.link}px`,
+    textUnderlineOffset: "4px",
+  } as TextStyle;
+}
+
 /** The caret of someone else who's writing, in the colour of their pen. It takes no room. */
 export function caretOfOther(colour: string): CSSProperties {
   return {

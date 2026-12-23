@@ -7,6 +7,7 @@ import { clock } from "../../../client/src/documents/household/clock";
 import { onToday } from "../../../client/src/documents/household/today";
 import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
 import type { On } from "../../../client/src/documents/writing/editor";
+import { lineCreate } from "./device";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { linkTo, OpenEditor } from "./open-editor";
 import { drawAs } from "./stored-ink";
@@ -177,6 +178,61 @@ describe("words and items", () => {
     page.type("!");
     page.editor.stop();
     expect(phone.words(home)[1]).toBe(`Buy ${linkTo(milk)} soon!`);
+  });
+});
+
+describe("linking", () => {
+  const choices = (page: OpenEditor) => page.editor.linking.get()?.choices.map(({ name }) => name);
+
+  it("finds things by name after an @, and Return puts the first one there", async () => {
+    const page = await pageWith("[ ] Milk", "[ ] Oat milk", "Buy");
+    const [, oat = ""] = page.ids();
+    page.tap("Buy");
+    page.type(" @oa");
+    expect(choices(page)).toEqual(["Oat milk"]);
+    page.press("Enter");
+    page.type("today");
+    expect(page.writing).toBe("Buy Oat milk today|");
+    page.editor.stop();
+    expect(phone.words(home)[2]).toBe(`Buy ${linkTo(oat)} today`);
+  });
+
+  it("takes the one the arrows chose, and undoing gives back what was typed", async () => {
+    const page = await pageWith("[ ] Milk", "[ ] Oat milk", "Buy");
+    page.tap("Buy");
+    page.type(" @milk");
+    expect(choices(page)).toEqual(["Oat milk", "Milk"]);
+    page.press("ArrowDown", "Enter");
+    expect(page.writing).toBe("Buy Milk |");
+    page.editor.takeBack();
+    expect(page.writing).toBe("Buy @milk|");
+  });
+
+  it("stays as it was typed after Escape, and when the caret goes elsewhere", async () => {
+    const page = await pageWith("[ ] Milk", "Buy");
+    page.tap("Buy");
+    page.type(" @mi");
+    page.press("Escape");
+    page.type("l");
+    expect(choices(page)).toBeUndefined();
+    page.press("Enter");
+    expect(page.page).toEqual(["[ ] Milk", "Buy @mil", ""]);
+  });
+
+  it("starts from the toolbar, for new words or in place of the chosen ones", async () => {
+    const page = await pageWith("[ ] Milk", "Buy milk");
+    const on = () => page.editor.on.get()?.id ?? "";
+    page.tap("Buy");
+    page.editor.link();
+    expect(page.writing).toBe("Buy milk @|");
+    page.press("Backspace", "Backspace");
+    page.editor.choose(on(), 4, 8);
+    page.editor.link();
+    page.press("Enter");
+    expect(page.writing).toBe("Buy Milk |");
+    page.editor.choose(on(), 0, 3);
+    page.editor.link();
+    expect(page.said).toBe("Nothing is called “Buy”");
   });
 });
 

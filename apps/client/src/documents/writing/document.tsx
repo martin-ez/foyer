@@ -16,6 +16,7 @@ import { useHolds } from "../moving/use-holds";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
 import { Gliding } from "./gliding";
+import { MentionedIn } from "./mentioned-in";
 import type { Paper, ShownRow } from "./paper";
 import { Row } from "./row";
 import { useFieldsAtRest } from "./typing-field";
@@ -93,6 +94,7 @@ export function Document({ paper }: { paper: Paper }) {
           </Words>
         )}
       </Pressable>
+      <MentionedIn paper={paper} />
       <CaretInSight paper={paper} parts={parts} />
     </>
   );

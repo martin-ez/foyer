@@ -1,4 +1,4 @@
-import { holdsWords, itemsLinkedIn, type RowKind } from "@foyer/shared/documents";
+import { holdsWords, itemsLinkedIn, linkAlone, type RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { memo, use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
@@ -26,6 +26,7 @@ import type { Writer } from "../sync/sync";
 import { placeIn } from "./caret-place";
 import type { At } from "./editor";
 import { useEditor, useOn } from "./editor-context";
+import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
 import { kindName } from "./slash";
 import { TypingField } from "./typing-field";
@@ -56,10 +57,17 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone }: Row
     return found ? { kind: found.kind, text: found.text } : null;
   });
   const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
+  const linked = useView((view) => {
+    const found = view.rows.line.get(id);
+    const itemId = found ? linkAlone(found) : null;
+    return itemId !== null && view.item(itemId) ? itemId : null;
+  });
+  const isOn = useOn(id) !== null;
   const at = { paper, id, parentId, isTitle: false };
   if (item) return <ItemOf at={at} item={item} writer={writer} />;
   if (!line) return null;
   if (!holdsWords(line)) return <UnknownLine {...line} />;
+  if (linked && !isOn && !writer?.typed) return <LinkOf at={at} itemId={linked} writer={writer} />;
   return <LineOf at={at} line={line} writer={writer} number={number} alone={alone} />;
 });
 
@@ -168,6 +176,27 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
         </Pressable>
       ) : null}
       {opens ? <OpenArrow name={spoken} beside={folds} /> : null}
+      <WriterChip writer={writer} />
+    </View>
+  );
+}
+
+function LinkOf({ at, itemId, writer }: { at: At; itemId: string; writer: Writer | null }) {
+  const { paper, id, parentId } = at;
+  const styles = useStyles();
+  const parts = useRowParts(id);
+  const held = useRowHeld(id);
+  return (
+    <View
+      ref={parts.row}
+      style={[
+        parentId !== paper.id && styles.inner,
+        writer !== null && styles.written,
+        held === "held" && styles.held,
+      ]}
+    >
+      {held === "chosen" ? <View style={styles.chosen} /> : null}
+      <LinkedItem ref={parts.opens} id={itemId} row={id} since={paper.since} />
       <WriterChip writer={writer} />
     </View>
   );

@@ -88,11 +88,12 @@ const pens: Record<Pen, Pair> = {
   green: ["#5A9A44", "#84BD6E"],
 };
 
-/** The colours of a hue: its own, that of thin lines drawn in it, and those of a panel that's
- *  about it, what's open in the panel, and the panel's edge. */
+/** The colours of a hue: its own, that of thin lines drawn in it, that of the line under what links
+ *  there, and those of a panel that's about it, what's open in the panel, and the panel's edge. */
 export type HueColours = {
   own: string;
   mark: string;
+  link: string;
   panel: string;
   open: string;
   panelEdge: string;
@@ -124,6 +125,7 @@ export function coloursIn(dark: boolean): Colours {
     return {
       own,
       mark: pick(deeperMarks[hue] ?? paint),
+      link: mixed(plain.paper, own, 0.85),
       panel: mixed(under, own, dark ? 0.08 : 0.14),
       open: mixed(under, own, 0.28),
       panelEdge: mixed(under, own, dark ? 0.28 : 0.4),

@@ -290,6 +290,8 @@ export const lines = {
   bold: 0.55,
   /** The caret of someone else who's writing. */
   caret: 1.5,
+  /** Under the name of something that's linked. */
+  link: 1.5,
   /** Where a row someone holds would land. */
   landing: 3,
   /** Words crossed out. */

@@ -9,7 +9,6 @@ import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
 import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";
-import { messages } from "../frame/messages";
 import type { On } from "./editor";
 import { useEditor } from "./editor-context";
 import { kindName } from "./slash";
@@ -156,13 +155,14 @@ function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
 }
 
 function LinkTool({ hue }: { hue: Hue }) {
+  const editor = useEditor();
   return (
     <Tool
       mark={<Mark icon="link" />}
       word="Link"
       label="Link something"
       hue={hue}
-      onPress={() => messages.say("Linking things isn’t built yet")}
+      onPress={() => editor.link()}
     />
   );
 }

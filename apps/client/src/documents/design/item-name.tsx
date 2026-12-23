@@ -7,24 +7,28 @@ import { elementOf } from "./moved-view";
 import { Revealed } from "./revealed";
 import { lineDrawn, type Ticking, tickingTakes } from "./ticking";
 import { lines } from "./tokens";
+import { underlined } from "./typed";
 import { fromCorner } from "./views";
 import { Words } from "./words";
 
 /** The name of an item, in a list or as its page's title. Once it's ticked, the pen of whoever
  *  ticked it crosses out each line of its words, and then they turn grey. An item without a name
- *  says so in pale letters, or whatever `nameless` says. */
+ *  says so in pale letters, or whatever `nameless` says. The name of something that lives elsewhere
+ *  is underlined in the colour `underline` gives. */
 export function ItemName({
   name,
   kind,
   tickedBy,
   ticking,
   nameless = "No name",
+  underline,
   ref,
 }: {
   name: string;
   kind: "item" | "itemTitle";
   /** What it says in place of a name while there's none. */
   nameless?: string;
+  underline?: string;
   tickedBy?: Pen;
   ticking: Ticking;
   ref?: Ref<HostInstance>;
@@ -40,7 +44,11 @@ export function ItemName({
         ref={words}
         kind={kind}
         tone={name ? (tickedBy ? "label" : "ink") : "faint"}
-        style={[styles.words, { transitionDelay: `${greyAfter}ms` }]}
+        style={[
+          styles.words,
+          { transitionDelay: `${greyAfter}ms` },
+          underline !== undefined && underlined(underline),
+        ]}
       >
         {name || nameless}
       </Words>

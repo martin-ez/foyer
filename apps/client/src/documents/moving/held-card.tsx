@@ -1,3 +1,4 @@
+import { linkAlone } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { useEffect } from "react";
 import { View } from "react-native";
@@ -29,8 +30,8 @@ export function HeldCard({ held }: { held: Held }) {
   const styles = useStyles();
   const { id, ids } = held;
   const row = useView((view) => {
-    const item = view.item(id);
     const line = view.rows.line.get(id);
+    const item = view.item((line && linkAlone(line)) ?? id);
     return {
       item: item ? itemFacts(view, item, { clock, since: held.paper.since }) : null,
       kind: line?.kind ?? null,

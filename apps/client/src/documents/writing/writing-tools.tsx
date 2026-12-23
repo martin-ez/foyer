@@ -13,6 +13,7 @@ import { hueOf, iconOf, itemFacts, spaceName } from "../household/item-facts";
 import type { On, Panel } from "./editor";
 import { useEditor } from "./editor-context";
 import { lastKeyboardHeight, useKeyboardHeight } from "./keyboard";
+import { LinkList } from "./link-list";
 import { DatePanel } from "./panels/date-panel";
 import { IconPanel } from "./panels/icon-panel";
 import { KindPanel } from "./panels/kind-panel";
@@ -37,6 +38,7 @@ export function WritingTools() {
 function Tools({ on }: { on: On }) {
   const editor = useEditor();
   const slash = useStore(editor.slash);
+  const linking = useStore(editor.linking);
   const { edges, colours } = useDesign();
   const styles = useStyles();
   const facts = useFactsOf(on);
@@ -49,6 +51,7 @@ function Tools({ on }: { on: On }) {
     <View style={styles.place}>
       <View ref={tools} style={under === 0 && { paddingBottom: edges.bottom, ...styles.paper }}>
         {slash ? <SlashList slash={slash} /> : null}
+        {linking ? <LinkList linking={linking} /> : null}
         <Toolbar on={on} facts={facts} />
       </View>
       <View style={{ height: under, backgroundColor: colours.hues[hue].panel }}>

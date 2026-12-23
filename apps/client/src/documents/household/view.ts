@@ -4,6 +4,7 @@ import {
   currentOccurrence,
   type DocumentRow,
   documentRows,
+  mentionsOf,
   type OccurrenceValue,
   occurrenceOf,
   type SeriesHistory,
@@ -27,6 +28,7 @@ export class HouseholdView {
   readonly #ticks: ReadonlyMap<string, readonly Tick[]>;
   readonly #changed: ReadonlyMap<string, readonly ChangedDate[]>;
   readonly #withInk: ReadonlySet<string>;
+  readonly #mentions: Map<string, readonly string[]>;
 
   constructor(rows: Rows, before: HouseholdView | null = null) {
     this.rows = rows;
@@ -39,6 +41,7 @@ export class HouseholdView {
     this.#ticks = same?.tick === rows.tick && before ? before.#ticks : byItem(rows.tick);
     this.#changed =
       same?.occurrence === rows.occurrence && before ? before.#changed : byItem(rows.occurrence);
+    this.#mentions = same?.line === rows.line && before ? before.#mentions : new Map();
     this.#withInk = new Set([...rows.drawing.values()].map(({ itemId }) => itemId));
   }
 
@@ -57,6 +60,15 @@ export class HouseholdView {
     const rows = last && isSameRows(last, made) ? last : made;
     this.#documents.set(itemId, rows);
     return rows;
+  }
+
+  /** The ids of the documents that link to an item, of those the member sees. */
+  mentionsOf(itemId: string): readonly string[] {
+    const known = this.#mentions.get(itemId);
+    if (known) return known;
+    const found = mentionsOf(this.rows.line.values(), itemId);
+    this.#mentions.set(itemId, found);
+    return found;
   }
 
   /** The member's own Inbox, once the device has it. */
