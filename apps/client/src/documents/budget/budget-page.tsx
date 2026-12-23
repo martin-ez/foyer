@@ -12,7 +12,7 @@ import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
 import { CaretInSight } from "../writing/caret-in-sight";
 import { useEditor } from "../writing/editor-context";
-import { Gliding } from "../writing/gliding";
+import { RowList } from "../writing/row-list";
 import { budgetOf, listedOn, sumOfHeading, sumOfKind } from "./budget-now";
 import { BudgetPaper } from "./budget-paper";
 import { BudgetRow } from "./budget-row";
@@ -107,11 +107,7 @@ function List({ paper }: { paper: BudgetPaper }) {
   }, [editor, paper]);
   return (
     <>
-      <Gliding
-        rowIds={rows.map(({ id }) => id)}
-        parts={parts}
-        rowBeingTyped={() => editor.on.get()?.id ?? null}
-      >
+      <RowList paper={paper} parts={parts} rowIds={rows.map(({ id }) => id)}>
         {rows.map(({ id, kind }) =>
           kind === null ? (
             <BudgetRow key={id} paper={paper} id={id} />
@@ -119,7 +115,7 @@ function List({ paper }: { paper: BudgetPaper }) {
             <KindHeading key={id} kind={kind} />
           ),
         )}
-      </Gliding>
+      </RowList>
       {isFirstPage ? null : (
         <Pressable
           role="button"

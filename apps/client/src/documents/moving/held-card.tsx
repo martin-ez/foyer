@@ -32,12 +32,14 @@ export function HeldCard({ held }: { held: Held }) {
   const clock = useClock();
   const styles = useStyles();
   const { sizes } = useDesign();
-  const { id, ids } = held;
+  const { id, ids, paper } = held;
+  const hasMarks = paper.rules === null;
   const row = useView((view) => {
     const line = view.rows.line.get(id);
     const item = view.item((line && linkAlone(line)) ?? id);
     return {
-      item: item ? itemFacts(view, item, { clock, since: held.paper.since }) : null,
+      isItem: item !== undefined,
+      item: item && hasMarks ? itemFacts(view, item, { clock, since: paper.since }) : null,
       kind: line?.kind ?? null,
       picture: line ? pictureOf(line) : null,
     };
@@ -49,7 +51,8 @@ export function HeldCard({ held }: { held: Held }) {
   }, [views]);
   const tickedBy = row.item?.tickedBy ? household.penOf(row.item.tickedBy) : null;
   const ticking = useTicking(tickedBy !== null);
-  const kind: TextKind = row.item ? "item" : (headings[row.kind ?? LineKind.TEXT] ?? "text");
+  const ofLine = headings[row.kind ?? LineKind.TEXT] ?? "text";
+  const kind: TextKind = row.isItem ? "item" : hasMarks ? ofLine : "smallHeading";
   return (
     <View
       ref={(view) => {

@@ -60,11 +60,16 @@ export class Holding {
     };
   }
 
+  /** Whether someone can take hold of a row. */
+  canHold(paper: Paper, id: string): boolean {
+    return this.#editor.moves.heldWith(paper, id).length > 0;
+  }
+
   /** Takes hold of a row, with what moves along with it, or with the others that are chosen. */
   lift(paper: Paper, id: string) {
     const { moves } = this.#editor;
     const chosen = this.chosen.get();
-    const ids = chosen?.ids.includes(id) ? chosen.ids : moves.heldWith(id);
+    const ids = chosen?.ids.includes(id) ? chosen.ids : moves.heldWith(paper, id);
     if (ids.length === 0) return;
     messages.shown.set(null);
     this.over.set(null);
@@ -89,10 +94,11 @@ export class Holding {
     if (held && !wereMoved) this.#choose(held);
     this.held.set(null);
     this.over.set(null);
-    if (!held || !wereMoved || !over) return;
+    if (!held || !wereMoved) return;
     const { paper, ids } = held;
     const { moves } = this.#editor;
-    if ("spaceId" in over) moves.send(ids, over.spaceId);
+    if (!over) moves.sayWhyTheyStay(ids);
+    else if ("spaceId" in over) moves.send(ids, over.spaceId);
     else moves.land(paper, ids, over.place);
   }
 
@@ -114,21 +120,23 @@ export class Holding {
 
   /** What can be done with the chosen rows. */
   get can(): { up: boolean; down: boolean; inside: boolean; out: boolean; send: boolean } {
-    const { paper, ids } = this.chosen.get() ?? { paper: null, ids: [] };
+    const chosen = this.chosen.get();
+    if (!chosen) return { up: false, down: false, inside: false, out: false, send: false };
+    const { paper, ids } = chosen;
     const { moves } = this.#editor;
     return {
-      up: moves.canStep(ids, "up"),
-      down: moves.canStep(ids, "down"),
-      inside: moves.canPutInside(ids),
-      out: paper !== null && this.#parentOf(ids[0]) !== paper.id,
-      send: moves.canSend(ids),
+      up: moves.canStep(paper, ids, "up"),
+      down: moves.canStep(paper, ids, "down"),
+      inside: moves.canPutInside(paper, ids),
+      out: this.#parentOf(ids[0]) !== paper.id,
+      send: paper.rules !== null || moves.canSend(ids),
     };
   }
 
   /** Moves the chosen rows past the row above them, or below. */
   step(way: "up" | "down") {
     const chosen = this.chosen.get();
-    if (chosen) this.#editor.moves.step(chosen.ids, way);
+    if (chosen) this.#editor.moves.step(chosen.paper, chosen.ids, way);
   }
 
   /** Puts the chosen rows inside the item above them. */
@@ -143,11 +151,15 @@ export class Holding {
     if (chosen) this.#editor.moves.takeOut(chosen.ids);
   }
 
-  /** Sends the chosen rows to a space. */
-  send(spaceId: string) {
+  /** Sends the chosen rows to a space, or to a place that the rules of their page have for them. */
+  send(placeId: string) {
     const chosen = this.chosen.get();
     this.#choose(null);
-    if (chosen) this.#editor.moves.send(chosen.ids, spaceId);
+    if (!chosen) return;
+    const { paper, ids } = chosen;
+    const { moves } = this.#editor;
+    if (paper.rules) moves.sendWithin(paper.rules, ids, placeId);
+    else moves.send(ids, placeId);
   }
 
   /** Deletes the chosen rows. */

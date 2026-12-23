@@ -7,7 +7,8 @@ import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { useClock } from "../household/clock";
-import { useView } from "../household/household-context";
+import { useRead, useView } from "../household/household-context";
+import { useHolding } from "../moving/holding-context";
 import { useRowParts } from "../writing/row-pieces";
 import { budgetOf, sumOfKind } from "./budget-now";
 import { factsOfKind } from "./kinds";
@@ -25,11 +26,12 @@ export function KindHeading({ kind }: { kind: BudgetKind }) {
     const now = budgetOf(view, today);
     return now && sumOfKind(now, kind);
   });
+  const isHolding = useRead(useHolding().held, (held) => held !== null);
   if (!sum) return null;
   const open = () => places.open(id, "row");
   const ofAll = sum.share && ` · ${sum.share}`;
   return (
-    <View ref={parts.row} role="heading" aria-level={2}>
+    <View ref={parts.row} role="heading" aria-level={2} style={isHolding && styles.stays}>
       <Pressable
         ref={parts.opens}
         role="link"
@@ -65,6 +67,7 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
     paddingBottom: spacing.close,
     paddingHorizontal: spacing.page,
   },
+  stays: { opacity: 0.8 },
   name: { transformOrigin: "0 0" },
   sum: { flex: 1, minWidth: 0 },
 }));

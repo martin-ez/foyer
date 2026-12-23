@@ -1,13 +1,13 @@
 import type { PageParts } from "../frame/parts";
-import type { Paper } from "../writing/paper";
+import type { LandingRow, Paper } from "../writing/paper";
 import { type HeldRows, type LaidRow, type Place, placeFor } from "./landing";
 
 /** The rows of a page as they lie on the screen. */
 export type PageRows = {
   paper: Paper;
   parts: PageParts;
-  /** The rows of the page as they're shown, top to bottom. */
-  rows: () => { id: string; parentId: string; isItem: boolean }[];
+  /** What held rows can land after on the page, top to bottom. */
+  rows: () => LandingRow[];
   /** The last row in an item that isn't held. */
   lastIn: (itemId: string) => string | null;
   /** How many times larger than usual everything is drawn. */
@@ -23,11 +23,11 @@ export function placeUnder(
   { y, across }: { y: number; across: number },
 ): Place | null {
   const isHeld = new Set(held.ids);
-  const laid = rows().flatMap(({ id, parentId, isItem }): LaidRow[] => {
-    const element = parts.rows.get(id)?.row;
-    if (!element || isHeld.has(id) || isHeld.has(parentId)) return [];
+  const laid = rows().flatMap((row): LaidRow[] => {
+    const element = parts.rows.get(row.id)?.row;
+    if (!element || isHeld.has(row.id) || isHeld.has(row.parentId)) return [];
     const { top, bottom } = element.getBoundingClientRect();
-    return [{ id, parentId, isItem, top, bottom }];
+    return [{ ...row, top, bottom }];
   });
   const place = placeFor(paper.id, laid, { y, across: across / scale }, held, lastIn);
   return place && { ...place, y: Math.round(place.y + (parts.scroll?.scrollTop ?? 0)) };

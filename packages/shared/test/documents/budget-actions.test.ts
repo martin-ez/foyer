@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
+  atStart,
   type ChangeValue,
   changeAmount,
   changeDue,
@@ -39,11 +40,14 @@ const item = (id: string, kind: BudgetKind, amount: number, values: Values = {})
     budget: { kind, amount: BigInt(amount) },
   });
 
-const itemRow = (id: string, position: string): DocumentRow => {
-  return { is: "item", id, position, item: item(id, EXPENSE, 1, { position }) };
+const rowOf = (item: Item): DocumentRow => {
+  return { is: "item", id: item.id, position: item.position, item };
 };
-const headingRow = (id: string, position: string): DocumentRow => {
-  return { is: "line", id, position, line: create(LineSchema, { id, kind: LineKind.HEADING }) };
+const itemRow = (id: string, position: string, kind = EXPENSE): DocumentRow =>
+  rowOf(item(id, kind, 1, { position }));
+const headingRow = (id: string, position: string, budgetKind = EXPENSE): DocumentRow => {
+  const line = create(LineSchema, { id, kind: LineKind.HEADING, text: id, budgetKind });
+  return { is: "line", id, position, line };
 };
 const expenses = {
   budgetId: "budget",
@@ -104,9 +108,9 @@ describe("a new heading", () => {
   });
 });
 
-describe("a budget item moved to a kind", () => {
+describe("rows of the Budget moved to a kind", () => {
   it("changes kind and goes to a place there", () => {
-    const changes = moveToKind(item("gym", SUBSCRIPTION, 36_99), expenses, null, today);
+    const changes = moveToKind([rowOf(item("gym", SUBSCRIPTION, 36_99))], expenses, null, today);
     expect(changes).toMatchObject([
       { case: "budgetSetKind", value: { itemId: "gym", kind: EXPENSE, due: "" } },
       { case: "move", value: { id: "gym", parentId: "budget" } },
@@ -117,13 +121,31 @@ describe("a budget item moved to a kind", () => {
   });
 
   it("is due on the next first of a month when it was a Budget", () => {
-    const [becomes] = moveToKind(item("fuel", BUDGET, 180_00), expenses, "rent", today);
+    const [becomes] = moveToKind([rowOf(item("fuel", BUDGET, 180_00))], expenses, "rent", today);
     expect(becomes).toMatchObject({ value: { kind: EXPENSE, due: "2027-01-01" } });
   });
 
-  it("only moves within its own", () => {
-    const changes = moveToKind(item("phone", EXPENSE, 85_00), expenses, "rent", today);
+  it("only move within their own, and change nothing when they're there", () => {
+    const phone = itemRow("phone", "V");
+    const changes = moveToKind([phone], expenses, "rent", today);
     expect(changes.map((change) => change.case)).toEqual(["move"]);
+    expect(moveToKind([phone], expenses, atStart, today)).toEqual([]);
+  });
+
+  it("go there together, in order, where a heading is made again", () => {
+    const moved = [headingRow("fun", "a", SUBSCRIPTION), itemRow("gym", "b", SUBSCRIPTION)];
+    const changes = moveToKind(moved, expenses, atStart, today);
+    expect(changes).toMatchObject([
+      { case: "budgetSetKind", value: { itemId: "gym", kind: EXPENSE } },
+      { case: "lineCreate", value: { text: "fun", kind: LineKind.HEADING, budgetKind: EXPENSE } },
+      { case: "move", value: { id: "gym", parentId: "budget" } },
+      { case: "delete", value: { id: "fun" } },
+    ]);
+    const [, made, gym] = changes;
+    const heading = made?.case === "lineCreate" ? made.value : null;
+    expect(heading?.lineId).not.toBe("fun");
+    const positions = [heading?.position, gym?.case === "move" && gym.value.position, "V"];
+    expect(positions).toEqual([...positions].sort());
   });
 
   it("goes back to where it was, with what the other kind took from it", () => {

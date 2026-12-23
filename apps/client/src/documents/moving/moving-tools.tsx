@@ -27,7 +27,7 @@ export function MovingTools() {
     <>
       {showsSpaces ? (
         <Entering key="spaces" look={rising} pace={paces.message} style={styles.along}>
-          <SpacesRow pageId={paper.id} onChoose={(id) => holding.send(id)} />
+          <SpacesRow paper={paper} onChoose={(id) => holding.send(id)} />
         </Entering>
       ) : chosen && !held ? (
         <Entering key="chosen" look={rising} pace={paces.message} style={styles.along}>
