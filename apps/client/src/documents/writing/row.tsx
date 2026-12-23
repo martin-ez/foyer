@@ -21,7 +21,9 @@ import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
 import { type ItemFacts, itemFacts } from "../household/item-facts";
+import { useRowHeld } from "../moving/holding-context";
 import type { Writer } from "../sync/sync";
+import { placeIn } from "./caret-place";
 import type { At } from "./editor";
 import { useEditor, useOn } from "./editor-context";
 import type { Paper } from "./paper";
@@ -79,14 +81,20 @@ function ItemOf({ at, item, writer }: { at: At; item: ItemFacts; writer: Writer 
   const name = on?.text ?? writer?.typed?.text ?? item.name;
   const spoken = name || "No name";
   const open = () => (isTyping && !canWrite ? editor.sayWhyNot(id) : places.open(id, "row"));
+  const held = useRowHeld(id);
   const folds = item.inside === "tasks" && parentId === paper.id;
   const opens = on !== null && name !== "";
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
     <View
       ref={parts.row}
-      style={[parentId !== paper.id && styles.inner, writer !== null && styles.written]}
+      style={[
+        parentId !== paper.id && styles.inner,
+        writer !== null && styles.written,
+        held === "held" && styles.held,
+      ]}
     >
+      {held === "chosen" ? <View style={styles.chosen} /> : null}
       <View style={styles.item}>
         <ItemMark
           ref={parts.mark}
@@ -204,6 +212,15 @@ function LineOf({
         }
       : null;
   const opensLinks = on === null;
+  const held = useRowHeld(id);
+  const startsWhereTapped = {
+    onClick: ({ clientX, clientY, target }: MouseEvent) => {
+      if (editor.on.get() || !parts.name.current) return;
+      if (target instanceof Element && target.closest("a, [role=button]")) return;
+      const place = placeIn(elementOf(parts.name.current), clientX, clientY);
+      editor.goTo(at, Math.min(place, words.length));
+    },
+  } as object;
   const isPlain = line.kind === LineKind.TEXT;
   const hint =
     isPlain && alone ? "Write anything here" : isPlain && on && hasMouse() ? moreHint : "";
@@ -216,8 +233,15 @@ function LineOf({
   return (
     <View
       ref={parts.row}
-      style={[parentId !== paper.id && styles.inner, writer !== null && styles.written]}
+      {...(canWrite && startsWhereTapped)}
+      style={[
+        parentId !== paper.id && styles.inner,
+        writer !== null && styles.written,
+        held === "held" && styles.held,
+        canWrite && styles.writable,
+      ]}
     >
+      {held === "chosen" ? <View style={styles.chosen} /> : null}
       <View style={[styles.line, top]}>
         {line.kind === LineKind.BULLET ? (
           <Words kind="text" aria-hidden style={styles.bullet}>
@@ -361,9 +385,20 @@ function useRowParts(id: string) {
   return { row, opens, mark, name };
 }
 
-const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({
   inner: { paddingLeft: grow(34) },
   written: { paddingRight: grow(30) },
+  writable: { cursor: "text" } as object,
+  held: { opacity: 0.28 },
+  chosen: {
+    position: "absolute",
+    top: lines.hair,
+    bottom: lines.hair,
+    left: grow(8),
+    right: grow(8),
+    borderRadius: radii.tool,
+    backgroundColor: colours.selected,
+  },
   item: {
     flexDirection: "row",
     alignItems: "flex-start",

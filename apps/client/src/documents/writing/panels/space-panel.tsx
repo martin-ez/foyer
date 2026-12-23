@@ -31,7 +31,7 @@ export function SpacePanel({ spaceId }: { spaceId: string }) {
           onPress={() => (id === spaceId ? editor.closePanel() : editor.moveTo(id))}
           style={styles.space}
         >
-          <SpaceTab hue={hue} tall />
+          <SpaceTab hue={hue} size="tall" />
           <Words kind="choice" numberOfLines={1} style={styles.name}>
             {name}
           </Words>

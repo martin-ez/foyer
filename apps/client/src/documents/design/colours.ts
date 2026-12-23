@@ -31,6 +31,8 @@ const paperAndInk = {
   rule: ["#DDD5C7", "#37322A"],
   /** The row someone is on. */
   chosen: ["#DAD3C2", "#3A342C"],
+  /** Over the rows someone chose. */
+  selected: ["rgba(110,90,50,.14)", "rgba(222,204,166,.14)"],
   /** Behind a few choices side by side. */
   choices: ["rgba(110,90,50,.12)", "rgba(222,204,166,.12)"],
   /** What a slider or a bar hasn't filled. */
@@ -53,6 +55,8 @@ const paperAndInk = {
   focus: ["#3A6EA5", "#7FA9DB"],
   /** Under what lies over the page. */
   shadow: ["rgba(60,48,30,.34)", "rgba(0,0,0,.34)"],
+  /** Under a row someone holds, above the page. */
+  heldShadow: ["rgba(60,48,30,.42)", "rgba(0,0,0,.42)"],
   /** Under what barely lies over the page, or close to it. */
   closeShadow: ["rgba(60,48,30,.14)", "rgba(0,0,0,.14)"],
   /** Over the page behind a question. */

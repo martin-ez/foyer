@@ -139,6 +139,10 @@ const kinds = {
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
   /** The initial of someone who's writing. */
   writerInitial: { face: gabarito, size: 12, line: 22, weight: 700, colour: "onInk" },
+  /** Under a large mark that's pressed, such as a space to send something to. */
+  underMark: { face: gabarito, size: 13, line: 16, weight: 500, colour: "ink" },
+  /** How many rows are chosen. */
+  chosenCount: { face: gabarito, size: 15, line: 22, weight: 500, colour: "ink" },
   /** What a message says. */
   message: { face: gabarito, size: 15, line: 20, weight: 500, colour: "onInk" },
 } satisfies Record<string, Set>;
@@ -226,6 +230,9 @@ export const sizes = {
   tool: 36,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
+  /** A space to send something to, and what can be done with the rows someone chose. */
+  spaceTile: 74,
+  tile: 56,
 } as const;
 
 /** How much of the screen's top and bottom stays clear on a device that draws nothing there. */
@@ -283,6 +290,8 @@ export const lines = {
   bold: 0.55,
   /** The caret of someone else who's writing. */
   caret: 1.5,
+  /** Where a row someone holds would land. */
+  landing: 3,
   /** Words crossed out. */
   crossOut: 1.9,
   /** Around what the keyboard is on. */

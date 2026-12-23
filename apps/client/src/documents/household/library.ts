@@ -1,9 +1,9 @@
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
+import { Tools } from "../moving/tools";
 import { settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
-import { WritingTools } from "../writing/writing-tools";
 import { clock } from "./clock";
 import { FoundRow } from "./found-row";
 import type { Household } from "./household";
@@ -57,7 +57,7 @@ export function libraryOf(household: Household): Omit<Library, "add"> {
       );
       return found.slice(0, longestSearch).map(({ id }) => id);
     },
-    Tools: WritingTools,
+    Tools,
     Page: HouseholdPage,
     Found: FoundRow,
   };

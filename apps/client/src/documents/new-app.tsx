@@ -19,6 +19,8 @@ import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
 import { HouseholdContext, useView } from "./household/household-context";
 import { libraryOf } from "./household/library";
+import { Holding } from "./moving/holding";
+import { HoldingContext } from "./moving/holding-context";
 import { signInWithGoogle, useSession } from "./session";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
@@ -151,19 +153,22 @@ function Ready({
   places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
   const at = places;
   const [editor] = useState(() => new Editor(household, sync, at));
+  const [holding] = useState(() => new Holding(editor, household));
   const library = useMemo(
     () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
     [pages, editor],
   );
   useLayoutEffect(() => {
-    const stops = [editor.follow(), followPages(household, at)];
+    const stops = [editor.follow(), holding.follow(), followPages(household, at)];
     return () => {
       for (const stop of stops) stop();
     };
-  }, [editor, household]);
+  }, [editor, holding, household]);
   return (
     <EditorContext value={editor}>
-      <Frame library={library} places={at} />
+      <HoldingContext value={holding}>
+        <Frame library={library} places={at} />
+      </HoldingContext>
     </EditorContext>
   );
 }

@@ -86,6 +86,14 @@ export const icons = {
   takeOut: "M21 12H11M21 18H11M21 6H11M7 8l-4 4 4 4",
   check: "M6.5 11.5l3.2 3.4L15.8 7.5",
   chosen: "M5 12.500l4.500 4.500L19 7.500",
+  up: "M5 12l7-7 7 7M12 19V5",
+  down: "M12 5v14M19 12l-7 7-7-7",
+  delete:
+    "M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6",
+  close: "M6 6l12 12M18 6L6 18",
+  picture:
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+  openPicture: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
 };
 
 /** A picture on a button or in the menu. */

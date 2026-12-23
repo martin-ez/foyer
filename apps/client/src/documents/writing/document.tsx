@@ -1,7 +1,7 @@
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Pressable } from "react-native";
+import { type HostInstance, Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { whenStill } from "../design/stillness";
 import { keepsCaret } from "../design/views";
@@ -11,11 +11,14 @@ import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useRead, useView } from "../household/household-context";
 import type { HouseholdView } from "../household/view";
+import { LandingMark } from "../moving/landing-mark";
+import { useHolds } from "../moving/use-holds";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
 import { Gliding } from "./gliding";
 import type { Paper, ShownRow } from "./paper";
 import { Row } from "./row";
+import { useFieldsAtRest } from "./typing-field";
 
 const atFirst = 40;
 const atATime = 120;
@@ -46,6 +49,9 @@ export function Document({ paper }: { paper: Paper }) {
     return () => editor.left(paper);
   }, [editor, paper]);
   const drawn = rows.slice(0, shown);
+  const list = useRef<HostInstance>(null);
+  useHolds(paper, parts);
+  useFieldsAtRest(list);
   return (
     <>
       {hasInk ? (
@@ -53,22 +59,25 @@ export function Document({ paper }: { paper: Paper }) {
           There’s handwriting here, which this Foyer can’t show yet. It’s kept.
         </Words>
       ) : null}
-      <Gliding
-        rowIds={drawn.map(({ id }) => id)}
-        parts={parts}
-        rowBeingTyped={() => editor.on.get()?.id ?? null}
-      >
-        {drawn.map(({ id, parentId, number }) => (
-          <Row
-            key={id}
-            paper={paper}
-            id={id}
-            parentId={parentId}
-            number={number}
-            alone={rows.length === 1}
-          />
-        ))}
-      </Gliding>
+      <View ref={list} style={styles.rows}>
+        <LandingMark paper={paper} parts={parts} />
+        <Gliding
+          rowIds={drawn.map(({ id }) => id)}
+          parts={parts}
+          rowBeingTyped={() => editor.on.get()?.id ?? null}
+        >
+          {drawn.map(({ id, parentId, number }) => (
+            <Row
+              key={id}
+              paper={paper}
+              id={id}
+              parentId={parentId}
+              number={number}
+              alone={rows.length === 1}
+            />
+          ))}
+        </Gliding>
+      </View>
       <Pressable
         role="button"
         aria-label="Write at the end"
@@ -104,6 +113,7 @@ function placed(paper: Paper, view: HouseholdView): PlacedRow[] {
 }
 
 const useStyles = stylesFrom(({ sizes, spacing }) => ({
+  rows: { userSelect: "none", WebkitTouchCallout: "none" } as object,
   words: { paddingVertical: spacing.text, paddingHorizontal: spacing.page },
   empty: { flexGrow: 1, minHeight: sizes.touch, outlineWidth: 0 },
 }));

@@ -1,5 +1,14 @@
-import { type FocusEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import type { HostInstance } from "react-native";
 import { useDesign } from "../design/design";
+import { elementOf } from "../design/moved-view";
 import type { TextKind } from "../design/tokens";
 import { fieldOver } from "../design/typed";
 import { useHousehold } from "../household/household-context";
@@ -8,6 +17,24 @@ import { useEditor, useOn, useWanted } from "./editor-context";
 import { isUndo } from "./undo-key";
 
 const ours = "data-writes";
+
+const touches = "--fields-take-touches";
+
+const takesTouches = { pointerEvents: `var(${touches}, auto)` } as unknown as CSSProperties;
+
+/** Keeps the fields in a view from taking touches while nobody types, so that a finger that rests on
+ *  a row takes hold of it, and not of its words. */
+export function useFieldsAtRest(view: { current: HostInstance | null }) {
+  const { on } = useEditor();
+  useLayoutEffect(() => {
+    const look = () => {
+      if (!view.current) return;
+      elementOf(view.current).style.setProperty(touches, on.get() ? "auto" : "none");
+    };
+    look();
+    return on.follow(look);
+  }, [view, on]);
+}
 
 /** The field that changes the words of a row or a title, which are drawn exactly under it. What's
  *  typed goes to the editor, and `shown` is what the words say now. */
@@ -119,7 +146,10 @@ export function TypingField({
       }
       onKeyDown={pressed}
       onBlur={left}
-      style={fieldOver(text[kind], colours.pens[household.penOf(household.memberId)])}
+      style={{
+        ...fieldOver(text[kind], colours.pens[household.penOf(household.memberId)]),
+        ...takesTouches,
+      }}
     />
   );
 }

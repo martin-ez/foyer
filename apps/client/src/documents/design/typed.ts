@@ -37,6 +37,8 @@ export function fieldOver(words: TextStyle, caretColour: string): CSSProperties 
     whiteSpace: "pre-wrap",
     overflowWrap: "break-word",
     touchAction: "pan-y",
+    userSelect: "text",
+    WebkitUserSelect: "text",
   };
 }
 

@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { type HostInstance, ScrollView, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
-import { covered } from "../frame/covered";
+import { useCovers } from "../frame/covered";
 import { useOpenThing } from "../frame/open-things";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
@@ -31,9 +31,6 @@ export function WritingTools() {
   useUndoKey();
   useOpenThing("writing", on !== null, () => editor.stop());
   useOpenThing("panel", on?.panel != null, () => editor.closePanel());
-  useEffect(() => {
-    if (!on) covered.set(0);
-  }, [on]);
   return on ? <Tools on={on} /> : null;
 }
 
@@ -45,15 +42,7 @@ function Tools({ on }: { on: On }) {
   const facts = useFactsOf(on);
   const under = useHeightUnderToolbar(on.panel);
   const tools = useRef<HostInstance>(null);
-  useLayoutEffect(() => {
-    if (!tools.current) return;
-    const element = elementOf(tools.current);
-    const look = () => covered.set(element.offsetHeight + under);
-    look();
-    const sizes = new ResizeObserver(look);
-    sizes.observe(element);
-    return () => sizes.disconnect();
-  }, [under]);
+  useCovers(tools, under);
   if (!facts) return null;
   const { hue } = facts.space;
   return (

@@ -7,7 +7,6 @@ import { clock } from "../../../client/src/documents/household/clock";
 import { onToday } from "../../../client/src/documents/household/today";
 import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
 import type { On } from "../../../client/src/documents/writing/editor";
-import { itemCreate, lineCreate } from "./device";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { linkTo, OpenEditor } from "./open-editor";
 import { drawAs } from "./stored-ink";
@@ -32,19 +31,7 @@ afterEach(async () => {
 });
 
 async function pageWith(...rows: string[]): Promise<OpenEditor> {
-  for (const [index, row] of rows.entries()) {
-    const position = String.fromCharCode(97 + index);
-    const task = row.match(/^\[ \] (.*)$/)?.[1];
-    const heading = row.match(/^# (.*)$/)?.[1];
-    const kind = heading === undefined ? LineKind.TEXT : LineKind.HEADING;
-    phone.make(
-      task === undefined
-        ? lineCreate(newId(), home, heading ?? row, { position, kind })
-        : itemCreate(newId(), home, { position, title: task, task: true }),
-    );
-  }
-  await phone.sent();
-  return new OpenEditor(phone, home);
+  return OpenEditor.on(phone, home, rows);
 }
 
 async function samePageOnLaptop(rows: string[]): Promise<OpenEditor> {

@@ -49,9 +49,9 @@ export class Moves {
     const from = this.#row(rows[0])?.parentId;
     const words = `${this.#namesOf(rows)} ${into && from !== parentId ? `${are(rows)} inside ${named(into.title || "No name")}` : "moved"}`;
     const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
-    if (!this.#do(moveRows(document, rows, after), words)) return false;
-    if (into) this.#showInside(paper, into.id, rows);
-    return true;
+    const changes = moveRows(document, rows, after);
+    if (into && changes.length > 0) this.#showInside(paper, into.id, rows);
+    return this.#do(changes, words);
   }
 
   /** Moves rows past the row above them, or below. A heading takes its lines along. */
@@ -77,9 +77,8 @@ export class Moves {
     if (!put) return false;
     const into = named(this.#view.item(put.parentId)?.title || "No name");
     const words = `${this.#namesOf(put.rows)} ${are(put.rows)} inside ${into}`;
-    if (!this.#do(put.changes, words)) return false;
     this.#showInside(paper, put.parentId, put.rows);
-    return true;
+    return this.#do(put.changes, words);
   }
 
   /** Takes rows out of the item the first of them is in, to the place after it. */

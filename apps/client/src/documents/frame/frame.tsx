@@ -9,6 +9,7 @@ import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
 import { covered } from "./covered";
+import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts } from "./frame-context";
 import type { Library } from "./library";
 import { Menu } from "./menu";
@@ -63,6 +64,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   );
   const swipes = useSwipes(
     ({ edge, right }): Swiped | null => {
+      if (fingerHolds.get()) return null;
       if (menu.shown) return right ? null : menu.pull();
       if (!edge || !right || searching || asking) return null;
       if (openThings.open.get().length > 0) {

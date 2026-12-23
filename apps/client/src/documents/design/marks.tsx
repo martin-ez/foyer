@@ -99,16 +99,33 @@ export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
   );
 }
 
-/** The tab of a space, in its colour, as small as beside a detail or as tall as in the menu. */
-export function SpaceTab({ hue, tall = false }: { hue: Hue; tall?: boolean }) {
+/** The tab of a space, in its colour: as small as beside a detail, as tall as in the menu, or as
+ *  large as where something is sent to a space. */
+export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeof tabs }) {
   const { colours } = useDesign();
-  const styles = useStyles();
+  const { grow } = useDesign();
+  const { width, height, round } = tabs[size];
+  const [left, right] = [grow(round), grow(round * 1.6)];
   return (
     <View
-      style={[styles.tab, tall && styles.tallTab, { backgroundColor: colours.hues[hue].own }]}
+      style={{
+        width: grow(width),
+        height: grow(height),
+        borderTopLeftRadius: left,
+        borderBottomLeftRadius: left,
+        borderTopRightRadius: right,
+        borderBottomRightRadius: right,
+        backgroundColor: colours.hues[hue].own,
+      }}
     />
   );
 }
+
+const tabs = {
+  small: { width: 7, height: 11, round: 1.5 },
+  tall: { width: 12, height: 18, round: 1.5 },
+  large: { width: 17, height: 25, round: 2 },
+};
 
 const largePictures = 1.2;
 const tickBox = { width: 28, height: 24 };
@@ -195,14 +212,6 @@ function Leaf({
 const useStyles = stylesFrom(({ sizes, grow }) => ({
   box: { width: sizes.mark, height: sizes.mark, ...centred, ...fromCorner },
   large: { width: sizes.titleMark, height: sizes.titleMark, ...centred, ...fromCorner },
-  tab: {
-    width: grow(7),
-    height: grow(11),
-    borderTopLeftRadius: grow(1.5),
-    borderBottomLeftRadius: grow(1.5),
-    borderTopRightRadius: grow(2.5),
-    borderBottomRightRadius: grow(2.5),
-  },
   more: { height: sizes.mark, justifyContent: "center", marginRight: grow(2) },
   unfold: {
     transitionProperty: "transform",
@@ -216,7 +225,6 @@ const useStyles = stylesFrom(({ sizes, grow }) => ({
     borderRadius: grow(11),
     alignItems: "center",
   },
-  tallTab: { width: grow(12), height: grow(18) },
   tick: { left: 0, top: 0 },
 }));
 

@@ -73,7 +73,7 @@ export function Menu({
           {spaces.map(({ id, name, hue, mine }) => (
             <Row
               key={id}
-              icon={<SpaceTab hue={hue} tall />}
+              icon={<SpaceTab hue={hue} size="tall" />}
               name={name}
               {...(mine ? { note: "Only you" } : {})}
               {...place(id)}

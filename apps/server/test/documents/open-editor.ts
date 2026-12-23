@@ -1,4 +1,5 @@
-import { itemMark } from "@foyer/shared/documents";
+import { itemMark, newId } from "@foyer/shared/documents";
+import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { expect, vi } from "vitest";
 import type { Browser } from "../../../client/src/documents/frame/browser";
 import { messages } from "../../../client/src/documents/frame/messages";
@@ -10,6 +11,7 @@ import { Household } from "../../../client/src/documents/household/household";
 import { Editor } from "../../../client/src/documents/writing/editor";
 import { Paper } from "../../../client/src/documents/writing/paper";
 import { shownIn } from "../../../client/src/documents/writing/words";
+import { itemCreate, lineCreate } from "./device";
 import type { OpenApp } from "./open-app";
 
 const today = "2026-12-22";
@@ -38,6 +40,23 @@ export class OpenEditor {
     this.editor = new Editor(this.household, app.sync, this.places);
     this.editor.follow();
     this.editor.shown(this.paper);
+  }
+
+  /** Opens a page after adding these rows to it, where `[ ] ` starts a task and `# ` a heading. */
+  static async on(app: OpenApp, pageId: string, rows: string[]): Promise<OpenEditor> {
+    for (const [index, row] of rows.entries()) {
+      const position = String.fromCharCode(97 + index);
+      const task = row.match(/^\[ \] (.*)$/)?.[1];
+      const heading = row.match(/^# (.*)$/)?.[1];
+      const kind = heading === undefined ? LineKind.TEXT : LineKind.HEADING;
+      app.make(
+        task === undefined
+          ? lineCreate(newId(), pageId, heading ?? row, { position, kind })
+          : itemCreate(newId(), pageId, { position, title: task, task: true }),
+      );
+    }
+    await app.sent();
+    return new OpenEditor(app, pageId);
   }
 
   /** Opens the page of the row someone is on, over this one. */
