@@ -234,6 +234,15 @@ export function undoInDraft(draftId: string, targetId: string): ChangeValue[] {
   return [change({ case: "draftUndoChange", value: { draftId, targetId } })];
 }
 
+/** The values a draft sets of an item or a line, by their names, without where a line it adds is. */
+export function valuesSetIn(target: BudgetDraftChange["target"]): Record<string, unknown> {
+  const ofPlace = ["parentId", "budgetKind"];
+  const set = Object.entries(target.value ?? {}).filter(
+    ([name, value]) => !name.startsWith("$") && !ofPlace.includes(name) && value !== undefined,
+  );
+  return Object.fromEntries(set);
+}
+
 /** The drafts still open, the oldest first. */
 export function openDrafts(drafts: Iterable<BudgetDraft>): BudgetDraft[] {
   return [...drafts]
@@ -262,14 +271,7 @@ const afterEveryOther = timestampFromMs(8_640_000_000_000_000);
 function isAsPlanned(was: Item | Line, target: BudgetDraftChange["target"]): boolean {
   const values: object = "budgetKind" in was ? was : valuesOf(was);
   const planned = values as Record<string, unknown>;
-  const ofPlace = ["parentId", "budgetKind"];
-  return Object.entries(target.value ?? {}).every(
-    ([name, value]) =>
-      name.startsWith("$") ||
-      value === undefined ||
-      ofPlace.includes(name) ||
-      planned[name] === value,
-  );
+  return Object.entries(valuesSetIn(target)).every(([name, value]) => planned[name] === value);
 }
 
 function draftStatementId(itemId: string): string {

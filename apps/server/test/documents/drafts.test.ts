@@ -319,6 +319,37 @@ describe("a budget draft", () => {
     expect(changesIn(alex, draftId)).toMatchObject([{ targetId: rent }]);
   });
 
+  it("does the rest again right after a change is taken back, with the lines it had added", async () => {
+    const rent = await inPlan("Rent");
+    const draftId = await newDraft();
+    const note = newId();
+    const inRent = { parentId: rent, kind: LineKind.TEXT, text: "Till June", position: "V" };
+    await alex.make(itemChange(draftId, rent, { amount: 1n }));
+    await sam.make(
+      itemChange(draftId, rent, { title: "Flat" }),
+      lineChange(draftId, note, inRent, ADD),
+    );
+
+    expect(
+      await alex.make(
+        change("draftUndoChange", { draftId, targetId: rent }),
+        itemChange(draftId, rent, { title: "Flat" }),
+        lineChange(draftId, note, inRent, ADD),
+      ),
+    ).toEqual([null, null, null]);
+
+    await syncBoth();
+    const left = changesIn(sam, draftId);
+    expect(left).toHaveLength(2);
+    const ofRent = left.find(({ targetId }) => targetId === rent)?.target;
+    expect(ofRent).toMatchObject({ case: "item", value: { title: "Flat" } });
+    expect(ofRent?.case === "item" && ofRent.value.amount).toBe(undefined);
+    expect(left.find(({ targetId }) => targetId === note)).toMatchObject({
+      change: ADD,
+      target: { case: "line", value: inRent },
+    });
+  });
+
   it("takes back only the statement it sets for a Debt, keeping its other changes", async () => {
     const debt = { kind: BudgetKind.DEBT };
     const [card, loan] = [await inPlan("Card", debt), await inPlan("Loan", debt)];

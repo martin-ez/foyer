@@ -215,6 +215,7 @@ export {
 } from "./text";
 export { shownIn } from "./time-zone";
 export { type Things, takesBack, type Undoing } from "./undoing";
+export { takesBackInDraft } from "./undoing-drafts";
 export {
   endingOn,
   lasting,
