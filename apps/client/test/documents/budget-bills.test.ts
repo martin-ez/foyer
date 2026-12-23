@@ -51,7 +51,7 @@ describe("bills on Today and the calendar", () => {
       {
         name: "Rent",
         amount: "$2,100",
-        details: { when: "every month", space: { name: "Budget" } },
+        details: { often: "every month", space: { name: "Budget" } },
       },
     ]);
     const coming = datesBetween(device.view, clock.get(), today, "2026-12-31");

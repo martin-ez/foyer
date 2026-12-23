@@ -1,7 +1,8 @@
 import { type ReactNode, use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue, Pen } from "../design/colours";
-import { stylesFrom } from "../design/design";
+import { stylesFrom, useDesign } from "../design/design";
+import { Dotted } from "../design/dotted";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { MarkedWords } from "../design/marked-words";
@@ -191,32 +192,30 @@ function SaidLine({ words, at }: Said) {
 }
 
 /** The line under an item's name, or nothing when there's nothing to say. */
-export function DetailsLine({ when, late = false, space, spaceFirst = false }: Details) {
+export function DetailsLine({ when, often, late = false, space, spaceFirst = false }: Details) {
+  const { spacing } = useDesign();
   const styles = useStyles();
-  if (!when && !space) return null;
-  const hasBoth = when && space;
-  const date = when ? (
-    <Words kind="detail">
-      {hasBoth && spaceFirst ? "·  " : null}
-      <Words kind="detail" tone={late ? "red" : "label"}>
-        {when}
+  const hasDate = when || often;
+  if (!hasDate && !space) return null;
+  const date = hasDate ? (
+    <Dotted kind="detail" tone={late ? "red" : "label"}>
+      {when}
+      {often}
+    </Dotted>
+  ) : null;
+  const lives = space ? (
+    <View style={styles.space}>
+      <SpaceTab hue={space.hue} />
+      <Words kind="detail" numberOfLines={1} style={styles.spaceName}>
+        {space.name}
       </Words>
-      {hasBoth && !spaceFirst ? "  ·" : null}
-    </Words>
+    </View>
   ) : null;
   return (
-    <View style={styles.details}>
-      {spaceFirst ? null : date}
-      {space ? (
-        <View style={styles.space}>
-          <SpaceTab hue={space.hue} />
-          <Words kind="detail" numberOfLines={1} style={styles.spaceName}>
-            {space.name}
-          </Words>
-        </View>
-      ) : null}
-      {spaceFirst ? date : null}
-    </View>
+    <Dotted kind="detail" room={spacing.close}>
+      {spaceFirst ? lives : date}
+      {spaceFirst ? date : lives}
+    </Dotted>
   );
 }
 
@@ -235,14 +234,7 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     justifyContent: "center",
   },
   words: { flex: 1, minWidth: 0 },
-  details: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: spacing.close,
-  },
   space: {
-    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.close,

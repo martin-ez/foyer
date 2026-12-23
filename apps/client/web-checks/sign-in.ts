@@ -1,4 +1,5 @@
 import { type Page, test } from "@playwright/test";
+import { withoutExpoBadge } from "./browser";
 
 /** The member the checks sign in as, unless a check needs another. */
 export const member = "you@example.com";
@@ -25,5 +26,6 @@ export function checksHousehold(): string {
  *  household. */
 export async function signIn(page: Page, email = member, address = "/") {
   const query = new URLSearchParams({ email, household: checksHousehold(), return: address });
+  await withoutExpoBadge(page.context());
   await page.goto(`/auth/dev?${query}`);
 }
