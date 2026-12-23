@@ -45,7 +45,7 @@ test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
 
 test("types an amount, and the strip follows", async ({ page, measure }) => {
   const amount = (words: string) =>
-    page.getByRole("button", { name: `Amount of Phone, ${words} a month` });
+    page.getByRole("button", { name: new RegExp(`^Amount of Phone, \\D?${words} a month$`) });
   await page.getByRole("button", { name: /^Amount of Phone/ }).tap();
   const key = (name: string) => page.getByRole("button", { name, exact: true });
   await key("2").tap();
