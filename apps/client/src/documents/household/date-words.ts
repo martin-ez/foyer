@@ -31,6 +31,12 @@ export function dayWords(day: string, today: string): string {
   return `${weekdayOf(day)} ${shortDay(day)}${yearIfFar(day, today)}`;
 }
 
+/** A day in the middle of a sentence, such as "today" or "Fri 1 Jan". */
+export function dayInSentence(day: string, today: string): string {
+  const words = dayWords(day, today);
+  return isSoon(day, today) ? words.toLowerCase() : words;
+}
+
 /** A day in fewer words, such as "Today" or "26 Dec". */
 export function shortDayWords(day: string, today: string): string {
   return isSoon(day, today) ? dayWords(day, today) : shortDay(day);

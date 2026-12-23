@@ -100,6 +100,17 @@ export function moveDates(
   return { rule: moved, start: datesBack(moved, to, datesBefore(rule, start, from)) };
 }
 
+/** The date a rule falls on this many dates before `date`, one of its own. */
+export function datesBack(rule: SeriesRule, date: string, count: number): string {
+  const earliest = turnsBack(rule, date, count + 1);
+  const dates: string[] = [];
+  for (let each: string | null = addDays(earliest, -1); each !== null && each < date; ) {
+    each = occurrenceAfter(rule, earliest, each);
+    if (each !== null) dates.push(each);
+  }
+  return dates.at(-1 - count) ?? date;
+}
+
 /** A rule as Google Calendar writes it, such as "RRULE:FREQ=DAILY;UNTIL=20261231T225959Z", as Foyer
  *  stores it for something first on `when`, or null when Foyer can't repeat by it. */
 export function repeatFromGoogle(text: string, when: WhenValue): string | null {
@@ -147,15 +158,12 @@ function fallingOn(
   return { ...made, orLastDay };
 }
 
-function datesBack(rule: SeriesRule, date: string, count: number): string {
-  const months = rule.interval * (rule.frequency === "yearly" ? 12 : 1);
-  const earliest = addMonths(`${monthOf(date)}-01`, -months * (count + 1));
-  const dates: string[] = [];
-  for (let each: string | null = addDays(earliest, -1); each !== null && each < date; ) {
-    each = occurrenceAfter(rule, earliest, each);
-    if (each !== null) dates.push(each);
-  }
-  return dates.at(-1 - count) ?? date;
+function turnsBack(rule: SeriesRule, date: string, turns: number): string {
+  const back = -rule.interval * turns;
+  if (rule.frequency === "daily") return addDays(date, back);
+  if (rule.frequency === "weekly") return addDays(date, 7 * back);
+  const from = rule.on ? `${monthOf(date)}-01` : date;
+  return addMonths(from, rule.frequency === "yearly" ? 12 * back : back);
 }
 
 function lastDayBefore(end: string, { starts, timeZone }: WhenValue): string {

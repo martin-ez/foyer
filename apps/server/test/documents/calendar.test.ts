@@ -1,7 +1,18 @@
 import { reset } from "cloudflare:test";
-import { datesBetween, holdsOn, newId, onToday } from "@foyer/shared/documents";
+import {
+  changeDue,
+  changePaidByHand,
+  changeTick,
+  datesBetween,
+  holdsOn,
+  newBudgetItem,
+  newId,
+  onToday,
+} from "@foyer/shared/documents";
+import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { messages } from "../../../client/src/documents/frame/messages";
 import { lastOf } from "../../../client/src/documents/frame/trail";
 import { calendarMonth } from "../../../client/src/documents/household/calendar-month";
 import { clock } from "../../../client/src/documents/household/clock";
@@ -27,6 +38,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  messages.drop();
   await phone.sent();
   expect(phone.refused).toEqual([]);
   await closeApps();
@@ -230,5 +242,66 @@ describe("moving something on the calendar", () => {
     expect([spaceOf(), rowsIn(page, plans)]).toEqual([plans, []]);
     page.takeOffer();
     expect([spaceOf(), rowsIn(page, home)]).toEqual([home, []]);
+  });
+});
+
+describe("moving a bill on the calendar", () => {
+  const on = (day: string) => ({ starts: day, ends: "", timeZone: "" });
+  const heldOn = (id: string, day: string): HeldDate => ({ id, occurrence: day, when: on(day) });
+  const rentDue = (page: OpenEditor, due: string) => {
+    const { household } = page;
+    const budgetId = household.view.get().budget?.id ?? "";
+    const section = { budgetId, kind: BudgetKind.EXPENSE, rows: [] };
+    const { id, changes } = newBudgetItem(section, null, today, "Rent");
+    household.make(...changes);
+    const item = () => {
+      const found = household.view.get().item(id);
+      if (!found) throw new Error("There's no Rent.");
+      return found;
+    };
+    household.make(...changePaidByHand(item(), true, today));
+    household.make(...changeDue(item(), due, today));
+    return id;
+  };
+
+  it("says when it's due from then on, and puts it back", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const rent = rentDue(page, "2027-01-01");
+
+    moveOnCalendar(page.household, page.editor, heldOn(rent, "2027-01-01"), on("2027-01-31"));
+
+    expect(page.said).toBe("“Rent” is due Sun 31 Jan, then every month");
+    expect(titlesOn(page, "2027-01-01").tasks).toEqual([]);
+    expect(titlesOn(page, "2027-01-31").tasks).toEqual(["Rent"]);
+    expect(titlesOn(page, "2027-02-28").tasks).toEqual(["Rent"]);
+
+    page.takeOffer();
+
+    expect(titlesOn(page, "2027-01-01").tasks).toEqual(["Rent"]);
+    expect(titlesOn(page, "2027-02-01").tasks).toEqual(["Rent"]);
+    expect(titlesOn(page, "2027-01-31").tasks).toEqual([]);
+  });
+
+  it("moves the ones to pay before a later one too, and says when the next is due", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const rent = rentDue(page, "2026-12-22");
+
+    moveOnCalendar(page.household, page.editor, heldOn(rent, "2027-01-22"), on("2027-01-23"));
+
+    expect(page.said).toBe("“Rent” is due tomorrow, then every month");
+    expect(titlesOn(page, "2026-12-23").tasks).toEqual(["Rent"]);
+    expect(titlesOn(page, "2027-01-23").tasks).toEqual(["Rent"]);
+  });
+
+  it("leaves one that was paid, and says nothing", () => {
+    const page = OpenEditor.onDay(phone, today);
+    const rent = rentDue(page, today);
+    page.household.make(changeTick(rent, today, true, today));
+
+    moveOnCalendar(page.household, page.editor, heldOn(rent, today), on("2026-12-24"));
+
+    expect(page.said).toBeNull();
+    expect(titlesOn(page, today).tasks).toEqual(["Rent"]);
+    expect(titlesOn(page, "2027-01-22").tasks).toEqual(["Rent"]);
   });
 });

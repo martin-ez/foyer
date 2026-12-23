@@ -19,6 +19,8 @@ export type Holdable = {
   minutes: number;
   /** Where it starts, in minutes, and its column, or null for something without an hour. */
   on: { at: number; column: number; columns: number } | null;
+  /** Whether it can only be on a day, as a bill is, and never at an hour. */
+  isTimeless?: boolean;
 };
 
 /** What someone holds, and where they hold it now: a day, and how many minutes into it, or null
@@ -194,6 +196,7 @@ export class Holding {
     const minutes = minutesAt(ground, y);
     const { firstHour, hourTall, hours, window } = ground;
     const place = (): Pick<Held, "at" | "minutes"> => {
+      if (held.isTimeless) return { at: null, minutes: held.minutes };
       if (held.sized) return { at: held.at, minutes: heldLength(held.at ?? 0, minutes - grab) };
       if (y < hours.getBoundingClientRect().top - nearHours) {
         return { at: null, minutes: held.minutes };

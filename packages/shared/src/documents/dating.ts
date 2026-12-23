@@ -34,9 +34,10 @@ export function changeWhen(
   return [change({ case: "occurrenceSet", value })];
 }
 
-/** Whether changing when something is changes one of its dates and leaves the others. */
+/** Whether changing when something is changes one of its dates and leaves the others, which it never
+ *  does in the Budget. */
 export function changesOneDate(item: Item): boolean {
-  return item.repeat !== "" && !repeatsFromTick(item);
+  return item.repeat !== "" && !item.budget && !repeatsFromTick(item);
 }
 
 /** Makes a row repeat this often from the date it's on now, or from today without one, or stops it
