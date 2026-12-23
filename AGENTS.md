@@ -38,7 +38,7 @@ Locally, sign in without Google at `http://localhost:8787/auth/dev?email=…`, w
 
 Start the preview only when the owner asks. Add the `preview` label to the branch's pull request, `preview: copy` to load the household's latest weekly copy too, or `preview: converted copy` to also convert that copy into the new app's store. The Preview workflow replaces whatever was on the preview, comments with its address and removes the label, as `docs/deploying.md` explains. A cloud session can't run the `preview` script itself: Cloudflare refuses its upload, after the old preview is already deleted.
 
-For Wrangler's other commands, such as listing the previews' secrets, a cloud session needs a Cloudflare token and the account id:
+For Wrangler's other commands, such as listing the previews' secrets, and for the logs of the household's builds, a cloud session needs a Cloudflare token and the account id:
 
-- **Token:** in a cloud session, ask the owner for a Cloudflare token through the cloud environment's credential form, for `api.cloudflare.com`. Never ask for it in the chat. Then run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`: the session's proxy replaces it with the saved token.
+- **Token:** in a cloud session, ask the owner for a Cloudflare token through the cloud environment's credential form, for `api.cloudflare.com`. Say that it has to be a user token, created under My Profile and then API Tokens, not an account token, which can't read the builds, and name the permissions that `docs/deploying.md` lists. Never ask for it in the chat. Then run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`: the session's proxy replaces it with the saved token.
 - **Account id:** if `CLOUDFLARE_ACCOUNT_ID` isn't set, propose adding it to the cloud environment's variables. It isn't secret, but keep it out of the repository, along with the account's `workers.dev` subdomain.
