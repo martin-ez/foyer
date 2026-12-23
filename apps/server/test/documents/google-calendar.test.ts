@@ -614,6 +614,21 @@ describe("a change in Google", () => {
     expect(ana.has(missing)).toBe(false);
   });
 
+  it("deletes an event only once Google can say that its calendar is still there", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const id = await add(home, "Dinner", { when: at("2054-12-23T20:30") });
+    fakeGoogle.failingToList = true;
+    await anas.remove(anas.event("Dinner").id);
+    await ana.sync();
+    expect(ana.has(id)).toBe(true);
+
+    fakeGoogle.failingToList = false;
+    await readGoogle();
+
+    await ana.sync();
+    expect(ana.has(id)).toBe(false);
+  });
+
   describe("to something that repeats", () => {
     const yoga = {
       ...event("Yoga", "2054-12-28T17:00:00Z", "2054-12-28T18:00:00Z"),
@@ -679,6 +694,20 @@ describe("a change in Google", () => {
       await ana.sync();
       expect([ana.has(ownId), ana.has(seriesId)]).toEqual([false, false]);
       expect(anas.sees).toEqual([]);
+    });
+
+    it("deletes a series once its last date is deleted", async () => {
+      const twice = { repeat: "FREQ=DAILY;COUNT=2", repeatFrom: RepeatFrom.SCHEDULE };
+      const id = await add(home, "Fair", { when: at("2054-12-28T18:00"), ...twice });
+
+      await anas.remove(anas.dateOf("Fair", "2054-12-28"));
+      await ana.sync();
+      expect(ana.has(id)).toBe(true);
+      await anas.remove(anas.dateOf("Fair", "2054-12-29"));
+
+      await ana.sync();
+      expect(ana.has(id)).toBe(false);
+      expect(bens.sees).toEqual([]);
     });
 
     it("changes the time of every date", async () => {
@@ -892,13 +921,22 @@ describe("access to Google", () => {
     });
 
     it.each([
-      ["an event", () => change("itemSetTitle", { itemId: dinner, title: "Supper" })],
-      ["a series", () => change("itemSetTitle", { itemId: yoga, title: "Pilates" })],
+      [
+        "an event",
+        () => change("itemSetTitle", { itemId: dinner, title: "Supper" }),
+        () => [bens.sees.map(({ title }) => title), ["Supper", "Yoga"]],
+      ],
+      [
+        "a series",
+        () => change("itemSetTitle", { itemId: yoga, title: "Pilates" }),
+        () => [bens.sees.map(({ title }) => title), ["Dinner", "Pilates"]],
+      ],
       [
         "one date of a series",
         () => change("occurrenceSet", { itemId: yoga, occurrence: "2055-01-04", skipped: true }),
+        () => [bens.dates("Yoga", "2055-01-12"), ["2054-12-28T17:00:00Z", "2055-01-11T17:00:00Z"]],
       ],
-    ])("turns off, and keeps the change, when it writes %s", async (_, changed) => {
+    ])("turns off, and keeps the change, when it writes %s", async (_, changed, seen) => {
       fakeGoogle.deleteCalendar(anas.calendarId);
       await make(ana, changed());
       await readGoogle();
@@ -906,7 +944,25 @@ describe("access to Google", () => {
       await ana.sync();
       expect(ana.googleConnections.has(ana.memberId)).toBe(false);
       expect([ana.has(dinner), ana.has(yoga)]).toEqual([true, true]);
-      expect(bens.sees).toHaveLength(2);
+      const [now, wanted] = seen();
+      expect(now).toEqual(wanted);
+    });
+
+    it("deletes nothing while Google can't say whether the calendar is there", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      fakeGoogle.failingToList = true;
+      passTime(15 * minute);
+      fakeGoogle.deleteCalendar(anas.calendarId);
+      await work();
+      await ana.sync();
+      expect([ana.has(dinner), ana.has(yoga)]).toEqual([true, true]);
+
+      fakeGoogle.failingToList = false;
+      await readGoogle();
+
+      await ana.sync();
+      expect(ana.googleConnections.has(ana.memberId)).toBe(false);
+      expect([ana.has(dinner), ana.has(yoga)]).toEqual([true, true]);
     });
   });
 });

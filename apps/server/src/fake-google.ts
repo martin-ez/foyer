@@ -62,6 +62,8 @@ export class FakeGoogle {
   down = false;
   /** While true, Google refuses every event it's asked to create or change as invalid. */
   refusingEvents = false;
+  /** While true, Google fails to answer for an account's list of calendars. */
+  failingToList = false;
   /** While true, Google refreshes access without saying whose it is. */
   refreshingWithoutAccount = false;
   /** How many revocations Google has answered since the last reset. */
@@ -251,6 +253,7 @@ export class FakeGoogle {
     this.#revoked.clear();
     this.down = false;
     this.refusingEvents = false;
+    this.failingToList = false;
     this.refreshingWithoutAccount = false;
     this.revocationsAnswered = 0;
   }
@@ -610,6 +613,7 @@ export class FakeGoogle {
     const bearer = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     const held = this.#accepted(bearer, "access");
     if (!held) return Response.json({ error: { code: 401 } }, { status: 401 });
+    if (this.failingToList) return new Response("Google is down", { status: 503 });
     if (request.method !== "GET") return new Response(null, { status: 405 });
     const [calendarId] = url.pathname
       .slice(calendarListPath.length + 1)
