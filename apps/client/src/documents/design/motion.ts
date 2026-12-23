@@ -1,4 +1,5 @@
 import {
+  fewestKeyframesOf,
   keyframesOf,
   type MovedLook,
   type MovedStyle,
@@ -106,9 +107,10 @@ export class Motion {
 
 /** Moves an element once from how `look` starts to how it ends, where its own styles have it. */
 export function moveOnce(element: MovedElement, pace: Pace, look: MovedLook) {
-  const motion = new Motion(0);
-  const release = motion.bind(element, look);
-  motion.to(1, pace, release);
+  if (movesAreInstant()) return;
+  const { duration } = pace;
+  element.animate(fewestKeyframesOf(look, { from: 0, to: 1, pace }), { duration });
+  setTimeout(holdMoving(), duration);
 }
 
 function write(element: MovedElement, { transform, opacity }: MovedStyle) {

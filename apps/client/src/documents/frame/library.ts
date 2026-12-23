@@ -47,8 +47,8 @@ export type Library = {
    *  null when none does. There's no way to it but that place. */
   besideOf: (id: string) => string | null;
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
-   *  can be seen. */
-  useMenu: (open: boolean) => MenuContents;
+   *  takes touches, and `seen` whether any of it is in sight: until then it can follow later. */
+  useMenu: (open: boolean, seen: boolean) => MenuContents;
   /** The pages opened lately, and those that have the words someone typed, the best first. */
   opened: () => Found[];
   search: (words: string) => Found[];

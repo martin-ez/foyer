@@ -50,20 +50,32 @@ function useGliding(shape: string): Ref<HostInstance> {
     const element = elementOf(view.current);
     const { offsetLeft: left, offsetWidth: width } = element;
     const before = kept.current;
-    before?.stop();
     const now = { left, width, stop: () => {} };
     kept.current = now;
-    const moves = before && width > 0 && (before.left !== left || before.width !== width);
-    if (!moves || movesAreInstant()) return;
-    const motion = new Motion(0);
-    const release = motion.bind(element, {
-      translateX: track(before.left - left, 0),
-      widen: track(before.width / width, 1),
+    if (!before) return;
+    onceAllAreRead(() => {
+      before.stop();
+      const moves = width > 0 && (before.left !== left || before.width !== width);
+      if (!moves || movesAreInstant()) return;
+      const motion = new Motion(0);
+      const release = motion.bind(element, {
+        translateX: track(before.left - left, 0),
+        widen: track(before.width / width, 1),
+      });
+      now.stop = release;
+      motion.to(1, paces.strip, release);
     });
-    now.stop = release;
-    motion.to(1, paces.strip, release);
   }, [shape]);
   return view;
+}
+
+const starting: (() => void)[] = [];
+
+function onceAllAreRead(start: () => void) {
+  if (starting.push(start) > 1) return;
+  queueMicrotask(() => {
+    for (const each of starting.splice(0)) each();
+  });
 }
 
 const useStyles = stylesFrom(({ lines, radii }) => ({

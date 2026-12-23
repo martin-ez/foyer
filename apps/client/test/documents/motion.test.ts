@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Motion, type MovedElement } from "../../src/documents/design/motion";
+import { Motion, type MovedElement, moveOnce } from "../../src/documents/design/motion";
 import { track } from "../../src/documents/design/moved-look";
+import { whenStill } from "../../src/documents/design/stillness";
 import type { Pace } from "../../src/documents/design/tokens";
 
 const even: Pace = { duration: 1000, curve: [0, 0, 1, 1] };
@@ -10,6 +11,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  vi.runAllTimers();
   vi.useRealTimers();
 });
 
@@ -87,5 +89,26 @@ describe("Motion", () => {
     release();
     motion.set(0.5);
     expect(element.style).toEqual({ transform: "", opacity: "" });
+  });
+});
+
+describe("moveOnce", () => {
+  it("moves an element to where its own styles have it", () => {
+    const { element, animations } = moved();
+    moveOnce(element, even, { translateY: track(-30, 0) });
+    expect(animations[0]?.keyframes[0]).toMatchObject({ transform: "translate(0px, -30px)" });
+    expect(animations[0]?.keyframes.at(-1)).toMatchObject({ transform: "translate(0px, 0px)" });
+    expect(animations[0]?.duration).toBe(even.duration);
+    expect(element.style).toEqual({ transform: "", opacity: "" });
+  });
+
+  it("keeps work that can wait until it has landed", () => {
+    const work = vi.fn();
+    moveOnce(moved().element, even, { translateY: track(-30, 0) });
+    whenStill(work);
+    vi.advanceTimersByTime(even.duration);
+    expect(work).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(work).toHaveBeenCalledTimes(1);
   });
 });

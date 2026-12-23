@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useMemo,
@@ -21,6 +22,7 @@ import {
 } from "./beside-stage";
 import { Blocks } from "./blocks";
 import { type ColumnBox, fitOf, type WideLayout, wideLayout } from "./columns";
+import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts, useFrame } from "./frame-context";
 import { Layer, type LayerProps } from "./layer";
 import { ColumnsContext } from "./over-page";
@@ -241,6 +243,14 @@ export function Pages({
     if (prepared.length <= index + 1 || prepared === shown.current) return;
     setDrawn((before) => ({ ...before, prepared }));
   }, []);
+  useEffect(
+    () =>
+      fingerHolds.follow(() => {
+        if (!fingerHolds.get()) return;
+        setDrawn((before) => (before.prepared ? { ...before, prepared: null } : before));
+      }),
+    [],
+  );
   const open = useCallback<FrameParts["open"]>(
     (id, way, row) => places.open(id, way, row),
     [places],

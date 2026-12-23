@@ -17,17 +17,28 @@ export function useView<Read>(read: (view: HouseholdView) => Read): Read {
 }
 
 /** What `read` gives of what `store` holds, following it as it changes. A view renders again only
- *  once that's something else. */
-export function useRead<Value, Read>(store: Store<Value>, read: (value: Value) => Read): Read {
+ *  once that's something else. One that `waits`, as what's out of sight can, does so only once
+ *  nothing has moved for a moment. */
+export function useRead<Value, Read>(
+  store: Store<Value>,
+  read: (value: Value) => Read,
+  waits = false,
+): Read {
   const last = useRef<{ read: Read } | null>(null);
+  let seen: { value: Value; read: Read } | null = null;
   const look = () => {
-    const now = read(store.get());
-    if (last.current && isSame(last.current.read, now)) return last.current.read;
-    last.current = { read: now };
-    return now;
+    const value = store.get();
+    if (seen && Object.is(seen.value, value)) return seen.read;
+    const now = read(value);
+    if (!last.current || !isSame(last.current.read, now)) last.current = { read: now };
+    seen = { value, read: last.current.read };
+    return seen.read;
   };
   return useSyncExternalStore(
-    useCallback((changed) => store.follow(changed), [store]),
+    useCallback(
+      (changed) => (waits ? store.followOnceStill(changed) : store.follow(changed)),
+      [store, waits],
+    ),
     look,
   );
 }

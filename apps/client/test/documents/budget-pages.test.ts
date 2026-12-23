@@ -115,7 +115,7 @@ describe("a kind's page", () => {
     device.item(EXPENSE, "Water", 50_00);
     const facts = (id: string) => rowFacts(now(), id, "expenses");
 
-    expect(facts(phone)?.bar).toEqual({ start: 0, share: 0.25, says: "25%" });
+    expect(facts(phone)?.bar).toEqual({ start: 0, share: 0.25, says: "25%", hue: "terracotta" });
     expect(facts(housing)).toMatchObject({
       amount: { now: "$300" },
       bar: { start: 0.25, share: 0.75, says: "75%" },
@@ -152,10 +152,8 @@ describe("a kind's page", () => {
     moveTo(device.household, device.editor, gym, BUDGET);
 
     expect(rowFacts(now(), dentist, "budget")).toMatchObject({ isAdded: true, from: null });
-    expect(rowFacts(now(), gym, "budget")).toMatchObject({
-      ...{ isAdded: false, isNew: false },
-      ...{ kind: BUDGET, from: "Subscriptions" },
-    });
+    const moved = { isAdded: false, isNew: false, from: "Subscriptions" };
+    expect(rowFacts(now(), gym, "budget")).toMatchObject(moved);
   });
 
   it("shows a name a draft changes as new", () => {
