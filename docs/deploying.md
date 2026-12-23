@@ -107,7 +107,12 @@ There are two ways to deploy a branch to the preview, at `https://preview-foyer.
 
 Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
 
-With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. Nothing done there reaches the household, as long as nobody connects Google Calendar on it: the copy knows the household's own Google calendars, and would write to them.
+With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. The copy knows the household's own Google calendars, and connected to Google, the preview would write to them:
+
+- **The new app** doesn't connect Google Calendar on such a preview, and Settings says why. The script deploys it with `HOLDS_COPY` on, which tells the backend, and a preview deployed without a copy refuses to load one.
+- **Today's app** still can, so don't connect Google Calendar in it there.
+
+On a preview with a made-up household, connect only a spare Google account. The preview and the household's Worker share one Google client, and Google [ends all of an account's access to it at once](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke). So disconnecting your own account on the preview also ends the household's connection to it, until you connect it again in the household's Foyer.
 
 On your computer, sign in to Cloudflare once with `pnpm --filter @foyer/server exec wrangler login`. The workflow uses two secrets of the GitHub repository, under Settings, then Secrets and variables, then Actions:
 

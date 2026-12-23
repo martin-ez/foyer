@@ -48,6 +48,9 @@ export type Surroundings = {
   todaysCalendars: () => Promise<string[]>;
   /** Whether today's app goes on using the access a member gave Foyer. */
   todaysAppUses: (memberId: string) => Promise<boolean>;
+  /** Whether the store holds only a copy of the household's data, so it never gets access to
+   *  anyone's Google account. */
+  holdsCopy: boolean;
 };
 
 /** How Google Calendar stands in the household: whether its members can turn it on, how many did,
@@ -94,13 +97,14 @@ export class Google {
   }
 
   /** Turns Google Calendar on for the household, with the access its members gave in today's app.
-   *  Does nothing once it's on, so whoever turned it off since stays without it. */
+   *  Does nothing once it's on, so whoever turned it off since stays without it. Takes nobody's
+   *  access while the store holds a copy. */
   async turnOnWith(moved: MovedGoogle): Promise<void> {
     if (this.isAllowed()) return;
     await this.#sending(async () =>
       this.#storage.transactionSync(() => {
         this.#allow(true);
-        this.#access.take(moved);
+        if (!this.#around.holdsCopy) this.#access.take(moved);
       }),
     );
   }
@@ -147,9 +151,10 @@ export class Google {
     return { on: this.isAllowed(), ...counts };
   }
 
-  /** Turns Google Calendar on for a member with what Google sent back, or connects them again. */
+  /** Turns Google Calendar on for a member with what Google sent back, or connects them again. Fails
+   *  while the store holds a copy. */
   async connect(memberId: string, given: AccessGiven): Promise<Connected> {
-    if (!this.isAllowed()) return "failed";
+    if (!this.isAllowed() || this.#around.holdsCopy) return "failed";
     const connected = await this.#sending(() => this.#access.connect(memberId, given));
     if (connected === "connected") {
       this.#sql.exec("UPDATE google_connections SET read_at = NULL WHERE member_id = ?", memberId);
