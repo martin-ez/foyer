@@ -1,0 +1,69 @@
+import { newAppAddress } from "@foyer/shared/documents";
+import { expect } from "@playwright/test";
+import { addMadeUpPages, goTo, titleOf } from "../../web-checks/documents/new-app";
+import { signIn } from "../../web-checks/sign-in";
+import { test } from "../measure";
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page, undefined, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await addMadeUpPages(page);
+  await goTo(page, "Budget");
+});
+
+test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
+  const kind = page.getByRole("link", { name: "Open Expenses" });
+  const back = page.getByRole("button", { name: "Back to Budget" }).last();
+
+  await measure("opens a kind of the new app's Budget", {
+    prepare: async () => {
+      if (await titleOf(page, "Expenses").isVisible()) await back.tap();
+      await expect(titleOf(page, "Budget")).toBeVisible();
+    },
+    act: () => kind.tap(),
+    arrived: () => expect(titleOf(page, "Expenses")).toBeVisible(),
+  });
+  await measure("goes back to the new app's Budget", {
+    prepare: async () => {
+      if (await titleOf(page, "Expenses").isHidden()) await kind.tap();
+      await expect(titleOf(page, "Expenses")).toBeVisible();
+    },
+    act: () => back.tap(),
+    arrived: () => expect(titleOf(page, "Budget")).toBeVisible(),
+  });
+});
+
+test("types an amount, and the strip follows", async ({ page, measure }) => {
+  const amount = (words: string) =>
+    page.getByRole("button", { name: `Amount of Phone, ${words} a month` });
+  await page.getByRole("button", { name: /^Amount of Phone/ }).tap();
+  const key = (name: string) => page.getByRole("button", { name, exact: true });
+  await key("2").tap();
+
+  await measure("types an amount in the new app's Budget", {
+    prepare: async () => {
+      if (await amount("22").isVisible()) await key("Delete").tap();
+      await expect(amount("2")).toBeVisible();
+    },
+    act: () => key("2").tap(),
+    arrived: () => expect(amount("22")).toBeVisible(),
+  });
+});
+
+test("tries some changes", async ({ page, measure }) => {
+  const name = page.getByRole("textbox", { name: "The draft’s name" });
+  const drafts = page.getByRole("button", { name: "Drafts and earlier plans" }).last();
+  const tries = page.getByRole("button", { name: "Try some changes" });
+
+  await measure("lays a draft over the new app's Budget", {
+    prepare: async () => {
+      if (await name.isVisible())
+        await page.getByRole("button", { name: "Back to the plan" }).tap();
+      await expect(name).toBeHidden();
+      await drafts.tap();
+      await expect(tries).toBeVisible();
+    },
+    act: () => tries.tap(),
+    arrived: () => expect(name).toBeVisible(),
+  });
+});

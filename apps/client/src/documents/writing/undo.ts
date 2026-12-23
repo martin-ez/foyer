@@ -1,14 +1,15 @@
 import { type ChangeValue, idsChangedBy, takesBack, type Undoing } from "@foyer/shared/documents";
 import { messages } from "../frame/messages";
 import { clock } from "../household/clock";
+import { changesDrafted, draftAsNow } from "../household/drafted";
 import type { Household } from "../household/household";
 import type { PictureFiles } from "../sync/sync";
 
-/** Words someone typed in a row or a title: what it said before, what it says now, and what was
- *  chosen in it before, which is where the caret goes back to. */
+/** Words someone typed in a row or a title: what it said before, or null when that made the row, what
+ *  it says now, and what was chosen in it before, which is where the caret goes back to. */
 export type Typed<Place extends { id: string }> = {
   at: Place;
-  before: string;
+  before: string | null;
   after: string;
   from: number;
   to: number;
@@ -134,6 +135,11 @@ export class Undo<Place extends { id: string }> {
     return true;
   }
 
+  /** Forgets all of it, once what's shown isn't what it was done to, such as when a draft opens. */
+  forget() {
+    this.#entries.length = 0;
+  }
+
   #isAsLeft(part: Part<Place>): boolean {
     if ("undoing" in part) return part.undoing.isAsLeft(this.#household.view.get().rows);
     return this.#words.areAsLeft(part.typed);
@@ -149,10 +155,23 @@ export class Undo<Place extends { id: string }> {
   }
 
   #changedBy(changes: readonly ChangeValue[], make: () => void): Undoing {
-    const before = this.#household.view.get().rows;
+    const before = this.#household.view.get();
     make();
-    const after = this.#household.view.get().rows;
-    return takesBack(before, after, changes, clock.get().today);
+    const after = this.#household.view.get();
+    const { today } = clock.get();
+    const takesBackOf = (some: readonly ChangeValue[]) =>
+      takesBack(before.rows, after.rows, some, today);
+    if (!before.draft) return takesBackOf(changes);
+    const drafted = changesDrafted(before, changes);
+    const inDraft = takesBackOf(drafted);
+    const others = takesBackOf(changes.filter((each) => !drafted.includes(each)));
+    const ids = [...new Set(drafted.flatMap(idsChangedBy))].filter(
+      (id) => before.has(id) || after.has(id),
+    );
+    return {
+      changes: [...others.changes, ...draftAsNow(before, before.draft.id, ids)],
+      isAsLeft: (now) => others.isAsLeft(now) && inDraft.isAsLeft(now),
+    };
   }
 
   #note(part: Part<Place>, ids: readonly string[]): Entry<Place> {

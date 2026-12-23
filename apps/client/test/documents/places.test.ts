@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Browser } from "../../src/documents/frame/browser";
 import { OpenThings } from "../../src/documents/frame/open-things";
 import { Places } from "../../src/documents/frame/places";
 import type { Trail } from "../../src/documents/frame/trail";
+import { PretendBrowser } from "./pretend-browser";
 
 const minutes = 60_000;
 const ways: Record<string, Trail> = {
@@ -20,67 +20,6 @@ const ways: Record<string, Trail> = {
   ],
 };
 const wayTo = (id: string) => ways[id] ?? null;
-
-class PretendBrowser {
-  entries: { address: string; at: number | null }[];
-  index = 0;
-  tab: string | null = null;
-  device: string | null = null;
-  #popped: (shownAlready: boolean) => void = () => {};
-  #seen = { left: () => {}, back: () => {} };
-
-  constructor(address: string) {
-    this.entries = [{ address, at: null }];
-  }
-
-  get address() {
-    return this.entries[this.index]?.address;
-  }
-
-  load(): Browser {
-    const kept = (name: "tab" | "device") => ({
-      read: () => JSON.parse(this[name] ?? "null"),
-      write: (value: unknown) => {
-        this[name] = JSON.stringify(value);
-      },
-    });
-    return {
-      pathname: () => this.address ?? "",
-      at: () => this.entries[this.index]?.at ?? null,
-      push: (at, address) => {
-        this.entries = [...this.entries.slice(0, this.index + 1), { address, at }];
-        this.index += 1;
-      },
-      replace: (at, address) => {
-        this.entries[this.index] = { address, at };
-      },
-      go: (by) => {
-        setTimeout(() => this.go(by), 5);
-      },
-      whenPopped: (popped) => {
-        this.#popped = popped;
-      },
-      whenSeen: (seen) => {
-        this.#seen = seen;
-      },
-      entries: kept("tab"),
-      lastPlace: kept("device"),
-      now: () => Date.now(),
-    };
-  }
-
-  go(by: number, shownAlready = false) {
-    if (!this.entries[this.index + by]) return;
-    this.index += by;
-    this.#popped(shownAlready);
-  }
-
-  leaveFor(time: number) {
-    this.#seen.left();
-    vi.advanceTimersByTime(time);
-    this.#seen.back();
-  }
-}
 
 function opened(address: string, browser = new PretendBrowser(address)) {
   const open = new OpenThings();

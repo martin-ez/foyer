@@ -1,6 +1,7 @@
 import { defaultPaint, isNewAppAddress, newAppAddress } from "@foyer/shared/documents";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
+import { followDraft } from "./budget/drafts";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
 import { grain } from "./design/grain";
@@ -167,6 +168,8 @@ function Ready({
       editor.pictures.follow(),
       holding.follow(),
       followPages(household, at),
+      followDraft(household, at),
+      whenHidden(() => editor.save()),
     ];
     return () => {
       for (const stop of stops) stop();
@@ -179,6 +182,14 @@ function Ready({
       </HoldingContext>
     </EditorContext>
   );
+}
+
+function whenHidden(save: () => void): () => void {
+  const look = () => {
+    if (document.visibilityState === "hidden") save();
+  };
+  document.addEventListener("visibilitychange", look, { capture: true });
+  return () => document.removeEventListener("visibilitychange", look, { capture: true });
 }
 
 function Paper() {

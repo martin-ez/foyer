@@ -2,16 +2,36 @@ import { clone, create, type DescMessage, type MessageShape } from "@bufbuild/pr
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   afterTick,
+  asBudgetKind,
   beforeTick,
+  budgetItemValue,
   type ChangeValue,
   currentOccurrence,
   dayOf,
+  impliedByKind,
+  layDraft,
   positionAtEnd,
   type SeriesHistory,
   textOf,
   titleAndRest,
   turnsIntoText,
 } from "@foyer/shared/documents";
+import {
+  type BudgetItem,
+  BudgetItemSchema,
+  DebtStatementSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import {
+  type BudgetDraft,
+  type BudgetDraftChange,
+  BudgetDraftChangeKind,
+  BudgetDraftChangeSchema,
+  type BudgetDraftItem,
+  BudgetDraftItemSchema,
+  BudgetDraftLineSchema,
+  BudgetDraftSchema,
+  type DraftChange,
+} from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import {
   type Item,
   ItemSchema,
@@ -27,7 +47,18 @@ import {
   SpacePositionSchema,
   SpaceSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { holdsOf, type KeptAt, occurrenceId, type Rows, RowsEditor, rowsWithin } from "./rows";
+import {
+  budgetSpaceOf,
+  holdsOf,
+  type KeptAt,
+  occurrenceId,
+  planOf,
+  type Rows,
+  RowsEditor,
+  rowsWithin,
+} from "./rows";
+
+const { ADD, REMOVE } = BudgetDraftChangeKind;
 
 /** A change that waits for the household, with when it was made. */
 export type Foreseen = { change: ChangeValue; at: number };
@@ -45,6 +76,8 @@ export function foresee(
   for (const change of changes) foresight.make(change);
   return foresight.rows;
 }
+
+type KeptDraftChange = Pick<BudgetDraftChange, "id" | "draftId" | "targetId" | "change" | "target">;
 
 class Foresight {
   readonly #editor: RowsEditor;
@@ -240,7 +273,167 @@ class Foresight {
         if (household && paint) this.#editor.setHousehold({ ...household, paint });
         return;
       }
+      case "budgetSetAmount":
+        this.#setBudget(change.value.itemId, { amount: change.value.amount });
+        return;
+      case "budgetSetKind": {
+        const { itemId, kind, due } = change.value;
+        const item = this.rows.item.get(itemId);
+        if (!item?.budget) return;
+        const { task, when, repeat } = asBudgetKind(budgetItemValue(item), kind, due);
+        const dated = { when: when ? create(WhenSchema, when) : undefined };
+        this.#setItem(itemId, { task, repeat, ...(dated as Pick<Item, "when">) });
+        this.#setBudget(itemId, { kind });
+        return;
+      }
+      case "debtSetStatement": {
+        const { statementId: id, itemId, on, balance, rate } = change.value;
+        const values = { id, itemId, on, balance, ...(rate === undefined ? {} : { rate }) };
+        const made = { setBy: this.#memberId, setAt: timestampFromMs(at) };
+        const statement = create(DebtStatementSchema, { ...values, ...made });
+        this.#editor.set("debtStatement", id, statement);
+        return;
+      }
+      case "debtDeleteStatement":
+        this.#editor.delete("debtStatement", change.value.statementId);
+        return;
+      case "draftCreate":
+      case "draftFromVersion": {
+        const { draftId: id, name } = change.value;
+        const made = { madeBy: this.#memberId, madeAt: timestampFromMs(at) };
+        this.#editor.set("budgetDraft", id, create(BudgetDraftSchema, { id, name, ...made }));
+        return;
+      }
+      case "draftRename": {
+        const draft = this.#openDraft(change.value.draftId);
+        const name = change.value.name.trim();
+        if (draft) {
+          this.#editor.set("budgetDraft", draft.id, changed(BudgetDraftSchema, draft, { name }));
+        }
+        return;
+      }
+      case "draftChange":
+        if (this.#openDraft(change.value.draftId)) this.#changeDraft(change.value);
+        return;
+      case "draftUndoChange": {
+        const existing = this.#draftChangeOf(change.value.draftId, change.value.targetId);
+        if (existing) this.#takeBack(existing);
+        return;
+      }
+      case "draftUndoStatement": {
+        const existing = this.#draftChangeOf(change.value.draftId, change.value.itemId);
+        if (existing?.target.case !== "item") return;
+        const { statement: _, ...rest } = existing.target.value;
+        const value = create(BudgetDraftItemSchema, rest);
+        if (existing.change !== ADD && setsNothing(value)) this.#takeBack(existing);
+        else this.#keepDraftChange({ ...existing, target: { case: "item", value } });
+        return;
+      }
+      case "draftDiscard": {
+        const { draftId } = change.value;
+        for (const each of this.rows.budgetDraftChange.values()) {
+          if (each.draftId === draftId) this.#editor.delete("budgetDraftChange", each.id);
+        }
+        this.#editor.delete("budgetDraft", draftId);
+        return;
+      }
+      case "draftApply": {
+        const draft = this.#openDraft(change.value.draftId);
+        if (draft) this.#applyDraft(draft, change.value.today, at);
+        return;
+      }
     }
+  }
+
+  #setBudget(itemId: string, values: Partial<BudgetItem>): void {
+    const budget = this.rows.item.get(itemId)?.budget;
+    if (budget) this.#setItem(itemId, { budget: changed(BudgetItemSchema, budget, values) });
+  }
+
+  #openDraft(id: string): BudgetDraft | null {
+    const draft = this.rows.budgetDraft.get(id);
+    return draft && !draft.closedAt ? draft : null;
+  }
+
+  #draftChangeOf(draftId: string, targetId: string): BudgetDraftChange | null {
+    for (const each of this.rows.budgetDraftChange.values()) {
+      if (each.draftId === draftId && each.targetId === targetId) return each;
+    }
+    return null;
+  }
+
+  #keepDraftChange({ id, draftId, targetId, change, target }: KeptDraftChange): void {
+    const kept = create(BudgetDraftChangeSchema, { id, draftId, targetId, change, target });
+    this.#editor.set("budgetDraftChange", id, kept);
+  }
+
+  #changeDraft({ draftId, targetId, change: does, target }: DraftChange): void {
+    if (target.case === undefined) return;
+    const existing = this.#draftChangeOf(draftId, targetId);
+    const id = existing?.id ?? `${draftId} ${targetId}`;
+    const place = { id, draftId, targetId };
+    if (does === REMOVE) {
+      if (existing?.change === ADD) this.#takeBack(existing);
+      else {
+        const nothing: KeptDraftChange["target"] =
+          target.case === "item"
+            ? { case: "item", value: create(BudgetDraftItemSchema) }
+            : { case: "line", value: create(BudgetDraftLineSchema) };
+        this.#keepDraftChange({ ...place, change: REMOVE, target: nothing });
+      }
+      return;
+    }
+    if (existing?.change === REMOVE) return;
+    const change = existing?.change ?? does;
+    if (target.case === "item") {
+      const before = existing?.target.case === "item" ? existing.target.value : {};
+      const item = change === ADD ? undefined : this.rows.item.get(targetId);
+      const planned = item?.budget ? budgetItemValue(item) : null;
+      const set = valuesSet(target.value);
+      const implied = impliedByKind(planned, before, set);
+      const value = create(BudgetDraftItemSchema, { ...before, ...set, ...implied });
+      this.#keepDraftChange({ ...place, change, target: { case: "item", value } });
+      return;
+    }
+    const before = existing?.target.case === "line" ? existing.target.value : {};
+    const { parentId, budgetKind, kind, text, position } = target.value;
+    const where = existing ? {} : { parentId, budgetKind };
+    const words = valuesSet({ kind, text, position });
+    const value = Object.assign(create(BudgetDraftLineSchema, where), before, words);
+    this.#keepDraftChange({ ...place, change, target: { case: "line", value } });
+  }
+
+  #takeBack({ id, draftId, targetId }: BudgetDraftChange): void {
+    this.#editor.delete("budgetDraftChange", id);
+    for (const { id: under, draftId: ofDraft, change, target } of [
+      ...this.rows.budgetDraftChange.values(),
+    ]) {
+      const isUnder = target.case === "line" && target.value.parentId === targetId;
+      if (ofDraft === draftId && change === ADD && isUnder) {
+        this.#editor.delete("budgetDraftChange", under);
+      }
+    }
+  }
+
+  #applyDraft(draft: BudgetDraft, today: string, at: number): void {
+    const budget = budgetSpaceOf(this.rows);
+    if (!budget) return;
+    const plan = planOf(this.rows, budget.id);
+    const changes = this.rows.budgetDraftChange.values();
+    const laid = layDraft(budget.id, plan, draft.id, changes, today);
+    const known = new Set(plan.statements.map(({ id }) => id));
+    for (const item of laid.items) {
+      if (laid.marks.has(item.id)) this.#editor.set("item", item.id, item);
+    }
+    for (const line of laid.lines) {
+      if (laid.marks.has(line.id)) this.#editor.set("line", line.id, line);
+    }
+    for (const statement of laid.statements) {
+      if (!known.has(statement.id)) this.#editor.set("debtStatement", statement.id, statement);
+    }
+    for (const [id, mark] of laid.marks) if (mark === "removed") this.#delete(id);
+    const closed = changed(BudgetDraftSchema, draft, { closedAt: timestampFromMs(at) });
+    this.#editor.set("budgetDraft", draft.id, closed);
   }
 
   #has(id: string): boolean {
@@ -345,6 +538,17 @@ class Foresight {
       inside.filter(({ kind }) => kind === of).map(({ key }) => key);
     return { items: idsOf("item"), lines: idsOf("line") };
   }
+}
+
+function valuesSet<Values extends object>(values: Values): Partial<Values> {
+  const set = Object.entries(values).filter(
+    ([name, value]) => !name.startsWith("$") && value !== undefined,
+  );
+  return Object.fromEntries(set) as Partial<Values>;
+}
+
+function setsNothing(value: BudgetDraftItem): boolean {
+  return Object.keys(valuesSet(value)).length === 0;
 }
 
 function changed<Schema extends DescMessage>(

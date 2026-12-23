@@ -1,3 +1,4 @@
+import { plainText } from "@foyer/shared/documents";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
@@ -9,9 +10,13 @@ export function followPages(household: Household, places: Places): () => void {
   const { view, opened } = household;
   const names = new Map<string, string>();
   const isThere = (id: string) => !isOwnId(id) || view.get().wayTo(id) !== null;
+  const nameOf = (id: string) => {
+    const line = view.get().rows.line.get(id);
+    return view.get().item(id)?.title ?? (line && plainText(line.text));
+  };
   const look = () => {
     const { trail } = places.place.get();
-    for (const { id } of trail) names.set(id, view.get().item(id)?.title ?? names.get(id) ?? "");
+    for (const { id } of trail) names.set(id, nameOf(id) ?? names.get(id) ?? "");
     const gone = trail.findIndex(({ id }) => !isThere(id));
     const { id } = trail[gone] ?? {};
     if (id === undefined) {

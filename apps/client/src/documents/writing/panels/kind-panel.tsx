@@ -17,9 +17,11 @@ const looks: Partial<Record<RowKind, TextKind>> = {
 export function KindPanel({ kind }: { kind: RowKind | null }) {
   const editor = useEditor();
   const styles = useStyles();
+  const onlyWords = editor.on.get()?.paper.onlyWords ?? false;
+  const kinds = lineKinds.filter((each) => !onlyWords || each.kind !== "task");
   return (
     <View role="radiogroup" aria-label="Kind of line" style={styles.kinds}>
-      {lineKinds.map((each) => {
+      {kinds.map((each) => {
         const isChosen = each.kind === kind;
         return (
           <Pressable

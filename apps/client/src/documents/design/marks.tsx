@@ -70,6 +70,7 @@ export function ItemMark({
           <path d={itemIcons[mark.icon]} stroke={colour} strokeWidth={lines.itemIcon} />
         </Drawing>
       ) : null}
+      {mark.kind === "square" ? <KindSquare hue={mark.hue} size={large ? 17 : 14} /> : null}
     </View>
   );
 }
@@ -126,6 +127,14 @@ const tabs = {
   tall: { width: 12, height: 18, round: 1.5 },
   large: { width: 17, height: 25, round: 2 },
 };
+
+/** The square of a kind of the Budget, in its colour, `size` points wide. */
+export function KindSquare({ hue, size }: { hue: Hue; size: 11 | 14 | 15 | 17 }) {
+  const { colours, grow } = useDesign();
+  const styles = useStyles();
+  const side = { width: grow(size), height: grow(size) };
+  return <View style={[styles.square, side, { backgroundColor: colours.hues[hue].own }]} />;
+}
 
 const largePictures = 1.2;
 const tickBox = { width: 28, height: 24 };
@@ -212,6 +221,7 @@ function Leaf({
 const useStyles = stylesFrom(({ sizes, grow }) => ({
   box: { width: sizes.mark, height: sizes.mark, ...centred, ...fromCorner },
   large: { width: sizes.titleMark, height: sizes.titleMark, ...centred, ...fromCorner },
+  square: { borderRadius: grow(4), opacity: 0.82 },
   more: { height: sizes.mark, justifyContent: "center", marginRight: grow(2) },
   unfold: {
     transitionProperty: "transform",

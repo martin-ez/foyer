@@ -113,7 +113,7 @@ export class Holding {
   }
 
   /** What can be done with the chosen rows. */
-  get can(): { up: boolean; down: boolean; inside: boolean; out: boolean } {
+  get can(): { up: boolean; down: boolean; inside: boolean; out: boolean; send: boolean } {
     const { paper, ids } = this.chosen.get() ?? { paper: null, ids: [] };
     const { moves } = this.#editor;
     return {
@@ -121,6 +121,7 @@ export class Holding {
       down: moves.canStep(ids, "down"),
       inside: moves.canPutInside(ids),
       out: paper !== null && this.#parentOf(ids[0]) !== paper.id,
+      send: moves.canSend(ids),
     };
   }
 

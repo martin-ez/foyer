@@ -1,4 +1,4 @@
-import { use, useLayoutEffect, useRef } from "react";
+import { type ReactNode, use, useLayoutEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
@@ -29,12 +29,15 @@ export function Bar({
   paint,
   titleGone,
   onTop,
+  end,
 }: {
   name: string;
   /** The watercolour behind the bar on a place, or null on an item's page. */
   paint: { seed: string; hue: Hue } | null;
   titleGone: Store<boolean>;
   onTop: () => void;
+  /** What's at the end of the bar, such as a button of the page's own. */
+  end?: ReactNode;
 }) {
   const { places, openMenu, library } = useFrame();
   const trail = use(PageTrailContext);
@@ -88,6 +91,7 @@ export function Bar({
         </MovedView>
       </View>
       <OfflineSign />
+      {end}
     </View>
   );
 

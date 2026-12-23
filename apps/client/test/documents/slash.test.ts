@@ -28,6 +28,11 @@ describe("slashChoices", () => {
     expect(names("", true)).toEqual(["Text", ...others]);
   });
 
+  it("offers only kinds of words where only words go", () => {
+    const kinds = slashChoices("", false, true).map(({ name }) => name);
+    expect(kinds).toEqual(["Heading", "Small heading", "Bullets", "Numbers"]);
+  });
+
   it("narrows to those with a word that starts with what's typed", () => {
     expect(names("hea")).toEqual(["Heading", "Small heading"]);
     expect(names("ding")).toEqual([]);

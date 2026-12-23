@@ -2,7 +2,7 @@ import { holdsWords, linkAlone, type PictureValue, type RowKind } from "@foyer/s
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { stylesFrom, useDesign } from "../design/design";
+import { stylesFrom } from "../design/design";
 import { hasMouse } from "../design/device";
 import { ItemName } from "../design/item-name";
 import { ItemMark, MoreInside, UnfoldMark } from "../design/marks";
@@ -26,7 +26,8 @@ import { useEditor, useOn } from "./editor-context";
 import { LineWords, useLineWords, useNamesIn } from "./line-words";
 import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
-import { RowPlace, useRowParts } from "./row-place";
+import { OpenArrow, useRowParts } from "./row-pieces";
+import { RowPlace } from "./row-place";
 import { kindName } from "./slash";
 import { TypingField } from "./typing-field";
 import { piecesOf } from "./words";
@@ -201,6 +202,7 @@ function LineOf({
   number: number | null;
   alone: boolean;
 }) {
+  const { paper } = at;
   const styles = useStyles();
   const parts = useRowParts(at.id);
   const now = useLineWords(at, line.text, writer, parts);
@@ -246,8 +248,10 @@ function LineOf({
           />
         </View>
       </View>
-      {on && words !== "" ? <OpenArrow name={words} beside={false} at={top} /> : null}
-      {on && isPlain && words === "" ? <AddPicture /> : null}
+      {on && words !== "" && !paper.onlyWords ? (
+        <OpenArrow name={words} beside={false} at={top} />
+      ) : null}
+      {on && isPlain && words === "" && !paper.onlyWords ? <AddPicture /> : null}
     </RowPlace>
   );
 }
@@ -288,36 +292,6 @@ function UnknownLine({ at, line, writer }: { at: At; line: LineFacts; writer: Wr
   );
 }
 
-function OpenArrow({
-  name,
-  beside,
-  at,
-}: {
-  name: string;
-  beside: boolean;
-  at?: { paddingTop: number };
-}) {
-  const editor = useEditor();
-  const { grow } = useDesign();
-  const styles = useStyles();
-  return (
-    <Pressable
-      role="button"
-      aria-label={`Open ${name}`}
-      {...keepsCaret}
-      onPress={() => editor.open()}
-      style={[
-        styles.arrow,
-        hasMouse() && styles.narrowArrow,
-        beside && styles.arrowBeside,
-        at && { top: at.paddingTop - grow(7) },
-      ]}
-    >
-      <Picture icon="open" size={16} line="strong" tone="faint" />
-    </Pressable>
-  );
-}
-
 const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   writable: { cursor: "text" } as object,
   item: {
@@ -348,19 +322,6 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  arrow: {
-    position: "absolute",
-    zIndex: 2,
-    right: 0,
-    top: 0,
-    width: grow(40),
-    height: grow(40),
-    alignItems: "flex-end",
-    justifyContent: "center",
-    paddingRight: grow(3),
-  },
-  narrowArrow: { width: grow(26) },
-  arrowBeside: { right: grow(36) },
   line: {
     flexDirection: "row",
     gap: spacing.beside,

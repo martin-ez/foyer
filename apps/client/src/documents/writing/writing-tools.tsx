@@ -2,6 +2,8 @@ import type { RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type HostInstance, ScrollView, View } from "react-native";
+import { BudgetPanel, onBudget } from "../budget/budget-tools";
+import { factsOfKind } from "../budget/kinds";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { useCovers } from "../frame/covered";
@@ -58,6 +60,7 @@ function Tools({ on }: { on: On }) {
       <View style={{ height: under, backgroundColor: colours.hues[hue].panel }}>
         {on.panel ? (
           <PanelPlace key={on.panel} panel={on.panel}>
+            {facts.budget ? <BudgetPanel panel={on.panel} facts={facts.budget} /> : null}
             {on.panel === "kind" ? <KindPanel kind={facts.kind} /> : null}
             {on.panel === "date" ? (
               <DatePanel when={facts.when} repeat={facts.repeat} hue={hue} />
@@ -78,6 +81,13 @@ const names: Record<Panel, string> = {
   date: "Date",
   space: "Space",
   icon: "Icon",
+  budgetKind: "Kind",
+  amount: "Amount",
+  often: "How often",
+  due: "When it’s due",
+  paid: "How it’s paid",
+  owed: "What’s owed",
+  rate: "What’s owed",
 };
 
 function PanelPlace({ panel, children }: { panel: Panel; children: ReactNode }) {
@@ -115,7 +125,8 @@ function useHeightUnderToolbar(panel: Panel | null): number {
   return panel ? tall : Math.max(keyboard, kept);
 }
 
-function useFactsOf({ id }: On) {
+function useFactsOf(on: On) {
+  const { id } = on;
   const clock = useClock();
   return useView((view) => {
     const item = view.item(id);
@@ -123,16 +134,19 @@ function useFactsOf({ id }: On) {
     const parent = view.item(item?.id ?? line?.parentId ?? "");
     if (!parent) return null;
     const { spaceId } = parent;
+    const budget = onBudget(view, on);
+    const kindOf = budget?.kind ?? (parent.budget && factsOfKind(parent.budget.kind));
     const space = {
       id: spaceId,
       name: spaceName(view, spaceId) || "No name",
-      hue: hueOf(view, spaceId),
+      hue: kindOf?.hue ?? hueOf(view, spaceId),
     };
     const when = item
       ? itemFacts(view, item, { clock, since: Number.POSITIVE_INFINITY }).when
       : null;
     const plainItem = item && { ...item, icon: "" };
     return {
+      budget,
       kind: line ? (line.kind as RowKind) : null,
       isPicture: line?.kind === LineKind.PICTURE,
       task: item?.task ?? false,

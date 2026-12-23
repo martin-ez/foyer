@@ -9,7 +9,8 @@ import type { Writer } from "../sync/sync";
 import type { At } from "../writing/editor";
 import { useEditor } from "../writing/editor-context";
 import { LineWords, useLineWords } from "../writing/line-words";
-import { RowPlace, useRowParts } from "../writing/row-place";
+import { useRowParts } from "../writing/row-pieces";
+import { RowPlace } from "../writing/row-place";
 import { Photo } from "./photo";
 
 /** A picture on a line of its own, whole, with what it shows under it when someone wrote that. A

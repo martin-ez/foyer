@@ -8,7 +8,9 @@ import { Store } from "../frame/store";
 import { foresee } from "../sync/foresee";
 import type { RefusedChange } from "../sync/outbox";
 import type { Rows } from "../sync/rows";
-import type { PictureFiles, Sync, SyncState } from "../sync/sync";
+import type { PictureFiles, Sync, SyncState, Writer } from "../sync/sync";
+import { clock } from "./clock";
+import { changesInDraft, changesPlan, rowsWithDraft } from "./drafted";
 import { HouseholdView } from "./view";
 
 /** The household as the pages show it, in step with `sync`. What the person does shows at once, and
@@ -29,12 +31,14 @@ export class Household {
   readonly signOut: () => void;
   /** The pages opened since the app was, the last one first. */
   readonly opened: string[] = [];
+  /** The draft of the Budget laid over the plan, or null for the plan as it is. */
+  readonly draft = new Store<string | null>(null);
   readonly #sync: Sync;
   readonly #gone = new Map<string, string>();
-  #draft: { changes: readonly ChangeValue[]; at: number } | null = null;
+  #typed: { changes: readonly ChangeValue[]; at: number } | null = null;
   #acts = 0;
   #dropWait = () => {};
-  #shown: { rows: Rows; draft: unknown } | null = null;
+  #shown: { rows: Rows; typed: unknown; draftId: string | null; today: string } | null = null;
 
   constructor(sync: Sync, signOut: () => void) {
     this.#sync = sync;
@@ -52,13 +56,16 @@ export class Household {
   /** Follows the household until the function it gives is called. */
   follow(): () => void {
     this.#show();
-    const stop = this.#sync.subscribe(() => {
-      this.#dropWait();
-      if (this.#acts > 0) this.#show();
-      else this.#dropWait = afterMoves(() => this.#show());
-    });
+    const stops = [
+      this.#sync.subscribe(() => {
+        this.#dropWait();
+        if (this.#acts > 0) this.#show();
+        else this.#dropWait = afterMoves(() => this.#show());
+      }),
+      clock.follow(() => this.#show()),
+    ];
     return () => {
-      stop();
+      for (const stop of stops) stop();
       this.#dropWait();
     };
   }
@@ -73,12 +80,15 @@ export class Household {
     }
   }
 
-  /** Makes the changes one thing the person did takes, all or none. When they need a connection
-   *  that isn't there, it says so and gives false. */
+  /** Makes the changes one thing the person did takes, all or none. While a draft of the Budget is
+   *  open, those to the plan go in the draft. When they need a connection that isn't there, it says
+   *  so and gives false. */
   make(...changes: ChangeValue[]): boolean {
     if (changes.length === 0) return true;
-    const made = this.act(() => this.#sync.make(...changes));
-    if (!made) messages.say(offlineWords);
+    const view = this.view.get();
+    const all = view.draft ? changesInDraft(view, view.draft.id, changes) : changes;
+    const made = all.length === 0 || this.act(() => this.#sync.make(...all));
+    if (!made) messages.say(this.#offlineWords(changes));
     return made;
   }
 
@@ -97,10 +107,49 @@ export class Household {
     this.#sync.tryPictureAgain(pictureId);
   }
 
+  /** Lays a draft of the Budget over the plan, or for null, shows the plan again. */
+  openDraft(draftId: string | null) {
+    messages.drop();
+    this.draft.set(draftId);
+    this.act(() => this.#show());
+  }
+
   /** Shows changes nobody has made yet, only here, or none any more for null. */
-  setDraft(changes: readonly ChangeValue[] | null) {
-    this.#draft = changes && { changes, at: Date.now() };
+  showTyped(changes: readonly ChangeValue[] | null) {
+    this.#typed = changes && { changes, at: Date.now() };
     this.#show();
+  }
+
+  /** Whether an item or a line is in the Budget. */
+  isInBudget(id: string): boolean {
+    const { rows, budget } = this.view.get();
+    const { spaceId } = rows.item.get(id) ?? rows.line.get(id) ?? {};
+    return budget !== undefined && (spaceId === budget.id || id === budget.id);
+  }
+
+  /** Whether an item or a line can only change in the draft that's open. */
+  isDrafted(id: string): boolean {
+    return this.view.get().draft !== null && this.isInBudget(id);
+  }
+
+  /** Whether an open draft takes out an item or a line, or what it's in. */
+  isTakenOut(id: string): boolean {
+    const { draft, rows } = this.view.get();
+    const { parentId = "" } = rows.line.get(id) ?? {};
+    return [id, parentId].some((each) => draft?.marks.get(each) === "removed");
+  }
+
+  /** Who else is writing in an item's name or a line, or null. In a draft, nobody writes over
+   *  anyone in the plan. */
+  writerOf(id: string): Writer | null {
+    return this.isDrafted(id) ? null : (this.writers.get().get(id) ?? null);
+  }
+
+  /** Why words that are already there can't change now. */
+  whyNot(id: string): string {
+    const writer = this.writerOf(id);
+    if (writer) return `${this.nameOf(writer.memberId)} is writing here`;
+    return this.isInBudget(id) ? offlineBudgetWords : offlineWords;
   }
 
   /** The colour of a member's pen. */
@@ -133,12 +182,14 @@ export class Household {
 
   #show() {
     const { rows, loaded, complete, connection, writers, pictures, waiting } = this.#sync.state;
-    const draft = this.#draft;
-    if (this.#shown?.rows !== rows || this.#shown.draft !== draft) {
-      this.#shown = { rows, draft };
-      const drafted = draft?.changes.map((change) => ({ change, at: draft.at })) ?? [];
-      const shown = foresee(rows, drafted, this.memberId);
-      this.view.set(new HouseholdView(shown, this.view.get()));
+    const typed = this.#typed;
+    const [draftId, { today }] = [this.draft.get(), clock.get()];
+    const before = this.#shown;
+    const isSame = before?.rows === rows && before.typed === typed && before.draftId === draftId;
+    if (!isSame || before.today !== today) {
+      this.#shown = { rows, typed, draftId, today };
+      this.view.set(this.#viewOf(rows, draftId, today));
+      if (draftId !== null && !this.view.get().draft) this.#draftGone(draftId);
     }
     this.connection.take(connection, waiting);
     this.writers.set(writers);
@@ -147,11 +198,45 @@ export class Household {
     if (complete || !this.connection.online.get()) this.complete.set(true);
     if (this.complete.get() || rows.item.size > 0) this.ready.set(true);
   }
+
+  #viewOf(rows: Rows, draftId: string | null, today: string): HouseholdView {
+    const last = this.view.get();
+    const typed = this.#typed;
+    const changes = typed?.changes.map((change) => ({ change, at: typed.at })) ?? [];
+    const laid = draftId === null ? null : rowsWithDraft(rows, draftId, today);
+    const shown = foresee(laid?.rows ?? rows, changes, this.memberId);
+    if (!laid || draftId === null) return new HouseholdView(shown, last);
+    const { marks, changes: count, dropped } = laid;
+    const plan = new HouseholdView(rows, last.asPlanned);
+    return new HouseholdView(shown, last, { id: draftId, plan, marks, changes: count, dropped });
+  }
+
+  #draftGone(draftId: string) {
+    this.draft.set(null);
+    const closed = this.view.get().rows.budgetDraft.get(draftId);
+    messages.say(
+      closed ? `“${closed.name}” is the plan now` : "The draft is gone. The plan is as it was",
+    );
+  }
+
+  #offlineWords(changes: readonly ChangeValue[]): string {
+    const view = this.view.get();
+    return changes.some((each) => isOfBudget(each) || changesPlan(view, each))
+      ? offlineBudgetWords
+      : offlineWords;
+  }
 }
+
+/** What's said when the Budget can't change without a connection. */
+export const offlineBudgetWords = "You’re offline. The Budget can change once you’re back";
 
 /** What's said when words that are already there can't change. */
 export const offlineWords =
   "You’re offline. You can add lines, but not change the words already here";
+
+function isOfBudget({ case: does }: ChangeValue): boolean {
+  return /^(budget|debt|draft)/.test(does ?? "");
+}
 
 function isMemberColour(colour: string): colour is MemberColour {
   return (memberColours as readonly string[]).includes(colour);

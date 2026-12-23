@@ -2,13 +2,14 @@ import { type Item, RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
 import { newId } from "../id";
 import type { RepeatRule } from "../repeat";
 import { type ChangeValue, change, type DocumentRow, turnIntoItem } from "./actions";
+import { changeDue } from "./budget-actions";
 import { dayOf, movedTo, type WhenValue } from "./item";
 import { formatRepeat, repeatOn } from "./repeat";
 import { type OccurrenceValue, repeatsFromTick } from "./series";
 
 /** Changes when a row of a document is, or takes its date away for null. A line of text becomes an
  *  item on that date. Something that repeats changes only the date it's on now, `current`, and stops
- *  repeating without one. */
+ *  repeating without one, but a budget item keeps a date, and is due on the new one from then on. */
 export function changeWhen(
   row: DocumentRow,
   when: WhenValue | null,
@@ -18,6 +19,10 @@ export function changeWhen(
     return when ? [...turnIntoItem(row.line, false), setsWhen(row.id, when)] : [];
   }
   const { item } = row;
+  if (item.budget) {
+    const due = item.when?.starts ?? "";
+    return due && when ? changeDue(item, dayOf(when.starts), due) : [];
+  }
   if (!when) {
     const stops = item.repeat === "" ? [] : [setsRepeat(item.id, "", RepeatFrom.UNSPECIFIED)];
     return item.when ? [...stops, setsWhen(item.id, null)] : stops;

@@ -52,7 +52,7 @@ export function SelectionBar({ chosen }: { chosen: Chosen }) {
               onPress={() => holding.putInside()}
             />
           )}
-          <Action name="Move to" can onPress={() => holding.sending.set(true)}>
+          <Action name="Move to" can={can.send} onPress={() => holding.sending.set(true)}>
             <SpaceTab hue="inbox" size="tall" />
           </Action>
           <Action name="Delete" icon="delete" can onPress={() => holding.delete()} />

@@ -5,7 +5,7 @@ import { type PageRows, placeUnder } from "./place-under";
 const nothingHeld = { ids: [], wereInside: false, hasHeading: false };
 
 /** Lets files dragged from outside Foyer drop between the rows of a page, until what it gives is
- *  called. Elsewhere on the screen nothing happens to them. */
+ *  called. Elsewhere on the screen, and on a page for words only, nothing happens to them. */
 export function followDrops(
   page: PageRows,
   { over, dropping }: Holding,
@@ -13,7 +13,7 @@ export function followDrops(
 ): () => void {
   const has = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes("Files") === true;
   const isHere = ({ target }: DragEvent) =>
-    target instanceof Node && page.parts.scroll?.contains(target) === true;
+    !page.paper.onlyWords && target instanceof Node && page.parts.scroll?.contains(target) === true;
   const leave = () => {
     if (dropping.get() !== page.paper) return;
     dropping.set(null);

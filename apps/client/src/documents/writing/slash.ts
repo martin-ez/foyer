@@ -22,11 +22,13 @@ export function slashWord(text: string): string | null {
 const picture: SlashChoice = { kind: LineKind.PICTURE, name: "Picture" };
 
 /** What a line can become, or have in its place, of what has a word that starts with `typed`. What
- *  it is already is left out: `isTask` says that it's a task, and text otherwise. */
-export function slashChoices(typed: string, isTask = false): SlashChoice[] {
+ *  it is already is left out: `isTask` says that it's a task, and text otherwise. `onlyWords` leaves
+ *  out a task and a picture too. */
+export function slashChoices(typed: string, isTask = false, onlyWords = false): SlashChoice[] {
   const [task, others] = [lineKinds.slice(-1), lineKinds.slice(0, -1)];
   const [text, ...rest] = others;
-  const all = [...(isTask && text ? [text] : task), picture, ...rest];
+  const first = onlyWords ? [] : [...(isTask && text ? [text] : task), picture];
+  const all = [...first, ...rest];
   const word = typed.trim().toLowerCase();
   return all.filter(({ name }) => ` ${name.toLowerCase()}`.includes(` ${word}`));
 }

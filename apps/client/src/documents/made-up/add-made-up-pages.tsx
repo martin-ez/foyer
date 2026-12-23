@@ -12,12 +12,12 @@ export function AddMadeUpPages() {
   const household = useHousehold();
   const styles = useStyles();
   const add = () => {
-    const { inbox } = household.view.get();
+    const { inbox, budget } = household.view.get();
     if (!inbox || !household.connection.online.get()) {
       messages.say("You’re offline. Try again once you’re back");
       return;
     }
-    const groups = madeUpChanges(inbox.id, clock.get());
+    const groups = madeUpChanges({ inboxId: inbox.id, budgetId: budget?.id ?? null }, clock.get());
     if (groups.every((changes) => household.make(...changes))) {
       messages.say("The made-up pages are in the menu");
     }
@@ -25,8 +25,8 @@ export function AddMadeUpPages() {
   return (
     <View style={styles.part}>
       <Words kind="text">
-        A few spaces to write in and try things with. Everyone in the household gets them, but for
-        the one that’s only yours.
+        A few spaces to write in and try things with, and a plan for the Budget. Everyone in the
+        household gets them, but for the space that’s only yours.
       </Words>
       <Button title="Add made-up pages" onPress={add} />
     </View>

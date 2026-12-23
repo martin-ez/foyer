@@ -24,7 +24,8 @@ import { type NameOf, piecesOf, shownIn } from "./words";
 /** Where rows land: in a document, after another row of it, or at its start for null. */
 export type Landing = { parentId: string; after: string | null };
 
-type Doing = {
+/** What makes changes as one thing someone did, and takes it back. */
+export type Doing = {
   make(...changes: ChangeValue[]): Done | null;
   takeBack(done: Done): void;
 };
@@ -106,6 +107,11 @@ export class Moves {
           : "";
     const words = `${this.#namesOf(rows)} ${are(rows)} in ${spaceName(view, spaceId)}${sees}`;
     return this.#do(moveRowsToEnd({ id: spaceId, rows: view.rowsIn(spaceId) }, rows), words);
+  }
+
+  /** Whether rows can go to a space. Nothing leaves the Budget. */
+  canSend(ids: readonly string[]): boolean {
+    return !ids.some((id) => this.#household.isInBudget(id));
   }
 
   /** Deletes rows. Asks first when any of them has ink, which this app can't show, and does `then`

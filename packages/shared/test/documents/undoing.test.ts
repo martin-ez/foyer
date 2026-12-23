@@ -2,11 +2,18 @@ import { create } from "@bufbuild/protobuf";
 import {
   type ChangeValue,
   change,
+  changeAmount,
   changeTick,
   newId,
   type Things,
   takesBack,
 } from "@foyer/shared/documents";
+import {
+  BudgetItemSchema,
+  BudgetKind,
+  type DebtStatement,
+  DebtStatementSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import {
   type Item,
   ItemSchema,
@@ -29,13 +36,24 @@ const line = (values: Partial<Line> = {}) =>
     values,
   );
 
-function things(rows: (Item | Line)[], occurrences: Occurrence[] = []): Things {
+const statement = (values: Partial<DebtStatement> = {}) =>
+  Object.assign(
+    create(DebtStatementSchema, { id: other, itemId: id, on: today, balance: 4_000_00n }),
+    values,
+  );
+
+function things(
+  rows: (Item | Line)[],
+  occurrences: Occurrence[] = [],
+  statements: DebtStatement[] = [],
+): Things {
   const items = rows.filter((row): row is Item => "title" in row);
   const lines = rows.filter((row): row is Line => "text" in row);
   return {
     item: new Map(items.map((row) => [row.id, row])),
     line: new Map(lines.map((row) => [row.id, row])),
     occurrence: new Map(occurrences.map((row) => [row.occurrence, row])),
+    debtStatement: new Map(statements.map((row) => [row.id, row])),
   };
 }
 
@@ -133,6 +151,63 @@ describe("taking back what someone did", () => {
     expect(undone([])).toMatchObject([
       { case: "occurrenceSet", value: { occurrence, skipped: false } },
     ]);
+  });
+});
+
+describe("taking back what someone did in the Budget", () => {
+  const { BUDGET, SUBSCRIPTION } = BudgetKind;
+  const monthly = "FREQ=MONTHLY;BYMONTHDAY=1";
+  const priced = (kind: BudgetKind, amount: bigint, values: Partial<Item> = {}) =>
+    item({ budget: create(BudgetItemSchema, { kind, amount }), ...values });
+
+  it("puts back an amount", () => {
+    const { changes } = back(
+      things([priced(SUBSCRIPTION, 36_99n)]),
+      things([priced(SUBSCRIPTION, 40_00n)]),
+      ...changeAmount(id, 40_00),
+    );
+    expect(changes).toMatchObject([
+      { case: "budgetSetAmount", value: { itemId: id, amount: 36_99n } },
+    ]);
+  });
+
+  it("puts back a kind with the place it had, and what the new one couldn't keep", () => {
+    const kind = change({ case: "budgetSetKind", value: { itemId: id, kind: BUDGET, due: "" } });
+    const moves = change({ case: "move", value: { id, parentId: home, position: "D" } });
+    const { changes, isAsLeft } = back(
+      things([priced(SUBSCRIPTION, 36_99n, { when, repeat: "FREQ=WEEKLY", task: true })]),
+      things([priced(BUDGET, 36_99n, { repeat: monthly, position: "D" })]),
+      kind,
+      moves,
+    );
+    expect(changes).toMatchObject([
+      { case: "budgetSetKind", value: { itemId: id, kind: SUBSCRIPTION, due: today } },
+      { case: "itemSetRepeat", value: { itemId: id, repeat: "FREQ=WEEKLY" } },
+      { case: "itemSetTask", value: { itemId: id, task: true } },
+      { case: "move", value: { id, parentId: home, position: "B" } },
+    ]);
+    const since = priced(SUBSCRIPTION, 36_99n, { when, repeat: monthly, position: "E" });
+    expect(isAsLeft(things([since]))).toBe(false);
+  });
+
+  it("deletes a statement they made, and makes one they deleted again", () => {
+    const [before, after] = [things([item()]), things([item()], [], [statement({ rate: 19_90 })])];
+    const sets = change({
+      case: "debtSetStatement",
+      value: { statementId: other, itemId: id, on: today, balance: 4_000_00n, rate: 19_90 },
+    });
+    expect(back(before, after, sets).changes).toMatchObject([
+      { case: "debtDeleteStatement", value: { statementId: other } },
+    ]);
+
+    const deletes = change({ case: "debtDeleteStatement", value: { statementId: other } });
+    const [again, ...more] = back(after, before, deletes).changes;
+    expect(again).toMatchObject({
+      case: "debtSetStatement",
+      value: { itemId: id, on: today, balance: 4_000_00n, rate: 19_90 },
+    });
+    expect(again?.value).not.toMatchObject({ statementId: other });
+    expect(more).toEqual([]);
   });
 });
 

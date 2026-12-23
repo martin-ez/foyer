@@ -83,10 +83,10 @@ describe("chosen rows", () => {
     holding.lift(page.paper, ids[1] ?? "");
     holding.letGo(false);
     holding.toggle(ids[2] ?? "");
-    expect(holding.can).toEqual({ up: true, down: false, inside: true, out: false });
+    expect(holding.can).toEqual({ up: true, down: false, inside: true, out: false, send: true });
     holding.putInside();
     expect(page.page).toEqual(["[ ] Shopping", "  Milk", "  Bread"]);
-    expect(holding.can).toEqual({ up: false, down: false, inside: false, out: true });
+    expect(holding.can).toEqual({ up: false, down: false, inside: false, out: true, send: true });
     holding.takeOut();
     holding.step("up");
     expect(page.page).toEqual(["Milk", "Bread", "[ ] Shopping"]);
