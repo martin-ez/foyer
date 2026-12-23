@@ -4,10 +4,9 @@ package foyer.documents.v1;
 
 import "foyer/documents/v1/item.proto";
 
-// Keeps what a member sees in step with a calendar called Foyer in their own Google account, and
-// shows them their other Google calendars, only to read. Calls carry the session, as
-// SessionService's do, and are for the member signed in. They fail as unauthenticated when nobody
-// is, and as a failed precondition while the household can't turn on Google Calendar.
+// Keeps what the member signed in sees in step with a Foyer calendar in their Google account, and
+// shows them their other calendars. Fails as unauthenticated when nobody is signed in, and as a
+// failed precondition while the household can't turn on Google Calendar.
 service GoogleCalendarService {
   // Returns the address the app opens to ask Google for access, in the account the member signs in
   // with: to a calendar Foyer makes, and to read their other ones. Also used to connect again. Fails
@@ -38,10 +37,9 @@ message StartConnectingRequest {
 }
 
 message StartConnectingResponse {
-  // Opened in the same tab on the web, and in the system's sign-in sheet on the iPad. Google then
-  // returns to the backend, which returns to the web app at /new/settings or to
-  // foyer://google-calendar, with a google-calendar-error, or error on the iPad, when it didn't
-  // connect.
+  // Where the member lets Foyer in. It ends at /new/settings on the web, or at
+  // foyer://google-calendar on the iPad, with a google-calendar-error, or an error on the iPad, when
+  // it didn't connect.
   string address = 1;
 }
 

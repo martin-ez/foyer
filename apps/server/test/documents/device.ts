@@ -50,8 +50,8 @@ export async function runAlarm(): Promise<boolean> {
 const devices: Device[] = [];
 
 /** Joins a member and gives them a device, which has downloaded everything they see. */
-export async function join(name: string): Promise<Device> {
-  const member = { id: newId(), name };
+export async function join(name: string, id = newId()): Promise<Device> {
+  const member = { id, name };
   await theStore().join(member);
   const device = new Device(member.id);
   devices.push(device);

@@ -592,7 +592,7 @@ export class FakeGoogle {
     const events = [...calendar.events.values()]
       .filter((event) =>
         since === null
-          ? event.status !== "cancelled" || event.recurringEventId !== undefined
+          ? event.status !== "cancelled" || isCancelledDate(calendar, event)
           : event.version > since,
       )
       .sort((a, b) => a.version - b.version);
@@ -1028,4 +1028,9 @@ function escapeHtml(text: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function isCancelledDate({ events }: FakeCalendar, { recurringEventId }: FakeEvent): boolean {
+  const series = events.get(recurringEventId ?? "");
+  return series !== undefined && series.status !== "cancelled";
 }

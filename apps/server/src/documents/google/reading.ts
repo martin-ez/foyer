@@ -39,8 +39,7 @@ import { canBeIn, changedDate, dateWanted, ownItemOn } from "./wanted";
 
 const day = 24 * 60 * 60 * 1000;
 
-/** How far ahead Foyer looks for the next date of a series whose dates it can't count. */
-const nextReach = 2 * 366 * day;
+const furthestNextDate = 2 * 366 * day;
 
 type Next = NonNullable<EventValues["next"]>;
 
@@ -144,7 +143,7 @@ export class Reader {
       const copy = this.#copies.at(memberId, event.id);
       if (error instanceof HeldElsewhere) {
         if (copy) this.#copies.keep(memberId, { ...copy, etag: "" });
-        if (copy) this.#copies.queue(memberId, copy.itemId);
+        if (copy) this.#copies.queueUnlessWaiting(memberId, copy.itemId);
         return false;
       }
       if (!(error instanceof Refusal)) throw error;
@@ -428,7 +427,7 @@ export class Reader {
 
   async #nextOf(seriesId: string, values: EventValues): Promise<Next | null> {
     const now = Date.now();
-    const within = { timeMin: now, timeMax: now + nextReach };
+    const within = { timeMin: now, timeMax: now + furthestNextDate };
     const answer = await this.#calendar.ask((access, id) =>
       listInstances(access, id, seriesId, within),
     );

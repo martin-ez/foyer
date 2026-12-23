@@ -18,12 +18,9 @@ import { valuesIn } from "./event";
 
 const minute = 60_000;
 
-/** How often a member's other calendars are read while they have Foyer open, and while they don't. */
-export const otherReadIntervals = { here: 5 * minute, away: 60 * minute };
+const otherReadIntervals = { whileOpen: 5 * minute, whileClosed: 60 * minute };
 
-/** The title of an event the member only sees when they're busy for, or of a private one without a
- *  title. */
-export const busyEvent = "Busy";
+const busyEvent = "Busy";
 
 /** A calendar in a member's Google account, and the other calendar that shows it, or null. */
 export type Listing = ListedCalendar & { otherCalendarId: string | null };
@@ -32,7 +29,6 @@ export type Listing = ListedCalendar & { otherCalendarId: string | null };
  *  Foyer read them, the calendar isn't in their account, or Google can't be reached. */
 export type OtherCalendarsProblem = "not-allowed" | "not-found" | "failed";
 
-/** One of a member's other calendars, as the household reads it. */
 type OtherCalendar = {
   id: string;
   member_id: string;
@@ -286,7 +282,7 @@ export class OtherCalendars {
 }
 
 function intervalFor(isHere: boolean): number {
-  return isHere ? otherReadIntervals.here : otherReadIntervals.away;
+  return isHere ? otherReadIntervals.whileOpen : otherReadIntervals.whileClosed;
 }
 
 function shownWindow(now: number): { timeMin: number; timeMax: number } {

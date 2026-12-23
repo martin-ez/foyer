@@ -135,6 +135,12 @@ export class Copies {
     );
   }
 
+  /** Has an item written to a member's calendar, unless it already waits to be, or to be tried
+   *  again. */
+  queueUnlessWaiting(memberId: string, itemId: string): void {
+    if (this.nextTryOf(memberId, itemId) === null) this.queue(memberId, itemId);
+  }
+
   /** Has everything that changed after a number written to the calendars it's in, or belongs in. */
   queueChanged(after: number): void {
     if (!finds(this.#sql, "SELECT 1 FROM google_connections WHERE calendar_id IS NOT NULL")) return;

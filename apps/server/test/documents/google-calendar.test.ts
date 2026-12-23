@@ -20,8 +20,7 @@ import { Account, passTime, readGoogle, work } from "./google";
 const minute = 60_000;
 const day = 24 * 60 * minute;
 
-/** When every test starts: so far ahead that the store's alarms only go off when a test lets them. */
-const farAhead = Date.UTC(2054, 11, 22, 9);
+const aheadOfRealAlarms = Date.UTC(2054, 11, 22, 9);
 
 let ana: Device;
 let ben: Device;
@@ -31,7 +30,7 @@ let home: string;
 let private_: string;
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: farAhead });
+  vi.useFakeTimers({ toFake: ["Date"], now: aheadOfRealAlarms });
   fakeGoogle.reset();
   ana = await join("Ana");
   ben = await join("Ben");
@@ -126,18 +125,22 @@ describe("turning on Google Calendar", () => {
     ]);
   });
 
-  it("keeps to the calls one run may make, and goes on until everything is there", async () => {
-    const ids = Array.from({ length: 90 }, () => newId());
-    await make(
-      ana,
-      ...ids.map((id, index) =>
-        itemCreate(id, home, { title: `Event ${index}`, when: at("2054-12-28T10:00") }),
-      ),
+  it("goes on a few at a time until everything is there, with a pause after hundreds", async () => {
+    const ids = Array.from({ length: 640 }, () => newId());
+    const events = ids.map((id, index) =>
+      itemCreate(id, home, { title: `Event ${index}`, when: at("2054-12-28T10:00") }),
     );
+    for (let from = 0; from < events.length; from += 100) {
+      await make(ana, ...events.slice(from, from + 100));
+    }
 
     await anas.connect();
+    expect(anas.events.length).toBeGreaterThan(500);
+    expect(anas.events.length).toBeLessThan(events.length);
 
-    expect(anas.events).toHaveLength(90);
+    passTime(minute);
+    await work();
+    expect(anas.events).toHaveLength(events.length);
   });
 
   it("only takes the account the member signs in with, and access to calendars", async () => {
@@ -236,6 +239,16 @@ describe("a change in Foyer", () => {
       ...dates,
       "2054-12-28T17:00:00Z",
       "2055-01-04T17:00:00Z",
+    ]);
+  });
+
+  it("is at the same moment for someone in another time zone, whatever days it takes", async () => {
+    await add(home, "Call", { when: at("2054-12-28T10:00", "", "America/New_York") });
+    await add(home, "Trip", { when: at("2054-12-29T18:00", "2054-12-31") });
+
+    expect(anas.sees).toEqual([
+      { title: "Call", from: "2054-12-28T15:00:00Z", to: "2054-12-28T15:30:00Z" },
+      { title: "Trip", from: "2054-12-29T17:00:00Z", to: "2054-12-31T23:00:00Z" },
     ]);
   });
 
@@ -462,6 +475,37 @@ describe("a change in Google", () => {
     expect(anas.event("Dinner").description).toBe("Table for <b>four</b><br>Ask for Eva");
   });
 
+  it("keeps a description that looks like Google's formatting as it was written", async () => {
+    const id = await add(home, "Dinner", { when: at("2054-12-23T20:30") });
+    const written = "Bring <b> & 2 < 3";
+
+    await anas.change(anas.event("Dinner").id, {
+      description: "Bring &lt;b&gt; &amp; 2 &lt; 3<br>",
+    });
+    await bens.change(bens.event("Dinner").id, { summary: "Supper" });
+
+    await ana.sync();
+    expect(ana.items.get(id)?.googleDescription).toBe(written);
+    expect(ana.items.get(id)?.title).toBe("Supper");
+  });
+
+  it("is put back as Foyer has it when Foyer can't take it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const series = { when: at("2054-12-27"), repeat: "FREQ=DAILY;INTERVAL=2" };
+    const seriesId = await add(home, "Yoga", { ...series, repeatFrom: RepeatFrom.SCHEDULE });
+    const own = { seriesId, occurrence: "2054-12-27", when: at("2054-12-27T15:00") };
+    const ownId = await add(home, "Yoga in the park", own);
+    const before = anas.sees;
+
+    await anas.change(anas.event("Yoga in the park").id, {
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=SU"],
+    });
+
+    expect(anas.sees).toEqual(before);
+    await ana.sync();
+    expect(ana.items.get(ownId)?.repeat).toBe("");
+  });
+
   it("deletes a shared event for everyone", async () => {
     const id = await add(home, "Dinner", { when: at("2054-12-23T20:30") });
 
@@ -579,6 +623,32 @@ describe("a change in Google", () => {
       expect(bens.dates("Yoga", "2055-01-12")).toHaveLength(3);
     });
 
+    it("deletes a date that's an item of its own for everyone, and keeps the others", async () => {
+      const seriesId = await add(home, "Yoga", { when: at("2054-12-28T18:00"), ...weekly("MO") });
+      const own = { seriesId, occurrence: "2055-01-04", when: at("2055-01-04T18:00") };
+      const ownId = await add(home, "Yoga in the park", own);
+
+      await anas.remove(anas.event("Yoga in the park").id);
+
+      await ana.sync();
+      expect([ana.has(ownId), ana.has(seriesId)]).toEqual([false, true]);
+      expect(bens.dates("Yoga", "2055-01-12")).toHaveLength(2);
+    });
+
+    it("deletes a whole series, with its dates that are items of their own", async () => {
+      const when = at("2054-12-28T18:00");
+      const seriesId = await add(private_, "Yoga", { when, ...weekly("MO") });
+      const own = { seriesId, occurrence: "2055-01-04", when: at("2055-01-04T18:00") };
+      const ownId = await add(private_, "Yoga in the park", own);
+
+      fakeGoogle.dropSyncTokens(anas.calendarId);
+      await anas.remove(anas.event("Yoga").id);
+
+      await ana.sync();
+      expect([ana.has(ownId), ana.has(seriesId)]).toEqual([false, false]);
+      expect(anas.sees).toEqual([]);
+    });
+
     it("changes the time of every date", async () => {
       const id = await add(home, "Yoga", { when: at("2054-12-28T18:00"), ...weekly("MO") });
 
@@ -677,6 +747,22 @@ describe("access to Google", () => {
     expect(ana.has(id)).toBe(true);
   });
 
+  it("ends later when Google can't be reached as it's turned off", async () => {
+    await anas.connect();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    fakeGoogle.down = true;
+    await theStore().turnOffGoogle(ana.memberId);
+    await work();
+    expect(fakeGoogle.hasAccess(anas.subject)).toBe(true);
+
+    fakeGoogle.down = false;
+    passTime(10 * minute);
+    await work();
+    expect(fakeGoogle.hasAccess(anas.subject)).toBe(false);
+    expect(fakeGoogle.calendarsOf(anas.subject)).toEqual([]);
+  });
+
   it("isn't ended for a member who turns it on again meanwhile, though the old calendar goes", async () => {
     await anas.connect();
     await add(home, "Dinner", { when: at("2054-12-23T20:30") });
@@ -747,6 +833,33 @@ describe("other calendars", () => {
     expect(titles()).toEqual(["Party"]);
 
     await theStore().hideOtherCalendar(ana.memberId, shown.id);
+    await ana.sync();
+    expect(ana.otherCalendars.size + ana.otherEvents.size).toBe(0);
+  });
+
+  it("shows only when someone is busy in a calendar that says no more", async () => {
+    const club = fakeGoogle.addOtherCalendar(anas.subject, "Club", { busyOnly: true });
+    fakeGoogle.addEvent(club, {
+      summary: "Surprise party",
+      start: { dateTime: "2054-12-23T10:00:00Z" },
+      end: { dateTime: "2054-12-23T11:00:00Z" },
+    });
+
+    await theStore().showOtherCalendar(ana.memberId, club);
+    await work();
+    await ana.sync();
+
+    expect([...ana.otherEvents.values()].map(({ title }) => title)).toEqual(["Busy"]);
+  });
+
+  it("goes once it's gone from the member's account", async () => {
+    await theStore().showOtherCalendar(ana.memberId, work_);
+    await work();
+
+    fakeGoogle.calendars.delete(work_);
+    passTime(61 * minute);
+    await readGoogle();
+
     await ana.sync();
     expect(ana.otherCalendars.size + ana.otherEvents.size).toBe(0);
   });

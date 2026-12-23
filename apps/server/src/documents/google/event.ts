@@ -46,8 +46,7 @@ export const eventParts = ["title", "description", "time"] as const;
 
 export type EventPart = (typeof eventParts)[number];
 
-/** How long something without an end lasts in Google, in minutes, which needs one. */
-export const lengthWithoutEnd = 30;
+const minutesWithoutEnd = 30;
 
 const descriptionLimit = 8192;
 
@@ -128,7 +127,7 @@ export function whenInGoogle(when: WhenValue, timeZone: string): WhenValue {
   if (!hasTime(when)) return when;
   const starts = timeOf(when.starts) === "" ? `${when.starts}T00:00` : when.starts;
   const timed = { starts, ends: when.ends, timeZone: when.timeZone || timeZone };
-  if (when.ends === "") return lasting(timed, lengthWithoutEnd);
+  if (when.ends === "") return lasting(timed, minutesWithoutEnd);
   return timeOf(when.ends) === "" ? { ...timed, ends: `${addDays(when.ends, 1)}T00:00` } : timed;
 }
 
@@ -277,7 +276,7 @@ function movedOn(
 function asWritten(google: WhenValue, stored: WhenValue | null, timeZone: string): WhenValue {
   if (!hasTime(google) || !stored || !hasTime(stored)) return google;
   const floats = stored.timeZone === "" && sameZone(google.timeZone, timeZone);
-  const endless = stored.ends === "" && lengthOf(google) === lengthWithoutEnd;
+  const endless = stored.ends === "" && lengthOf(google) === minutesWithoutEnd;
   return {
     starts: google.starts,
     ends: endless ? "" : google.ends,

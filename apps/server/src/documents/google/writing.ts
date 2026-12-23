@@ -28,8 +28,7 @@ import {
 import type { Reader } from "./reading";
 import { dateWanted, eventWanted } from "./wanted";
 
-/** After how many failures in a row nothing more is written in a run. */
-const mostFailures = 3;
+const mostFailuresInARow = 3;
 
 /** Writes what changed in the household to a member's Foyer calendar. */
 export class Writer {
@@ -61,7 +60,7 @@ export class Writer {
         }
         this.#copies.failed(write, Date.now());
         failures += 1;
-        if (failures < mostFailures) continue;
+        if (failures < mostFailuresInARow) continue;
         this.#copies.postpone(memberId, this.#nextTryOf(write));
         return;
       }

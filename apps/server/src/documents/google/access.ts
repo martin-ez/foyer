@@ -15,10 +15,10 @@ import { nextSeq } from "../spaces";
 
 const minute = 60_000;
 
-/** The longest Foyer waits before it tries Google again after a failure. */
-export const longestDelay = 60 * minute;
+const longestDelay = 60 * minute;
 
-/** How long to wait after failing this many times in a row, twice as long each time. */
+/** How long to wait after failing this many times in a row: twice as long each time, up to an
+ *  hour. */
 export function delayAfter(failures: number): number {
   return Math.min(minute * 2 ** (failures - 1), longestDelay);
 }

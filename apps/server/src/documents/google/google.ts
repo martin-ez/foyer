@@ -20,13 +20,13 @@ import { Writer } from "./writing";
 
 const minute = 60_000;
 
-/** How often a member's Foyer calendar is read while they have Foyer open, and while they don't. */
-export const readIntervals = { here: minute, away: 15 * minute };
+const readIntervals = { whileOpen: minute, whileClosed: 15 * minute };
 
-/** How often the household looks for members who left it. */
-export const leaversCheckInterval = 10 * minute;
+const leaversCheckInterval = 10 * minute;
 
 const callsPerRun = 40;
+
+const mostRunsInARow = 15;
 
 const leaversCheckedAt = "google-leavers-checked-at";
 
@@ -54,6 +54,7 @@ export class Google {
   readonly #copies: Copies;
   readonly #others: OtherCalendars;
   #notBefore = 0;
+  #runsInARow = 0;
 
   constructor(storage: DurableObjectStorage, around: Surroundings) {
     this.#storage = storage;
@@ -124,7 +125,8 @@ export class Google {
     return next.length === 0 ? null : Math.max(this.#notBefore, Math.min(...next));
   }
 
-  /** Does what there is to do, as far as the calls one run may make to Google go. */
+  /** Does what there is to do, as far as the calls one run may make to Google go. After many runs in
+   *  a row that all left something to do, waits a minute. */
   async run(): Promise<void> {
     const budget = { left: callsPerRun };
     await this.#turnOffForLeavers();
@@ -132,6 +134,11 @@ export class Google {
       await this.#sending(() => this.#keepInStep(connection, budget));
     }
     await this.#access.endWhatIsDue(budget);
+    const isMoreDue = (this.nextAt() ?? Number.POSITIVE_INFINITY) <= Date.now();
+    this.#runsInARow = isMoreDue ? this.#runsInARow + 1 : 0;
+    if (this.#runsInARow < mostRunsInARow) return;
+    this.#runsInARow = 0;
+    this.#waitAMinute();
   }
 
   async #keepInStep(connection: Connection, budget: CallBudget): Promise<void> {
@@ -257,5 +264,7 @@ export class Google {
 }
 
 function nextReadAt(readAt: number | null, isHere: boolean): number {
-  return readAt === null ? 0 : readAt + (isHere ? readIntervals.here : readIntervals.away);
+  return readAt === null
+    ? 0
+    : readAt + (isHere ? readIntervals.whileOpen : readIntervals.whileClosed);
 }
