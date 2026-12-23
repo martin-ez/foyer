@@ -155,8 +155,10 @@ test("files dropped between two lines go there", async ({ page }) => {
 test("a pasted picture takes the place of an empty line", async ({ page }) => {
   const [file] = await photosOf(page, clay);
   await page.getByRole("button", { name: "Add something" }).click();
-  await page.locator("textarea:focus").dispatchEvent("paste", {
-    clipboardData: await transferOf(page, file?.buffer),
+  const files = await transferOf(page, file?.buffer);
+  await files.evaluate((clipboardData) => {
+    const pasted = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(pasted);
   });
   await expect(picturesOn(page)).toHaveCount(1);
   await expect(page.getByRole("textbox", { name: "Caption" })).toBeFocused();
