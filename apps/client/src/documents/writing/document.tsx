@@ -11,6 +11,7 @@ import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useRead, useView } from "../household/household-context";
 import type { HouseholdView } from "../household/view";
+import { LitInSight } from "../moving/lit-in-sight";
 import { useFinds, useSorts } from "../moving/use-sorts";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
@@ -89,6 +90,7 @@ export function Document({ paper }: { paper: Paper }) {
       </Pressable>
       <MentionedIn paper={paper} />
       <CaretInSight paper={paper} parts={parts} />
+      <LitInSight id={sorted} parts={parts} />
     </>
   );
 }

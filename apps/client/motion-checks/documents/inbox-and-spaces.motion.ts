@@ -8,6 +8,7 @@ import {
   menuOf,
   openMenu,
   titleOf,
+  untilNothingMoves,
 } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
@@ -29,6 +30,24 @@ test("lights the next line while the Inbox is sorted", async ({ page, measure })
   await measure("lights the next line of the Inbox in the new app", {
     act: () => skip.tap(),
     arrived: () => expect(page.getByText(/stays in your Inbox/)).toBeVisible(),
+  });
+});
+
+test("lights a line that the message about the last one would cover", async ({ page, measure }) => {
+  await goTo(page, "Inbox");
+  const bar = page.getByRole("toolbar", { name: "Sort this line" });
+  const above = page.getByText("Marta’s sister is allergic to nuts").first();
+
+  await measure("lights a line of the Inbox over a message in the new app", {
+    prepare: async () => {
+      if (await bar.isVisible()) await bar.getByRole("button", { name: "Done" }).tap();
+      await titleOf(page, "Inbox").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: /^Sort all/ }).tap();
+      await above.tap({ force: true });
+      await untilNothingMoves(page);
+    },
+    act: () => bar.getByRole("button", { name: "Skip" }).tap(),
+    arrived: () => expect(page.getByText(/^“Marta’s.*stays in your Inbox/)).toBeVisible(),
   });
 });
 
