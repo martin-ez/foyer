@@ -361,6 +361,21 @@ describe("loading a copy after the switch", () => {
     expect(whileLoading).toEqual([]);
   });
 
+  it("starts a half-made copy again, so that it holds only what was loaded", async () => {
+    await moveToTheNewApp();
+    await copyAt(firstCopyAt, firstCopy);
+    await write(alex, "Weed");
+    await askFor({ step: "copy", start: true });
+    while ((await keys(`${firstCopy}-2/items/`)).length === 0) await runAlarm();
+
+    await loadCopy(firstCopy);
+    await copyAt(firstCopyAt, `${firstCopy}-2`);
+
+    const titles = (await rowsOf(`${firstCopy}-2`, "items")).map(({ title }) => title);
+    expect(titles).toContain("Water the plants");
+    expect(titles).not.toContain("Weed");
+  });
+
   it("only ever loads a copy of the store in use", async () => {
     await backups.put("2054-12-13/manifest.json", "{}");
     const early = await restore({ copy: firstCopy });
