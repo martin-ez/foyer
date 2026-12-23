@@ -24,6 +24,9 @@ export type Undoing = {
   /** Whether what they changed is still as they left it, so taking it back undoes nobody else's
    *  change. */
   isAsLeft: (now: Things) => boolean;
+  /** The new ids of the Debts' statements it brings back, by the ids they had, since a deleted id
+   *  can't be used again. */
+  newIds: ReadonlyMap<string, string>;
 };
 
 /** How to take back `changes` that a person made `today`, from what there was before and after them.
@@ -69,6 +72,7 @@ export function takesBack(
     const value = { itemId, occurrence, skipped, ...(when ? { when } : {}) };
     return [change({ case: "occurrenceSet", value })];
   });
+  const newIds = new Map<string, string>();
   const statements = changes.flatMap((each) => {
     if (each.case === "debtSetStatement") {
       const { statementId } = each.value;
@@ -77,9 +81,11 @@ export function takesBack(
     if (each.case !== "debtDeleteStatement") return [];
     const deleted = before.debtStatement.get(each.value.statementId);
     if (!deleted) return [];
-    const { itemId, on, balance, rate } = deleted;
+    const { id, itemId, on, balance, rate } = deleted;
+    const statementId = newId();
+    newIds.set(id, statementId);
     const value = {
-      statementId: newId(),
+      statementId,
       itemId,
       on,
       balance,
@@ -90,6 +96,7 @@ export function takesBack(
   return {
     changes: [...brought, ...made.reverse(), ...turned, ...occurrences, ...ticks, ...statements],
     isAsLeft: (now) => left.every((isLeft) => isLeft(now)),
+    newIds,
   };
 }
 

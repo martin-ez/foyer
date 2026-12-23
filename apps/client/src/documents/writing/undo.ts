@@ -1,8 +1,10 @@
 import {
   type ChangeValue,
+  change,
   idsChangedBy,
   takesBack,
   takesBackInDraft,
+  type Undoing,
 } from "@foyer/shared/documents";
 import { messages } from "../frame/messages";
 import { Store } from "../frame/store";
@@ -37,7 +39,9 @@ export type Pages<Place extends { id: string }> = {
 /** One thing someone did, which can be taken back as a whole. */
 export type Done = { readonly id: number };
 
-type ChangesBack = (now: HouseholdView) => ChangeValue[] | null;
+type Back = Pick<Undoing, "changes" | "newIds">;
+
+type ChangesBack = (now: HouseholdView) => Back | null;
 
 type Part<Place extends { id: string }> =
   | { typed: Typed<Place> }
@@ -61,6 +65,7 @@ export class Undo<Place extends { id: string }> {
   readonly #household: Household;
   readonly #pages: Pages<Place>;
   readonly #entries: Entry<Place>[] = [];
+  readonly #newIds = new Map<string, string>();
   #last = 0;
   #together: Entry<Place> | null = null;
 
@@ -154,6 +159,7 @@ export class Undo<Place extends { id: string }> {
   /** Forgets all of it, once what's shown isn't what it was done to, such as when a draft opens. */
   forget() {
     this.#entries.length = 0;
+    this.#newIds.clear();
     this.canTakeBack.set(false);
   }
 
@@ -171,8 +177,25 @@ export class Undo<Place extends { id: string }> {
       const { typed } = part;
       return this.#pages.areAsLeft(typed) ? () => this.#pages.putBack(typed) : null;
     }
-    const changes = part.undoing(this.#household.view.get());
-    return changes && (() => this.#pages.makeBack(...changes));
+    const back = part.undoing(this.#household.view.get());
+    return back && (() => this.#makeBack(back));
+  }
+
+  #makeBack({ changes, newIds }: Back): boolean {
+    const isMade = this.#pages.makeBack(...changes.map((each) => this.#withIdNow(each)));
+    if (isMade) for (const [id, newId] of newIds) this.#newIds.set(id, newId);
+    return isMade;
+  }
+
+  #withIdNow(each: ChangeValue): ChangeValue {
+    if (each.case !== "debtDeleteStatement") return each;
+    const statementId = this.#idNow(each.value.statementId);
+    return change({ case: "debtDeleteStatement", value: { statementId } });
+  }
+
+  #idNow(id: string): string {
+    const newId = this.#newIds.get(id);
+    return newId === undefined ? id : this.#idNow(newId);
   }
 
   #changed(changes: readonly ChangeValue[]): ChangesBack | null {
@@ -191,8 +214,8 @@ export class Undo<Place extends { id: string }> {
     const { today } = clock.get();
     const { draft } = before;
     if (!draft) {
-      const { changes: back, isAsLeft } = takesBack(before.rows, after.rows, changes, today);
-      return (now) => (isAsLeft(now.rows) ? back : null);
+      const undoing = takesBack(before.rows, after.rows, changes, today);
+      return (now) => (undoing.isAsLeft(now.rows) ? undoing : null);
     }
     const drafted = changesDrafted(before, changes);
     const ids = idsDrafted(before, drafted).filter((id) => before.has(id) || after.has(id));
@@ -201,7 +224,8 @@ export class Undo<Place extends { id: string }> {
     const inDraft = takesBackInDraft(draft.id, ids, draftedIn(before), draftedIn(after));
     return (now) => {
       const back = inDraft(draftedIn(now), now.asPlanned.rows.item);
-      return back && planned.isAsLeft(now.rows) ? [...planned.changes, ...back] : null;
+      if (!back || !planned.isAsLeft(now.rows)) return null;
+      return { changes: [...planned.changes, ...back], newIds: planned.newIds };
     };
   }
 
