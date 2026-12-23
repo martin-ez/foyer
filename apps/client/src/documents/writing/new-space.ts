@@ -18,6 +18,20 @@ export function startSpace(view: HouseholdView, budgetColour: SpaceColour): NewS
   return { id: newId(), name: "", colour, shared: false };
 }
 
+/** A new space after a change to its name, its colour or who sees it, or null for any other change. */
+export function changedSpace(space: NewSpace, does: ChangeValue): NewSpace | null {
+  if (does.case === "itemSetTitle" && does.value.itemId === space.id) {
+    return { ...space, name: does.value.title };
+  }
+  if (does.case === "spaceSetColour" && does.value.spaceId === space.id) {
+    return { ...space, colour: does.value.colour };
+  }
+  if (does.case === "spaceSetShared" && does.value.spaceId === space.id) {
+    return { ...space, shared: does.value.shared };
+  }
+  return null;
+}
+
 /** The changes that make a space as it is now, or as it's `kept`, when it goes by a name even
  *  without one. */
 export function makeSpace(
