@@ -59,6 +59,7 @@ export const paces = {
 
 const gabarito = { family: "Gabarito", grown: 0.51 / 0.488 };
 const shantell = { family: "Shantell Sans", grown: 0.49 / 0.494 };
+const devicesOwn = { family: "ui-monospace, Menlo, Consolas, monospace", grown: 1 };
 
 /** The names of the fonts' families, as the fonts are loaded under. */
 export const families = { gabarito: gabarito.family, shantell: shantell.family };
@@ -130,6 +131,8 @@ const kinds = {
   sentence: { face: gabarito, size: 15, line: 28, weight: 400, colour: "label" },
   /** Longer text, as someone wrote it. */
   text: { face: shantell, size: 16, line: 26, weight: 450, colour: "strong" },
+  /** What's copied letter for letter, such as a key, in the device's own letters of one width. */
+  exact: { face: devicesOwn, size: 15, line: 23, weight: 400, colour: "ink" },
   /** A line of longer text in what search found. */
   said: { face: shantell, size: 15, line: 22, weight: 450, colour: "strong" },
   /** The menu's rows. */
@@ -346,6 +349,8 @@ export const radii = {
   shareBar: 5,
   /** The keys of a panel. */
   key: 8,
+  /** Around what's copied letter for letter. */
+  exact: 14,
   /** Buttons, which are fully round. */
   button: 26,
 } as const;

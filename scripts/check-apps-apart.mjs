@@ -25,6 +25,7 @@ const signingIn = [
   "apps/server/src/capture-keys",
   "apps/server/src/sessions",
   "apps/server/src/signed-in",
+  "packages/shared/proto/foyer/capture",
   "packages/shared/proto/foyer/member",
   "packages/shared/proto/foyer/session",
 ];

@@ -169,6 +169,13 @@ describe("capturing with a key", () => {
     expect(ofCase(await device.updates(), "item")).toHaveLength(1);
   });
 
+  it("answers a key that doesn't work with where to make another, in today's app and the new one", async () => {
+    const { message } = await codeOf(capture("not-a-key", "Call the plumber"));
+
+    expect(message).toContain("Shortcut in Settings");
+    expect(message).toContain("Shortcuts in the account menu");
+  });
+
   it("answers a refused title with a sentence a Shortcut can show", async () => {
     const { key } = await memberWithKey(alex);
 
