@@ -251,6 +251,7 @@ function browserAt(address: string): Browser {
     whenSeen: () => {},
     entries: kept,
     lastPlace: kept,
+    openedLately: kept,
     now: () => Date.now(),
   };
 }

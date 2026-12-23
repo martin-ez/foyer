@@ -16,7 +16,7 @@ Decided in #1032, #1033 and #1047
   - Deleting the whole Foyer calendar turns Google Calendar off for that person, and changes nothing in Foyer.
   - When something changed in both places, each of title, description and time takes the change made last.
 - **Turning it on** asks for every permission at once: `calendar.app.created` for the Foyer calendar, and `calendar.calendarlist.readonly` and `calendar.events.readonly` for the other calendars. Coming events and tasks go in, and past events, but not past tasks. **Turning it off** deletes the Foyer calendar from the account and ends Foyer's access.
-- **Archiving a space** takes its coming things out of Google and leaves its past ones. Restoring it puts them back as new events, so what was added to them there is lost. #1044 builds archiving, and says so to whoever does it.
+- **Archiving a space** takes its coming things out of Google and leaves its past ones. Restoring it puts them back as new events, so what was added to them there is lost. The app says so to whoever archives it, when their own Google Calendar is on.
 - **A person's other calendars** are only to read, and only theirs. They turn on the ones to see. The household stores those and their events, and asks Google for the names of the rest each time. #1111 shows them on a phone's calendar, and #1049 on wider screens.
 - **When Google stops letting Foyer in,** the switch stays on, what changes waits, and Settings and the menu say so until the person connects again.
 - **Someone who leaves the household** keeps their Foyer calendar as it was, and Foyer's access to it ends.

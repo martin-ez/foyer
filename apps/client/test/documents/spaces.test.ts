@@ -167,6 +167,16 @@ describe("the name of a space", () => {
   });
 });
 
+describe("the colour of a space", () => {
+  it("changes to the one that's picked", () => {
+    const garden = make("Garden");
+
+    device.editor.setSpaceColour(garden, "plum");
+
+    expect(spaceOf(garden)?.colour).toBe("plum");
+  });
+});
+
 describe("who sees a space", () => {
   it("can be everyone, and only its owner again while it's empty", () => {
     const garden = make("Garden");

@@ -71,7 +71,10 @@ test(
       "After that, it can’t be made private",
     );
     await page.getByRole("button", { name: "Share it" }).click();
-    await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
+    await page.getByRole("button", { name: "Who sees it: Shared" }).click();
+    await expect(page.getByRole("radio", { name: /^Only you/ })).toBeDisabled();
+    await expect(page.getByText("Once shared, a space stays shared.")).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await goTo(other, "Allotment");
     await expect(other.getByText("Seeds to order").first()).toBeVisible();
@@ -109,6 +112,13 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
   const after = [last, ...before.slice(0, -1)];
   await expect.poll(() => spacesInMenu(page)).toEqual(after);
   await expect(titleOf(page, "Today")).toBeAttached();
+
+  await menuOf(page).getByRole("button", { name: last }).focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  const between = [before[0] ?? "", last, ...before.slice(1, -1)];
+  await expect.poll(() => spacesInMenu(page)).toEqual(between);
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect.poll(() => spacesInMenu(page)).toEqual(after);
 
   await page.reload();
   await openMenu(page);

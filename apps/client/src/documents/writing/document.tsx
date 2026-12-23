@@ -46,6 +46,7 @@ export function Document({ paper }: { paper: Paper }) {
   const needed = [wanted, sorted, found];
   const neededAt = rows.findLastIndex(({ id }) => needed.includes(id));
   const shown = Math.max(count, neededAt < 0 ? 0 : neededAt + 1 + belowNeeded);
+  if (shown > count) setCount(shown);
   const isMore = rows.length > shown;
   useEffect(() => {
     if (isMore) return whenStill(() => setCount(shown + atATime));

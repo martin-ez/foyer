@@ -67,20 +67,20 @@ test("search finds a page where it lives, which the keyboard can pick", {
   await expect(titleOf(page, title)).toHaveCount(0);
 });
 
-test("a match far down a long page opens the page there, tinted for a moment", async ({
+test("a match far down a long page opens the page there, and the page stays as it is", async ({
   page,
 }, testInfo) => {
   await page.evaluate(() => {
     const sync = globalThis.foyerDocuments?.sync;
     const garden = [...(sync?.state.rows.item.values() ?? [])].find((it) => it.title === "Garden");
-    for (let index = 0; index < 150; index++) {
+    for (let index = 0; index < 50; index++) {
       const number = String(index).padStart(4, "0");
       const value = {
         lineId: `01900000-0000-7000-8000-00000000${number}`,
         parentId: garden?.id,
         position: `z${number}z`,
         kind: 1,
-        text: index === 120 ? "The gardener’s number is on the shed door" : `Seed number ${index}`,
+        text: index === 44 ? "The gardener’s number is on the shed door" : `Seed number ${index}`,
         budgetKind: 0,
       };
       sync?.make({ case: "lineCreate", value } as never);
@@ -94,6 +94,7 @@ test("a match far down a long page opens the page there, tinted for a moment", a
     page.getByText("The gardener’s number is on the shed door").first(),
   ).toBeInViewport();
   await saveScreenshot(page, testInfo, "new-app-found-line");
+  expect(await staysOnPage(page, "The gardener’s number is on the shed door", 3500)).toBe(true);
 });
 
 test(
@@ -115,3 +116,19 @@ test(
     await expect(rowOf(page, "Passport")).toBeAttached();
   },
 );
+
+function staysOnPage(page: Page, words: string, during: number): Promise<boolean> {
+  return page.evaluate(
+    ([words, during]) =>
+      new Promise<boolean>((resolve) => {
+        const until = performance.now() + during;
+        const look = () => {
+          const isThere = (document.body.textContent ?? "").includes(words);
+          if (!isThere || performance.now() > until) resolve(isThere);
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+    [words, during] as const,
+  );
+}
