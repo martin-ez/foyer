@@ -1,4 +1,4 @@
-import { addDays, addMonths, type DatedItem } from "@foyer/shared/documents";
+import { addDays, addMonths, type DatedItem, timeOf } from "@foyer/shared/documents";
 
 /** The weeks a month is in, from Monday, with the days of the months around it that fill them. */
 export function weeksOf(month: string): string[][] {
@@ -21,20 +21,15 @@ export type Lane = {
 };
 
 /** The bars of what lasts several days in a week, each as high as the ones before it let it, the
- *  first to start on top, and the longest of those. */
-export function lanesIn(
+ *  first to start on top, and the longest of those. Those on the same days are as `dates` has them. */
+export function lanesIn<Dated extends Pick<DatedItem, "place" | "first" | "last">>(
   week: readonly string[],
-  dates: readonly DatedItem[],
-): (Lane & { date: DatedItem })[] {
+  dates: readonly Dated[],
+): (Lane & { date: Dated })[] {
   const [monday = "", sunday = ""] = [week[0], week.at(-1)];
   const lasting = dates
     .filter(({ place, first, last }) => place === "days" && first <= sunday && last >= monday)
-    .sort(
-      (one, other) =>
-        compare(one.first, other.first) ||
-        compare(other.last, one.last) ||
-        compare(one.item.id, other.item.id),
-    );
+    .sort((one, other) => compare(one.first, other.first) || compare(other.last, one.last));
   const ends: number[] = [];
   return lasting.map((date) => {
     const from = Math.max(0, week.indexOf(date.first));
@@ -64,6 +59,11 @@ export function lanesOver(day: number, bars: readonly Lane[]): number {
  *  all fit, the last line says how many more there are. */
 export function namesThatFit(count: number, room: number): number {
   return count <= room ? count : Math.max(0, room - 1);
+}
+
+/** Orders what's at an hour of the same day by when it starts. */
+export function byTime(one: Pick<DatedItem, "shown">, other: Pick<DatedItem, "shown">): number {
+  return compare(timeOf(one.shown.starts), timeOf(other.shown.starts));
 }
 
 function compare(one: string, other: string): number {

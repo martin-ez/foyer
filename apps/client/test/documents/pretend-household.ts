@@ -1,10 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { type ChangeValue, change, newId } from "@foyer/shared/documents";
+import {
+  OtherCalendarSchema,
+  OtherEventSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { type When, WhenSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Clock } from "../../src/documents/household/view";
 import { HouseholdView } from "../../src/documents/household/view";
 import { foresee } from "../../src/documents/sync/foresee";
-import { noRows } from "../../src/documents/sync/rows";
+import { noRows, RowsEditor } from "../../src/documents/sync/rows";
 
 /** Tuesday 22 December 2026, in Madrid. */
 export const clock: Clock = { today: "2026-12-22", timeZone: "Europe/Madrid" };
@@ -44,6 +48,18 @@ export class PretendHousehold {
       change({ case: "itemCreate", value: { itemId, title, task: true, ...place, ...values } }),
     );
     return itemId;
+  }
+
+  /** Shows the member another of their Google calendars, with these events. */
+  otherCalendar(name: string, events: Record<string, When>): void {
+    const calendarId = newId();
+    const editor = new RowsEditor(this.view.rows);
+    editor.set("otherCalendar", calendarId, create(OtherCalendarSchema, { id: calendarId, name }));
+    for (const [title, when] of Object.entries(events)) {
+      const id = newId();
+      editor.set("otherEvent", id, create(OtherEventSchema, { id, calendarId, title, when }));
+    }
+    this.view = new HouseholdView(editor.rows, this.view);
   }
 
   /** Ticks a task, or one date of it. */

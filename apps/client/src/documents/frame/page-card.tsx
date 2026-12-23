@@ -20,6 +20,8 @@ import { Store, useStore } from "./store";
 type CardProps = {
   role: Role;
   label: string;
+  /** Opens it at the foot of the screen instead of under the bar. */
+  atFoot?: boolean;
   style: StyleProp<ViewStyle>;
   onClose: () => void;
   children: ReactNode;
@@ -27,8 +29,9 @@ type CardProps = {
 
 const open = new Store<ReactNode>(null);
 
-/** A card that opens under the bar, over the page and the button that adds, where `style` puts it
- *  to the sides. It closes with a tap beside it, with Back and with Escape. */
+/** A card that opens under the bar or at the foot of the screen, over the page and the button that
+ *  adds, where `style` puts it to the sides. It closes with a tap beside it, with Back and with
+ *  Escape. */
 export function PageCard(props: CardProps) {
   useLayoutEffect(() => open.set(<OpenCard {...props} />));
   useLayoutEffect(() => () => open.set(null), []);
@@ -43,11 +46,14 @@ export function PageCards() {
 const overBar = 4;
 const shown = { opacity: track(0, 1) };
 
-function OpenCard({ role, label, style, onClose, children }: CardProps) {
-  const { edges, sizes } = useDesign();
+function OpenCard({ role, label, atFoot = false, style, onClose, children }: CardProps) {
+  const { edges, sizes, spacing } = useDesign();
   const card = useRef<HostInstance>(null);
   useFocusWhile(card);
   useOpenThing("layer", true, onClose);
+  const place = atFoot
+    ? { bottom: edges.bottom - spacing.close }
+    : { top: edges.top + sizes.bar - overBar };
   return (
     <Entering look={shown} pace={paces.small} style={StyleSheet.absoluteFill}>
       <View style={StyleSheet.absoluteFill}>
@@ -57,7 +63,7 @@ function OpenCard({ role, label, style, onClose, children }: CardProps) {
           role={role}
           aria-label={label}
           tabIndex={-1}
-          style={[styles.card, { top: edges.top + sizes.bar - overBar }, style]}
+          style={[styles.card, place, style]}
         >
           {children}
         </Card>
