@@ -6,7 +6,7 @@ import { fromCorner, hardlyRounded } from "../design/views";
 
 /** A piece of paper with a line around it, made of its middle, its start and its end, so that a move
  *  can make it wider or narrower without stretching its corners. One that `isJoined` has no line at
- *  its end, where `corners` turn into what it's joined to. */
+ *  its end, where `corners` draw it as they turn into what it's joined to. */
 export function Pieces({
   paper,
   edge,
@@ -55,11 +55,13 @@ export function Pieces({
           grain,
           colour,
           { right: 0, width: corner },
-          !isJoined && {
-            borderRightWidth: lines.hair,
-            borderTopRightRadius: corner,
-            borderBottomRightRadius: corner,
-          },
+          isJoined
+            ? { borderColor: paper }
+            : {
+                borderRightWidth: lines.hair,
+                borderTopRightRadius: corner,
+                borderBottomRightRadius: corner,
+              },
         ]}
       >
         {corners}

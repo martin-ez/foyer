@@ -41,9 +41,10 @@ export function designFor(dark: boolean, { textScale: scale, top, bottom }: Devi
       bottom: Math.max(bottom, edges.bottom),
       paint: Math.min(0, Math.max(top, edges.top) - watercolour.under),
     },
-    /** The columns of a wide screen, and how much of its top and bottom stays clear around them. */
+    /** The columns of a wide screen, and how much of its top and bottom stays clear around them, in
+     *  whole points, so the lines around two columns meet. */
     beside: {
-      ...grown(beside, grow),
+      ...grown(beside, (size) => Math.round(grow(size))),
       top: Math.max(top, beside.edge),
       bottom: Math.max(bottom, beside.edge),
     },

@@ -7,7 +7,7 @@ export type ColumnBox = { left: number; width: number };
 
 /** Where everything stands on a wide screen: whether the places and the spaces are listed by name
  *  or by their pictures alone, the levels that no longer fit, each a block from `blocksLeft` on, and
- *  the columns of the pages after `first` on the way there, that one included. */
+ *  the columns of the pages after `first` on the way there, that one included, on whole points. */
 export type WideLayout = {
   menu: "names" | "pictures";
   blocks: { index: number; id: string }[];
@@ -43,8 +43,9 @@ export function wideLayout(trail: Trail, width: number, beside: Design["beside"]
   let left = from;
   const columns = shares.map((shareOf, index) => {
     left += apart[index] ?? 0;
-    const box = { left, width: share * shareOf };
-    left += box.width + beside.gap;
+    const end = left + share * shareOf;
+    const box = { left: Math.round(left), width: Math.round(end) - Math.round(left) };
+    left = end + beside.gap;
     return box;
   });
   return { menu, blocks, blocksLeft, first, columns };
