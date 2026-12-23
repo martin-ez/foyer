@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test as base, chromium, expect, type Page } from "@playwright/test";
 import { checksBackendAt } from "../web-checks/addresses";
-import { type Motion, motionsIn, type TraceEvent, worstGapOf } from "./frames";
+import { type Motion, medianOf, motionsIn, type TraceEvent } from "./frames";
 
 /** The address of the motion checks' backend, which serves the web app as deploys export it. */
 export const motionChecksBackend = checksBackendAt(8790);
@@ -22,9 +22,15 @@ export type Move = {
   prepare?: () => Promise<void>;
   act: () => Promise<void>;
   arrived: () => Promise<void>;
+  /** How long the finger first rests on something before the app takes hold of it, in milliseconds,
+   *  when the move starts with a hold: its response counts from then. */
+  hold?: number;
   /** The worst gap the move may have in each viewport, where it stutters more than `gapBudget`
    *  today: a debt to pay off, never a goal. */
   budget?: Partial<Record<Viewport, number>>;
+  /** The response the move may have in each viewport, where it takes longer than `responseBudget`
+   *  today: a debt to pay off, never a goal. */
+  responseBudget?: Partial<Record<Viewport, number>>;
 };
 
 /** The viewports the motion checks measure in. A phone reached over USB counts as a phone. */
@@ -34,13 +40,20 @@ export type Viewport = "phone" | "ipad";
  *  frames at 60 Hz, past which a person sees it jump. */
 export const gapBudget = 50;
 
-/** One measured move, as `motionsFile` keeps it, with the worst gap it may have and what drew it:
- *  the renderer WebGL reports, such as the computer's GPU, or SwiftShader drawing in software. */
+/** The longest a move of the new app may take to show anything, in milliseconds, as the median of
+ *  the times it's made: the time within which a tap feels answered, by the web's Interaction to
+ *  Next Paint. */
+export const responseBudget = 200;
+
+/** One measured move, as `motionsFile` keeps it, with the worst gap and the response it may have,
+ *  null for today's app's moves, whose response has no budget, and what drew it: the renderer WebGL
+ *  reports, such as the computer's GPU, or SwiftShader drawing in software. */
 export type Measured = {
   project: string;
   cpuSlowdown: number;
   move: string;
   budget: number;
+  responseBudget: number | null;
   drawnBy: string;
   motions: Motion[];
 };
@@ -57,6 +70,7 @@ const categories = [
 ];
 const windowPrefix = "motion #";
 const repeats = Number(process.env.MOTION_REPEATS ?? 5);
+const newAppsMoves = path.join(__dirname, "documents");
 
 /** The motion checks' test: `page` is the phone's Chrome when the project says so, and `measure`
  *  makes a move once to warm up, then `repeats` times while Chrome traces it. */
@@ -92,16 +106,19 @@ export const test = base.extend<
       mkdirSync(folder, { recursive: true });
       writeFileSync(path.join(folder, `${slug(name)}.json`), trace);
       const { traceEvents } = JSON.parse(trace.toString()) as { traceEvents: TraceEvent[] };
-      const motions = motionsIn(traceEvents, windowPrefix);
+      const motions = motionsIn(traceEvents, windowPrefix, move.hold);
       expect(motions, "every move made while tracing is in the trace").toHaveLength(repeats);
       const viewport: Viewport = testInfo.project.name.startsWith("phone") ? "phone" : "ipad";
       const budget = move.budget?.[viewport] ?? gapBudget;
+      const isNewApps = path.dirname(testInfo.file) === newAppsMoves;
+      const answersIn = isNewApps ? (move.responseBudget?.[viewport] ?? responseBudget) : null;
       const drawnBy = await page.evaluate(rendererOfWebGl);
       const measured: Measured = {
         project: testInfo.project.name,
         cpuSlowdown,
         move: name,
         budget,
+        responseBudget: answersIn,
         drawnBy,
         motions,
       };
@@ -110,10 +127,20 @@ export const test = base.extend<
         body: JSON.stringify(motions, null, 2),
         contentType: "application/json",
       });
-      expect(
-        worstGapOf(motions),
-        `the worst gap of "${name}", in milliseconds, drawn by ${drawnBy}`,
-      ).toBeLessThanOrEqual(budget);
+      if (answersIn !== null) {
+        expect
+          .soft(
+            medianOf(motions, ({ response }) => response),
+            `the response of "${name}", in milliseconds, drawn by ${drawnBy}`,
+          )
+          .toBeLessThanOrEqual(answersIn);
+      }
+      expect
+        .soft(
+          medianOf(motions, ({ longestGap }) => longestGap),
+          `the worst gap of "${name}", in milliseconds, drawn by ${drawnBy}`,
+        )
+        .toBeLessThanOrEqual(budget);
       return motions;
     });
   },

@@ -17,7 +17,7 @@ export type Work = "script" | "style" | "layout" | "paint" | "gc";
 
 /** How one move went, on the screen and on the page's main thread, in milliseconds. */
 export type Motion = {
-  /** From the touch to the first frame shown after it. */
+  /** From the touch, or from the end of the hold it starts with, to the first frame shown after. */
   response: number;
   /** From the touch to the last change on the page. */
   duration: number;
@@ -62,8 +62,9 @@ const refresh = 17_000;
 const longTask = 50_000;
 
 /** The moves a trace holds, one for each `performance.measure` whose name starts with `prefix`,
- *  measured from the touch to the last change on the page, in the order they were made. */
-export function motionsIn(events: readonly TraceEvent[], prefix: string): Motion[] {
+ *  measured from the touch to the last change on the page, in the order they were made. When they
+ *  start with a hold of `hold` milliseconds, their response counts from its end. */
+export function motionsIn(events: readonly TraceEvent[], prefix: string, hold = 0): Motion[] {
   const windows = windowsIn(events, prefix);
   const [first] = windows;
   if (!first) return [];
@@ -81,10 +82,12 @@ export function motionsIn(events: readonly TraceEvent[], prefix: string): Motion
     const until = lastFrame && lastFrame.at - end < lastFrameAfter ? lastFrame.at : end;
     const during = after.filter((frame) => frame.at <= until);
     const shown = during.filter((frame) => frame.state === "shown").map((frame) => frame.at);
+    const asked = start + hold * 1_000;
+    const answered = shown.find((at) => at > asked) ?? Math.max(until, asked);
     const busy = tasks.filter((task) => task.ts < until && task.ts + (task.dur ?? 0) > start);
     const gaps = stutters(during, freezesIn(busy, during));
     return {
-      response: ms((shown[0] ?? until) - start),
+      response: ms(answered - asked),
       duration: ms(end - start),
       shown: shown.length,
       dropped: during.filter((frame) => frame.state === "dropped").length,
@@ -210,9 +213,9 @@ function ms(microseconds: number): number {
   return Math.round(microseconds / 100) / 10;
 }
 
-/** The worst gap of a move made several times: the median of each time's, the higher of the middle
- *  two when it was made an even number of times, or 0 when it wasn't made. */
-export function worstGapOf(motions: readonly Motion[]): number {
-  const gaps = motions.map((motion) => motion.longestGap).sort((a, b) => a - b);
-  return gaps[Math.floor(gaps.length / 2)] ?? 0;
+/** The median of a number of a move made several times, which `pick` gives for each time: the higher
+ *  of the middle two when it was made an even number of times, or 0 when it wasn't made. */
+export function medianOf(motions: readonly Motion[], pick: (motion: Motion) => number): number {
+  const sorted = motions.map(pick).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }

@@ -1,5 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
+import { holdTakes } from "../../src/documents/frame/finger";
 import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
 import {
   addMadeUpPages,
@@ -66,6 +67,7 @@ test("drags a line into another kind", async ({ page, measure }) => {
   let [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
 
   await measure("drags a line into another kind of the new app's Budget", {
+    hold: holdTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
       await expect(undo).toBeHidden();

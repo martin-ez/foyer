@@ -1,5 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
+import { holdTakes } from "../../src/documents/frame/finger";
 import {
   addMadeUpPages,
   fingerOn,
@@ -43,6 +44,7 @@ test("drags a space to another place in the menu", async ({ page, measure }) => 
   let { from, to } = await lookAgain();
 
   await measure("drags a space to another place in the new app's menu", {
+    hold: holdTakes,
     prepare: async () => {
       ({ from, to } = await lookAgain());
     },
