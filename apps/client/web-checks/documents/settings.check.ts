@@ -3,7 +3,15 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, member, signIn } from "../sign-in";
-import { bundleBuildTimeout, goTo, openNewApp, titleOf, untilNothingMoves } from "./new-app";
+import {
+  bundleBuildTimeout,
+  goTo,
+  menuOf,
+  openMenu,
+  openNewApp,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -33,8 +41,51 @@ test("Settings says who is in the household, and its own pages open from their r
   await expect(titleOf(page, "Settings")).toBeVisible();
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(titleOf(page, "All limits")).toBeVisible();
+  await expect(page.getByText(/^[\d,]+ of 33,333$/)).toBeVisible();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-limits");
+});
+
+test("near a daily limit the bars turn red, and the gear in the menu says so", async ({
+  page,
+}, testInfo) => {
+  let asked = 0;
+  await page.route("**/foyer.documents.v1.UsageService/GetUsage", (route) => {
+    asked += 1;
+    const nextMidnight = new Date();
+    nextMidnight.setUTCHours(24, 0, 0, 0);
+    return route.fulfill({
+      json: {
+        requests: { used: "92400", limit: "100000" },
+        saves: { used: "9400", limit: "100000" },
+        reads: { used: "640000", limit: "5000000" },
+        storage: { used: "5000000000", limit: "5000000000" },
+        liveUpdates: { used: "6900", limit: "33333" },
+        readAt: new Date().toISOString(),
+        limitsLiftAt: nextMidnight.toISOString(),
+      },
+    });
+  });
+  await openNewApp(page);
+  await openMenu(page);
+  const gear = menuOf(page).getByRole("button", { name: /^Settings.*close to today’s limit/ });
+  await expect(gear).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-menu-near-limit");
+
+  await gear.click();
+  await expect(page.getByText("92%")).toBeVisible();
+  await expect(page.getByText(/^Close to today’s limit\./)).toBeVisible();
+  await expect(page.getByText(/^The storage is full\. Pictures can’t be added\./)).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-settings-near-limit");
+
+  await page.getByRole("link", { name: "All limits" }).click();
+  await expect(page.getByText("92,400 of 100,000")).toBeVisible();
+  await expect(page.getByText(/^Read at \d+:\d\d, a few minutes behind\./)).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-limits-near-limit");
+  expect(asked).toBe(1);
 });
 
 test("light or dark is kept on the device, whatever the device is", async ({ page }, testInfo) => {

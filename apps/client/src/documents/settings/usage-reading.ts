@@ -15,6 +15,7 @@ export class UsageReading {
   readonly #ask: () => Promise<Usage>;
   readonly #now: () => number;
   #reading = false;
+  #readLast = Number.NEGATIVE_INFINITY;
 
   constructor(ask: () => Promise<Usage>, now: () => number = Date.now) {
     this.#ask = ask;
@@ -23,11 +24,12 @@ export class UsageReading {
 
   /** Reads the numbers, unless they were read a moment ago or are being read. */
   async read(): Promise<void> {
+    if (this.#reading || this.#now() - this.#readLast < readAgainAfter) return;
     const { usage } = this.known.get();
-    if (this.#reading || (usage && this.#now() - usage.readAt < readAgainAfter)) return;
     this.#reading = true;
     try {
       this.known.set({ usage: await this.#ask(), failed: false });
+      this.#readLast = this.#now();
     } catch {
       this.known.set({ usage, failed: true });
     } finally {

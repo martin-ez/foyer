@@ -6,9 +6,13 @@ export type Used = { used: number; limit: number };
 /** The limits that start again every day, and the one that doesn't. */
 export type Limit = "requests" | "liveUpdates" | "saves" | "reads" | "storage";
 
-/** How much of each limit is used, but for those that can't be read here, and when that was read,
- *  in milliseconds since 1970. */
-export type Usage = { limits: { [Which in Limit]?: Used }; readAt: number };
+/** How much of each limit is used, but for those that can't be read here, when that was read and
+ *  when the daily ones start again, in milliseconds since 1970. */
+export type Usage = {
+  limits: { [Which in Limit]?: Used };
+  readAt: number;
+  liftAt: number;
+};
 
 /** One limit as Settings shows it: its name, what stands at the end of its line, and how full its
  *  bar is, from 0 to 1, or null when that isn't known. */
@@ -26,19 +30,22 @@ const names: Record<Limit, string> = {
 const daily = ["requests", "liveUpdates", "saves", "reads"] as const;
 
 function closestToday(usage: Usage | null, now: number): { limit: Limit; share: number } | null {
-  if (!usage || limitsLiftAt(usage.readAt) <= now) return null;
+  if (!usage || usage.liftAt <= now) return null;
   const known = daily.flatMap((limit) => {
     const used = usage.limits[limit];
     return used ? [{ limit, share: shareOf(used) }] : [];
   });
-  return known.reduce<(typeof known)[number] | null>(
-    (closest, each) => (closest && closest.share >= each.share ? closest : each),
+  const closest = known.reduce<(typeof known)[number] | null>(
+    (most, each) => (most && most.share >= each.share ? most : each),
     null,
   );
+  const allKnown = known.length === daily.length;
+  return closest && (allKnown || closest.share >= closeFrom) ? closest : null;
 }
 
-/** Today's syncing in one bar: the daily limit that's closest to its end. `stopped` says the
- *  household has already said that a limit is reached. */
+/** Today's syncing in one bar: the daily limit that's closest to its end, or not known when one
+ *  that can't be read could be closer. `stopped` says the household has already said that a limit
+ *  is reached. */
 export function syncingToday(usage: Usage | null, stopped: boolean, now: number): ShownLimit {
   const share = stopped ? 1 : (closestToday(usage, now)?.share ?? null);
   return shown("Syncing today", share, percent(share));
@@ -88,9 +95,8 @@ export function storageWords(usage: Usage | null): string | null {
 }
 
 /** When the limits were read, and when the daily ones start again, in the device's own time. */
-export function whenWords({ readAt }: Usage): string {
-  const lift = clock(limitsLiftAt(readAt));
-  return `Read at ${clock(readAt)}, a few minutes behind. All but storage start again at ${lift}.`;
+export function whenWords({ readAt, liftAt }: Usage): string {
+  return `Read at ${clock(readAt)}, a few minutes behind. All but storage start again at ${clock(liftAt)}.`;
 }
 
 const unknown = "Not known here";

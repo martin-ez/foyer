@@ -1,3 +1,6 @@
+import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { GetUsageResponseSchema } from "@foyer/shared/gen/foyer/documents/v1/usage_pb";
 import { describe, expect, it, vi } from "vitest";
 import {
   allLimits,
@@ -8,6 +11,7 @@ import {
   type Usage,
   whenWords,
 } from "../../src/documents/settings/usage";
+import { usageFrom } from "../../src/documents/settings/usage-answer";
 import { readAgainAfter, UsageReading } from "../../src/documents/settings/usage-reading";
 
 const morning = Date.UTC(2026, 11, 22, 8, 38);
@@ -16,11 +20,13 @@ const clockAt = (at: number) => {
   const time = new Date(at);
   return `${time.getHours()}:${String(time.getMinutes()).padStart(2, "0")}`;
 };
-const midnight = clockAt(Date.UTC(2026, 11, 23));
+const liftAt = Date.UTC(2026, 11, 23);
+const midnight = clockAt(liftAt);
 
 function usage(changed: Usage["limits"] = {}): Usage {
   return {
     readAt: morning,
+    liftAt,
     limits: {
       requests: { used: 31_200, limit: 100_000 },
       liveUpdates: { used: 6_900, limit: 33_333 },
@@ -81,6 +87,18 @@ describe("today's syncing", () => {
     }
   });
 
+  it("isn't known while a limit that can't be read could be closer", () => {
+    const only = (used: number): Usage => ({
+      ...usage(),
+      limits: { liveUpdates: { used, limit: 33_333 } },
+    });
+    expect(syncingToday(only(330), false, morning)).toMatchObject({
+      says: "Not known here",
+      share: null,
+    });
+    expect(syncingToday(only(30_000), false, morning)).toMatchObject({ says: "90%", close: true });
+  });
+
   it("knows nothing of a day that began after the numbers were read", () => {
     const yesterdays = usage({ requests: { used: 95_000, limit: 100_000 } });
     expect(syncingToday(yesterdays, false, tomorrow).share).toBeNull();
@@ -118,7 +136,7 @@ describe("all limits", () => {
 
   it("leaves the bar of one that can't be read empty, and says so", () => {
     const { requests: _, ...limits } = usage().limits;
-    const [requests, liveUpdates] = allLimits({ readAt: morning, limits });
+    const [requests, liveUpdates] = allLimits({ ...usage(), limits });
     expect(requests).toMatchObject({ share: null, says: "Not known here" });
     expect(liveUpdates?.share).toBeCloseTo(0.207);
   });
@@ -127,6 +145,32 @@ describe("all limits", () => {
     expect(whenWords(usage())).toBe(
       `Read at ${clockAt(morning)}, a few minutes behind. All but storage start again at ${midnight}.`,
     );
+  });
+});
+
+describe("the backend's answer", () => {
+  const times = { readAt: timestampFromMs(morning), limitsLiftAt: timestampFromMs(liftAt) };
+
+  it("gives every number, and when they were read", () => {
+    const answer = create(GetUsageResponseSchema, {
+      ...times,
+      requests: { used: 31_200n, limit: 100_000n },
+      saves: { used: 9_400n, limit: 100_000n },
+      reads: { used: 640_000n, limit: 5_000_000n },
+      storage: { used: 620_000_000n, limit: 5_000_000_000n },
+      liveUpdates: { used: 6_900n, limit: 33_333n },
+    });
+    expect(usageFrom(answer)).toEqual(usage());
+  });
+
+  it("leaves out the numbers the backend couldn't read, rather than calling them none", () => {
+    const liveUpdates = { used: 0n, limit: 33_333n };
+    const { limits } = usageFrom(create(GetUsageResponseSchema, { ...times, liveUpdates }));
+    expect(limits).toEqual({ liveUpdates: { used: 0, limit: 33_333 } });
+  });
+
+  it("is no answer without its times", () => {
+    expect(() => usageFrom(create(GetUsageResponseSchema, {}))).toThrow();
   });
 });
 
@@ -145,6 +189,16 @@ describe("UsageReading", () => {
 
     expect(ask).toHaveBeenCalledTimes(2);
     expect(reading.known.get().usage?.readAt).toBe(now);
+  });
+
+  it("goes by the device's own clock, even when it's far from the backend's", async () => {
+    let now = morning + 24 * 60 * 60_000;
+    const ask = vi.fn(async () => usage());
+    const reading = new UsageReading(ask, () => now);
+    await reading.read();
+    now += readAgainAfter - 1;
+    await reading.read();
+    expect(ask).toHaveBeenCalledOnce();
   });
 
   it("keeps the last numbers when they can't be read again, and tries the next time", async () => {
