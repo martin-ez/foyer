@@ -14,9 +14,12 @@ test.beforeEach(async ({ page }) => {
 test("a held line of the Budget goes into the kind it's dropped in, and Undo brings it back", async ({
   page,
 }, testInfo) => {
-  await drag(page, "Phone", "Marta’s salary", () =>
-    saveScreenshot(page, testInfo, "new-app-budget-held"),
-  );
+  const add = page.getByRole("button", { name: "Add something" });
+  await expect(add).toBeVisible();
+  await drag(page, "Phone", "Marta’s salary", async () => {
+    await expect(add).toBeHidden();
+    await saveScreenshot(page, testInfo, "new-app-budget-held");
+  });
   await expect(page.getByRole("status")).toContainText("“Phone” is in Income");
   await expect.poll(() => inOrder(page, "Expenses", "Phone")).toEqual(["Phone", "Expenses"]);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -35,6 +38,35 @@ test("a held heading of the Budget takes its lines along, and reads as moved in 
   await expect(page.getByText("Moved from Expenses")).toHaveCount(3);
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-budget-moved");
+});
+
+test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {
+  const finger = await holdingFingerOn(page);
+  await finger.hold(await placeOf(page, "Salary"));
+  await finger.lift();
+  await page.getByRole("button", { name: "Move to" }).click();
+  const kinds = page.getByRole("group", { name: "Move to a kind" });
+  await expect(kinds.getByRole("button")).toHaveText([
+    ...["Income", "Expenses", "Debt", "Subscriptions", "Budgets"],
+  ]);
+  await kinds.getByRole("button", { name: "Expenses" }).click();
+  await expect(page.getByRole("status")).toContainText("“Salary” is in Expenses");
+  const order = ["Expenses", "Phone", "Salary", "Housing"];
+  await expect.poll(() => inOrder(page, ...order)).toEqual(order);
+});
+
+test("a photo dropped on the Budget goes nowhere, and doesn't open", async ({ page }) => {
+  const isStopped = await rowNamed(page, "Phone").evaluate((row) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([], "photo.jpg", { type: "image/jpeg" }));
+    const { x, y } = row.getBoundingClientRect();
+    const at = { dataTransfer, clientX: x + 20, clientY: y + 20, bubbles: true, cancelable: true };
+    row.dispatchEvent(new DragEvent("dragover", at));
+    return !row.dispatchEvent(new DragEvent("drop", at));
+  });
+  expect(isStopped).toBe(true);
+  await expect(page.getByRole("textbox", { name: "Caption" })).toHaveCount(0);
+  await expect(page.getByRole("status")).toBeEmpty();
 });
 
 async function drag(page: Page, name: string, under: string, whileHeld = async () => {}) {

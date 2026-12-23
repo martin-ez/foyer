@@ -1,10 +1,11 @@
 import { change, newId } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { budgetOf, rowFacts } from "../../src/documents/budget/budget-now";
 import { messages } from "../../src/documents/frame/messages";
 import { Holding } from "../../src/documents/moving/holding";
 import { Paper } from "../../src/documents/writing/paper";
-import { PretendBudget } from "./pretend-budget";
+import { PretendBudget, today } from "./pretend-budget";
 
 const { INCOME, EXPENSE, SUBSCRIPTION, BUDGET } = BudgetKind;
 
@@ -175,7 +176,8 @@ describe("a line moved while a draft is open", () => {
     device.draft();
     drag(phone, salary);
     expect(kindOf(phone)).toBe(INCOME);
-    expect(device.view.draft?.marks.get(phone)).toBe("changed");
+    const now = budgetOf(device.view, today);
+    expect(now && rowFacts(now, phone, "budget")?.from).toBe("Expenses");
     expect(device.view.asPlanned.item(phone)?.budget?.kind).toBe(EXPENSE);
   });
 
