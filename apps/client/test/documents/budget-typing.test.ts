@@ -134,6 +134,23 @@ describe("typing in the Budget", () => {
     expect(device.names()).toEqual(["Phone"]);
   });
 
+  it("waits for whoever is writing in the plan, and for nobody in a draft", () => {
+    const phone = device.item(EXPENSE, "Phone", 85_00);
+    device.receive({
+      case: "holds",
+      value: { lines: [{ lineId: phone, memberId: device.marta, freeIn: 60_000 }] },
+    });
+    device.tap(device.paper(), phone);
+    expect(device.editor.on.get()).toBeNull();
+    expect(messages.shown.get()?.words).toBe("Marta is writing here");
+
+    device.draft();
+    device.tap(device.paper(), phone);
+    device.type("s");
+    device.editor.stop();
+    expect(device.names()).toEqual(["Phones"]);
+  });
+
   it("adds nothing without a connection, and says so", () => {
     device.item(EXPENSE, "Phone", 85_00);
     device.drop();
