@@ -32,6 +32,7 @@ export {
   documentRows,
   type ItemHolds,
   newRow,
+  placeAfter,
   titleAndRest,
   turnIntoItem,
   turnsIntoText,

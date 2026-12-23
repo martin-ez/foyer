@@ -27,6 +27,7 @@ import {
   newId,
   newRow,
   openLine,
+  placeAfter,
   plainText,
   putOnPage,
   type RepeatRule,
@@ -153,6 +154,10 @@ export class Editor {
   /** Moves and deletes rows, one or several at once. */
   readonly moves: Moves;
   readonly pictures: Pictures;
+  /** Whether there's anything to take back, counting what someone still types in a panel. */
+  readonly canTakeBack = new Store(false);
+  /** How many times something was taken back since the app opened. */
+  readonly timesTakenBack = new Store(0);
   readonly #undo: Undo<At>;
   readonly #household: Household;
   readonly #sync: Sync;
@@ -185,6 +190,7 @@ export class Editor {
       areAsLeft: (typed) => this.#isAsTyped(typed),
       putBack: (typed) => this.#putBack(typed),
     });
+    this.#undo.canTakeBack.follow(() => this.#lookForDone());
     this.moves = new Moves(household, this, this.nameOf);
     this.pictures = new Pictures(household, this, photos);
   }
@@ -554,6 +560,7 @@ export class Editor {
    *  amount. They're made once they go on, or with `keepTyped`. */
   typeChanges(changes: readonly ChangeValue[]) {
     this.#typing = changes;
+    this.#lookForDone();
     this.#showDrafts();
   }
 
@@ -569,6 +576,7 @@ export class Editor {
     this.#typing = [];
     this.#showDrafts();
     this.#make(...changes);
+    this.#lookForDone();
   }
 
   /** Makes what someone is on a task, or something else. */
@@ -902,12 +910,16 @@ export class Editor {
   /** Takes back one thing someone did, or the last one, what they typed included. */
   takeBack(done?: Done) {
     this.#save();
-    this.#typesOn = this.on.get()?.typing === true;
+    const before = this.on.get();
+    const rows = before ? this.#rowsIn(before.parentId) : [];
+    this.#typesOn = before?.typing === true;
     this.#undo.takeBack(done);
     this.#typesOn = false;
     this.#save();
     const on = this.on.get();
     if (on && this.#row?.id !== on.id) this.#goOnAs(on.id);
+    if (before && !this.on.get()) this.#goOnInPlaceOf(before, rows);
+    this.timesTakenBack.set(this.timesTakenBack.get() + 1);
   }
 
   #waitingFor: { pageId: string; goes: (paper: Paper) => void } | null = null;
@@ -1235,6 +1247,20 @@ export class Editor {
     this.#lookForLists();
   }
 
+  #goOnInPlaceOf({ paper, id, parentId, isTitle }: On, before: readonly DocumentRow[]) {
+    const { item, line } = this.#view.rows;
+    const hasGone = !item.has(id) && !line.has(id);
+    if (!hasGone || isTitle || paper.rules || paper.day !== null || !item.has(parentId)) return;
+    const rows = this.#rowsIn(parentId);
+    const isThere = (row: DocumentRow) => rows.some((other) => other.id === row.id);
+    const at = before.findIndex((row) => row.id === id);
+    const above = before.slice(0, Math.max(0, at)).findLast(isThere);
+    const madeId = newId();
+    const { position, changes } = placeAfter(parentId, rows, madeId, above?.id ?? null);
+    const made = draftOf({ id: madeId, parentId, position, kind: LineKind.TEXT, text: "" });
+    this.#startRow(paper, parentId, { id: madeId, changes: [...changes, made] });
+  }
+
   #redraft(on: On, kind: RowKind) {
     const [create] = this.#row?.changes.slice(-1) ?? [];
     if (!this.#row || !create) return;
@@ -1268,6 +1294,10 @@ export class Editor {
     const item = this.item();
     if (item) return { is: "item", id: item.id, position: item.position, item };
     return this.row();
+  }
+
+  #lookForDone() {
+    this.canTakeBack.set(this.#undo.canTakeBack.get() || this.#typing.length > 0);
   }
 
   #lookForLists() {

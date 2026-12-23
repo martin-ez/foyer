@@ -88,6 +88,27 @@ test("a panel takes the keyboard's place, and gives it back", async ({ page }, t
   expect(await topOf(tools)).toBe(before);
 });
 
+test("Undo in the toolbar takes back one thing at a time, and the keyboard stays", async ({
+  page,
+}) => {
+  await goTo(page, "Garden");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await showTouchKeyboard(page, keyboardHeight);
+  await page.keyboard.type("Rake the leaves");
+  const undo = page.getByRole("button", { name: "Undo the last thing" });
+  await undo.tap();
+  await expect(undo).toBeDisabled();
+  await page.getByRole("button", { name: "Make it a task" }).tap();
+  await undo.tap();
+  await expect(undo).toBeDisabled();
+
+  const box = await undo.boundingBox();
+  await page.touchscreen.tap((box?.x ?? 0) + 18, (box?.y ?? 0) + 18);
+  await page.keyboard.type("Oil the shears");
+  await expect(await fieldOf(page, "Oil the shears")).toBeFocused();
+  await expect(page.getByText("Rake the leaves")).toHaveCount(0);
+});
+
 test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
   page,
 }, testInfo) => {

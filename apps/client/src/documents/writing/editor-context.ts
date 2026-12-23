@@ -1,4 +1,5 @@
-import { createContext, use, useSyncExternalStore } from "react";
+import { createContext, use, useState, useSyncExternalStore } from "react";
+import { useStore } from "../frame/store";
 import type { At, Editor, On, WantedCaret } from "./editor";
 
 export const EditorContext = createContext<Editor>(null as unknown as Editor);
@@ -36,6 +37,17 @@ export function useWanted(at: Field): WantedCaret | null {
     const [caret, now] = [wanted.get(), on.get()];
     return caret?.id === at.id && now && isAt(now, at) ? caret : null;
   });
+}
+
+/** What someone types in a panel, from `nothing`, and what there was `before` they did. Both start
+ *  over once they take something back, since what they typed may have gone with it. */
+export function useTypedInPanel<Typed, Before>(nothing: Typed, look: () => Before) {
+  const at = useStore(useEditor().timesTakenBack);
+  const start = () => ({ at, typed: nothing, before: look() });
+  const [kept, setKept] = useState(start);
+  const now = kept.at === at ? kept : start();
+  if (now !== kept) setKept(now);
+  return { ...now, setTyped: (typed: Typed) => setKept({ ...now, typed }) };
 }
 
 function isAt(on: On, { paper, id, isTitle }: Field): boolean {
