@@ -5,6 +5,7 @@ import {
   fingerOn,
   menuOf,
   openAddress,
+  openAddressOf,
   openMenu,
   openNewApp,
   rowOf,
@@ -98,6 +99,64 @@ test("a tap on an hour starts something there, for someone to name", async ({ pa
   await page.keyboard.press("Enter");
 
   await expect(rowOf(page, "Dentist, 10:00 to 11:00")).toBeVisible();
+});
+
+test("something held by its lower edge ends later, and Escape leaves it as it was", async ({
+  page,
+}) => {
+  const tomorrow = dayFromNow(1);
+  await openAddress(page, tomorrow.iso);
+  await expect(titleOf(page, tomorrow.title)).toBeVisible();
+  const swimming = rowOf(page, "Leo’s swimming, 17:00 to 18:00");
+  await expect(swimming).toBeVisible();
+  await swimming.evaluate((block) => block.scrollIntoView({ block: "center" }));
+  await untilNothingMoves(page);
+  const { x = 0, y = 0, height = 0 } = (await swimming.boundingBox()) ?? {};
+  const edge = { x: x + 80, y: y + height - 5 };
+
+  const finger = await fingerOn(page);
+  await finger.down(edge.x, edge.y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(edge.x, edge.y + hourTall);
+  await page.keyboard.press("Escape");
+  await finger.up();
+  await expect(titleOf(page, tomorrow.title)).toBeVisible();
+  await expect(swimming).toBeVisible();
+
+  await finger.down(edge.x, edge.y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(edge.x, edge.y + hourTall);
+  await finger.up();
+  await expect(rowOf(page, "Leo’s swimming, 17:00 to 19:00")).toBeVisible();
+});
+
+test("a day's tasks unfold above its hours, to be ticked", async ({ page }) => {
+  const today = dayFromNow(0);
+  await openAddress(page, today.iso);
+  await expect(titleOf(page, today.title)).toBeVisible();
+  const toDo = page.getByRole("button", { name: /^\d+ to do$/ }).first();
+  const before = Number.parseInt((await toDo.textContent()) ?? "", 10);
+  const tick = page.getByRole("button", { name: "Tick Pay the plumber" });
+  await expect(tick).toBeHidden();
+
+  await toDo.click();
+  await tick.click();
+
+  await expect(page.getByRole("button", { name: `${before - 1} to do` })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Untick Pay the plumber" })).toBeVisible();
+});
+
+test("a space's page says what's coming up, and unfolds to all of it", async ({ page }) => {
+  await openAddressOf(page, "Home");
+  const staying = rowOf(page, "Marta’s parents are staying");
+  await expect(rowOf(page, "Leo’s swimming")).toBeVisible();
+  await expect(staying).toBeHidden();
+
+  await page.getByRole("button", { name: "Show everything coming up" }).click();
+  await expect(staying).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide everything coming up" }).click();
+  await expect(staying).toBeHidden();
 });
 
 async function goToCalendar(page: Page, month: string) {

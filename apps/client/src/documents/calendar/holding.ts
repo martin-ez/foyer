@@ -95,7 +95,8 @@ export class Holding {
       const ground = this.#ground();
       if (!ground) return end();
       const { day } = ground;
-      const grab = thing.on ? minutesAt(ground, from.y) - thing.on.at : 0;
+      const moves = thing.on && thing.on.at + (sized ? thing.minutes : 0);
+      const grab = moves === null ? 0 : minutesAt(ground, from.y) - moves;
       this.#wasHeld = true;
       this.#lifted();
       navigator.vibrate?.(8);
@@ -193,7 +194,7 @@ export class Holding {
     const minutes = minutesAt(ground, y);
     const { firstHour, hourTall, hours, window } = ground;
     const place = (): Pick<Held, "at" | "minutes"> => {
-      if (held.sized) return { at: held.at, minutes: heldLength(held.at ?? 0, minutes) };
+      if (held.sized) return { at: held.at, minutes: heldLength(held.at ?? 0, minutes - grab) };
       if (y < hours.getBoundingClientRect().top - nearHours) {
         return { at: null, minutes: held.minutes };
       }
