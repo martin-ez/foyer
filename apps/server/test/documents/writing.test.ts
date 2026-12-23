@@ -228,7 +228,7 @@ describe("linking", () => {
     expect(page.page).toEqual(["[ ] Milk", "Buy @mil", ""]);
   });
 
-  it("says only that it's private to whoever can't see what it leads to", async () => {
+  it("says it's private or deleted to whoever can't see what it leads to", async () => {
     const present = newId();
     phone.make(itemCreate(present, phone.makeSpace("Presents", false), { title: "Bike" }));
     const page = await pageWith(`Look at ${linkTo(present)}`);
@@ -236,7 +236,19 @@ describe("linking", () => {
     expect(page.writing).toBe("Look at Bike|");
     const other = await samePageOnLaptop([`Look at ${linkTo(present)}`]);
     other.tap("Look");
-    expect(other.writing).toBe("Look at Something private|");
+    expect(other.writing).toBe("Look at Private or deleted|");
+  });
+
+  it("says the same once what it leads to is deleted, until that's undone", async () => {
+    const page = await pageWith("[ ] Milk", "Buy");
+    const [milk = ""] = page.ids();
+    phone.make(lineCreate(newId(), home, `Look at ${linkTo(milk)}`, { position: "z" }));
+    page.editor.moves.delete([milk]);
+    page.tap("Look");
+    expect(page.writing).toBe("Look at Private or deleted|");
+    page.editor.takeBack();
+    page.tap("Look");
+    expect(page.writing).toBe("Look at Milk|");
   });
 
   it("starts from the toolbar, for new words or in place of the chosen ones", async () => {

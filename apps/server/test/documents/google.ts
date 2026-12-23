@@ -123,6 +123,15 @@ export async function work(): Promise<void> {
   throw new Error("The store never stopped having something to do.");
 }
 
+/** Moves the clock on to when the store next has something to do, and lets it. The test must have set
+ *  the clock. */
+export async function workNext(): Promise<void> {
+  const at = await runInDurableObject(theStore(), (_, state) => state.storage.getAlarm());
+  if (at === null) throw new Error("The store has nothing to do.");
+  if (at > Date.now()) vi.setSystemTime(at);
+  await work();
+}
+
 /** Has the store read every Google calendar, as it does by itself every few minutes. */
 export async function readGoogle(): Promise<void> {
   passTime(15 * minute);

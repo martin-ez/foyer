@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { analyticsUrl } from "../src/usage";
 import { backendUrl } from "./backend";
+import { refusalOf } from "./cloudflare-analytics";
 import { Device, idOf, itemCreate, signIn, spaceCreate } from "./sync-device";
 
 const analytics = analyticsUrl;
@@ -50,11 +51,9 @@ function cloudflareAnswers(answer: unknown, status = 200) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (request.url !== analytics) return realFetch(input, init);
-    requests.push({
-      authorization: request.headers.get("Authorization"),
-      body: await request.text(),
-    });
-    return Response.json(answer, { status });
+    const body = await request.text();
+    requests.push({ authorization: request.headers.get("Authorization"), body });
+    return refusalOf(body) ?? Response.json(answer, { status });
   });
   return requests;
 }
@@ -81,10 +80,22 @@ const theAccount = {
     { sum: { rowsRead: 7000, rowsWritten: 900 }, dimensions: { namespaceId: "preview" } },
   ],
   storage: [
-    { max: { storedBytes: 352_256 }, dimensions: { namespaceId: "household" } },
-    { max: { storedBytes: 40_960 }, dimensions: { namespaceId: "preview" } },
-    { max: { storedBytes: 300_000 }, dimensions: { namespaceId: "household" } },
-    { max: { storedBytes: 8192 }, dimensions: { namespaceId: "earlier-preview" } },
+    {
+      max: { storedBytes: 352_256 },
+      dimensions: { namespaceId: "household", datetime: "2026-12-08T17:17:16Z" },
+    },
+    {
+      max: { storedBytes: 40_960 },
+      dimensions: { namespaceId: "preview", datetime: "2026-12-08T17:17:16Z" },
+    },
+    {
+      max: { storedBytes: 300_000 },
+      dimensions: { namespaceId: "household", datetime: "2026-12-08T17:00:41Z" },
+    },
+    {
+      max: { storedBytes: 8192 },
+      dimensions: { namespaceId: "earlier-preview", datetime: "2026-12-08T09:12:03Z" },
+    },
   ],
 };
 

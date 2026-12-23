@@ -16,7 +16,11 @@ import {
   titleAndAmount,
   workOutDebt,
 } from "@foyer/shared/documents";
-import { BudgetItemSchema, BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import {
+  BudgetItemSchema,
+  BudgetKind,
+  type DebtStatement,
+} from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { HouseholdView } from "../household/view";
 import { planOf } from "../sync/rows";
@@ -236,6 +240,20 @@ export function debtOf(view: HouseholdView, item: Item, today: string) {
     rate: last?.rate ?? first?.rate ?? null,
     worked: workOutDebt(item, own, today),
   };
+}
+
+/** The statement of a Debt that someone can take back: its last one, or while a draft is open, only
+ *  the one the draft sets, since the plan's stay whatever the household tries out. */
+export function statementToTakeBack(
+  view: HouseholdView,
+  item: Item,
+  today: string,
+): DebtStatement | null {
+  const { draft } = view;
+  if (!draft) return debtOf(view, item, today).statement;
+  const planned = draft.plan.rows.debtStatement;
+  const own = [...view.rows.debtStatement.values()].filter(({ itemId }) => itemId === item.id);
+  return own.find((each) => planned.get(each.id) !== each) ?? null;
 }
 
 function sumIn({ sections }: BudgetReading, kind: BudgetKind): number {

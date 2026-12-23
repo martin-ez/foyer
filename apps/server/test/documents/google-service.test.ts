@@ -13,7 +13,7 @@ import { Documents } from "../../src/documents/documents";
 import { fakeGoogle } from "../../src/fake-google";
 import worker from "../../src/index";
 import { change, type Device, itemCreate, join, makeSpace, theStore } from "./device";
-import { allScopes, passTime, readGoogle, work } from "./google";
+import { allScopes, passTime, readGoogle, work, workNext } from "./google";
 import { closeApps, OpenApp, request, type SignedIn, signIn } from "./open-app";
 
 let ana: SignedIn;
@@ -313,6 +313,29 @@ describe("while the member has Foyer open", () => {
     passTime(2 * 60_000);
     await work();
     await app.shows(() => expect(titles(app)).toContain("Doctor"));
+  });
+});
+
+describe("a calendar Google refuses to make", () => {
+  it("shows as refused in the open app until it's made, and is asked for less and less often", async () => {
+    const tries: number[] = [];
+    vi.spyOn(console, "error").mockImplementation(() => tries.push(Date.now()));
+    fakeGoogle.refuseCalendars(true);
+    const app = await OpenApp.open(ana);
+    const shows = (wanted: GoogleConnectionState) =>
+      app.shows(({ rows }) => expect(rows.googleConnection.get(ana.memberId)?.state).toBe(wanted));
+
+    await connect(ConnectingApp.WEB);
+    await shows(GoogleConnectionState.CALENDAR_REFUSED);
+    while (tries.length < 10) await workNext();
+    const waits = tries.slice(1).map((tried, index) => tried - (tries[index] ?? 0));
+    const minutes = waits.map((wait) => Math.round(wait / 60_000));
+    expect(minutes).toEqual([1, 1, 2, 4, 8, 16, 32, 60, 60]);
+
+    fakeGoogle.refuseCalendars(false);
+    await workNext();
+    await shows(GoogleConnectionState.CONNECTED);
+    expect([...fakeGoogle.calendars.values()].map(({ name }) => name)).toEqual(["Foyer"]);
   });
 });
 

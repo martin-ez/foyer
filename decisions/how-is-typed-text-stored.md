@@ -1,5 +1,5 @@
 # How is typed text stored and laid out?
-Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, #1032, #1036, #1038, #1040, #1041 and #1042
+Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, #1032, #1036, #1038, #1040, #1041, #1042 and #1104
 
 **Applies when:** storing, syncing, editing or drawing typed text on a page or in a space's list, or deciding what happens when two people edit the same text.
 
@@ -48,7 +48,7 @@ Decided in #10, #30, #51, #334, #523, #764, #769, #770, #772, #812, #852, #910, 
 - **Text is lines in an item's document,** with no groups or pages. A line has a kind beside its text: text, a heading, a small heading, a bullet, a number or a picture. A picture's caption is its line's text.
 - **A line has no level,** and headings have two sizes. Converting today's text puts a list item that was inside another beside it, in the same order, and makes second and third headings small ones. The conversion's report names every document with such list items.
 - **The text** holds only `**bold**`, `*italic*`, `***both***` and marks, written `[words](mark)`, with everything else escaped, and is still at most 10,000 characters. A mark is a web or mail address, or `item:` and an item's id, whose words are left empty, since the app shows that item's title.
-- **A link is never a card,** on a line of its own or in a sentence: it's the item's name, underlined in its space's colour, and grey words for an item its reader can't see. Ticking a linked task ticks the task itself, and deleting a link leaves the item. Opening one isn't going a level deeper: Back returns to the document with the link.
+- **A link is never a card,** on a line of its own or in a sentence: it's the item's name, underlined in its space's colour, and grey words for an item that was deleted or that its reader can't see: the same words for both, since the household doesn't tell a device which it is. Ticking a linked task ticks the task itself, and deleting a link leaves the item. Opening one isn't going a level deeper: Back returns to the document with the link.
 - **An app keeps a kind of line or a mark it doesn't know,** and shows its words, so an app that hasn't been updated yet never loses what a newer one wrote.
 - **The rules that turn an action into changes** are in `@foyer/shared/documents`, not in the app's screens, such as where a new line goes, what it copies from the line before, and what becomes the title when a line turns into an item. Agents will use the same ones.
 - **Text becomes an item** when it's made a task, given a date, or opened and written in. It turns back into text once its person leaves it, if nothing makes it one any more: it isn't a task, has no date or icon, was never ticked, holds nothing, and nothing links to it.

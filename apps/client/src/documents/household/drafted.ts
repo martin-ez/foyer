@@ -45,10 +45,12 @@ export function rowsWithDraft(
   };
 }
 
-/** Whether a change is to the Budget's plan, or puts something in it. */
+/** Whether a change is to the Budget's plan, or puts something in it. Deleting a statement always is,
+ *  since only the Budget's Debts have them. */
 export function changesPlan(view: HouseholdView, value: ChangeValue): boolean {
   const budget = view.budget?.id;
   if (budget === undefined) return false;
+  if (value.case === "debtDeleteStatement") return true;
   const isIn = (id: string) =>
     (view.item(id) ?? view.rows.line.get(id))?.spaceId === budget ||
     view.draft?.marks.has(id) === true;
@@ -62,6 +64,16 @@ export function changesDrafted(view: HouseholdView, changes: readonly ChangeValu
   const staysAsItIs = ({ case: does }: ChangeValue) =>
     does === "itemTick" || does === "itemUntick" || does?.startsWith("draft");
   return changes.filter((each) => !staysAsItIs(each) && changesPlan(view, each));
+}
+
+/** The ids of the items and lines that `changes` are to, before they're made. Deleting a statement is
+ *  a change to its Debt. */
+export function idsDrafted(view: HouseholdView, changes: readonly ChangeValue[]): string[] {
+  const ids = changes.flatMap((each) => {
+    if (each.case !== "debtDeleteStatement") return idsChangedBy(each);
+    return view.rows.debtStatement.get(each.value.statementId)?.itemId ?? [];
+  });
+  return [...new Set(ids)];
 }
 
 /** The changes to make while a draft is open: those to the plan do it in the draft instead. */

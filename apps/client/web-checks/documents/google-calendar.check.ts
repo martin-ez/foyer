@@ -99,7 +99,22 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await expect(others).toHaveCount(0);
   await inGoogle(page, async (google) => {
     await expect(google.getByRole("region", { name: `Foyer (${account})` })).toHaveCount(0);
+    await google.getByRole("button", { name: "Refuse new calendars" }).click();
+    await expect(google.getByRole("button", { name: "Make new calendars" })).toBeVisible();
   });
+
+  await theSwitch.click();
+  await continueAtGoogle(page);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Google hasn’t let Foyer make its calendar yet. Foyer keeps trying.",
+  );
+  await expect(theSwitch).toBeChecked();
+  await expect(others).toContainText("0 of 3 shown");
+  await untilNothingMoves(page);
+  await theSwitch.scrollIntoViewIfNeeded();
+  await saveScreenshot(page, testInfo, "new-app-google-refused");
+  await openMenu(page);
+  await expect(menuOf(page).getByRole("button", { name: "Settings", exact: true })).toBeVisible();
 });
 
 test("the calendar shows events from other Google calendars, only to read", async ({

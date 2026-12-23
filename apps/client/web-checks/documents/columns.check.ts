@@ -94,6 +94,28 @@ test("a click with a mouse writes in a line and opens it beside, and Escape undo
   await expect.poll(() => columnsOf(page)).toEqual(["Garden"]);
 });
 
+test("a message on the page beside leaves the line someone types where it is", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await goTo(page, "Christmas");
+  await openFrom(page, "Christmas", "Dinner menu");
+  await pageOf(page, "Christmas").getByRole("button", { name: "Write at the end" }).click();
+  for (let line = 1; line <= 14; line++) {
+    await page.keyboard.type(`Line ${line}`);
+    await page.keyboard.press("Enter");
+  }
+  await page.keyboard.type("Lametta");
+  await page.keyboard.press("Shift+Home");
+  await untilNothingMoves(page);
+  const typed = page.locator("textarea:focus");
+  const before = await typed.boundingBox();
+
+  await page.getByRole("button", { name: "Link something" }).click();
+  await expect(page.getByRole("status")).toContainText("Nothing is called");
+  await untilNothingMoves(page);
+  expect(await typed.boundingBox()).toEqual(before);
+});
+
 test(
   "a line dragged by its dots lands on the page beside, or in a space or on Today",
   {

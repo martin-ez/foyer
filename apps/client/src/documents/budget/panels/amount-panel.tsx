@@ -1,10 +1,9 @@
 import { amountTyped, amountWords, changeAmount, minorDigits } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { useState } from "react";
 import { View } from "react-native";
 import { stylesFrom } from "../../design/design";
 import { Words } from "../../design/words";
-import { useEditor } from "../../writing/editor-context";
+import { useEditor, useTypedInPanel } from "../../writing/editor-context";
 import { monthlyWith } from "../budget-now";
 import { eachTimeWords } from "../budget-words";
 import { amountIn, amountSoFar, type Key, typedWith } from "../keypad";
@@ -15,8 +14,9 @@ import { Keypad } from "./keypad";
 export function AmountPanel({ item, currency }: { item: Item; currency: string }) {
   const editor = useEditor();
   const styles = useStyles();
-  const [typed, setTyped] = useState<string | null>(null);
-  const [before] = useState(() => amountTyped(item.budget?.amount ?? 0n, currency));
+  const { typed, before, setTyped } = useTypedInPanel<string | null, string>(null, () =>
+    amountTyped(item.budget?.amount ?? 0n, currency),
+  );
   const digits = minorDigits(currency);
   const amount = typed === null ? Number(item.budget?.amount ?? 0n) : amountIn(typed, currency);
   const press = (key: Key) => {

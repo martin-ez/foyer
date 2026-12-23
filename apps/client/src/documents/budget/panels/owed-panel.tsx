@@ -15,32 +15,36 @@ import { WordButton } from "../../design/word-button";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { useHousehold, useView } from "../../household/household-context";
-import { useEditor } from "../../writing/editor-context";
-import { debtOf } from "../budget-now";
+import { useEditor, useTypedInPanel } from "../../writing/editor-context";
+import { debtOf, statementToTakeBack } from "../budget-now";
 import { rateTyped, statementDay } from "../budget-words";
 import { amountIn, amountSoFar, type Key, rateIn, rateSoFar, typedWith } from "../keypad";
 import { Keypad } from "./keypad";
 
 type Box = "owed" | "rate";
 
+type Typed = Record<Box, string | null>;
+
+const nothing: Typed = { owed: null, rate: null };
+
 const rateDigits = 2;
 
 /** What a Debt owes and its yearly rate, as a statement of today says, typed on keys in the
- *  keyboard's place, with the way to take back the statement before. */
+ *  keyboard's place, with the way to take back the statement before. While a draft is open, that's
+ *  only there for a statement the draft sets. */
 export function OwedPanel({ item, currency, box }: { item: Item; currency: string; box: Box }) {
   const editor = useEditor();
   const household = useHousehold();
   const { today } = useClock();
   const styles = useStyles();
   const facts = useView((view) => debtOf(view, item, today));
-  const [before] = useState(() => ({
+  const { typed, before, setTyped } = useTypedInPanel(nothing, () => ({
     owed: facts.worked?.balance ?? (facts.statement && Number(facts.statement.balance)),
     rate: facts.rate,
-    statement: facts.statement,
+    toTakeBack: statementToTakeBack(household.view.get(), item, today),
     all: [...household.view.get().rows.debtStatement.values()],
   }));
   const [open, setOpen] = useState(box);
-  const [typed, setTyped] = useState<Record<Box, string | null>>({ owed: null, rate: null });
   const digits = minorDigits(currency);
   const press = (key: Key) => {
     const was = open === "owed" ? amountTyped(before.owed ?? 0, currency) : ratesWas(before.rate);
@@ -55,7 +59,7 @@ export function OwedPanel({ item, currency, box }: { item: Item; currency: strin
     setTyped(now);
     editor.typeChanges(changesFor(now));
   };
-  const changesFor = ({ owed, rate }: Record<Box, string | null>): ChangeValue[] => {
+  const changesFor = ({ owed, rate }: Typed): ChangeValue[] => {
     if (owed === null && before.owed === null) return [];
     const values = {
       ...(owed === null ? {} : { balance: amountIn(owed, currency) }),
@@ -98,11 +102,11 @@ export function OwedPanel({ item, currency, box }: { item: Item; currency: strin
         ))}
       </View>
       <Keypad hasPoint={open === "rate" || digits > 0} onKey={press} />
-      {before.statement ? (
+      {before.toTakeBack ? (
         <Words kind="detail" style={styles.takeBack}>
           <WordButton
-            words={`Take back the statement of ${statementDay(before.statement.on, today)}`}
-            onPress={() => before.statement && takeBack(before.statement.id)}
+            words={`Take back the statement of ${statementDay(before.toTakeBack.on, today)}`}
+            onPress={() => before.toTakeBack && takeBack(before.toTakeBack.id)}
           />
         </Words>
       ) : null}
