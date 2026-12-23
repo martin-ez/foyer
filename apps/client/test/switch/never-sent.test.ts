@@ -28,7 +28,6 @@ class KeptChanges implements UnsentChanges {
 let unsent: KeptChanges;
 let sync: HouseholdSync;
 
-/** Today's app, open on a household that says it's frozen before the member changes anything. */
 async function openFrozen() {
   let events: ConnectionEvents | undefined;
   sync = new HouseholdSync({

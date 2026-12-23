@@ -61,13 +61,11 @@ afterEach(async () => {
   await reset();
 });
 
-/** Makes changes in the new app, none of which can be refused. */
 async function write(...changes: ChangeInit[]): Promise<void> {
   expect(await phone.make(...changes)).toEqual(changes.map(() => null));
   await phone.sync();
 }
 
-/** What a member's page lists, each as people read it, without when it was. */
 async function listed(person: Person): Promise<string[]> {
   const html = await (await open(person, address)).text();
   return [...html.matchAll(/<li>(.*?)<\/li>/gs)].map(([, item = ""]) =>

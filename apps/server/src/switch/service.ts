@@ -57,8 +57,6 @@ async function takeStep(request: Request): Promise<Response> {
   return Response.json(await standing(request));
 }
 
-/** Takes a step, but for a copy's, and gives why it can't be taken, or null once it is. A step taken
- *  before does nothing, so any can be asked for again after stopping halfway. */
 async function problemWith(request: Request, { step, anyway }: Asked): Promise<string | null> {
   const todays = householdOf(request.headers, new URL(request.url));
   const store = documentsOf(request);
@@ -96,7 +94,6 @@ async function problemWith(request: Request, { step, anyway }: Asked): Promise<s
   }
 }
 
-/** How the household stands on the way to the new app, for the owner's script to say. */
 async function standing(request: Request) {
   const store = documentsOf(request);
   const todays = await householdOf(request.headers, new URL(request.url)).standing();

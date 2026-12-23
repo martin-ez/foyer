@@ -137,10 +137,9 @@ export class Household extends DurableObject<Env> {
     }
   }
 
-  /** Opens a sync connection for the session the Worker checked, unless a copy is loading, takes
-   *  the household's currency from the device's languages if it has none, and welcomes it with the
-   *  latest change, generation and member. Reads Google Calendar's changes soon after. While the
-   *  store is frozen, it only says so. */
+  /** Opens a sync connection for the session the Worker checked, unless a copy is loading, and
+   *  welcomes it. Takes the household's currency from the device's languages if it has none, and
+   *  reads Google Calendar's changes soon after, unless the store is frozen, which it says. */
   override async fetch(request: Request): Promise<Response> {
     const memberId = request.headers.get(syncConnectionHeaders.member);
     const sessionId = request.headers.get(syncConnectionHeaders.session);
@@ -169,10 +168,9 @@ export class Household extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: device });
   }
 
-  /** Answers a device's pull, applies its pushes, and passes what it says on the live lane to the
-   *  devices on its page. While the store is frozen, it only answers pulls, and says why to a push,
-   *  so the device keeps its changes. A connection whose session has ended is closed instead, and
-   *  one that sends something other than a sync message is closed as broken. */
+  /** Answers a device's pull, applies its pushes, and passes what it says on the live lane to its
+   *  page's devices. While the store is frozen, it only answers pulls, and says why to a push. Closes
+   *  a connection whose session has ended, or that sends something other than a sync message. */
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const connection = this.#stillSignedIn(socket);
     if (!connection || typeof message === "string") return;
@@ -333,9 +331,8 @@ export class Household extends DurableObject<Env> {
   }
 
   /** Lets a Google account in when its email is on the allowlist, as the member who signed in with
-   *  it before, or as a new member with their first spaces, sent to connected devices. Takes the
-   *  household's currency from their languages if it has none. Null for an account not let in. While
-   *  the store is frozen, it takes no new members and changes nothing. */
+   *  it before, or as a new one, unless the store is frozen. Takes the household's currency from their
+   *  languages if it has none. Null for an account not let in. */
   async join(account: GoogleAccount, acceptLanguage: string | null = null): Promise<Member | null> {
     this.#refuseWhileRestoring();
     if (this.#freeze.hasSwitched) return this.#newStore().joinWith(account);

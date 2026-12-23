@@ -12,7 +12,6 @@ let connection: Awaited<ReturnType<typeof openHousehold>>;
 const goingBackTakes = 2000;
 const settled = () => vi.advanceTimersByTimeAsync(goingBackTakes);
 
-/** Opens a household in the new app, with this many changes still to send. */
 async function openHousehold(count: number) {
   const { running } = await import("../../src/documents/household/running");
   const { Store } = await import("../../src/documents/frame/store");

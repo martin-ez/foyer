@@ -31,9 +31,6 @@ async function startNewApp(isUsual: boolean) {
   followInNewApp({ isUsual });
 }
 
-/** Starts today's app on its address's view once CanvasKit, which Skia draws with, has loaded and
- *  is marked so, and the view's files have loaded, loading fonts meanwhile. Then keeps its files
- *  for the next open. */
 async function startTodaysApp() {
   openHomeAddress();
   const canvasKit = loadCanvasKit();
