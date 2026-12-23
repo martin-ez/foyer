@@ -168,6 +168,11 @@ export class Live {
     }
   }
 
+  /** Closes every connection. */
+  closeAll(code: number, reason: string, now: number): void {
+    for (const { socket } of this.#devices()) this.close(socket, code, reason, now);
+  }
+
   /** Takes note that a connection closed or broke. */
   closed(socket: WebSocket, now: number): void {
     const connection = socket.deserializeAttachment() as Connection | null;

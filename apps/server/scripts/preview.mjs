@@ -1,5 +1,6 @@
 // Deploys this checkout to the preview, in place of the one there. It starts with empty data, or
-// with `--copy <date>` or `--copy latest`, with one of the household's weekly copies.
+// with `--copy <date>` or `--copy latest`, with one of the household's weekly copies. With `--convert`
+// too, that copy is also converted into the new app's store.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -8,12 +9,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { unstable_readConfig } from "wrangler";
+import { untilItTakes } from "./new-deployment.mjs";
 
 const server = fileURLToPath(new URL("..", import.meta.url));
 const previewNotFound = "[code: 10025]";
-const answersWithin = 2 * 60 * 1000;
 
-const { values } = parseArgs({ options: { copy: { type: "string" } } });
+const { values } = parseArgs({
+  options: { copy: { type: "string" }, convert: { type: "boolean" } },
+});
+if (values.convert && values.copy === undefined) {
+  fail("Say which copy to convert, such as --copy latest --convert.");
+}
 
 checkSecrets();
 run("pnpm", ["--filter", "@foyer/shared", "generate"]);
@@ -22,11 +28,11 @@ deletePreview();
 const restoreToken = values.copy === undefined ? null : randomBytes(32).toString("base64url");
 const address = deploy(restoreToken);
 if (restoreToken) {
-  await untilItAnswers(address);
-  run("node", ["scripts/restore.mjs", "--copy", values.copy, "--yes"], {
-    FOYER_BACKEND_URL: address,
-    RESTORE_TOKEN: restoreToken,
-  });
+  const answer = await untilItTakes(restoreToken, address);
+  if (answer) fail(`The new preview doesn't answer yet at ${address}: ${answer}`);
+  const preview = { FOYER_BACKEND_URL: address, RESTORE_TOKEN: restoreToken };
+  run("node", ["scripts/restore.mjs", "--copy", values.copy, "--yes"], preview);
+  if (values.convert) run("node", ["scripts/convert.mjs", "--yes", "--allow-failed"], preview);
 }
 console.log(`The preview is at ${address}`);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\n`);
@@ -72,19 +78,6 @@ function deploy(token) {
   const [found] = deployed.output.match(/https:\/\/preview-foyer\.[a-z0-9-]+\.workers\.dev/) ?? [];
   if (deployed.status !== 0) fail("The preview wasn't deployed, and the old one is gone.");
   return found ?? fail("Wrangler deployed the preview without saying its address.");
-}
-
-async function untilItAnswers(url) {
-  const deadline = Date.now() + answersWithin;
-  for (;;) {
-    const status = await fetch(`${url}/restore`).then(
-      (response) => response.status,
-      (error) => error.message,
-    );
-    if (status === 405) return;
-    if (Date.now() > deadline) fail(`The preview doesn't answer yet at ${url}: ${status}`);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
 }
 
 function wrangler(args) {

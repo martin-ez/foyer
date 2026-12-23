@@ -2,6 +2,7 @@ import { imageFileAt, syncPath } from "@foyer/shared";
 import { syncPath as documentsSyncPath } from "@foyer/shared/documents";
 import { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { handleCall, isCall } from "./calls";
+import { handleConversion } from "./conversion/service";
 import { handlePictures } from "./documents/picture-service";
 import { documentsOf, handleDocumentsSync } from "./documents/sync";
 import { serveImageFile } from "./image-service";
@@ -27,7 +28,9 @@ export default {
     if (pathname === restorePath) return handleRestore(request);
     const imageFile = imageFileAt(pathname);
     if (imageFile) return serveImageFile(request, imageFile);
-    return (await handlePictures(request)) ?? serveWebApp(request);
+    return (
+      (await handleConversion(request)) ?? (await handlePictures(request)) ?? serveWebApp(request)
+    );
   },
 } satisfies ExportedHandler<Env>;
 

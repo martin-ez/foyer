@@ -1,6 +1,8 @@
 import { calendarName, newId } from "@foyer/shared";
 import { hasLeftAllowlist, isOnAllowlist } from "./allowlist";
 import { settleCalendarStickers } from "./calendar-stickers";
+import { readSeries, type SeriesInGoogle } from "./conversion/google-series";
+import type { TodaysSeries } from "./conversion/today";
 import {
   EventSync,
   type OutOfCalls,
@@ -204,6 +206,28 @@ export class Calendars {
   /** Stops showing one of a member's other calendars, and forgets its events. */
   hideGoogleCalendar(memberId: string, otherCalendarId: string): void {
     this.#others.hide(memberId, otherCalendarId);
+  }
+
+  /** What Google has of these repeating events, in the same order, as many as one run's calls allow.
+   *  Changes nothing in Google or in the household's calendars. */
+  async readSeries(series: readonly TodaysSeries[]): Promise<SeriesInGoogle[]> {
+    const budget: CallBudget = { left: callsPerRun };
+    const read: SeriesInGoogle[] = [];
+    for (const each of series) {
+      const [holder] = this.#storage.sql
+        .exec<{ member_id: string }>(
+          "SELECT member_id FROM space_calendars WHERE google_calendar_id = ?",
+          each.google_calendar_id,
+        )
+        .toArray();
+      const found = await readSeries(
+        (call) => this.#withAccess(holder?.member_id ?? "", call, budget),
+        each,
+      );
+      if (!found) break;
+      read.push(found);
+    }
+    return read;
   }
 
   /** Asks for Google's work to be done now, if there is any: after a change that may need a

@@ -11,19 +11,8 @@ const restartTries = 5;
  *  back to the time in `at`, takes the next step of loading the copy named in `copy`, or lists the
  *  finished copies, newest first, for `list`. */
 export async function handleRestore(request: Request): Promise<Response> {
-  if (request.method !== "POST") {
-    return new Response("Restore with a POST.", { status: 405, headers: { Allow: "POST" } });
-  }
-  const token = (env as { RESTORE_TOKEN?: string }).RESTORE_TOKEN?.trim() ?? "";
-  if (token === "") {
-    return new Response("Restoring is off: the Worker has no RESTORE_TOKEN secret.", {
-      status: 403,
-    });
-  }
-  const carried = request.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
-  if (!(await sameSecret(carried, token))) {
-    return new Response("That isn't the restore token.", { status: 401 });
-  }
+  const refused = await refuseUnlessOwner(request);
+  if (refused) return refused;
 
   let body: { at?: unknown; copy?: unknown; list?: unknown };
   try {
@@ -41,6 +30,21 @@ export async function handleRestore(request: Request): Promise<Response> {
   return new Response("Say which moment to roll back to, as at, or which copy to load, as copy.", {
     status: 400,
   });
+}
+
+/** Why a request isn't one of the owner's scripts asking for something that replaces the household's
+ *  data, which is a POST that carries the `RESTORE_TOKEN` secret, or null when it is one. */
+export async function refuseUnlessOwner(request: Request): Promise<Response | null> {
+  if (request.method !== "POST") {
+    return new Response("Ask with a POST.", { status: 405, headers: { Allow: "POST" } });
+  }
+  const token = (env as { RESTORE_TOKEN?: string }).RESTORE_TOKEN?.trim() ?? "";
+  if (token === "") {
+    return new Response("This is off: the Worker has no RESTORE_TOKEN secret.", { status: 403 });
+  }
+  const carried = request.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
+  if (await sameSecret(carried, token)) return null;
+  return new Response("That isn't the restore token.", { status: 401 });
 }
 
 async function rollBack(at: number): Promise<Response> {
