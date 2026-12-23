@@ -412,6 +412,14 @@ describe("going back", () => {
     expect((await take("go-back")).wentBackAt).toBe(wentBackAt);
   });
 
+  it("leaves today's store frozen for another switch when it's asked for again", async () => {
+    await moveToTheNewApp();
+    await take("go-back");
+    await take("freeze");
+
+    expect((await take("go-back")).frozenAt).toEqual(expect.any(Number));
+  });
+
   it("can switch again, after another conversion", async () => {
     await moveToTheNewApp();
     await take("go-back");

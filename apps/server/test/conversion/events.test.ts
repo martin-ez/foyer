@@ -160,6 +160,22 @@ describe("converting events", () => {
     expect(device.items.get(concert?.id ?? "")?.googleDescription).toBe("Doors at 8");
   });
 
+  it("keeps as much of what Google says of an event as Google takes back", async () => {
+    const { alex, calendar } = await connected();
+    await added(calendar, {
+      summary: "Concert",
+      description: "a".repeat(9000),
+      start: { date: "2026-12-05" },
+      end: { date: "2026-12-06" },
+    });
+    const [concert] = await eventsNamed(alex, "Concert");
+
+    expect(await convert()).toEqual([]);
+
+    const { items } = await openNewApp(alex);
+    expect(items.get(concert?.id ?? "")?.googleDescription).toBe("a".repeat(8192));
+  });
+
   it("finds what Google says of an event missing or different", async () => {
     const { alex, calendar } = await connected();
     await added(calendar, {

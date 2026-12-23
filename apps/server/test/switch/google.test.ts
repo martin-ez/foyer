@@ -359,7 +359,11 @@ describe("going back once Google Calendar is on", () => {
     fakeGoogle.addEvent(foyer, { ...concert, summary: "Dentist" });
     fakeGoogle.changeEvent(foyer, eventCalled(foyer, "Concert"), { summary: "Choir concert" });
     fakeGoogle.removeEvent(foyer, eventCalled(foyer, "Opera"));
-    fakeGoogle.removeEvent(foyer, `${eventCalled(foyer, "Swimming")}_20371201T170000Z`);
+    const series = eventCalled(foyer, "Swimming");
+    fakeGoogle.removeEvent(foyer, `${series}_20371201T170000Z`);
+    fakeGoogle.changeEvent(foyer, `${series}_20371208T170000Z`, {
+      ...at("2037-12-09T10:00:00+01:00", "2037-12-09T11:00:00+01:00"),
+    });
 
     await goBack();
 
@@ -368,6 +372,7 @@ describe("going back once Google Calendar is on", () => {
     expect(page).toMatch(/Changed Choir concert/);
     expect(page).toMatch(/Deleted Opera/);
     expect(page).toMatch(/Changed Swimming.*skipped on 2037-12-01/);
+    expect(page).toMatch(/Changed Swimming.*2037-12-08 moved to 2037-12-09 10:00/);
   });
 
   it("goes back while Google can't be reached, and deletes the calendars later", async () => {
