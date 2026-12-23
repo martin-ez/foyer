@@ -9,7 +9,6 @@ import { DayListPage } from "../calendar/day-list-page";
 import { DayPage } from "../calendar/day-page";
 import { MonthPage } from "../calendar/month-page";
 import { TodayHours } from "../calendar/today-hours";
-import { Words } from "../design/words";
 import { useColumn } from "../frame/column";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
@@ -159,18 +158,21 @@ function OneItem({ paper }: { paper: Paper }) {
       {...(item.tickedBy === null ? {} : { tickedBy: household.penOf(item.tickedBy) })}
       {...(task ? { onTick: () => editor.tick(id, occurrence, item.tickedBy === null) } : {})}
       facts={
-        <Facts>
-          <FactsButton onPress={() => editor.openFor(at, "date")}>
-            {item.words.length > 0 ? item.words : "Add a date"}
-          </FactsButton>
-          <Words kind="facts">in</Words>
-          <FactsButton
-            tab={space.hue}
-            onPress={() => places.goTo([{ id: item.isInbox ? "inbox" : space.id, way: "place" }])}
-          >
-            {space.name || "No name"}
-          </FactsButton>
-        </Facts>
+        <Facts
+          when={
+            <FactsButton onPress={() => editor.openFor(at, "date")}>
+              {item.words.length > 0 ? item.words : "Add a date"}
+            </FactsButton>
+          }
+          space={
+            <FactsButton
+              tab={space.hue}
+              onPress={() => places.goTo([{ id: item.isInbox ? "inbox" : space.id, way: "place" }])}
+            >
+              {space.name || "No name"}
+            </FactsButton>
+          }
+        />
       }
     >
       <GoogleDescription itemId={id} />

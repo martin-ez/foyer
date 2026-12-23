@@ -245,6 +245,11 @@ test(
       exact: true,
     });
     await expect(when).toBeInViewport({ ratio: 1 });
+    const [date, inWords] = [
+      when.getByText("Today, 10:00 to 11:00"),
+      page.getByText("in", { exact: true }),
+    ];
+    expect((await inWords.boundingBox())?.x).toBeCloseTo((await date.boundingBox())?.x ?? 0, 0);
 
     await wayBackFrom(page, "Boiler service", "Today").click();
     await openMenu(page);

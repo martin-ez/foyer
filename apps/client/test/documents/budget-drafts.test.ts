@@ -78,7 +78,7 @@ describe("a draft of the Budget", () => {
     closeDraft(device.household);
 
     const [draft] = listed().drafts;
-    expect(draft).toMatchObject({ name: "Tighter", says: "By Alex · 1 change" });
+    expect(draft).toMatchObject({ name: "Tighter", says: ["By Alex", "1 change"] });
     goOnWith(device.household, draft?.id ?? "");
     expect(amountOf(phone)).toBe(60_00);
   });
@@ -335,7 +335,7 @@ describe("taking back what was done", () => {
     device.editor.takeBack();
 
     expect(amountOf(phone)).toBe(60_00);
-    expect(listed().drafts[0]?.says).toBe("By Alex · 1 change");
+    expect(listed().drafts[0]?.says).toEqual(["By Alex", "1 change"]);
   });
 });
 
@@ -358,7 +358,7 @@ describe("making a draft the plan", () => {
     const version = { id: newId(), draftName: "Tighter", madeBy: device.alex, madeAt };
     device.send({ case: "budgetVersion", value: version });
     expect(listed().earlier).toEqual([
-      { id: version.id, name: "Before “Tighter”", says: "The plan until today" },
+      { id: version.id, name: "Before “Tighter”", says: ["The plan until today"] },
     ]);
 
     goBackTo(device.household, version.id);
