@@ -58,8 +58,6 @@ export function TodayHours() {
         window.current = view;
         parts.moved = view && elementOf(view);
       }}
-      role="region"
-      aria-label="Today, hour by hour"
       style={StyleSheet.absoluteFill}
     >
       <ScrollView

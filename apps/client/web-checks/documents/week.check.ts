@@ -1,0 +1,190 @@
+import { expect, type Page, test } from "@playwright/test";
+import { onlyWide } from "../browser";
+import { saveScreenshot } from "../screenshot";
+import { type DayWords, dayFromNow, weekFromNow } from "./days";
+import {
+  bundleBuildTimeout,
+  drag,
+  dragByDots,
+  fingerOn,
+  middleOf,
+  openAddress,
+  openNewApp,
+  pageOf,
+  rowOf,
+  titleOf,
+  untilNothingMoves,
+} from "./new-app";
+import { headingOf, hourTall, openCalendar, pointAt } from "./week";
+
+const upright = { width: 834, height: 1194 };
+
+const [monday, tuesday, wednesday, thursday, friday] = weekFromNow(1) as [
+  DayWords,
+  DayWords,
+  DayWords,
+  DayWords,
+  DayWords,
+];
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 30_000);
+  await openNewApp(page);
+});
+
+test(
+  "something drawn on the week is named there, and goes where it's dragged",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    await goToNextWeek(page);
+    await drag(page, await pointAt(page, tuesday, 9), await pointAt(page, tuesday, 10.5));
+    await nameIt(page, "Dentist");
+    await expect(rowOf(page, "Dentist, 9:00 to 10:30")).toBeVisible();
+
+    await drag(
+      page,
+      await middleOf(rowOf(page, "Dentist")),
+      await pointAt(page, thursday, 11.75),
+      () => saveScreenshot(page, testInfo, "new-app-week-held"),
+    );
+    await expect(says(page)).toContainText("“Dentist” is on");
+    await expect(rowOf(page, "Dentist, 11:00 to 12:30")).toBeVisible();
+
+    const box = await rowOf(page, "Dentist").boundingBox();
+    const edge = { x: (box?.x ?? 0) + 30, y: (box?.y ?? 0) + (box?.height ?? 0) - 3 };
+    await drag(page, edge, { ...edge, y: edge.y + hourTall });
+    await expect(rowOf(page, "Dentist, 11:00 to 13:30")).toBeVisible();
+
+    await drag(page, await middleOf(rowOf(page, "Dentist")), await headingOf(page, friday));
+    await expect(rowOf(page, "Dentist, 11:00")).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(rowOf(page, "Dentist, 11:00 to 13:30")).toBeVisible();
+  },
+);
+
+test(
+  "something drawn over days lasts them all, and ends where its right end is dragged",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    await goToNextWeek(page);
+    await drag(page, await headingOf(page, monday), await headingOf(page, wednesday));
+    await nameIt(page, "Trip to Porto");
+    const trip = rowOf(page, "Trip to Porto");
+    const box = await trip.boundingBox();
+    const end = {
+      x: (box?.x ?? 0) + (box?.width ?? 0) - 4,
+      y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+    };
+    await drag(page, end, { ...end, x: (await headingOf(page, friday)).x });
+    await expect(says(page)).toContainText("“Trip to Porto” is now");
+    await expect.poll(async () => (await trip.boundingBox())?.width).toBeGreaterThan(400);
+
+    await show(page, "Month");
+    await expect(trip).toBeVisible();
+    await saveScreenshot(page, testInfo, "new-app-wide-month");
+  },
+);
+
+test("the week turns with a swipe, and a held finger moves something on it", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await openCalendar(page);
+  const finger = await fingerOn(page);
+  const heading = page.getByRole("link", { name: new RegExp(`^${monday.long}`) });
+  await finger.down(900, 600);
+  await finger.slideTo(400, 600);
+  await finger.up();
+  await expect(heading.first()).toBeInViewport();
+  await untilNothingMoves(page);
+
+  const there = await pointAt(page, tuesday, 9);
+  await page.touchscreen.tap(there.x, there.y + 5);
+  await nameIt(page, "Dentist");
+  const dentist = await middleOf(rowOf(page, "Dentist, 9:00 to 10:00"));
+  await finger.down(dentist.x, dentist.y);
+  await page.waitForTimeout(400);
+  await finger.slideTo(dentist.x, dentist.y + 2 * hourTall);
+  await finger.up();
+  await expect(rowOf(page, "Dentist, 11:00 to 12:00")).toBeVisible();
+});
+
+test(
+  "a task from Today's list gets its time from the hours beside it, and loses it on the list",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    const hours = pageOf(page, "Today, hour by hour");
+    const plumber = hours.getByRole("link", { name: "Pay the plumber" });
+    await expect(hours).toBeVisible();
+    await dragByDots(page, "Pay the plumber", await pointAt(page, dayFromNow(0), 13.1), () =>
+      saveScreenshot(page, testInfo, "new-app-given-an-hour"),
+    );
+    await expect(says(page)).toContainText("“Pay the plumber” is today, 13:00");
+    await expect(plumber).toBeVisible();
+
+    await drag(page, await middleOf(plumber), await middleOf(pageOf(page, "Today")));
+    await expect(plumber).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(plumber).toBeVisible();
+
+    await plumber.click();
+    await expect(titleOf(page, "Pay the plumber")).toBeVisible();
+    await expect(hours).toHaveCount(0);
+    await page.getByRole("button", { name: "Close Pay the plumber" }).click();
+    await expect(hours).toBeVisible();
+  },
+);
+
+test(
+  "a day opens beside the week, of which an upright iPad then shows three days",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    await page.setViewportSize(upright);
+    await goToNextWeek(page);
+    await rowOf(page, wednesday.long).click({ position: { x: 14, y: 14 } });
+    await expect(titleOf(page, wednesday.title)).toBeVisible();
+    await untilNothingMoves(page);
+    const days = pageOf(page, "Calendar").getByRole("button", { name: /^Add something at/ });
+    await expect(days).toHaveCount(3);
+    await saveScreenshot(page, testInfo, "new-app-three-days");
+
+    await page.getByRole("button", { name: `Close ${wednesday.title}` }).click();
+    await expect(days).toHaveCount(7);
+  },
+);
+
+test("a line dragged from a page to the week gets that day", { tag: onlyWide }, async ({
+  page,
+}) => {
+  await openAddress(page, tuesday.iso);
+  await expect(titleOf(page, tuesday.title)).toBeVisible();
+  await page.getByRole("button", { name: "Add something", exact: true }).click();
+  await page.keyboard.type("Buy ice");
+  await page.keyboard.press("Escape");
+  await untilNothingMoves(page);
+
+  await dragByDots(page, "Buy ice", await headingOf(page, thursday));
+
+  await expect(says(page)).toContainText(`“Buy ice” is on Thu`);
+  await expect(pageOf(page, tuesday.title).getByRole("textbox")).toHaveCount(0);
+});
+
+const says = (page: Page) => page.getByRole("status");
+
+async function show(page: Page, what: "Week" | "Month") {
+  await page.getByRole("button", { name: what, exact: true }).click();
+  await untilNothingMoves(page);
+}
+
+async function goToNextWeek(page: Page) {
+  await openCalendar(page);
+  await page.getByRole("button", { name: "The week after" }).click();
+  await expect(rowOf(page, monday.long)).toBeInViewport();
+  await untilNothingMoves(page);
+}
+
+async function nameIt(page: Page, name: string) {
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.type(name);
+  await page.keyboard.press("Enter");
+  await expect(rowOf(page, name)).toBeVisible();
+}
