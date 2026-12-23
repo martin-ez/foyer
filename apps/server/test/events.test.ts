@@ -1433,7 +1433,9 @@ describe("the fake Google Calendar, locally", () => {
     await readAgain();
     const listed = await (await requestBackend(page)).text();
     const dentist = fakeGoogle.eventsOf(calendar).find(({ summary }) => summary === "Dentist");
-    await post({ action: "change-title", calendar, event: dentist?.id ?? "", title: "Doctor" });
+    const event = dentist?.id ?? "";
+    await post({ action: "change-title", calendar, event, title: "Doctor" });
+    await post({ action: "change-description", calendar, event, description: "Bring the card" });
     const holiday = fakeGoogle.eventsOf(calendar).find(({ summary }) => summary === "Holiday");
     await post({ action: "delete-event", calendar, event: holiday?.id ?? "" });
     await readAgain();
@@ -1441,6 +1443,7 @@ describe("the fake Google Calendar, locally", () => {
     expect(added.status).toBe(303);
     expect(listed).toContain("Foyer · Personal (dev:member@example.com)");
     expect(listed).toContain("Dentist");
+    expect(await (await requestBackend(page)).text()).toContain("Bring the card");
     expect([...(await eventsOf(device)).values()].map(({ title }) => title)).toEqual(["Doctor"]);
   });
 

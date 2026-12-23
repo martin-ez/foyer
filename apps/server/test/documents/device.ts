@@ -13,6 +13,11 @@ import type {
   BudgetDraftChange,
   BudgetVersion,
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import type {
+  GoogleConnection,
+  OtherCalendar,
+  OtherEvent,
+} from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -45,8 +50,8 @@ export async function runAlarm(): Promise<boolean> {
 const devices: Device[] = [];
 
 /** Joins a member and gives them a device, which has downloaded everything they see. */
-export async function join(name: string): Promise<Device> {
-  const member = { id: newId(), name };
+export async function join(name: string, id = newId()): Promise<Device> {
+  const member = { id, name };
   await theStore().join(member);
   const device = new Device(member.id);
   devices.push(device);
@@ -79,6 +84,9 @@ export class Device {
   readonly versions = new Map<string, BudgetVersion>();
   readonly drawings = new Map<string, Drawing>();
   readonly members = new Map<string, Member>();
+  readonly googleConnections = new Map<string, GoogleConnection>();
+  readonly otherCalendars = new Map<string, OtherCalendar>();
+  readonly otherEvents = new Map<string, OtherEvent>();
   /** Who deleted what this device saw go, by its id. */
   readonly deletedBy = new Map<string, string>();
   household: Household | undefined;
@@ -163,6 +171,9 @@ export class Device {
       draftChanges: sorted(this.draftChanges),
       versions: sorted(this.versions),
       drawings: sorted(this.drawings),
+      googleConnections: sorted(this.googleConnections),
+      otherCalendars: sorted(this.otherCalendars),
+      otherEvents: sorted(this.otherEvents),
     };
   }
 
@@ -224,6 +235,15 @@ export class Device {
       case "drawing":
         this.drawings.set(row.value.id, row.value);
         return;
+      case "googleConnection":
+        this.googleConnections.set(row.value.memberId, row.value);
+        return;
+      case "otherCalendar":
+        this.otherCalendars.set(row.value.id, row.value);
+        return;
+      case "otherEvent":
+        this.otherEvents.set(row.value.id, row.value);
+        return;
       case "gone":
         this.#lose(row.value.kind, row.value.id, row.value.deletedBy);
         return;
@@ -237,6 +257,14 @@ export class Device {
     if (kind === RowKind.DEBT_STATEMENT) this.statements.delete(id);
     if (kind === RowKind.BUDGET_DRAFT) this.drafts.delete(id);
     if (kind === RowKind.BUDGET_DRAFT_CHANGE) this.draftChanges.delete(id);
+    if (kind === RowKind.GOOGLE_CONNECTION) this.googleConnections.delete(id);
+    if (kind === RowKind.OTHER_EVENT) this.otherEvents.delete(id);
+    if (kind === RowKind.OTHER_CALENDAR) {
+      this.otherCalendars.delete(id);
+      for (const event of this.otherEvents.values()) {
+        if (event.calendarId === id) this.otherEvents.delete(event.id);
+      }
+    }
     if (kind !== RowKind.ITEM) return;
     const lost = new Set([id]);
     if (this.items.get(id)?.space) {

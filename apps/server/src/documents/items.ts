@@ -169,6 +169,11 @@ export function setIcon(act: Act, change: ItemSetIcon): void {
   if (item) setValue(act, item, "icon", { icon: change.icon });
 }
 
+/** Changes what an item's events in Google Calendar say under their title, which only Google does. */
+export function setGoogleDescription(act: Act, item: StoredItem, description: string): void {
+  setValue(act, item, "googleDescription", { google_description: description });
+}
+
 /** Ticks a task for an occurrence, unless it's ticked already or a later untick won, and moves a
  *  repeating one on if that's its current one, unless a later change to its date won. */
 export function tick(act: Act, change: ItemTick): void {
@@ -251,7 +256,13 @@ export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
     ),
   };
   if (item.parent_id === null || item.space_kind === SpaceKind.BUDGET) return;
-  const values = { task: item.task !== 0, icon: item.icon, when: whenMessage(whenOf(item)) };
+  const { icon, google_description: googleDescription } = item;
+  const values = {
+    task: item.task !== 0,
+    icon,
+    googleDescription,
+    when: whenMessage(whenOf(item)),
+  };
   if (!turnsIntoText(values, holds)) return;
   if (item.title === "") {
     write(act, "items", id, setAtOf(item), {

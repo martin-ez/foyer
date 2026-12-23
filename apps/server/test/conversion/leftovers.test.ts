@@ -4,6 +4,8 @@ import { PageKind } from "@foyer/shared/gen/foyer/page/v1/page_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../../src/fake-google";
 import { calendars, connectGoogle } from "../calendar-helpers";
+import { join, theStore } from "../documents/device";
+import { allScopes, work } from "../documents/google";
 import {
   itemCreate,
   itemSetDate,
@@ -128,6 +130,31 @@ describe("converting what today's app leaves behind", () => {
 
     expect(await noticed(alex, "other calendar")).toEqual(["Surprise party"]);
     expect(JSON.stringify(await reportFor(sam))).not.toContain("Surprise party");
+  });
+
+  it("turns off Google Calendar in the new app, and takes away the calendar it made", async () => {
+    vi.setSystemTime(Date.UTC(2054, 11, 22, 9));
+    const alex = await moveIn("member@example.com");
+    await join("Alex", alex.memberId);
+    await theStore().allowGoogleCalendar(true);
+    const subject = "dev:member@example.com";
+    const connected = await theStore().connectGoogle(alex.memberId, {
+      subject,
+      code: fakeGoogle.codeFor(subject, allScopes),
+      codeVerifier: "verifier",
+      redirectUri: "https://foyer.test/auth/google/callback",
+      timeZone: "Europe/Madrid",
+    });
+    expect(connected).toBe("connected");
+    await work();
+    expect(fakeGoogle.calendarsOf(subject)).toHaveLength(1);
+
+    expect(await convert()).toEqual([]);
+    await work();
+
+    expect(await theStore().allowsGoogleCalendar()).toBe(false);
+    expect((await openNewApp(alex)).googleConnections.size).toBe(0);
+    expect(fakeGoogle.calendarsOf(subject)).toEqual([]);
   });
 
   it("keeps what's in an archived space, archived", async () => {

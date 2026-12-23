@@ -49,6 +49,9 @@ message Item {
   Space space = 15;
   // What only a budget item has, set on every item in the Budget and on no other.
   BudgetItem budget = 16;
+  // What its events in Google Calendar say under their title, as plain text, only to read, or empty.
+  // An item has one, whoever's calendar it was written in last. Its document never goes to Google.
+  string google_description = 17;
 }
 
 // When something is: a day or more, with or without a time.

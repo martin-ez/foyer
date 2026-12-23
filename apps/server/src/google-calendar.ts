@@ -227,6 +227,16 @@ export async function renameCalendar(
   return "ok" in answer ? { ok: null } : answer;
 }
 
+/** Deletes a calendar that Foyer created, with everything in it. */
+export async function deleteCalendar(
+  accessToken: string,
+  calendarId: string,
+): Promise<CalendarAnswer<null>> {
+  const address = `${calendarsEndpoint}/${encodeURIComponent(calendarId)}`;
+  const answer = await callCalendars(accessToken, address, "DELETE");
+  return "ok" in answer ? { ok: null } : answer;
+}
+
 /** An event as Google's Calendar API sends it, with the fields Foyer reads. A repeating event's
  *  series has `recurrence`, and each of its occurrences `recurringEventId`, the series' id. */
 export type GoogleEvent = {
@@ -271,7 +281,14 @@ export type GoogleEventFields = Pick<GoogleEvent, "summary" | "description"> & {
   end: GoogleEventTime | NullableTime;
 };
 
-type NullableTime = { date: string | null; dateTime: string | null; timeZone?: null };
+type NullableTime = { date: string | null; dateTime: string | null; timeZone?: string | null };
+
+/** Some of an event's fields to change: `recurrence` is null for one that stops repeating, and
+ *  `status` brings back one date of a series that was cancelled. */
+export type GoogleEventChanges = Partial<GoogleEventFields> & {
+  recurrence?: string[] | null;
+  status?: "confirmed";
+};
 
 /** Reads one page of a calendar's events: every event when `syncToken` is empty, or the ones
  *  that changed since the read that gave it, including those deleted. */
@@ -326,6 +343,22 @@ export async function listInstances(
       ...(typeof page.nextPageToken === "string" ? { nextPageToken: page.nextPageToken } : {}),
     },
   };
+}
+
+/** The occurrence of a repeating series that its rule has at `originalStart`, a day or a moment as
+ *  RFC 3339, even if it's cancelled, or null when there's none. */
+export async function findInstance(
+  accessToken: string,
+  calendarId: string,
+  seriesId: string,
+  originalStart: string,
+): Promise<CalendarAnswer<GoogleEvent | null>> {
+  const query = new URLSearchParams({ originalStart, showDeleted: "true" });
+  const address = `${eventAddress(calendarId, seriesId)}/instances?${query}`;
+  const answer = await callCalendars(accessToken, address, "GET");
+  if (!("ok" in answer)) return answer;
+  const { items } = answer.ok as { items?: unknown };
+  return { ok: (Array.isArray(items) ? (items as GoogleEvent[]) : [])[0] ?? null };
 }
 
 /** A calendar in the account an access token is for, as Google lists it for that account: its id,
@@ -423,21 +456,21 @@ export async function insertEvent(
   accessToken: string,
   calendarId: string,
   eventId: string,
-  fields: GoogleEventFields,
+  fields: GoogleEventFields & Pick<GoogleEventChanges, "recurrence">,
 ): Promise<CalendarAnswer<GoogleEvent>> {
   const body = { id: eventId, ...fields };
   const answer = await callCalendars(accessToken, eventsAddress(calendarId), "POST", body);
   return "ok" in answer ? { ok: answer.ok as GoogleEvent } : answer;
 }
 
-/** Changes the fields Foyer keeps of an event, unless it changed in Google since the version its
+/** Changes the fields given of an event, unless it changed in Google since the version its
  *  etag names. Its other fields stay as they are. */
 export async function patchEvent(
   accessToken: string,
   calendarId: string,
   eventId: string,
   etag: string,
-  fields: GoogleEventFields,
+  fields: GoogleEventChanges,
 ): Promise<CalendarAnswer<GoogleEvent>> {
   const address = eventAddress(calendarId, eventId);
   const answer = await callCalendars(accessToken, address, "PATCH", fields, { "If-Match": etag });

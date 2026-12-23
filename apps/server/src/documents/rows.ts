@@ -15,6 +15,12 @@ import {
   BudgetVersionSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import {
+  GoogleConnectionSchema,
+  type GoogleConnectionState,
+  OtherCalendarSchema,
+  OtherEventSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
+import {
   HouseholdSchema,
   MemberSchema,
   PaintSchema,
@@ -131,14 +137,15 @@ const everyone = "?1 != ''";
 const always = "true";
 
 const sources: readonly Source[] = [
-  source<{ currency: string; paint: string }>({
+  source<{ currency: string; paint: string; google_calendar: number }>({
     table: "household",
-    columns: "currency, paint",
-    toRow: ({ currency, paint }) => ({
+    columns: "currency, paint, google_calendar",
+    toRow: ({ currency, paint, google_calendar }) => ({
       case: "household",
       value: create(HouseholdSchema, {
         currency,
         paint: create(PaintSchema, JSON.parse(paint) as PaintValue),
+        googleCalendar: google_calendar !== 0,
       }),
     }),
   }),
@@ -162,6 +169,7 @@ const sources: readonly Source[] = [
     series_id: string;
     occurrence: string;
     icon: string;
+    google_description: string;
     created_by: string;
     created_at: number;
     deleted_by: string | null;
@@ -181,7 +189,8 @@ const sources: readonly Source[] = [
       LEFT JOIN budget_items ON budget_items.item_id = items.id`,
     columns: `items.id, items.parent_id, items.space_id, items.position, items.title, items.task,
       items.starts, items.ends, items.time_zone, items.repeat, items.repeat_from, items.series_id,
-      items.occurrence, items.icon, items.created_by, items.created_at, items.deleted_by,
+      items.occurrence, items.icon, items.google_description, items.created_by, items.created_at,
+      items.deleted_by,
       own.kind AS space_kind, own.owner_id, own.shared, own.shared_seq, own.colour, own.archived,
       own.show_done, budget_items.kind AS budget_kind, budget_items.amount`,
     seen: seenHome,
@@ -207,6 +216,7 @@ const sources: readonly Source[] = [
               seriesId: item.series_id,
               occurrence: item.occurrence,
               icon: item.icon,
+              googleDescription: item.google_description,
               createdBy: item.created_by,
               ...(item.created_by === "" ? {} : { createdAt: timestampFromMs(item.created_at) }),
               ...(item.space_kind === null
@@ -437,6 +447,48 @@ const sources: readonly Source[] = [
     inSpace: "drawings.space_id",
     live: "items.deleted_at IS NULL",
     toRow: (drawing) => ({ case: "drawing", value: drawingOf(drawing) }),
+  }),
+  source<{ member_id: string; state: GoogleConnectionState }>({
+    table: "google_connections",
+    columns: "member_id, state",
+    key: "google_connections.member_id",
+    seen: "google_connections.member_id = ?1",
+    toRow: ({ member_id, state }) => ({
+      case: "googleConnection",
+      value: create(GoogleConnectionSchema, { memberId: member_id, state }),
+    }),
+  }),
+  source<{ id: string; name: string }>({
+    table: "other_calendars",
+    columns: "id, name",
+    seen: "other_calendars.member_id = ?1",
+    toRow: (calendar) => ({
+      case: "otherCalendar",
+      value: create(OtherCalendarSchema, calendar),
+    }),
+  }),
+  source<{
+    id: string;
+    calendar_id: string;
+    title: string;
+    starts: string;
+    ends: string;
+    time_zone: string;
+  }>({
+    table: "other_events",
+    from: "other_events JOIN other_calendars ON other_calendars.id = other_events.calendar_id",
+    columns: `other_events.id, other_events.calendar_id, other_events.title, other_events.starts,
+      other_events.ends, other_events.time_zone`,
+    seen: "other_calendars.member_id = ?1",
+    toRow: ({ id, calendar_id, title, starts, ends, time_zone }) => ({
+      case: "otherEvent",
+      value: create(OtherEventSchema, {
+        id,
+        calendarId: calendar_id,
+        title,
+        when: { starts, ends, timeZone: time_zone },
+      }),
+    }),
   }),
   source<{ kind: RowKind; id: string }>({
     table: "gone",

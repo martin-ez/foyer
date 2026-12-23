@@ -8,9 +8,9 @@ import { Words } from "../design/words";
 import { useFrame } from "./frame-context";
 import { PagePartsContext } from "./parts";
 
-/** A row that leads to a page which isn't an item, such as one of Settings' own, by its name. The
- *  page grows from here. */
-export function PageRow({ id, name }: { id: string; name: string }) {
+/** A row that leads to a page which isn't an item, such as one of Settings' own, by its name, with
+ *  what it `says` at the end. The page grows from here. */
+export function PageRow({ id, name, says }: { id: string; name: string; says?: string }) {
   const { places, prepare } = useFrame();
   const { rows } = use(PagePartsContext);
   const styles = useStyles();
@@ -34,9 +34,10 @@ export function PageRow({ id, name }: { id: string; name: string }) {
       {...opensWithEnter(open)}
       style={styles.row}
     >
-      <View ref={nameView} style={fromCorner}>
+      <View ref={nameView} style={[styles.name, fromCorner]}>
         <Words kind="menuRow">{name}</Words>
       </View>
+      {says ? <Words kind="facts">{says}</Words> : null}
       <Picture icon="next" size={14} line="leading" tone="faint" />
     </Pressable>
   );
@@ -51,4 +52,5 @@ const useStyles = stylesFrom(({ sizes, spacing }) => ({
     minHeight: sizes.menuRow,
     paddingHorizontal: spacing.page,
   },
+  name: { marginRight: "auto" },
 }));
