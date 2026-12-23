@@ -66,6 +66,24 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
   await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 
+test("Ctrl Z takes back what was typed, then the line moved before it", async ({ page }) => {
+  const finger = await fingerOn(page);
+  const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
+  await finger.hold(from);
+  await finger.drag({ x: from.x, y: to.y - 30 }, 320);
+  await finger.lift();
+  await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
+
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Nor the roses.");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("textarea:focus")).toHaveValue(/except the pots\.$/);
+  await page.getByRole("button", { name: "Stop typing" }).click();
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
+});
+
 test("an item is linked by its name, and says where it's mentioned", async ({ page }, testInfo) => {
   await tapIn(page, "Nothing much");
   await page.keyboard.press("Control+End");

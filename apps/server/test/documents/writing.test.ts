@@ -7,7 +7,7 @@ import { clock } from "../../../client/src/documents/household/clock";
 import { onToday } from "../../../client/src/documents/household/today";
 import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
 import type { On } from "../../../client/src/documents/writing/editor";
-import { lineCreate } from "./device";
+import { itemCreate, lineCreate } from "./device";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { linkTo, OpenEditor } from "./open-editor";
 import { drawAs } from "./stored-ink";
@@ -217,6 +217,17 @@ describe("linking", () => {
     expect(choices(page)).toBeUndefined();
     page.press("Enter");
     expect(page.page).toEqual(["[ ] Milk", "Buy @mil", ""]);
+  });
+
+  it("says only that it's private to whoever can't see what it leads to", async () => {
+    const present = newId();
+    phone.make(itemCreate(present, phone.makeSpace("Presents", false), { title: "Bike" }));
+    const page = await pageWith(`Look at ${linkTo(present)}`);
+    page.tap("Look");
+    expect(page.writing).toBe("Look at Bike|");
+    const other = await samePageOnLaptop([`Look at ${linkTo(present)}`]);
+    other.tap("Look");
+    expect(other.writing).toBe("Look at Something private|");
   });
 
   it("starts from the toolbar, for new words or in place of the chosen ones", async () => {
