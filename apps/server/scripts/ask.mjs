@@ -2,6 +2,8 @@ import { createInterface } from "node:readline/promises";
 
 const backend = process.env.FOYER_BACKEND_URL?.replace(/\/+$/, "");
 const token = process.env.RESTORE_TOKEN;
+const deploySpreadsFor = Number(process.env.DEPLOY_SPREADS_FOR_SECONDS ?? 0) * 1000;
+const strays = [401, 404];
 
 /** The address of the household that a script is for, from FOYER_BACKEND_URL, with RESTORE_TOKEN set
  *  too. Ends the script when either is missing. */
@@ -15,8 +17,10 @@ export function householdAddress() {
 }
 
 /** What the backend answers at a path, trying again when it can't be reached. Ends the script when
- *  it refuses. */
+ *  it refuses. For DEPLOY_SPREADS_FOR_SECONDS, if set, it also tries again when the deployment
+ *  before, or none, answers in its place, as happens now and then just after a deploy. */
 export async function ask(path, body) {
+  const straysUntil = Date.now() + deploySpreadsFor;
   for (let tries = 1; ; tries++) {
     let response;
     try {
@@ -33,6 +37,11 @@ export async function ask(path, body) {
       fail(`The backend doesn't answer at ${backend}: ${error.message}`);
     }
     if (response.ok) return response.json();
+    if (strays.includes(response.status) && Date.now() < straysUntil) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      tries -= 1;
+      continue;
+    }
     if (response.status >= 500 && tries < 5) {
       await new Promise((resolve) => setTimeout(resolve, 1000 * tries));
       continue;

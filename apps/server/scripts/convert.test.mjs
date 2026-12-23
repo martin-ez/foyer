@@ -97,6 +97,41 @@ describe("the convert script", () => {
     expect((await run(["--yes"], settings(address))).code).toBe(0);
   });
 
+  it("waits out what answers in a new deployment's place", async () => {
+    const { address } = await answering(
+      { status: 404, text: "There is nothing here yet" },
+      { doing: "rows", left: 1 },
+      { status: 401, text: "That isn't the restore token." },
+      checked(true),
+    );
+
+    const spreading = { ...settings(address), DEPLOY_SPREADS_FOR_SECONDS: "60" };
+    const { code, said } = await run(["--yes"], spreading);
+
+    expect(code).toBe(0);
+    expect(said).toContain("✓ The ink matches");
+  });
+
+  it("gives up on a new deployment that never answers", async () => {
+    const { address } = await answering();
+
+    const spreading = { ...settings(address), DEPLOY_SPREADS_FOR_SECONDS: "1" };
+    const { code, said } = await run(["--yes"], spreading);
+
+    expect(code).toBe(1);
+    expect(said).toContain("No more.");
+  });
+
+  it("stops at once when a backend that isn't new refuses the token", async () => {
+    const { asked, address } = await answering({ status: 401, text: "Not the token." });
+
+    const { code, said } = await run(["--yes"], settings(address));
+
+    expect(code).toBe(1);
+    expect(said).toContain("Not the token.");
+    expect(asked).toHaveLength(1);
+  });
+
   it("says what's missing before it asks for anything", async () => {
     const { asked, address } = await answering();
 
