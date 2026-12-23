@@ -17,12 +17,23 @@ export const browser = {
  *  which runs in the iPad's viewport only, unless `CHECK_EVERY_VIEWPORT=1` asks for both. */
 export const oneViewport = "@one-viewport";
 
+/** The tags of a check of what only a wide screen does, such as columns, and of what only a phone
+ *  does, such as a swipe from its edge. */
+export const onlyWide = "@only-wide";
+export const onlyPhone = "@only-phone";
+
+const notOnPhone = process.env.CHECK_EVERY_VIEWPORT === "1" ? [onlyWide] : [onlyWide, oneViewport];
+
 /** The viewports the web checks run in, an iPad's and a phone's, named for screenshots. */
 export const viewports = [
-  { name: "ipad", use: { ...devices["iPad Pro 11 landscape"], browserName: "chromium" } },
+  {
+    name: "ipad",
+    use: { ...devices["iPad Pro 11 landscape"], browserName: "chromium" },
+    grepInvert: new RegExp(onlyPhone),
+  },
   {
     name: "phone",
     use: { ...devices["iPhone 15"], browserName: "chromium" },
-    grepInvert: process.env.CHECK_EVERY_VIEWPORT === "1" ? undefined : new RegExp(oneViewport),
+    grepInvert: new RegExp(notOnPhone.join("|")),
   },
 ] satisfies PlaywrightTestConfig["projects"];

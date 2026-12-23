@@ -68,9 +68,8 @@ export const paces = {
 export type Part = { after: number; pace: Pace };
 
 /** How a document opens beside another, closes there, takes the place of another, or arrives by a
- *  link and leaves again. Its line's colour runs along the row, the column comes out of the row's
- *  end, then its words come in, `each` some time after the last, while the other columns make room.
- *  Closing goes back the same way. */
+ *  link and leaves again: the row's colour, then the column, then its words, one step `each` some
+ *  time after the last, while the other columns make room. */
 export const besideMoves = {
   opening: {
     lasts: 580,

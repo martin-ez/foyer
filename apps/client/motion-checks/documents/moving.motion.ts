@@ -1,6 +1,17 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator } from "@playwright/test";
-import { addMadeUpPages, titleOf } from "../../web-checks/documents/new-app";
+import {
+  addMadeUpPages,
+  closeMenuOf,
+  goTo,
+  hasColumns,
+  menuOf,
+  openMenu,
+  pageOf,
+  rowOf,
+  titleOf,
+  wayBackFrom,
+} from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -11,42 +22,34 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("opens and closes the menu", async ({ page, measure }) => {
-  const menu = page.getByRole("navigation", { name: "Menu" });
   const open = page.getByRole("button", { name: "Open the menu" });
-  const close = page.getByRole("button", { name: "Close the menu" });
+  const close = closeMenuOf(page);
 
   await measure("opens the new app's menu", {
     prepare: async () => {
-      if (await menu.isVisible()) await close.tap();
-      await expect(menu).toBeHidden();
+      if (await close.isVisible()) await close.tap();
+      await expect(close).toBeHidden();
     },
     act: () => open.tap(),
-    arrived: () => expect(menu).toBeVisible(),
+    arrived: () => expect(close).toBeVisible(),
   });
   await measure("closes the new app's menu", {
     prepare: async () => {
-      if (await menu.isHidden()) await open.tap();
-      await expect(menu).toBeVisible();
+      if (await close.isHidden()) await open.tap();
+      await expect(close).toBeVisible();
     },
     act: () => close.tap(),
-    arrived: () => expect(menu).toBeHidden(),
+    arrived: () => expect(close).toBeHidden(),
   });
 });
 
 test("goes to another place by the menu", async ({ page, measure }) => {
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  const open = page.getByRole("button", { name: "Open the menu" });
-  const christmas = menu.getByRole("button", { name: "Christmas" });
+  const christmas = menuOf(page).getByRole("button", { name: "Christmas" });
 
   await measure("goes to a space by the new app's menu", {
     prepare: async () => {
-      if (await titleOf(page, "Christmas").isVisible()) {
-        await open.tap();
-        await menu.getByRole("button", { name: "Today" }).tap();
-      }
-      await expect(titleOf(page, "Today")).toBeVisible();
-      await open.tap();
-      await expect(menu).toBeVisible();
+      if (await titleOf(page, "Christmas").isVisible()) await goTo(page, "Today");
+      await openMenu(page);
     },
     act: () => christmas.tap(),
     arrived: () => expect(titleOf(page, "Christmas")).toBeVisible(),
@@ -55,7 +58,7 @@ test("goes to another place by the menu", async ({ page, measure }) => {
 
 test("opens an item from its row and goes back into it", async ({ page, measure }) => {
   const row = page.getByRole("link", { name: "Order the goose" }).first();
-  const back = page.getByRole("button", { name: "Back to Today" }).first();
+  const back = wayBackFrom(page, "Order the goose", "Today");
   const item = titleOf(page, "Order the goose");
 
   await measure("opens an item in the new app", {
@@ -72,7 +75,64 @@ test("opens an item from its row and goes back into it", async ({ page, measure 
       await expect(item).toBeVisible();
     },
     act: () => back.tap(),
-    arrived: () => expect(titleOf(page, "Today")).toBeVisible(),
+    arrived: async () => {
+      await expect(item).toBeHidden();
+      await expect(titleOf(page, "Today")).toBeVisible();
+    },
+  });
+});
+
+test("opens pages side by side", async ({ page, measure }) => {
+  test.skip(!hasColumns(page), "Only a wide screen has columns");
+  await goTo(page, "Christmas");
+  const menu = titleOf(page, "Dinner menu");
+  const goose = titleOf(page, "Roast goose");
+  const stuffing = titleOf(page, "Apple and sage stuffing");
+  await rowOf(page, "Dinner menu").tap();
+  await expect(menu).toBeVisible();
+
+  await measure("opens another page in the place of the one beside in the new app", {
+    prepare: async () => {
+      if (await menu.isHidden()) await rowOf(page, "Dinner menu").tap();
+      await expect(menu).toBeVisible();
+    },
+    act: () => rowOf(page, "Order the goose").tap(),
+    arrived: async () => {
+      await expect(menu).toBeHidden();
+      await expect(titleOf(page, "Order the goose")).toBeVisible();
+    },
+  });
+
+  await rowOf(page, "Dinner menu").tap();
+  await pageOf(page, "Dinner menu").getByRole("link", { name: "Roast goose" }).tap();
+  await expect(goose).toBeVisible();
+  await measure("opens a level deeper than fits in the new app", {
+    prepare: async () => {
+      if (await stuffing.isVisible()) await page.goBack();
+      await expect(stuffing).toBeHidden();
+      await expect(menu).toBeVisible();
+    },
+    act: () =>
+      pageOf(page, "Roast goose").getByRole("link", { name: "Apple and sage stuffing" }).tap(),
+    arrived: async () => {
+      await expect(stuffing).toBeVisible();
+      await expect(menu).toBeHidden();
+    },
+  });
+  await measure("goes back up by a block in the new app", {
+    prepare: async () => {
+      if (await stuffing.isHidden()) {
+        await pageOf(page, "Roast goose")
+          .getByRole("link", { name: "Apple and sage stuffing" })
+          .tap();
+      }
+      await expect(stuffing).toBeVisible();
+    },
+    act: () => page.getByRole("button", { name: "Go to Dinner menu" }).tap(),
+    arrived: async () => {
+      await expect(menu).toBeVisible();
+      await expect(stuffing).toBeHidden();
+    },
   });
 });
 
@@ -107,10 +167,7 @@ test("ticks an item", async ({ page, measure }) => {
 
 test("opens Settings' paint and mixes it", async ({ page, measure }) => {
   const paint = titleOf(page, "Paint");
-  await page.getByRole("button", { name: "Open the menu" }).tap();
-  const menu = page.getByRole("navigation", { name: "Menu" });
-  await menu.getByRole("button", { name: "Settings" }).tap();
-  await expect(titleOf(page, "Settings")).toBeVisible();
+  await goTo(page, "Settings");
 
   await measure("opens a page of the new app's Settings", {
     prepare: async () => {

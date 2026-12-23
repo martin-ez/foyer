@@ -32,10 +32,9 @@ export type Turning = {
   drop: () => void;
 };
 
-/** Turns something by a swipe to the side: `at` says which one is shown, and `onTurned` shows the
- *  one after, or the one before for -1. A swipe turns once it's `past` that share of the width, or
- *  quick enough. So does each swipe on a trackpad, and where nothing scrolls, `byWheel` lets a
- *  mouse's wheel turn it too. */
+/** Turns something by a swipe on it or on a trackpad, or `byWheel`, by a mouse's wheel: `at` says
+ *  which one is shown, and `onTurned` shows the one after, or the one before for -1. A swipe turns
+ *  it once it's `past` that share of the width, or quick enough. */
 export function useTurning(
   at: string,
   onTurned: (by: number) => void,

@@ -7,6 +7,7 @@ import { SpaceTab } from "../design/marks";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
+import { inertWhen } from "../design/views";
 import { Words } from "../design/words";
 import { OnSpot, useDropSpot } from "./drop-spots";
 import { droppingOn } from "./dropping";
@@ -51,7 +52,7 @@ type Offline = ReturnType<typeof useOffline>;
 
 function Pictures({ contents, offline }: { contents: MenuContents; offline: Offline }) {
   const { library, openSearch } = useFrame();
-  const [showsNames, setShowsNames] = useState(false);
+  const [names, setNames] = useState<"shown" | "leaving" | null>(null);
   const styles = useStyles();
   const place = usePlaces(() => {});
   const { spaces, settingsNeeds } = contents;
@@ -59,13 +60,14 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
   return (
     <>
       <ScrollView
+        {...inertWhen(names === "shown")}
         role="navigation"
         aria-label="Menu"
         showsVerticalScrollIndicator={false}
         style={styles.strip}
         contentContainerStyle={styles.pictures}
       >
-        <PictureOf name="Open the menu" onPress={() => setShowsNames(true)}>
+        <PictureOf name="Open the menu" onPress={() => setNames("shown")}>
           <MenuPicture icon="menu" size={23} line="icon" />
         </PictureOf>
         <PictureOf name="Search" onPress={openSearch}>
@@ -104,8 +106,14 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
         </PictureOf>
       </ScrollView>
       <SpotName contents={contents} />
-      {showsNames ? (
-        <NamesOver contents={contents} offline={offline} onClose={() => setShowsNames(false)} />
+      {names ? (
+        <NamesOver
+          contents={contents}
+          offline={offline}
+          leaving={names === "leaving"}
+          onLeave={() => setNames("leaving")}
+          onLeft={() => setNames(null)}
+        />
       ) : null}
     </>
   );
@@ -175,18 +183,20 @@ const fades = { opacity: track(0, 1) };
 function NamesOver({
   contents,
   offline,
-  onClose,
+  leaving,
+  onLeave: leave,
+  onLeft,
 }: {
   contents: MenuContents;
   offline: Offline;
-  onClose: () => void;
+  leaving: boolean;
+  onLeave: () => void;
+  onLeft: () => void;
 }) {
   const { grow } = useDesign();
   const styles = useStyles();
   const menu = useRef<HostInstance>(null);
-  const [leaving, setLeaving] = useState(false);
-  const leave = () => setLeaving(true);
-  useFocusWhile(menu);
+  useFocusWhile(menu, !leaving);
   useOpenThing("layer", !leaving, leave);
   const slides = { translateX: track(grow(-24), 0), opacity: track(0, 1) };
   return (
@@ -203,7 +213,7 @@ function NamesOver({
         look={slides}
         pace={paces.small}
         leaving={leaving}
-        left={onClose}
+        left={onLeft}
         style={styles.over}
       >
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.names}>

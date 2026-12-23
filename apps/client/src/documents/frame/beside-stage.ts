@@ -49,11 +49,9 @@ type Moments = Partial<Record<keyof MovedLook, Moment>>;
 
 const { opening, closing, replacing, arriving, leaving, each, steps } = besideMoves;
 
-/** Sets a document opening beside another, closing there, or taking the place of one. The colour
- *  runs along its row and over the gap, the column comes out of the row's end as tall as the row,
- *  and then its words come in, while the other columns make room. Closing goes back the same way,
- *  and in a column that's already open only the words change. What a link opens comes from the right
- *  instead. */
+/** Sets a document opening beside another out of its row, closing back into it, or taking the place
+ *  of one, where only the words change, while the other columns make room. What a link opens comes
+ *  from the right instead. */
 export function besideStage(setting: BesideSetting): BesideStage {
   const { columns, leftRows, height, grow, aroundWords } = setting;
   const arrived = columns.findLast(({ change }) => change === "arrives");
@@ -77,7 +75,6 @@ export function besideStage(setting: BesideSetting): BesideStage {
       for (const [name = "", value = ""] of before) element.style.setProperty(name, value);
     });
   };
-  /** Makes pieces of paper start `start` further than they lie, and be `length` long. */
   const stretch = (element: HTMLElement | null, start: Moment, length: Moment) => {
     const pieces = piecesIn(element);
     if (!pieces) return;
@@ -135,7 +132,6 @@ export function besideStage(setting: BesideSetting): BesideStage {
     move(copy, { opacity: (time) => (back(time) > 0 ? 1 : 0) });
   }
 
-  /** Moves one of the columns that show once it's over, with the row of it that's open. */
   function moveShown(column: MovingColumn, index: number) {
     const { parts, was, now, change, isLinked } = column;
     const { left, right } = edges.get(column) ?? {};
@@ -164,7 +160,11 @@ export function besideStage(setting: BesideSetting): BesideStage {
     const by = was ? wordsFrom(was) - was.left - (wordsFrom(now) - now.left) : 0;
     const start: Moment = (time) => by * (1 - room(time));
     const comes = change === "unfolds" ? partly({ ...times.room, after: unfoldsAfter }) : null;
-    resize(parts, { was: was?.width ?? 0, now: now.width }, { aside, width, start, comes });
+    resizeWithoutLayout(
+      parts,
+      { was: was?.width ?? 0, now: now.width },
+      { aside, width, start, comes },
+    );
     const opened = shown[index + 1];
     const joined = joinOf(parts);
     if (!opened || !joined) return;
@@ -181,7 +181,6 @@ export function besideStage(setting: BesideSetting): BesideStage {
     });
   }
 
-  /** Makes a column grow out of the end of a row, as `grown` goes from 0 to 1. */
   function growOutOf(
     parts: PageParts,
     { top, bottom }: Band,
@@ -196,9 +195,7 @@ export function besideStage(setting: BesideSetting): BesideStage {
     });
   }
 
-  /** Shows what's on a column as wide as the column is at every moment, without laying it out again
-   *  on the way: its paint takes the column's width, and its words go to their new place. */
-  function resize(
+  function resizeWithoutLayout(
     parts: PageParts,
     { was, now }: { was: number; now: number },
     at: { aside: Moment; width: Moment; start: Moment; comes: Moment | null },
@@ -226,10 +223,9 @@ export function besideStage(setting: BesideSetting): BesideStage {
     move(parts.barEnd, { translateX: (time) => width(time) - now });
   }
 
-  /** Brings the words in step by step, and at `restAt` what's around them. */
-  function wordsCome(parts: PageParts, from: Part, restAt = from.after) {
+  function wordsCome(parts: PageParts, from: Part, aroundWordsAt = from.after) {
     const { words, fading } = parts;
-    const first = partly({ ...from, after: restAt });
+    const first = partly({ ...from, after: aroundWordsAt });
     for (const part of fading) if (!words?.contains(part)) move(part, { opacity: first });
     for (const { element, step } of words ? stepsIn(words, height) : []) {
       const comes = partly({ ...from, after: from.after + step * each });

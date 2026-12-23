@@ -41,8 +41,7 @@ import { WideMenu } from "./wide-menu";
  *  screen, the pages side by side with the menu beside them, and what opens over either. Back,
  *  Escape and a swipe from the left edge of a phone close what's open one thing at a time. */
 export function Frame({ library, places }: { library: Library; places: Places }) {
-  const design = useDesign();
-  const { sizes } = design;
+  const { beside, sizes } = useDesign();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const fit = fitOf(width);
@@ -115,7 +114,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           {isWide ? (
             <View style={styles.beside}>
-              <WideMenu shows={wideLayout(trail, width, design).menu} />
+              <WideMenu shows={wideLayout(trail, width, beside).menu} />
             </View>
           ) : (
             <Menu open={menu.shown} seen={menu.inSight} onClose={menu.close} />
@@ -151,6 +150,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
             ) : null}
           </MovedView>
           <View style={styles.cards}>
+            <library.Across />
             <PageCards onPages={false} />
           </View>
         </View>

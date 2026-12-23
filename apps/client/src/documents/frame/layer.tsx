@@ -65,7 +65,7 @@ export const Layer = memo(
       <View
         ref={page}
         {...inertWhen(!front)}
-        {...(box ? { role: "region", "aria-label": name } : {})}
+        {...(box ? { role: "region", "aria-label": id === "calendar" ? "Calendar" : name } : {})}
         style={[
           StyleSheet.absoluteFill,
           box

@@ -53,9 +53,8 @@ type Drawn = { trail: Trail; other: Trail | null; prepared: Trail | null };
 type Running = { stage: Stage; move: Move };
 
 /** The pages on the way to the one someone is on, each kept as they left it, and the moves between
- *  them. On a phone the last one fills the screen, a move changes course from wherever it is, and
- *  nothing waits for one. On a wide screen as many as fit stand side by side, and the levels above
- *  those are blocks. */
+ *  them, which change course from wherever they are. The last one fills a phone's screen, and on a
+ *  wide one as many as fit stand side by side, with the levels above them as blocks. */
 export function Pages({
   ref,
   children,
@@ -66,8 +65,7 @@ export function Pages({
 }) {
   const frame = useFrame();
   const { places } = frame;
-  const design = useDesign();
-  const { colours, grow, beside } = design;
+  const { colours, grow, beside } = useDesign();
   const { width, height: windowHeight } = useWindowDimensions();
   const isWide = fitOf(width) > 1;
   const height = windowHeight - beside.top - beside.bottom;
@@ -164,7 +162,7 @@ export function Pages({
     if (!other || running.current || runningBeside.current) return;
     if (isWide) {
       const columns = movingColumns(other, trail, partsOf, (each) =>
-        wideLayout(each, width, design),
+        wideLayout(each, width, beside),
       );
       const stage = besideStage({
         columns,
@@ -184,7 +182,7 @@ export function Pages({
     running.current = { stage, move };
     if (pulled) stage.motion.set(1 - pulled.share);
     else stage.motion.to(move.up ? 0 : 1, move.up ? stage.going : stage.coming, land);
-  }, [drawn, stageFor, land, isWide, width, height, design, grow, beside, partsOf]);
+  }, [drawn, stageFor, land, isWide, width, height, grow, beside, partsOf]);
 
   const inFront = useRef(drawn.trail);
   useLayoutEffect(() => {
@@ -247,7 +245,7 @@ export function Pages({
   const parentFrame = useMemo(() => ({ ...frame, prepare, open }), [frame, prepare, open]);
 
   const layers = isWide
-    ? columnLayers(drawn, boxes.current, (trail) => wideLayout(trail, width, design))
+    ? columnLayers(drawn, boxes.current, (trail) => wideLayout(trail, width, beside))
     : screenLayers(drawn);
   for (const key of layers.keys()) partsOf(key);
   const columns = new Map<string, ColumnBox>();
@@ -264,7 +262,7 @@ export function Pages({
     <FrameContext value={parentFrame}>
       <ColumnsContext value={isWide ? columns : null}>
         {isWide ? (
-          <Blocks trail={drawn.trail} layout={wideLayout(drawn.trail, width, design)} />
+          <Blocks trail={drawn.trail} layout={wideLayout(drawn.trail, width, beside)} />
         ) : null}
         {[...parts.current].map(([key, partsOfPage]) => {
           const layer = layers.get(key);

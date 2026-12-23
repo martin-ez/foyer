@@ -22,10 +22,9 @@ import { type Store, useStore } from "./store";
 const arriving = { opacity: track(0, 1) };
 const leaving = { opacity: track(1, 0) };
 
-/** The bar along the top of a page: the menu on a place, or the way back and the names of the pages
- *  above. On a column of a wide screen, which shows all that beside it, it only has what closes the
- *  column. Once the page's title has scrolled out of sight, which `titleGone` says, the bar shows it
- *  over the page's own paint, and a tap on it goes back to the top. */
+/** The bar along the top of a page: the menu or the way back and the names of the pages above, or on
+ *  a column, what closes it. Once the page's title has scrolled out of sight, which `titleGone`
+ *  says, the bar shows it, and a tap on it goes back to the top. */
 export function Bar({
   name,
   paint,

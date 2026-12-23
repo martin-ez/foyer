@@ -4,6 +4,7 @@ import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { OverAll, Tools } from "../moving/tools";
 import { useSettingsNeeds } from "../settings/settings-needs";
+import { ToolsAcross } from "../writing/writing-tools";
 import { bringBack } from "./archiving";
 import { calendarMonth } from "./calendar-month";
 import { clock } from "./clock";
@@ -73,6 +74,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     search: (words) => searchIn(view.get(), clock.get(), words),
     tintLine,
     Tools,
+    Across: ToolsAcross,
     Over: OverAll,
     PageMark,
     Page: HouseholdPage,

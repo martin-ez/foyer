@@ -28,14 +28,15 @@ export function JoinedRow({
   const view = useRef<HostInstance>(null);
   const { id, row: key } = opened;
   useLayoutEffect(() => {
-    const { page, scroll, words } = parts;
-    if (!view.current || !page || !scroll || !words) return;
-    const joined = elementOf(view.current);
+    const { scroll, words } = parts;
+    const joined = view.current && elementOf(view.current);
+    const page = joined?.parentElement;
+    if (!page || !scroll || !words) return;
     parts.joined = joined;
     const lie = () => {
       const { row, standsApart } = rowOf(parts, id, key) ?? {};
       const place = row && !standsApart ? placeOn(page, row) : null;
-      const { bar, atTop, underBar, atBottom, least } = showsFrom;
+      const { bar, atTop, underBar, atBottom, least } = colourKeepsFrom;
       const top = Math.max(place?.top ?? 0, grow(scroll.scrollTop > grow(bar) ? underBar : atTop));
       const end = place ? place.top + place.height : 0;
       const bottom = Math.min(end, page.offsetHeight - grow(atBottom));
@@ -101,9 +102,7 @@ export function JoinedRow({
   );
 }
 
-/** Where the colour may lie on a column: under its bar, once the page has scrolled past where it
- *  shows, and above the column's foot, and the least of a row that still has it. */
-const showsFrom = { bar: 60, atTop: 26, underBar: 58, atBottom: 24, least: 14 };
+const colourKeepsFrom = { bar: 60, atTop: 26, underBar: 58, atBottom: 24, least: 14 };
 
 const cornerSize = 11;
 const overEdge = 1.5;

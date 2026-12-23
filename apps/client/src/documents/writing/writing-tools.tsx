@@ -1,7 +1,14 @@
 import type { RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type HostInstance, ScrollView, type StyleProp, View, type ViewStyle } from "react-native";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type HostInstance,
+  ScrollView,
+  type StyleProp,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { BudgetPanel, onBudget } from "../budget/budget-tools";
 import { factsOfKind } from "../budget/kinds";
 import { Card } from "../design/card";
@@ -9,9 +16,10 @@ import { stylesFrom, useDesign } from "../design/design";
 import { lastKeyboardHeight, useKeyboardHeight } from "../design/keyboard";
 import { elementOf } from "../design/moved-view";
 import { clipped } from "../design/views";
+import { fitOf } from "../frame/columns";
 import { useCovers } from "../frame/covered";
 import { useOpenThing } from "../frame/open-things";
-import { ColumnsContext, OverPage } from "../frame/over-page";
+import { OverPage } from "../frame/over-page";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
@@ -33,25 +41,41 @@ import { useUndoKey } from "./undo-key";
 
 const keyboardTakes = 600;
 
-/** The toolbar for what someone is writing, over the keyboard, and what its tools open, in the
- *  keyboard's place. On a wide screen without a keyboard over it, the toolbar floats at the foot of
- *  the column they write in, and what it opens stands on it as a card. */
+/** The toolbar for what someone is writing, over a phone's keyboard, and what its tools open, in the
+ *  keyboard's place. On a wide screen it floats at the foot of the column they write in, with what
+ *  it opens standing on it, unless a keyboard is over that: `ToolsAcross` has them then. */
 export function WritingTools() {
   const editor = useEditor();
   const on = useStore(editor.on);
   useUndoKey();
   useOpenThing("writing", on !== null, () => editor.stop());
   useOpenThing("panel", on?.panel != null, () => editor.closePanel());
-  return on ? <Tools on={on} /> : null;
+  const stands = useToolsStand();
+  return on && stands !== "across" ? <Tools on={on} stands={stands} /> : null;
 }
 
-function Tools({ on }: { on: On }) {
-  const facts = useFactsOf(on);
-  const isBeside = use(ColumnsContext) !== null;
+/** The toolbar of a wide screen with a keyboard over it, as `WritingTools` has it on a phone: across
+ *  the whole screen, over the menu beside the columns too. */
+export function ToolsAcross() {
+  const on = useStore(useEditor().on);
+  const stands = useToolsStand();
+  return on && stands === "across" ? <Tools on={on} stands={stands} /> : null;
+}
+
+type Stands = "on phone" | "in column" | "across";
+
+function useToolsStand(): Stands {
+  const isWide = fitOf(useWindowDimensions().width) > 1;
   const isAtDesk = useAtDesk();
   const hasKeyboardOver = useKeyboardHeight() > 0;
+  if (!isWide) return "on phone";
+  return isAtDesk && !hasKeyboardOver ? "in column" : "across";
+}
+
+function Tools({ on, stands }: { on: On; stands: Stands }) {
+  const facts = useFactsOf(on);
   if (!facts) return null;
-  if (!isBeside || !isAtDesk || hasKeyboardOver) return <OverKeyboard on={on} facts={facts} />;
+  if (stands !== "in column") return <OverKeyboard on={on} facts={facts} />;
   return (
     <OverPage id={on.paper.pageId}>
       <AtFoot on={on} facts={facts} />

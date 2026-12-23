@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { isKeyboardShown } from "../design/keyboard";
 
-type Works = { mouse: boolean; keys: boolean };
+type Works = { mouse: boolean; atDesk: boolean };
 
 const notKeys = ["Unidentified", "Process", "Dead"];
 const listeners = new Set<() => void>();
@@ -14,9 +14,9 @@ export function usesMouse(): boolean {
 }
 
 /** Whether someone works as at a desk, with a mouse or with a keyboard of its own, so that nothing
- *  comes over the bottom of the screen as they type. */
+ *  comes over the bottom of the screen as they type. It's so until a keyboard does. */
 export function useAtDesk(): boolean {
-  return useSyncExternalStore(follow, () => now().mouse || now().keys);
+  return useSyncExternalStore(follow, () => now().atDesk);
 }
 
 function follow(changed: () => void): () => void {
@@ -28,20 +28,20 @@ function follow(changed: () => void): () => void {
 function now(): Works {
   if (works) return works;
   const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  works = { mouse, keys: false };
-  const pointed = ({ pointerType }: PointerEvent) => note({ mouse: pointerType === "mouse" });
-  const moved = ({ pointerType }: PointerEvent) => {
-    if (pointerType === "mouse") note({ mouse: true });
+  works = { mouse, atDesk: mouse };
+  const pointed = ({ pointerType }: PointerEvent) => {
+    note(pointerType === "mouse" ? { mouse: true, atDesk: true } : { mouse: false });
   };
+  const moved = (event: PointerEvent) => event.pointerType === "mouse" && pointed(event);
   const pressed = ({ key, keyCode }: KeyboardEvent) => {
     if (keyCode === 229 || notKeys.includes(key)) return;
-    note({ keys: !isKeyboardShown() });
+    note({ atDesk: !isKeyboardShown() });
   };
   window.addEventListener("pointerdown", pointed, true);
   window.addEventListener("pointermove", moved, { capture: true, passive: true });
   window.addEventListener("keydown", pressed, true);
   window.visualViewport?.addEventListener("resize", () => {
-    if (isKeyboardShown()) note({ keys: false });
+    if (isKeyboardShown()) note({ atDesk: false });
   });
   return works;
 }
@@ -49,7 +49,7 @@ function now(): Works {
 function note(change: Partial<Works>) {
   const before = now();
   const next = { ...before, ...change };
-  if (next.mouse === before.mouse && next.keys === before.keys) return;
+  if (next.mouse === before.mouse && next.atDesk === before.atDesk) return;
   works = next;
   for (const changed of listeners) changed();
 }

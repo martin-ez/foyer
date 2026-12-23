@@ -1,7 +1,13 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
-import { addMadeUpPages, goTo, rowOf, titleOf } from "../../web-checks/documents/new-app";
+import {
+  addMadeUpPages,
+  goTo,
+  rowOf,
+  titleOf,
+  wayBackFrom,
+} from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -14,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 
 test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
   const kind = page.getByRole("link", { name: "Open Expenses" });
-  const back = page.getByRole("button", { name: "Back to Budget" }).last();
+  const back = wayBackFrom(page, "Expenses", "Budget");
 
   await measure("opens a kind of the new app's Budget", {
     prepare: async () => {
@@ -30,7 +36,10 @@ test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
       await expect(titleOf(page, "Expenses")).toBeVisible();
     },
     act: () => back.tap(),
-    arrived: () => expect(titleOf(page, "Budget")).toBeVisible(),
+    arrived: async () => {
+      await expect(titleOf(page, "Expenses")).toBeHidden();
+      await expect(titleOf(page, "Budget")).toBeVisible();
+    },
   });
 });
 

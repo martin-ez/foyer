@@ -9,6 +9,7 @@ import {
   goTo,
   openNewApp,
   rowOf,
+  stopTyping,
   tapIn,
   titleOf,
   untilNothingMoves,
@@ -39,7 +40,7 @@ test("a tap puts the caret in the words, and what's typed goes there and on", as
   await saveScreenshot(page, testInfo, "new-app-writing");
   await expect(await fieldOf(page, "Oil the shears")).toBeFocused();
 
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
   await expect(rowOf(page, "Rake the leaves")).toBeVisible();
   await expect(rowOf(page, "Oil the shears")).toBeVisible();
   await page.reload();
@@ -75,14 +76,14 @@ test("a panel takes the keyboard's place, and gives it back", async ({ page }, t
   const tools = page.getByRole("toolbar", { name: "Tools" });
   const before = await topOf(tools);
 
-  await page.getByRole("button", { name: "Kind of line: Text" }).click();
+  await page.getByRole("button", { name: "Kind of line: Text" }).tap();
   await expect(page.getByRole("dialog", { name: "Kind of line" })).toBeVisible();
   await showTouchKeyboard(page, 0);
   await untilNothingMoves(page);
   expect(await topOf(tools)).toBe(before);
   await saveScreenshot(page, testInfo, "new-app-kinds");
 
-  await page.getByRole("radio", { name: "Heading", exact: true }).click();
+  await page.getByRole("radio", { name: "Heading", exact: true }).tap();
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
   expect(await topOf(tools)).toBe(before);
 });

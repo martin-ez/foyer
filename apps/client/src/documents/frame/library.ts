@@ -64,6 +64,8 @@ export type Library = {
   bringBack: (id: string) => void;
   /** The tools for whoever is writing on a page, over everything on it. */
   Tools: ComponentType;
+  /** What someone writes with across a wide screen, over the menu beside the columns too. */
+  Across: ComponentType;
   /** What covers the whole screen, such as a picture someone opened. */
   Over: ComponentType;
   /** The mark a page is known by, as large as in a list. */

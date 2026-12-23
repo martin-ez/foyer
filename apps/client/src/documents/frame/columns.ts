@@ -23,7 +23,7 @@ export function fitOf(width: number): number {
 }
 
 /** Where everything stands in a window `width` points wide that has the pages of `trail` open. */
-export function wideLayout(trail: Trail, width: number, { beside }: Design): WideLayout {
+export function wideLayout(trail: Trail, width: number, beside: Design["beside"]): WideLayout {
   const fit = fitOf(width);
   const first = Math.max(0, trail.length - fit);
   const shown = trail.slice(first);

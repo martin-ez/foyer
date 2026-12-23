@@ -4,8 +4,11 @@ import { holdingFingerOn, type Place } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
+  hasColumns,
+  menuOf,
   openNewApp,
   rowOf,
+  stopTyping,
   tapIn,
   titleOf,
   untilNothingMoves,
@@ -33,13 +36,17 @@ test("a held line goes where it's dragged, and Undo brings it back", async ({ pa
   await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 
-test("a held line dragged to a space along the bottom goes there", async ({ page }) => {
+test("a held line dragged to a space, in the menu or along the bottom of a phone, goes there", async ({
+  page,
+}) => {
   const finger = await holdingFingerOn(page);
   await finger.hold(await middleOf(page, seeds));
-  const home = page.getByRole("group", { name: "Move to a space" }).getByText("Home");
+  const home = hasColumns(page)
+    ? menuOf(page).getByRole("button", { name: "Home" })
+    : page.getByRole("group", { name: "Move to a space" }).getByText("Home");
   await expect(home).toBeVisible();
   const box = await home.boundingBox();
-  await finger.drag({ x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: box?.y ?? 0 }, 480);
+  await finger.drag({ x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + 4 }, 480);
   await finger.lift();
   await expect(page.getByRole("status")).toContainText(`“${seeds}” is in Home`);
   await expect(rowOf(page, seeds)).toHaveCount(0);
@@ -79,7 +86,7 @@ test("Ctrl Z takes back what was typed, then the line moved before it", async ({
   await page.keyboard.type(" Nor the roses.");
   await page.keyboard.press("Control+z");
   await expect(page.locator("textarea:focus")).toHaveValue(/except the pots\.$/);
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
   await page.keyboard.press("Control+z");
   await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
@@ -93,7 +100,7 @@ test("an item is linked by its name, and says where it's mentioned", async ({ pa
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-linking");
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
 
   await page.getByRole("link", { name: "Boiler service" }).click();
   await expect(titleOf(page, "Boiler service")).toBeVisible();

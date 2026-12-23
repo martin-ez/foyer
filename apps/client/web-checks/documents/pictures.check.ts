@@ -6,6 +6,7 @@ import {
   goTo,
   openNewApp,
   type PageConnection,
+  stopTyping,
   titleOf,
   untilNothingMoves,
 } from "./new-app";
@@ -28,7 +29,7 @@ test("a picture is added by the mark on a new line, with a caption, and stays", 
   await page.keyboard.type("The bed by the wall");
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-picture");
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
 
   await page.reload();
   const picture = page.getByRole("button", { name: "Open the picture “The bed by the wall”" });
@@ -53,7 +54,7 @@ test("a picture added without a connection shows at once, and is sent later", as
 
   await connection.comeBack();
   await expect(waits).toHaveCount(0);
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
   await page.reload();
   await expect(picturesOn(page)).toHaveCount(1);
   await expect.poll(() => shownIn(page)).toBe(true);
@@ -105,7 +106,7 @@ test("a swipe while the pictures still turn goes on to the one after", async ({ 
 
 test("two taps enlarge an opened picture, and a trackpad's pinch does too", async ({ page }) => {
   await addPictures(page, moss);
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
   await picturesOn(page).click();
   const picture = openedPicture(page).getByRole("img", { name: "Picture" });
   await expect(picture).toBeVisible();
@@ -144,7 +145,7 @@ test("files dropped between two lines go there", async ({ page }) => {
   await row.dispatchEvent("drop", at);
   await expect(picturesOn(page)).toHaveCount(1);
   await page.keyboard.type("Seeds");
-  await page.getByRole("button", { name: "Stop typing" }).click();
+  await stopTyping(page);
   const picture = page.getByRole("button", { name: "Open the picture “Seeds”" });
   const next = page.getByRole("link", { name: "Beds for next year" }).first();
   const top = async (of: Locator) => (await boxOf(of)).y;

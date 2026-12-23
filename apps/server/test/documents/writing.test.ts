@@ -78,6 +78,16 @@ describe("the button that adds", () => {
 });
 
 describe("leaving a row", () => {
+  it("is when it's no longer one just added", async () => {
+    const page = await pageWith("Milk");
+    page.add();
+    page.type("Bread");
+    const { id = "" } = page.editor.on.get() ?? {};
+    expect(page.editor.isAdded(id)).toBe(true);
+    page.tap("Milk");
+    expect(page.editor.isAdded(id)).toBe(false);
+  });
+
   it("drops a new one with nothing in it", async () => {
     const page = await pageWith("Milk");
     page.add();
@@ -272,6 +282,76 @@ describe("opening a line of text", () => {
   });
 });
 
+describe("going on inside an item", () => {
+  it("types in its first line, or in a new one when it has none", async () => {
+    const page = await pageWith("[ ] Dinner", "[ ] Breakfast");
+    const [dinner = "", breakfast = ""] = page.ids();
+    phone.make(lineCreate(newId(), dinner, "Ask Marta"));
+    page.tap("Dinner");
+    const first = page.goInto();
+    expect(first.writing).toBe("|Ask Marta");
+
+    page.tap("Breakfast");
+    const second = page.goInto();
+    second.type("Eggs");
+    second.editor.stop();
+    expect(second.page).toEqual(["Eggs"]);
+    expect(page.places.inUse.get()).toBe(breakfast);
+  });
+
+  it("makes a line of text an item once something is written there", async () => {
+    const page = await pageWith("Plan the party");
+    page.tap("Plan");
+    const opened = page.goInto();
+    opened.type("Ask Marta");
+    opened.editor.stop();
+    expect(page.page).toEqual(["[] Plan the party"]);
+    expect(opened.page).toEqual(["Ask Marta"]);
+  });
+});
+
+describe("pages side by side", () => {
+  it("open from the page whose row it is, and typing stops when someone goes to another", async () => {
+    const page = await pageWith("[ ] Dinner", "[ ] Breakfast");
+    const [dinner = "", breakfast = ""] = page.ids();
+    page.places.fits(2);
+    page.places.open(dinner, "row", undefined, home, true);
+    page.tap("Breakfast");
+    expect(page.writing).toBe("Breakfast|");
+    page.places.use(dinner);
+    expect(page.writing).toBeNull();
+
+    const { paper } = page;
+    page.editor.open({ paper, id: breakfast, parentId: home, isTitle: false });
+    expect(page.places.place.get().trail.map(({ id }) => id)).toEqual([home, breakfast]);
+  });
+});
+
+describe("the arrows between lines", () => {
+  it("put the caret in another row, no further than its words, or in the title", async () => {
+    const page = await pageWith("Milk and bread", "Eggs");
+    const [, eggs = ""] = page.ids();
+    page.tap("Milk");
+    page.editor.goToRow(page.paper, eggs, 14);
+    page.press();
+    expect(page.editor.on.get()).toMatchObject({ id: eggs, isTitle: false });
+    page.type("!");
+    expect(page.page).toEqual(["Milk and bread", "Eggs!"]);
+    page.editor.goToRow(page.paper, null, 0);
+    expect(page.editor.on.get()).toMatchObject({ id: home, isTitle: true });
+  });
+
+  it("skip a row someone else is writing in", async () => {
+    const page = await pageWith("Milk", "Eggs");
+    const [milk = "", eggs = ""] = page.ids();
+    const other = await samePageOnLaptop(["Milk", "Eggs"]);
+    other.tap("Eggs");
+    await phone.shows(() => expect(page.editor.canWriteRow(eggs)).toBe(false));
+    expect(page.editor.canWriteRow(milk)).toBe(true);
+    expect(page.editor.canWriteRow(newId())).toBe(false);
+  });
+});
+
 describe("the toolbar", () => {
   it("opens a panel for something nobody types in, and closes with it", async () => {
     const page = await pageWith("[ ] Dinner");
@@ -406,6 +486,16 @@ describe("dates", () => {
     expect(starts()).toBe("2026-12-24");
     await phone.sent();
     expect(phone.refused).toEqual([]);
+  });
+
+  it("are asked for with a key, but not for a space", async () => {
+    const page = await pageWith("Bank");
+    page.tap("Bank");
+    page.editor.giveDate();
+    expect(page.editor.on.get()?.panel).toBe("date");
+    page.editor.goToRow(page.paper, null, 0);
+    page.editor.giveDate();
+    expect(page.editor.on.get()?.panel).toBeNull();
   });
 
   it("make text an item, which stays one once it has no date but more in it", async () => {

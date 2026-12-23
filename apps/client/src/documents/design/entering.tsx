@@ -6,7 +6,7 @@ import { MovedView } from "./moved-view";
 import type { Pace } from "./tokens";
 
 /** A view that moves as `look` says as it comes, from 0 to 1 at `pace`, and moves back once it's
- *  `leaving`, calling `left` when it's gone. */
+ *  `leaving`, calling `left` when it's gone. What leaves takes no touches and no focus. */
 export function Entering({
   look,
   pace,
@@ -34,7 +34,7 @@ export function Entering({
     else motion.to(1, pace);
   }, [motion, pace, leaving]);
   return (
-    <MovedView ref={ref} motion={motion} look={look} style={style}>
+    <MovedView ref={ref} motion={motion} look={look} inert={leaving} style={style}>
       {children}
     </MovedView>
   );

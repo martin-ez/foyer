@@ -1,5 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { widths } from "../../src/documents/design/tokens";
 import { member, signIn } from "../sign-in";
 
 /** How long Expo's server may take to build the new app the first time a check asks for it. */
@@ -105,7 +106,7 @@ export async function tapIn(page: Page, words: string) {
   const field = await fieldOf(page, words);
   const box = await field.boundingBox();
   await page.touchscreen.tap((box?.x ?? 0) + 60, (box?.y ?? 0) + 12);
-  await expect(field).toBeFocused();
+  await expect(page.locator("textarea:focus")).toHaveValue(new RegExp(`^${words}`));
 }
 
 /** The field of the line or the title that starts with `words` now. */
@@ -121,15 +122,57 @@ export async function valuesOf(fields: Locator): Promise<string[]> {
   return fields.evaluateAll((all) => all.map((each) => (each as HTMLTextAreaElement).value));
 }
 
-/** Opens the menu. */
+/** Whether the window shows pages in columns, side by side, as an iPad's does. */
+export function hasColumns(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 0) >= widths.two;
+}
+
+/** The page `name`: the column it's in where there are columns, or else all there is. */
+export function pageOf(page: Page, name: string): Locator {
+  return hasColumns(page) ? page.getByRole("region", { name, exact: true }) : page.locator("body");
+}
+
+/** What closes the page `name`, which was opened from `above`. */
+export function wayBackFrom(page: Page, name: string, above: string): Locator {
+  const label = hasColumns(page) ? `Close ${name}` : `Back to ${above}`;
+  return page.getByRole("button", { name: label }).first();
+}
+
+/** Where the page someone is on begins and ends across the window: the last column's edges where
+ *  there are columns, or else the window's. */
+export async function edgesOf(page: Page): Promise<{ left: number; right: number }> {
+  if (!hasColumns(page)) return { left: 0, right: page.viewportSize()?.width ?? 0 };
+  const box = await page.getByRole("region").last().boundingBox();
+  return { left: box?.x ?? 0, right: (box?.x ?? 0) + (box?.width ?? 0) };
+}
+
+/** Stops typing: with the button that puts a phone's keyboard away, or with Escape in a column,
+ *  which has none. */
+export async function stopTyping(page: Page) {
+  if (hasColumns(page)) await page.keyboard.press("Escape");
+  else await page.getByRole("button", { name: "Stop typing" }).click();
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
+}
+
+/** Opens the menu, unless it's beside the pages with all its names. */
 export async function openMenu(page: Page) {
-  await page.getByRole("button", { name: "Open the menu" }).click();
-  await expect(menuOf(page)).toBeVisible();
+  const open = page.getByRole("button", { name: "Open the menu" });
+  if (hasColumns(page)) {
+    await expect(menuOf(page)).toBeVisible();
+    if (!(await open.isVisible())) return;
+  }
+  await open.click();
+  await expect(closeMenuOf(page)).toBeVisible();
 }
 
 /** The menu, once it's open. */
 export function menuOf(page: Page) {
-  return page.getByRole("navigation", { name: "Menu" });
+  return page.getByRole("navigation", { name: "Menu" }).last();
+}
+
+/** What closes the menu, which shows only while it's open. */
+export function closeMenuOf(page: Page) {
+  return page.getByRole("button", { name: "Close the menu" });
 }
 
 /** Goes to a place by the menu. */

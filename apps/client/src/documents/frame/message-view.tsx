@@ -23,7 +23,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   const { spacing } = useDesign();
   const styles = useStyles();
   const under = useStore(covered);
-  const beside = useBeside(under);
+  const beside = usePlaceOnWideScreen(under);
   useEffect(() => {
     if (message) setDrawn(message);
   }, [message]);
@@ -71,17 +71,14 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   );
 }
 
-/** Where it goes on a wide screen: between the menu and the window's right edge, but with two pages
- *  over the one someone doesn't use, and over what covers the foot of the one they do. */
-function useBeside(under: number) {
-  const design = useDesign();
+function usePlaceOnWideScreen(under: number) {
+  const { beside, spacing } = useDesign();
   const { width } = useWindowDimensions();
   const { places } = useFrame();
   const { trail } = useStore(places.place);
   const inUse = useStore(places.inUse);
   if (fitOf(width) === 1) return null;
-  const { beside, spacing } = design;
-  const { columns, first, blocksLeft } = wideLayout(trail, width, design);
+  const { columns, first, blocksLeft } = wideLayout(trail, width, beside);
   const other = columns.length === 2 && trail[first]?.id === inUse ? columns[1] : undefined;
   const isOver = under > 0 && !other;
   return {
