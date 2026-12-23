@@ -5,7 +5,7 @@ import { dailyCaptureLimit } from "./capture-keys";
 import { householdOfCall, signedInMember } from "./signed-in";
 
 const keyNotValid =
-  "This capture key doesn't work. Make a new one in Foyer, under Shortcuts in the account menu.";
+  "This capture key doesn't work. Make a new one in Foyer, under Shortcut in Settings, or Shortcuts in the account menu.";
 const keyLimited = `This key has made ${dailyCaptureLimit} captures today. Replace it if you didn't make them.`;
 
 /** Adds tasks to a member's Inbox from outside the app, with a capture key, and lets signed-in

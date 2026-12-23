@@ -52,8 +52,8 @@ type Thing = {
 };
 
 /** Everything a member can see that was written since the household switched, in the order it was
- *  written: what's new, changed, ticked, unticked or deleted, from the numbers of the changes made
- *  since, so a device's clock can't hide any. */
+ *  written: what's new, changed, ticked, unticked or deleted. Devices' changes are found by their
+ *  numbers, so a device's clock can't hide any, and those from Google by when they were read. */
 export function writtenSince(
   sql: SqlStorage,
   memberId: string,
@@ -78,6 +78,8 @@ export function writtenSince(
       .toArray()
       .map(({ id }) => id),
   );
+  const isSince = (changeId: string, madeAt: number | null) =>
+    changes.has(changeId) || (madeAt ?? 0) >= at;
 
   const nameOf = (id: string): string => {
     const item = items.get(id);
@@ -118,8 +120,8 @@ export function writtenSince(
     .toArray()
     .map((thing) => ({
       ...thing,
-      setSince: Object.entries(JSON.parse(thing.set_at) as SetAt).filter(([, [, id]]) =>
-        changes.has(id),
+      setSince: Object.entries(JSON.parse(thing.set_at) as SetAt).filter(([, [setAt, id]]) =>
+        isSince(id, setAt),
       ),
     }));
   const moved = new Set(
@@ -139,9 +141,9 @@ export function writtenSince(
     };
     if (deletion_id !== null) {
       const wentWithParent = parent_id !== null && deletionOf.get(parent_id) === deletion_id;
-      if (created_at >= at || !changes.has(deletion_id) || wentWithParent) return [];
-      const by = thing.deleted_by ?? "";
-      return [{ ...about, what: "deleted", by, at: thing.deleted_at ?? at }];
+      const { deleted_at, deleted_by } = thing;
+      if (created_at >= at || !isSince(deletion_id, deleted_at) || wentWithParent) return [];
+      return [{ ...about, what: "deleted", by: deleted_by ?? "", at: deleted_at ?? at }];
     }
     if (created_at >= at) return [{ ...about, what: "added", by: thing.by ?? "", at: created_at }];
     if (setSince.length > 0) {
@@ -178,8 +180,9 @@ export function writtenSince(
   const dates = sql
     .exec<{ item_id: string; occurrence: string; starts: string; skipped: number; at: number }>(
       `SELECT item_id, occurrence, starts, skipped, at FROM occurrences
-       WHERE change_id IN (SELECT id FROM changes WHERE seq > ?)`,
+       WHERE change_id IN (SELECT id FROM changes WHERE seq > ?) OR at >= ?`,
       seq,
+      at,
     )
     .toArray()
     .filter(({ item_id }) => items.has(item_id))

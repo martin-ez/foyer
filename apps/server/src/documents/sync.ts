@@ -34,6 +34,7 @@ export async function handleDocumentsSync(request: Request): Promise<Response> {
           [connectionHeaders.memberName]: encodeURIComponent(session.member.name),
           [connectionHeaders.sessionId]: session.sessionId,
           [connectionHeaders.deviceId]: deviceId,
+          "Accept-Language": request.headers.get("Accept-Language") ?? "",
         },
       }),
     );

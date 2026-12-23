@@ -25,7 +25,6 @@ import {
   type TodaysSeries,
   type TodaysStroke,
 } from "./conversion/today";
-import { takeCurrency } from "./currency";
 import { captureLater, Freeze, type Frozen } from "./freeze";
 import { theHouseholdName } from "./households";
 import { Images, type ImageUpload, imageFile, keepImage, type Uploaded } from "./images";
@@ -46,7 +45,7 @@ import type { GoogleCalendarListing, OtherCalendarsRefusal } from "./other-calen
 import { canSeePage } from "./pages";
 import { latestSeq, nextSeq, pullRows, type RowKey, readRows, type VisibleRow } from "./rows";
 import { type LiveSession, type Member, Sessions, sessionLifetime } from "./sessions";
-import { canSee, createFirstSpaces } from "./spaces";
+import { canSee, createFirstSpaces, takeCurrency } from "./spaces";
 import { type MovedSignIns, newStoreOf } from "./switch/new-store";
 import { pageOfBlock } from "./text";
 
@@ -335,7 +334,7 @@ export class Household extends DurableObject<Env> {
    *  languages if it has none. Null for an account not let in. */
   async join(account: GoogleAccount, acceptLanguage: string | null = null): Promise<Member | null> {
     this.#refuseWhileRestoring();
-    if (this.#freeze.hasSwitched) return this.#newStore().joinWith(account);
+    if (this.#freeze.hasSwitched) return this.#newStore().joinWith(account, acceptLanguage);
     if (!isOnAllowlist(account.email, this.#id)) return null;
     const { sql } = this.ctx.storage;
     const [existing] = sql
@@ -382,7 +381,7 @@ export class Household extends DurableObject<Env> {
   ): Promise<Member | null> {
     this.#refuseWhileRestoring();
     if (this.#freeze.hasSwitched) {
-      return this.#newStore().joinWithoutGoogle(email);
+      return this.#newStore().joinWithoutGoogle(email, acceptLanguage);
     }
     const address = email.trim().toLowerCase();
     if (!isOnAllowlist(address, this.#id)) return null;
@@ -767,6 +766,25 @@ export class Household extends DurableObject<Env> {
     if (!moved) return { problem: "The new store didn't take the sign-ins. Try again." };
     this.#sayFrozen();
     return null;
+  }
+
+  /** Turns Google Calendar on in the new app once the household has switched, giving its store each
+   *  member's access and the other calendars they show. This store keeps them too, to go back to.
+   *  Returns why it can't instead. */
+  async turnOnGoogle(): Promise<{ problem: string } | null> {
+    if (!this.#freeze.hasSwitched) return { problem: "Switch to the new app first." };
+    try {
+      await this.#newStore().turnOnGoogle(this.#calendars.forNewStore());
+      return null;
+    } catch (error) {
+      console.error(`Turning on Google Calendar failed: ${error}`);
+      return { problem: "The new store didn't take the Google connections. Try again." };
+    }
+  }
+
+  /** Whether today's app uses the access a member gave Foyer to their Google account. */
+  usesGoogleOf(memberId: string): boolean {
+    return this.#calendars.isConnected(memberId);
   }
 
   /** Brings the household back to today's app: its store can be changed again, and keeps the
