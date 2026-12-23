@@ -49,6 +49,7 @@ test("opens a day from the month, and turns it", async ({ page, measure }) => {
   const open = () => page.getByRole("link", { name: new RegExp(`^${today} `) }).tap();
 
   await measure("opens a day from the new app's month", {
+    responseBudget: { phone: 260 },
     prepare: async () => {
       if (!(await isOnMonth())) await page.goBack();
       await expect(titleOf(page, today)).toBeHidden();

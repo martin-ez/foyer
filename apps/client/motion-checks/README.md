@@ -34,7 +34,9 @@ A move that stutters more or answers later today has a budget of its own for the
 
 The gap budgets hold where the browser draws on the computer's GPU, as phones and iPads do, which the report names first. Without a GPU, as in a cloud session, Chromium draws WebGL in software, where copying a page's Skia canvas to the screen takes tens of milliseconds, about twenty times a GPU's: there, compare a change against `main` instead.
 
-To find it, `MOTION_PROFILE=1` traces where the main thread's time goes. Most stutters come from rendering more than the move needs, such as every view rendering because one told the frame around them something, or from a move run in JavaScript rather than by `Motion`, as `apps/client/AGENTS.md` explains.
+The response budgets hold without a GPU too, since a slow move's wait is all work on the page's main thread. They depend on how fast the computer is instead, and cloud sessions' computers differ: when a move passes its response budget, measure `main` on the same computer before looking for what the change made slower.
+
+To find what makes a move slow, `MOTION_PROFILE=1` traces where the main thread's time goes. Most stutters come from rendering more than the move needs, such as every view rendering because one told the frame around them something, or from a move run in JavaScript rather than by `Motion`, as `apps/client/AGENTS.md` explains.
 
 ## On a phone
 

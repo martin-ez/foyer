@@ -24,6 +24,7 @@ test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
   const back = wayBackFrom(page, "Expenses", "Budget");
 
   await measure("opens a kind of the new app's Budget", {
+    responseBudget: { phone: 240 },
     prepare: async () => {
       if (await titleOf(page, "Expenses").isVisible()) await back.tap();
       await expect(titleOf(page, "Budget")).toBeVisible();
