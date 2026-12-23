@@ -292,6 +292,30 @@ describe("switching", () => {
     expect(spaces.map(({ space }) => space?.ownerId)).toContain(flatmate.memberId);
   });
 
+  it("keeps the household's currency, whoever signs in since", async () => {
+    await theHousehold().joinWithoutGoogle("member@example.com", "en-CA");
+    await moveToTheNewApp();
+
+    await signInWithGoogle(member, { acceptLanguage: "es-MX" });
+
+    expect((await openNewApp(alex)).household?.currency).toBe("CAD");
+  });
+
+  it.each([
+    ["with Google", () => signInWithGoogle(member, { acceptLanguage: "es-MX" })],
+    ["without it", () => theHousehold().joinWithoutGoogle("member@example.com", "es-MX")],
+  ])(
+    "takes a currency from someone signing in %s, for a household without one",
+    async (_, signIn) => {
+      await moveToTheNewApp();
+      expect((await openNewApp(alex)).household?.currency).toBe("");
+
+      await signIn();
+
+      expect((await openNewApp(alex)).household?.currency).toBe("MXN");
+    },
+  );
+
   it("adds what a Shortcut captures to the new app's Inbox", async () => {
     const key = await keyOf(alex);
     await moveToTheNewApp();

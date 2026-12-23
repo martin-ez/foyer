@@ -17,6 +17,7 @@ import {
   type SpaceSetShared,
   type SpaceSetShowDone,
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { currencyOfLanguages } from "../currency";
 import { type Act, finds, first, insert, refuse, refuseFor, type SetAt, update, wins } from "./act";
 import { itemFor, markGone, refuseUsedId, type StoredItem, setAtOf, write } from "./things";
 
@@ -39,6 +40,16 @@ export function join(sql: SqlStorage, member: { id: string; name: string }, now:
   const heldElsewhere = new Set<string>();
   const act = { sql, memberId: member.id, at: now, changeId: newId(), now, seq, heldElsewhere };
   addSpace(act, newId(), { kind: SpaceKind.INBOX, name: "", colour: "" });
+}
+
+/** Sets the household's currency from the languages a member's sign-in or device asked for, unless
+ *  it has one, which never changes. */
+export function takeCurrency(sql: SqlStorage, acceptLanguage: string | null): void {
+  if (!finds(sql, "SELECT 1 FROM household WHERE currency = ''")) return;
+  const currency = currencyOfLanguages(acceptLanguage);
+  if (!currency) return;
+  const seq = nextSeq(sql);
+  sql.exec("UPDATE household SET currency = ?, seq = ?", currency, seq);
 }
 
 /** Gives the household's next number, which everything a change touches takes. */

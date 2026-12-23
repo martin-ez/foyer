@@ -44,7 +44,7 @@ import {
 import { erase } from "./places";
 import { latestSeq, pullRows } from "./rows";
 import { type Account, SignIns, type Switched } from "./sign-ins";
-import { join, nextSeq } from "./spaces";
+import { join, nextSeq, takeCurrency } from "./spaces";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -109,7 +109,8 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Opens a device's sync connection for the member the Worker found signed in, adding them if
-   *  they're new here. */
+   *  they're new here. Takes the household's currency from the device's languages if it has
+   *  none. */
   override async fetch(request: Request): Promise<Response> {
     const [memberId, memberName, sessionId, deviceId] = [
       connectionHeaders.memberId,
@@ -122,6 +123,7 @@ export class Documents extends DurableObject<Env> {
     }
     if (this.#conversion.isUnfinished()) return new Response(null, { status: 503 });
     this.join({ id: memberId, name: decodeURIComponent(memberName ?? "") });
+    this.#takeCurrency(request.headers.get("Accept-Language"));
     const { 0: device, 1: household } = new WebSocketPair();
     const now = Date.now();
     this.#live.open(household, { memberId, sessionId, deviceId }, now);
@@ -211,14 +213,20 @@ export class Documents extends DurableObject<Env> {
     return switched && { ...switched, written: writtenSince(this.#sql, memberId, switched) };
   }
 
-  /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. */
-  joinWith(account: Account): Member | null {
-    return this.#signIns.join(account, (member) => this.join(member));
+  /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. Takes the
+   *  household's currency from their languages if it has none. */
+  joinWith(account: Account, acceptLanguage: string | null = null): Member | null {
+    const member = this.#signIns.join(account, (added) => this.join(added));
+    if (member) this.#takeCurrency(acceptLanguage);
+    return member;
   }
 
-  /** Lets an email in without Google, for local development. */
-  joinWithoutGoogle(email: string): Member | null {
-    return this.#signIns.joinWithoutGoogle(email, (member) => this.join(member));
+  /** Lets an email in without Google, for local development, taking the household's currency as
+   *  `joinWith` does. */
+  joinWithoutGoogle(email: string, acceptLanguage: string | null = null): Member | null {
+    const member = this.#signIns.joinWithoutGoogle(email, (added) => this.join(added));
+    if (member) this.#takeCurrency(acceptLanguage);
+    return member;
   }
 
   /** Google's id for the account a member signs in with, or null for someone who isn't one. */
@@ -484,6 +492,12 @@ export class Documents extends DurableObject<Env> {
     this.#live.changed(socket, ids, now);
     await this.#wakeInTime();
     return create(PushReplySchema, { results });
+  }
+
+  #takeCurrency(acceptLanguage: string | null): void {
+    const before = latestSeq(this.#sql);
+    this.ctx.storage.transactionSync(() => takeCurrency(this.#sql, acceptLanguage));
+    this.#sendUpdates(before);
   }
 
   #sendUpdates(after: number): void {
