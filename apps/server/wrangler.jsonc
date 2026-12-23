@@ -31,7 +31,6 @@
     // The household's copies, to load one into a preview. The backend only reads this binding, and
     // makes copies only with BACKUPS, which previews don't have.
     "r2_buckets": [{ "binding": "COPIES", "bucket_name": "foyer-backups" }],
-    "ai": { "binding": "AI" },
     "durable_objects": {
       "bindings": [
         { "name": "HOUSEHOLD", "class_name": "Household" },

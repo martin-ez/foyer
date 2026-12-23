@@ -7,7 +7,6 @@ import { handleDocumentsCall } from "./documents/calls";
 import { handleGoogleCalendar } from "./documents/google/connecting";
 import { handlePictureFiles } from "./documents/picture-service";
 import { documentsOf, handleDocumentsSync } from "./documents/sync";
-import { handleTrial } from "./documents/trial/service";
 import { serveImageFile } from "./image-service";
 import { handleRestore, restorePath } from "./restore";
 import { handleSignIn } from "./sign-in";
@@ -37,7 +36,6 @@ export default {
     return (
       (await handleConversion(request)) ??
       (await handleSwitch(request)) ??
-      (await handleTrial(request)) ??
       (await handleDocumentsCall(request)) ??
       (await handlePictureFiles(request)) ??
       serveWebApp(request)
