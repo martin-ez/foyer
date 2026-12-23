@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
+import { Dotted } from "../design/dotted";
 import { SpaceTab } from "../design/marks";
-import { Words } from "../design/words";
 
 /** The line under an item's title, which says when it is and where it lives. */
 export function Facts({ children }: { children: ReactNode }) {
@@ -11,7 +11,8 @@ export function Facts({ children }: { children: ReactNode }) {
   return <View style={styles.facts}>{children}</View>;
 }
 
-/** A fact that opens something, such as the space an item is in, with that space's tab. */
+/** A fact that opens something, such as the space an item is in, with that space's tab. What it says
+ *  in pieces has dots between them. */
 export function FactsButton({
   tab,
   onPress,
@@ -19,15 +20,15 @@ export function FactsButton({
 }: {
   tab?: Hue;
   onPress: () => void;
-  children: string;
+  children: string | string[];
 }) {
   const styles = useStyles();
   return (
     <Pressable role="button" onPress={onPress} style={styles.button}>
       {tab ? <SpaceTab hue={tab} /> : null}
-      <Words kind="facts" style={styles.underlined}>
+      <Dotted kind="facts" style={styles.underlined}>
         {children}
-      </Words>
+      </Dotted>
     </Pressable>
   );
 }
@@ -42,6 +43,7 @@ const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
     paddingBottom: spacing.close + grow(3),
   },
   button: {
+    maxWidth: "100%",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.close,

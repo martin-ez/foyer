@@ -195,10 +195,10 @@ function detailsOf(
   { when, late, list }: { when: string; late: boolean; list: List },
 ): Details {
   const often = item.budget ? oftenWords(item.repeat) : repeatWords(item.repeat);
-  const says = [when, often].filter(Boolean).join(" · ");
   const space = { name: spaceName(view, item.spaceId), hue: hueOf(view, item.spaceId) };
   return {
-    ...(says ? { when: says } : {}),
+    ...(when ? { when } : {}),
+    ...(often ? { often } : {}),
     ...(late ? { late } : {}),
     ...(list === "own" ? {} : { space }),
   };

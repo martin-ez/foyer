@@ -128,7 +128,7 @@ function OneItem({ paper }: { paper: Paper }) {
     if (!item) return null;
     const facts = itemFacts(view, item, { clock, since: paper.since });
     const dates = facts.when && whenWords(facts.when, clock, true);
-    const words = [dates, repeatWords(item.repeat)].filter(Boolean).join(" · ");
+    const words = [dates ?? "", repeatWords(item.repeat)].filter(Boolean);
     const { spaceId, parentId } = item;
     const space = { id: spaceId, name: spaceName(view, spaceId), hue: hueOf(view, spaceId) };
     return { ...facts, words, parentId, space, isInbox: spaceId === view.inbox?.id };
@@ -161,7 +161,7 @@ function OneItem({ paper }: { paper: Paper }) {
       facts={
         <Facts>
           <FactsButton onPress={() => editor.openFor(at, "date")}>
-            {item.words || "Add a date"}
+            {item.words.length > 0 ? item.words : "Add a date"}
           </FactsButton>
           <Words kind="facts">in</Words>
           <FactsButton
