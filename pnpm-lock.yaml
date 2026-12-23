@@ -278,6 +278,9 @@ importers:
         specifier: ^0.21.4
         version: 0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
     devDependencies:
+      '@foyer/search-benchmark':
+        specifier: workspace:*
+        version: link:../../packages/search-benchmark
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.63.0
@@ -318,6 +321,15 @@ importers:
       wrangler:
         specifier: 'catalog:'
         version: 4.160.1(@types/node@26.6.6)
+
+  packages/search-benchmark:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.12(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(terser@5.51.2))
 
   packages/shared:
     dependencies:

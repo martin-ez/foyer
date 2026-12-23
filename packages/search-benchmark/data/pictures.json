@@ -1,0 +1,356 @@
+[
+  {
+    "id": "n-pic01",
+    "on": "n003",
+    "file": "n-pic01.jpg",
+    "kind": "drawing",
+    "shows": "A child's felt-tip drawing of a mountain cut in half, with a red chamber at the bottom, a pipe up the middle and smoke coming out of the top.",
+    "words": "magma  vent  lava!!!  ash cloud  people running"
+  },
+  {
+    "id": "n-pic02",
+    "on": "n008",
+    "file": "n-pic02.jpg",
+    "kind": "photo",
+    "shows": "A homemade birthday cake with rough green icing, plastic dinosaurs on top and four lit candles, on a kitchen counter."
+  },
+  {
+    "id": "n-pic04",
+    "on": "n011",
+    "file": "n-pic04.jpg",
+    "kind": "document",
+    "shows": "A printed note from a preschool, stuck to a fridge with a magnet.",
+    "words": "Dear parents, Please send in WELLIES and a change of clothes. Water play is every Wednesday, rain or shine! No toys from home please, except one comforter. Lunch: no nuts, no sesame. Thank you, Clodagh & Marie"
+  },
+  {
+    "id": "n-pic05",
+    "on": "n013",
+    "file": "n-pic05.jpg",
+    "kind": "photo",
+    "shows": "A worn grey soft toy rabbit with long ears sitting on a metal shelf beside umbrellas and a lost suitcase."
+  },
+  {
+    "id": "n-pic06",
+    "on": "n019",
+    "file": "n-pic06.jpg",
+    "kind": "document",
+    "shows": "The back of a small box of head lice lotion, lit from the side.",
+    "words": "Apply to DRY hair. Leave for 15 minutes. Comb through with the comb provided. Wash out. Repeat after 7 days. Keep away from flames."
+  },
+  {
+    "id": "n-pic07",
+    "on": "n020",
+    "file": "n-pic07.jpg",
+    "kind": "document",
+    "shows": "An optician's prescription slip lying on a counter.",
+    "words": "Name: Inés Ferrer Keane  R: -1.25  L: -1.75  Distance only  Next test: September 2027"
+  },
+  {
+    "id": "n-pic08",
+    "on": "n026",
+    "file": "n-pic08.jpg",
+    "kind": "photo",
+    "shows": "A very large pale stalactite hanging alone from the roof of a dark cave, lit from below, between brown rock walls.",
+    "source": {
+      "page": "https://commons.wikimedia.org/wiki/File:Doolin_Cave,_Rd_R479_(506334)_(26908441366).jpg",
+      "by": "Robert Linsdell from St. Andrews, Canada",
+      "licence": "CC BY 2.0"
+    }
+  },
+  {
+    "id": "n-pic09",
+    "on": "n030",
+    "file": "n-pic09.jpg",
+    "kind": "document",
+    "shows": "A crumpled till receipt from a children's shoe shop.",
+    "words": "Girls school shoe black 2 G  €52.00  Boys runner navy 10 F  €34.00  Total €86.00  22/08/26  Exchange within 28 days with receipt, unworn"
+  },
+  {
+    "id": "n-pic11",
+    "on": "n040",
+    "file": "n-pic11.jpg",
+    "kind": "document",
+    "shows": "An appointment letter from a hospital folded in three on a car seat.",
+    "words": "Orthopaedic Outpatients. Dear Mrs Keane, Your appointment is on Thursday 22 October 2026 at 11.40. Please bring a list of your current medicines. If you cannot attend, telephone us at least 48 hours before."
+  },
+  {
+    "id": "n-pic12",
+    "on": "n047",
+    "file": "n-pic12.jpg",
+    "kind": "photo",
+    "shows": "A concrete pillar in a multi-storey car park painted with a level and a big yellow letter.",
+    "words": "LEVEL 3  C"
+  },
+  {
+    "id": "n-pic14",
+    "on": "n050",
+    "file": "n-pic14.jpg",
+    "kind": "document",
+    "shows": "A white pharmacy label on a small brown dropper bottle held between two fingers.",
+    "words": "MISO (cat)  4 drops in LEFT ear twice daily for 7 days. Shake well before use. For animal treatment only."
+  },
+  {
+    "id": "n-pic15",
+    "on": "n054",
+    "file": "n-pic15.jpg",
+    "kind": "photo",
+    "shows": "A grey cat glaring down from the top of a tall kitchen cupboard, pressed against the ceiling."
+  },
+  {
+    "id": "n-pic16",
+    "on": "n065",
+    "file": "n-pic16.jpg",
+    "kind": "photo",
+    "shows": "Lettuce seedlings in a wooden raised bed, some eaten down to stumps, with silvery trails on the soil."
+  },
+  {
+    "id": "n-pic20",
+    "on": "n080",
+    "file": "n-pic20.jpg",
+    "kind": "photo",
+    "shows": "A row of green tomatoes on a windowsill in the sun, under a half-lowered blind.",
+    "source": {
+      "page": "https://commons.wikimedia.org/wiki/File:2010-365-256_Turn_Baby_Turn_(4989450504).jpg",
+      "by": "cogdogblog",
+      "licence": "CC BY 2.0"
+    }
+  },
+  {
+    "id": "n-pic22",
+    "on": "n085",
+    "file": "n-pic22.jpg",
+    "kind": "document",
+    "shows": "A printed notice taped inside a front window.",
+    "words": "TO LET. Ground floor, 48 sq m. Would suit clinic, studio or office. €980 per month. Viewing Tues and Thurs evenings. Enquire within or ring the top bell."
+  },
+  {
+    "id": "n-pic23",
+    "on": "n086",
+    "file": "n-pic23.jpg",
+    "kind": "drawing",
+    "shows": "A child's pencil and crayon drawing of a logo, a stick figure doing a handstand inside a circle.",
+    "words": "MAMMYS CLINIC"
+  },
+  {
+    "id": "n-pic24",
+    "on": "n100",
+    "file": "n-pic24.jpg",
+    "kind": "drawing",
+    "shows": "A hand-drawn floor plan of a small bathroom in biro on squared paper, with arrows and a crossed-out bath.",
+    "words": "BATH 170  SINK  LOO  WINDOW  door - other way?  235 x 172"
+  },
+  {
+    "id": "n-pic25",
+    "on": "n101",
+    "file": "n-pic25.jpg",
+    "kind": "document",
+    "shows": "A sticker on the back of a small green ceramic tile.",
+    "words": "SALVIA gloss 65 x 200 mm. Batch 0417. €46.00 / m2. Order the same batch. 6 week lead time"
+  },
+  {
+    "id": "n-pic26",
+    "on": "n102",
+    "file": "n-pic26.jpg",
+    "kind": "photo",
+    "shows": "A café toilet with a round mirror, a wall of dark green tiles and a brass tap."
+  },
+  {
+    "id": "n-pic29",
+    "on": "n119",
+    "file": "n-pic29.jpg",
+    "kind": "photo",
+    "shows": "A long dark green dress on a hanger on a wooden door in a shop changing room."
+  },
+  {
+    "id": "n-pic30",
+    "on": "n133",
+    "file": "n-pic30.jpg",
+    "kind": "document",
+    "shows": "A stained index card with a recipe in old-fashioned handwriting.",
+    "words": "Xmas Cake. 8oz butter, 8oz brown sugar, 5 eggs, 10oz flour, 2lb fruit, glass of whiskey (large). Gas 2, 3½ hrs. Feed every Sunday. Do not open the door!"
+  },
+  {
+    "id": "t-pic01",
+    "on": "t003",
+    "file": "t-pic01.jpg",
+    "kind": "document",
+    "shows": "A printed one-page quotation from a small building firm lying on a kitchen table.",
+    "words": "Twomey Roofing. Quotation. Replace lead flashing at chimney. Replace 22 slates, rear roof. Total €1,450.00. 10 year guarantee. 50% deposit"
+  },
+  {
+    "id": "t-pic02",
+    "on": "t006",
+    "file": "t-pic02.jpg",
+    "kind": "photo",
+    "shows": "A yellowish-brown water mark with a dark edge on a white ceiling, near the corner of a room."
+  },
+  {
+    "id": "t-pic03",
+    "on": "t011",
+    "file": "t-pic03.jpg",
+    "kind": "photo",
+    "shows": "A round pressure gauge under a white gas boiler.",
+    "words": "bar"
+  },
+  {
+    "id": "t-pic04",
+    "on": "t014",
+    "file": "t-pic04.jpg",
+    "kind": "document",
+    "shows": "A long paper till receipt from an electrical shop on a wooden table.",
+    "words": "Lee Valley Electrical. Bosch Serie 4 washing machine 8 kg €479.00. Delivery €0.00. Paid by card. 2 year guarantee. Keep your receipt. 09/05/2026"
+  },
+  {
+    "id": "t-pic05",
+    "on": "t016",
+    "file": "t-pic05.jpg",
+    "kind": "photo",
+    "shows": "An open tin of green wall paint with drips down the side and its colour on the label, beside rollers and trays.",
+    "words": "Soft Fern 14. Washable matt. 2.5 L"
+  },
+  {
+    "id": "t-pic08",
+    "on": "t025",
+    "file": "t-pic08.jpg",
+    "kind": "photo",
+    "shows": "A digital electricity meter in a grey box, with its number on the display.",
+    "words": "48213 kWh"
+  },
+  {
+    "id": "t-pic09",
+    "on": "t026",
+    "file": "t-pic09.jpg",
+    "kind": "document",
+    "shows": "The sticker on the underside of a home internet box, with a barcode and printed codes.",
+    "words": "Model HG-6245. Network name: LEEFIBRE-7C21. Wi-Fi key: plum7otter92. Admin page: 192.168.1.1. User: admin. Password: k4rt0n88"
+  },
+  {
+    "id": "t-pic10",
+    "on": "t031",
+    "file": "t-pic10.jpg",
+    "kind": "drawing",
+    "shows": "A pencil sketch of a tall narrow set of shelves in an alcove, with measurements written beside it.",
+    "words": "84 cm. 31. 192. 4 boards. sockets here"
+  },
+  {
+    "id": "t-pic11",
+    "on": "t033",
+    "file": "t-pic11.jpg",
+    "kind": "photo",
+    "shows": "Wooden shelves full of books, folders and boxes against a wall."
+  },
+  {
+    "id": "t-pic12",
+    "on": "t038",
+    "file": "t-pic12.jpg",
+    "kind": "document",
+    "shows": "A sign on a metal fence at the entrance of a recycling centre.",
+    "words": "Civic Amenity Site. Monday to Friday 8.30 am - 4.30 pm. Saturday 9 am - 4 pm. Closed Sundays and bank holidays. Cars €7. No paint after 3 pm"
+  },
+  {
+    "id": "t-pic13",
+    "on": "t044",
+    "file": "t-pic13.jpg",
+    "kind": "drawing",
+    "shows": "A hand-drawn floor plan in pen of a small room with a desk, a door and a folding bed squeezed under the window.",
+    "words": "mesa. ventana. cama 190. puerta. 40 cm para pasar"
+  },
+  {
+    "id": "t-pic15",
+    "on": "t048",
+    "file": "t-pic15.jpg",
+    "kind": "document",
+    "shows": "An old recipe card in blue ink, stained at the corners.",
+    "words": "Lentejas. 400 g lentejas pardinas. 1 cebolla. 2 zanahorias. 1 hoja de laurel. 1 cucharadita de pimentón. chorizo y morcilla. fuego lento 45 min. ¡No remover!"
+  },
+  {
+    "id": "t-pic16",
+    "on": "t050",
+    "file": "t-pic16.jpg",
+    "kind": "photo",
+    "shows": "A white oval dish of golden fried croquettes with serving tongs on top, on a kitchen table.",
+    "source": {
+      "page": "https://commons.wikimedia.org/wiki/File:Plat_de_croquetes.jpg",
+      "by": "Brunnaiz",
+      "licence": "CC BY-SA 4.0"
+    }
+  },
+  {
+    "id": "t-pic17",
+    "on": "t073",
+    "file": "t-pic17.jpg",
+    "kind": "document",
+    "shows": "A page of a cookbook with a recipe for oven-baked rice in an earthenware dish.",
+    "words": "Arroz al horno. Para 4 personas. 300 g de arroz. 1 cabeza de ajos. 1 patata. 2 tomates. 200 g de garbanzos cocidos. Costilla y morcilla. Horno a 200 °C, 20 minutos"
+  },
+  {
+    "id": "t-pic18",
+    "on": "t097",
+    "file": "t-pic18.jpg",
+    "kind": "document",
+    "shows": "A whiteboard in a meeting room with a few handwritten lines and arrows in blue marker.",
+    "words": "T1 = duty unpaid. T2 = EU goods. Guarantee → office of destination. Exam 10 Dec. Read ch. 6"
+  },
+  {
+    "id": "t-pic20",
+    "on": "t115",
+    "file": "t-pic20.jpg",
+    "kind": "photo",
+    "shows": "Close-up of the side of a worn car tyre with its size moulded in the rubber.",
+    "words": "205/55 R16 91V"
+  },
+  {
+    "id": "t-pic22",
+    "on": "t118",
+    "file": "t-pic22.jpg",
+    "kind": "drawing",
+    "shows": "A rough street map drawn in pen on the back of an envelope, with an arrow along a lane.",
+    "words": "church. P here. gate (push!). lane. hospital back door"
+  },
+  {
+    "id": "t-pic23",
+    "on": "t119",
+    "file": "t-pic23.jpg",
+    "kind": "photo",
+    "shows": "A concrete pillar with a painted level and bay number in an underground car park.",
+    "words": "Level 2 C14"
+  },
+  {
+    "id": "t-pic24",
+    "on": "t124",
+    "file": "t-pic24.jpg",
+    "kind": "photo",
+    "shows": "Fireworks bursting in gold and red over the rooftops of a city at night."
+  },
+  {
+    "id": "t-pic25",
+    "on": "t125",
+    "file": "t-pic25.jpg",
+    "kind": "photo",
+    "shows": "A wide sandy beach on a sunny day with a child's red bucket and yellow spade, flip-flops and a towel near the water."
+  },
+  {
+    "id": "t-pic27",
+    "on": "t130",
+    "file": "t-pic27.jpg",
+    "kind": "photo",
+    "shows": "An old yellow tram climbing a narrow steep street between tiled houses.",
+    "words": "28"
+  },
+  {
+    "id": "t-pic30",
+    "on": "t149",
+    "file": "t-pic30.jpg",
+    "kind": "document",
+    "shows": "A phone screenshot of a flight search with one result and its price.",
+    "words": "Dublin to Tokyo Haneda. 25 Mar - 8 Apr. 1 stop, Helsinki. 17 h 20 min. €982 per adult. Only 5 seats left"
+  },
+  {
+    "id": "t-pic32",
+    "on": "t162",
+    "file": "t-pic32.jpg",
+    "kind": "document",
+    "shows": "A printed notice pinned to a corkboard with a list of rehearsal dates.",
+    "words": "Autumn term. Tuesdays 7.30 - 9.15 pm. No rehearsal 27 October. Dress rehearsal 8 December. Concert Saturday 12 December, 8 pm. Black shirt, no tie"
+  }
+]
