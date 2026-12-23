@@ -10,11 +10,8 @@ const noon = new Date(2026, 11, 23, 12).getTime();
 const day = 24 * 60 * 60_000;
 
 function keyWith(calls: Partial<ShortcutKeyCalls>) {
-  const made = vi.fn(async () => "a-new-key");
-  return new ShortcutKey(
-    { read: async () => null, make: made, remove: async () => {}, ...calls },
-    () => noon,
-  );
+  const usual = { read: async () => null, make: async () => "a-new-key", remove: async () => {} };
+  return new ShortcutKey({ ...usual, ...calls }, () => noon);
 }
 
 describe("a Shortcut's key", () => {
@@ -54,12 +51,19 @@ describe("a Shortcut's key", () => {
   });
 
   it("makes one key when asked twice at once, so the one shown is the one that works", async () => {
-    const make = vi.fn(async () => "a-new-key");
+    const made: string[] = [];
+    const make = async () => {
+      made.push(`key ${made.length + 1}`);
+      const answer = made.at(-1) ?? "";
+      const firstIsSlower = made.length === 1 ? 10 : 0;
+      await new Promise((resolve) => setTimeout(resolve, firstIsSlower));
+      return answer;
+    };
     const key = keyWith({ make });
 
     await Promise.all([key.make(), key.make()]);
 
-    expect(make).toHaveBeenCalledOnce();
+    expect(key.known.get()).toEqual({ is: "new", key: made.at(-1) });
   });
 
   it("is gone once removed", async () => {

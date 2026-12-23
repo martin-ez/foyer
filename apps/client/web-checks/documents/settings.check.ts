@@ -296,3 +296,36 @@ test("a Shortcut's key is made, copied and shown once, adds tasks, and is replac
   await expect(page.getByRole("button", { name: "Make a key" })).toBeVisible();
   expect(await answerTo(address, second)).toBe(401);
 });
+
+test("a Shortcut's key that can't be read, made or copied says so, and can be tried again", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const calls = "**/foyer.capture.v1.CaptureService/*";
+  const problem = page.getByRole("alert");
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await goTo(page, "Settings");
+  await page.route(calls, (route) => route.abort());
+  await page.getByRole("link", { name: "Shortcut" }).click();
+  await expect(problem).toContainText("Foyer couldn’t read your key");
+  await page.unroute(calls);
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  const make = page.getByRole("button", { name: "Make a key" });
+  await expect(make).toBeVisible();
+  await page.route(calls, (route) => route.abort());
+  await make.click();
+  await expect(problem).toHaveText("Making a key didn’t work. Try again.");
+  await page.unroute(calls);
+  await make.click();
+  await expect(page.getByRole("group", { name: "Key" })).toBeVisible();
+  await expect(problem).toBeHidden();
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("Not allowed"));
+  });
+  await page.getByRole("button", { name: "Copy key" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "Copying didn’t work. Select the key and copy it yourself",
+  );
+});
