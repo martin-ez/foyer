@@ -32,6 +32,8 @@ export type Writer = { memberId: string; typed: { text: string; caret: number } 
 export type SyncState = {
   /** Whether what the device keeps has been read. */
   loaded: boolean;
+  /** Whether the device has had a whole copy of the household. */
+  complete: boolean;
   connection: ConnectionState;
   /** The household as the person sees it, with what they did that's still waiting. */
   rows: Rows;
@@ -53,6 +55,9 @@ export type SyncOptions = {
   uploadPicture: UploadPicture;
   /** Told of each change the household refuses. */
   onRefused?: (refused: RefusedChange) => void;
+  /** Told of each item or line that goes, just before it does, with the member who deleted it, or
+   *  none when it moved out of this member's sight. */
+  onGone?: (id: string, deletedBy: string) => void;
   /** Told once nobody is signed in any more, or someone else is. */
   onEnded?: () => void;
 };
@@ -93,6 +98,7 @@ export class Sync {
   #stopped = false;
   #state: SyncState = {
     loaded: false,
+    complete: false,
     connection: "opening",
     rows: noRows,
     waiting: { count: 0, since: null },
@@ -149,10 +155,12 @@ export class Sync {
     const { item, line } = this.#state.rows;
     const inPlan = (id: string) =>
       item.get(id)?.budget !== undefined || (line.get(id)?.budgetKind ?? 0) !== 0;
-    const refused = changes.some(
-      (change) => needsConnection(change, inPlan) || this.#changesWordsThere(change),
+    const refused = changes.some((change) =>
+      needsConnection(change, inPlan)
+        ? !this.#isOnline()
+        : this.#isLost() && this.#changesWordsThere(change),
     );
-    if (refused && !this.#isOnline()) return false;
+    if (refused) return false;
     this.#put(changes.map((change) => this.#sayingWhatItReplaces(change)));
     return true;
   }
@@ -179,13 +187,18 @@ export class Sync {
     this.#uploadNext();
   }
 
+  /** Whether this device's person can write in a line or an item's title now. They can't where
+   *  someone else is writing, nor, once the connection is lost, in words that were already there. */
+  canWrite(id: string): boolean {
+    if (this.#writers.has(id)) return false;
+    return !this.#isLost() || this.#outbox.isMaking(id);
+  }
+
   /** Starts writing in a line, or in an item's title, leaving the one written in before. Gives null
-   *  when someone else is writing there, and without a connection, for words that were already
-   *  there. */
+   *  when `canWrite` says it can't. */
   write(id: string): Writing | null {
     const { item, line } = this.#state.rows;
-    const canWrite = this.#isOnline() ? !this.#writers.has(id) : this.#outbox.isMaking(id);
-    if (!canWrite || !(item.has(id) || line.has(id))) return null;
+    if (!this.canWrite(id) || !(item.has(id) || line.has(id))) return null;
     this.#writing?.stop();
     const writing: Writing = new Writing(
       {
@@ -244,6 +257,10 @@ export class Sync {
 
   #isOnline(): boolean {
     return this.#connection.state === "open" && this.#welcomed;
+  }
+
+  #isLost(): boolean {
+    return this.#connection.state !== "open" && this.#connection.state !== "opening";
   }
 
   #connectionChanged(state: ConnectionState): void {
@@ -401,6 +418,8 @@ export class Sync {
       if (key === null) lacksRows ||= row.row.case === undefined;
       if (key === null || (this.#seqs.get(key) ?? -1) > seq) continue;
       if (spaceId === "" && this.#cameIntoSight(row.row)) spacesToPull.add(row.row.value.id);
+      if (row.row.case === "gone")
+        this.#options.onGone?.(row.row.value.id, row.row.value.deletedBy);
       const lost = editor.take(row.row).filter((each) => each !== key);
       const encoded = row.row.case === "gone" ? null : toBinary(RowSchema, row);
       kept.push({ key, seq, row: encoded });
@@ -598,6 +617,7 @@ export class Sync {
     const writing = this.#writing;
     this.#state = {
       ...this.#state,
+      complete: this.#copy.complete,
       connection: this.#connection.state,
       rows: foresee(this.#known, this.#outbox.foreseen(), this.memberId),
       waiting: this.#outbox.waiting(),

@@ -1,5 +1,5 @@
 export { budgetKinds, budgetRule } from "../budget";
-export { addDays, addMonths, daysBetween, isIsoDate } from "../dates";
+export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../dates";
 export { debtBalanceProblem, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
@@ -9,6 +9,7 @@ export { defaultSpaceColour, isSpaceColour, spaceColours } from "../space-colour
 export { clashingName, freeSpaceName, nameClashProblem, spaceNameProblem } from "../space-name";
 export {
   type ChangeValue,
+  change,
   type DocumentRow,
   documentRows,
   type ItemHolds,

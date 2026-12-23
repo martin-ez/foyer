@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button } from "./design/button";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
@@ -6,25 +6,31 @@ import { useFontsReady } from "./design/fonts";
 import { grain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { Words } from "./design/words";
+import { pageAt } from "./frame/address";
 import { thisBrowser } from "./frame/browser";
 import { Frame } from "./frame/frame";
 import type { Library } from "./frame/library";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
-import { household } from "./made-up/household";
-import { FoundRow, MadeUpPage } from "./made-up/made-up-page";
+import { useStore } from "./frame/store";
+import type { Trail } from "./frame/trail";
+import { followPages } from "./household/follow-pages";
+import { Household } from "./household/household";
+import { HouseholdContext } from "./household/household-context";
+import { libraryOf } from "./household/library";
 import { signInWithGoogle, useSession } from "./session";
 import type { Sync } from "./sync/sync";
 import { useSync } from "./sync/use-sync";
+import { Editor } from "./writing/editor";
+import { EditorContext } from "./writing/editor-context";
 
 declare global {
   /** What the new app's checks call in development builds, which production builds have none of. */
   var foyerDocuments: { sync: Sync; signOut: () => Promise<void> } | undefined;
 }
 
-const library: Library = { ...household, Page: MadeUpPage, Found: FoundRow };
-
 let places: Places | null = null;
+let wayTo: (id: string) => Trail | null = () => null;
 
 /** The new app: the household's pages for whoever is signed in, or the way to sign in. */
 export function NewApp() {
@@ -66,16 +72,13 @@ function Opened() {
         </Paper>
       );
     case "signed-in":
-      places ??= new Places(thisBrowser, openThings, library.wayTo);
       return (
         <InStep
           key={`${session.member.id} ${round}`}
           memberId={session.member.id}
           onEnded={() => check().then(() => setRound((before) => before + 1))}
           signOut={signOut}
-        >
-          <Frame library={library} places={places} />
-        </InStep>
+        />
       );
   }
 }
@@ -84,18 +87,64 @@ function InStep({
   memberId,
   onEnded,
   signOut,
-  children,
 }: {
   memberId: string;
   onEnded: () => void;
   signOut: () => Promise<void>;
-  children: ReactNode;
 }) {
-  const { sync } = useSync(memberId, onEnded);
+  const [told] = useState<{ household: Household | null }>({ household: null });
+  const sync = useSync(memberId, {
+    onEnded,
+    onRefused: (refused) => told.household?.sayRefused(refused),
+    onGone: (...gone) => told.household?.noteGone(...gone),
+  });
+  const [household] = useState(() => new Household(sync, signOut));
+  told.household = household;
+  useLayoutEffect(() => household.follow(), [household]);
   useEffect(() => {
     if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
   }, [sync, signOut]);
-  return children;
+  const library = useMemo(() => libraryOf(household), [household]);
+  const isReady = useStore(household.ready);
+  const isComplete = useStore(household.complete);
+  const asked = places ? null : pageAt(thisBrowser.pathname());
+  const waits = !isReady || (!isComplete && asked !== null && library.wayTo(asked) === null);
+  if (waits) return <Paper />;
+  return (
+    <HouseholdContext value={household}>
+      <Ready household={household} sync={sync} pages={library} />
+    </HouseholdContext>
+  );
+}
+
+function Ready({
+  household,
+  sync,
+  pages,
+}: {
+  household: Household;
+  sync: Sync;
+  pages: Omit<Library, "add">;
+}) {
+  wayTo = pages.wayTo;
+  places ??= new Places(thisBrowser, openThings, (id) => wayTo(id));
+  const at = places;
+  const [editor] = useState(() => new Editor(household, sync, at));
+  const library = useMemo(
+    () => ({ ...pages, add: (id: string) => editor.addTo(id) }),
+    [pages, editor],
+  );
+  useLayoutEffect(() => {
+    const stops = [editor.follow(), followPages(household, at)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [editor, household]);
+  return (
+    <EditorContext value={editor}>
+      <Frame library={library} places={at} />
+    </EditorContext>
+  );
 }
 
 function Paper({ children }: { children?: ReactNode }) {

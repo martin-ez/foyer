@@ -1,0 +1,178 @@
+import {
+  byPosition,
+  type ChangedDate,
+  currentOccurrence,
+  type DocumentRow,
+  documentRows,
+  type OccurrenceValue,
+  occurrenceOf,
+  type SeriesHistory,
+} from "@foyer/shared/documents";
+import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import type { Rows } from "../sync/rows";
+
+/** The day it is where someone is, and their time zone, an IANA name. */
+export type Clock = { today: string; timeZone: string };
+
+/** The household as pages read it: its rows, found by what they're in. It never changes. What's
+ *  the same as in the view `before` is the same object. */
+export class HouseholdView {
+  readonly rows: Rows;
+  readonly #before: ReadonlyMap<string, readonly DocumentRow[]>;
+  readonly #documents = new Map<string, readonly DocumentRow[]>();
+  readonly #histories = new Map<string, SeriesHistory>();
+  readonly #inside: ReadonlyMap<string, { items: Item[]; lines: Line[] }>;
+  readonly #ticks: ReadonlyMap<string, readonly Tick[]>;
+  readonly #changed: ReadonlyMap<string, readonly ChangedDate[]>;
+  readonly #withInk: ReadonlySet<string>;
+
+  constructor(rows: Rows, before: HouseholdView | null = null) {
+    this.rows = rows;
+    this.#before = before ? before.#documents : new Map();
+    const same = before?.rows;
+    this.#inside =
+      same?.item === rows.item && same.line === rows.line && before
+        ? before.#inside
+        : insideOf(rows);
+    this.#ticks = same?.tick === rows.tick && before ? before.#ticks : byItem(rows.tick);
+    this.#changed =
+      same?.occurrence === rows.occurrence && before ? before.#changed : byItem(rows.occurrence);
+    this.#withInk = new Set([...rows.drawing.values()].map(({ itemId }) => itemId));
+  }
+
+  /** An item, or a space, or undefined when the member sees none with this id. */
+  item(id: string): Item | undefined {
+    return this.rows.item.get(id);
+  }
+
+  /** The rows of an item's document, in order. */
+  rowsIn(itemId: string): readonly DocumentRow[] {
+    const known = this.#documents.get(itemId);
+    if (known) return known;
+    const { items, lines } = this.#inside.get(itemId) ?? { items: [], lines: [] };
+    const made = documentRows(itemId, items, lines);
+    const last = this.#before.get(itemId);
+    const rows = last && isSameRows(last, made) ? last : made;
+    this.#documents.set(itemId, rows);
+    return rows;
+  }
+
+  /** The member's own Inbox, once the device has it. */
+  get inbox(): Item | undefined {
+    for (const item of this.rows.item.values()) {
+      if (item.space?.kind === SpaceKind.INBOX) return item;
+    }
+    return undefined;
+  }
+
+  /** The spaces people made, as the member ordered them. */
+  get spaces(): Item[] {
+    const spaces = [...this.rows.item.values()].filter(
+      ({ space }) => space?.kind === SpaceKind.ORDINARY && !space.archived,
+    );
+    return spaces
+      .map((space) => ({
+        space,
+        id: space.id,
+        position: this.rows.spacePosition.get(space.id)?.position ?? "",
+      }))
+      .sort((one, other) =>
+        one.position === "" || other.position === ""
+          ? Number(one.position === "") - Number(other.position === "") ||
+            (one.id < other.id ? -1 : 1)
+          : byPosition(one, other),
+      )
+      .map(({ space }) => space);
+  }
+
+  /** Whether an item has ink stored on it. */
+  hasInk(itemId: string): boolean {
+    return this.#withInk.has(itemId);
+  }
+
+  /** The ticks a task has. */
+  ticksOf(itemId: string): readonly Tick[] {
+    return this.#ticks.get(itemId) ?? [];
+  }
+
+  /** What became of single dates of something that repeats. */
+  historyOf(itemId: string): SeriesHistory {
+    const known = this.#histories.get(itemId);
+    if (known) return known;
+    const history = {
+      changed: this.#changed.get(itemId) ?? [],
+      ticked: this.ticksOf(itemId).map(({ occurrence }) => occurrence),
+    };
+    this.#histories.set(itemId, history);
+    return history;
+  }
+
+  /** The date an item is on now, or null without one. */
+  currentOf(item: Item, { today, timeZone }: Clock): OccurrenceValue | null {
+    return currentOccurrence(item, this.historyOf(item.id), today, timeZone);
+  }
+
+  /** The occurrence a tick on a task is for now: its own, or of what it's inside. */
+  occurrenceOf(item: Item, { today, timeZone }: Clock): string {
+    return occurrenceOf(this.#outwards(item), today, timeZone);
+  }
+
+  /** The ids of what a page is in, from the space down to the page itself, or null when some of it
+   *  isn't there, or it's in the Budget, which has no pages here yet. */
+  wayTo(id: string): string[] | null {
+    const way: string[] = [];
+    for (let at = this.item(id); at; at = this.item(at.parentId)) {
+      if (way.includes(at.id)) return null;
+      way.unshift(at.id);
+      if (at.space) return at.space.kind === SpaceKind.BUDGET ? null : way;
+    }
+    return null;
+  }
+
+  *#outwards(item: Item): Iterable<{ item: Item; history: SeriesHistory }> {
+    const seen = new Set<string>();
+    for (let at: Item | undefined = item; at && !seen.has(at.id); at = this.item(at.parentId)) {
+      if (at.space) return;
+      seen.add(at.id);
+      yield { item: at, history: this.historyOf(at.id) };
+    }
+  }
+}
+
+function insideOf(rows: Rows): Map<string, { items: Item[]; lines: Line[] }> {
+  const inside = new Map<string, { items: Item[]; lines: Line[] }>();
+  const of = (parentId: string) => {
+    const known = inside.get(parentId) ?? { items: [], lines: [] };
+    inside.set(parentId, known);
+    return known;
+  };
+  for (const item of rows.item.values())
+    if (item.parentId !== "") of(item.parentId).items.push(item);
+  for (const line of rows.line.values()) of(line.parentId).lines.push(line);
+  return inside;
+}
+
+function byItem<Row extends { itemId: string }>(
+  rows: ReadonlyMap<string, Row>,
+): Map<string, Row[]> {
+  const found = new Map<string, Row[]>();
+  for (const row of rows.values()) {
+    const known = found.get(row.itemId);
+    if (known) known.push(row);
+    else found.set(row.itemId, [row]);
+  }
+  return found;
+}
+
+function isSameRows(one: readonly DocumentRow[], other: readonly DocumentRow[]): boolean {
+  return (
+    one.length === other.length &&
+    one.every((row, index) => {
+      const same = other[index];
+      if (row.is === "item") return same?.is === "item" && same.item === row.item;
+      return same?.is === "line" && same.line === row.line;
+    })
+  );
+}

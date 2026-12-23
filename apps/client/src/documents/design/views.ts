@@ -28,3 +28,9 @@ export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
     },
   };
 }
+
+/** Keeps the caret where it is when a mouse or a finger presses a view, as a tool does that works on
+ *  the words someone is typing. */
+export const keepsCaret = {
+  onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(),
+} as ViewProps;

@@ -1,0 +1,73 @@
+import type { DocumentRow } from "@foyer/shared/documents";
+import { Store } from "../frame/store";
+import type { HouseholdView } from "../household/view";
+
+/** A row as a page shows it, with what's inside it when it's unfolded. */
+export type ShownRow = { row: DocumentRow; parentId: string; inside: readonly ShownRow[] };
+
+/** One page while it's open: which of its items are unfolded, and what was typed on it. */
+export class Paper {
+  /** The item the page is of. */
+  readonly id: string;
+  /** What the page goes by where someone is: the item's id, or "inbox". */
+  readonly pageId: string;
+  /** When it opened, in milliseconds since 1970. */
+  readonly since = Date.now();
+  /** The items whose rows show under them. */
+  readonly unfolded = new Store<ReadonlySet<string>>(new Set());
+  /** The rows typed or moved here since the page opened, by their ids. */
+  readonly typed = new Set<string>();
+
+  constructor(id: string, pageId: string) {
+    this.id = id;
+    this.pageId = pageId;
+  }
+
+  /** Shows what's inside an item under it. */
+  unfold(itemId: string) {
+    this.unfolded.set(new Set([...this.unfolded.get(), itemId]));
+  }
+
+  /** Shows what's inside an item, or hides it again. */
+  turn(itemId: string) {
+    const before = this.unfolded.get();
+    if (!before.has(itemId)) return this.unfold(itemId);
+    this.unfolded.set(new Set([...before].filter((id) => id !== itemId)));
+  }
+
+  /** Notes that someone typed in a row here, which keeps it in sight inside an unfolded item. */
+  noteTyped(id: string) {
+    this.typed.add(id);
+  }
+
+  /** The rows as the page shows them. Under an unfolded item are the items in it, and the lines
+   *  someone typed there since the page opened. */
+  rows(view: HouseholdView): ShownRow[] {
+    const unfolded = this.unfolded.get();
+    return view.rowsIn(this.id).map((row) => ({
+      row,
+      parentId: this.id,
+      inside:
+        row.is === "item" && unfolded.has(row.id)
+          ? view
+              .rowsIn(row.id)
+              .filter((each) => each.is === "item" || this.typed.has(each.id))
+              .map((each) => ({ row: each, parentId: row.id, inside: [] }))
+          : [],
+    }));
+  }
+
+  /** The row right above another as the page shows them, or null at the top. */
+  above(view: HouseholdView, id: string): { id: string; parentId: string } | null {
+    let above: { id: string; parentId: string } | null = null;
+    for (const { row, parentId, inside } of this.rows(view)) {
+      if (row.id === id) return above;
+      above = { id: row.id, parentId };
+      for (const each of inside) {
+        if (each.row.id === id) return above;
+        above = { id: each.row.id, parentId: each.parentId };
+      }
+    }
+    return null;
+  }
+}

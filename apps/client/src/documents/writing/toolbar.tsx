@@ -1,0 +1,232 @@
+import type { RowKind } from "@foyer/shared/documents";
+import { ScrollView, View } from "react-native";
+import type { Hue } from "../design/colours";
+import { stylesFrom, useDesign } from "../design/design";
+import { Drawing } from "../design/drawing";
+import { type Icon, icons } from "../design/icons";
+import { SpaceTab } from "../design/marks";
+import { Picture } from "../design/picture";
+import { lines } from "../design/tokens";
+import { styleOfRun } from "../design/typed";
+import { Words } from "../design/words";
+import { messages } from "../frame/messages";
+import type { On } from "./editor";
+import { useEditor } from "./editor-context";
+import { kindName } from "./slash";
+import { MarkTool, Tool, useToolColour } from "./tool";
+
+/** What the toolbar needs to know of the row or the title someone is on. */
+export type OnFacts = {
+  /** The kind of line, or null on an item. */
+  kind: RowKind | null;
+  task: boolean;
+  /** The date in few words, or null without one. */
+  date: string | null;
+  space: { name: string; hue: Hue };
+};
+
+/** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
+ *  or on those chosen in it, and on an item, on the item. */
+export function Toolbar({ on, facts }: { on: On; facts: OnFacts }) {
+  const editor = useEditor();
+  const styles = useStyles();
+  return (
+    <View role="toolbar" aria-label="Tools" style={styles.toolbar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="always"
+        style={styles.tools}
+        contentContainerStyle={styles.inRow}
+      >
+        {facts.kind === null ? (
+          <OnItem on={on} facts={facts} />
+        ) : on.from === on.to ? (
+          <OnLine on={on} kind={facts.kind} hue={facts.space.hue} />
+        ) : (
+          <OnChosenWords on={on} hue={facts.space.hue} />
+        )}
+      </ScrollView>
+      <MarkTool label="Stop typing" onPress={() => editor.stop()}>
+        <Picture icon="stopTyping" size={22} line="strong" tone="label" />
+      </MarkTool>
+    </View>
+  );
+}
+
+function OnItem({ on, facts: { task, date, space } }: { on: On; facts: OnFacts }) {
+  const editor = useEditor();
+  const { inside, out } = editor.placesFor(on);
+  const { panel } = on;
+  return (
+    <>
+      <TaskTool task={task} hue={space.hue} />
+      <Tool
+        mark={<Mark icon="calendar" isSet={date !== null} isOpen={panel === "date"} />}
+        word={date ?? "Date"}
+        label={date ? `Date: ${date}` : "Give it a date"}
+        isSet={date !== null}
+        isOpen={panel === "date"}
+        shrinks
+        hue={space.hue}
+        onPress={() => editor.openPanel("date")}
+      />
+      <Tool
+        mark={<SpaceTab hue={space.hue} />}
+        word={space.name}
+        label={`Space: ${space.name}`}
+        isSet
+        isOpen={panel === "space"}
+        shrinks
+        hue={space.hue}
+        onPress={() => editor.openPanel("space")}
+      />
+      {inside ? (
+        <MarkTool label="Put it inside the one above" onPress={() => editor.putInside()}>
+          <Picture icon="putInside" size={20} line="strong" tone="label" />
+        </MarkTool>
+      ) : null}
+      {out ? (
+        <MarkTool label="Take it out" onPress={() => editor.takeOut()}>
+          <Picture icon="takeOut" size={20} line="strong" tone="label" />
+        </MarkTool>
+      ) : null}
+    </>
+  );
+}
+
+function OnLine({ on, kind, hue }: { on: On; kind: RowKind; hue: Hue }) {
+  const editor = useEditor();
+  const isOpen = on.panel === "kind";
+  const isSet = kindName(kind) !== "Text";
+  return (
+    <>
+      <TaskTool task={false} hue={hue} />
+      <Tool
+        mark={<Words kind={isSet ? "toolSet" : "tool"}>Aa</Words>}
+        word={kindName(kind)}
+        label={`Kind of line: ${kindName(kind)}`}
+        isSet={isSet}
+        isOpen={isOpen}
+        shrinks
+        hue={hue}
+        onPress={() => editor.openPanel("kind")}
+      />
+      <LinkTool hue={hue} />
+      <Tool
+        mark={<Mark icon="calendar" />}
+        word="Date"
+        label="Give it a date"
+        hue={hue}
+        onPress={() => editor.openPanel("date")}
+      />
+    </>
+  );
+}
+
+function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
+  const editor = useEditor();
+  const [bold, italic] = [editor.hasStyle(on, "bold"), editor.hasStyle(on, "italic")];
+  return (
+    <>
+      <Tool
+        mark={<Words kind="toolSet">B</Words>}
+        word="Bold"
+        label="Bold"
+        isSet={bold}
+        hue={hue}
+        onPress={() => editor.setStyle("bold")}
+      />
+      <Tool
+        mark={
+          <Words kind="toolSet" style={styleOfRun({ bold: false, italic: true })}>
+            I
+          </Words>
+        }
+        word="Italic"
+        label="Italic"
+        isSet={italic}
+        hue={hue}
+        onPress={() => editor.setStyle("italic")}
+      />
+      <LinkTool hue={hue} />
+      <TaskTool task={false} hue={hue} />
+    </>
+  );
+}
+
+function LinkTool({ hue }: { hue: Hue }) {
+  return (
+    <Tool
+      mark={<Mark icon="link" />}
+      word="Link"
+      label="Link something"
+      hue={hue}
+      onPress={() => messages.say("Linking things isn’t built yet")}
+    />
+  );
+}
+
+function TaskTool({ task, hue }: { task: boolean; hue: Hue }) {
+  const editor = useEditor();
+  const { colours, grow } = useDesign();
+  const colour = useToolColour(task, false);
+  return (
+    <Tool
+      mark={
+        <Drawing width={grow(18)} height={grow(18)} box={[22, 22]}>
+          <circle
+            cx="11"
+            cy="11"
+            r={task ? 10.5 : 9.5}
+            fill={task ? colour : "none"}
+            stroke={task ? "none" : colour}
+            strokeWidth={lines.strong}
+          />
+          <path
+            d={icons.check}
+            stroke={task ? colours.paper : colour}
+            strokeWidth={task ? lines.tick : lines.strong}
+          />
+        </Drawing>
+      }
+      word="Task"
+      label={task ? "Not a task" : "Make it a task"}
+      isSet={task}
+      hue={hue}
+      onPress={() => editor.makeTask(!task)}
+    />
+  );
+}
+
+function Mark({
+  icon,
+  isSet = false,
+  isOpen = false,
+}: {
+  icon: Icon;
+  isSet?: boolean;
+  isOpen?: boolean;
+}) {
+  const { grow } = useDesign();
+  const colour = useToolColour(isSet, isOpen);
+  return (
+    <Drawing width={grow(18)} height={grow(18)} box={[24, 24]}>
+      <path d={icons[icon]} stroke={colour} strokeWidth={lines.icon} />
+    </Drawing>
+  );
+}
+
+const useStyles = stylesFrom(({ colours, grow, lines, sizes }) => ({
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: sizes.toolbar,
+    paddingRight: grow(4),
+    borderTopWidth: lines.hair,
+    borderTopColor: colours.edge,
+    backgroundColor: colours.paper,
+  },
+  tools: { flex: 1, minWidth: 0 },
+  inRow: { alignItems: "center", minWidth: "100%", gap: grow(4), paddingLeft: grow(8) },
+}));

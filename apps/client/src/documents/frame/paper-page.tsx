@@ -3,6 +3,7 @@ import {
   type HostInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -16,11 +17,12 @@ import { elementOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
 import { useTicking } from "../design/ticking";
-import { scrollsDown } from "../design/views";
+import { keepsCaret, scrollsDown } from "../design/views";
 import { Words } from "../design/words";
 import { Bar } from "./bar";
+import { covered } from "./covered";
 import { PagePartsContext, useFading } from "./parts";
-import { Store } from "./store";
+import { Store, useStore } from "./store";
 import { TickButton } from "./tick-button";
 
 /** The page of a place or a space: its name in large letters under its watercolour, whose shapes
@@ -72,6 +74,9 @@ export function ItemPage({
   mark,
   tickedBy,
   onTick,
+  onMark,
+  field,
+  nameless,
   facts,
   children,
 }: {
@@ -82,6 +87,12 @@ export function ItemPage({
   tickedBy?: Pen;
   /** Ticks the item, or unticks it, when it's a task. */
   onTick?: () => void;
+  /** Changes the item's mark, when it isn't one. */
+  onMark?: () => void;
+  /** What lies over the name, for someone to change it. */
+  field?: ReactNode;
+  /** What the title says in place of a name while there's none. */
+  nameless?: string;
   facts?: ReactNode;
   children: ReactNode;
 }) {
@@ -114,6 +125,14 @@ export function ItemPage({
               onPress={onTick}
               style={styles.titleTick}
             />
+          ) : onMark ? (
+            <Pressable
+              role="button"
+              aria-label="Change its icon"
+              {...keepsCaret}
+              onPress={onMark}
+              style={[styles.titleTick, styles.titleIcon]}
+            />
           ) : null}
         </View>
         <View
@@ -125,15 +144,19 @@ export function ItemPage({
           tabIndex={-1}
           style={[styles.itemName, styles.quiet]}
         >
-          <ItemName
-            ref={(view) => {
-              parts.title.name = view && elementOf(view);
-            }}
-            name={name}
-            kind="itemTitle"
-            ticking={ticking}
-            {...(tickedBy ? { tickedBy } : {})}
-          />
+          <View aria-hidden={field ? true : undefined} style={styles.under}>
+            <ItemName
+              ref={(view) => {
+                parts.title.name = view && elementOf(view);
+              }}
+              name={name}
+              kind="itemTitle"
+              ticking={ticking}
+              {...(nameless ? { nameless } : {})}
+              {...(tickedBy ? { tickedBy } : {})}
+            />
+          </View>
+          {field}
         </View>
       </View>
       <View ref={fading} style={styles.rest}>
@@ -173,6 +196,7 @@ function Page({
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
     titleGone.set(nativeEvent.contentOffset.y > grow(titleGoneAfter));
   const paper = {
+    flexGrow: 1,
     paddingTop: edges.top + sizes.bar + sizes.underBar,
     paddingBottom: edges.bottom + spacing.pageEnd,
   };
@@ -195,6 +219,7 @@ function Page({
           {behind}
         </View>
         {children}
+        <RoomForCover />
       </ScrollView>
       <View ref={fadingBar} style={styles.bar}>
         <Bar
@@ -208,12 +233,18 @@ function Page({
   );
 }
 
+function RoomForCover() {
+  const { edges, spacing } = useDesign();
+  const height = Math.max(0, useStore(covered) - edges.bottom - spacing.pageEnd);
+  return <View style={{ height }} />;
+}
+
 const styles = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
   bar: { position: "absolute", left: 0, right: 0, top: 0 },
 });
 
-const useStyles = stylesFrom(({ grow, spacing }) => ({
+const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   placeTitle: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -232,6 +263,13 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
   },
   titleMark: { paddingTop: grow(6), marginHorizontal: grow(-1) },
   titleTick: { left: grow(-10), top: grow(-4) },
+  titleIcon: {
+    position: "absolute",
+    width: sizes.touch,
+    height: sizes.touch,
+    borderRadius: sizes.touch,
+  },
+  under: { zIndex: 1, pointerEvents: "none" },
   itemName: { flex: 1, minWidth: 0 },
   rest: { flexGrow: 1 },
 }));

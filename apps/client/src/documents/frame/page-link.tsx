@@ -5,10 +5,20 @@ import { stylesFrom } from "../design/design";
 import { addressOf } from "./address";
 import { useFrame } from "./frame-context";
 
-/** Words in longer text that open the page `id`, which slides over the one they're on. */
-export function PageLink({ id, children }: { id: string; children: ReactNode }) {
+/** Words in longer text that open the page `id`, which slides over the one they're on, or only look
+ *  as if they do while someone types there and nothing `opens`. */
+export function PageLink({
+  id,
+  opens = true,
+  children,
+}: {
+  id: string;
+  opens?: boolean;
+  children: ReactNode;
+}) {
   const { places, prepare } = useFrame();
   const styles = useStyles();
+  if (!opens) return <Text style={styles.link}>{children}</Text>;
   const link = {
     href: addressOf(id),
     onPointerDown: () => prepare(id, "link"),
@@ -17,7 +27,7 @@ export function PageLink({ id, children }: { id: string; children: ReactNode }) 
     <Text
       {...link}
       role="link"
-      style={styles.link}
+      style={[styles.link, styles.opens]}
       onPress={(event: GestureResponderEvent) => {
         const { metaKey, ctrlKey, shiftKey } = event as unknown as MouseEvent;
         if (metaKey || ctrlKey || shiftKey) return;
@@ -38,4 +48,5 @@ const useStyles = stylesFrom(({ colours }) => ({
     textDecorationThickness: 1,
     textUnderlineOffset: 4,
   } as object,
+  opens: { pointerEvents: "auto" },
 }));

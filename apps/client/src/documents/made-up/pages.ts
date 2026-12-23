@@ -1,10 +1,12 @@
-import type { Hue, Pen } from "../design/colours";
+import type { RepeatRule } from "@foyer/shared/documents";
+import type { Hue } from "../design/colours";
 import type { ItemIcon } from "../design/icons";
 
-/** The space a made-up item is in, or the Inbox. */
+/** A made-up space. `mine` says nobody else sees it. */
 export type Space = { id: string; name: string; hue: Hue; mine?: boolean };
 
-/** An item of the made-up household. `day` is a day of December 2026. */
+/** A made-up item. `day` is a day of December 2026, on whose 21st the pages are written, and
+ *  `lasts` how long it takes, in minutes. */
 export type Item = {
   id: string;
   name: string;
@@ -12,30 +14,25 @@ export type Item = {
   task?: boolean;
   day?: number;
   time?: string;
-  repeats?: string;
+  lasts?: number;
+  repeats?: RepeatRule["frequency"];
   icon?: ItemIcon;
-  amount?: string;
-  /** Where its row says more about when it is, such as "every month". */
-  note?: string;
 };
 
 /** A line of longer text, where `[a name](an id)` is a link to that page. */
 export type Line =
-  | { kind: "text" | "heading" | "smallHeading"; words: string }
+  | { kind: "text" | "heading" | "smallHeading" | "bullet" | "number"; words: string }
   | { kind: "item" | "link"; id: string };
 
-/** The day it always is in the made-up household: Monday 21 December 2026. */
+/** The day of December 2026 it is on the made-up pages. */
 export const today = 21;
 
 export const spaces: Space[] = [
-  { id: "budget", name: "Budget", hue: "ochre" },
   { id: "home", name: "Home", hue: "terracotta" },
   { id: "xmas", name: "Christmas", hue: "berry" },
   { id: "garden", name: "Garden", hue: "sage" },
   { id: "kyoto", name: "Kyoto trip", hue: "teal", mine: true },
 ];
-
-export const inbox: Space = { id: "inbox", name: "Inbox", hue: "inbox" };
 
 export const items: Item[] = [
   { id: "library-books", name: "Take back the library books", in: "home", task: true, day: 19 },
@@ -45,7 +42,7 @@ export const items: Item[] = [
     in: "home",
     day: 21,
     time: "10:00",
-    repeats: "every year",
+    repeats: "yearly",
     icon: "wrench",
   },
   { id: "carols", name: "Carol rehearsal", in: "xmas", day: 21, time: "18:30", icon: "music" },
@@ -57,18 +54,17 @@ export const items: Item[] = [
     in: "home",
     task: true,
     day: 21,
-    repeats: "every Monday",
+    repeats: "weekly",
   },
   { id: "plumber", name: "Pay the plumber", in: "home", task: true, day: 21 },
   { id: "cat-sitter", name: "Book the cat sitter", in: "kyoto", task: true, day: 21 },
   {
     id: "electricity",
     name: "Electricity",
-    in: "budget",
+    in: "home",
     task: true,
     day: 21,
-    repeats: "every month",
-    amount: "$120",
+    repeats: "monthly",
   },
   {
     id: "insurance",
@@ -87,11 +83,11 @@ export const items: Item[] = [
   { id: "shelf", name: "Put up the hallway shelf", in: "home", task: true },
   { id: "manual", name: "House manual", in: "home" },
   { id: "cards", name: "Post the last cards", in: "xmas", task: true, day: 18 },
-  { id: "eve", name: "Christmas Eve dinner", in: "xmas", day: 24, time: "19:00" },
+  { id: "eve", name: "Christmas Eve dinner", in: "xmas", day: 24, time: "19:00", lasts: 150 },
   { id: "menu", name: "Dinner menu", in: "xmas" },
   { id: "walk", name: "Walk with Marta", in: "xmas", day: 26, time: "11:00" },
   { id: "roast", name: "Roast goose", in: "xmas" },
-  { id: "stuffing", name: "Apple and sage stuffing", in: "xmas", icon: "chefHat" },
+  { id: "stuffing", name: "Apple and sage stuffing", in: "xmas", icon: "chef-hat" },
   { id: "shopping", name: "What we still need", in: "xmas" },
   { id: "sage", name: "Sage", in: "xmas", task: true },
   { id: "onions", name: "Two onions", in: "xmas", task: true },
@@ -112,6 +108,8 @@ export const items: Item[] = [
 const text = (words: string): Line => ({ kind: "text", words });
 const heading = (words: string): Line => ({ kind: "heading", words });
 const smallHeading = (words: string): Line => ({ kind: "smallHeading", words });
+const bullet = (words: string): Line => ({ kind: "bullet", words });
+const number = (words: string): Line => ({ kind: "number", words });
 const item = (id: string): Line => ({ kind: "item", id });
 
 /** What's on each page, by its id. A page that isn't here is empty. */
@@ -119,7 +117,7 @@ export const contents: Record<string, Line[]> = {
   home: [
     text("Everything that keeps the house running. Keys and codes are in [House manual](manual)."),
     heading("This week"),
-    ...["library-books", "boiler", "bins", "plumber", "insurance"].map(item),
+    ...["library-books", "boiler", "bins", "plumber", "electricity", "insurance"].map(item),
     heading("Sometime"),
     ...["shelf", "manual"].map(item),
   ],
@@ -144,7 +142,6 @@ export const contents: Record<string, Line[]> = {
     heading("Ideas"),
     text("Moss garden early in the morning, before the buses."),
   ],
-  budget: [heading("Due"), item("electricity")],
   inbox: [
     ...["swimming", "jumper", "permit", "lamp"].map(item),
     text("Marta’s sister is allergic to nuts"),
@@ -183,43 +180,21 @@ export const contents: Record<string, Line[]> = {
   menu: [
     item("roast"),
     heading("To start"),
-    text("Smoked trout, rye bread and pickles."),
+    ...["Smoked trout", "Rye bread", "Pickles"].map(bullet),
     heading("Main"),
     text("Goose, red cabbage and potatoes. [Order the goose](goose) is the one thing left."),
     heading("Pudding"),
     text("Marta brings the trifle."),
   ],
   roast: [
-    text("Out of the fridge by noon. Four hours, slowly, and save the fat for the potatoes."),
+    ...["Out of the fridge by noon.", "Four hours, slowly.", "Save the fat for the potatoes."].map(
+      number,
+    ),
     item("stuffing"),
   ],
   stuffing: [text("Marta’s recipe, enough for six. Make it the night before."), item("shopping")],
   shopping: ["sage", "onions", "apples"].map(item),
 };
 
-/** The items on Today, in order. */
-export const onToday = [
-  "library-books",
-  "boiler",
-  "carols",
-  "goose",
-  "presents",
-  "bins",
-  "plumber",
-  "cat-sitter",
-  "electricity",
-  "insurance",
-];
-
-/** Who ticked what's already done. */
-export const doneAlready: Record<string, Pen> = {
-  bins: "blue",
-  tin: "blue",
-  scarf: "orange",
-  cupboard: "orange",
-  cards: "green",
-  flights: "blue",
-};
-
-/** What was opened lately, which search shows first. */
-export const openedLately = ["menu", "beds", "home", "eve", "manual"];
+/** The items that are ticked already. */
+export const done = ["bins", "tin", "scarf", "cupboard", "cards", "flights"];

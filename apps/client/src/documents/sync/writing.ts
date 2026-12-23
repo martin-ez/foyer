@@ -154,7 +154,8 @@ export class Writing {
     }
     const words = this.#words();
     const typed = this.text !== this.#saved || this.#host.keptAs(this.id) !== null;
-    if (words === null || words === this.text || typed) return;
+    const same = this.#isItem ? this.text.trim() : this.text;
+    if (words === null || words === same || typed) return;
     this.text = words;
     this.#saved = words;
     this.#host.changed();

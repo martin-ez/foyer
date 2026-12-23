@@ -12,16 +12,19 @@ import { Words } from "./words";
 
 /** The name of an item, in a list or as its page's title. Once it's ticked, the pen of whoever
  *  ticked it crosses out each line of its words, and then they turn grey. An item without a name
- *  says so in pale letters. */
+ *  says so in pale letters, or whatever `nameless` says. */
 export function ItemName({
   name,
   kind,
   tickedBy,
   ticking,
+  nameless = "No name",
   ref,
 }: {
   name: string;
   kind: "item" | "itemTitle";
+  /** What it says in place of a name while there's none. */
+  nameless?: string;
   tickedBy?: Pen;
   ticking: Ticking;
   ref?: Ref<HostInstance>;
@@ -39,7 +42,7 @@ export function ItemName({
         tone={name ? (tickedBy ? "label" : "ink") : "faint"}
         style={[styles.words, { transitionDelay: `${greyAfter}ms` }]}
       >
-        {name || "No name"}
+        {name || nameless}
       </Words>
       {tickedBy
         ? rows.map((row, index) => (

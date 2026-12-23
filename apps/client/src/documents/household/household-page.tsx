@@ -1,0 +1,167 @@
+import { addDays } from "@foyer/shared/documents";
+import { useRef, useState } from "react";
+import { View } from "react-native";
+import { stylesFrom } from "../design/design";
+import { Words } from "../design/words";
+import { Facts, FactsButton } from "../frame/facts";
+import { useFrame } from "../frame/frame-context";
+import { ItemPage, PlacePage } from "../frame/paper-page";
+import { useStore } from "../frame/store";
+import { Document } from "../writing/document";
+import { useEditor, useOn } from "../writing/editor-context";
+import { Paper } from "../writing/paper";
+import { TypingField } from "../writing/typing-field";
+import { useClock } from "./clock";
+import { dayWords, longDayWords, monthWords, repeatWords, whenWords } from "./date-words";
+import { ListedItem } from "./found-row";
+import { useHousehold, useRead, useView } from "./household-context";
+import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { SettingsPage } from "./settings-page";
+import { comingDays, onToday } from "./today";
+
+/** The page `id` of the household: a place everyone has, a space, or an item. */
+export function HouseholdPage({ id }: { id: string }) {
+  const inboxId = useView((view) => view.inbox?.id ?? null);
+  if (id === "today") return <Today />;
+  if (id === "calendar") return <Calendar />;
+  if (id === "settings") return <SettingsPage />;
+  const itemId = id === "inbox" ? inboxId : id;
+  return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;
+}
+
+function Today() {
+  const clock = useClock();
+  const [since] = useState(Date.now);
+  const ids = useView((view) => onToday(view, clock, since));
+  const styles = useStyles();
+  return (
+    <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(clock.today)}>
+      {ids.map((id) => (
+        <ListedItem key={id} id={id} list="today" since={since} />
+      ))}
+      {ids.length === 0 ? (
+        <Words kind="text" tone="label" style={styles.words}>
+          Nothing for today. What you add here waits in your Inbox, dated today.
+        </Words>
+      ) : null}
+    </PlacePage>
+  );
+}
+
+const daysAhead = 60;
+
+function Calendar() {
+  const clock = useClock();
+  const [since] = useState(Date.now);
+  const days = useView((view) => comingDays(view, clock, addDays(clock.today, daysAhead)));
+  const styles = useStyles();
+  const [month = ""] = monthWords(clock.today).split(" ");
+  return (
+    <PlacePage seed="cal" name={month} hue="calendar">
+      {days.map(({ day, ids }) => (
+        <View key={day}>
+          <Words kind="smallHeading" role="heading" aria-level={3} style={styles.heading}>
+            {dayWords(day, clock.today)}
+          </Words>
+          {ids.map((id) => (
+            <ListedItem key={id} id={id} list="today" since={since} />
+          ))}
+        </View>
+      ))}
+      {days.length === 0 ? (
+        <Words kind="text" tone="label" style={styles.words}>
+          Nothing with a date yet.
+        </Words>
+      ) : null}
+    </PlacePage>
+  );
+}
+
+function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
+  const [paper] = useState(() => new Paper(itemId, pageId));
+  const isSpace = useView((view) => view.item(itemId)?.space !== undefined);
+  return isSpace ? <SpacePage paper={paper} /> : <OneItem paper={paper} />;
+}
+
+function SpacePage({ paper }: { paper: Paper }) {
+  const space = useView((view) => {
+    const name = spaceName(view, paper.id) || "No name";
+    return { name, hue: hueOf(view, paper.id) };
+  });
+  const seed = paper.pageId;
+  return (
+    <PlacePage seed={seed} name={space.name} hue={space.hue}>
+      <Document paper={paper} />
+    </PlacePage>
+  );
+}
+
+function OneItem({ paper }: { paper: Paper }) {
+  const { id } = paper;
+  const clock = useClock();
+  const editor = useEditor();
+  const household = useHousehold();
+  const { places } = useFrame();
+  const found = useView((view) => {
+    const item = view.item(id);
+    if (!item) return null;
+    const facts = itemFacts(view, item, { clock, since: paper.since });
+    const dates = facts.when && whenWords(facts.when, clock, true);
+    const words = [dates, repeatWords(item.repeat)].filter(Boolean).join(" · ");
+    const { spaceId, parentId } = item;
+    const space = { id: spaceId, name: spaceName(view, spaceId), hue: hueOf(view, spaceId) };
+    return { ...facts, words, parentId, space, isInbox: spaceId === view.inbox?.id };
+  });
+  const last = useRef(found);
+  last.current = found ?? last.current;
+  const on = useOn(id);
+  const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
+  const isOnline = useStore(household.connection.online);
+  const item = last.current;
+  if (!item) return null;
+  const { hue, mark, task, occurrence, space } = item;
+  const at = { paper, id, parentId: item.parentId, isTitle: true };
+  const isOn = on?.isTitle === true;
+  const name = isOn ? on.text : (writer?.typed?.text ?? item.name);
+  const canWrite = found !== null && (isOn || writer === null) && (isOnline || editor.canWrite(id));
+  return (
+    <ItemPage
+      id={id}
+      name={name}
+      hue={hue}
+      mark={mark}
+      nameless={task ? "What needs doing?" : "What is it?"}
+      field={
+        canWrite ? <TypingField at={at} shown={name} kind="itemTitle" label="Title" /> : undefined
+      }
+      onMark={() => editor.openFor(at, "icon")}
+      {...(item.tickedBy === null ? {} : { tickedBy: household.penOf(item.tickedBy) })}
+      {...(task ? { onTick: () => editor.tick(id, occurrence, item.tickedBy === null) } : {})}
+      facts={
+        <Facts>
+          <FactsButton onPress={() => editor.openFor(at, "date")}>
+            {item.words || "Add a date"}
+          </FactsButton>
+          <Words kind="facts">in</Words>
+          <FactsButton
+            tab={space.hue}
+            onPress={() => places.goTo([{ id: item.isInbox ? "inbox" : space.id, way: "place" }])}
+          >
+            {space.name || "No name"}
+          </FactsButton>
+        </Facts>
+      }
+    >
+      <Document paper={paper} />
+    </ItemPage>
+  );
+}
+
+const useStyles = stylesFrom(({ spacing }) => ({
+  words: { paddingVertical: spacing.text, paddingHorizontal: spacing.page },
+  heading: {
+    paddingTop: spacing.heading,
+    paddingBottom: spacing.close,
+    paddingHorizontal: spacing.page,
+  },
+}));

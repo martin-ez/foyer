@@ -124,7 +124,8 @@ export function SpaceRow({
   );
 }
 
-function DetailsLine({ when, late = false, space }: Details) {
+/** The line under an item's name, or nothing when there's nothing to say. */
+export function DetailsLine({ when, late = false, space }: Details) {
   const styles = useStyles();
   if (!when && !space) return null;
   return (
