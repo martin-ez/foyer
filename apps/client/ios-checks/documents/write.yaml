@@ -23,6 +23,9 @@ name: Someone writes in the new app with the iPad's keyboard
 - waitForAnimationToEnd
 - takeScreenshot: write-in-words-ipad
 - tapOn: Stop typing
+- extendedWaitUntil:
+    notVisible: Stop typing
+    timeout: 5000
 - scrollUntilVisible:
     element: Write at the end
 - tapOn: Write at the end
