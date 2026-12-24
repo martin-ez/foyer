@@ -1,6 +1,7 @@
 import type { ChangeValue, DocumentRow, Written } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { Hue } from "../design/colours";
+import type { ItemIcon } from "../design/icons";
 import { Store } from "../frame/store";
 import { clock } from "../household/clock";
 import { isDoneBy, lastDoneIn } from "../household/done-tasks";
@@ -13,8 +14,8 @@ export type ShownRow = { row: DocumentRow; parentId: string; inside: readonly Sh
  *  held, and nothing lands above the first. */
 export type LandingRow = { id: string; parentId: string; isItem: boolean; stays?: boolean };
 
-/** Somewhere rows can be sent, as the app shows it. */
-export type SendingPlace = { id: string; name: string; hue: Hue };
+/** Somewhere rows can be sent, as the app shows it, with the icon of a space that has one. */
+export type SendingPlace = { id: string; name: string; hue: Hue; icon?: ItemIcon | null };
 
 /** Which rows move, what that changes, and the name of where they go when it's somewhere else. */
 export type MovedRows = { ids: string[]; changes: ChangeValue[]; into: string | null };

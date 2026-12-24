@@ -19,6 +19,11 @@ export function holdMoving(): () => void {
   };
 }
 
+/** Whether anything on the page is moving now. */
+export function isMoving(): boolean {
+  return moving > 0;
+}
+
 /** Runs `work` that the next frame doesn't need once nothing has moved for a moment. Gives a
  *  function that drops the work if it hasn't run. */
 export function whenStill(work: () => void): () => void {

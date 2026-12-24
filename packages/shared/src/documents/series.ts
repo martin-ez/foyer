@@ -121,6 +121,27 @@ export function currentOccurrence(
   return last;
 }
 
+/** The dates something is on after one of them, `count` of them at most, in order. Those that were
+ *  skipped or ticked aren't among them. */
+export function occurrencesAfter(
+  item: SeriesItem,
+  history: SeriesHistory,
+  occurrence: string,
+  count: number,
+): OccurrenceValue[] {
+  const { when } = item;
+  if (!when || item.repeat === "") return [];
+  const changed = changedDates(history);
+  const ticked = new Set(item.task ? history.ticked : []);
+  const next: OccurrenceValue[] = [];
+  for (const day of datesFrom(item, when, addDays(occurrence, 1))) {
+    if (next.length === count) break;
+    if (changed.get(day)?.skipped || ticked.has(day)) continue;
+    next.push({ occurrence: day, when: changed.get(day)?.when ?? movedTo(when, day) });
+  }
+  return next.sort((a, b) => (a.when.starts < b.when.starts ? -1 : 1));
+}
+
 /** Where a repeating task goes once an occurrence is ticked on `today`: its next date that hasn't
  *  passed, been skipped or been ticked, and its rule with the dates it has left. Null after its last. */
 export function afterTick(

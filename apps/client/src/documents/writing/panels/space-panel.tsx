@@ -1,11 +1,11 @@
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../../design/design";
-import { SpaceTab } from "../../design/marks";
+import { SpaceMark } from "../../design/marks";
 import { Picture } from "../../design/picture";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useView } from "../../household/household-context";
-import { hueOf, spaceName } from "../../household/item-facts";
+import { hueOf, iconOfSpace, spaceName } from "../../household/item-facts";
 import { useEditor } from "../editor-context";
 
 /** The spaces something can be in, with a tick on the one it's in. Another one takes it at once. */
@@ -17,12 +17,13 @@ export function SpacePanel({ spaceId }: { spaceId: string }) {
       id,
       name: spaceName(view, id) || "No name",
       hue: hueOf(view, id),
+      icon: iconOfSpace(view, id),
       isMine: !space?.shared,
     })),
   );
   return (
     <View role="radiogroup" aria-label="Space" style={styles.spaces}>
-      {spaces.map(({ id, name, hue, isMine }) => (
+      {spaces.map(({ id, name, hue, icon, isMine }) => (
         <Pressable
           key={id}
           role="radio"
@@ -31,7 +32,9 @@ export function SpacePanel({ spaceId }: { spaceId: string }) {
           onPress={() => (id === spaceId ? editor.closePanel() : editor.moveTo(id))}
           style={styles.space}
         >
-          <SpaceTab hue={hue} size="tall" />
+          <View style={styles.mark}>
+            <SpaceMark icon={icon} hue={hue} />
+          </View>
           <Words kind="choice" numberOfLines={1} style={styles.name}>
             {name}
           </Words>
@@ -54,5 +57,6 @@ const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
     borderRadius: radii.tool,
     backgroundColor: colours.card,
   },
+  mark: { width: grow(20), alignItems: "center" },
   name: { flex: 1, minWidth: 0 },
 }));

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
-import { SpaceTab, UnfoldMark } from "../design/marks";
+import { SpaceMark, UnfoldMark } from "../design/marks";
 import { Words } from "../design/words";
 import { useFrame } from "./frame-context";
 import type { MenuSpace } from "./library";
@@ -27,7 +27,7 @@ export function ArchivedSpaces({ spaces, isSeen }: { spaces: MenuSpace[]; isSeen
         <Words kind="menuFold">Archived</Words>
       </Pressable>
       {unfolded
-        ? spaces.map(({ id, name, hue }) => (
+        ? spaces.map(({ id, name, hue, icon }) => (
             <Pressable
               key={id}
               role="button"
@@ -36,7 +36,7 @@ export function ArchivedSpaces({ spaces, isSeen }: { spaces: MenuSpace[]; isSeen
               style={styles.row}
             >
               <View style={[styles.icon, styles.pale]}>
-                <SpaceTab hue={hue} size="tall" />
+                <SpaceMark icon={icon} hue={hue} />
               </View>
               <Words kind="menuRow" tone="label" numberOfLines={1} style={styles.name}>
                 {name}

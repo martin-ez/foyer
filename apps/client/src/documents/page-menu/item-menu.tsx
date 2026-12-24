@@ -1,5 +1,6 @@
 import type { Hue } from "../design/colours";
-import { SpaceTab } from "../design/marks";
+import type { ItemIcon } from "../design/icons";
+import { SpaceMark } from "../design/marks";
 import { Picture } from "../design/picture";
 import { useFrame } from "../frame/frame-context";
 import { deletePage } from "../household/deleting";
@@ -17,7 +18,7 @@ export function ItemMenu({
 }: {
   at: At;
   task: boolean;
-  space: { name: string; hue: Hue };
+  space: { name: string; hue: Hue; icon: ItemIcon | null };
 }) {
   const editor = useEditor();
   const household = useHousehold();
@@ -40,7 +41,7 @@ export function ItemMenu({
               />
             )}
             <MenuChoice
-              mark={<SpaceTab hue={space.hue} size="tall" />}
+              mark={<SpaceMark icon={space.icon} hue={space.hue} />}
               title="Space"
               value={space.name || "No name"}
               opens

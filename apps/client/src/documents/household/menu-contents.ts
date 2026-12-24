@@ -1,7 +1,7 @@
 import { onToday } from "@foyer/shared/documents";
 import type { MenuContents } from "../frame/library";
 import { clock } from "./clock";
-import { hueOf, spaceName } from "./item-facts";
+import { hueOf, iconOfSpace, spaceName } from "./item-facts";
 import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
 
@@ -18,6 +18,7 @@ export function menuContentsIn({
         id,
         name: spaceName(now, id),
         hue: hueOf(now, id),
+        icon: iconOfSpace(now, id),
         stays: title === "",
       }));
   return {
@@ -28,6 +29,11 @@ export function menuContentsIn({
     mine: spacesSeenBy(false),
     archived: now.everySpace
       .filter(({ space }) => space?.archived)
-      .map(({ id }) => ({ id, name: spaceName(now, id), hue: hueOf(now, id) })),
+      .map(({ id }) => ({
+        id,
+        name: spaceName(now, id),
+        hue: hueOf(now, id),
+        icon: iconOfSpace(now, id),
+      })),
   };
 }

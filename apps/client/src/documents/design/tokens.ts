@@ -43,6 +43,8 @@ export const paces = {
   message: { duration: 200, curve: curves.settle },
   /** The title taking its place in the bar. */
   bar: { duration: 200, curve: curves.fade },
+  /** A phone's status bar taking the colour of the page that comes under it. */
+  top: { duration: 300, curve: curves.fade },
   /** A tick being drawn. */
   tick: { duration: 220, curve: curves.fade },
   /** The parts of the Budget's strip taking their new sizes. */
@@ -66,6 +68,10 @@ export const paces = {
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
+
+/** How long a button is held before it runs on by itself, and how long each step takes from then on,
+ *  in milliseconds. */
+export const running = { after: 400, each: 90 } as const;
 
 /** One part of a longer move: how long after the move starts it does, and its pace. */
 export type Part = { after: number; pace: Pace };
@@ -218,6 +224,9 @@ const kinds = {
   /** What someone can pick in a panel, and the name of the month it shows. */
   choice: { face: gabarito, size: 16, line: 22, weight: 500, colour: "ink" },
   month: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  /** What someone puts together in a panel, said in words, and a number that goes up and down. */
+  putTogether: { face: gabarito, size: 16, line: 21, weight: 700, colour: "ink" },
+  stepped: { face: gabarito, size: 17, line: 22, weight: 700, colour: "ink" },
   /** What a panel offers beside, such as "Today". */
   beside: { face: gabarito, size: 14, line: 20, weight: 600, colour: "ink" },
   /** What a part of a panel is about, such as when something starts. */
@@ -575,6 +584,8 @@ export const watercolour = {
   band: { width: 390, height: 190 },
   dab: { width: 210, height: 130 },
   under: 47,
+  /** How far down a page the colour that the device draws above it reaches, ever paler. */
+  meets: 32,
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0 },
   ticked: { boost: 0.75, core: 0.13 },
