@@ -28,7 +28,7 @@ import { MessageView } from "./message-view";
 import { messages } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
 import { OverPageInUse } from "./over-page";
-import { PageCards } from "./page-card";
+import { closesColumnCard, PageCards } from "./page-card";
 import { followKeys } from "./page-keys";
 import { Pages, type PagesHandle } from "./pages";
 import type { Places } from "./places";
@@ -117,7 +117,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
         <Grain />
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           {isWide ? (
-            <View style={styles.beside}>
+            <View {...closesColumnCard} style={styles.beside}>
               <WideMenu shows={wideLayout(trail, width, beside).menu} />
             </View>
           ) : (

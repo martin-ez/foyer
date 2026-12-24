@@ -150,7 +150,7 @@ const tabs = {
   tall: { width: 12, height: 18, round: 1.5 },
   tool: { width: 10, height: 15, round: 1.5 },
   large: { width: 17, height: 25, round: 2 },
-  swatch: { width: 24, height: 36, round: 3 },
+  swatch: { width: 18, height: 27, round: 1.5 },
 };
 
 /** The small arrow of what people change outside Foyer, in the colour `tone` names. */

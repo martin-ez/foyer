@@ -71,7 +71,7 @@ export function Bar({
       {column ? null : <BackOrMenu />}
       <View style={styles.middle}>
         <MovedView motion={title} look={leaving} inert={gone} style={styles.names}>
-          {column ? null : <NamesAbove />}
+          {column ? null : <NamesAbove hasEnd={end !== undefined} />}
         </MovedView>
         <MovedView motion={title} look={arriving} inert={!gone} style={styles.title}>
           <Pressable

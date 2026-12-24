@@ -50,6 +50,20 @@ test("lights a line that the message about the last one would cover", async ({ p
   });
 });
 
+test("opens a space's menu", async ({ page, measure }) => {
+  await goTo(page, "Christmas");
+  const archive = page.getByRole("button", { name: "Archive", exact: true });
+
+  await measure("opens a space's menu in the new app", {
+    prepare: async () => {
+      if (await archive.isVisible()) await page.keyboard.press("Escape");
+      await expect(archive).toBeHidden();
+    },
+    act: () => page.getByRole("button", { name: "More for this space" }).tap(),
+    arrived: () => expect(archive).toBeVisible(),
+  });
+});
+
 test("drags a space to another place in the menu", async ({ page, measure }) => {
   await openMenu(page);
   const finger = await fingerOn(page);
