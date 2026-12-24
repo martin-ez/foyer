@@ -29,6 +29,7 @@ export type Outcome = {
 };
 
 const shownFirst = 5;
+const findingCounts = 5;
 
 /** Asks a way of searching everything in one half of the benchmark. */
 export function outcomesOf(benchmark: Benchmark, half: Search["half"], answer: Answer): Outcome[] {
@@ -56,6 +57,18 @@ export function outcomesOf(benchmark: Benchmark, half: Search["half"], answer: A
 export function wentWell({ search, place, stray }: Outcome): boolean {
   if (search.wanted.length === 0) return stray === 0;
   return place !== null && place <= shownFirst;
+}
+
+/** How good a search is, out of 100. Finding what's wanted counts five times as much as showing
+ *  nothing stray when there's nothing to find. */
+export function scoreOf(outcomes: readonly Outcome[]): number {
+  const shareOf = (isCounted: (outcome: Outcome) => boolean) => {
+    const counted = outcomes.filter(isCounted);
+    return counted.filter(wentWell).length / Math.max(counted.length, 1);
+  };
+  const found = shareOf(({ search }) => search.wanted.length > 0);
+  const quiet = shareOf(({ search }) => search.wanted.length === 0);
+  return (100 * (findingCounts * found + quiet)) / (findingCounts + 1);
 }
 
 function kindOf({ items, pictures }: Benchmark, { typed, wanted, related }: Search): Kind {

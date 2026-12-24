@@ -1,3 +1,5 @@
+Score: 33.4 of 100
+
 | Searches | Went well | Wanted thing first | Strays in the first five |
 | --- | --- | --- | --- |
 | same words | 13 of 15 | 13 of 15 | 0.1 |

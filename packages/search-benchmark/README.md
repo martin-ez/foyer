@@ -16,6 +16,8 @@ The searches are in two halves with the same mix of kinds. **Choose settings, su
 
 `outcomesOf` asks a search everything in one half, and `reportOf` writes how it went. A search is any function that takes what was typed and gives the ids of the items it shows, best first, with a picture shown as the item it's on.
 
+The report starts with a score out of 100, from `scoreOf`. **Choose between ways of searching by the score.** It counts finding what's wanted in the first five results five times as much as showing nothing stray when there's nothing to find, because Foyer's owner values finding far more: a stray result costs a glance, while a missed one means the search failed.
+
 The app's search by words is measured by its tests, which fail when it finds more or less than what's kept in `apps/client/test/documents/search-benchmark/`:
 
 ```bash

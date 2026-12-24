@@ -1,11 +1,13 @@
-import { kinds, type Outcome, wentWell } from "./score";
+import { kinds, type Outcome, scoreOf, wentWell } from "./score";
 
-/** Writes how the searches went, for people to read and to compare with the last time: a line for
- *  each kind, then every search that didn't go well. */
+/** Writes how the searches went, for people to read and to compare with the last time: the score, a
+ *  line for each kind, then every search that didn't go well. */
 export function reportOf(outcomes: readonly Outcome[]): string {
   const rows = kinds.map((kind) => rowOf(kind, outcomes, (each) => each.kind === kind));
   const missed = outcomes.filter((outcome) => !wentWell(outcome)).map(lineOf);
   return [
+    `Score: ${scoreOf(outcomes).toFixed(1)} of 100`,
+    "",
     "| Searches | Went well | Wanted thing first | Strays in the first five |",
     "| --- | --- | --- | --- |",
     ...rows,

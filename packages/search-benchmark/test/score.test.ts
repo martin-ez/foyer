@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type Benchmark, benchmark, outcomesOf, reportOf, type Search, wentWell } from "../src";
+import {
+  type Benchmark,
+  benchmark,
+  outcomesOf,
+  reportOf,
+  type Search,
+  scoreOf,
+  wentWell,
+} from "../src";
 
 const items = ["Boiler service", "Lisbon", "Cafetería", "Gutters", "Bins", "Tent"].map((title) => ({
   id: title.toLowerCase(),
@@ -71,6 +79,26 @@ describe("how a search went", () => {
   });
 });
 
+describe("the score", () => {
+  const found = outcomeOf(search("bins", ["bins"]), ["bins"]);
+  const missed = outcomeOf(search("rain", ["gutters"]), ["tent"]);
+  const quiet = outcomeOf(search("dentist", []), []);
+  const loud = outcomeOf(search("vet", []), ["tent"]);
+
+  it("is 100 when everything goes well, and 0 when nothing does", () => {
+    expect(scoreOf([found, quiet])).toBe(100);
+    expect(scoreOf([missed, loud])).toBe(0);
+  });
+
+  it("counts finding five times as much as staying quiet", () => {
+    expect(scoreOf([found, loud])).toBeCloseTo(5 * scoreOf([missed, quiet]));
+  });
+
+  it("doesn't depend on how many searches want something", () => {
+    expect(scoreOf([found, missed, quiet, quiet, loud, loud])).toBeCloseTo(50);
+  });
+});
+
 describe("the report", () => {
   it("counts each kind and lists what didn't go well", () => {
     const report = reportOf([
@@ -80,6 +108,7 @@ describe("the report", () => {
       outcomeOf(search("dentist", []), ["tent"]),
     ]);
 
+    expect(report).toContain("Score: 27.8 of 100");
     expect(report).toContain("| same words | 1 of 1 | 1 of 1 | 0.0 |");
     expect(report).toContain("| other words | 0 of 2 | 0 of 2 | 3.5 |");
     expect(report).toContain("| **all** | 1 of 4 | 1 of 3 | 2.0 |");
