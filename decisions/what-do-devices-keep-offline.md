@@ -45,7 +45,7 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038, #104
 - **Signing out** deletes the member's database and takes effect at once, with a connection or without. Without one, the browser keeps a note to end the session on the backend, which it does as soon as it can, and opens as nobody until then. A session that ends by itself, or another member signing in, deletes all but what wasn't sent, which waits for that member to sign in again.
 - **What was never sent from today's app** before the switch stays in that app's own database, for the new app to list, until its member ticks it off. Signing out of the new app keeps it for them.
 - **Which app opens** at Foyer's usual address is kept in each browser's local storage, until the backend says another (`how-is-foyer-being-rebuilt-around-documents.md`).
-- **The iPad** keeps its session's token in the Keychain, where today's app does, so nobody signs in again at the switch. What it never sent from today's app isn't listed yet, #1050.
+- **The iPad** keeps its session's token in the Keychain, where today's app does, so nobody signs in again at the switch. What it never sent from today's app isn't listed yet, #1221.
 
 **Why:**
 - The iPad is where people write, and it must work without a connection (#20). People write next on the current calendar and the pages in use, and a fixed set keeps the kept ink from growing with use.
