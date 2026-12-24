@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { dayFacts, daysFacts, eventsOfDay } from "../../src/documents/calendar/day-facts";
+import {
+  dayFacts,
+  daysFacts,
+  daysOfMonthFacts,
+  eventsOfDay,
+} from "../../src/documents/calendar/day-facts";
 import { eventCardOf } from "../../src/documents/calendar/other-events";
 import { clock, lasting, on, PretendHousehold } from "./pretend-household";
 
@@ -190,6 +195,27 @@ describe("days side by side", () => {
       { name: "Office closed", first: "2026-12-24", last: "2027-01-02", starts: "" },
     ]);
     expect(each.flatMap(({ names }) => names)).toEqual([]);
+  });
+
+  it("have events from other Google calendars in a month only if the member wants them there", () => {
+    household.otherCalendar("Ana’s work", {
+      "Call with Lisbon": on("2026-12-23", "17:30"),
+      "Team day": on("2026-12-23"),
+      "Office closed": lasting("2026-12-24", "2027-01-02"),
+    });
+    household.item("Haircut", { ...event, when: on("2026-12-23", "16:00") });
+    const namesIn = (facts: typeof daysFacts) => {
+      const { days: each, lasting: long } = facts(household.view, clock, days);
+      return [...each.flatMap(({ names, hours }) => [...names, ...hours]), ...long].map(
+        ({ name }) => name,
+      );
+    };
+    const all = ["Team day", "Haircut", "Call with Lisbon", "Office closed"];
+
+    expect(namesIn(daysFacts)).toEqual(all);
+    expect(namesIn(daysOfMonthFacts)).toEqual(["Haircut"]);
+    household.showOthersInMonth(true);
+    expect(namesIn(daysOfMonthFacts)).toEqual(all);
   });
 });
 

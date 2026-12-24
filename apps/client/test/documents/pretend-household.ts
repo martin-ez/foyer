@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { type ChangeValue, change, newId } from "@foyer/shared/documents";
 import {
+  GoogleConnectionSchema,
   OtherCalendarSchema,
   OtherEventSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
@@ -59,6 +60,14 @@ export class PretendHousehold {
       const id = newId();
       editor.set("otherEvent", id, create(OtherEventSchema, { id, calendarId, title, when }));
     }
+    this.view = new HouseholdView(editor.rows, this.view);
+  }
+
+  /** Has the month show the events of the member's other calendars, or not. */
+  showOthersInMonth(othersInMonth: boolean): void {
+    const editor = new RowsEditor(this.view.rows);
+    const connection = create(GoogleConnectionSchema, { memberId: me, othersInMonth });
+    editor.set("googleConnection", me, connection);
     this.view = new HouseholdView(editor.rows, this.view);
   }
 

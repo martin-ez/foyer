@@ -18,6 +18,9 @@ const calls: GoogleCalendarCalls = {
   hideOtherCalendar: async (otherCalendarId) => {
     await service.hideOtherCalendar({ otherCalendarId });
   },
+  setOthersInMonth: async (shown) => {
+    await service.setOthersInMonth({ shown });
+  },
 };
 
 const backFromGoogle = {

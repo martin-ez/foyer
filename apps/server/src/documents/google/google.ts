@@ -186,6 +186,11 @@ export class Google {
     await this.#sending(async () => this.#others.hide(memberId, otherCalendarId));
   }
 
+  /** Shows a member's other calendars in the month too, or no longer. */
+  async setOthersInMonth(memberId: string, shown: boolean): Promise<void> {
+    await this.#sending(async () => this.#others.setInMonth(memberId, shown));
+  }
+
   /** Has everything that changed after a number written to the calendars it belongs in. */
   householdChanged(after: number): void {
     this.#copies.queueChanged(after);

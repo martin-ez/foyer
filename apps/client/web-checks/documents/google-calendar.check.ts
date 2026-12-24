@@ -134,11 +134,22 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await page.goto("/other-calendars");
   await switchOf(page, "Ana’s work").click();
   await expect(switchOf(page, "Ana’s work")).toBeChecked();
+  const inMonth = switchOf(page, "Show them in the month");
+  await expect(inMonth).not.toBeChecked();
 
-  await openAddress(page, "today");
-  await openMenu(page);
-  await menuOf(page).getByRole("button", { name: "Calendar" }).click();
-  await expect(page.getByRole("link", { name: longDay })).toBeVisible();
+  const theDay = page.getByRole("link", { name: longDay });
+  await openMonth(page);
+  await expect(theDay).toHaveAccessibleName(/1 event$/);
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-month-without-other-calendars");
+
+  await page.goto("/other-calendars");
+  await inMonth.click();
+  await expect(inMonth).toBeChecked();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-other-calendars-in-month");
+  await openMonth(page);
+  await expect(theDay).toHaveAccessibleName(/2 events$/);
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-month-other-calendars");
   await openAddress(page, iso);
@@ -211,6 +222,10 @@ test("the page of other calendars says why it can't show them, and puts back wha
   await football.press("Space");
   await expect(page.getByRole("status")).toContainText("Google couldn’t be reached");
   await expect(football).toBeChecked();
+  const inMonth = switchOf(page, "Show them in the month");
+  await inMonth.press("Space");
+  await expect(page.getByRole("status")).toContainText("Foyer couldn’t be reached");
+  await expect(inMonth).not.toBeChecked();
   await page.reload();
   await expect(page.getByText("Foyer couldn’t read them just now.")).toBeVisible();
 });
@@ -218,6 +233,13 @@ test("the page of other calendars says why it can't show them, and puts back wha
 const switchOf = (page: Page, name: string) => page.getByRole("switch", { name });
 
 const othersRow = (page: Page) => page.getByRole("link", { name: /^Other calendars/ });
+
+async function openMonth(page: Page) {
+  await openAddress(page, "today");
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Calendar" }).click();
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+}
 
 async function continueAtGoogle(page: Page) {
   await page.getByRole("link", { name: `Continue as ${account}`, exact: true }).click();
