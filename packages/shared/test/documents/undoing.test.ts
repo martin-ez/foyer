@@ -19,6 +19,7 @@ import {
   ItemSchema,
   type Occurrence,
   OccurrenceSchema,
+  RepeatFrom,
   WhenSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
@@ -281,5 +282,39 @@ describe("whether something is still as someone left it", () => {
     const added = back(things([]), things([line()]), made);
     expect(added.isAsLeft(things([line({ position: "D" })]))).toBe(true);
     expect(added.isAsLeft(things([line({ text: "Two geese" })]))).toBe(false);
+  });
+
+  describe("when they changed a date or how often it comes", () => {
+    const [monthly, weekly] = ["FREQ=MONTHLY", "FREQ=WEEKLY"];
+    const { SCHEDULE, TICK } = RepeatFrom;
+    const later = create(WhenSchema, { starts: "2026-12-30" });
+    const comes = (values: Partial<Item> = {}) =>
+      things([item({ when, repeat: monthly, repeatFrom: SCHEDULE, ...values })]);
+    const setsRepeat = (repeat: string) =>
+      change({ case: "itemSetRepeat", value: { itemId: id, repeat, repeatFrom: SCHEDULE } });
+    const setsLater = change({ case: "itemSetWhen", value: { itemId: id, when: later } });
+
+    it("isn't so for how often it comes once someone changed its date", () => {
+      const undoing = back(comes(), comes({ repeat: weekly }), setsRepeat(weekly));
+      expect(undoing.isAsLeft(comes({ repeat: weekly, title: "Two geese" }))).toBe(true);
+      expect(undoing.isAsLeft(comes({ repeat: weekly, when: later }))).toBe(false);
+    });
+
+    it("isn't so for a date once someone changed how often it comes", () => {
+      const undoing = back(comes(), comes({ when: later }), setsLater);
+      expect(undoing.changes).toMatchObject([{ case: "itemSetWhen", value: { when } }]);
+      expect(undoing.changes).toHaveLength(1);
+      expect(undoing.isAsLeft(comes({ when: later, icon: "wine" }))).toBe(true);
+      expect(undoing.isAsLeft(comes({ when: later, repeat: weekly }))).toBe(false);
+      expect(undoing.isAsLeft(comes({ when: later, repeatFrom: TICK }))).toBe(false);
+    });
+
+    it("isn't so for a repeat they stopped once someone changed its date", () => {
+      const stopped = { repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED };
+      const undoing = back(comes(), comes(stopped), setsRepeat(""));
+      expect(undoing.isAsLeft(comes(stopped))).toBe(true);
+      expect(undoing.isAsLeft(comes({ ...stopped, when: later }))).toBe(false);
+      expect(undoing.isAsLeft(comes({ ...stopped, when: undefined }))).toBe(false);
+    });
   });
 });
