@@ -27,7 +27,7 @@ function summary({ project, cpuSlowdown, move, budget, responseBudget, motions }
     move,
     on: cpuSlowdown > 1 ? `${project}, ${cpuSlowdown}× slower` : project,
     "response ms": response,
-    "response budget ms": responseBudget === null ? "none" : kept(response, responseBudget),
+    "response budget ms": kept(response, responseBudget),
     "duration ms": median((m) => m.duration),
     "dropped %": Math.round((dropped / Math.max(1, shown + dropped)) * 100),
     "worst gap ms": worstGap,

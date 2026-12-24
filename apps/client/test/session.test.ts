@@ -18,7 +18,6 @@ import {
   finishSignIn,
   openSession,
   sendingSessionToken,
-  signOut,
 } from "../src/session/session";
 
 const alex = { id: "019a8f4e-5c00-7000-8000-000000000001", name: "Alex" };
@@ -28,7 +27,6 @@ function backend(answers: Partial<ServiceImpl<typeof SessionService>>) {
     service(SessionService, {
       finishSignIn: () => ({ token: "session-token", member: alex }),
       getSession: (): MessageInitShape<typeof GetSessionResponseSchema> => ({ member: alex }),
-      signOut: () => ({}),
       ...answers,
     });
   });
@@ -188,8 +186,8 @@ describe("finishSignIn", () => {
   });
 
   it.each([
-    ["not-in-household", "That Google account isn't part of this household."],
-    ["failed", "Signing in didn't work. Try again."],
+    ["not-in-household", "That Google account isn’t part of this household. Try another one."],
+    ["failed", "Signing in didn’t work. Try again."],
   ])("says why sign-in returned with the error %s", async (error, problem) => {
     const keepToken = vi.fn(async () => {});
 
@@ -216,7 +214,7 @@ describe("finishSignIn", () => {
 
     expect(session).toEqual({
       status: "signed-out",
-      problem: "Signing in didn't work. Try again.",
+      problem: "Signing in didn’t work. Try again.",
     });
     expect(keepToken).not.toHaveBeenCalled();
   });
@@ -232,34 +230,9 @@ describe("finishSignIn", () => {
 
     expect(session).toEqual({
       status: "signed-out",
-      problem: "Signing in didn't work. Try again.",
+      problem: "Signing in didn’t work. Try again.",
     });
     expect(keepToken).not.toHaveBeenCalled();
-  });
-});
-
-describe("signOut", () => {
-  it("ends the session on the backend, then forgets its token", async () => {
-    const ending = vi.fn(() => ({}));
-    const forgetToken = vi.fn(async () => {});
-
-    const session = await signOut(backend({ signOut: ending }), forgetToken);
-
-    expect(session).toEqual({ status: "signed-out" });
-    expect(ending).toHaveBeenCalled();
-    expect(forgetToken).toHaveBeenCalled();
-  });
-
-  it("keeps the token, and says why, when the backend can't be reached", async () => {
-    const forgetToken = vi.fn(async () => {});
-
-    const session = await signOut(backend({ signOut: failingWith(Code.Unavailable) }), forgetToken);
-
-    expect(session).toEqual({
-      status: "unreachable",
-      problem: "Couldn't reach the backend: [unavailable] No",
-    });
-    expect(forgetToken).not.toHaveBeenCalled();
   });
 });
 

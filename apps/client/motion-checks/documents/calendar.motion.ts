@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import { calendarHoldTakes } from "../../src/documents/frame/finger";
 import {
@@ -15,7 +14,7 @@ import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
   test.skip(hasColumns(page), "Only a phone has a month that opens a day's hours");
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
   await openMenu(page);
