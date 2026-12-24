@@ -12,8 +12,9 @@ import type { SearchIndex } from "./indexing";
 import { type Models, meaningModel, Refused } from "./models";
 import { type Page, type PageLine, pagesSeenBy } from "./pages";
 
-/** How long a search waits for the models. What they haven't said by then is left out. */
-export const answersWithin = 1_500;
+/** How long a search waits for the models. What they haven't said by then is left out, so that the
+ *  answer still reaches someone whose list waits for it. */
+export const answersWithin = 1_400;
 
 /** The most results a search returns. */
 export const mostResults = 50;

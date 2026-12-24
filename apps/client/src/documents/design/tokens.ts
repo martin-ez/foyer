@@ -441,6 +441,8 @@ export const sizes = {
   /** The tallest a picture is on a page, and the widest its caption. */
   picture: 320,
   caption: 480,
+  /** A picture that search found, at the end of its row. */
+  foundPicture: 64,
 } as const;
 
 /** How wide a window is, in points, once it shows documents side by side: two of them, and three. */
@@ -531,9 +533,10 @@ export const radii = {
   onlyShown: 3,
   /** Messages. */
   message: 14,
-  /** A picture on a page, and one that's opened. */
+  /** A picture on a page, one that's opened, and a small one that search found. */
   picture: 12,
   openedPicture: 10,
+  foundPicture: 10,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
   /** The strip of the Budget, its parts, and the bars of its rows. */

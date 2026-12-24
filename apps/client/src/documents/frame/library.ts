@@ -34,12 +34,20 @@ export type MenuContents = {
 /** Part of some words, from one letter up to another. */
 export type Stretch = { from: number; to: number };
 
-/** A page search found: the part of its name that has the words someone typed, or what one of its
- *  lines says around them. That line has no id when it isn't one someone wrote. */
+/** A page search found: the part of its name that has the words someone typed, or its line that
+ *  matches best, with what that says and where it has the words. That line has no id when it isn't
+ *  one someone wrote. */
 export type Found = {
   id: string;
   inName?: Stretch;
-  line?: { id: string | null; words: string; at: Stretch };
+  line?: { id: string | null; words: string; at?: Stretch };
+};
+
+/** What a search finds, best first: at once, what has the words, and then the same with what's close
+ *  to their meaning, which fails when the household doesn't answer. */
+export type Finds = {
+  byWords: readonly Found[];
+  withMeaning: (signal: AbortSignal) => Promise<readonly Found[]>;
 };
 
 /** Every page there is, for the frame to open, name and list. */
@@ -59,9 +67,10 @@ export type Library = {
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
    *  takes touches, and `seen` whether any of it is in sight: until then it can follow later. */
   useMenu: (open: boolean, seen: boolean) => MenuContents;
-  /** The pages opened lately, and those that have the words someone typed, the best first. */
+  /** The pages opened lately, the last one first. */
   opened: () => Found[];
-  search: (words: string) => Found[];
+  /** Searches for what someone typed, or gives null when that's too short to look for. */
+  search: (typed: string) => Finds | null;
   /** Tints the line of a page that search found, for a moment. */
   tintLine: (pageId: string, lineId: string) => void;
   /** Adds a task to this person's Inbox, and says so. */

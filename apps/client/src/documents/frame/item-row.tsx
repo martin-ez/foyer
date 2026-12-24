@@ -44,7 +44,8 @@ export function ItemRow({
   tickedBy?: Pen;
   onTick?: () => void;
   details?: Details;
-  /** The part of its name someone searched for, and what a line inside it says with those words. */
+  /** The part of its name someone searched for, and what the line inside it that search found
+   *  says. */
   marked?: Stretch | undefined;
   said?: Said | undefined;
   /** What's at the end of the row, such as an amount. */
@@ -96,7 +97,7 @@ export function ItemRow({
             ticking={ticking}
             {...ticked}
           />
-          {said ? <SaidLine {...said} /> : null}
+          {said?.words ? <SaidLine {...said} /> : null}
           {details ? <DetailsLine {...details} /> : null}
         </View>
         {aside}
@@ -149,7 +150,8 @@ export function TickedRow({
   );
 }
 
-/** A space in a list, by its icon or its tab, and what it `says` of who sees it. */
+/** A space in a list, by its icon or its tab, what it `says` of who sees it, and what's at the end of
+ *  its row. */
 export function SpaceRow({
   name,
   hue,
@@ -157,6 +159,7 @@ export function SpaceRow({
   says,
   marked,
   said,
+  aside,
   onOpen,
 }: {
   name: string;
@@ -165,6 +168,7 @@ export function SpaceRow({
   says: string;
   marked?: Stretch | undefined;
   said?: Said | undefined;
+  aside?: ReactNode;
   onOpen: () => void;
 }) {
   const styles = useStyles();
@@ -177,14 +181,15 @@ export function SpaceRow({
         <Words kind="item">
           <MarkedWords words={name} marked={marked} />
         </Words>
-        {said ? <SaidLine {...said} /> : null}
+        {said?.words ? <SaidLine {...said} /> : null}
         <Words kind="detail">{says}</Words>
       </View>
+      {aside}
     </Pressable>
   );
 }
 
-type Said = { words: string; at: Stretch };
+type Said = { words: string; at?: Stretch };
 
 function SaidLine({ words, at }: Said) {
   return (
