@@ -8,6 +8,7 @@ import { archiveSpace, bringBack } from "../../src/documents/household/archiving
 import { clock } from "../../src/documents/household/clock";
 import { followPages } from "../../src/documents/household/follow-pages";
 import { spaceName } from "../../src/documents/household/item-facts";
+import { menuContentsIn } from "../../src/documents/household/menu-contents";
 import { orderSpace } from "../../src/documents/household/space-order";
 import { Paper } from "../../src/documents/writing/paper";
 import { PretendDevice, today } from "./pretend-device";
@@ -323,5 +324,44 @@ describe("the order of the spaces", () => {
       "Christmas",
       "Garden",
     ]);
+  });
+});
+
+describe("the menu's spaces", () => {
+  const inMenu = () => {
+    const { shared, mine } = menuContentsIn(device.view);
+    return { shared: shared.map(({ name }) => name), mine: mine.map(({ name }) => name) };
+  };
+
+  it("are the shared ones, and apart from them those only this person sees", () => {
+    make("Kyoto trip");
+    make("Garden", true);
+
+    expect(inMenu()).toEqual({ shared: ["Home", "Garden"], mine: ["Kyoto trip"] });
+  });
+
+  it("leave out the Budget, which the menu has among its places", () => {
+    const { hasBudget, shared, mine } = menuContentsIn(device.view);
+
+    expect(hasBudget).toBe(true);
+    expect([...shared, ...mine].map(({ id }) => id)).toEqual([device.home]);
+  });
+
+  it("go to the shared ones once they're shared", () => {
+    const garden = make("Garden");
+
+    device.editor.setSpaceShared(garden, true);
+
+    expect(inMenu()).toEqual({ shared: ["Home", "Garden"], mine: [] });
+  });
+
+  it("are put in another order without changing that of the other ones", () => {
+    make("Garden", true);
+    make("Kyoto trip");
+    const presents = make("Presents");
+
+    orderSpace(device.household, presents, null);
+
+    expect(inMenu()).toEqual({ shared: ["Home", "Garden"], mine: ["Presents", "Kyoto trip"] });
   });
 });
