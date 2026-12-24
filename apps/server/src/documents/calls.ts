@@ -5,10 +5,12 @@ import { ConnectionService } from "@foyer/shared/gen/foyer/documents/v1/connecti
 import { GoogleCalendarService } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { UsageService } from "@foyer/shared/gen/foyer/documents/v1/usage_pb";
+import { SearchService } from "@foyer/shared/gen/foyer/search/v1/search_pb";
 import { authService } from "../api/auth-service";
 import { connectionService } from "./connection-service";
 import { googleCalendarService } from "./google/service";
 import { pictureService } from "./picture-service";
+import { searchService } from "./search/service";
 import { usageService } from "./usage-service";
 
 const router = createConnectRouter({ grpc: false, grpcWeb: false })
@@ -16,6 +18,7 @@ const router = createConnectRouter({ grpc: false, grpcWeb: false })
   .service(ConnectionService, connectionService)
   .service(GoogleCalendarService, googleCalendarService)
   .service(PictureService, pictureService)
+  .service(SearchService, searchService)
   .service(UsageService, usageService);
 
 const handlers = new Map(

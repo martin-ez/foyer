@@ -1,4 +1,4 @@
-import { fold } from "../fold";
+import { foldWords } from "@foyer/shared/documents";
 import { type ItemIcon, itemIcons } from "./item-icons";
 
 const suggestedAtMost = 5;
@@ -90,7 +90,7 @@ function iconsOf(found: Known[]): ItemIcon[] {
 
 function lettersOf(words: string): string[] {
   return (
-    fold(words)
+    foldWords(words)
       .replace(/['’]s(?!\p{L})/gu, "")
       .match(/\p{L}+/gu) ?? []
   );

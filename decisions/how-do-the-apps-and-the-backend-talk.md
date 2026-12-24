@@ -1,5 +1,5 @@
 # How do the apps and the backend talk to each other?
-Decided in #6, #22, #62, #917, #1038, #1045, #1051, #1053, #1059, #1246 and #1247
+Decided in #6, #22, #62, #917, #1038, #1045, #1051, #1053, #1059, #1246, #1247 and #1056
 
 **Applies when:** adding or changing a message, field or call that the apps, the command line or the backend send or store, or deciding how one of them asks the backend for something or changes household data.
 
@@ -9,7 +9,7 @@ Decided in #6, #22, #62, #917, #1038, #1045, #1051, #1053, #1059, #1246 and #124
   - A removed field's number and name stay reserved; the name counts because calls can travel as JSON.
   - Calls and services are never removed, as an older app may still make them.
   - A whole package goes only once no app or command line that anyone still has uses it, which is the owner's to decide. The pull request that removes it names it in `packages/shared/buf.yaml`, and the check still refuses everything else. The paper app's packages went this way.
-- **Calls use Connect RPC,** for what happens outside a household's sync, such as signing in, connecting Google Calendar, uploading pictures and the usage of the free plan. They are declared as services beside the messages, giving the apps a typed client and the Worker a typed handler, and travel as plain HTTP POST, in JSON or binary.
+- **Calls use Connect RPC,** for what happens outside a household's sync, such as signing in, connecting Google Calendar, uploading pictures, searching by meaning (`how-does-search-work.md`) and the usage of the free plan. They are declared as services beside the messages, giving the apps a typed client and the Worker a typed handler, and travel as plain HTTP POST, in JSON or binary.
 - **Changes to household data go through sync** (`how-do-devices-stay-in-sync.md`), even when they look like a request. The answer is the change committed or refused, not a reply.
   - The one exception is a capture from an iOS Shortcut, `foyer.capture.v1.CaptureService.Capture`, which the household turns into a change as if the member's device had pushed it (`how-does-capture-work.md`).
 - **Connected programs, such as the command line, have an API of their own,** `foyer.api.v1`: a Connect service for each root of the command line, with a call for each of its commands, such as `foyer.api.v1.AuthService.GetStatus` for `foyer auth status`. It takes a connection's key, never a session, and answers plain JSON too (`how-do-people-sign-in.md`, `how-does-the-command-line-work.md`).

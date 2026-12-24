@@ -75,6 +75,12 @@ In a cloud session, the local backend can't read them even with both set, becaus
 
 The numbers are the whole account's, the preview's included, since the free plan's limits are.
 
+## Search
+
+Search finds things by what they mean with two models on Cloudflare's Workers AI, as [the decision](../decisions/how-does-search-work.md) says. The Worker reaches them through its `AI` binding, which needs nothing set up, on the free plan.
+
+The free plan covers 10,000 units over the last 24 hours, for the whole account. After the first deploy with search, the household indexes everything it holds, which takes about 3.3 units for each picture and next to nothing for words. It stops at 8,000 units and goes on as room comes back, so 2,400 pictures take about a day. Until something is indexed, search finds it only by its words.
+
 ## Backups
 
 The household can be rolled back to any moment in the last 30 days, as [the decision](../decisions/how-is-the-households-data-backed-up.md) says, which needs nothing set up. It's also copied every week to an R2 bucket, pictures included. Deploys fail unless the bucket exists. To create it, once for a Cloudflare account:
@@ -117,7 +123,7 @@ There are two ways to deploy a branch to the preview, at `https://preview-foyer.
 
 Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
 
-With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. The copy knows the household's own Google calendars, and connected to Google, the preview would write to them. So Foyer doesn't connect Google Calendar on such a preview, and Settings says why. The script deploys it with `HOLDS_COPY` on, which tells the backend, and a preview deployed without a copy refuses to load one.
+With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. The copy knows the household's own Google calendars, and connected to Google, the preview would write to them. So Foyer doesn't connect Google Calendar on such a preview, and Settings says why. The script deploys it with `HOLDS_COPY` on, which tells the backend, and a preview deployed without a copy refuses to load one. Once it's loaded, the preview also indexes the copy for [search](#search), which takes from the same free units as the household's own search.
 
 On a preview with a made-up household, connect only a spare Google account. The preview and the household's Worker share one Google client, and Google [ends all of an account's access to it at once](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke). So disconnecting your own account on the preview also ends the household's connection to it, until you connect it again in the household's Foyer.
 

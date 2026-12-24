@@ -18,6 +18,8 @@
   },
   // Where the household's weekly copies are kept. Deploys fail unless the bucket exists.
   "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }],
+  // The models search uses. The local backend and the tests have a stand-in for them instead.
+  "ai": { "binding": "AI", "remote": true },
   // Household was the store of the app Foyer was before. Its entry deletes it, with all it held, and
   // can go once a deploy says it's safe to remove.
   "exports": {
@@ -30,6 +32,7 @@
     // The household's copies, to load one into a preview. The backend only reads this binding, and
     // makes copies only with BACKUPS, which previews don't have.
     "r2_buckets": [{ "binding": "COPIES", "bucket_name": "foyer-backups" }],
+    "ai": { "binding": "AI", "remote": true },
     "durable_objects": {
       "bindings": [{ "name": "DOCUMENTS", "class_name": "Documents" }]
     }

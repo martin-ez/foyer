@@ -1,39 +1,43 @@
-import { plainText } from "@foyer/shared/documents";
+import {
+  askedIn,
+  foldWords,
+  inDocument,
+  placeOfWords,
+  plainText,
+  type WordsPlace,
+} from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { fold } from "../fold";
 import type { Found, Stretch } from "../frame/library";
 import { piecesOf, shownIn } from "../writing/words";
 import { descriptionOver } from "./from-google";
 import { linkedName, spaceName } from "./item-facts";
 import type { Clock, HouseholdView } from "./view";
 
-const fewestLetters = 2;
-
 /** What has the words someone typed, the best first: those whose names start with them, then those
  *  with them further on, and then those that say them inside. What's done comes after that, and
  *  what's archived last. Accents and capitals make no difference. */
 export function searchIn(view: HouseholdView, clock: Clock, typed: string): Found[] {
-  const asked = fold(typed.trim().replace(/\s+/g, " "));
-  if (asked.length < fewestLetters) return [];
+  const asked = askedIn(typed)?.folded;
+  if (!asked) return [];
   const found: Ranked[] = [];
   const add = (each: Found, rank: number) => {
     found.push({ ...each, rank: rank + later(view, clock, each) });
   };
   for (const item of view.items) {
     const name = item.space ? spaceName(view, item.id) : item.title;
-    const at = placeIn(foldedOf(item, name), asked);
+    const at = placeOfWords(foldedOf(item, name), asked);
     if (at && view.wayTo(item.id)) {
       add({ id: item.id, inName: stretchOf(name, at, asked) }, at.rank - (item.space ? 1 : 0));
     }
     const description = item.googleDescription && descriptionOver(view, item.id);
     const said = description && saidIn(description.split("\n"), asked);
-    if (said && view.wayTo(item.id)) add({ id: item.id, line: { id: null, ...said } }, inWords);
+    if (said && view.wayTo(item.id)) add({ id: item.id, line: { id: null, ...said } }, inDocument);
   }
   const pages = new Map<string, { id: string; words: string }[]>();
   for (const line of view.rows.line.values()) {
     const words = wordsOf(view, line);
-    const at = placeIn(foldedOf(line, words), asked);
+    const at = placeOfWords(foldedOf(line, words), asked);
     if (!at) continue;
     if (line.budgetKind) {
       if (view.wayTo(line.id)) add({ id: line.id, inName: stretchOf(words, at, asked) }, at.rank);
@@ -43,7 +47,7 @@ export function searchIn(view: HouseholdView, clock: Clock, typed: string): Foun
     if (!view.wayTo(id)) continue;
     inOrder(view, id, lines).forEach((line, index) => {
       const said = saidIn([line.words], asked);
-      if (said) add({ id, line: { id: line.id, ...said } }, index === 0 ? inWords : inMoreWords);
+      if (said) add({ id, line: { id: line.id, ...said } }, index === 0 ? inDocument : inMoreLines);
     });
   }
   return found
@@ -53,8 +57,7 @@ export function searchIn(view: HouseholdView, clock: Clock, typed: string): Foun
 
 type Ranked = Found & { rank: number };
 
-const inWords = 3;
-const inMoreWords = 4;
+const inMoreLines = inDocument + 1;
 const whenDone = 5;
 const whenArchived = 9;
 
@@ -82,31 +85,19 @@ const folded = new WeakMap<Item | Line, { words: string; folded: string }>();
 function foldedOf(row: Item | Line, words: string): string {
   const known = folded.get(row);
   if (known?.words === words) return known.folded;
-  const now = { words, folded: fold(words) };
+  const now = { words, folded: foldWords(words) };
   folded.set(row, now);
   return now.folded;
 }
 
-type Place = { at: number; rank: number };
-
-function placeIn(words: string, asked: string): Place | null {
-  let inside: Place | null = null;
-  for (let at = words.indexOf(asked); at >= 0; at = words.indexOf(asked, at + 1)) {
-    if (at === 0) return { at, rank: 0 };
-    if (!/[\p{L}\p{N}]/u.test(words.charAt(at - 1))) return { at, rank: 1 };
-    inside ??= asked.length > fewestLetters ? { at, rank: 2 } : null;
-  }
-  return inside;
-}
-
-function stretchOf(words: string, { at }: Place, asked: string): Stretch {
+function stretchOf(words: string, { at }: WordsPlace, asked: string): Stretch {
   return { from: placeBefore(words, at), to: placeBefore(words, at + asked.length) };
 }
 
 function placeBefore(words: string, foldedPlace: number): number {
   let [at, passed] = [0, 0];
   for (const letter of words) {
-    const length = fold(letter).length;
+    const length = foldWords(letter).length;
     if (passed >= foldedPlace && length > 0) break;
     passed += length;
     at += letter.length;
@@ -120,7 +111,7 @@ const longestShown = 84;
 
 function saidIn(lines: string[], asked: string): { words: string; at: Stretch } | null {
   for (const words of lines) {
-    const place = placeIn(fold(words), asked);
+    const place = placeOfWords(foldWords(words), asked);
     if (place) return cutAround(words, stretchOf(words, place, asked));
   }
   return null;

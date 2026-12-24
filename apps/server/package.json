@@ -8,6 +8,7 @@
     "preview": "node scripts/preview.mjs",
     "restore": "node scripts/restore.mjs",
     "copy": "node scripts/copy.mjs",
+    "record-search": "NODE_USE_ENV_PROXY=1 node scripts/record-search.mjs",
     "types": "WRANGLER_SEND_METRICS=false wrangler types --strict-vars=false",
     "typecheck": "pnpm --filter @foyer/shared generate && WRANGLER_SEND_METRICS=false wrangler types --strict-vars=false --check && tsc --noEmit",
     "test": "pnpm --filter @foyer/shared generate && vitest run"
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",
     "@connectrpc/connect-web": "catalog:",
+    "@foyer/search-benchmark": "workspace:*",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"

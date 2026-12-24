@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package foyer.search.v1;
+
+// Finds things in the household.
+service SearchService {
+  // Finds what's close in meaning to what a member typed among what they can see, best first: what a
+  // model picked from the closest, then the rest that's close enough. When the models don't answer
+  // in time, it returns only what it found without them.
+  rpc Search(SearchRequest) returns (SearchResponse);
+}
+
+message SearchRequest {
+  // What someone typed. Fewer than 2 letters find nothing, and only the first 200 characters count.
+  string typed = 1;
+  // The most results to return, up to 50. 0 returns up to 50.
+  uint32 limit = 2;
+  // Whether to also return what has the typed words themselves, in the same list, ranked as the app
+  // ranks it.
+  bool with_words = 3;
+}
+
+message SearchResponse {
+  // What was found, best first, each item once.
+  repeated SearchResult results = 1;
+}
+
+message SearchResult {
+  // The item or space.
+  string item_id = 1;
+  // Its line that matches best, or empty when that's its title or Google's description of it.
+  string line_id = 2;
+  // What of it matches best.
+  SearchSource source = 3;
+  // Whether the model picked it, rather than it only being close enough or having the words.
+  bool picked = 4;
+}
+
+// What of an item a search matched.
+enum SearchSource {
+  SEARCH_SOURCE_UNSPECIFIED = 0;
+  // Its title, or what a line says.
+  SEARCH_SOURCE_WORDS = 1;
+  // What a picture shows.
+  SEARCH_SOURCE_PICTURE = 2;
+}

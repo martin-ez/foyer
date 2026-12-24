@@ -36,7 +36,7 @@ export default defineConfig({
   },
   projects: [{ name: "phone", use: { ...devices["iPhone 15"], browserName: "chromium" } }],
   webServer: versions.map(({ checkout, webApp, backend }) => ({
-    command: `rm -rf ${storage} && pnpm exec wrangler dev --port ${new URL(backend).port} --persist-to ${storage} --assets '${webApp}' ${vars}`,
+    command: `rm -rf ${storage} && pnpm exec wrangler dev --local --port ${new URL(backend).port} --persist-to ${storage} --assets '${webApp}' ${vars}`,
     cwd: path.join(checkout, "apps/server"),
     url: backend,
     reuseExistingServer: false,

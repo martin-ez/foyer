@@ -44,7 +44,7 @@ export default defineConfig<MotionOptions>({
           { name: "ipad", use: { ...devices["iPad Pro 11 landscape"], browserName: "chromium" } },
         ],
   webServer: {
-    command: `rm -rf ${storage} && pnpm exec wrangler dev --port ${new URL(motionChecksBackend).port} --persist-to ${storage} --assets '${path.join(__dirname, "motion-checks/export")}' ${vars}`,
+    command: `rm -rf ${storage} && pnpm exec wrangler dev --local --port ${new URL(motionChecksBackend).port} --persist-to ${storage} --assets '${path.join(__dirname, "motion-checks/export")}' ${vars}`,
     cwd: path.join(__dirname, "../server"),
     url: motionChecksBackend,
     reuseExistingServer: false,

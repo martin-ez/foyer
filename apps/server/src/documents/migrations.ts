@@ -411,6 +411,66 @@ export const migrations: readonly Migration[] = [
       console.log(`Erased ${drawings} drawings, and ${onlyDrawn.length} notes with nothing else.`);
     }
   },
+  `CREATE TABLE search_pieces (
+     item_id TEXT NOT NULL,
+     line_id TEXT NOT NULL,
+     source INTEGER NOT NULL,
+     fingerprint TEXT NOT NULL,
+     model TEXT NOT NULL,
+     vector BLOB NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     described_by TEXT NOT NULL DEFAULT '',
+     PRIMARY KEY (item_id, line_id, source, fingerprint)
+   );
+   CREATE INDEX search_pieces_by_line ON search_pieces (line_id) WHERE line_id != '';
+   CREATE INDEX search_pieces_by_fingerprint ON search_pieces (fingerprint);
+   CREATE TABLE search_waiting (item_id TEXT PRIMARY KEY, first_at INTEGER, last_at INTEGER);
+   CREATE TABLE search_units (hour INTEGER PRIMARY KEY, units REAL NOT NULL);
+   CREATE INDEX lines_with_pictures ON lines (parent_id) WHERE picture_id IS NOT NULL;
+
+   CREATE TRIGGER search_item_added AFTER INSERT ON items BEGIN
+     INSERT INTO search_waiting (item_id) VALUES (new.id)
+     ON CONFLICT DO UPDATE SET last_at = NULL;
+   END;
+   CREATE TRIGGER search_item_changed
+   AFTER UPDATE OF title, google_description, deleted_at ON items
+   WHEN new.title != old.title OR new.google_description != old.google_description
+     OR (new.deleted_at IS NULL AND old.deleted_at IS NOT NULL)
+   BEGIN
+     INSERT INTO search_waiting (item_id) VALUES (new.id)
+     ON CONFLICT DO UPDATE SET last_at = NULL;
+   END;
+   CREATE TRIGGER search_item_erased AFTER DELETE ON items BEGIN
+     DELETE FROM search_pieces WHERE item_id = old.id;
+     DELETE FROM search_waiting WHERE item_id = old.id;
+   END;
+
+   CREATE TRIGGER search_line_added AFTER INSERT ON lines BEGIN
+     INSERT INTO search_waiting (item_id) VALUES (new.parent_id)
+     ON CONFLICT DO UPDATE SET last_at = NULL;
+   END;
+   CREATE TRIGGER search_line_changed AFTER UPDATE OF text, parent_id, deleted_at ON lines
+   WHEN new.text != old.text OR new.parent_id != old.parent_id
+     OR (new.deleted_at IS NULL) != (old.deleted_at IS NULL)
+   BEGIN
+     UPDATE search_pieces SET item_id = new.parent_id
+     WHERE line_id = new.id AND line_id != '' AND new.picture_id IS NOT NULL;
+     INSERT INTO search_waiting (item_id)
+     SELECT DISTINCT value FROM json_each(json_array(old.parent_id, new.parent_id)) WHERE true
+     ON CONFLICT DO UPDATE SET last_at = NULL;
+   END;
+   CREATE TRIGGER search_line_erased AFTER DELETE ON lines BEGIN
+     DELETE FROM search_pieces WHERE line_id = old.id AND line_id != '';
+     INSERT INTO search_waiting (item_id)
+     SELECT id FROM items WHERE id = old.parent_id AND old.deleted_at IS NULL
+     ON CONFLICT DO UPDATE SET last_at = NULL;
+   END;
+
+   CREATE TRIGGER search_picture_added AFTER INSERT ON pictures BEGIN
+     INSERT INTO search_waiting (item_id)
+     SELECT DISTINCT parent_id FROM lines WHERE picture_id = new.id AND deleted_at IS NULL
+     ON CONFLICT DO UPDATE SET last_at = NULL;
+   END`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,
