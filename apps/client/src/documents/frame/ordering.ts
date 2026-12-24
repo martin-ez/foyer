@@ -75,7 +75,7 @@ export function followOrder({ list, rows, scale, ids, holds, dropped }: OrderHos
     const { scrollTop: scrolled } = scrollerAround(list);
     held = { from, to: from, height: row.offsetHeight, scrolled, room };
     swallows = true;
-    fingerHolds.set(true);
+    fingerHolds.set("row");
     tapFinger();
     const still = holdMoving();
     const giveBack = takeFinger();
@@ -86,7 +86,7 @@ export function followOrder({ list, rows, scale, ids, holds, dropped }: OrderHos
       cancelAnimationFrame(frame);
       giveBack();
       still();
-      fingerHolds.set(false);
+      fingerHolds.set(null);
       room.stop();
       letGo = () => {};
     };

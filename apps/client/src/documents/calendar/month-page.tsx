@@ -1,5 +1,5 @@
 import { addMonths } from "@foyer/shared/documents";
-import { memo, use, useDeferredValue, useLayoutEffect, useRef } from "react";
+import { memo, use, useCallback, useDeferredValue, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
@@ -13,7 +13,8 @@ import { TurnButtons, TurningPage } from "../frame/turning-page";
 import { calendarAt, firstOf, showCalendarAt } from "../household/calendar-at";
 import { useClock } from "../household/clock";
 import { countWords, longDayWords, monthName } from "../household/date-words";
-import { isSame, useRead, useView } from "../household/household-context";
+import { isSame, useRead } from "../household/household-context";
+import { useViewInSight } from "../household/view-in-sight";
 import { type Bar, type MonthDay, type MonthWeek, monthFacts } from "./month-facts";
 import { namesThatFit } from "./month-layout";
 import { TodayCircle } from "./today-circle";
@@ -63,7 +64,9 @@ const Month = memo(function Month({ month }: { month: string }) {
   const styles = useStyles();
   const { edges, sizes, spacing, text, grow, scale } = useDesign();
   const { height } = useWindowDimensions();
-  const weeks = useView(({ asPlanned }) => monthFacts(asPlanned, clock, month));
+  const weeks = useViewInSight(
+    useCallback(({ asPlanned }) => monthFacts(asPlanned, clock, month), [clock, month]),
+  );
   const title = edges.top + sizes.bar + sizes.underBar + Number(text.placeTitle.lineHeight);
   const top = title + spacing.heading - grow(aboveWeekdays) + grow(weekdaysTall);
   const room = height - top - edges.bottom - grow(underMonth);

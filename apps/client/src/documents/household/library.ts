@@ -47,7 +47,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     besideOf,
     useMenu: (open, seen) => {
       const settingsNeeds = useSettingsNeeds(household, open);
-      const contents = useRead(view, menuContentsIn, !seen);
+      const contents = useRead(view, menuContentsIn, seen ? view.follow : view.followOnceStill);
       return { ...contents, settingsNeeds };
     },
     orderSpace: (id, after) => orderSpace(household, id, after),

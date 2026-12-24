@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useRef, useSyncExternalStore } from "react";
+import { createContext, use, useRef, useSyncExternalStore } from "react";
 import type { Store } from "../frame/store";
 import type { Household } from "./household";
 import type { HouseholdView } from "./view";
@@ -16,31 +16,24 @@ export function useView<Read>(read: (view: HouseholdView) => Read): Read {
   return useRead(useHousehold().view, read);
 }
 
-/** What `read` gives of what `store` holds, following it as it changes. A view renders again only
- *  once that's something else. One that `waits`, as what's out of sight can, does so only once
- *  nothing has moved for a moment. */
+/** What `read` gives of what `store` holds, following it as it changes, or as `follow` does. A view
+ *  renders again only once that's something else, and a `read` that stays the same from one time to
+ *  the next is asked only once for each value. */
 export function useRead<Value, Read>(
   store: Store<Value>,
   read: (value: Value) => Read,
-  waits = false,
+  follow = store.follow,
 ): Read {
-  const last = useRef<{ read: Read } | null>(null);
-  let seen: { value: Value; read: Read } | null = null;
-  const look = () => {
+  const last = useRef<{ value: Value; by: typeof read; read: Read } | null>(null);
+  return useSyncExternalStore(follow, () => {
     const value = store.get();
-    if (seen && Object.is(seen.value, value)) return seen.read;
+    const before = last.current;
+    if (before && before.by === read && Object.is(before.value, value)) return before.read;
     const now = read(value);
-    if (!last.current || !isSame(last.current.read, now)) last.current = { read: now };
-    seen = { value, read: last.current.read };
-    return seen.read;
-  };
-  return useSyncExternalStore(
-    useCallback(
-      (changed) => (waits ? store.followOnceStill(changed) : store.follow(changed)),
-      [store, waits],
-    ),
-    look,
-  );
+    const same = before !== null && isSame(before.read, now);
+    last.current = { value, by: read, read: same ? before.read : now };
+    return last.current.read;
+  });
 }
 
 /** Whether two values hold the same, as plain objects and lists do whose every part is the same. */

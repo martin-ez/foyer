@@ -232,7 +232,9 @@ const Day = memo(function Day({
   const parts = use(PagePartsContext);
   const styles = useStyles();
   const [paper] = useState(() => new Paper(day, day, { day }));
-  const facts = useView(({ asPlanned }) => dayFacts(asPlanned, now, day));
+  const facts = useView(
+    useCallback(({ asPlanned }: HouseholdView) => dayFacts(asPlanned, now, day), [now, day]),
+  );
   const { firstHour } = facts;
   const grid = useRef<HostInstance>(null);
   useLayoutEffect(() => {
@@ -437,7 +439,6 @@ const Hours = memo(function Hours({
       ? ({ place: held.place, look: held.sized ? "gone" : "pale" } as const)
       : null,
   );
-  const shown = Array.from({ length: hoursInDay - firstHour }, (_, index) => firstHour + index);
   const add = (event: GestureResponderEvent) => {
     if (wasTyping.current || !grid.current) return;
     const pressed = pressedAt(event);
@@ -448,17 +449,9 @@ const Hours = memo(function Hours({
   };
   return (
     <View style={styles.hours}>
-      <View aria-hidden style={styles.labels}>
-        {shown.map((hour) => (
-          <Words key={hour} kind="hour" style={styles.label}>
-            {`${hour}:00`}
-          </Words>
-        ))}
-      </View>
+      <HourLabels firstHour={firstHour} />
       <View ref={grid} style={[styles.grid, day === today && styles.today]}>
-        {shown.map((hour) => (
-          <View key={hour} style={styles.hour} />
-        ))}
+        <HourLines firstHour={firstHour} />
         <Pressable
           role="button"
           aria-label="Add something at an hour"
@@ -496,6 +489,28 @@ const Hours = memo(function Hours({
     </View>
   );
 });
+
+const HourLabels = memo(function HourLabels({ firstHour }: { firstHour: number }) {
+  const styles = useStyles();
+  return (
+    <View aria-hidden style={styles.labels}>
+      {hoursFrom(firstHour).map((hour) => (
+        <Words key={hour} kind="hour" style={styles.label}>
+          {`${hour}:00`}
+        </Words>
+      ))}
+    </View>
+  );
+});
+
+const HourLines = memo(function HourLines({ firstHour }: { firstHour: number }) {
+  const styles = useStyles();
+  return hoursFrom(firstHour).map((hour) => <View key={hour} style={styles.hour} />);
+});
+
+function hoursFrom(first: number): number[] {
+  return Array.from({ length: hoursInDay - first }, (_, index) => first + index);
+}
 
 const usualStart = 9 * 60;
 

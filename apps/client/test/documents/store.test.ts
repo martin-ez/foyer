@@ -45,6 +45,44 @@ describe("Store", () => {
     expect(seen).toEqual([3]);
   });
 
+  it("tells those in sight of each change, and the others as soon as they come into sight", () => {
+    const store = new Store(1);
+    const inSight = new Store(true);
+    const seen: number[] = [];
+    store.followOnceStill(() => seen.push(store.get()), inSight);
+    const stopMoving = holdMoving();
+    store.set(2);
+    expect(seen).toEqual([2]);
+
+    inSight.set(false);
+    store.set(3);
+    store.set(4);
+    expect(seen).toEqual([2]);
+    inSight.set(true);
+    expect(seen).toEqual([2, 4]);
+
+    stopMoving();
+    inSight.set(false);
+    inSight.set(true);
+    vi.advanceTimersByTime(5000);
+    expect(seen).toEqual([2, 4]);
+  });
+
+  it("tells those out of sight of a change too, once nothing has moved for a moment", () => {
+    const store = new Store(1);
+    const seen: number[] = [];
+    const stop = store.followOnceStill(() => seen.push(store.get()), new Store(false));
+    store.set(2);
+    expect(seen).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([2]);
+
+    store.set(3);
+    stop();
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([2]);
+  });
+
   it("tells nothing of a change to those who stop following before it's still", () => {
     const store = new Store(1);
     const changed = vi.fn();

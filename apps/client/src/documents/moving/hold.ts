@@ -66,7 +66,7 @@ export function followHolds(host: HoldHost): () => void {
     if (!holding.held.get()) return release();
     swallows = true;
     wasMoved = false;
-    fingerHolds.set(true);
+    fingerHolds.set("row");
     tapFinger();
     const isStill = holdMoving();
     const giveBack = takeFinger();
@@ -75,7 +75,7 @@ export function followHolds(host: HoldHost): () => void {
       stop();
       giveBack();
       isStill();
-      fingerHolds.set(false);
+      fingerHolds.set(null);
     };
   };
   const press = (event: PointerEvent) => {
