@@ -15,7 +15,7 @@ export function Dotted({
   room = 0,
   children,
 }: {
-  kind: Extract<TextKind, "detail" | "facts" | "besideHeading">;
+  kind: Extract<TextKind, "detail" | "facts" | "besideHeading" | "underTitle">;
   tone?: Tone;
   style?: TextProps["style"];
   room?: number;

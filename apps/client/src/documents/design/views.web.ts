@@ -10,6 +10,23 @@ export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
 /** Keeps a view laid out but out of sight. */
 export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
 
+/** Lays a field of many lines exactly over the same words, laid out under it. Apple's browsers keep a
+ *  little room at the sides of a field's words, so it reaches out by as much. */
+export function overWords(): ViewStyle {
+  const sides = CSS.supports("-webkit-touch-callout", "none") ? -sidesOnApple : 0;
+  return {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: sides,
+    right: sides,
+    width: `calc(100% + ${-2 * sides}px)`,
+    height: "100%",
+  } as unknown as ViewStyle;
+}
+
+const sidesOnApple = 3;
+
 /** Keeps a view as wide as what's in it, when an equal share of the room is less. */
 export const fitsWords = { minWidth: "min-content" } as unknown as ViewStyle;
 
