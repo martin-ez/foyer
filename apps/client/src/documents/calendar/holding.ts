@@ -2,7 +2,6 @@ import { addDays } from "@foyer/shared/documents";
 import { Dimensions } from "react-native";
 import { tapFinger } from "../design/haptics";
 import { Motion } from "../design/motion";
-import { leftEdge } from "../design/turning";
 import { staysWithin } from "../frame/finger";
 import { Store } from "../frame/store";
 import { heldLength, heldStart } from "./day-layout";
@@ -35,6 +34,7 @@ export type Ground = {
 const carriesAfter = 30;
 const scrollsBy = 6;
 const nearEnds = 60;
+const sideEdge = 28;
 const taskStep = 30;
 const aboveHours = 0.75;
 const underFinger = 0.3;
@@ -93,8 +93,8 @@ export class Holding implements Holds {
         const [ground, held] = [this.#ground(), this.held.get()];
         if (!ground || !held) return;
         scrollNear(ground, from.y, y);
-        const isAtEnd = x > Dimensions.get("window").width - leftEdge;
-        const by = sized ? 0 : x < leftEdge ? -1 : isAtEnd ? 1 : 0;
+        const isAtEnd = x > Dimensions.get("window").width - sideEdge;
+        const by = sized ? 0 : x < sideEdge ? -1 : isAtEnd ? 1 : 0;
         atEdge = by === 0 ? 0 : atEdge + 1;
         this.#follow(ground, held, y, grab);
         if (atEdge > carriesAfter && ground.day === held.day) {

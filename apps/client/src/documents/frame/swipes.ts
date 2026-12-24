@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { type GestureResponderEvent, PanResponder, type PanResponderInstance } from "react-native";
-import { leftEdge } from "../design/turning";
+import { leftEdge } from "../design/left-edge";
 
 const takesAfter = 8;
 const quick = 0.35;

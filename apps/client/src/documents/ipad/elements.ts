@@ -119,7 +119,7 @@ class WrittenStyle {
     if (value === this.getPropertyValue(own)) return;
     if (value === "") this.#values.delete(own);
     else this.#values.set(own, value);
-    const now = value === "" ? ownStyles(this.#element)[own] : valueInReactNative(own, value);
+    const now = value === "" ? stylesOf(this.#element)[own] : valueInReactNative(own, value);
     this.#element.setNativeProps({
       collapsable: false,
       style: { [own]: now ?? unsetInReactNative(own) },
@@ -135,7 +135,7 @@ function animate(this: OnIpad, keyframes: Keyframe[], options: KeyframeAnimation
   moves += 1;
   const key = String(moves);
   const duration = Number(options.duration);
-  const origin = this.style.transformOrigin || ownStyles(this).transformOrigin;
+  const origin = this.style.transformOrigin || stylesOf(this).transformOrigin;
   inTurn();
   starts.set(key, {
     key,
@@ -204,7 +204,8 @@ export function tagOf(element: object): number {
   return (element as Drawn).__nativeTag;
 }
 
-function ownStyles(element: OnIpad): Styles {
+/** The styles a view was drawn with, before any that were written on it. */
+export function stylesOf(element: object): Styles {
   return (StyleSheet.flatten(propsOf(element).style) ?? {}) as Styles;
 }
 

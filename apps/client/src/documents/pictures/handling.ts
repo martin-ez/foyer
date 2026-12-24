@@ -1,19 +1,11 @@
+import { leftEdge } from "../design/left-edge";
 import type { Motion } from "../design/motion";
 import { Motion as Move } from "../design/motion";
 import { track } from "../design/moved-look";
 import { holdMoving } from "../design/stillness";
 import { paces } from "../design/tokens";
-import { leftEdge } from "../design/turning";
 import { followTogether } from "./fingers-together";
-import {
-  type Bounds,
-  keptIn,
-  type Place,
-  type Point,
-  unzoomed,
-  type Zoom,
-  zoomedTo,
-} from "./zoom";
+import { type Bounds, keptIn, type Place, type Point, unzoomed, type Zoom, zoomedTo } from "./zoom";
 
 /** An opened picture and what's around it, for fingers to move. */
 export type Handled = {
