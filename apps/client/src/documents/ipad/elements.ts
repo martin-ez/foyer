@@ -1,5 +1,6 @@
 import { type HostInstance, StyleSheet } from "react-native";
 import { type MoveStart, moveViews } from "../../../modules/documents";
+import { scrollToShow } from "./nearest";
 import {
   framesOf,
   isFromCorner,
@@ -22,6 +23,7 @@ export function completeElements(): void {
     ...Object.getOwnPropertyDescriptors(Listens),
     style: { configurable: true, get: styleOf },
     animate: { configurable: true, value: animate },
+    scrollIntoView: { configurable: true, value: scrollIntoView },
     scrollTop: {
       configurable: true,
       get: scrollTop?.get,
@@ -34,6 +36,14 @@ export function completeElements(): void {
 }
 
 const atOnce = { animated: false };
+
+function scrollIntoView(this: OnIpad): void {
+  let over = this.parentElement as OnIpad | null;
+  while (over && !over.scrollTo) over = over.parentElement as OnIpad | null;
+  if (!over) return;
+  const by = scrollToShow(this.getBoundingClientRect(), over.getBoundingClientRect());
+  if (by !== 0) over.scrollTop += by;
+}
 
 const { addEventListener, removeEventListener, dispatchEvent } = EventTarget.prototype;
 const Listens = { addEventListener, removeEventListener, dispatchEvent };

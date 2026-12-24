@@ -49,6 +49,8 @@ final class KeysView: ExpoView {
 
   override var canBecomeFirstResponder: Bool { true }
 
+  override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
+
   override func didMoveToWindow() {
     super.didMoveToWindow()
     guard window != nil else { return }
@@ -79,8 +81,8 @@ final class KeysView: ExpoView {
     guard isFirstResponder else { return super.pressesBegan(presses, with: event) }
     let heard = shortcuts.map(\.press)
     let rest = presses.filter { press in
-      guard let key = press.key.flatMap({ KeyPress($0) }) else { return true }
-      if !heard.contains(key) { onKey(key.body) }
+      guard let key = press.key.flatMap({ KeyPress($0) }), !heard.contains(key) else { return true }
+      onKey(key.body)
       return false
     }
     if !rest.isEmpty { super.pressesBegan(rest, with: event) }
@@ -88,7 +90,9 @@ final class KeysView: ExpoView {
 
   @objc private func pressed(_ command: UIKeyCommand) {
     guard let key = KeyPress(command) else { return }
-    if let writing = WritingField.typing { writing.press(key) } else { onKey(key.body) }
+    guard let writing = WritingField.typing else { return onKey(key.body) }
+    writing.takeCorrection()
+    writing.press(key)
   }
 
   @objc private func listenSoon() {

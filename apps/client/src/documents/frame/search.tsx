@@ -132,6 +132,7 @@ export function Search({
               placeholder="Search everything"
               placeholderTextColor={colours.label}
               enterKeyHint="go"
+              submitBehavior="submit"
               autoComplete="off"
               value={words}
               onChangeText={type}

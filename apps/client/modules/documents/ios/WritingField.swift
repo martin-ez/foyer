@@ -121,6 +121,14 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
     }
   }
 
+  /// Takes the correction iPadOS offers for the last word, as a Space would, before a key can take
+  /// the caret somewhere else.
+  func takeCorrection() {
+    guard let field, !HeldTyping.shared.isWaiting else { return }
+    field.inputDelegate?.selectionWillChange(field)
+    field.inputDelegate?.selectionDidChange(field)
+  }
+
   /// Tells the app of a key, and keeps what's typed until it has answered.
   func press(_ key: KeyPress, isRepeated: Bool = false) {
     guard let field, !HeldTyping.shared.keep(.key(key)) else { return }
@@ -176,6 +184,8 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
       press(KeyPress("Enter"))
       return false
     }
+    let isCorrection = !text.isEmpty && range != textView.selectedRange
+    if isCorrection, HeldTyping.shared.isWaiting { return false }
     if text == "\t" || HeldTyping.shared.keep(text.isEmpty ? .backspace : .words(text)) {
       return false
     }

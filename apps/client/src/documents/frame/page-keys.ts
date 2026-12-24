@@ -24,10 +24,10 @@ export function useKeysIn(
       }, true),
     [field],
   );
-  const onKeyPress: TextInputProps["onKeyPress"] = ({ nativeEvent: { key } }) => {
-    if (key === "Enter") press({ ...plain, key });
+  const onSubmitEditing: TextInputProps["onSubmitEditing"] = () => {
+    press({ ...plain, key: "Enter" });
   };
-  return { onKeyPress };
+  return { onSubmitEditing };
 }
 
 const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, repeat: false };

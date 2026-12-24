@@ -33,19 +33,19 @@ name: Someone writes in the new app with the iPad's keyboard
 - takeScreenshot: write-new-line-ipad
 - inputText: Choose a tree at the market
 - pressKey: Enter
-- inputText: And carry it home on the sledge if there’s snow, or ask for the van if there isn’t any
+- inputText: And carry it home on the sledge if there’s snow, or ask for the van if there isn’t any and the tree is too tall for the two of us
 - takeScreenshot: write-wrapped-ipad
 - pressKey: Enter
 - inputText: /
 - waitForAnimationToEnd
 - takeScreenshot: write-slash-ipad
-- tapOn: Small heading
+- tapOn: H, Heading
 - inputText: Things to borrow
 - waitForAnimationToEnd
 - takeScreenshot: write-heading-ipad
 - tapOn: Stop typing
 - assertVisible: .*Choose a tree at the market.*
-- assertVisible: .*Things to borrow.*
+- assertVisible: Things to borrow
 - waitForAnimationToEnd
 - takeScreenshot: write-written-ipad
 - tapOn: .*Dinner menu.*
@@ -57,7 +57,9 @@ name: Someone writes in the new app with the iPad's keyboard
 - assertVisible: .*What we eat.*
 - waitForAnimationToEnd
 - takeScreenshot: write-title-ipad
-- tapOn: Today
+- tapOn:
+    label: Open Today from the menu
+    point: 4%, 13%
 - extendedWaitUntil:
     visible: .*Pay the plumber.*
     timeout: 10000
