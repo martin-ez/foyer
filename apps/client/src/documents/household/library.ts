@@ -5,7 +5,6 @@ import type { Step, Trail } from "../frame/trail";
 import { OverAll, Tools } from "../moving/tools";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { ToolsAcross } from "../writing/writing-tools";
-import { bringBack } from "./archiving";
 import { calendarAt } from "./calendar-at";
 import { clock } from "./clock";
 import { dayTitle, monthName } from "./date-words";
@@ -33,7 +32,7 @@ const places: Record<string, PageFacts> = {
 };
 
 /** The library without what writes in it. */
-export type HouseholdLibrary = Omit<Library, "add" | "addSpace" | "addToInbox">;
+export type HouseholdLibrary = Omit<Library, "add" | "addSpace" | "addToInbox" | "bringBack">;
 
 /** Everything the frame needs to know of a household's pages. A page's id is its item's, but for
  *  the places everyone has and Foyer's own pages, such as Settings. */
@@ -51,7 +50,6 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
       return { ...contents, settingsNeeds };
     },
     orderSpace: (id, after) => orderSpace(household, id, after),
-    bringBack: (id) => bringBack(household, id),
     opened: () => opened.in(view.get()).map((id) => ({ id })),
     search: (words) => searchIn(view.get(), clock.get(), words),
     tintLine,

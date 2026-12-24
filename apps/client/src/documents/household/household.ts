@@ -1,6 +1,5 @@
 import {
   type ChangeValue,
-  change,
   idsChangedBy,
   type MemberColour,
   memberColours,
@@ -40,6 +39,7 @@ export class Household {
   readonly #sync: Sync;
   readonly #gone = new Map<string, string>();
   #typed: { changes: readonly ChangeValue[]; at: number } | null = null;
+  #bringBack: ((spaceId: string) => void) | null = null;
   #acts = 0;
   #dropWait = () => {};
   #shown: { rows: Rows; typed: unknown; draftId: string | null; today: string } | null = null;
@@ -169,6 +169,15 @@ export class Household {
     messages.say(this.isInBudget(id) ? offlineBudgetWords : offlineWords);
   }
 
+  /** Has `bringBack` bring an archived space back when a message offers to, until the function it
+   *  gives is called. */
+  bringBackBy(bringBack: (spaceId: string) => void): () => void {
+    this.#bringBack = bringBack;
+    return () => {
+      if (this.#bringBack === bringBack) this.#bringBack = null;
+    };
+  }
+
   /** Says that a space can't be shared until there's a connection. */
   saySharingWaits() {
     messages.say(offlineSharingWords);
@@ -266,11 +275,10 @@ export class Household {
     return null;
   }
 
-  #sayArchived({ id: spaceId, title }: Item) {
-    const back = change({ case: "spaceSetArchived", value: { spaceId, archived: false } });
+  #sayArchived({ id, title }: Item) {
     messages.say(`${named(title)} is archived`, {
       title: "Bring back",
-      go: () => this.make(back),
+      go: () => this.#bringBack?.(id),
     });
   }
 

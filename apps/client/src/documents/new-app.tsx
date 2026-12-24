@@ -17,6 +17,7 @@ import { useStore } from "./frame/store";
 import { thisBrowser } from "./frame/this-browser";
 import type { Trail } from "./frame/trail";
 import { addToInbox } from "./household/adding";
+import { bringBack } from "./household/archiving";
 import { followClock } from "./household/follow-clock";
 import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
@@ -181,6 +182,7 @@ function Ready({
       add: (id: string) => editor.addTo(id),
       addSpace: () => editor.addSpace(),
       addToInbox: (title: string) => addToInbox(editor, household, title),
+      bringBack: (id: string) => bringBack(editor, id),
     }),
     [pages, editor, household],
   );
