@@ -62,6 +62,10 @@ test("the line someone types stays between the bar and the toolbar, over the key
   const height = page.viewportSize()?.height ?? 0;
   expect(await bottomOf(tools)).toBeLessThanOrEqual(height - keyboardHeight + 1);
   await expect.poll(async () => bottomOf(await fieldOf(page, "/"))).toBeLessThan(await topOf(list));
+
+  for (let row = 0; row < 3; row++) await page.keyboard.press("ArrowDown");
+  const link = list.getByRole("option", { name: "Link", selected: true });
+  await expect(link).toBeInViewport({ ratio: 0.9 });
 });
 
 test("the line someone types stays over a message, and where it is once the message goes", async ({
@@ -140,6 +144,10 @@ test("a line turns into every type and back, with one tool that says which it is
     await expect(await fieldOf(page, "Nothing much")).toBeFocused();
     await saveScreenshot(page, testInfo, `new-app-type-${type.toLowerCase().replace(" ", "-")}`);
   }
+
+  await turnInto(page, "Text");
+  await expect(page.getByRole("button", { name: "Type: Text" })).toBeVisible();
+  await expect(await fieldOf(page, "Nothing much")).toBeFocused();
 });
 
 test("Link puts something called as the line is in its place, and Undo brings the line back", async ({

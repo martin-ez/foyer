@@ -28,7 +28,6 @@ const kindsOfWords = [
   LineKind.NUMBER,
 ] as const;
 
-/** The name of a type of line. */
 export function typeName(type: LineType): string {
   return names[type] ?? names[LineKind.TEXT];
 }

@@ -70,7 +70,6 @@ function keepLine(text: string, kind = LineKind.TEXT, parentId = device.home): s
   return lineId;
 }
 
-/** Something to link, which lives in another space. */
 function keepElsewhere(title: string): string {
   return keepItem(title, { parentId: device.inbox });
 }
@@ -141,6 +140,14 @@ describe("the type of what someone is on", () => {
       "Task",
       "Page",
     ]);
+  });
+
+  it("is never a task on a Budget page, which holds only words", () => {
+    const id = keepLine("Rake");
+    const budget = new Paper(device.home, device.home, { onlyWords: true });
+    device.editor.shown(budget);
+    device.tap(budget, id);
+    expect(types()).toEqual(everything.filter((name) => name !== "Task"));
   });
 
   it("goes from a task to an event and back, with its date", () => {
