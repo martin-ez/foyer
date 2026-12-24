@@ -1,9 +1,10 @@
+import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
-import { staysWithin } from "../frame/finger";
-import { wholePage } from "../frame/whole-page";
+import { calendarHoldTakes, staysWithin } from "../frame/finger";
+import { followKeysFirst } from "../frame/page-keys";
+import { followPointers } from "../frame/page-pointers";
+import { takeFinger } from "../frame/taken-finger";
 
-/** How long a finger rests on something in the calendar to take hold of it, in milliseconds. */
-export const takesHold = 340;
 const mouseTakes = 4;
 
 /** A point of the window. */
@@ -38,8 +39,7 @@ export class Grip {
    *  carried over `window`. */
   press(event: PointerEvent, window: HTMLElement, gripped: Gripped) {
     this.#stop?.();
-    const everywhere = wholePage();
-    if (!everywhere || event.button !== 0 || this.#isSpent) return;
+    if (event.button !== 0 || this.#isSpent) return;
     const { pointerId } = event;
     const byMouse = event.pointerType === "mouse";
     const from = { x: event.clientX, y: event.clientY };
@@ -50,22 +50,26 @@ export class Grip {
       if (!gripped.lift()) return end(false);
       this.#holds = true;
       this.#isSpent = true;
-      navigator.vibrate?.(8);
+      tapFinger();
       window.setPointerCapture(pointerId);
-      still = holdMoving();
+      const [isStill, giveBack] = [holdMoving(), takeFinger()];
+      still = () => {
+        isStill();
+        giveBack();
+      };
       const follow = () => {
         gripped.follow(at);
         frame = requestAnimationFrame(follow);
       };
       follow();
     };
-    const timer = byMouse ? undefined : setTimeout(lift, takesHold);
+    const timer = byMouse ? undefined : setTimeout(lift, calendarHoldTakes);
     const end = (dropped: boolean) => {
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       still();
-      for (const [name, listener] of listeners) everywhere.removeEventListener(name, listener);
-      everywhere.removeEventListener("keydown", pressed, true);
+      stopHearing();
+      stopHearingKeys();
       this.#stop = null;
       if (!this.#holds) return;
       this.#holds = false;
@@ -80,21 +84,15 @@ export class Grip {
       if (byMouse && isLifted) lift();
       else if (!byMouse && far > staysWithin) end(false);
     };
-    const wentUp = (now: PointerEvent) => {
-      if (now.pointerId === pointerId) end(true);
+    const ended = (now: PointerEvent) => {
+      if (now.pointerId === pointerId) end(now.type === "pointerup");
     };
-    const pressed = (key: KeyboardEvent) => {
-      if (key.key !== "Escape" || !this.#holds) return;
-      key.stopPropagation();
-      end(false);
-    };
-    const listeners = [
-      ["pointermove", moved],
-      ["pointerup", wentUp],
-      ["pointercancel", (now: PointerEvent) => now.pointerId === pointerId && end(false)],
-    ] as [string, (event: Event) => void][];
-    for (const [name, listener] of listeners) everywhere.addEventListener(name, listener);
-    everywhere.addEventListener("keydown", pressed, true);
+    const stopHearing = followPointers({ moved, ended });
+    const stopHearingKeys = followKeysFirst(({ key }) => {
+      const letsGo = key === "Escape" && this.#holds;
+      if (letsGo) end(false);
+      return letsGo;
+    });
     this.#stop = () => end(false);
   }
 

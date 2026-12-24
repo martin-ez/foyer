@@ -1,5 +1,5 @@
 # How is Foyer being rebuilt around documents?
-Decided in #1032, #1033, #1034, #1050, #1051, #1100 and #1145
+Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145 and #1221
 
 **Applies when:** building anything in Foyer, changing today's app, finding a bug in it, using code of one app in the other, or reading another record while both apps are here.
 
@@ -11,7 +11,7 @@ Decided in #1032, #1033, #1034, #1050, #1051, #1100 and #1145
 - **The switch is one the owner makes, on one day,** with the steps in `docs/switching.md`:
   - Today's store is frozen first: it can be read and not changed, and says so. Then it's converted, and the household can switch only when every check passed and nothing changed since.
   - The backend keeps which app opens at Foyer's usual address, and says so in `foyer.status.v1.StatusService.GetStatus`, to anyone. Each browser keeps the last answer, opens that app at once, asks again in the background, and changes over by itself when the answer is another. After the switch, `/new/…` leads to the usual address.
-  - What a device changed in today's app and never sent isn't dropped or added by itself: the new app lists it in words, from a row at the top of Today, until the member ticks it off. The iPad's list isn't built yet, #1221.
+  - What a device changed in today's app and never sent isn't dropped or added by itself: the new app lists it in words, from a row at the top of Today, until the member ticks it off.
   - Today's store is kept, frozen, for two weeks, and the household can go back to it until then. What was written since isn't copied back: each member gets a list of what they can see of it. Whoever signed in since signs in once more.
   - Google Calendar is turned on last, as `how-does-the-new-app-keep-google-calendar-in-step.md` says.
 - **No hybrid:** the two never share a screen, a store or a switch inside the app. They share only parts that work the same in both, listed in `scripts/check-apps-apart.mjs`, such as signing in and working out repeats. Only the conversion and the switch use both.
@@ -19,7 +19,7 @@ Decided in #1032, #1033, #1034, #1050, #1051, #1100 and #1145
 - **The iPad keeps an app of its own,** which moves to the new app at the switch:
   - **Its screens are native,** and the same ones the web app shows, from the same code. Only what draws, moves, measures, or takes touches and typing has a version of its own for the iPad.
   - **It's installed over today's app,** in the trial week before the switch too, never beside it. During that week, today's Foyer is used in the iPad's browser. Going back means installing today's last build again. Until the switch, `main` goes on building today's iPad app, which the Mac installs every few days.
-  - Not built yet: holding, dragging and photos to add and zoom, #1219.
+  - **The Mac installs the app the household uses,** which it asks the backend, so the switch and going back each reach the iPad with its next install. Until then, the iPad opens the app it has. After going back, the new app there goes on opening and being usable, and says nothing about it: the owner installs today's at once.
 - **The other records** say how today's app works. In the new app:
   - These no longer hold, and say so at their top: `what-is-a-page.md`, `what-is-a-sticker.md`, `what-does-a-stickers-position-mean.md`, `what-does-the-notebook-show.md`, `how-is-a-notebook-page-written-on.md`, `which-tools-does-a-pen-offer-and-when-do-they-show.md`, `how-do-people-move-around-foyer.md` and `where-do-calendar-events-live.md`.
   - The others hold, except where the data model or the boards say otherwise, as they do of the kinds of item, a private space that can be shared later, notes that hold lines, and a web app that keeps the household on the device. The issue that builds such a part brings its record up to date.

@@ -26,7 +26,7 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
    - Everyone stays signed in, and the Shortcut goes on working with the same key and address. Its captures go to the new app's Inbox.
    - Links to `/new/…` lead to the usual address.
 7. **Look around** on each device. If something a device did was never sent, Today has a row at its top that says so, such as "3 changes weren't sent before the switch". It lists them in words. Do again what still matters, and tick each off.
-8. **The iPad's app** still opens today's Foyer, only to read, until the new one is installed (#1221).
+8. **The iPad's app** still opens today's Foyer, only to read, until the new one is installed over it. With the iPad awake and on the Wi-Fi, run `pnpm --filter @foyer/client ipad refresh --now` on the Mac, which asks the household which app it uses. If the iPad still has the trial's app, [put today's back](installing.md#the-trial-week) first. Otherwise the Mac's job installs it within 6 hours, as [Installing](installing.md#which-app-it-installs) says. The new app opens still signed in, downloads the household, and lists what the iPad never sent, as in step 7.
 9. **Turn on Google Calendar,** last: `switch-app google`. Nobody has to connect again, unless Google had stopped letting Foyer in.
    - Everyone connected in today's Foyer gets a new calendar called Foyer in their Google account, with a copy of each event with a time that they see, past ones too, and of tasks with a time from that day on. The other calendars they chose to see show again.
    - Run `switch-app status` until it no longer says that something is still to make or write, which takes a few minutes. If it says that someone has to connect again, they do it in Settings.
@@ -35,7 +35,7 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
 
 The new app's store is copied every week from then on, starting the next night, as [Deploying](deploying.md#backups) explains. `switch-app copy` now copies that one, for a copy before then.
 
-Then write the date for removing today's app, two weeks later, in #1052. A device that never opens in those weeks loses what it didn't send.
+Then run [the day's checks](release-checks.md#on-the-day-of-the-switch), and write the date for removing today's app, two weeks later, in #1052. A device that never opens in those weeks loses what it didn't send.
 
 During those weeks:
 
@@ -48,6 +48,7 @@ During those weeks:
 `switch-app go-back`, any time in the two weeks. Today's Foyer opens at the usual address again, as it was when it was frozen, and can be changed again:
 
 - **Devices** change over by themselves, once what they wrote in the new app is sent.
+- **The iPad** goes on opening the new app until today's is installed over it, and doesn't say that the household went back. Run `pnpm --filter @foyer/client ipad refresh --now` on the Mac at once, or its job does it within 6 hours. Write nothing on the iPad until then: it would stay in the new app's store, which today's app doesn't read. Today's app then opens with what it kept, and catches up.
 - **What was written since the switch** isn't copied back. Each member opens `/since-the-switch.html` for a list of what they can see that was added, changed, ticked or deleted since, and adds what still matters by hand.
 - **Signing in:** anyone who signed in since the switch signs in once more. Everyone else stays signed in, and a member who joined since joins again.
 - **Changes from before the switch that a device never sent** are sent now, but for those ticked off. A device that has to sign in again loses them.
@@ -62,6 +63,6 @@ The new store keeps what it has until the next conversion replaces it, and still
 
 ## Trying it first
 
-On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar in today's app there; the new app refuses to. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies.
+On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar in today's app there; the new app refuses to. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies. [The trial week's checks](release-checks.md#in-the-trial-week) say what to look at there.
 
 On your computer, with the local household: set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`.

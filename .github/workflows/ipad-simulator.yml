@@ -114,7 +114,7 @@ jobs:
           done
           xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$RUNNER_TEMP/write.mp4" &
           recorder=$!
-          pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/write.yaml && wrote=0 || wrote=1
+          pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/write.yaml ios-checks/documents/moving.yaml && wrote=0 || wrote=1
           kill -INT $recorder; wait $recorder || true
           mv "$RUNNER_TEMP/write.mp4" apps/client/ios-checks/results/ || true
           xcrun simctl io "$DEVICE" screenshot apps/client/ios-checks/screenshots/at-the-end.png || true

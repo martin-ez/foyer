@@ -39,6 +39,11 @@ export function inertWhen(inert: boolean): { inert?: true } {
   return inert ? { inert: true } : {};
 }
 
+/** Props that have screen readers say a view is a picture, and what it shows. */
+export function saidAsPicture(shows: string): ViewProps {
+  return { role: "img", "aria-label": shows };
+}
+
 /** Opens with Enter what has the role of a link. React Native for Web leaves the key to the
  *  browser there, which only follows real links. */
 export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {

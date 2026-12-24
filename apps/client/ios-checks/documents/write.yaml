@@ -1,19 +1,9 @@
+# The points are those of the iPad Pro 11-inch held upright. The page it renames gets its name back,
+# and what it adds stays.
 appId: io.github.martin-ez.foyer
 name: Someone writes in the new app with the iPad's keyboard
 ---
-- runFlow: ../steps/open.yaml
-- waitForAnimationToEnd
-- tapOn: Sign in without Google
-- extendedWaitUntil:
-    visible: Settings
-    timeout: 180000
-- tapOn: Settings
-- scrollUntilVisible:
-    element: Add made-up pages
-- tapOn: Add made-up pages
-- extendedWaitUntil:
-    visible: The made-up pages are in the menu
-    timeout: 30000
+- runFlow: steps/open-with-pages.yaml
 - tapOn: Christmas
 - extendedWaitUntil:
     visible: .*Dinner menu.*
@@ -84,3 +74,8 @@ name: Someone writes in the new app with the iPad's keyboard
 - waitForAnimationToEnd
 - assertNotVisible: Search everything
 - takeScreenshot: write-found-ipad
+- tapOn: Title
+- eraseText: 20
+- inputText: Dinner menu
+- tapOn: Stop typing
+- assertVisible: .*Dinner menu.*

@@ -1,0 +1,22 @@
+appId: io.github.martin-ez.foyer
+name: The new app shows Google Calendar connected, and an event added in Google
+---
+- runFlow: steps/open-with-pages.yaml
+- runScript: steps/connect-google.js
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Google Calendar
+- waitForAnimationToEnd
+- takeScreenshot: new-app-google-calendar-ipad
+- evalScript: ${output.title = 'Vet ' + Date.now().toString(36)}
+- runScript:
+    file: steps/add-in-google.js
+    env:
+      TITLE: ${output.title}
+- tapOn: Today
+- extendedWaitUntil:
+    label: Wait for the household's next read of Google's calendars, within a minute
+    visible: .*${output.title}.*
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-google-event-ipad

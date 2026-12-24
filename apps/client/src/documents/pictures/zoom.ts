@@ -4,6 +4,9 @@ export type Size = { width: number; height: number };
 /** A place, in points from the middle of the screen's part a picture shows in. */
 export type Point = { x: number; y: number };
 
+/** A place on the screen, as events have it. */
+export type Place = { clientX: number; clientY: number };
+
 /** How many times larger than usual a picture shows, and how far its middle is from where it
  *  usually is. */
 export type Zoom = Point & { scale: number };

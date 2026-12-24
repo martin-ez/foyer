@@ -24,6 +24,8 @@ import { drawingPicture, type ReportForMember, reportFor } from "../conversion/r
 import { Conversion, type Step } from "../conversion/run";
 import { todaysStore } from "../conversion/todays-store";
 import { beingRestored, CopyLoader, type LoadingCopy } from "../load-copy";
+import { isLocalBackend } from "../local";
+import { isOfflineLocally, takeOfflineLocally } from "../offline";
 import { rollBackAtNextStart } from "../rollback";
 import type { LiveSession, Member } from "../sessions";
 import type { MovedGoogle, MovedSignIns } from "../switch/new-store";
@@ -144,7 +146,9 @@ export class Documents extends DurableObject<Env> {
     if (!memberId || !sessionId || !deviceId || request.headers.get("Upgrade") !== "websocket") {
       return new Response(null, { status: 400 });
     }
-    if (this.#isPartial()) return new Response(null, { status: 503 });
+    if (this.#isPartial() || isOfflineLocally(memberId, Date.now())) {
+      return new Response(null, { status: 503 });
+    }
     this.join({ id: memberId, name: decodeURIComponent(memberName ?? "") });
     this.#takeCurrency(request.headers.get("Accept-Language"));
     const { 0: device, 1: household } = new WebSocketPair();
@@ -269,6 +273,34 @@ export class Documents extends DurableObject<Env> {
   /** Takes an email off the household's allowlist on a local backend until it restarts. */
   removeFromAllowlistLocally(email: string): void {
     this.#signIns.removeFromAllowlistLocally(email);
+  }
+
+  /** Takes members offline on a local backend for some seconds, as if their devices lost their
+   *  connection. Zero seconds ends it. Does nothing on a deployed backend. */
+  takeOfflineLocally(memberIds: readonly string[], seconds: number): void {
+    if (!isLocalBackend()) return;
+    const now = Date.now();
+    const connected = this.#live.connected();
+    for (const memberId of memberIds) {
+      takeOfflineLocally(memberId, seconds, now);
+      if (!isOfflineLocally(memberId, now)) continue;
+      for (const socket of connected.get(memberId) ?? []) {
+        this.#live.close(socket, 1001, "Taken offline for a check.", now);
+      }
+    }
+  }
+
+  /** Ends every session of members on a local backend, as if they had signed out on each of their
+   *  devices. Does nothing on a deployed backend. */
+  endSessionsLocally(memberIds: readonly string[]): void {
+    if (!isLocalBackend()) return;
+    const connected = this.#live.connected();
+    for (const memberId of memberIds) {
+      this.#signIns.sessions.endAllOf(memberId);
+      for (const socket of connected.get(memberId) ?? []) {
+        this.#live.close(socket, syncCloseCodes.signedOut, "Nobody is signed in.", Date.now());
+      }
+    }
   }
 
   /** Starts a session for a member and returns its token. */

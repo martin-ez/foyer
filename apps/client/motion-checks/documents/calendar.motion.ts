@@ -1,6 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
-import { takesHold } from "../../src/documents/calendar/grip";
+import { calendarHoldTakes } from "../../src/documents/frame/finger";
 import {
   addMadeUpPages,
   fingerOn,
@@ -88,7 +88,7 @@ test("holds something over a day's hours", async ({ page, measure }) => {
   const undo = page.getByRole("button", { name: "Undo" });
 
   await measure("moves something over the hours of the new app's day", {
-    hold: takesHold,
+    hold: calendarHoldTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
       await expect(page.getByRole("link", { name: /^Sofa delivery, 15:30/ })).toBeVisible();

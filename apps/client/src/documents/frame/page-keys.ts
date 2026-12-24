@@ -8,6 +8,14 @@ export function followKeys(pressed: (key: PageKey) => void): () => void {
   return followPressed(pressed);
 }
 
+/** Hears the keys pressed anywhere before the page does, until what it gives is called. The page
+ *  does nothing with those that `pressed` says it did something with. */
+export function followKeysFirst(pressed: (key: Key) => boolean): () => void {
+  return followPressed((key) => {
+    if (pressed(key)) key.preventDefault();
+  }, true);
+}
+
 /** Has a field do what `press` does with its keys, which says whether it did anything, before the
  *  field and the page do. iPadOS tells a field only of what's typed in it, so Escape and the arrows
  *  come by way of the page. */

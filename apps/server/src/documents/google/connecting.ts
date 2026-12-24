@@ -1,8 +1,14 @@
+import { fakeGoogle } from "../../fake-google";
 import { type GoogleClient, googleCallbackPath } from "../../google";
-import { calendarClient, connectingAddress } from "../../google-calendar";
+import {
+  calendarClient,
+  calendarScope,
+  connectingAddress,
+  otherCalendarsScopes,
+} from "../../google-calendar";
 import { isLocalAddress, isLocalBackend } from "../../local";
 import { newSecret, sha256, toBase64Url } from "../../secrets";
-import { householdOfCall, sessionIn } from "../../signed-in";
+import { householdNameOf, householdOfCall, sessionIn } from "../../signed-in";
 import { documentsOf } from "../sync";
 import type { Connected } from "./access";
 
@@ -10,9 +16,11 @@ import type { Connected } from "./access";
 export type ConnectingApp = "web" | "ipad";
 
 const statePrefix = "foyer-calendar.";
+const allScopes = ["openid", calendarScope, ...otherCalendarsScopes].join(" ");
 const lifetime = 10 * 60 * 1000;
 const keyLabel = "Foyer: connecting a Foyer calendar";
 const allowingPath = "/auth/dev/allow-google-calendar";
+const connectingPath = "/auth/dev/connect-google-calendar";
 
 type Connecting = { memberId: string; app: ConnectingApp; timeZone: string; expiresAt: number };
 
@@ -40,11 +48,13 @@ export async function startConnecting(
 }
 
 /** Answers Google's return to the backend after it asked for access to a Foyer calendar, and on a
- *  local backend, the address that lets the household turn on Google Calendar without switching.
- *  Gives null for any other request. */
+ *  local backend, the addresses that let the household turn on Google Calendar without switching,
+ *  and that connect a member to the fake Google. Gives null for any other request. */
 export async function handleGoogleCalendar(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  if (url.pathname === allowingPath && isLocalBackend() && isLocalAddress(url)) {
+  const isLocal = isLocalBackend() && isLocalAddress(url);
+  if (url.pathname === connectingPath && isLocal) return connectLocally(request, url);
+  if (url.pathname === allowingPath && isLocal) {
     if (!(await sessionIn(request))) return new Response("Nobody is signed in.", { status: 401 });
     await documentsOf(request).allowGoogleCalendar(url.searchParams.get("allowed") !== "no");
     return backTo(`${url.origin}/new/settings`);
@@ -54,6 +64,27 @@ export async function handleGoogleCalendar(request: Request): Promise<Response |
   return request.method === "GET"
     ? finishConnecting(request, url)
     : new Response(null, { status: 405 });
+}
+
+async function connectLocally(request: Request, url: URL): Promise<Response> {
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const household = householdOfCall({ requestHeader: request.headers, url: request.url });
+  const member = await household.joinWithoutGoogle(url.searchParams.get("email") ?? "");
+  if (!member) return new Response("Nobody in the household has that email.", { status: 400 });
+  const subject = (await household.googleSubjectOf(member.id)) ?? "";
+  const store = documentsOf(request);
+  await store.join({ id: member.id, name: member.name });
+  await store.allowGoogleCalendar(true);
+  const connected = await store.connectGoogle(member.id, {
+    subject,
+    code: fakeGoogle.codeFor(subject, allScopes, householdNameOf(request.headers, url)),
+    codeVerifier: newSecret(),
+    redirectUri: `${url.origin}${googleCallbackPath}`,
+    timeZone: url.searchParams.get("time-zone") ?? "UTC",
+  });
+  return connected === "connected"
+    ? new Response(null, { status: 204 })
+    : new Response(`The fake Google didn't let Foyer in: ${connected}`, { status: 409 });
 }
 
 async function finishConnecting(request: Request, url: URL): Promise<Response> {

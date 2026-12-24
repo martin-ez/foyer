@@ -1,6 +1,6 @@
 import { type HostInstance, StyleSheet } from "react-native";
 import { type MoveStart, moveViews } from "../../../modules/documents";
-import { scrollToShow } from "./nearest";
+import { scrollerAround } from "../frame/scroller";
 import {
   framesOf,
   isFromCorner,
@@ -11,14 +11,17 @@ import {
 
 type Styles = Record<string, unknown>;
 
-type OnIpad = HTMLElement & HostInstance & { scrollTo?: (to: { y: number }) => void };
+type OnIpad = HTMLElement &
+  HostInstance & { scrollTo?: (to: { y: number; animated: boolean }) => void };
 
 /** Gives the views of the iPad what a browser's elements do that React Native's leave out, so that
  *  what moves, measures and listens to a page is the same code in both: writing styles on them,
- *  running keyframes, listening to their events, scrolling them and following their size. */
+ *  running keyframes, listening to their events, scrolling them and to them, following their size
+ *  and finding the one around another by its data or its role. */
 export function completeElements(): void {
   const prototype = HTMLElement.prototype;
-  const scrollTop = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+  const native = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+  const scrollTop = (element: OnIpad): number => scrolledTo(element) ?? native?.get?.call(element);
   Object.defineProperties(prototype, {
     ...Object.getOwnPropertyDescriptors(Listens),
     style: { configurable: true, get: styleOf },
@@ -26,23 +29,62 @@ export function completeElements(): void {
     scrollIntoView: { configurable: true, value: scrollIntoView },
     scrollTop: {
       configurable: true,
-      get: scrollTop?.get,
-      set(this: OnIpad, y: number) {
-        this.scrollTo?.({ y, ...atOnce });
+      get(this: OnIpad) {
+        return scrollTop(this);
+      },
+      set(this: OnIpad, to: number) {
+        const y = Math.max(0, Math.min(to, this.scrollHeight - this.clientHeight));
+        if (y === scrollTop(this)) return;
+        scrolled.set(this, { y, at: performance.now() });
+        this.scrollTo?.({ y, animated: false });
       },
     },
+    scrollBy: {
+      configurable: true,
+      value(this: OnIpad, { top = 0, behavior }: ScrollToOptions) {
+        this.scrollTo?.({ y: scrollTop(this) + top, animated: behavior === "smooth" });
+      },
+    },
+    closest: { configurable: true, value: closest },
+    getAttribute: { configurable: true, value: attributeOf },
   });
   globalThis.ResizeObserver ??= SizeFollower;
 }
 
-const atOnce = { animated: false };
+const nativeKnowsAfter = 100;
 
-function scrollIntoView(this: OnIpad): void {
-  let over = this.parentElement as OnIpad | null;
-  while (over && !over.scrollTo) over = over.parentElement as OnIpad | null;
-  if (!over) return;
-  const by = scrollToShow(this.getBoundingClientRect(), over.getBoundingClientRect());
-  if (by !== 0) over.scrollTop += by;
+const scrolled = new WeakMap<HTMLElement, { y: number; at: number }>();
+
+function scrolledTo(element: HTMLElement): number | null {
+  const last = scrolled.get(element);
+  return last && performance.now() - last.at < nativeKnowsAfter ? last.y : null;
+}
+
+function closest(this: Element, selector: string): Element | null {
+  const wanted = [...selector.matchAll(/\[([\w-]+)(?:=([\w-]+))?\]/g)];
+  for (let at: Element | null = this; at; at = at.parentElement) {
+    for (const [, name = "", value] of wanted) {
+      const has = attributeOf.call(at, name);
+      if (has !== null && (value === undefined || value === has)) return at;
+    }
+  }
+  return null;
+}
+
+function attributeOf(this: Element, name: string): string | null {
+  const props = propsOf(this);
+  const ofData = /^data-(.+)/.exec(name)?.[1];
+  const value = ofData ? props.dataSet?.[nameInReactNative(ofData)] : props[name];
+  return typeof value === "string" ? value : null;
+}
+
+function scrollIntoView(this: HTMLElement): void {
+  const scroller = scrollerAround(this);
+  const [own, shown] = [this.getBoundingClientRect(), scroller.getBoundingClientRect()];
+  const above = own.top - shown.top;
+  const below = own.bottom - shown.bottom;
+  if (above < 0) scroller.scrollTop += above;
+  else if (below > 0) scroller.scrollTop += Math.min(above, below);
 }
 
 const { addEventListener, removeEventListener, dispatchEvent } = EventTarget.prototype;
@@ -159,10 +201,12 @@ class SizeFollower {
   }
 }
 
+type Props = Record<string, unknown> & { style?: Styles; dataSet?: Record<string, unknown> };
+
 type Drawn = {
   __nativeTag: number;
   __internalInstanceHandle?: {
-    stateNode?: { canonical?: { currentProps?: { style?: Styles } } };
+    stateNode?: { canonical?: { currentProps?: Props } };
   };
 };
 
@@ -171,8 +215,12 @@ export function tagOf(element: object): number {
   return (element as Drawn).__nativeTag;
 }
 
-/** What the styles that React gave a view say now. */
-export function stylesOf(element: HTMLElement): Styles {
-  const handle = (element as unknown as Drawn).__internalInstanceHandle;
-  return StyleSheet.flatten(handle?.stateNode?.canonical?.currentProps?.style ?? {}) as Styles;
+/** The styles a view was drawn with, before any that were written on it. */
+export function stylesOf(element: object): Styles {
+  return (StyleSheet.flatten(propsOf(element).style) ?? {}) as Styles;
+}
+
+function propsOf(element: object): Props {
+  const handle = (element as Drawn).__internalInstanceHandle;
+  return handle?.stateNode?.canonical?.currentProps ?? {};
 }

@@ -8,6 +8,16 @@ export function followKeys(pressed: (key: PageKey) => void): () => void {
   return () => window.removeEventListener("keydown", pressed);
 }
 
+/** Hears the keys pressed anywhere before the page does, until what it gives is called. The page
+ *  does nothing with those that `pressed` says it did something with. */
+export function followKeysFirst(pressed: (key: Key) => boolean): () => void {
+  const first = (event: KeyboardEvent) => {
+    if (pressed(event)) event.stopPropagation();
+  };
+  window.addEventListener("keydown", first, true);
+  return () => window.removeEventListener("keydown", first, true);
+}
+
 /** Has a field do what `press` does with its keys, which says whether it did anything, before the
  *  field and the page do. */
 export function useKeysIn(

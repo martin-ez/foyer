@@ -183,6 +183,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     right: spacing.edge,
     top: 0,
     bottom: 0,
-    pointerEvents: "none",
+    pointerEvents: "box-none",
   },
 }));

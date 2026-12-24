@@ -1,0 +1,10 @@
+# Closes the app and opens it from Expo's development server with everything it keeps, as someone
+# who opens it later does.
+appId: io.github.martin-ez.foyer
+---
+- launchApp:
+    arguments:
+      --initialUrl: ${EXPO_SERVER}
+      -EXDevMenuIsOnboardingFinished: true
+      -EXDevMenuShowsAtLaunch: false
+      -EXDevMenuShowFloatingActionButton: false

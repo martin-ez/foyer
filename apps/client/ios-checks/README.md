@@ -36,4 +36,30 @@ Development builds follow `foyer://dev/` links where the app is, without opening
 
 ## The new app's flows
 
-The new app's flows are in `documents/`, apart from today's as the two apps are, and only run when named: `pnpm --filter @foyer/client check-ios-simulator ios-checks/documents`. They need a build that opens the new app, and Expo's server started for it too, both with `EXPO_PUBLIC_IPAD_APP=new`, as [Development](../../../docs/development.md#the-ipad-simulator) explains. They open the app with `steps/open.yaml`, and fill it with "Add made-up pages" in Settings, which development builds have. The hooks above are today's app's. A tap on a line's words puts the caret in them, and a tap on an item's row opens its page, but puts the caret in its name while someone types on the page: open it then by its arrow, "Open" and its name. Every field has the label of its row's kind, such as "Heading", so a flow that taps a kind in a list should pick one the page has no row of. What a flow types keeps every letter, so it needs no `steps/type.yaml`. Maestro can't hold ⌘, ⌥ or ⇧: press those keys by hand, with the simulator's **I/O > Input > Send Keyboard Input to Device** on, so that it doesn't take them itself.
+The new app's flows are in `documents/`, apart from today's as the two apps are, and only run when named: `pnpm --filter @foyer/client check-ios-simulator ios-checks/documents`. They need a build that opens the new app, and Expo's server started for it too, both with `EXPO_PUBLIC_IPAD_APP=new`, as [Development](../../../docs/development.md#the-ipad-simulator) explains. The hooks above are today's app's.
+
+- **Starting:** `documents/steps/open-with-pages.yaml` opens the app afresh, signs in, and shows Today with the made-up pages. Settings has "Add made-up pages" in development builds, and adds them again each time, so the step adds them only when Today doesn't have them. It unticks the tasks that flows tick, "Pay the plumber", "Order the goose" and "Wrap the small presents".
+- **Opening the app again** with what it keeps: `documents/steps/open-again.yaml`.
+- **Offline:** `steps/take-offline.js`, as [above](#offline). The menu's "Offline" shows while the app is.
+- **Ending the session,** as signing out on every device would: `documents/steps/end-sessions.js`.
+- **Google Calendar:** `documents/steps/connect-google.js` connects the member to the fake Google without its page, and `documents/steps/add-in-google.js` adds the event `TITLE`, today at 12:00, to their calendar there. Foyer reads it within a minute.
+- **Holding and dragging:** a `swipe` that takes 50 ms or more for each point it covers rests long enough on what it starts on to lift it, then drags it, such as 5000 ms for a row's place. Give its points as whole numbers. A quicker swipe scrolls, or goes back.
+- **Typing:** a tap on a line's words puts the caret in them. A tap on an item's row opens its page, but puts the caret in its name while someone types on the page: open it then by its arrow, "Open" and its name. Every field has the label of its row's kind, such as "Heading", so tap a kind in the "/" list by all it says, "H, Heading". What a flow types keeps every letter, so it needs no `steps/type.yaml`.
+- **A keyboard's keys:** Maestro can't hold ⌘, ⌥ or ⇧. Press those keys by hand, with the simulator's **I/O > Input > Send Keyboard Input to Device** on, so that it doesn't take them itself. Run the flows first: once such keys reach a simulator, it no longer shows the keyboard on its screen, until it's erased.
+- **The iPad's photo picker** is an app of its own, so Maestro finds nothing in it, and taps before it has drawn its photos do nothing: tap its points, and again until the photo is on the page, as `moving.yaml` does. Every simulator comes with photos.
+- **Part of what's found:** give `tapOn` a `point` beside its `text` when something else lies over the middle, as an all-day bar does over its day's heading.
+
+## The switch's flows
+
+The flows in `switch/` move the local household from today's app to the new one, and end by going back, whatever happens. They use both apps, so they're in a folder of their own, and only run when named, with the new app's build installed:
+
+1. Set `RESTORE_TOKEN` in `apps/server/.dev.vars` to any word, and start the local backend.
+2. Start Expo's server for the new app, as for its own flows: `EXPO_PUBLIC_IPAD_APP=new pnpm --filter @foyer/client start`.
+3. Start another for today's app: `pnpm --filter @foyer/client start --port 8082`. The flows open today's app from it in the same build, as if it were installed over the new one. `TODAYS_METRO_PORT` names another port.
+4. Run `pnpm --filter @foyer/client check-ios-simulator ios-checks/switch`.
+
+- `switched.yaml` checks that the new app lists what today's app never sent, and that today's app sends the rest once the household has gone back.
+- `restored.yaml` checks that the iPad downloads a restored household again and sends what it hadn't sent. A copy is restored, since a local backend can't go back to a moment.
+- `switch/steps/take.js` takes the switch's steps named in `STEPS`, such as `freeze convert switch`, as the scripts in [Switching](../../../docs/switching.md) do. `copy` makes a copy, `load` restores it, and `back` goes back from wherever the household got to.
+
+Converting replaces what the new app's store holds, the made-up pages included, so don't keep anything there that you need.

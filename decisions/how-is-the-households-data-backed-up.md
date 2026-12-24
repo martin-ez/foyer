@@ -1,5 +1,5 @@
 # How is the household's data backed up?
-Decided in #56, #230, #732, #1035, #1051 and #1082
+Decided in #56, #230, #732, #1035, #1051, #1082 and #1130
 
 **Applies when:** adding or changing what either store of the household holds, adding a storage change, changing the household's alarm, or restoring the household.
 
@@ -21,6 +21,7 @@ Decided in #56, #230, #732, #1035, #1051 and #1082
   - The script calls the deployed backend at `POST /restore` with the Worker secret `RESTORE_TOKEN` as a bearer token. Without that secret, the backend refuses every request there. `{"list": true}` answers with the finished copies' names, newest first, and whether the household has switched, as `{"copies": [...], "hasSwitched": false}`.
   - **Rolling back:** `--at <time>` sends `{"at": "<time>"}`. The household rolls back, restarts, and takes a new generation, since the rollback brings back the old one.
   - **Loading a copy:** `--copy <name>`, or `--copy latest` for the newest, sends `{"copy": "<name>"}` until the answer says it is done. The first request empties the database and makes its tables as they were after the copy's last storage change. Each next one loads a chunk, each table after those its rows refer to; a row referring to one the copy lacks, as when it changed during the copy, is left out. The last runs the storage changes newer than the copy's, and gives the household a new generation. Google's tokens are empty, so every member connects Google again, and Foyer finds its calendars and events where they were, by the ids the copy kept. Google tokens that were waiting to be revoked are kept through the load, and still revoked after it.
+  - **Google stays right about events** after either restore, in the new app: once a member's Google Calendar is connected, whatever was deleted, added or changed in Foyer's calendars since that moment comes back from Google. So a restore can't bring back an event that was deleted since.
   - While a copy loads, the household refuses sync connections and calls, without ending any session, and its alarm does nothing. It can't go back to today's store until the copy is loaded.
   - **Into a preview:** `pnpm --filter @foyer/server preview --copy latest` deploys the preview with a restore token made for it alone, then loads the copy there (`how-do-changes-reach-the-household.md`). Only people on the allowlist can open what it holds.
 - **Generation:** the `household` table's `generation` is a UUID version 7 made at each restore. In today's store it's empty until the first. A new generation closes every connection, and devices download the household again (`how-do-devices-stay-in-sync.md`).
@@ -33,6 +34,7 @@ Decided in #56, #230, #732, #1035, #1051 and #1082
 - A picture kept as a file costs an alarm run no encoding, where 1.5 MB in base64 took about 40 ms of CPU to write and 90 ms to read (#1035). Kept inside its copy, a copy is complete on its own and goes with everything in it. With pictures at their 1.5 GB limit, four copies take about 6 GB, and both stores' together about 12 GB, more than is free, until today's are deleted (#1132).
 - Trying a change on the household's real data needs a copy where the change runs, and a preview is thrown away afterwards (#1035).
 - A due alarm put off by a later time would hold up Google's reads and writes by up to a week behind a copy (#500).
+- Keeping Google right about events after a restore needed nothing built (#1130).
 - Until the switch, the new store holds only a conversion of today's, which can be made again, and nobody's sign-ins, so a copy of it would lock everyone out.
 - Today's store keeps whether the household is frozen and has switched, so rolling it back after the switch would put everyone back in today's app (#1082).
 - A restore in the app would let anyone signed in wipe everyone's recent work; a token only the owner holds keeps it deliberate.
@@ -44,3 +46,5 @@ Decided in #56, #230, #732, #1035, #1051 and #1082
 - Each picture's files once, shared by every copy: less storage, but a mistake in deleting them would take a picture out of every copy.
 - A bucket of its own for previews: a branch could never write to the household's copies, but each copy tried would first be copied there.
 - Restoring from the app.
+- Making Foyer right about events after a restore, by writing each member's Foyer calendar again (#1130): it would also lose what they added or changed in Google since.
+- Turning Google Calendar off for everyone at a restore, so that connecting makes new calendars (#1130): events would show twice until each person deletes the old one.

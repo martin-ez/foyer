@@ -2,10 +2,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { SpaceTab } from "../design/marks";
-import { moveOnce } from "../design/motion";
+import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
-import { movesAreInstant } from "../design/reduced-motion";
 import { paces } from "../design/tokens";
 import { useFrame } from "./frame-context";
 import type { MenuSpace } from "./library";
@@ -36,13 +35,19 @@ export function MenuSpaces({
   order.current = ids;
   const glide = useRef(() => {
     const before = tops.current;
+    const top = list.current?.getBoundingClientRect().top ?? 0;
     tops.current = null;
-    for (const [id, row] of rows) {
-      const from = before?.get(id);
-      row.style.transform = "";
-      const by = (from ?? 0) - row.getBoundingClientRect().top;
-      if (from === undefined || Math.abs(by) < 1 || movesAreInstant()) continue;
-      moveOnce(row, paces.row, { translateY: track(by, 0) });
+    const lies = [...rows].map(([id, row]) => {
+      const rests = top + row.offsetTop;
+      return { row, by: (before?.get(id) ?? rests) - rests };
+    });
+    for (const { row, by } of lies) {
+      if (Math.abs(by) < 1) row.style.transform = "";
+      else {
+        const motion = new Motion(0);
+        const release = motion.bind(row, { translateY: track(by, 0) });
+        motion.to(1, paces.row, release);
+      }
     }
   }).current;
   useLayoutEffect(() => {
