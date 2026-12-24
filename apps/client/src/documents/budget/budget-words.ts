@@ -1,15 +1,16 @@
 import {
   amountWords,
   type BudgetOften,
+  budgetOftenWords,
   minorDigits,
   oftenOf,
-  parseRepeat,
+  oftenWords,
   roundAmountWords,
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { dayInSentence, listed, longDayWords } from "../household/date-words";
-import { everyWords, upperFirst, weekdayNames } from "../household/repeat-words";
+import { dayInSentence, longDayWords } from "../household/date-words";
+import { upperFirst } from "../household/repeat-words";
 
 /** An amount as the Budget shows it, and beside it what the plan has when a draft changes it. */
 export type Two = { now: string; was: string | null };
@@ -43,20 +44,14 @@ export function shareWords(share: number, least: string): string {
   return share < 0.01 ? least : `${Math.round(share * 100)}%`;
 }
 
-const words: Record<BudgetOften, { every: string; short: string }> = {
-  weekly: { every: "every week", short: "Weekly" },
-  fortnightly: { every: "every 2 weeks", short: "2 weeks" },
-  twiceMonthly: { every: "twice a month", short: "Twice a month" },
-  monthly: { every: "every month", short: "Monthly" },
-  quarterly: { every: "every 3 months", short: "3 months" },
-  yearly: { every: "every year", short: "Yearly" },
+const shortWords: Record<BudgetOften, string> = {
+  weekly: "Weekly",
+  fortnightly: "2 weeks",
+  twiceMonthly: "Twice a month",
+  monthly: "Monthly",
+  quarterly: "3 months",
+  yearly: "Yearly",
 };
-
-/** How often a budget item comes, as its sentence says it, such as "every 2 weeks". */
-export function oftenWords(repeat: string): string {
-  const often = oftenOf(repeat);
-  return often ? words[often].every : otherWords(repeat);
-}
 
 /** When a bill is due, now and from then on, to follow its name: "is due Fri 1 Jan, then every
  *  month". */
@@ -67,7 +62,7 @@ export function dueWords({ when, repeat }: Pick<Item, "when" | "repeat">, today:
 /** How often a budget item comes, in as few words as a tool has room for, such as "2 weeks". */
 export function shortOftenWords(repeat: string): string {
   const often = oftenOf(repeat);
-  return often ? words[often].short : upperFirst(otherWords(repeat).replace(/^every /, ""));
+  return often ? shortWords[often] : upperFirst(oftenWords(repeat).replace(/^every /, ""));
 }
 
 /** How often a budget item's amount comes, after the amount, with what that makes in a month when it
@@ -82,7 +77,7 @@ export function eachTimeWords(
 
 /** One of the choices of how often, as a button says it, such as "Every 2 weeks". */
 export function oftenChoice(often: BudgetOften): string {
-  return upperFirst(words[often].every);
+  return upperFirst(budgetOftenWords[often]);
 }
 
 /** A yearly rate from hundredths of a percent, such as "19.9%". */
@@ -111,11 +106,4 @@ export function aMonth(amount: number, currency: string): string {
 export function changesWords(changes: number): string {
   if (changes === 0) return "nothing changed yet";
   return `${changes} ${changes === 1 ? "change" : "changes"}`;
-}
-
-function otherWords(repeat: string): string {
-  const rule = parseRepeat(repeat);
-  if (!rule) return "";
-  const isOnDays = rule.frequency === "weekly" && rule.interval === 1 && rule.days.length > 0;
-  return isOnDays ? `every ${listed(rule.days.map((day) => weekdayNames[day]))}` : everyWords(rule);
 }

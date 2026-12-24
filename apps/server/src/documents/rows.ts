@@ -111,6 +111,52 @@ export function rowsInSpace(sql: SqlStorage, spaceId: string): Row["row"][] {
     );
 }
 
+/** The rows of a kind that a member sees and `where` holds for, whose own values start at `?2`. */
+export function rowsSeenBy<Kind extends RowKindSent>(
+  sql: SqlStorage,
+  memberId: string,
+  kind: Kind,
+  where = always,
+  ...values: SqlStorageValue[]
+): RowSent<Kind>[] {
+  const { from, seen, live } = sourceOf(kind);
+  const matches = `${from} WHERE ${seen} AND ${live} AND (${where})`;
+  return readRows(sql, kind, matches, memberId, ...values);
+}
+
+/** The rows of a kind that belong to an item, whoever sees it. */
+export function rowsOfItem<Kind extends "tick" | "occurrence" | "debtStatement">(
+  sql: SqlStorage,
+  itemId: string,
+  kind: Kind,
+): RowSent<Kind>[] {
+  const { table } = sourceOf(kind);
+  return readRows(sql, kind, `${table} WHERE ${table}.item_id = ?`, itemId);
+}
+
+/** The kinds of rows a device receives, but for word that something is gone. */
+export type RowKindSent = Exclude<Row["row"]["case"], "gone" | undefined>;
+
+/** A row of a kind, as a device receives it. */
+export type RowSent<Kind extends RowKindSent> = Extract<Row["row"], { case: Kind }>["value"];
+
+function readRows<Kind extends RowKindSent>(
+  sql: SqlStorage,
+  kind: Kind,
+  from: string,
+  ...values: SqlStorageValue[]
+): RowSent<Kind>[] {
+  const { columns, toRow } = sourceOf(kind);
+  return sql
+    .exec<Stored>(`SELECT ${columns} FROM ${from}`, ...values)
+    .toArray()
+    .map((stored) => toRow(stored).value as RowSent<Kind>);
+}
+
+function sourceOf(kind: RowKindSent): Source {
+  return sources.find(({ table }) => table === tables[kind]) as Source;
+}
+
 type Stored = Record<string, SqlStorageValue>;
 
 type Source = {
@@ -134,6 +180,23 @@ const seenHome = "(home.shared = 1 OR home.owner_id = ?1)";
 const everyone = "?1 != ''";
 
 const always = "true";
+
+const tables: Record<RowKindSent, string> = {
+  household: "household",
+  member: "members",
+  item: "items",
+  line: "lines",
+  tick: "ticks",
+  occurrence: "occurrences",
+  spacePosition: "space_positions",
+  debtStatement: "debt_statements",
+  budgetDraft: "budget_drafts",
+  budgetDraftChange: "budget_draft_changes",
+  budgetVersion: "budget_versions",
+  googleConnection: "google_connections",
+  otherCalendar: "other_calendars",
+  otherEvent: "other_events",
+};
 
 const sources: readonly Source[] = [
   source<{ currency: string; paint: string; google_calendar: number }>({

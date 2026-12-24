@@ -1,6 +1,12 @@
 export { budgetKindName, budgetKinds, budgetRule } from "../budget";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../dates";
-export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "../debt";
+export {
+  type DebtWorkedOut,
+  debtBalanceProblem,
+  debtRateLimit,
+  debtRateProblem,
+  wasPaidOffBefore,
+} from "../debt";
 export { isId, newId } from "../id";
 export { jpegSize } from "../jpeg";
 export {
@@ -100,8 +106,10 @@ export {
   type DayHolds,
   datesBetween,
   holdsOn,
+  occurrenceNow,
   onToday,
 } from "./days";
+export { isDoneBy, type TickedHousehold } from "./done-tasks";
 export {
   changesBackTo,
   draftNameLimit,
@@ -119,6 +127,7 @@ export {
   openDrafts,
   undoInDraft,
 } from "./drafting";
+export { descriptionOver } from "./from-google";
 export {
   defaultMemberColour,
   defaultPaint,
@@ -144,6 +153,7 @@ export {
 } from "./item";
 export { linkAlone, linkChoices, mentionsOf } from "./links";
 export {
+  amountDecimal,
   amountTyped,
   amountWords,
   minorDigits,
@@ -159,6 +169,7 @@ export {
   oftenOf,
   repeatOnceDue,
 } from "./often";
+export { type DatedEvent, otherEventsBetween } from "./other-events";
 export {
   type PictureFile,
   pictureFilesProblem,
@@ -183,6 +194,20 @@ export {
   repeatFromGoogle,
   repeatOn,
 } from "./repeat";
+export {
+  budgetOftenWords,
+  dayOfMonthWords,
+  dayOfYearWords,
+  everyWords,
+  isEveryDay,
+  isWorkdays,
+  listed,
+  oftenWords,
+  repeatUnits,
+  ruleWords,
+  scheduleWords,
+  weekdayNames,
+} from "./repeat-words";
 export {
   countedFrom,
   countedIn,
@@ -223,6 +248,7 @@ export {
   type SeriesItem,
 } from "./series";
 export { changeLaterOnes, makeTask, moveAll, ownItem } from "./series-actions";
+export { spacesInOrder } from "./spaces";
 export {
   buildsOn,
   deviceParameter,

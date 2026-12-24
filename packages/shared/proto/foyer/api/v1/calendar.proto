@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/document.proto";
+
+// Says what is when. Days are those of the connection's time zone. Its calls take a connection's key
+// and fail as AuthService says.
+service CalendarService {
+  // Returns what Today shows, in its order: late tasks first, then what's at an hour, then the rest.
+  rpc GetToday(GetTodayRequest) returns (GetTodayResponse);
+  // Returns what's on a day, in a week or in a month. Fails as an invalid argument for a date that
+  // isn't one.
+  rpc GetRange(GetRangeRequest) returns (GetRangeResponse);
+  // Says whether Google Calendar is connected for the member.
+  rpc GetGoogle(GetGoogleRequest) returns (GetGoogleResponse);
+  // Returns the calendars in the member's Google account but Foyer's own, asking Google. Fails as a
+  // failed precondition while Google Calendar isn't connected, or they didn't let Foyer read them,
+  // and as unavailable when Google can't be reached.
+  rpc ListOthers(ListOthersRequest) returns (ListOthersResponse);
+}
+
+message GetTodayRequest {}
+
+message GetTodayResponse {
+  // The day it is, such as "2026-12-22".
+  string today = 1;
+  repeated Item items = 2;
+  // What's today in the other Google calendars the member shows in Foyer.
+  repeated GoogleEvent events = 3;
+}
+
+// How much of the calendar to return.
+enum CalendarRange {
+  CALENDAR_RANGE_UNSPECIFIED = 0;
+  CALENDAR_RANGE_DAY = 1;
+  // From Monday to Sunday.
+  CALENDAR_RANGE_WEEK = 2;
+  CALENDAR_RANGE_MONTH = 3;
+}
+
+message GetRangeRequest {
+  CalendarRange range = 1;
+  // A day in it, such as "2026-12-22", or for a month, also the month, such as "2026-12". Empty for
+  // the one today is in.
+  string date = 2;
+}
+
+message GetRangeResponse {
+  // The day it is, such as "2026-12-22".
+  string today = 1;
+  // Every day asked for, in order.
+  repeated CalendarDay days = 2;
+  // What lasts several days, in the order it starts, which isn't on any of the days.
+  repeated CalendarEntry lasting = 3;
+  // Whether a month leaves out the member's other Google calendars, as they chose in Settings.
+  bool leaves_out_google = 4;
+}
+
+// What's on a day.
+message CalendarDay {
+  // The day, such as "2026-12-22".
+  string day = 1;
+  // What's at an hour, in the order it starts, then what isn't: tasks for that day and the rest.
+  repeated CalendarEntry entries = 2;
+}
+
+// Something on the calendar: an item, or an event in one of the member's other Google calendars.
+message CalendarEntry {
+  oneof entry {
+    Item item = 1;
+    GoogleEvent event = 2;
+  }
+}
+
+// An event in another of the member's Google calendars, which Foyer only shows.
+message GoogleEvent {
+  // Its title, "Busy" when the member only sees when they're busy, or empty when it has none.
+  string title = 1;
+  // The calendar it's in, as Google names it.
+  string calendar = 2;
+  When when = 3;
+}
+
+message GetGoogleRequest {}
+
+message GetGoogleResponse {
+  GoogleState state = 1;
+  // The names of the other Google calendars the member shows in Foyer.
+  repeated string showing = 2;
+  // Whether the calendar's month shows them too, as its days and weeks do.
+  bool others_in_month = 3;
+}
+
+// Whether Foyer keeps a calendar in the member's Google account in step.
+enum GoogleState {
+  GOOGLE_STATE_UNSPECIFIED = 0;
+  // The member hasn't connected it.
+  GOOGLE_STATE_OFF = 1;
+  GOOGLE_STATE_CONNECTED = 2;
+  // Google stopped letting Foyer in, until the member connects again.
+  GOOGLE_STATE_NEEDS_CONNECTING_AGAIN = 3;
+  // Google hasn't let Foyer make its calendar yet. Foyer keeps trying.
+  GOOGLE_STATE_CALENDAR_REFUSED = 4;
+  // This household can't connect Google Calendar.
+  GOOGLE_STATE_UNAVAILABLE = 5;
+}
+
+message ListOthersRequest {}
+
+message ListOthersResponse {
+  // In the order Google Calendar lists them.
+  repeated GoogleCalendar calendars = 1;
+}
+
+// A calendar in the member's Google account.
+message GoogleCalendar {
+  // Google's id for it.
+  string id = 1;
+  string name = 2;
+  // Whether the member shows it in Foyer.
+  bool shown = 3;
+  // Whether the member only sees when they're busy in it.
+  bool busy_only = 4;
+}

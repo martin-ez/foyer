@@ -1,10 +1,16 @@
-import { type DatedItem, datesBetween, holdsOn, timeOf, timeOfDay } from "@foyer/shared/documents";
+import {
+  type DatedEvent,
+  type DatedItem,
+  datesBetween,
+  holdsOn,
+  timeOf,
+  timeOfDay,
+} from "@foyer/shared/documents";
 import { dayOfWords, timeWords, whenWords } from "../household/date-words";
 import { type DatedFacts, datedFacts, spaceName } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
 import { type Block, blocksOf, firstHourOf } from "./day-layout";
 import {
-  type DatedEvent,
   type EventFacts,
   eventFacts,
   otherEventsBetween,

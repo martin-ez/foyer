@@ -9,6 +9,8 @@ export class Computer {
   written = "";
   kept: Kept | null = null;
   readonly opened: string[] = [];
+  /** The files the command saved, by name. */
+  readonly saved = new Map<string, Uint8Array>();
   readonly surroundings: Surroundings;
 
   /** Its browser opens pages unless `hasBrowser` says otherwise. */
@@ -44,6 +46,11 @@ export class Computer {
         forget: async () => {
           this.kept = null;
         },
+      },
+      saveNew: async (file, bytes) => {
+        if (this.saved.has(file)) return false;
+        this.saved.set(file, bytes);
+        return true;
       },
       openInBrowser: async (address) => {
         if (hasBrowser) this.opened.push(address);

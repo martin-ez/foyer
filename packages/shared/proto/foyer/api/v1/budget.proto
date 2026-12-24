@@ -1,0 +1,195 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/document.proto";
+import "google/protobuf/timestamp.proto";
+
+// Reads the Budget: what the household earns, spends and owes, which everyone in it sees. Amounts are
+// in the household's currency, as decimals such as "1250" or "12.50". Its calls take a connection's
+// key and fail as AuthService says.
+service BudgetService {
+  // Returns the plan as it is today, or with a draft laid over it. Fails as not found for a draft
+  // that doesn't exist or isn't open any more.
+  rpc Get(BudgetServiceGetRequest) returns (BudgetServiceGetResponse);
+  // Returns what a debt owes, and its statements. Fails as not found for something that isn't there,
+  // and as a failed precondition for something that isn't a debt.
+  rpc ListStatements(ListStatementsRequest) returns (ListStatementsResponse);
+  // Returns the open drafts, the oldest first.
+  rpc ListDrafts(ListDraftsRequest) returns (ListDraftsResponse);
+  // Returns what an open draft changes. Fails as Get does.
+  rpc GetDraft(GetDraftRequest) returns (GetDraftResponse);
+  // Returns the earlier plans, the last first. One is kept each time a draft becomes the plan.
+  rpc ListPlans(ListPlansRequest) returns (ListPlansResponse);
+  // Returns an earlier plan, as it was on its last day. Fails as not found when there's none with its
+  // id.
+  rpc GetPlan(GetPlanRequest) returns (GetPlanResponse);
+}
+
+message BudgetServiceGetRequest {
+  // The one kind to return, or unspecified for all of them.
+  BudgetKind kind = 1;
+  // The draft to lay over the plan, or empty for the plan.
+  string draft_id = 2;
+}
+
+message BudgetServiceGetResponse {
+  Budget budget = 1;
+  // The draft that's laid over the plan, and what the plan comes to without it.
+  Draft draft = 2;
+  BudgetSums planned = 3;
+}
+
+// The Budget on a day.
+message Budget {
+  // The day it's read on, such as "2026-12-22".
+  string on = 1;
+  // The household's currency, as an ISO 4217 code such as "USD", or empty until it has one.
+  string currency = 2;
+  // What all of it comes to, whichever kinds are returned.
+  BudgetSums sums = 3;
+  // Its kinds, in the order the Budget shows them.
+  repeated BudgetSection sections = 4;
+}
+
+// What the Budget comes to in a month.
+message BudgetSums {
+  // What comes in.
+  string income = 1;
+  // What goes out.
+  string out = 2;
+  // What's left, which is less than zero when more goes out than comes in.
+  string left = 3;
+}
+
+// One kind's section of the Budget.
+message BudgetSection {
+  BudgetKind kind = 1;
+  // What it comes to in a month.
+  string monthly = 2;
+  // Its items and headings, in order.
+  repeated BudgetRow rows = 3;
+}
+
+// Something in a section of the Budget.
+message BudgetRow {
+  oneof row {
+    Item item = 1;
+    // A heading over the rows after it.
+    Line heading = 2;
+  }
+  // What it comes to in a month: for a heading, everything under it.
+  string monthly = 3;
+  // What the draft does to it, or unspecified for nothing. What it removes comes to nothing.
+  DraftMark mark = 4;
+}
+
+// What a draft does to something in the Budget.
+enum DraftMark {
+  DRAFT_MARK_UNSPECIFIED = 0;
+  DRAFT_MARK_ADDED = 1;
+  DRAFT_MARK_CHANGED = 2;
+  DRAFT_MARK_REMOVED = 3;
+}
+
+// Changes to the Budget that the household tries out without changing the plan.
+message Draft {
+  // A UUID version 7.
+  string id = 1;
+  string name = 2;
+  // The name of the member who made it.
+  string made_by = 3;
+  google.protobuf.Timestamp made_at = 4;
+  // How many changes it makes.
+  int32 changes = 5;
+  // How many of its changes do nothing any more, because what they were to is gone from the plan.
+  int32 dropped = 6;
+}
+
+message ListStatementsRequest {
+  // The debt.
+  string item_id = 1;
+}
+
+message ListStatementsResponse {
+  // The debt, with what it comes to today.
+  Item debt = 1;
+  // The household's currency, as Budget.currency describes.
+  string currency = 2;
+  // The latest first.
+  repeated DebtStatement statements = 3;
+}
+
+// What a debt owed on a day, as its lender said.
+message DebtStatement {
+  // A UUID version 7.
+  string id = 1;
+  // The day, such as "2026-12-01".
+  string on = 2;
+  // What was owed at the end of it.
+  string balance = 3;
+  // The yearly rate from then on, as a percentage such as "19.9", or empty when it stayed the same.
+  string rate = 4;
+  // The name of the member who added it.
+  string set_by = 5;
+}
+
+message ListDraftsRequest {}
+
+message ListDraftsResponse {
+  repeated Draft drafts = 1;
+}
+
+message GetDraftRequest {
+  string id = 1;
+}
+
+message GetDraftResponse {
+  Draft draft = 1;
+  // The household's currency, as Budget.currency describes.
+  string currency = 2;
+  // What the Budget comes to with the draft, and as planned.
+  BudgetSums sums = 3;
+  BudgetSums planned = 4;
+  // In the order the Budget shows what they're to.
+  repeated DraftChange changes = 5;
+}
+
+// Something a draft adds, changes or removes.
+message DraftChange {
+  DraftMark mark = 1;
+  // What it is with the draft, or for something removed, what it was.
+  Row now = 2;
+  // What it is in the plan, for something that's changed.
+  Row planned = 3;
+  // The item whose document a line is in, or unset for a heading of the Budget and for an item.
+  Place in = 4;
+  // What its document says, for an item that's added.
+  repeated Line lines = 5;
+}
+
+message ListPlansRequest {}
+
+message ListPlansResponse {
+  repeated EarlierPlan plans = 1;
+}
+
+// The plan as it was until a draft took its place.
+message EarlierPlan {
+  // A UUID version 7.
+  string id = 1;
+  // The draft that took its place, by the name it had.
+  string until_draft = 2;
+  // When that was, and the name of the member who did it.
+  google.protobuf.Timestamp until = 3;
+  string changed_by = 4;
+}
+
+message GetPlanRequest {
+  string id = 1;
+}
+
+message GetPlanResponse {
+  EarlierPlan plan = 1;
+  Budget budget = 2;
+}

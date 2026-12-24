@@ -1,7 +1,6 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { tarEntry } from "@foyer/cli/tar";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { everyCommand } from "../../cli/src/roots";
 import type { Fetch, Surroundings } from "../../cli/src/surroundings";
 import { Computer } from "../../cli/test/computer";
 import { connectionsShare } from "../src/documents/connections";
@@ -73,26 +72,6 @@ const countingRequests = () => {
   };
   return { asked, fetch };
 };
-
-describe("the examples in the command's help", () => {
-  const examples = everyCommand().flatMap(({ path, command }) =>
-    command.examples.map(({ run, answer }) => ({ path, run, answer })),
-  );
-  const idIn = (text: string) => /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/.exec(text)?.[0] ?? "";
-
-  it.each(examples)("$run answers what it says", async ({ path, run, answer }) => {
-    const made = path === "auth login" ? computer() : await connected();
-
-    const { code, written } = await made.run(run);
-
-    expect(code).toBe(0);
-    const asInHelp = [codeIn, idIn].reduce(
-      (text, find) => (find(text) ? text.replaceAll(find(text), find(answer)) : text),
-      written,
-    );
-    expect(asInHelp).toBe(`${answer}\n`);
-  });
-});
 
 describe("logging in", () => {
   it("opens the page with the code in it, and names the connection after the computer", async () => {

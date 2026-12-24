@@ -8,7 +8,8 @@ export function closest(typed: string, names: readonly string[]): string {
   );
 }
 
-function distance(one: string, other: string): number {
+/** How many letters to add, drop, change or swap to make one text the other. */
+export function distance(one: string, other: string): number {
   let beforeLast: number[] = [];
   let last = Array.from({ length: other.length + 1 }, (_, count) => count);
   for (let i = 1; i <= one.length; i++) {

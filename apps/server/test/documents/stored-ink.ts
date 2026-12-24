@@ -43,7 +43,7 @@ export async function startAgainFrom(
 ): Promise<void> {
   await runInDurableObject(theStore(), (_, { storage: { sql } }) => {
     sql.exec("DELETE FROM migrations WHERE number > ?", storageChange);
-    dropWhatSearchKeeps(sql);
+    dropWhatCameLater(sql);
     sql.exec(`
       CREATE TABLE drawings (
         id TEXT PRIMARY KEY, item_id TEXT, space_id TEXT NOT NULL, width REAL NOT NULL,
@@ -65,12 +65,12 @@ export async function startAgainFrom(
   await evictDurableObject(theStore());
 }
 
-function dropWhatSearchKeeps(sql: SqlStorage): void {
+function dropWhatCameLater(sql: SqlStorage): void {
   const kept = sql
     .exec<{ type: string; name: string }>(
       `SELECT type, name FROM sqlite_master
        WHERE type = 'trigger' OR (type = 'table' AND name LIKE 'search_%')
-         OR name = 'lines_with_pictures'
+         OR name IN ('lines_with_pictures', 'lines_with_links')
        ORDER BY type DESC`,
     )
     .toArray();

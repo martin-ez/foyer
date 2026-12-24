@@ -5,6 +5,7 @@ import {
   readyRules,
   repeatingOf,
   repeatOn,
+  ruleWords,
 } from "@foyer/shared/documents";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
@@ -18,7 +19,7 @@ import { Words } from "../../design/words";
 import { useOpenThing } from "../../frame/open-things";
 import { useClock } from "../../household/clock";
 import { useView } from "../../household/household-context";
-import { endingWords, readyWords, ruleWords, upperFirst } from "../../household/repeat-words";
+import { endingWords, readyWords, upperFirst } from "../../household/repeat-words";
 import { useEditor } from "../editor-context";
 import type { ClosesList } from "./answers";
 import { CustomRepeat } from "./custom-repeat";

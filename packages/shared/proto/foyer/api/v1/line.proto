@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/document.proto";
+
+// Works with the lines of documents. Its calls take a connection's key and fail as AuthService says.
+service LineService {
+  // Returns the picture a line shows. Fails as not found when there's no such line, or the member
+  // can't see it, and as a failed precondition for a line that isn't a picture, or one whose file is
+  // still on its way from the device that added it.
+  rpc GetPicture(GetPictureRequest) returns (GetPictureResponse);
+}
+
+message GetPictureRequest {
+  string line_id = 1;
+}
+
+message GetPictureResponse {
+  // The line, with the picture's size and caption.
+  Line line = 1;
+  // The picture's file, a JPEG.
+  bytes jpeg = 2;
+}

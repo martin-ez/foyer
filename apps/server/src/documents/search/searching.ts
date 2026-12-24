@@ -18,9 +18,8 @@ export const answersWithin = 1_500;
 /** The most results a search returns. */
 export const mostResults = 50;
 
-/** What someone searches for: `limit` is the most to return, or 0 for `mostResults`, and
- *  `withWords` also finds what says the words themselves. */
-export type SearchFor = { typed: string; limit: number; withWords: boolean };
+/** What someone searches for. `withWords` also finds what says the words themselves. */
+export type SearchFor = { typed: string; withWords: boolean };
 
 /** Something a search found: its line that matches best, or an empty id for its title, what of it
  *  matches, and whether the model picked it. */
@@ -35,11 +34,11 @@ export type SearchFound = {
 export type Searched = { sql: SqlStorage; index: SearchIndex; models: Models };
 
 /** Finds what a member can see that's close in meaning to what they typed, best first, and with
- *  `withWords` what says the words, all in one list. */
+ *  `withWords` what says the words, all in one list. Gives all of it, however long. */
 export async function searchFor(
   { sql, index, models }: Searched,
   memberId: string,
-  { typed, limit, withWords }: SearchFor,
+  { typed, withWords }: SearchFor,
 ): Promise<SearchFound[]> {
   const asked = askedIn(typed);
   if (!asked) return [];
@@ -61,13 +60,12 @@ export async function searchFor(
       if (candidate) candidate.picked = index;
     }
   }
-  return bestFirst(candidates.map((candidate) => foundBy(candidate, withWords)))
-    .slice(0, limit > 0 ? Math.min(limit, mostResults) : mostResults)
-    .map(({ candidate }) => ({
-      itemId: candidate.page.id,
-      ...bestPlaceIn(candidate),
-      picked: candidate.picked !== null,
-    }));
+  const found = candidates.map((candidate) => foundBy(candidate, withWords));
+  return bestFirst(found).map(({ candidate }) => ({
+    itemId: candidate.page.id,
+    ...bestPlaceIn(candidate),
+    picked: candidate.picked !== null,
+  }));
 }
 
 type Candidate = {

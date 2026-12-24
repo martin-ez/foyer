@@ -1,6 +1,6 @@
-import { type Asked, readArguments } from "./arguments.ts";
+import { type About, type Asked, readArguments } from "./arguments.ts";
 import { exitCodes, Failure } from "./failure.ts";
-import { allHelp, commandHelp, firstScreen, helpAsData, rootHelp } from "./help.ts";
+import { allHelp, commandHelp, firstScreen, helpAsData, rootHelp, topicHelp } from "./help.ts";
 import type { Surroundings } from "./surroundings.ts";
 
 /** Does what someone typed after `foyer`, and gives the command's exit code. The answer is printed,
@@ -34,9 +34,10 @@ async function answerTo(asked: Asked, on: Surroundings): Promise<string> {
   }
 }
 
-function helpOn(about: Extract<Asked, { is: "help" }>["about"]): string {
+function helpOn(about: About): string {
   if (about === null) return firstScreen();
-  return "path" in about ? commandHelp(about) : rootHelp(about);
+  if ("path" in about) return commandHelp(about);
+  return "commands" in about ? rootHelp(about) : topicHelp(about);
 }
 
 function inJson(value: object): string {

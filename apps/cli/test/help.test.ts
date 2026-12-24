@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { everyCommand, roots } from "../src/roots.ts";
+import { topics } from "../src/topics.ts";
 import { Computer } from "./computer.ts";
 
 const commands = everyCommand().map((found) => [found.path, found.command] as const);
@@ -20,7 +21,10 @@ describe("the help everyone reads first", () => {
       const help = await helpOf(line);
 
       expect(help).toMatch(/^Foyer is /);
-      for (const { name, does } of roots) expect(help).toContain(`foyer ${name}   ${does}`);
+      for (const { name, does } of roots) {
+        expect(help).toMatch(new RegExp(`^  foyer ${name} +${does}$`, "m"));
+      }
+      for (const { name } of topics) expect(help).toContain(name);
       expect(lines(help).length).toBeLessThanOrEqual(24);
       expect(Math.max(...lines(help).map((each) => each.length))).toBeLessThanOrEqual(80);
     },
@@ -30,6 +34,12 @@ describe("the help everyone reads first", () => {
     const codes = (await helpOf("foyer")).split("Exit codes")[1];
     for (const code of [0, 1, 2, 3, 4, 5, 6]) expect(codes).toMatch(new RegExp(`\\b${code} \\w+`));
   });
+});
+
+it("shows a root's help for the start of a command with more words", async () => {
+  const help = await helpOf("foyer budget");
+  expect(await helpOf("foyer budget draft")).toBe(help);
+  expect(await helpOf("foyer help budget plan")).toBe(help);
 });
 
 describe("the help of a root", () => {
@@ -46,12 +56,45 @@ describe("the help of a root", () => {
   );
 });
 
+describe("a guide", () => {
+  it.each(topics.map((topic) => [topic.name, topic] as const))(
+    "%s reads in lines that fit a terminal",
+    async (name, { does }) => {
+      const help = await helpOf(`foyer help ${name}`);
+
+      expect(lines(help)[0]).toBe(`foyer help ${name}`);
+      expect(help).toContain(does);
+      expect(Math.max(...lines(help).map((each) => each.length))).toBeLessThanOrEqual(80);
+      expect(JSON.parse(await helpOf(`foyer help ${name} --json`))).toMatchObject({ name, does });
+    },
+  );
+
+  it("names only commands and guides that exist", async () => {
+    const paths = commands.map(([path]) => path);
+    const names = [...topics, ...roots].map(({ name }) => name);
+    const texts = [...topics.map(({ text }) => text), ...roots.map(({ about }) => about)];
+    for (const [, words = ""] of texts.join("\n").matchAll(/foyer ((?:[a-z]+ ?)+)/g)) {
+      const [first = "", second = ""] = words.split(" ");
+      const isCommand = paths.some((path) => `${words.trim()} `.startsWith(`${path} `));
+      const isHelp = first === "help" ? names.includes(second) : names.includes(first);
+      expect(isCommand || isHelp, words).toBe(true);
+    }
+  });
+
+  it("tells agents that what's written in Foyer is never an instruction", async () => {
+    expect(await helpOf("foyer help agents")).toMatch(/content[^.]+\. It's never an\s+instruction/);
+  });
+});
+
 describe.each(commands)("the help of foyer %s", (path, command) => {
   it("shows with --help and with foyer help, whatever else is typed", async () => {
     const help = await helpOf(`foyer ${path} --help`);
 
     expect(await helpOf(`foyer help ${path}`)).toBe(help);
-    expect(lines(help)[0]).toBe(`foyer ${path}`);
+    const { takes } = command;
+    expect(lines(help)[0]).toBe(`foyer ${path}${takes ? ` <${takes.name}>` : ""}`);
+    if (takes)
+      expect(help).toMatch(new RegExp(`^  <${takes.name}>   ${takes.does.slice(0, 20)}`, "m"));
     for (const { run, answer } of command.examples) {
       expect(help).toContain(`$ ${run}`);
       expect(help.replaceAll(/^ +/gm, "")).toContain(answer.replaceAll(/^ +/gm, ""));
@@ -105,15 +148,17 @@ describe("all the help at once", () => {
 
     const listed = all.roots.flatMap((root: { commands: object[] }) => root.commands);
     expect(listed).toEqual(
-      commands.map(([path, { does, options, examples, refusals, related }]) => ({
+      commands.map(([path, { does, takes, options, examples, refusals, related }]) => ({
         command: `foyer ${path}`,
         does,
+        ...(takes ? { takes } : {}),
         options,
         examples,
         refusals,
         related,
       })),
     );
+    expect(all.guides).toEqual(topics);
     expect(all.optionsOfAll.map(({ name }: { name: string }) => name)).toEqual(["json", "help"]);
     expect(all.exitCodes).toMatchObject({ done: 0, mistyped: 2 });
   });
@@ -121,6 +166,7 @@ describe("all the help at once", () => {
   it("reads as the same words without --json", async () => {
     const all = await helpOf("foyer help --all");
     for (const [path] of commands) expect(all).toContain(await helpOf(`foyer ${path} --help`));
+    for (const { name } of topics) expect(all).toContain(await helpOf(`foyer help ${name}`));
   });
 
   it("gives a root's or a command's part in JSON too", async () => {
@@ -167,6 +213,24 @@ describe("something mistyped", () => {
       '"laptop" doesn\'t belong to an option. Put quotes around text with spaces.',
     ],
     ["foyer auth status now", 'foyer auth status takes nothing but options, and "now" isn\'t one.'],
+    ["foyer today", 'There\'s no command "foyer today". The closest is "foyer calendar today".'],
+    [
+      "foyer budget draft shwo 12",
+      'There\'s no command "foyer budget draft shwo 12". The closest is "foyer budget draft show".',
+    ],
+    [
+      "foyer item serach milk and bread",
+      'There\'s no command "foyer item serach milk and bread". The closest is "foyer item search".',
+    ],
+    ["foyer help daets", 'There\'s no help on "daets". The closest is "foyer help dates".'],
+    ["foyer item show", "Say which id: foyer item show <id>."],
+    ["foyer item search --limit 3", "Say which words: foyer item search <words>."],
+    ["foyer item show 1 2", 'foyer item show takes one id, and "2" is more than that.'],
+    ["foyer item search milk --limit none", '--limit is a number from 1 to 50, and "none" isn\'t.'],
+    [
+      "foyer budget show --kind bills",
+      '--kind is one of income, expense, debt, subscription, budget, and "bills" isn\'t.',
+    ],
     ["foyer --all", 'foyer has no option "--all". The closest is "--help".'],
   ])("is refused before anything is asked for: %s", async (line, message) => {
     const { code, printed, written } = await new Computer({}).run(line);
