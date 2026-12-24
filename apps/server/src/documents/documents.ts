@@ -104,7 +104,6 @@ export class Documents extends DurableObject<Env> {
       isHere: (memberId) => this.#live.connected().has(memberId),
       sendChanges: (after) => this.#sendUpdates(after),
       whoLeft: (memberIds) => this.#signIns.whoLeft(memberIds),
-      todaysCalendars: () => bindings.HOUSEHOLD.getByName(ctx.id.name ?? "").spaceCalendars(),
       holdsCopy: holdsCopy(bindings),
     });
     this.#models = new Models((units) => countUnits(this.#sql, units, Date.now()));

@@ -1,5 +1,4 @@
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
-import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../../src/fake-google";
 import { captureClient, sessionClient } from "../backend";
@@ -50,24 +49,6 @@ async function setBackToTheSwitch(): Promise<void> {
   await evictDurableObject(theStore());
 }
 
-async function keepInThePaperAppsStore(calendarId: string): Promise<void> {
-  await runInDurableObject(env.HOUSEHOLD.getByName("household"), (_, { storage: { sql } }) => {
-    sql.exec(
-      `INSERT INTO members (id, email, google_subject, name, joined_at)
-       VALUES ('alex', 'member@example.com', 'dev:member@example.com', 'Alex', 0)`,
-    );
-    sql.exec(
-      `INSERT INTO spaces (id, kind, name, created_by, created_at)
-       VALUES ('home', 'shared', 'Home', 'alex', 0)`,
-    );
-    sql.exec(
-      `INSERT INTO space_calendars (space_id, member_id, google_calendar_id, name_in_google, created_at)
-       VALUES ('home', 'alex', ?, 'Foyer · Home', 0)`,
-      calendarId,
-    );
-  });
-}
-
 describe("a household that began in the paper app", () => {
   it("goes on with its sessions and capture keys", async () => {
     const app = await OpenApp.open(alex);
@@ -88,18 +69,6 @@ describe("a household that began in the paper app", () => {
 
     expect(device.household?.googleCalendar).toBe(true);
     expect(await new Account(device).connect()).toBe("connected");
-  });
-
-  it("isn't offered the calendars the paper app made in someone's Google account", async () => {
-    const account = new Account(new Device(alex.memberId));
-    await account.connect();
-    const papers = fakeGoogle.addOtherCalendar(account.subject, "Foyer · Home");
-    fakeGoogle.addOtherCalendar(account.subject, "Work");
-    await keepInThePaperAppsStore(papers);
-
-    const listed = await theStore().listOtherCalendars(alex.memberId);
-
-    expect(listed).toMatchObject([{ name: "Work" }]);
   });
 
   it("can only be rolled back to a moment since the switch", async () => {

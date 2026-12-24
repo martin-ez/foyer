@@ -434,7 +434,8 @@ export function migrate(storage: DurableObjectStorage, upTo = migrations.length)
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`The new store's migration ${number} failed: ${reason}`, { cause: error });
+      const failed = `Storage change ${number} in apps/server/src/documents/migrations.ts failed`;
+      throw new Error(`${failed}: ${reason}`, { cause: error });
     }
   });
 }

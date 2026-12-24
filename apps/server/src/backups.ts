@@ -22,8 +22,7 @@ export const inlineBlobLimit = 64 * 1024;
 export const copyRetryDelay = 15 * 60 * 1000;
 
 /** What copying needs to know of a store: the folder of the bucket that its copies are in, ending in
- *  a slash, or empty for the bucket itself, and the number of its latest change. A copy's name starts
- *  with its store's folder, so the stores' copies are never mistaken for each other. */
+ *  a slash, which their names start with, and the number of its latest change. */
 export type CopiedStore = { folder: string; latestSeq: (sql: SqlStorage) => number };
 
 /** What a finished copy holds, written last as `<name>/manifest.json`: the store's latest change and
