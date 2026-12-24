@@ -30,6 +30,16 @@ export async function addMadeUpPages(page: Page) {
   await expect(rowOf(page, "Pay the plumber")).toBeVisible();
 }
 
+/** Opens the page someone is on, titled `title`, again in a browser whose text is `size` large, where
+ *  16 is usual. */
+export async function reopenWithTextOf(page: Page, size: number, title: string) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Page.setFontSizes", { fontSizes: { standard: size } });
+  await page.reload();
+  await expect(titleOf(page, title)).toBeVisible();
+  await untilNothingMoves(page);
+}
+
 /** The id of the item or the space `name`, which its address ends with. */
 export async function idOf(page: Page, name: string): Promise<string> {
   const id = await page.evaluate((title) => {
