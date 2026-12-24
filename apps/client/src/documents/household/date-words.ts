@@ -7,6 +7,7 @@ import {
   timeOf,
   type WhenValue,
 } from "@foyer/shared/documents";
+import { dayAt } from "./clock";
 import type { Clock } from "./view";
 
 const words = {
@@ -38,6 +39,26 @@ export function dateWords(day: string, today: string): string {
 export function dateInYear(day: string, today: string): string {
   const [year, thisYear] = [day, today].map((each) => each.slice(0, 4));
   return `${shortDay(day)}${year === thisYear ? "" : ` ${year}`}`;
+}
+
+/** A day as a date with the whole name of its month, such as "2 December", with its year when it's
+ *  far from today. */
+export function fullDateWords(day: string, today: string): string {
+  const [month = ""] = monthWords(day).split(" ");
+  return `${dayNumber(day)} ${month}${yearIfFar(day, today)}`;
+}
+
+/** A moment that has passed, in milliseconds since 1970, in the middle of a sentence, such as
+ *  "5 minutes ago", "yesterday", "on Sunday" or "on 2 December". */
+export function agoWords(at: number, now: number): string {
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${countWords(minutes, "minute")} ago`;
+  const [day, today] = [dayAt(at), dayAt(now)];
+  const away = daysBetween(day, today);
+  if (away === 0) return `${countWords(Math.floor(minutes / 60), "hour")} ago`;
+  if (away === 1) return "yesterday";
+  return `on ${away < 7 ? inWords(day, words.weekday) : fullDateWords(day, today)}`;
 }
 
 /** A day in the middle of a sentence, such as "today" or "Fri 1 Jan". */

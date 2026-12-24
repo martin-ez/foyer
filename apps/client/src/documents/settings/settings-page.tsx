@@ -13,6 +13,8 @@ import { useStore } from "../frame/store";
 import { useHousehold, useView } from "../household/household-context";
 import { AddMadeUpPages } from "../made-up/add-made-up-pages";
 import { isLocalBackend } from "../made-up/local-backend";
+import { isWorking } from "./connected-apps";
+import { connectedApps } from "./connected-apps-of-household";
 import { GoogleCalendarPart } from "./google-calendar-part";
 import { chooseLook, type Look, look } from "./look";
 import { settingsIds } from "./pages";
@@ -23,7 +25,8 @@ import { usageReading } from "./usage-of-household";
 
 /** Settings: who is in the household and signing out, how Foyer looks on this device, the way to
  *  the household's paint, Google Calendar once the household can turn it on, the key of an iPhone's
- *  Shortcut, and how much of the free plan is used. On a local backend, also made-up pages. */
+ *  Shortcut, the apps that use Foyer as whoever is signed in, and how much of the free plan is used.
+ *  On a local backend, also made-up pages. */
 export function SettingsPage() {
   return (
     <PlacePage seed="me" name="Settings" hue="slate">
@@ -34,6 +37,7 @@ export function SettingsPage() {
       <PageRow id={settingsIds.paint} name="Paint" />
       <GoogleCalendarPart />
       <PageRow leads id={settingsIds.shortcut} name="Shortcut" />
+      <ConnectedAppsRow />
       <Heading words="Usage" />
       <Usage />
       <PageRow id={settingsIds.limits} name="All limits" />
@@ -95,6 +99,22 @@ function LookChooser() {
     <View style={styles.look}>
       <Chooser name="Look" choices={choices} chosen={chosen} onChoose={chooseLook} />
     </View>
+  );
+}
+
+function ConnectedAppsRow() {
+  const { apps } = useStore(connectedApps.known);
+  useEffect(() => {
+    connectedApps.read();
+  }, []);
+  const count = apps?.filter(isWorking).length ?? 0;
+  return (
+    <PageRow
+      leads
+      id={settingsIds.connectedApps}
+      name="Connected apps"
+      {...(count > 0 && { says: String(count) })}
+    />
   );
 }
 

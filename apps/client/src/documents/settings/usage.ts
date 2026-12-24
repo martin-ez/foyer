@@ -3,9 +3,16 @@ import { limitsLiftAt, pictureLimits } from "@foyer/shared/documents";
 /** How much of one of the free plan's limits is used. */
 export type Used = { used: number; limit: number };
 
-/** The limits that start again every day, and those that don't: everything stored, and the
- *  pictures alone. */
-export type Limit = "requests" | "liveUpdates" | "saves" | "reads" | "storage" | "pictures";
+/** The limits that start again every day, the part of them that connected apps may use, and those
+ *  that don't start again: everything stored, and the pictures alone. */
+export type Limit =
+  | "requests"
+  | "liveUpdates"
+  | "saves"
+  | "reads"
+  | "connections"
+  | "storage"
+  | "pictures";
 
 /** How much of each limit is used, but for those that can't be read here, when that was read and
  *  when the daily ones start again, in milliseconds since 1970. */
@@ -26,6 +33,7 @@ const names: Record<Limit, string> = {
   liveUpdates: "Real-time updates",
   saves: "Saves",
   reads: "Reads",
+  connections: "Connected apps",
   storage: "Storage",
   pictures: "Pictures",
 };
@@ -69,7 +77,7 @@ export function storageUsed(usage: Usage | null): ShownLimit {
 
 /** Every limit, with how much of it is used. */
 export function allLimits({ limits }: Usage): ShownLimit[] {
-  return [...daily, ...lasting].map((limit) => {
+  return [...daily, "connections" as const, ...lasting].map((limit) => {
     const used = limits[limit];
     if (!used) return shown(names[limit], null, unknown);
     const amount = lasting.includes(limit) ? bytes : count;
