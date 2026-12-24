@@ -1,5 +1,7 @@
+import { Dimensions } from "react-native";
 import { placeAt } from "../calendar/day-grounds";
 import { spotOf } from "../frame/drop-spots";
+import { elementUnder } from "../frame/page-pointers";
 import type { HoldHost } from "./hold";
 import type { Over } from "./holding";
 import { type PageRows, placeUnder } from "./place-under";
@@ -23,7 +25,7 @@ const onPage = { above: 62, left: -20, right: 46, follows: 0.6, inside: 34, clea
 export function carriedOnPage(host: HoldHost, from: Point): Carried {
   const { holding, scale, top, parts } = host;
   const { views } = holding;
-  const spacesTop = () => window.innerHeight - (views.spaces?.offsetHeight ?? 0);
+  const spacesTop = () => windowHeight() - (views.spaces?.offsetHeight ?? 0);
   return {
     placeCard: (card, { x, y }) => {
       const wereInside = holding.held.get()?.wereInside ?? false;
@@ -57,14 +59,14 @@ export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<Pa
   return {
     placeCard: (card, { x, y }) => show(card, x + across.left * scale, y + across.below * scale),
     scrolls: ({ y }) => {
-      const isLow = y > window.innerHeight - across.bottom * scale;
+      const isLow = y > windowHeight() - across.bottom * scale;
       return {
         page: under?.parts.scroll ?? null,
         way: y < across.top * scale ? -1 : isLow ? 1 : 0,
       };
     },
     over: ({ x, y }) => {
-      const element = document.elementFromPoint(x, y);
+      const element = elementUnder({ x, y });
       const spot = spotOf(element);
       under = [...pages].find(({ parts }) => parts.page?.contains(element)) ?? null;
       if (spot) return holding.takes(spot) ? { spot } : null;
@@ -86,6 +88,8 @@ export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<Pa
     },
   };
 }
+
+const windowHeight = () => Dimensions.get("window").height;
 
 function show(card: HTMLElement, left: number, down: number) {
   card.style.transform = `translate(${left}px, ${down}px) rotate(${leans}deg)`;

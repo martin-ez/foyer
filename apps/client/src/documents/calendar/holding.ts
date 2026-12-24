@@ -1,4 +1,6 @@
 import { addDays } from "@foyer/shared/documents";
+import { Dimensions } from "react-native";
+import { tapFinger } from "../design/haptics";
 import { Motion } from "../design/motion";
 import { leftEdge } from "../design/turning";
 import { staysWithin } from "../frame/finger";
@@ -91,7 +93,7 @@ export class Holding implements Holds {
         const [ground, held] = [this.#ground(), this.held.get()];
         if (!ground || !held) return;
         scrollNear(ground, from.y, y);
-        const isAtEnd = x > globalThis.innerWidth - leftEdge;
+        const isAtEnd = x > Dimensions.get("window").width - leftEdge;
         const by = sized ? 0 : x < leftEdge ? -1 : isAtEnd ? 1 : 0;
         atEdge = by === 0 ? 0 : atEdge + 1;
         this.#follow(ground, held, y, grab);
@@ -130,7 +132,10 @@ export class Holding implements Holds {
       return { at, minutes: held.minutes };
     };
     const next = place();
-    if (next.at !== held.at || next.minutes !== held.minutes) this.held.set({ ...held, ...next });
+    if (next.at !== held.at || next.minutes !== held.minutes) {
+      this.held.set({ ...held, ...next });
+      tapFinger();
+    }
     const from = window.getBoundingClientRect().top;
     const start = hours.getBoundingClientRect().top - from;
     if (next.at !== null) this.top.set(start + 1 + (next.at / 60 - firstHour) * hourTall);

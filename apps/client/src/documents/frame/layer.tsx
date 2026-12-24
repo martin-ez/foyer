@@ -10,6 +10,7 @@ import { JoinedRow } from "./joined-row";
 import { joinsOf, type LeftJoin } from "./joins";
 import { type PageParts, PagePartsContext, usePart } from "./parts";
 import { Pieces } from "./pieces";
+import { leavesTaps } from "./taken-finger";
 import { lastOf, levelAt, type Step, type Trail } from "./trail";
 
 /** One of the pages on the way to the one someone is on, or beside it, of which only those in
@@ -68,6 +69,7 @@ export const Layer = memo(
     return (
       <View
         ref={page}
+        {...leavesTaps}
         {...inertWhen(!front)}
         {...(box ? { role: "region", "aria-label": id === "calendar" ? "Calendar" : name } : {})}
         style={[

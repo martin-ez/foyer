@@ -5,6 +5,7 @@ import { sendPointers } from "../../../modules/documents";
 import { lookAtClock } from "../household/clock";
 import { NewApp } from "../new-app";
 import { tagOf } from "./elements";
+import { hearsPointers } from "./pointers";
 
 /** The new app on the iPad, with what a browser's window does around it: pointers for touches, and
  *  a clock that's right once someone touches it. */
@@ -18,7 +19,7 @@ export function WholeApp() {
         ref={root}
         collapsable={false}
         onTouchStartCapture={lookAtClock}
-        {...pointersReachListeners}
+        {...hearsPointers}
         style={StyleSheet.absoluteFill}
       >
         <NewApp />
@@ -26,12 +27,3 @@ export function WholeApp() {
     </SafeAreaProvider>
   );
 }
-
-const nothing = () => {};
-
-const pointersReachListeners = {
-  onPointerDown: nothing,
-  onPointerMove: nothing,
-  onPointerUp: nothing,
-  onPointerCancel: nothing,
-};

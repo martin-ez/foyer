@@ -4,22 +4,34 @@ import { track } from "../design/moved-look";
 import { holdMoving } from "../design/stillness";
 import { paces } from "../design/tokens";
 import { leftEdge } from "../design/turning";
-import { type Bounds, keptIn, type Point, unzoomed, type Zoom, zoomedTo } from "./zoom";
+import { followTogether } from "./fingers-together";
+import {
+  type Bounds,
+  keptIn,
+  type Place,
+  type Point,
+  unzoomed,
+  type Zoom,
+  zoomedTo,
+} from "./zoom";
 
 /** An opened picture and what's around it, for fingers to move. */
 export type Handled = {
   /** What takes the fingers, as large as the room there is for the picture. */
   stage: HTMLElement;
-  /** Moves all the pictures to the side, from 1 at the one before to -1 at the one after. */
+  /** Which of the pictures is in the middle, by its place among them, partway between two while they
+   *  move to the side. */
   across: Motion;
+  /** The place among them of the one that's opened. */
+  index: () => number;
   /** Moves them down, in points. */
   down: Motion;
   /** The picture that enlarges, and what its zoom stays within. */
   picture: () => HTMLElement | null;
   bounds: () => Bounds;
   canTurn: (by: 1 | -1) => boolean;
-  /** Told once another picture takes the place of this one, `at` that far to the side of it. */
-  turned: (by: 1 | -1, at: number) => void;
+  /** Told once another picture takes the place of this one. */
+  turned: (by: 1 | -1) => void;
   close: () => void;
 };
 
@@ -45,6 +57,7 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
   let way: Way | null = null;
   let from = { point: { x: 0, y: 0 }, apart: 1, zoom, atEdge: false, across: 0, down: 0 };
   let turning: 1 | -1 | null = null;
+  let rests = across.value;
   let lately: (Point & { at: number })[] = [];
   let tapped: (Point & { at: number }) | null = null;
   let isStill: (() => void) | null = null;
@@ -74,26 +87,25 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     };
     motion.to(1, paces.turn, () => show(next));
   };
+  const turned = (by: 1 | -1) => {
+    turning = null;
+    rests += by;
+    handled.turned(by);
+  };
   const turn = (by: 1 | -1) => {
-    if (!canTurn(by)) return across.to(0, paces.turn);
+    if (!canTurn(by)) return across.to(rests, paces.turn);
     show(unzoomed);
     turning = by;
-    across.to(-by, paces.turn, () => {
-      turning = null;
-      handled.turned(by, 0);
-    });
+    across.to(rests + by, paces.turn, () => turned(by));
   };
   const caught = () => {
     down.set(down.value);
-    const at = across.value;
-    across.set(at);
-    if (turning === null) return at;
-    const by = turning;
-    turning = null;
-    handled.turned(by, at + by);
-    return at + by;
+    across.set(across.value);
+    if (turning !== null) turned(turning);
+    else rests = handled.index();
+    return across.value;
   };
-  const inStage = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => {
+  const inStage = ({ clientX, clientY }: Place): Point => {
     const { left, top, width, height } = stage.getBoundingClientRect();
     return { x: clientX - left - width / 2, y: clientY - top - height / 2 };
   };
@@ -107,7 +119,7 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     way = fingers.size > 1 ? "pinch" : null;
     lately = [];
     if (way !== "pinch") return;
-    across.to(0, paces.turn);
+    across.to(rests, paces.turn);
     down.to(0, paces.turn);
     isStill ??= holdMoving();
   };
@@ -123,15 +135,28 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     stage.setPointerCapture(event.pointerId);
     begin(event.clientX < leftEdge);
   };
+  const enlarge = () => {
+    const { point, apart } = between();
+    const scale = (from.zoom.scale * apart) / from.apart;
+    show(zoomedTo(from.zoom, scale, from.point, point, bounds()));
+  };
+  const together = (places: Place[]) => {
+    if (way !== "pinch") return;
+    const left = places.map(inStage);
+    const awayFrom = (one: Point) => (at: Point) => Math.hypot(at.x - one.x, at.y - one.y);
+    for (const [id, was] of fingers) {
+      const away = left.map(awayFrom(was));
+      const [now] = left.splice(away.indexOf(Math.min(...away)), 1);
+      if (now) fingers.set(id, now);
+    }
+    enlarge();
+  };
   const move = (event: PointerEvent) => {
     if (!fingers.has(event.pointerId)) return;
     fingers.set(event.pointerId, inStage(event));
-    const { point, apart } = between();
+    if (way === "pinch") return enlarge();
+    const { point } = between();
     const [x, y] = [point.x - from.point.x, point.y - from.point.y];
-    if (way === "pinch") {
-      const scale = (from.zoom.scale * apart) / from.apart;
-      return show(zoomedTo(from.zoom, scale, from.point, point, bounds()));
-    }
     if (way === null) {
       if (Math.hypot(x, y) < takesHold) return;
       way = wayOf(x, y);
@@ -143,8 +168,9 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
       show(keptIn({ ...from.zoom, x: from.zoom.x + x, y: from.zoom.y + y }, bounds()));
     if (way === "down") down.set(Math.max(0, from.down + y));
     if (way !== "across") return;
-    const share = from.across + x / (stage.offsetWidth || 1);
-    across.set(canTurn(share < 0 ? 1 : -1) ? Math.max(-1, Math.min(1, share)) : share / resists);
+    const share = from.across - rests - x / (stage.offsetWidth || 1);
+    const kept = Math.max(-1, Math.min(1, share));
+    across.set(rests + (canTurn(share > 0 ? 1 : -1) ? kept : share / resists));
   };
   const speed = (axis: "x" | "y", now: number): number => {
     const [first, last] = [lately.find(({ at }) => now - at < speedOver), lately.at(-1)];
@@ -173,7 +199,7 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
       if (fast > quick || (Math.abs(x) > turnsPast && fast > -quick))
         return turn(side < 0 ? 1 : -1);
     }
-    if (across.value !== 0) across.to(0, paces.turn);
+    if (across.value !== rests) across.to(rests, paces.turn);
     if (went === null && !isGone) tap(point, now);
   };
   const tap = (point: Point, at: number) => {
@@ -187,6 +213,10 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
     glide(zoom.scale > 1 ? unzoomed : zoomedTo(zoom, twice.enlarges, point, point, bounds()));
   };
 
+  const isAtRest = () => {
+    if (turning === null) rests = handled.index();
+    return across.value === rests;
+  };
   const roll = (event: WheelEvent) => {
     event.preventDefault();
     const { deltaX, deltaY, ctrlKey, timeStamp } = event;
@@ -199,7 +229,7 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
       return show(keptIn({ ...zoom, x: zoom.x - deltaX, y: zoom.y - deltaY }, bounds()));
     if (timeStamp - rolled.at > wheel.pause) rolled = { by: 0, at: timeStamp, hasTurned: false };
     rolled = { ...rolled, by: rolled.by + deltaX, at: timeStamp };
-    if (rolled.hasTurned || Math.abs(rolled.by) < wheel.turns || across.value !== 0) return;
+    if (rolled.hasTurned || Math.abs(rolled.by) < wheel.turns || !isAtRest()) return;
     rolled.hasTurned = true;
     turn(rolled.by > 0 ? 1 : -1);
   };
@@ -229,13 +259,15 @@ export function followFingers(handled: Handled): { turn: (by: 1 | -1) => void; s
   for (const [name, listener] of listened) {
     stage.addEventListener(name, listener as EventListener, { passive: false });
   }
+  const stopTogether = followTogether(stage, together);
   return {
     turn: (by) => {
-      if (across.value === 0 && fingers.size === 0) turn(by);
+      if (fingers.size === 0 && isAtRest()) turn(by);
     },
     stop: () => {
       gliding?.();
       isStill?.();
+      stopTogether();
       for (const [name, listener] of listened) {
         stage.removeEventListener(name, listener as EventListener);
       }

@@ -3,8 +3,9 @@ import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { SpaceTab } from "../design/marks";
-import { elementOf } from "../design/moved-view";
-import { movesAreInstant } from "../design/reduced-motion";
+import { useMotionTo } from "../design/motion";
+import { track } from "../design/moved-look";
+import { elementOf, MovedView } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { Words } from "../design/words";
 import { useRead, useView } from "../household/household-context";
@@ -114,11 +115,17 @@ export function SpaceTile({
 function Lit({ on, children }: { on: boolean; children: ReactNode }) {
   const styles = useStyles();
   return (
-    <View style={[styles.inTile, movesAreInstant() && styles.atOnce, on && styles.lit]}>
+    <MovedView
+      motion={useMotionTo(on ? 1 : 0, paces.small)}
+      look={grows}
+      style={[styles.inTile, on && styles.lit]}
+    >
       {children}
-    </View>
+    </MovedView>
   );
 }
+
+const grows = { scale: track(1, 1.06) };
 
 const useStyles = stylesFrom(({ colours, grow, radii, sizes }) => ({
   spaces: { flexDirection: "row", flexWrap: "wrap" },
@@ -130,10 +137,7 @@ const useStyles = stylesFrom(({ colours, grow, radii, sizes }) => ({
     gap: grow(7),
     paddingHorizontal: grow(4),
     borderRadius: radii.message,
-    transitionProperty: "transform",
-    transitionDuration: `${paces.small.duration}ms`,
-  } as object,
-  atOnce: { transitionDuration: "0ms" } as object,
-  lit: { backgroundColor: colours.ink, transform: [{ scale: 1.06 }] },
+  },
+  lit: { backgroundColor: colours.ink },
   name: { maxWidth: "100%" },
 }));

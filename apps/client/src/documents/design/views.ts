@@ -37,6 +37,11 @@ export function inertWhen(inert: boolean): ViewProps {
   return inert ? { pointerEvents: "none", accessibilityElementsHidden: true } : {};
 }
 
+/** Props that have screen readers say a view is a picture, and what it shows. */
+export function saidAsPicture(shows: string): ViewProps {
+  return { accessible: true, role: "img", "aria-label": shows };
+}
+
 /** Opens with a key what has the role of a link, which iPadOS does by itself. */
 export function opensWithEnter(_: () => void): ViewProps {
   return {};
