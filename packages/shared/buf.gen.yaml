@@ -5,5 +5,7 @@ inputs:
 plugins:
   - local: protoc-gen-es
     out: src/gen
-    opt: target=ts
+    opt:
+      - target=ts
+      - json_types=true
 clean: true

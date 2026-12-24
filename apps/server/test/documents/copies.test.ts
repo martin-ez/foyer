@@ -32,6 +32,7 @@ const aheadOfRealAlarms = Date.UTC(2054, 11, 19, 12);
 const firstCopyAt = Date.UTC(2054, 11, 20, 3);
 const firstCopy = "documents/2054-12-20";
 const secondCopy = "documents/2054-12-27";
+const lastStorageChangeBeforeGoogleForAll = 6;
 
 let alex: SignedIn;
 let home: string;
@@ -221,15 +222,15 @@ describe("the household's weekly copy", () => {
     expect(await keys("documents/2054-11-29/files/")).toHaveLength(1);
   });
 
-  it("leaves the paper app's copies alone, which can't be loaded", async () => {
-    const papers = ["2054-10-04/manifest.json", "2054-12-13/manifest.json"];
-    for (const key of papers) await backups.put(key, "{}");
+  it("leaves alone, and can't load, what's in the bucket outside its folder", async () => {
+    const others = ["2054-10-04/manifest.json", "2054-12-13/manifest.json"];
+    for (const key of others) await backups.put(key, "{}");
 
     await copyAt(firstCopyAt, firstCopy);
     await work();
     const refused = await restore({ copy: "2054-12-13" });
 
-    expect((await keys()).filter((key) => !key.startsWith("documents/"))).toEqual(papers);
+    expect((await keys()).filter((key) => !key.startsWith("documents/"))).toEqual(others);
     expect(await listed()).toEqual([firstCopy]);
     expect(refused.status).toBe(400);
     expect(await refused.text()).toContain(`Its finished copies are ${firstCopy}.`);
@@ -469,7 +470,6 @@ describe("loading a copy", () => {
   });
 
   it("runs the storage changes newer than the copy's", async () => {
-    const lastStorageChangeBeforeGoogleForAll = 6;
     await copyAt(firstCopyAt, firstCopy);
     const manifest = await manifestOf(firstCopy);
     const [household] = await linesOf(`${firstCopy}/household/1.jsonl`);

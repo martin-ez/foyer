@@ -351,6 +351,30 @@ export const migrations: readonly Migration[] = [
   (_, kv) => {
     for (const [key] of [...kv.list({ prefix: "conversion" })]) kv.delete(key);
   },
+  `CREATE TABLE connections (
+     id TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     key_hash TEXT NOT NULL UNIQUE,
+     time_zone TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER,
+     removed_at INTEGER
+   );
+   CREATE INDEX connections_by_member ON connections (member_id);
+   CREATE TABLE connection_requests (
+     code TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     key_hash TEXT NOT NULL UNIQUE,
+     expires_at INTEGER NOT NULL,
+     declined INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE TABLE connection_usage (
+     day TEXT PRIMARY KEY,
+     requests INTEGER NOT NULL,
+     rows_written INTEGER NOT NULL,
+     rows_read INTEGER NOT NULL
+   )`,
   (sql) => {
     const { drawings } = sql
       .exec<{ drawings: number }>("SELECT count(*) AS drawings FROM drawings")
@@ -410,7 +434,8 @@ export function migrate(storage: DurableObjectStorage, upTo = migrations.length)
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`The new store's migration ${number} failed: ${reason}`, { cause: error });
+      const failed = `Storage change ${number} in apps/server/src/documents/migrations.ts failed`;
+      throw new Error(`${failed}: ${reason}`, { cause: error });
     }
   });
 }

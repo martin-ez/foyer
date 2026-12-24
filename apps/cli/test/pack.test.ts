@@ -1,0 +1,120 @@
+import { execFile, execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { tarEnd, tarEntry } from "../src/tar.ts";
+
+const packer = fileURLToPath(new URL("../scripts/pack.mjs", import.meta.url));
+
+let folder: string;
+let household: Server;
+let address: string;
+let asked: { url: string | undefined; authorization: string | undefined }[];
+
+beforeAll(async () => {
+  asked = [];
+  household = createServer((request, response) => {
+    asked.push({ url: request.url, authorization: request.headers.authorization });
+    response.setHeader("Content-Type", "application/json");
+    response.end(answers[request.url?.split("/").pop() ?? ""] ?? "{}");
+  });
+  await new Promise<void>((resolve) => household.listen(0, "127.0.0.1", resolve));
+  address = `http://127.0.0.1:${(household.address() as AddressInfo).port}`;
+
+  folder = mkdtempSync(path.join(tmpdir(), "foyer-installed-"));
+  execFileSync(process.execPath, [packer, folder]);
+  const about = Buffer.from(JSON.stringify({ address }));
+  const whole = Buffer.concat([
+    readFileSync(path.join(folder, "cli", "package.tar")),
+    tarEntry("package/household.json", about),
+    tarEnd,
+  ]);
+  writeFileSync(path.join(folder, "cli.tgz"), gzipSync(whole));
+  execFileSync("npm", ["install", "-g", "--offline", "--no-audit", "./cli.tgz"], {
+    cwd: folder,
+    env: {
+      ...process.env,
+      npm_config_prefix: path.join(folder, "installed"),
+      npm_config_cache: path.join(folder, "cache"),
+    },
+    stdio: "ignore",
+  });
+}, 60_000);
+
+afterAll(() => {
+  household.close();
+  rmSync(folder, { recursive: true, force: true });
+});
+
+const answers: Record<string, string> = {
+  StartLogin: JSON.stringify({
+    key: "foyer_a-key",
+    code: "KTRW-PLXN",
+    address: "https://foyer.example/connect",
+    expiresAt: "2100-01-01T00:00:00Z",
+    secondsBetweenTries: 0.01,
+  }),
+  FinishLogin: '{"state":"LOGIN_STATE_CONNECTED","member":{"id":"1","name":"Sam"}}',
+  GetStatus:
+    '{"member":{"name":"Sam"},"timeZone":"Europe/Madrid","connectedAt":"2026-12-02T09:30:00Z"}',
+};
+
+type Ran = { code: number; printed: string; noted: string };
+
+function foyer(typed: string[], environment: Record<string, string> = {}): Promise<Ran> {
+  const env = {
+    PATH: process.env.PATH,
+    XDG_CONFIG_HOME: path.join(folder, "kept"),
+    ...environment,
+  };
+  const command = path.join(folder, "installed", "bin", "foyer");
+  return new Promise((resolve) => {
+    const running = execFile(command, typed, { env }, (_, printed, noted) =>
+      resolve({ code: running.exitCode ?? -1, printed, noted }),
+    );
+  });
+}
+
+describe("the command that npm installs", () => {
+  it("shows its help", async () => {
+    const { code, printed, noted } = await foyer([]);
+    expect({ code, noted }).toEqual({ code: 0, noted: "" });
+    expect(printed).toMatch(/^Foyer is /);
+  });
+
+  it("connects to the Foyer it was installed from, and keeps its key for whoever installed it", async () => {
+    const { code, printed, noted } = await foyer(["auth", "login"]);
+
+    expect({ code, printed }).toEqual({
+      code: 0,
+      printed: "Connected as Sam. It can do everything Sam can.\n",
+    });
+    expect(noted).toContain("KTRW-PLXN");
+    const kept = path.join(folder, "kept", "foyer", "connection.json");
+    expect(JSON.parse(readFileSync(kept, "utf8"))).toEqual({ address, key: "foyer_a-key" });
+    expect(statSync(kept).mode & 0o777).toBe(0o600);
+
+    expect((await foyer(["auth", "status"])).code).toBe(0);
+    expect(asked.at(-1)).toEqual({
+      url: "/foyer.api.v1.AuthService/GetStatus",
+      authorization: "Bearer foyer_a-key",
+    });
+  });
+
+  it("uses the key in FOYER_KEY before the one it keeps", async () => {
+    expect((await foyer(["auth", "status"], { FOYER_KEY: "foyer_another" })).code).toBe(0);
+    expect(asked.at(-1)?.authorization).toBe("Bearer foyer_another");
+  });
+
+  it("goes to the Foyer in FOYER_ADDRESS, and fails when nothing answers there", async () => {
+    const nowhere = "http://127.0.0.1:9";
+    const { code, printed, noted } = await foyer(["auth", "status"], { FOYER_ADDRESS: nowhere });
+    expect({ code, printed }).toEqual({ code: 6, printed: "" });
+    expect(noted).toContain(`Foyer can't be reached at ${nowhere}.`);
+  });
+});

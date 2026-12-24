@@ -6,15 +6,17 @@ import { OpeningPaint } from "./design/paint";
 import { Words } from "./design/words";
 
 /** What someone sees before Foyer opens: its name under a watercolour, what went wrong if anything
- *  did, and one button that goes on. In development builds of the iPad app, another signs in
- *  without Google. */
+ *  did, or else what signing in is for when that isn't Foyer itself, and one button that goes on. In
+ *  development builds of the iPad app, another signs in without Google. */
 export function SignInPage({
   problem,
+  reason,
   goesOn,
   onPress,
   onWithoutGoogle,
 }: {
   problem?: string | undefined;
+  reason?: string | undefined;
   goesOn: string;
   onPress: () => void;
   onWithoutGoogle?: (() => void) | undefined;
@@ -28,8 +30,12 @@ export function SignInPage({
         Foyer
       </Words>
       {problem ? (
-        <Words kind="text" tone="ink" role="alert" style={styles.problem}>
+        <Words kind="text" tone="ink" role="alert" style={styles.words}>
           {problem}
+        </Words>
+      ) : reason ? (
+        <Words kind="text" tone="ink" style={styles.words}>
+          {reason}
         </Words>
       ) : null}
       <Button title={goesOn} main large onPress={onPress} />
@@ -55,6 +61,6 @@ const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
     backgroundColor: colours.paper,
   },
   name: { marginBottom: spacing.page + spacing.close },
-  problem: { maxWidth: grow(300), marginBottom: spacing.page, textAlign: "center" },
+  words: { maxWidth: grow(300), marginBottom: spacing.page, textAlign: "center" },
   without: { marginTop: spacing.page },
 }));

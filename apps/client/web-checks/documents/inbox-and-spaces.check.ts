@@ -316,7 +316,7 @@ test("a space gets an icon from its menu on a computer's screen too", {
 });
 
 async function pickIcons(page: Page) {
-  const icon = (name: string) => page.getByRole("radio", { name, exact: true });
+  const icon = (name: string) => page.getByRole("radio", { name, exact: true }).first();
   const openIcons = async () => {
     await moreFor(page, "space").click();
     await page.getByRole("button", { name: "Icon", exact: true }).click();
@@ -337,8 +337,11 @@ async function pickIcons(page: Page) {
   const flower = await inMenu();
 
   await openIcons();
+  const find = page.getByRole("textbox", { name: "Find an icon" });
+  await find.fill("camp");
   await icon("Tent").click();
   await expect(icon("Tent")).toBeChecked();
+  await find.fill("");
   await icon("Star").focus();
   await page.keyboard.press("Space");
   await expect(icon("Star")).toBeChecked();
@@ -364,7 +367,10 @@ test("an item's menu gives it an icon and another space", async ({ page }, testI
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-item-menu");
 
-  const icon = page.getByRole("dialog", { name: "Icon" }).getByRole("radio").nth(1);
+  const icon = page
+    .getByRole("dialog", { name: "Icon" })
+    .getByRole("group", { name: "Suggested" })
+    .getByRole("radio", { name: "Knife and fork" });
   await page.getByRole("button", { name: "Icon", exact: true }).click();
   await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeHidden();
   await icon.click();

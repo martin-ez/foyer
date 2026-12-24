@@ -4,7 +4,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   type TextInputInstance,
   useWindowDimensions,
   View,
@@ -20,6 +19,7 @@ import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { useTopColour } from "../design/page-look";
 import { Picture } from "../design/picture";
+import { SearchField } from "../design/search-field";
 import { paces } from "../design/tokens";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
@@ -50,7 +50,7 @@ export function Search({
   onClose: () => void;
 }) {
   const { library, places } = useFrame();
-  const { colours, text } = useDesign();
+  const { colours } = useDesign();
   const isWide = fitOf(useWindowDimensions().width) > 1;
   const styles = useStyles();
   const [words, setWords] = useState(atFirst);
@@ -125,23 +125,19 @@ export function Search({
     <Entering look={shown} pace={paces.small} style={StyleSheet.absoluteFill}>
       <SearchPlace onClose={onClose}>
         <View style={[styles.top, !isWide && styles.underEdge]}>
-          <View style={styles.field}>
-            <Picture icon="search" size={20} tone="label" />
-            <TextInput
-              ref={field}
-              aria-label="Search"
-              aria-activedescendant={picked === null ? undefined : idAt(picked)}
-              placeholder="Search everything"
-              placeholderTextColor={colours.label}
-              enterKeyHint="go"
-              submitBehavior="submit"
-              autoComplete="off"
-              value={words}
-              onChangeText={type}
-              {...useKeysIn(field, press)}
-              style={[text.menuRow, styles.input]}
-            />
-          </View>
+          <SearchField
+            ref={field}
+            kind="menuRow"
+            label="Search"
+            aria-activedescendant={picked === null ? undefined : idAt(picked)}
+            placeholder="Search everything"
+            enterKeyHint="go"
+            submitBehavior="submit"
+            value={words}
+            onChangeText={type}
+            {...useKeysIn(field, press)}
+            style={styles.field}
+          />
           <Pressable role="button" onPress={onClose} style={styles.close}>
             <Words kind="button">Close</Words>
           </Pressable>
@@ -256,20 +252,7 @@ const useStyles = stylesFrom(({ beside, colours, edges, grow, lines, radii, size
   underEdge: { paddingTop: edges.top + spacing.close },
   behind: { ...StyleSheet.absoluteFill, alignItems: "center", backgroundColor: colours.lightDim },
   card: { width: beside.search, maxWidth: "100%", borderRadius: radii.dialog },
-  field: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.beside,
-    height: sizes.touch,
-    paddingHorizontal: spacing.edge,
-    borderWidth: lines.hair,
-    borderColor: colours.edge,
-    borderRadius: radii.button,
-    backgroundColor: colours.card,
-  },
-  input: { flex: 1, minWidth: 0, height: "100%", outlineWidth: 0 },
+  field: { flex: 1, minWidth: 0 },
   close: { height: sizes.touch, justifyContent: "center", paddingHorizontal: spacing.edge },
   found: { paddingTop: spacing.close, paddingBottom: spacing.heading },
   overEdge: { paddingBottom: edges.bottom + spacing.heading },

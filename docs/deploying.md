@@ -26,10 +26,10 @@ Google Calendar, Usage and the preview each need a little more, which their sect
 
 ## The web app
 
-The `deploy` and `preview` scripts first export the web app with Expo, into `apps/client/dist`, and the Worker deploys it as its static assets:
+The `deploy` and `preview` scripts first export the web app with Expo, into `apps/client/dist`, and the Worker deploys it as its static assets, with the [command line](../decisions/how-does-the-command-line-work.md) beside it, which the Worker serves at `/cli.tgz`:
 
 - **The app's files,** such as its JavaScript and its fonts, are served without running the Worker, so they don't count against its daily requests.
-- **Every other request runs the Worker.** It answers its own routes first: the calls in the contracts, and sign-in under `/auth/`. Any other address gets the app's `index.html`, and the app shows the page for that address. A missing file, such as a script from an older deploy, is not found rather than answered with the page. Cloudflare can keep an older deploy's files reachable, but only through rules on a domain of your own, which don't run on `workers.dev`.
+- **Every other request runs the Worker.** It answers its own routes first: the calls in the contracts, sign-in under `/auth/`, and the command line. Any other address gets the app's `index.html`, and the app shows the page for that address. A missing file, such as a script from an older deploy, is not found rather than answered with the page. Cloudflare can keep an older deploy's files reachable, but only through rules on a domain of your own, which don't run on `workers.dev`.
 - **Each device keeps the app's files** with a service worker, `sw.js`, which `export-web` writes into the export with the list of its files and a hash of each (`apps/client/scripts/write-service-worker.mjs`, from `apps/client/service-worker.js`). The app opens from them without waiting on the network. At each open, and each time the app comes back into sight, the browser looks for a newer `sw.js` in the background. A new deploy's worker downloads only the files that changed, four at a time, and takes over once it has them all. The app then reloads into it the next time it's out of sight and nobody is typing (`apps/client/src/documents/app-files.ts`), or uses it from its next open. Until then, the page keeps using the version before's files, which stay kept until the deploy after.
 
 The local backend never serves the export: it forwards pages to Expo's development server, as [Development](development.md) explains. It answers `/sw.js` itself, with a worker that removes an export's, so a browser that tried an export at its address reloads into the development server's app at its next open.
@@ -82,7 +82,7 @@ The household can be rolled back to any moment in the last 30 days, as [the deci
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
 
-The copies are in the bucket's `documents/` folder, which is part of their names, such as `documents/2027-01-10`. The last 4 are kept. The store of the app Foyer was before still copies itself every week too, to the top of the bucket, until it's removed (#1054). Nothing loads those copies any more.
+The copies are in the bucket's `documents/` folder, which is part of their names, such as `documents/2027-01-10`. The last 4 are kept.
 
 To copy the household now, such as before something risky, set `FOYER_BACKEND_URL` and `RESTORE_TOKEN` as for [restoring](#restoring), and run `pnpm --filter @foyer/server copy`. It says the copy's name once it's done, with a number when that day has a copy already, such as `documents/2027-01-10-2`.
 

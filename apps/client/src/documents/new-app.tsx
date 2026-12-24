@@ -2,6 +2,8 @@ import { defaultPaint } from "@foyer/shared/documents";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import { followDraft } from "./budget/drafts";
+import { askedToConnect, connectAddress } from "./connect/asked-to-connect";
+import { ConnectPage } from "./connect/connect-page";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
 import { Grain, grain } from "./design/grain";
@@ -31,6 +33,7 @@ import { Sorting } from "./moving/sorting";
 import { SortingContext } from "./moving/sorting-context";
 import { devicePhotos } from "./pictures/device-photos";
 import { useSession } from "./session";
+import { connectedApps } from "./settings/connected-apps-of-household";
 import { googleCalendar } from "./settings/google-of-household";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
@@ -50,7 +53,8 @@ const openedLately = new OpenedLately(thisBrowser.openedLately);
 const withoutGoogle = signInWithoutGoogle;
 let wayTo: (id: string) => Trail | null = () => null;
 
-/** The new app: the household's pages for whoever is signed in, or the way to sign in. */
+/** The new app: the household's pages for whoever is signed in, or the way to sign in. At the address
+ *  that connects an app, it asks whether to first. */
 export function NewApp() {
   const dark = isDark(useStore(look), useColorScheme() === "dark");
   return (
@@ -70,6 +74,7 @@ function LookOfBrowsersPage() {
 function Opened() {
   const { session, check, signIn, signOut } = useSession();
   const [round, setRound] = useState(0);
+  const [connecting, setConnecting] = useState(askedToConnect);
   const leave = useCallback(async () => {
     await signOut();
     openedLately.forget();
@@ -90,13 +95,19 @@ function Opened() {
       return (
         <SignInPage
           problem={session.problem}
+          reason={connecting === null ? undefined : "Sign in to connect an app."}
           goesOn="Sign in with Google"
-          onPress={() => signIn(() => signInHere(whereToReturn()))}
+          onPress={() => {
+            const address = connecting === null ? whereToReturn() : connectAddress(connecting);
+            return signIn(() => signInHere(address));
+          }}
           onWithoutGoogle={withoutGoogle && (() => signIn(withoutGoogle))}
         />
       );
     case "signed-in":
-      return (
+      return connecting !== null ? (
+        <ConnectPage code={connecting} onSignedOut={check} onLeave={() => setConnecting(null)} />
+      ) : (
         <InStep
           key={`${session.member.id} ${round}`}
           memberId={session.member.id}
@@ -136,7 +147,13 @@ function InStep({
     running.set(household);
     return () => running.set(null);
   }, [household]);
-  useEffect(() => () => googleCalendar.signedOut(), []);
+  useEffect(
+    () => () => {
+      googleCalendar.signedOut();
+      connectedApps.signedOut();
+    },
+    [],
+  );
   useEffect(() => {
     if (__DEV__) globalThis.foyerDocuments = { sync, signOut };
   }, [sync, signOut]);

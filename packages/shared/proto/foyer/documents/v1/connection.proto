@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+package foyer.documents.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Lets members connect programs to Foyer as themselves, and see and remove those they connected.
+// Every call carries the member's session: a connection's key can't make or remove connections.
+service ConnectionService {
+  // Returns who's asking with a code. Fails as not found when the code doesn't work any more, as do
+  // the two calls that answer it.
+  rpc LookUpCode(LookUpCodeRequest) returns (LookUpCodeResponse);
+  // Connects the program that shows a code, as the member.
+  rpc ApproveCode(ApproveCodeRequest) returns (ApproveCodeResponse);
+  // Turns down the program that shows a code, which stops working.
+  rpc DeclineCode(DeclineCodeRequest) returns (DeclineCodeResponse);
+  // Makes a connection and its key at once, for a program that can't show a code. The key is only
+  // ever in this answer.
+  rpc MakeKey(MakeKeyRequest) returns (MakeKeyResponse);
+  // Returns the member's connections: those that work, last used first, then those they removed.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  // Removes one of the member's connections, whose key stops working at once.
+  rpc RemoveConnection(RemoveConnectionRequest) returns (RemoveConnectionResponse);
+  // Has a connection the member removed work again. Fails as not found once it's erased.
+  rpc RestoreConnection(RestoreConnectionRequest) returns (RestoreConnectionResponse);
+}
+
+// A program that acts in Foyer as a member. Only that member sees it.
+message Connection {
+  // A UUID version 7.
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp connected_at = 3;
+  // When it last called Foyer, to within a minute. Unset when it never has.
+  google.protobuf.Timestamp last_used_at = 4;
+  // When it was removed. Unset while it works.
+  google.protobuf.Timestamp removed_at = 5;
+  // When a removed one is erased. Unset while it works.
+  google.protobuf.Timestamp erased_at = 6;
+}
+
+message LookUpCodeRequest {
+  // The code, in any case and with or without its dash.
+  string code = 1;
+}
+
+message LookUpCodeResponse {
+  // What the program asking says it's called.
+  string name = 1;
+  // The code as the program shows it.
+  string code = 2;
+}
+
+message ApproveCodeRequest {
+  string code = 1;
+  // The IANA time zone of the device it's approved on, whose days are the connection's.
+  string time_zone = 2;
+}
+
+message ApproveCodeResponse {}
+
+message DeclineCodeRequest {
+  string code = 1;
+}
+
+message DeclineCodeResponse {}
+
+message MakeKeyRequest {
+  // What to call the connection, as StartLogin in foyer.api.v1 takes it.
+  string name = 1;
+  // The IANA time zone of the device it's made on, whose days are the connection's.
+  string time_zone = 2;
+}
+
+message MakeKeyResponse {
+  string key = 1;
+  Connection connection = 2;
+}
+
+message ListConnectionsRequest {}
+
+message ListConnectionsResponse {
+  repeated Connection connections = 1;
+}
+
+message RemoveConnectionRequest {
+  string id = 1;
+}
+
+message RemoveConnectionResponse {}
+
+message RestoreConnectionRequest {
+  string id = 1;
+}
+
+message RestoreConnectionResponse {}

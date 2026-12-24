@@ -3,7 +3,7 @@ import { newId } from "@foyer/shared/documents";
 import { theStore } from "./device";
 
 /** The last storage change of a store that still kept the paper app's ink. */
-export const lastStorageChangeWithInk = 8;
+export const lastStorageChangeWithInk = 9;
 
 /** Where a drawing was: in an item's document, or only in a space, as a calendar page's was. */
 export type DrawnOn = { spaceId: string; itemId?: string };

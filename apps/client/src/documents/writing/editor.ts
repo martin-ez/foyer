@@ -51,7 +51,7 @@ import {
 import { type Item, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 import { whenStill } from "../design/stillness";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";

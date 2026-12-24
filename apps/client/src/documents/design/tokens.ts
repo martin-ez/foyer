@@ -124,6 +124,7 @@ type Set = {
   weight: 400 | 450 | 500 | 600 | 700;
   colour: keyof Colours & ("ink" | "onInk" | "strong" | "label" | "pencil" | "red");
   closerLetters?: number;
+  widerLetters?: number;
 };
 
 const kinds = {
@@ -184,6 +185,11 @@ const kinds = {
   problem: { face: gabarito, size: 16, line: 23, weight: 400, colour: "red" },
   /** What an item of the Budget is, in one sentence. */
   sentence: { face: gabarito, size: 15, line: 28, weight: 400, colour: "label" },
+  /** What a field on a page is for, or what stands under these words. */
+  fieldLabel: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
+  /** The code that connects an app, for someone to compare, and as they type it. */
+  code: { face: gabarito, size: 36, line: 46, weight: 700, colour: "ink", widerLetters: 0.06 },
+  typedCode: { face: gabarito, size: 32, line: 40, weight: 700, colour: "ink", widerLetters: 0.06 },
   /** Longer text, as someone wrote it. */
   text: { face: shantell, size: 16, line: 26, weight: 450, colour: "strong" },
   /** What's copied letter for letter, such as a key, in the device's own letters of one width. */
@@ -194,12 +200,16 @@ const kinds = {
   menuRow: { face: gabarito, size: 17, line: 22, weight: 500, colour: "ink" },
   /** What unfolds the menu's archived spaces. */
   menuFold: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
+  /** Under the name of a row that leads to a page. */
+  underRow: { face: gabarito, size: 15, line: 21, weight: 400, colour: "label" },
   /** The page's title once it's in the bar. */
   barTitle: { face: gabarito, size: 18, line: 24, weight: 600, colour: "ink" },
   /** The names of the pages above, in the bar. */
   above: { face: gabarito, size: 15, line: 22, weight: 500, colour: "label" },
   /** What a button says. */
   button: { face: gabarito, size: 15, line: 22, weight: 600, colour: "ink" },
+  /** What a button as wide as its page says. */
+  wideButton: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
   /** What a button with a page to itself says. */
   largeButton: { face: gabarito, size: 17, line: 24, weight: 600, colour: "ink" },
   /** The first letter of someone's name, on the colour of their pen. */
@@ -323,6 +333,7 @@ export function textIn(
       color: colours[set.colour],
       fontVariant: ["lining-nums"],
       ...(set.closerLetters ? { letterSpacing: -set.closerLetters * set.size * scale } : {}),
+      ...(set.widerLetters ? { letterSpacing: set.widerLetters * set.size * scale } : {}),
     },
   ]);
   return Object.fromEntries(styles);
@@ -348,6 +359,8 @@ export const spacing = {
   names: 2,
   /** Between two things side by side. */
   beside: 10,
+  /** Between two buttons as wide as their page, one above the other. */
+  wideButtons: 8,
   /** Around what's at an hour of the calendar: to its sides, and above it, in one that's short
    *  too. */
   besideBlock: 10,
@@ -373,6 +386,10 @@ export const sizes = {
   add: 58,
   /** A button with a page to itself. */
   largeButton: 52,
+  /** A button as wide as its page, and what someone types in above one: a name, and a code. */
+  wideButton: 48,
+  field: 48,
+  codeField: 64,
   /** Each of a few choices side by side. */
   choice: 38,
   /** The round mark of someone in the household. */
@@ -484,6 +501,10 @@ export const beside = {
   aboveSearch: 110,
 } as const;
 
+/** A page by itself, without the menu, such as the one that connects an app: how far its title is
+ *  from the top of a phone and of a wider screen, and how wide it is there. */
+export const alone = { top: 16, wideTop: 84, width: 460 } as const;
+
 /** How many times the width of another column the calendar takes, with one document beside it and
  *  with two, once the window is wide enough for it. */
 export const calendarShares = { from: 900, besideOne: 2.1, besideTwo: 1.6 } as const;
@@ -521,8 +542,12 @@ export const radii = {
   shareBar: 5,
   /** The keys of a panel. */
   key: 8,
-  /** Around what's copied letter for letter. */
+  /** Around what's copied letter for letter, and around a line of it. */
   exact: 14,
+  exactLine: 8,
+  /** What someone types in on a page: a name, and a code. */
+  field: 12,
+  codeField: 14,
   /** Buttons, which are fully round. */
   button: 26,
 } as const;
@@ -555,6 +580,8 @@ export const lines = {
   leafRings: 1.8,
   /** The lines that say there's more inside an item. */
   moreInside: 1.4,
+  /** Around what someone types in. */
+  field: 1.5,
   /** Around a switch. */
   switch: 1.5,
   /** A tick. */

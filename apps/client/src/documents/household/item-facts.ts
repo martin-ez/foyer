@@ -14,7 +14,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { oftenWords } from "../budget/budget-words";
 import { factsOfKind } from "../budget/kinds";
 import type { Hue } from "../design/colours";
-import { type ItemIcon, itemIcons } from "../design/icons";
+import { type ItemIcon, itemIcons } from "../design/item-icons";
 import type { Mark } from "../design/mark";
 import type { Details } from "../frame/details";
 import { dayOfWords, isLate, timeWords, whenWords } from "./date-words";
@@ -132,7 +132,7 @@ export function hueOf(view: HouseholdView, spaceId: string): Hue {
 
 /** The icon someone picked for an item or a space, or null for none, or one this app doesn't know. */
 export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
-  return icon in itemIcons ? (icon as ItemIcon) : null;
+  return Object.hasOwn(itemIcons, icon) ? (icon as ItemIcon) : null;
 }
 
 /** The icon someone picked for a space, or null for one that shows its tab. */

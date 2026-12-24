@@ -1,16 +1,16 @@
 # How is Foyer being rebuilt around documents?
-Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145, #1221, #1052, #1053, #1246 and #1249
+Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145, #1221, #1052, #1053, #1246, #1054 and #1249
 
-**Applies when:** building anything in Foyer, or meeting something of the paper app, which Foyer was until December 2026: its store or its contracts.
+**Applies when:** building anything in Foyer, or meeting something of the paper app, which Foyer was until December 2026: its contracts, or the calendars it made in Google.
 
 **Answer:**
 - **Everything is a document.** Foyer stores one kind of thing, an item, and whatever is in it is its document: lines of text and other items, in one order. A task, a note, an event and a space are the same item with different things set on it. The [data model](https://claude.ai/artifact/6FZYDeDHqdwRp48awwdgR9) says what's stored and who sees it, and the [boards](https://claude.ai/artifact/S7NPiDMmStoxUHGrmK6cEu) how it looks and what people can do. The owner approved both.
 - **What went:** pages of paper, stickers, the notebook, the pen's tools and the cards, and one Google calendar for each space, in favour of one Foyer calendar in each person's own Google account.
 - **The paper app's ink is erased.** The new store kept every drawing at first, without showing any, and then dropped them for good, with their format and every note that had nothing else in it. The code that drew ink and heard the Pencil was removed with the paper app. The last version that has it whole is 25fe278, for whoever brings ink back (#1250).
 - **The household switched on 24 December 2026,** once, from the paper app and its store to a new app and a new store built beside them. Everything it had was converted, with every check passed on its own data.
-- **The paper app was removed right after** (#1053), without waiting the two weeks in which the household could have gone back to it, because the owner decided it isn't going back. Nobody can now: its store stays frozen until it's removed too (#1054), and nothing opens it.
+- **The paper app was removed right after** (#1053), without waiting the two weeks in which the household could have gone back to it, because the owner decided it isn't going back. Its store and that store's copies went next (#1054), so nothing from before the switch is kept but what was converted.
 - **Foyer opens at its usual address.** While it was built it was at `/new`, so addresses there, and the paper app's own, lead to the page they name. The calendar's address, where the paper app started, opens Foyer as its usual address does, unless Foyer itself went there. Its backend's addresses stay under `/new`.
-- **Every household starts in the new store,** from its first sign-in, and the switch, the conversion and the way back are gone. Until the paper app's store is removed, it only copies itself every week, and says which calendars that app made in Google, so that they don't show among someone's other calendars.
+- **Every household starts in the new store,** from its first sign-in, and the switch, the conversion and the way back are gone.
 - **The iPad keeps an app of its own.** Its screens are native, and the same ones the web app shows, from the same code. Only what draws, moves, measures, or takes touches and typing has a version of its own for the iPad.
 
 **Why:**

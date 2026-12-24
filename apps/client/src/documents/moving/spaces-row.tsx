@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 import { SpaceMark } from "../design/marks";
 import { useMotionTo } from "../design/motion";
 import { track } from "../design/moved-look";

@@ -12,7 +12,7 @@ import { spaceName } from "../household/item-facts";
 import { joinedNames } from "../household/people";
 import { holdsOf } from "../sync/rows";
 import { useEditor } from "../writing/editor-context";
-import { MenuPart } from "./page-menu";
+import { MenuList, MenuPart } from "./page-menu";
 
 /** Who sees a space: only the person whose it is, or everyone. Before a space that holds something is
  *  shared, it says who will see it and asks, since that can't be undone. */
@@ -41,42 +41,46 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
   return (
     <>
       <MenuPart title="Who sees it" isHidden={isAsking} onBack={onBack}>
-        <View role="radiogroup" aria-label="Who sees it">
-          <Choice
-            name="Only you"
-            words="Nobody else sees it"
-            icon="onlyYou"
-            isChosen={!shared}
-            can={!staysShared}
-            onPress={() => shared && editor.setSpaceShared(spaceId, false)}
-          />
-          <Choice
-            name="Everyone"
-            words={joinedNames(["You", ...others])}
-            icon="everyone"
-            isChosen={shared}
-            onPress={() => {
-              if (shared) return;
-              if (holds) setAsks(true);
-              else share();
-            }}
-          />
-        </View>
-        {staysShared ? (
-          <Words kind="explanation" style={styles.stays}>
-            {holds
-              ? "Once shared, a space stays shared."
-              : `Only ${owner} can make it private again.`}
-          </Words>
-        ) : null}
+        <MenuList>
+          <View role="radiogroup" aria-label="Who sees it">
+            <Choice
+              name="Only you"
+              words="Nobody else sees it"
+              icon="onlyYou"
+              isChosen={!shared}
+              can={!staysShared}
+              onPress={() => shared && editor.setSpaceShared(spaceId, false)}
+            />
+            <Choice
+              name="Everyone"
+              words={joinedNames(["You", ...others])}
+              icon="everyone"
+              isChosen={shared}
+              onPress={() => {
+                if (shared) return;
+                if (holds) setAsks(true);
+                else share();
+              }}
+            />
+          </View>
+          {staysShared ? (
+            <Words kind="explanation" style={styles.stays}>
+              {holds
+                ? "Once shared, a space stays shared."
+                : `Only ${owner} can make it private again.`}
+            </Words>
+          ) : null}
+        </MenuList>
       </MenuPart>
       {isAsking ? (
-        <Asking
-          title={`${joinedNames(others) || "Everyone"} will see everything in “${name}”`}
-          words="After that, it can’t be made private again."
-          onStay={() => setAsks(false)}
-          onShare={share}
-        />
+        <MenuList>
+          <Asking
+            title={`${joinedNames(others) || "Everyone"} will see everything in “${name}”`}
+            words="After that, it can’t be made private again."
+            onStay={() => setAsks(false)}
+            onShare={share}
+          />
+        </MenuList>
       ) : null}
     </>
   );
