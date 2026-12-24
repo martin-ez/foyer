@@ -14,6 +14,11 @@ export function lastKeyboardHeight(): number {
   return last;
 }
 
+/** How much of the window is over the keyboard on the screen, in points: all of it without one. */
+export function useHeightOverKeyboard(): number {
+  return useSyncExternalStore(follow, () => window.innerHeight - look());
+}
+
 /** Whether there's a keyboard on the screen now. */
 export function isKeyboardShown(): boolean {
   return look() > 0;

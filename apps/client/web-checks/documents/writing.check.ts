@@ -12,6 +12,7 @@ import {
   stopTyping,
   tapIn,
   titleOf,
+  turnInto,
   untilNothingMoves,
   valuesOf,
 } from "./new-app";
@@ -32,7 +33,7 @@ test("a tap puts the caret in the words, and what's typed goes there and on", as
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Rake the leaves");
-  await page.getByRole("button", { name: "Make it a task" }).click();
+  await turnInto(page, "Task");
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Oil the shears");
@@ -61,6 +62,10 @@ test("the line someone types stays between the bar and the toolbar, over the key
   const height = page.viewportSize()?.height ?? 0;
   expect(await bottomOf(tools)).toBeLessThanOrEqual(height - keyboardHeight + 1);
   await expect.poll(async () => bottomOf(await fieldOf(page, "/"))).toBeLessThan(await topOf(list));
+
+  for (let row = 0; row < 3; row++) await page.keyboard.press("ArrowDown");
+  const link = list.getByRole("option", { name: "Link", selected: true });
+  await expect(link).toBeInViewport({ ratio: 0.9 });
 });
 
 test("the line someone types stays over a message, and where it is once the message goes", async ({
@@ -116,16 +121,132 @@ test("a panel takes the keyboard's place, and gives it back", async ({ page }, t
   const tools = page.getByRole("toolbar", { name: "Tools" });
   const before = await topOf(tools);
 
-  await page.getByRole("button", { name: "Kind of line: Text" }).tap();
-  await expect(page.getByRole("dialog", { name: "Kind of line" })).toBeVisible();
+  await page.getByRole("button", { name: "Type: Text" }).tap();
+  await expect(page.getByRole("dialog", { name: "Type" })).toBeVisible();
   await showTouchKeyboard(page, 0);
   await untilNothingMoves(page);
   expect(await topOf(tools)).toBe(before);
-  await saveScreenshot(page, testInfo, "new-app-kinds");
+  await saveScreenshot(page, testInfo, "new-app-types");
 
   await page.getByRole("radio", { name: "Heading", exact: true }).tap();
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
   expect(await topOf(tools)).toBe(before);
+});
+
+test("a line turns into every type and back, with one tool that says which it is", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  for (const type of ["Heading", "Small heading", "Bullets", "Numbers", "Task", "Text"]) {
+    await turnInto(page, type);
+    await expect(page.getByRole("button", { name: `Type: ${type}` })).toBeVisible();
+    await expect(await fieldOf(page, "Nothing much")).toBeFocused();
+    await saveScreenshot(page, testInfo, `new-app-type-${type.toLowerCase().replace(" ", "-")}`);
+  }
+
+  await turnInto(page, "Text");
+  await expect(page.getByRole("button", { name: "Type: Text" })).toBeVisible();
+  await expect(await fieldOf(page, "Nothing much")).toBeFocused();
+});
+
+test("the keyboard alone picks a type with Tab and Space, and typing goes on in the line", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.keyboard.type("Rake");
+  await page.getByRole("button", { name: "Type: Text" }).click();
+  await expect(page.getByRole("dialog", { name: "Type" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio", { name: "Heading", exact: true })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Type: Heading" })).toBeVisible();
+  await page.keyboard.type(" the leaves");
+  await expect(await fieldOf(page, "Rake")).toHaveValue("Rake the leaves");
+});
+
+test("the menu of an item's page closes the types, and offers an icon once it isn't a task", async ({
+  page,
+}) => {
+  await goTo(page, "Christmas");
+  await rowOf(page, "Dinner menu").click();
+  await expect(titleOf(page, "Dinner menu")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "Dinner menu");
+  await turnInto(page, "Task");
+  await page.getByRole("button", { name: "Type: Task" }).click();
+  const types = page.getByRole("dialog", { name: "Type" });
+  await expect(types).toBeVisible();
+
+  const more = page.getByRole("button", { name: "More for this page" });
+  await more.click();
+  const menu = page.getByRole("group", { name: "This page" });
+  await expect(menu).toBeVisible();
+  await expect(types).toBeHidden();
+  await expect(menu.getByRole("button", { name: "Icon" })).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await tapIn(page, "Dinner menu");
+  await turnInto(page, "Page");
+  await more.click();
+  await expect(menu.getByRole("button", { name: "Icon" })).toBeVisible();
+});
+
+test("Link puts something called as the line is in its place, and Undo brings the line back", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Christmas");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.keyboard.type("Order seeds");
+  await turnInto(page, "Task");
+  await turnInto(page, "Link");
+  const list = page.getByRole("listbox", { name: "What to link" });
+  await expect(list.getByRole("option")).toHaveText([/Order seeds for spring.*Garden/]);
+  await expect(page.getByRole("button", { name: "Type: Link" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-link-line");
+
+  await list.getByRole("option").click();
+  const linked = page.getByRole("link", { name: "Order seeds for spring, in Garden" });
+  await expect(linked).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-linked-line");
+
+  await page.keyboard.press("Control+z");
+  await expect(linked).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tick Order seeds", exact: true })).toBeVisible();
+});
+
+test("an item with a date or something inside can only be a task or not", async ({
+  page,
+}, testInfo) => {
+  const types = page.getByRole("dialog", { name: "Type" }).getByRole("radio");
+  await goTo(page, "Garden");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.keyboard.type("Rake the leaves");
+  await page.getByRole("button", { name: "Give it a date" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Type: Event" }).click();
+  await expect(types).toHaveText(["Task", "Event"]);
+  await types.first().click();
+  await page.getByRole("button", { name: "Type: Task" }).click();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-task-or-event");
+  await page.keyboard.press("Escape");
+  await stopTyping(page);
+
+  await goTo(page, "Christmas");
+  await rowOf(page, "Dinner menu").click();
+  await expect(titleOf(page, "Dinner menu")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "Dinner menu");
+  await page.getByRole("button", { name: "Type: Page" }).click();
+  await expect(types).toHaveText(["Task", "Page"]);
+  await saveScreenshot(page, testInfo, "new-app-task-or-page");
 });
 
 test("the button that adds makes room for the toolbar while someone types, then comes back", async ({
@@ -150,7 +271,7 @@ test("Undo in the toolbar takes back one thing at a time, and the keyboard stays
   const undo = page.getByRole("button", { name: "Undo the last thing" });
   await undo.tap();
   await expect(undo).toBeDisabled();
-  await page.getByRole("button", { name: "Make it a task" }).tap();
+  await turnInto(page, "Task");
   await undo.tap();
   await expect(undo).toBeDisabled();
 
@@ -362,8 +483,8 @@ test("Escape closes the panel, then stops typing, then leaves the page", {
   await expect(titleOf(page, "Order the goose")).toBeVisible();
   await untilNothingMoves(page);
   await tapIn(page, "For six people");
-  await page.getByRole("button", { name: "Kind of line: Text" }).click();
-  const panel = page.getByRole("dialog", { name: "Kind of line" });
+  await page.getByRole("button", { name: "Type: Text" }).click();
+  const panel = page.getByRole("dialog", { name: "Type" });
   await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();

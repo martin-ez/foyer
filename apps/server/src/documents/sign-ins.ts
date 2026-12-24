@@ -2,23 +2,18 @@ import { newId } from "@foyer/shared/documents";
 import { hasLeftAllowlist, isOnAllowlist, removeFromAllowlistLocally } from "../allowlist";
 import { CaptureKeys } from "../capture-keys";
 import { type Member, Sessions } from "../sessions";
-import type { MovedSignIns } from "../switch/new-store";
 import { first, insert } from "./act";
 
 /** A Google account that signed in: Google's id for it, its email and its owner's first name. */
 export type Account = { subject: string; email: string; name: string };
-
-/** When the household switched to this store, the number of its last change then, and when it went
- *  back to today's, or null while it hasn't. */
-export type Switched = { at: number; seq: number; wentBackAt: number | null };
 
 const switchedKey = "switched";
 
 const people = `(SELECT members.id, members.name, sign_ins.email
   FROM members JOIN sign_ins ON sign_ins.member_id = members.id)`;
 
-/** Who can sign in to the household, once it has switched to this store: today's store keeps them
- *  until then, and again after going back. None of it is ever sent to a device. */
+/** Who can sign in to the household, with their sessions and capture keys. None of it is ever sent
+ *  to a device. */
 export class SignIns {
   readonly sessions: Sessions;
   readonly captureKeys: CaptureKeys;
@@ -33,45 +28,10 @@ export class SignIns {
     this.captureKeys = new CaptureKeys(storage, householdId, people);
   }
 
-  /** When the household last switched to this store, or null when it never did. */
-  get switched(): Switched | null {
-    return this.#storage.kv.get<Switched>(switchedKey) ?? null;
-  }
-
-  /** Whether this store keeps the household's sign-ins now. */
-  get areHere(): boolean {
-    return this.switched?.wentBackAt === null;
-  }
-
-  /** Takes today's sign-ins at the switch, in place of any it took before. `seq` is the number of
-   *  the store's last change. */
-  take({ people, sessions, captureKeys }: MovedSignIns, at: number, seq: number): void {
-    const { sql, kv } = this.#storage;
-    this.#storage.transactionSync(() => {
-      for (const [table, rows] of [
-        ["sign_ins", people],
-        ["sessions", sessions],
-        ["capture_keys", captureKeys],
-      ] as const) {
-        sql.exec(`DELETE FROM ${table}`);
-        for (const row of rows) insert(sql, table, row);
-      }
-      kv.put(switchedKey, { at, seq, wentBackAt: null } satisfies Switched);
-    });
-  }
-
-  /** Marks that the household went back to today's store, unless it's there already, and says
-   *  whether it did. */
-  wentBack(at: number): boolean {
-    const { switched } = this;
-    if (!switched || switched.wentBackAt !== null) return false;
-    this.#storage.kv.put(switchedKey, { ...switched, wentBackAt: at } satisfies Switched);
-    return true;
-  }
-
-  /** Forgets that the household ever switched to this store. */
-  forgetSwitch(): void {
-    this.#storage.kv.delete(switchedKey);
+  /** Since when a household that began in the paper app's store has had its sign-ins here, or null
+   *  for one that began here. */
+  get hereSince(): number | null {
+    return this.#storage.kv.get<{ at: number }>(switchedKey)?.at ?? null;
   }
 
   /** Lets a Google account in when its email is on the allowlist, as the member who signed in with
@@ -119,6 +79,17 @@ export class SignIns {
       memberId,
     );
     return found?.google_subject ?? null;
+  }
+
+  /** The ids of whoever signs in with an email. */
+  membersWith(email: string): string[] {
+    return this.#storage.sql
+      .exec<{ id: string }>(
+        "SELECT member_id AS id FROM sign_ins WHERE lower(email) = ?",
+        email.trim().toLowerCase(),
+      )
+      .toArray()
+      .map(({ id }) => id);
   }
 
   /** Which of these members have left the household, being off its allowlist. */

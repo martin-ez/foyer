@@ -1,5 +1,5 @@
 # How is Foyer being rebuilt around documents?
-Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145, #1221, #1052 and #1053
+Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145, #1221, #1052, #1053 and #1246
 
 **Applies when:** building anything in Foyer, or meeting something of the paper app, which Foyer was until December 2026: its store, its contracts or its ink.
 
@@ -10,7 +10,7 @@ Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145, #1221, #1052 and #10
 - **The household switched on 24 December 2026,** once, from the paper app and its store to a new app and a new store built beside them. Everything it had was converted, with every check passed on its own data.
 - **The paper app was removed right after** (#1053), without waiting the two weeks in which the household could have gone back to it, because the owner decided it isn't going back. Nobody can now: its store stays frozen until it's removed too (#1054), and nothing opens it.
 - **Foyer opens at its usual address.** While it was built it was at `/new`, so addresses there, and the paper app's own, lead to the page they name. The calendar's address, where the paper app started, opens Foyer as its usual address does, unless Foyer itself went there. Its backend's addresses stay under `/new`.
-- **The switch, the conversion and the way back** are still in the backend, until #1246: a household still starts in the paper app's store, and `docs/switching.md` says how it moves.
+- **Every household starts in the new store,** from its first sign-in, and the switch, the conversion and the way back are gone. Until the paper app's store is removed, it only copies itself every week, and says which calendars that app made in Google, so that they don't show among someone's other calendars.
 - **The iPad keeps an app of its own.** Its screens are native, and the same ones the web app shows, from the same code. Only what draws, moves, measures, or takes touches and typing has a version of its own for the iPad.
 
 **Why:**

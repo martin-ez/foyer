@@ -4,7 +4,6 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../../client/src/documents/sync/storage";
-import { Documents } from "../../src/documents/documents";
 import { dailyLiveLimit } from "../../src/documents/live";
 import { type ChangeInit, change, itemCreate, jpeg, lineCreate, theStore } from "./device";
 import { closeApps, OpenApp, request, type SignedIn, signIn } from "./open-app";
@@ -980,15 +979,6 @@ describe("the end of a session", () => {
     await phone.shows(({ connection }) => expect(connection).toBe("ended"));
     expect(phone.ended).toBe(true);
     expect(laptop.state.connection).toBe("open");
-  });
-
-  it("ends even when its connections can't be closed", async () => {
-    vi.spyOn(console, "error").mockReturnValue();
-    vi.spyOn(Documents.prototype, "endSession").mockImplementation(() => {
-      throw new Error("Exceeded allowed duration in Durable Objects free tier.");
-    });
-
-    expect((await signOut(alex)).status).toBe(200);
   });
 
   it("stops a device whose browser someone else signed in on, sending nothing as them", async () => {

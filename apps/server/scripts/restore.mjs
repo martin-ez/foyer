@@ -1,6 +1,6 @@
-// Rolls the store the household uses back to a moment in the last 30 days, with `--at <time>`, or
-// loads one of its weekly copies, with `--copy <name>` or `--copy latest`, through the backend at
-// FOYER_BACKEND_URL with RESTORE_TOKEN.
+// Rolls the household back to a moment in the last 30 days, with `--at <time>`, or loads one of its
+// copies, with `--copy <name>` or `--copy latest`, through the backend at FOYER_BACKEND_URL with
+// RESTORE_TOKEN.
 import { parseArgs } from "node:util";
 import { ask, confirm, fail, householdAddress } from "./ask.mjs";
 
@@ -11,7 +11,7 @@ const backend = householdAddress();
 
 if ((values.at === undefined) === (values.copy === undefined)) {
   fail(
-    "Say either --at <time>, such as --at 2026-12-08T21:30:00Z, or --copy <name>, such as --copy 2026-12-06 or --copy latest.",
+    "Say either --at <time>, such as --at 2026-12-08T21:30:00Z, or --copy <name>, such as --copy documents/2027-01-10 or --copy latest.",
   );
 }
 
@@ -21,10 +21,9 @@ else await loadCopy(values.copy);
 async function rollBack(text) {
   const at = new Date(text);
   if (Number.isNaN(at.getTime())) fail(`“${text}” isn't a time. Write it as 2026-12-08T21:30:00Z.`);
-  const { hasSwitched } = await restore({ list: true });
   const before = new Date();
   await confirmRestoring(
-    `Roll ${storeIn(hasSwitched)} at ${backend} back to ${at.toISOString()} (${at.toLocaleString()} here)? Everything after it is lost for everyone.`,
+    `Roll the household at ${backend} back to ${at.toISOString()} (${at.toLocaleString()} here)? Everything after it is lost for everyone.`,
   );
   const { generation } = await restore({ at: at.toISOString() });
   console.log(`Rolled back. The household's new generation is ${generation}.`);
@@ -34,12 +33,11 @@ async function rollBack(text) {
 }
 
 async function loadCopy(asked) {
-  const { copies, hasSwitched } = await restore({ list: true });
-  const store = storeIn(hasSwitched);
+  const { copies } = await restore({ list: true });
   const name = asked === "latest" ? copies[0] : asked;
-  if (name === undefined) fail(`There are no finished copies of ${store}.`);
+  if (name === undefined) fail("There are no finished copies of the household.");
   await confirmRestoring(
-    `Load the copy ${name} into ${store} at ${backend}, in place of everything it holds? Everything after the copy is lost for everyone, and everyone connects Google again.`,
+    `Load the copy ${name} into the household at ${backend}, in place of everything it holds? Everything after the copy is lost for everyone, and everyone connects Google again.`,
   );
   for (;;) {
     const { loaded, chunks, done } = await restore({ copy: name });
@@ -49,10 +47,6 @@ async function loadCopy(asked) {
   console.log(
     `Loaded ${name}. Open apps download the household again, and members connect Google again.`,
   );
-}
-
-function storeIn(hasSwitched) {
-  return hasSwitched ? "the new app's store" : "today's store";
 }
 
 function restore(body) {

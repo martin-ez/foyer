@@ -1,9 +1,8 @@
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import { readCookie, sessionCookie, sessionCookieName } from "./cookies";
-import type { Household, Member } from "./household";
+import type { Documents } from "./documents/documents";
 import { householdOf } from "./households";
-
-export { householdNameOf } from "./households";
+import type { Member } from "./sessions";
 
 /** The session token a call carries: the iPad app's bearer token, or the web app's cookie. */
 export function sessionTokenOf(
@@ -25,8 +24,8 @@ export function sessionTokenIn(headers: Headers): { token: string; inCookie: boo
  *  names, and otherwise the one household. */
 export function householdOfCall(
   context: Pick<HandlerContext, "requestHeader" | "url">,
-): DurableObjectStub<Household> {
-  return householdOf(context.requestHeader, new URL(context.url));
+): DurableObjectStub<Documents> {
+  return householdOf({ headers: context.requestHeader, url: context.url });
 }
 
 /** The member who made a call. Fails as unauthenticated when the call carries no session, or one
@@ -46,15 +45,14 @@ export async function signedInMember(context: HandlerContext): Promise<Member> {
 export async function sessionIn(
   request: Pick<Request, "headers" | "url">,
 ): Promise<{ sessionId: string; member: Member; cookie: string | null } | null> {
-  const url = new URL(request.url);
   const carried = sessionTokenIn(request.headers);
-  const session = carried && (await householdOf(request.headers, url).sessionFor(carried.token));
+  const session = carried && (await householdOf(request).sessionFor(carried.token));
   if (!carried || !session) return null;
   const { sessionId, member, renewed } = session;
   return {
     sessionId,
     member: { id: member.id, name: member.name },
-    cookie: renewed && carried.inCookie ? sessionCookie(carried.token, url) : null,
+    cookie: renewed && carried.inCookie ? sessionCookie(carried.token, new URL(request.url)) : null,
   };
 }
 

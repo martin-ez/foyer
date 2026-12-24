@@ -1,5 +1,5 @@
 # How does the new app keep Google Calendar in step?
-Decided in #1032, #1033, #1047, #1100, #1143, #1053 and #1289
+Decided in #1032, #1033, #1047, #1100, #1143, #1053, #1246 and #1289
 
 **Applies when:** changing what goes to Google or comes back from it, asking Google for access, sharing, moving or archiving things with a time, or showing someone's other calendars.
 
@@ -20,9 +20,8 @@ Decided in #1032, #1033, #1047, #1100, #1143, #1053 and #1289
 - **When Google stops letting Foyer in,** the switch stays on, what changes waits, and Settings and the menu say so until the person connects again.
 - **While Google won't make someone's Foyer calendar,** the switch stays on and Settings says so, from the first refused try until the calendar is there. The menu doesn't, since there's nothing for the person to do. Foyer keeps trying, less and less often, down to once an hour. Their other calendars still show.
 - **Someone who leaves the household** keeps their Foyer calendar as it was, and Foyer's access to it ends.
-- **It's off for a household until the switch's last step turns it on,** and until then the household sees nothing of it. That step takes each person's access and chosen other calendars from the paper app's store, so nobody connects again.
-  - **The paper app's events were copied, not moved.** The calendars it made, one for each space, stay as they were until their owners delete them, so events show twice in Google. The copies don't have the guests, places and reminders added there.
-  - **Until the paper app's store is removed,** turning Google Calendar off ends its access too.
+- **Any household can use it, from its first day.** Only a preview that holds a copy of the household can't, since it would write to the household's own calendars.
+- **The paper app's events were copied, not moved,** when the household switched, and nobody had to connect again. The calendars that app made, one for each space, stay as they were until their owners delete them, so events show twice in Google. The copies don't have the guests, places and reminders added there.
 
 **Why:**
 - A Google calendar is shared whole, so one for the household would show everyone's own things to everyone. One for each person holds just what they can see, and nobody has to share a calendar by hand or hold the household's.

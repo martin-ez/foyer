@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   type Drawing,
   DrawingSchema,
@@ -9,34 +9,7 @@ import {
   type StrokeTool,
 } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import { type Ink, InkSchema } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
-import { inJson, insert } from "./act";
-
-/** Stores a drawing with its strokes, as moving today's ink into the new store does. No device
- *  adds ink. */
-export function keepDrawing(
-  sql: SqlStorage,
-  drawing: Drawing,
-  strokes: readonly Stroke[],
-  seq: number,
-): void {
-  const { id, itemId, spaceId, width, height, guides, date, under } = drawing;
-  const place = { id, item_id: itemId === "" ? null : itemId, space_id: spaceId };
-  insert(sql, "drawings", { ...place, width, height, guides, date, under, seq });
-  for (const stroke of strokes) {
-    const { input, tool, colour, size } = stroke;
-    insert(sql, "strokes", {
-      id: stroke.id,
-      drawing_id: id,
-      drawn_by: stroke.drawnBy,
-      drawn_at: stroke.drawnAt ? timestampMs(stroke.drawnAt) : 0,
-      input,
-      tool,
-      colour,
-      size,
-      samples: stroke.samples.slice().buffer,
-    });
-  }
-}
+import { inJson } from "./act";
 
 /** A drawing as it's stored. */
 export type StoredDrawing = {
@@ -60,25 +33,16 @@ export function drawingOf(row: StoredDrawing): Drawing {
 /** The stored ink of an item's document, or for a space, of its document and what only the space
  *  has. Empty for something the member can't see. */
 export function inkOf(sql: SqlStorage, memberId: string, itemId: string): Ink {
-  return inkWhere(sql, "coalesce(drawings.item_id, drawings.space_id) = ?", itemId, memberId);
-}
-
-/** One drawing with its strokes, or nothing for one the member can't see. */
-export function inkOfDrawing(sql: SqlStorage, memberId: string, drawingId: string): Ink {
-  return inkWhere(sql, "drawings.id = ?", drawingId, memberId);
-}
-
-function inkWhere(sql: SqlStorage, condition: string, id: string, memberId: string): Ink {
   const drawings = sql
     .exec<StoredDrawing>(
       `SELECT drawings.id, drawings.item_id, drawings.space_id, drawings.width, drawings.height,
          drawings.guides, drawings.date, drawings.under
        FROM drawings JOIN spaces ON spaces.item_id = drawings.space_id
          LEFT JOIN items ON items.id = drawings.item_id
-       WHERE ${condition} AND items.deleted_at IS NULL
+       WHERE coalesce(drawings.item_id, drawings.space_id) = ? AND items.deleted_at IS NULL
          AND (spaces.shared = 1 OR spaces.owner_id = ?)
        ORDER BY drawings.id`,
-      id,
+      itemId,
       memberId,
     )
     .toArray();

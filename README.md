@@ -38,7 +38,6 @@ Open the web app at `http://localhost:8787`. To sign in without Google, open `ht
 
 - [Development](docs/development.md): how the code is organised, its commands and tests, and signing in locally.
 - [Deploying](docs/deploying.md): how changes reach the household, the secrets it needs, and previewing a branch.
-- [Switching to the new app](docs/switching.md): how the household moved to this app from the one before it.
 - [Installing](docs/installing.md): putting Foyer on the household's iPad, phones and computers, and keeping the iPad app signed.
 - [Capturing from a Shortcut](docs/capturing-from-a-shortcut.md): adding tasks to your Inbox from an iPhone's Action Button or a widget.
 - [Release checks](docs/release-checks.md): the checks to run by hand, on real phones, a real iPad and with real Google accounts.

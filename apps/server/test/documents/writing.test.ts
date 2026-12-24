@@ -252,13 +252,10 @@ describe("linking", () => {
     expect(page.writing).toBe("Look at Milk|");
   });
 
-  it("starts from the toolbar, for new words or in place of the chosen ones", async () => {
+  it("starts from the toolbar in place of the chosen words", async () => {
     const page = await pageWith("[ ] Milk", "Buy milk");
     const on = () => page.editor.on.get()?.id ?? "";
     page.tap("Buy");
-    page.editor.link();
-    expect(page.writing).toBe("Buy milk @|");
-    page.press("Backspace", "Backspace");
     page.editor.choose(on(), 4, 8);
     page.editor.link();
     page.press("Enter");
@@ -266,6 +263,21 @@ describe("linking", () => {
     page.editor.choose(on(), 0, 3);
     page.editor.link();
     expect(page.said).toBe("Nothing is called “Buy”");
+  });
+
+  it("goes in place of a whole task from the toolbar, and undoing gives the task back", async () => {
+    const page = await pageWith("[ ] Oat milk", "[ ] Milk");
+    const [oat = ""] = page.ids();
+    page.tap("Milk");
+    page.editor.turnInto("link");
+    expect(choices(page)).toEqual(["Oat milk"]);
+    page.press("Enter");
+    await phone.sent();
+    expect(phone.words(home)[1]).toBe(linkTo(oat));
+    page.editor.takeBack();
+    expect(page.page).toEqual(["[ ] Oat milk", "[ ] Milk"]);
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
   });
 });
 

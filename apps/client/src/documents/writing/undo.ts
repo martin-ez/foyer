@@ -137,6 +137,29 @@ export class Undo<Place extends { id: string }> {
     }
   }
 
+  /** The last thing someone did, for `joinSince`. */
+  get last(): number {
+    return this.#last;
+  }
+
+  /** Makes everything done to a row since `last` one thing, which is taken back at once, under
+   *  whichever ids the row had. */
+  joinSince(last: number, id: string) {
+    const ids = new Set([id]);
+    const joined: Entry<Place>[] = [];
+    for (const each of this.#entries.filter((entry) => entry.id > last).reverse()) {
+      if (![...each.ids].some((changed) => ids.has(changed))) continue;
+      for (const changed of each.ids) ids.add(changed);
+      joined.unshift(each);
+    }
+    const [first] = joined;
+    if (!first) return;
+    const parts = joined.flatMap((each) => each.parts);
+    const others = this.#entries.filter((each) => each === first || !joined.includes(each));
+    this.#entries.splice(0, this.#entries.length, ...others);
+    Object.assign(first, { parts, ids, typedAt: 0 });
+  }
+
   /** Takes back one thing someone did, or the last one. False when there's nothing left of it to
    *  take back. When it can't be, it says why. */
   takeBack(done?: Done): boolean {
@@ -146,13 +169,19 @@ export class Undo<Place extends { id: string }> {
       : this.#entries.length - 1;
     const entry = this.#drop(at);
     if (!entry) return false;
+    const unmade = new Set<string>();
     for (const part of [...entry.parts].reverse()) {
+      const isOfUnmade = "undoing" in part && part.ids.some((id) => unmade.has(id));
+      if (isOfUnmade) continue;
       const putBack = this.#puttingBack(part);
       if (!putBack) {
         messages.say("It has changed since, so it can’t be undone");
         return true;
       }
       if (!putBack()) return true;
+      if ("typed" in part && !this.#household.view.get().has(part.typed.at.id)) {
+        unmade.add(part.typed.at.id);
+      }
     }
     return true;
   }

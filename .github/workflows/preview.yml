@@ -1,8 +1,8 @@
 name: Preview
 
-# Deploys a pull request's branch to the preview when it gets a label: `preview`, with empty data,
-# `preview: copy`, with the household's latest weekly copy, or `preview: converted copy`, with that
-# copy converted too. The label is removed when it's done, so adding it again deploys again.
+# Deploys a pull request's branch to the preview when it gets a label: `preview`, with empty data, or
+# `preview: copy`, with the household's latest copy. The label is removed when it's done, so adding it
+# again deploys again.
 on:
   pull_request:
     types: [labeled]
@@ -20,8 +20,7 @@ jobs:
     name: Deploy the branch to the preview
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.label.name == 'preview' || github.event.label.name == 'preview: copy' ||
-      github.event.label.name == 'preview: converted copy')
+      (github.event.label.name == 'preview' || github.event.label.name == 'preview: copy')
     runs-on: ubuntu-latest
     env:
       LABEL: ${{ github.event.label.name }}
@@ -36,7 +35,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Deploy, and load and convert the latest copy if the label asks for it
+      - name: Deploy, and load the latest copy if the label asks for it
         id: preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -44,8 +43,6 @@ jobs:
         run: |
           if [ "$LABEL" = "preview: copy" ]; then
             pnpm --filter @foyer/server preview --copy latest
-          elif [ "$LABEL" = "preview: converted copy" ]; then
-            pnpm --filter @foyer/server preview --copy latest --convert
           else
             pnpm --filter @foyer/server preview
           fi
@@ -60,9 +57,7 @@ jobs:
           if [ -z "$ADDRESS" ]; then
             body="Previewing this branch failed. [The workflow's run]($RUN) says why."
           elif [ "$LABEL" = "preview: copy" ]; then
-            body="The preview runs $COMMIT at $ADDRESS, with the household's latest weekly copy. Don't connect Google Calendar there."
-          elif [ "$LABEL" = "preview: converted copy" ]; then
-            body="The preview runs $COMMIT at $ADDRESS, with the household's latest weekly copy, converted into the new app's store too. Sign in, then look through the report at $ADDRESS/conversion.html. Don't connect Google Calendar there."
+            body="The preview runs $COMMIT at $ADDRESS, with the household's latest copy. Don't connect Google Calendar there."
           else
             body="The preview runs $COMMIT at $ADDRESS, with empty data."
           fi
