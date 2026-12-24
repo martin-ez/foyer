@@ -1,0 +1,2564 @@
+[
+  {
+    "id": "s001",
+    "typed": "heating",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the kitchen at seven in the morning, the radiators are cold and the pressure needle is at zero.",
+        "hoping": "My steps for topping up the boiler."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t008"],
+    "related": ["t-pic03", "t010", "t009", "t040"]
+  },
+  {
+    "id": "s002",
+    "typed": "roof man",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Standing in the back room after a night of heavy rain, wanting to ring whoever fixed it.",
+        "hoping": "The name and number of the roofer who did the repair."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t002", "t-pic01"],
+    "related": ["t004", "t005"]
+  },
+  {
+    "id": "s003",
+    "typed": "wifi password",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "A friend is at the kitchen table asking to get online.",
+        "hoping": "The picture of the sticker on the back of the router."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic09", "t027"],
+    "related": []
+  },
+  {
+    "id": "s004",
+    "typed": "alarm",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At work, Mum rings from our hall with the alarm screaming.",
+        "hoping": "The code to turn it off."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At the front door with shopping bags and the alarm beeping at me.",
+        "hoping": "The code for the alarm."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t028"],
+    "related": ["t029", "t039"]
+  },
+  {
+    "id": "s005",
+    "typed": "green paint kids room",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the paint shop on a Saturday with a man waiting for the colour name.",
+        "hoping": "A picture of the tin with the colour on the label."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic05"],
+    "related": ["t-pic06", "t019"]
+  },
+  {
+    "id": "s006",
+    "typed": "ceiling",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Lying on the couch in the back room, wondering if the brown patch has got bigger.",
+        "hoping": "An older picture of the stain to compare with."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic02"],
+    "related": ["t007", "t001", "n100"]
+  },
+  {
+    "id": "s007",
+    "typed": "tiles",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In a tile showroom, trying to describe the one we liked last time.",
+        "hoping": "A picture of the tile and its price tag."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic25", "n101"],
+    "related": ["n103", "n-pic26", "n098"]
+  },
+  {
+    "id": "s008",
+    "typed": "bathroom quote",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the phone to a builder who wants to know what others charged.",
+        "hoping": "The prices we have been given so far."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Looking at the bank account on a Friday at home, working out January.",
+        "hoping": "What the builders said it would cost."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n098"],
+    "related": ["n104", "t085"]
+  },
+  {
+    "id": "s009",
+    "typed": "bathroom drawing",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Sitting with the plumber, who asks where the shower is meant to go.",
+        "hoping": "The plan we sketched by hand of the new layout."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic24"],
+    "related": ["n100"]
+  },
+  {
+    "id": "s010",
+    "typed": "attic",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Heard someone on the radio talk about insulation grants while driving home.",
+        "hoping": "What we found out about the grant and whether we applied."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["n-pic31"]
+  },
+  {
+    "id": "s011",
+    "typed": "logs",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "First properly cold evening and the basket by the stove is empty.",
+        "hoping": "Who delivers the wood and how much we ordered last year."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t021"],
+    "related": ["t022", "t-pic07"]
+  },
+  {
+    "id": "s012",
+    "typed": "shelves",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the floor with a pile of boards and screws, trying to put the unit back together.",
+        "hoping": "The picture of how it looked before we took it apart."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Sitting on the study floor surrounded by planks and brackets.",
+        "hoping": "The picture of how the shelves were before I took them apart."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic11"],
+    "related": ["t031", "t-pic10"]
+  },
+  {
+    "id": "s013",
+    "typed": "slugs",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Out in the garden before work, looking at chewed lettuces.",
+        "hoping": "What we said we would try against them."
+      },
+      {
+        "by": "Tomás",
+        "moment": "In the garden with a torch, looking at what's left of the lettuces.",
+        "hoping": "What someone said works against them."
+      },
+      {
+        "by": "Nora",
+        "moment": "In the garden at dusk, the new lettuces are full of holes again.",
+        "hoping": "Whatever we noted that worked against slugs."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n066"],
+    "related": ["n-pic16"]
+  },
+  {
+    "id": "s014",
+    "typed": "jam",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At the stove with a bowl of plums and no idea how much sugar.",
+        "hoping": "The recipe or amounts from last time."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n068"],
+    "related": ["n-pic18"]
+  },
+  {
+    "id": "s015",
+    "typed": "fox",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At lunch, telling a colleague about the visitor in our garden.",
+        "hoping": "The picture of the fox at night."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Coffee machine at work, telling someone about the fox in our garden.",
+        "hoping": "The photo of the fox at night."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At work telling a colleague about the fox in our garden.",
+        "hoping": "The night picture of the fox."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s016",
+    "typed": "birthday cake",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the supermarket the evening before a party, checking what I need.",
+        "hoping": "My cake recipe with the ingredients."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n009", "n-pic02", "t077", "n004", "n133"]
+  },
+  {
+    "id": "s017",
+    "typed": "lentils",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Tomás is out and I am trying to start his mother's lentils for dinner.",
+        "hoping": "The picture of Carmen's handwritten recipe."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic15", "t047"],
+    "related": ["t071"]
+  },
+  {
+    "id": "s018",
+    "typed": "dinners",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Leaving work at half five, trying to remember what we are meant to eat tonight.",
+        "hoping": "This week's dinner plan."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t051"],
+    "related": ["t052", "t053", "t107"]
+  },
+  {
+    "id": "s019",
+    "typed": "resturants",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Mum has offered to babysit tonight and we need to book somewhere fast.",
+        "hoping": "The list of places friends recommended."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t063"],
+    "related": ["t064", "t065", "t066", "t067", "t068", "t069"]
+  },
+  {
+    "id": "s020",
+    "typed": "epipen",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Filling in a form at the preschool door that asks for the expiry date.",
+        "hoping": "When Bruno's injector runs out."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Packing Bruno's bag for preschool and the date on the injector is worn off.",
+        "hoping": "When it expires."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Packing Bruno's bag for preschool and wondering if his injector is still in date.",
+        "hoping": "When the injector runs out."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n056", "t070"],
+    "related": ["t069", "t136"]
+  },
+  {
+    "id": "s021",
+    "typed": "volcano",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Inés says at bedtime that something is due for school soon.",
+        "hoping": "The date and what she has to make for the project."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Inés says at breakfast that the project is nearly due.",
+        "hoping": "The date it's due and what they have to bring."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n003"],
+    "related": ["n-pic01"]
+  },
+  {
+    "id": "s022",
+    "typed": "glasses",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Inés has sat on her glasses and I am ringing the optician from the car.",
+        "hoping": "Her prescription or the optician's details."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic07", "n020"],
+    "related": ["n021", "n139", "n040"]
+  },
+  {
+    "id": "s023",
+    "typed": "ines party",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the playground, another parent asks if their child is invited.",
+        "hoping": "The guest list and the plan for the party."
+      },
+      {
+        "by": "Tomás",
+        "moment": "In the car park of the shop, about to buy the party bags.",
+        "hoping": "How many children are coming."
+      },
+      {
+        "by": "Tomás",
+        "moment": "In mid October, Anya's father asks me what day the party is.",
+        "hoping": "The date and place of the party."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n004", "n006"],
+    "related": ["n005", "n007"]
+  },
+  {
+    "id": "s024",
+    "typed": "shoe size",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In a shoe shop sale without the children.",
+        "hoping": "The latest sizes for both of them."
+      },
+      {
+        "by": "Tomás",
+        "moment": "In a shoe shop on my own, Bruno is at home.",
+        "hoping": "The children's shoe sizes now."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n002", "n-pic09"],
+    "related": []
+  },
+  {
+    "id": "s025",
+    "typed": "nits",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Another note home from school, and I am in the pharmacy queue.",
+        "hoping": "Which treatment worked last time."
+      },
+      {
+        "by": "Nora",
+        "moment": "In the chemist after another message from school.",
+        "hoping": "The name of the lotion that worked last time."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n019", "n-pic06"],
+    "related": ["n060"]
+  },
+  {
+    "id": "s026",
+    "typed": "rabbit",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Bruno's rabbit has gone missing and I want to look for the same one online.",
+        "hoping": "A clear picture of the rabbit."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Bedtime, the rabbit has gone missing and I am looking online for the same one.",
+        "hoping": "A clear picture of the stuffed rabbit."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic05"],
+    "related": ["n013", "n014", "t137"]
+  },
+  {
+    "id": "s027",
+    "typed": "cave",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Inés wants to show her granny her school trip over Sunday tea.",
+        "hoping": "The pictures from the cave."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic08"],
+    "related": ["n027"]
+  },
+  {
+    "id": "s028",
+    "typed": "dinosaur cake",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "A friend at work is making a cake for her son and asks how ours looked.",
+        "hoping": "The picture of Bruno's birthday cake."
+      },
+      {
+        "by": "Nora",
+        "moment": "A mother at preschool wants to see what we did for Bruno's birthday.",
+        "hoping": "The picture of the cake in March."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic02"],
+    "related": ["n009"]
+  },
+  {
+    "id": "s029",
+    "typed": "vaccnes",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At the GP desk, the nurse asks when the children had their last jabs.",
+        "hoping": "The dates and which ones they got."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n017"],
+    "related": ["n018"]
+  },
+  {
+    "id": "s030",
+    "typed": "bruno said",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the pub with friends, trying to retell something he came out with.",
+        "hoping": "The list of funny things he says."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n001"],
+    "related": ["n134"]
+  },
+  {
+    "id": "s031",
+    "typed": "dentist",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Walking to work and suddenly worried we have missed Bruno's appointment.",
+        "hoping": "The date and time of the appointment."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At work, a missed call from a number I think is the dentist.",
+        "hoping": "When Bruno's appointment is."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n016"],
+    "related": ["n015"]
+  },
+  {
+    "id": "s032",
+    "typed": "dog drawing",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Choosing something of Inés's to print and frame for the hall.",
+        "hoping": "The drawing she made of the dog she wants."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["n-pic01", "n-pic23"]
+  },
+  {
+    "id": "s033",
+    "typed": "migrane",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Lying in the dark with a bad head, wondering if it was the wine again.",
+        "hoping": "My notes on what sets them off."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n033"],
+    "related": ["n034", "n035"]
+  },
+  {
+    "id": "s034",
+    "typed": "knee exercises",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Tomás is on the mat in the sitting room asking which one comes next.",
+        "hoping": "The list of exercises he was given."
+      },
+      {
+        "by": "Tomás",
+        "moment": "On the living room floor before work, I forget the third one.",
+        "hoping": "The list of exercises for my knee."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n038"],
+    "related": []
+  },
+  {
+    "id": "s035",
+    "typed": "mum hospital letter",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the car outside Mum's, she can't find the letter and we don't know which clinic.",
+        "hoping": "The picture I took of the letter."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic11"],
+    "related": ["n040", "n041", "n043"]
+  },
+  {
+    "id": "s036",
+    "typed": "hospital parking",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Ten minutes from the hospital with Mum in the car.",
+        "hoping": "The trick for where to park."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Driving in with Maeve in ten minutes and the car park will be full.",
+        "hoping": "The trick for where to park."
+      },
+      {
+        "by": "Nora",
+        "moment": "In the car with Mam, ten minutes before her appointment.",
+        "hoping": "Where to park without driving around."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t117", "n040", "t-pic22"],
+    "related": ["n047"]
+  },
+  {
+    "id": "s037",
+    "typed": "vet",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "A reminder text came about Miso and I need to ring back between patients.",
+        "hoping": "The vet's number and when her injection is due."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Standing by the calendar in the kitchen, thinking the cat is due something.",
+        "hoping": "When the yearly injection is."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n052"],
+    "related": ["n050", "n051", "n053", "n001"]
+  },
+  {
+    "id": "s038",
+    "typed": "names",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "My colleague rings with an idea for what to call the practice.",
+        "hoping": "The names we already came up with."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n086"],
+    "related": ["n-pic23"]
+  },
+  {
+    "id": "s039",
+    "typed": "room rent",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Walking past an empty clinic with a To Let sign, wondering how it compares.",
+        "hoping": "The rooms I looked at and what they cost."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n084"],
+    "related": ["n-pic22", "n-pic21", "n087"]
+  },
+  {
+    "id": "s040",
+    "typed": "insurance",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On hold with a broker who wants to know what I was quoted before.",
+        "hoping": "The quote for insuring my own practice."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t088", "t092"]
+  },
+  {
+    "id": "s041",
+    "typed": "phone plan",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "The phone bill came in and it has gone up again.",
+        "hoping": "The cheaper companies we compared."
+      },
+      {
+        "by": "Tomás",
+        "moment": "A message from the phone company saying the price goes up.",
+        "hoping": "The cheaper companies we compared."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t082"],
+    "related": ["t083"]
+  },
+  {
+    "id": "s042",
+    "typed": "tax",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At the laptop at ten at night, finally doing the return.",
+        "hoping": "What we can claim for and the figures."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t079"],
+    "related": ["t080", "t081", "t099"]
+  },
+  {
+    "id": "s043",
+    "typed": "nct",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At a red light, noticing the date on the disc.",
+        "hoping": "When the car is booked in for its test."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At traffic lights, seeing the disc on the windscreen.",
+        "hoping": "The date of the car test."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At a red light, noticing the disc on the windscreen.",
+        "hoping": "The date of the car's test."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t109"],
+    "related": ["t110", "t111", "t112", "t113"]
+  },
+  {
+    "id": "s044",
+    "typed": "dent",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the phone to the car insurance about what happened in the car park.",
+        "hoping": "The picture of the damage."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Messaging a garage to ask what a repair would cost.",
+        "hoping": "The picture of the dent from the car park."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s045",
+    "typed": "bike brake",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Outside the bike shop at lunch with my bike squealing.",
+        "hoping": "What I noted about the brake or which pads I need."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n096"],
+    "related": []
+  },
+  {
+    "id": "s046",
+    "typed": "seals",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Bruno is asking to see the seals again while we wait for the bus.",
+        "hoping": "The pictures from Kerry."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Bruno insists on the sofa that they were sharks.",
+        "hoping": "The photos of the seals in Kerry."
+      },
+      {
+        "by": "Nora",
+        "moment": "At work, a patient is just back from Kerry.",
+        "hoping": "The picture of the seals from July."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s047",
+    "typed": "kerry",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "A colleague wants to know the name of the cottage we stayed in.",
+        "hoping": "The booking or the address of the place."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t128", "t126", "t-pic26"]
+  },
+  {
+    "id": "s048",
+    "typed": "lisbon dinner",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Making a card for Tomás and wanting a nice one of the two of us.",
+        "hoping": "The picture from our anniversary meal."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t129", "t-pic28"]
+  },
+  {
+    "id": "s049",
+    "typed": "bruno yellow coat",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Mum is asking for the lovely one of him in the rain for her fridge.",
+        "hoping": "A picture of Bruno in his yellow raincoat."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n-pic03"]
+  },
+  {
+    "id": "s050",
+    "typed": "japan trains",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Priya is over for coffee and asks if we have decided on the rail pass.",
+        "hoping": "What we found out about trains and passes."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At Priya and Sam's table, arguing about the rail pass.",
+        "hoping": "What we found out about the trains."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t145"],
+    "related": ["t154", "t144"]
+  },
+  {
+    "id": "s051",
+    "typed": "japan cost",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Looking at the savings account in bed and getting nervous.",
+        "hoping": "The rough total for the trip."
+      },
+      {
+        "by": "Nora",
+        "moment": "On the sofa messaging Priya about whether we can afford it.",
+        "hoping": "The rough sum for the trip."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t148"],
+    "related": ["t-pic30", "t085"]
+  },
+  {
+    "id": "s052",
+    "typed": "packing",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Throwing things in a bag the night before going away.",
+        "hoping": "The list of what to bring."
+      },
+      {
+        "by": "Tomás",
+        "moment": "The night before leaving, suitcase open on the bed.",
+        "hoping": "The list of what to pack."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t133"],
+    "related": ["t134", "t135", "t136", "t137", "t138", "t139"]
+  },
+  {
+    "id": "s053",
+    "typed": "passport",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the post office queue, trying to remember whose is running out.",
+        "hoping": "The expiry date of Bruno's passport."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t140"],
+    "related": ["t144"]
+  },
+  {
+    "id": "s054",
+    "typed": "carmen flights",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Doing the work rota and I need to know which days they are here at Christmas.",
+        "hoping": "The dates and times Carmen and Julián arrive and leave."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n129", "t043"],
+    "related": ["n132", "t141"]
+  },
+  {
+    "id": "s055",
+    "typed": "book club",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the bus, realising it might be tonight and I haven't finished it.",
+        "hoping": "The next date and which book."
+      },
+      {
+        "by": "Nora",
+        "moment": "In a bookshop, I can't think what we are reading.",
+        "hoping": "The next book and the date."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n113", "n114"],
+    "related": ["n115"]
+  },
+  {
+    "id": "s056",
+    "typed": "film priya said",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the couch with the remote and only an hour before I fall asleep.",
+        "hoping": "The film Priya told us to watch."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t165", "t166", "t169"]
+  },
+  {
+    "id": "s057",
+    "typed": "choir",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Someone asks if we are free on a weeknight and I think Tomás is singing.",
+        "hoping": "When his choir practises or performs."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Someone asks if I am free on a Thursday.",
+        "hoping": "When the rehearsals are."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t161", "t-pic32"],
+    "related": ["t164", "t163"]
+  },
+  {
+    "id": "s058",
+    "typed": "mum present",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In town with twenty minutes before collecting Bruno.",
+        "hoping": "The ideas I wrote down for Mum."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n112"],
+    "related": ["t171"]
+  },
+  {
+    "id": "s059",
+    "typed": "wedding",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Booking leave for next year at the desk in work.",
+        "hoping": "The date and where to stay in Galway."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n118", "t142"],
+    "related": ["t143", "n119"]
+  },
+  {
+    "id": "s060",
+    "typed": "declan drill",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Trying to hang a picture and the drill isn't in the shed.",
+        "hoping": "Whether we lent it to Declan and when."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n121"],
+    "related": ["n122", "t032", "n112"]
+  },
+  {
+    "id": "s061",
+    "typed": "bins",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In slippers at the gate at night, looking to see what the neighbours put out.",
+        "hoping": "Which bin goes out this week."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Ten at night in slippers, hearing the neighbours drag theirs out.",
+        "hoping": "Which bin goes tomorrow."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Dark street, neighbours' bins are out and I don't know which colour.",
+        "hoping": "Which bin goes out this week."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t037"],
+    "related": ["t128"]
+  },
+  {
+    "id": "s062",
+    "typed": "bulb",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the hardware shop facing a wall of light bulbs.",
+        "hoping": "The picture of the old bulb with the type written on it."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t036", "t111", "n076"]
+  },
+  {
+    "id": "s063",
+    "typed": "mrs lacey",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Locked out in the rain with the shopping and Bruno.",
+        "hoping": "Her phone number."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t028", "n127", "t181", "t164", "n001", "t021", "n069", "n082", "t035"]
+  },
+  {
+    "id": "s064",
+    "typed": "how much oksana",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At the bank machine on Thursday before I go to collect Bruno.",
+        "hoping": "What we owe her for the week."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t087", "n012", "n124"]
+  },
+  {
+    "id": "s065",
+    "typed": "halloween costume",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In a shop full of capes, trying to remember what the children settled on.",
+        "hoping": "What each of them wants to be."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n029"],
+    "related": []
+  },
+  {
+    "id": "s066",
+    "typed": "dump",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "The car is loaded with junk from the shed and it is Sunday.",
+        "hoping": "The opening hours."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic12"],
+    "related": []
+  },
+  {
+    "id": "s067",
+    "typed": "when is midterm",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "My manager wants my holiday dates by the end of the day.",
+        "hoping": "The days school is closed."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["n003"]
+  },
+  {
+    "id": "s068",
+    "typed": "library books",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Got an overdue text while tidying the children's room.",
+        "hoping": "What we borrowed and when it is due back."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t185", "n141", "t185"],
+    "related": []
+  },
+  {
+    "id": "s069",
+    "typed": "hoover bags",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Standing in the shop aisle with six kinds in front of me.",
+        "hoping": "The type that fits ours."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s070",
+    "typed": "curtain size",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In a shop with a sale on, thinking of the bedroom window.",
+        "hoping": "The measurements of the window."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s071",
+    "typed": "caldera",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Kitchen at seven in the morning, radiators cold and the needle on the boiler almost at zero.",
+        "hoping": "How to put the pressure back up."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t008"],
+    "related": ["t-pic03", "t010", "t009"]
+  },
+  {
+    "id": "s072",
+    "typed": "router",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "A friend on the sofa wants the wifi and I'm not getting up to turn the thing around.",
+        "hoping": "The picture of the sticker on the back with the password."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic09", "t027"],
+    "related": []
+  },
+  {
+    "id": "s073",
+    "typed": "roof guy",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "The wind took a slate last night and I want to ring the man who came in March.",
+        "hoping": "The name and number of the roofer who did the repair."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t002", "t-pic01"],
+    "related": ["t004", "t005"]
+  },
+  {
+    "id": "s074",
+    "typed": "mancha techo",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Lying on the floor of the back room, wondering if the stain has got bigger.",
+        "hoping": "An old picture of the brown stain to compare."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic02"],
+    "related": ["t007", "t001"]
+  },
+  {
+    "id": "s075",
+    "typed": "bathroom tiles",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In a tile shop on a Saturday with the assistant waiting.",
+        "hoping": "The pictures of the tiles we liked."
+      },
+      {
+        "by": "Nora",
+        "moment": "In a tile showroom with ten minutes before closing.",
+        "hoping": "The tiles we both liked during the summer."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic25", "n-pic26", "n101"],
+    "related": ["n103", "t129", "n098"]
+  },
+  {
+    "id": "s076",
+    "typed": "presupuesto baño",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the bus, Nora asks by message how much the second builder wanted.",
+        "hoping": "The prices we were given for the bathroom."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n098"],
+    "related": ["n104", "t085"]
+  },
+  {
+    "id": "s077",
+    "typed": "plano baño",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "The builder is on the phone asking which wall the shower goes on.",
+        "hoping": "The sketch of the new bathroom drawn by hand."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic24"],
+    "related": ["n100"]
+  },
+  {
+    "id": "s078",
+    "typed": "green paint",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "At the paint counter, trying to get the children's room green for the landing.",
+        "hoping": "The photo of the tin with the colour name."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At the paint counter on a Saturday, buying for the landing.",
+        "hoping": "The tin from the children's room with the colour name on it."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic05"],
+    "related": ["t019", "t-pic06"]
+  },
+  {
+    "id": "s079",
+    "typed": "leña",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "First cold evening of October and the basket by the stove is empty.",
+        "hoping": "Who brings the wood and what we paid last time."
+      },
+      {
+        "by": "Tomás",
+        "moment": "First cold evening of October, only a few logs left by the stove.",
+        "hoping": "Who we order the wood from and what we paid last year."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t021"],
+    "related": ["t022", "t-pic07"]
+  },
+  {
+    "id": "s080",
+    "typed": "attic grant",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Lunch break at work, a colleague has just told me about their insulation money.",
+        "hoping": "What the grant covers and what we need to send."
+      },
+      {
+        "by": "Tomás",
+        "moment": "At lunch at work, a colleague has just got money for insulation.",
+        "hoping": "What we found out about the grant and how to apply."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s081",
+    "typed": "washing machne",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "The new machine shows an error in the middle of a wash.",
+        "hoping": "When we bought it and whether it's still under guarantee."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic04"],
+    "related": ["t013", "t015", "t012"]
+  },
+  {
+    "id": "s082",
+    "typed": "contador luz",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On hold with the electricity company and they want the meter number.",
+        "hoping": "The number of the electricity meter."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t024"],
+    "related": ["t-pic08"]
+  },
+  {
+    "id": "s083",
+    "typed": "plumber",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "The shower drip is now a trickle and it's Sunday night.",
+        "hoping": "A plumber's phone number."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t008", "n106", "t042"]
+  },
+  {
+    "id": "s084",
+    "typed": "mermelada",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Plums boiling already and I don't know how much sugar goes in.",
+        "hoping": "The jam recipe with the amounts."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n068"],
+    "related": ["n-pic18"]
+  },
+  {
+    "id": "s085",
+    "typed": "paella",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Saturday in the supermarket with six people coming to lunch.",
+        "hoping": "The amounts of rice and stock per person."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t045"],
+    "related": ["t-pic14", "t072"]
+  },
+  {
+    "id": "s086",
+    "typed": "lentejas mama",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Sunday at the stove, I can't remember if the chorizo goes in at the start.",
+        "hoping": "The photo of my mother's handwritten recipe."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic15", "t047"],
+    "related": []
+  },
+  {
+    "id": "s087",
+    "typed": "nora cake",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Nora is out and I want to surprise them by making the cake myself.",
+        "hoping": "The recipe of the birthday cake."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t077", "n009", "n133"]
+  },
+  {
+    "id": "s088",
+    "typed": "dinner",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Leaving the office, wondering if I have to buy anything for tonight.",
+        "hoping": "What we planned to eat this week."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t051"],
+    "related": ["t052", "t053", "t107", "n129", "t146"]
+  },
+  {
+    "id": "s089",
+    "typed": "pizza place sam said",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In town with two hungry children and rain starting.",
+        "hoping": "The name of the pizza place Sam told us about."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t063", "t064"]
+  },
+  {
+    "id": "s090",
+    "typed": "farmacia horario",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Sunday afternoon, Bruno has a fever and the syrup is finished.",
+        "hoping": "Which chemist is open and until when."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n057"]
+  },
+  {
+    "id": "s091",
+    "typed": "violin",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Outside the music school and there's nobody at the door.",
+        "hoping": "What day and time the lesson is."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n022"],
+    "related": ["n023"]
+  },
+  {
+    "id": "s092",
+    "typed": "gafas ines",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Inés has sat on the glasses and I'm at the optician's counter.",
+        "hoping": "The prescription or the details from September."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic07", "n020"],
+    "related": ["n021"]
+  },
+  {
+    "id": "s093",
+    "typed": "cueva",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "My mother on a video call asks about the school trip.",
+        "hoping": "The photos from the cave."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic08"],
+    "related": ["n027"]
+  },
+  {
+    "id": "s094",
+    "typed": "parent teacher",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "My boss wants a meeting on Thursday afternoon and something rings a bell.",
+        "hoping": "The day and time of the school meeting."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n028"],
+    "related": []
+  },
+  {
+    "id": "s095",
+    "typed": "conejo bruno",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Bedtime, the rabbit is missing again and I'm looking for the same one online.",
+        "hoping": "A clear picture of the stuffed rabbit."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n-pic05"],
+    "related": ["n013", "n014", "t137"]
+  },
+  {
+    "id": "s096",
+    "typed": "cosas que dice bruno",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Bruno has just said something brilliant in the bath and I want to add it.",
+        "hoping": "The list of funny things he says."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n001"],
+    "related": []
+  },
+  {
+    "id": "s097",
+    "typed": "vacuans",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "At the health centre desk, asked when the children had their last injections.",
+        "hoping": "The dates and names of the vaccinations."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n017"],
+    "related": ["n018"]
+  },
+  {
+    "id": "s098",
+    "typed": "piojos",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Letter from school in the bag again and Inés is scratching.",
+        "hoping": "What we used last time that worked."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n019", "n-pic06"],
+    "related": ["n060"]
+  },
+  {
+    "id": "s099",
+    "typed": "dino cake",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "A father from preschool asks me what cake we did for Bruno.",
+        "hoping": "The photo of the dinosaur cake."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic02"],
+    "related": ["n009"]
+  },
+  {
+    "id": "s100",
+    "typed": "peluqueria",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Waiting for the lift, Nora asks if I booked the haircuts.",
+        "hoping": "The date of the haircut."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t176"],
+    "related": ["n151"]
+  },
+  {
+    "id": "s101",
+    "typed": "rodilla",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the living room floor with a mat, knee sore after the stairs.",
+        "hoping": "The exercises for the knee."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n038"],
+    "related": ["n-pic10"]
+  },
+  {
+    "id": "s102",
+    "typed": "gp",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In the corridor at work, trying to ring the doctor before they close.",
+        "hoping": "The doctor's phone number."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n035", "n063"]
+  },
+  {
+    "id": "s103",
+    "typed": "pastillas nora",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In the pharmacy, Nora is in bed with a migraine and not answering.",
+        "hoping": "The photo of the box of her tablets."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n034", "n037"]
+  },
+  {
+    "id": "s104",
+    "typed": "maeve op",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the phone with Nora's brother, who asks when it is.",
+        "hoping": "The date of Maeve's hip operation or her next appointment."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n040", "n041", "n-pic11"],
+    "related": ["n042"]
+  },
+  {
+    "id": "s105",
+    "typed": "pastilla gata",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Holding the cat in a towel, bleeding a little.",
+        "hoping": "The way of giving the cat tablets that worked."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n053"],
+    "related": []
+  },
+  {
+    "id": "s106",
+    "typed": "dibujo miso",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Making a card for my parents and wanting to put it on the front.",
+        "hoping": "The drawing Inés did of the cat."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["n-pic15", "t-pic19"]
+  },
+  {
+    "id": "s107",
+    "typed": "aduanas",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the train, half an hour free to study.",
+        "hoping": "My notes from the course."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t093"],
+    "related": ["t-pic18", "t094", "t096", "t098"]
+  },
+  {
+    "id": "s108",
+    "typed": "examen",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "A friend proposes a dinner in December and I have to check.",
+        "hoping": "The date and place of my exam."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t094"],
+    "related": ["t-pic18", "t096"]
+  },
+  {
+    "id": "s109",
+    "typed": "gastos medicos",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Friday night doing the tax return with a beer.",
+        "hoping": "What we spent on doctors this year."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t079"]
+  },
+  {
+    "id": "s110",
+    "typed": "car loan",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "At the desk doing sums for next year.",
+        "hoping": "The month the last payment goes out."
+      },
+      {
+        "by": "Nora",
+        "moment": "Thinking about money while waiting outside swimming.",
+        "hoping": "When the loan ends and how much is left."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s111",
+    "typed": "tyres",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the phone to the garage, who ask what size they are.",
+        "hoping": "The photo of the side of the tyre with the numbers."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic20"],
+    "related": ["t114", "t110"]
+  },
+  {
+    "id": "s112",
+    "typed": "car dent",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "The insurance man asks if the mark on the door is new.",
+        "hoping": "The photo of the dent from the car park."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s113",
+    "typed": "playa abuelos",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "My father's birthday, I want to send him a nice one.",
+        "hoping": "The photo of the beach day with my parents and the children."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic25"],
+    "related": []
+  },
+  {
+    "id": "s114",
+    "typed": "nosotros lisboa",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Ordering a frame for Nora in a shop.",
+        "hoping": "A picture of the two of us in Lisbon."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t129", "t-pic27", "t-pic28"]
+  },
+  {
+    "id": "s115",
+    "typed": "japon dinero",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In bed, unable to sleep, wondering if we can afford it.",
+        "hoping": "The total of what the trip would cost."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t148"],
+    "related": ["t-pic30", "t085"]
+  },
+  {
+    "id": "s116",
+    "typed": "vuelo mis padres",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "My manager asks which days I want off at Christmas.",
+        "hoping": "When my parents land and when they leave."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t043", "n129"],
+    "related": ["n132", "t141", "t101"]
+  },
+  {
+    "id": "s117",
+    "typed": "sofa cama",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In a furniture shop, thinking of who sleeps in the study.",
+        "hoping": "The measurements or the one we had seen."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic13"],
+    "related": ["t043"]
+  },
+  {
+    "id": "s118",
+    "typed": "pasaporte bruno",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the passport website with the form half filled in.",
+        "hoping": "The number and the date it runs out."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Looking at flights and remembering his is about to run out.",
+        "hoping": "The date it runs out and what we need for the new one."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t140"],
+    "related": []
+  },
+  {
+    "id": "s119",
+    "typed": "films",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Friday at half nine, children asleep, nobody can decide.",
+        "hoping": "The list of films people told us about."
+      },
+      {
+        "by": "Tomás",
+        "moment": "Friday night on the sofa, children asleep, nobody can choose.",
+        "hoping": "The films people told us to watch."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t165"],
+    "related": ["t166", "t167", "t168", "t169", "t090"]
+  },
+  {
+    "id": "s120",
+    "typed": "coro",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Putting on my coat, not sure if tonight is on.",
+        "hoping": "The day and time of the rehearsal."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t161", "t-pic32"],
+    "related": ["t164", "t163", "t051", "t171"]
+  },
+  {
+    "id": "s121",
+    "typed": "regalo mi madre",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Walking past the shops at lunch, two weeks before my mother's birthday.",
+        "hoping": "The ideas I noted for her."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t171"],
+    "related": ["n112"]
+  },
+  {
+    "id": "s122",
+    "typed": "tent",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "A colleague wants to borrow it for the weekend and it's not in the shed.",
+        "hoping": "Who has our tent."
+      },
+      {
+        "by": "Nora",
+        "moment": "Sunny weekend coming, and the tent isn't in the attic.",
+        "hoping": "Who has our tent."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s123",
+    "typed": "printer ink",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In the stationery shop before the wall of cartridges.",
+        "hoping": "The number of the cartridge ours takes."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s124",
+    "typed": "boler pressure",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Cold November morning in the kitchen, radiators dead and Nora already at work.",
+        "hoping": "What Nora wrote about topping up the boiler."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t008"],
+    "related": ["t-pic03", "t010", "t009"]
+  },
+  {
+    "id": "s125",
+    "typed": "Roofer",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In bed listening to heavy rain, wondering if the back room roof will hold.",
+        "hoping": "The number of the man who fixed it in March."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t002", "t-pic01"],
+    "related": ["t004", "t005"]
+  },
+  {
+    "id": "s126",
+    "typed": "wifi",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Priya is at the kitchen table asking to get online.",
+        "hoping": "The wifi password."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t027", "t-pic09"],
+    "related": ["t155", "t043"]
+  },
+  {
+    "id": "s127",
+    "typed": "alarm code",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Standing in the hall with the alarm beeping after a power cut.",
+        "hoping": "The code to reset the alarm."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t028"],
+    "related": ["t029"]
+  },
+  {
+    "id": "s128",
+    "typed": "mprn",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the phone to the electricity company, who want the meter's number.",
+        "hoping": "The long number for the electricity meter."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t024"],
+    "related": ["t-pic08"]
+  },
+  {
+    "id": "s129",
+    "typed": "washing machine recipt",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "The new machine is making a grinding noise and I want to ring the shop.",
+        "hoping": "The receipt from May, for the guarantee."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic04"],
+    "related": ["t013"]
+  },
+  {
+    "id": "s130",
+    "typed": "shelves before",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the floor with planks and screws, trying to put the shelves back up.",
+        "hoping": "How the shelves looked before we took them apart."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic11"],
+    "related": ["t031", "t-pic10"]
+  },
+  {
+    "id": "s131",
+    "typed": "mermelada ciruelas",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "At the stove with a pot of plums in August, not sure how much sugar.",
+        "hoping": "The jam recipe with the amounts."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n068"],
+    "related": ["n-pic18"]
+  },
+  {
+    "id": "s132",
+    "typed": "garden drawing",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In the garden in March with a bag of compost, deciding what goes where.",
+        "hoping": "The sketch of the raised beds."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n064"],
+    "related": []
+  },
+  {
+    "id": "s133",
+    "typed": "carmens lentils",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Tomás is away and the children want his mother's lentils.",
+        "hoping": "Carmen's recipe."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic15", "t047"],
+    "related": ["t071"]
+  },
+  {
+    "id": "s134",
+    "typed": "cake",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "The night before Inés's birthday, Nora is late and I am doing the baking.",
+        "hoping": "Nora's birthday cake recipe."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n009", "n-pic02", "t077", "n004", "n-pic30", "n133", "n013"]
+  },
+  {
+    "id": "s135",
+    "typed": "croquetas",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the supermarket wanting to surprise Tomás with dinner.",
+        "hoping": "What goes in his croquettes."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t049"],
+    "related": ["t-pic16", "t071", "t043", "t051"]
+  },
+  {
+    "id": "s136",
+    "typed": "cenas",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On the bus home, wondering what I am meant to cook tonight.",
+        "hoping": "This week's dinners."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t051"],
+    "related": ["t052", "t053", "t107"]
+  },
+  {
+    "id": "s137",
+    "typed": "that place priya said",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In town with Tomás and no children, hungry, nothing booked.",
+        "hoping": "The name of the restaurant Priya told us about."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t067"],
+    "related": ["t063"]
+  },
+  {
+    "id": "s138",
+    "typed": "midterm",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At work, my manager is asking for leave dates.",
+        "hoping": "The days the school is closed in autumn."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["n003"]
+  },
+  {
+    "id": "s139",
+    "typed": "cave trip",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At Mam's house, she is asking about Inés's school trip.",
+        "hoping": "Pictures of Inés at the cave in May."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic08"],
+    "related": ["n027"]
+  },
+  {
+    "id": "s140",
+    "typed": "ines glasses",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "At the optician because a screw fell out of the frame.",
+        "hoping": "Her prescription and which frames she got."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n020", "n-pic07"],
+    "related": ["n021"]
+  },
+  {
+    "id": "s141",
+    "typed": "zapatos bruno",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In a shoe shop with Bruno refusing to have his feet measured.",
+        "hoping": "His last shoe size."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n002", "n-pic09"],
+    "related": []
+  },
+  {
+    "id": "s142",
+    "typed": "things bruno said",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Having wine with Sam and Priya, trying to remember the funny one.",
+        "hoping": "The list of funny things Bruno says."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n001"],
+    "related": ["n134"]
+  },
+  {
+    "id": "s143",
+    "typed": "vacunas",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Filling in the preschool form at the kitchen table.",
+        "hoping": "The dates of the children's vaccinations."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n017"],
+    "related": ["n018"]
+  },
+  {
+    "id": "s144",
+    "typed": "oksana hours",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "End of the month, about to pay Oksana.",
+        "hoping": "How many hours she did."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t087"],
+    "related": ["n012", "n124"]
+  },
+  {
+    "id": "s145",
+    "typed": "dibujo perro",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "On a call with my mother, who wants to see what Inés drew.",
+        "hoping": "Inés's drawing of the dog she wants."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["n-pic01", "n-pic23"]
+  },
+  {
+    "id": "s146",
+    "typed": "migraine",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the doctor's waiting room, about to be asked how often.",
+        "hoping": "My record of the days and what set them off."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n033"],
+    "related": ["n034", "n035"]
+  },
+  {
+    "id": "s147",
+    "typed": "maeve hospital date",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "At work, my boss wants me to travel and I need to know when Nora is out.",
+        "hoping": "The day Nora drives her mother to the hospital."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n041", "n-pic11"],
+    "related": ["n040", "n042"]
+  },
+  {
+    "id": "s148",
+    "typed": "cat tablets",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Holding Miso in a towel with a tablet on the counter.",
+        "hoping": "The trick Tomás found for getting it into her."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n053"],
+    "related": []
+  },
+  {
+    "id": "s149",
+    "typed": "calpol",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Three in the morning, Bruno has a fever and the box is gone.",
+        "hoping": "The picture of the box with the dose."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["n058", "t138"]
+  },
+  {
+    "id": "s150",
+    "typed": "practice names",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Coffee with my colleague, we are going over names again.",
+        "hoping": "The list of names we had for the practice."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n086"],
+    "related": ["n-pic23"]
+  },
+  {
+    "id": "s151",
+    "typed": "medical receipts",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Sunday night in October doing the tax return.",
+        "hoping": "What we spent on doctors this year."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t079"]
+  },
+  {
+    "id": "s152",
+    "typed": "tyre",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On the phone to the garage, who ask what size.",
+        "hoping": "The tyre size, or the price Tomás was given."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic20", "t114"],
+    "related": ["t110"]
+  },
+  {
+    "id": "s153",
+    "typed": "fuegos artificiales",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "At lunch in the office, showing people what Easter in Valencia is like.",
+        "hoping": "Pictures of the fireworks."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t-pic24"],
+    "related": ["t123"]
+  },
+  {
+    "id": "s154",
+    "typed": "lisbon hotel",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "A colleague is going to Lisbon and asks where we stayed.",
+        "hoping": "The name of the hotel."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t129"]
+  },
+  {
+    "id": "s155",
+    "typed": "packing list",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Late the night before Kerry with open bags on the bed.",
+        "hoping": "The list with the chargers on it."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t133"],
+    "related": ["t134", "t135", "t136", "t137", "t138", "t139", "t126"]
+  },
+  {
+    "id": "s156",
+    "typed": "who sleeps where christmas",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In a shop looking at an airbed on offer.",
+        "hoping": "What we decided about beds when Carmen and Julián come."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["t043"],
+    "related": ["t-pic13", "n129"]
+  },
+  {
+    "id": "s157",
+    "typed": "vuelo padres",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Asking for a day off in December so I can collect them.",
+        "hoping": "The day and time my parents land."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t043", "n129", "n132"],
+    "related": ["t141"]
+  },
+  {
+    "id": "s158",
+    "typed": "wedding dress",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In a changing room, comparing with the ones I tried last month.",
+        "hoping": "The pictures of me in dresses for Galway."
+      }
+    ],
+    "half": "choosing",
+    "wanted": ["n-pic29", "n119"],
+    "related": ["n120"]
+  },
+  {
+    "id": "s159",
+    "typed": "folk concert tickets",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Asking Mam to babysit and not sure we ever bought them.",
+        "hoping": "The date and whether the tickets are booked."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n123"],
+    "related": ["n124", "t170"]
+  },
+  {
+    "id": "s160",
+    "typed": "mam present ideas",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "On my lunch break the week before Mam's birthday.",
+        "hoping": "The things we noted she would like."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["n112"],
+    "related": ["t171"]
+  },
+  {
+    "id": "s161",
+    "typed": "mrs lacey number",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Locked out on the step with Bruno and the shopping.",
+        "hoping": "The neighbour's phone number."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": ["t028", "n127", "t181", "t164"]
+  },
+  {
+    "id": "s162",
+    "typed": "wine with the bird",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the off-licence on the way to Sam and Priya's.",
+        "hoping": "The label of the bottle we liked."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s163",
+    "typed": "page about sleep",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Bruno has been up three nights and I remember a page from a book.",
+        "hoping": "The page I took a picture of."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s164",
+    "typed": "coffee machine",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Saturday morning, the red light on the machine is blinking.",
+        "hoping": "How to clean it, or what we did last time."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s165",
+    "typed": "dump opening hours",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "Car already full of old carpet on a Saturday afternoon.",
+        "hoping": "The sign with the hours of the recycling centre."
+      }
+    ],
+    "half": "reporting",
+    "wanted": ["t-pic12"],
+    "related": []
+  },
+  {
+    "id": "s166",
+    "typed": "blinds size",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "In a home shop in front of the blinds, without a tape measure.",
+        "hoping": "The width of the bedroom window."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s167",
+    "typed": "aubergine thing",
+    "moments": [
+      {
+        "by": "Nora",
+        "moment": "In the vegetable aisle on Monday, wanting that dinner from the winter.",
+        "hoping": "The recipe Tomás made with aubergines."
+      }
+    ],
+    "half": "choosing",
+    "wanted": [],
+    "related": []
+  },
+  {
+    "id": "s168",
+    "typed": "who fixed the gutters",
+    "moments": [
+      {
+        "by": "Tomás",
+        "moment": "Water is pouring down the front wall again.",
+        "hoping": "The name of the man who came the last time."
+      }
+    ],
+    "half": "reporting",
+    "wanted": [],
+    "related": ["t035"]
+  }
+]

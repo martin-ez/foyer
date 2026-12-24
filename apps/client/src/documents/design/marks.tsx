@@ -3,7 +3,7 @@ import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Circle, Drawing, Letters, Path, Rect } from "./drawing";
-import { type ItemIcon, itemIcons } from "./icons";
+import { type ItemIcon, itemIcons } from "./item-icons";
 import type { Mark } from "./mark";
 import { type Motion, useMotionTo } from "./motion";
 import { track } from "./moved-look";
@@ -68,7 +68,7 @@ export function ItemMark({
       ) : null}
       {mark.kind === "icon" ? (
         <Drawing width={21 * scale} height={21 * scale} box={[24, 24]}>
-          <Path d={itemIcons[mark.icon]} stroke={colour} strokeWidth={lines.itemIcon} />
+          <Path d={itemIcons[mark.icon].outline} stroke={colour} strokeWidth={lines.itemIcon} />
         </Drawing>
       ) : null}
       {mark.kind === "square" ? <KindSquare hue={mark.hue} size={large ? 17 : 14} /> : null}
@@ -147,7 +147,11 @@ export function SpaceMark({
   const width = grow(spaceIcons[size]);
   return (
     <Drawing width={width} height={width} box={[24, 24]}>
-      <Path d={itemIcons[icon]} stroke={colours.hues[hue].mark} strokeWidth={lines.strong} />
+      <Path
+        d={itemIcons[icon].outline}
+        stroke={colours.hues[hue].mark}
+        strokeWidth={lines.strong}
+      />
     </Drawing>
   );
 }

@@ -40,6 +40,7 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@foyer/search-benchmark": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/react": "~19.3.0",
     "typescript": "catalog:",

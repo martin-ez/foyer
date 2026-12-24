@@ -3,6 +3,7 @@ import { type HostInstance, Pressable, ScrollView, useWindowDimensions, View } f
 import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { useFocusWhile } from "../design/focus";
+import { useHeightOverKeyboard } from "../design/keyboard";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
 import { useColumn } from "../frame/column";
@@ -24,9 +25,13 @@ export function PageMenu({
   const [isOpen, setOpen] = useState(false);
   const column = useColumn();
   const window = useWindowDimensions();
-  const { edges, sizes } = useDesign();
+  const overKeyboard = useHeightOverKeyboard();
+  const { beside, edges, sizes } = useDesign();
   const styles = useStyles();
-  const tallest = (column ?? window).height - edges.top - sizes.bar - edges.bottom;
+  const room = column
+    ? Math.min(column.height, overKeyboard - beside.top)
+    : Math.min(window.height, overKeyboard);
+  const tallest = room - edges.top - sizes.bar - edges.bottom;
   const close = () => setOpen(false);
   const open = () => {
     openThings.closeAll();
@@ -40,12 +45,29 @@ export function PageMenu({
       </PictureButton>
       {isOpen ? (
         <PageCard role="group" label={label} style={styles.card} onClose={close}>
-          <ScrollView style={{ maxHeight: tallest }} contentContainerStyle={styles.inCard}>
-            {children(close)}
-          </ScrollView>
+          <View style={{ maxHeight: tallest }}>{children(close)}</View>
         </PageCard>
       ) : null}
     </>
+  );
+}
+
+/** Things in a page's menu one under another, which scroll when they don't fit. */
+export function MenuList({
+  isHidden = false,
+  children,
+}: {
+  isHidden?: boolean;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  return (
+    <ScrollView
+      style={[styles.list, isHidden && styles.hidden]}
+      contentContainerStyle={styles.inList}
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -87,7 +109,8 @@ export function MenuChoice({
 }
 
 /** What a page's menu shows in place of what it showed before, such as the colours of a space, with
- *  its `title` and the way back. It takes the focus, and gives it back once it goes. */
+ *  its `title` and the way back, which stay as the rest scrolls. It takes the focus, and gives it
+ *  back once it goes. */
 export function MenuPart({
   title,
   isHidden = false,
@@ -114,7 +137,7 @@ export function MenuPart({
         role="button"
         aria-label="Back"
         onPress={onBack}
-        style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.choice, styles.back, pressed && styles.pressed]}
       >
         <View style={styles.mark}>
           <Picture icon="back" size={20} line="strong" />
@@ -135,7 +158,8 @@ const useStyles = stylesFrom(({ grow, radii, spacing }) => ({
     maxWidth: "94%",
     borderRadius: radii.listCard,
   },
-  inCard: { padding: spacing.close },
+  list: { flexGrow: 0, flexShrink: 1 },
+  inList: { padding: spacing.close },
   choice: {
     flexDirection: "row",
     alignItems: "center",
@@ -156,6 +180,7 @@ const useStyles = stylesFrom(({ grow, radii, spacing }) => ({
     columnGap: spacing.mark,
   },
   value: { flexGrow: 1, flexShrink: 1, flexBasis: grow(60), minWidth: 0, textAlign: "right" },
-  part: { outlineWidth: 0 },
+  part: { flexShrink: 1, minHeight: 0, outlineWidth: 0 },
+  back: { marginTop: spacing.close, marginHorizontal: spacing.close },
   hidden: { display: "none" },
 }));

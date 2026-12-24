@@ -1,0 +1,215 @@
+name: iPad app
+
+# Tries a pull request in the iPad app, on the simulator of one of GitHub's Macs, when it gets the
+# label `check: ipad`. The label is removed when it's done, so adding it again checks again.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ipad-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Run the flows on the simulator
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.label.name == 'check: ipad'
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      EXPO_NO_TELEMETRY: 1
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
+      DEVICE: iPad Pro 11-inch (M5)
+    outputs:
+      ipados: ${{ steps.flows.outputs.ipados }}
+      flows: ${{ steps.flows.outputs.flows }}
+      pictures: ${{ steps.pictures.outputs.artifact-url }}
+    steps:
+      - name: Start the simulator, with its keyboard on the screen, while nothing else keeps the Mac busy
+        run: |
+          sudo mdutil -a -i off > /dev/null || true
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$DEVICE"
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install the dependencies and Maestro
+        run: |
+          ./scripts/setup.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Look for an app that this repository's branches already built from the same native parts
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ipad-app-${{ hashFiles('.github/workflows/ipad.yml', 'pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/modules/**/ios/**', 'apps/client/modules/**/expo-module.config.json') }}
+        run: |
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          id=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --jq '
+            [.artifacts[] | select((.expired | not) and
+              .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/app.zip"
+            unzip -q "$RUNNER_TEMP/app.zip" -d "$RUNNER_TEMP"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the app
+        if: steps.built.outputs.found != 'true'
+        working-directory: apps/client
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          (cd ios && pod install)
+          xcodebuild -version
+          if ! xcodebuild -workspace ios/Foyer.xcworkspace -scheme Foyer -configuration Debug \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/derived" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/build.log" 2>&1
+          then
+            grep -nE "error:|BUILD FAILED" -A3 "$RUNNER_TEMP/build.log" | head -200 || true
+            tail -40 "$RUNNER_TEMP/build.log"
+            exit 1
+          fi
+          tar -czf "$RUNNER_TEMP/Foyer.tar.gz" \
+            -C "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator" Foyer.app
+      - name: Keep the built app
+        if: steps.built.outputs.found != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.built.outputs.name }}
+          path: ${{ runner.temp }}/Foyer.tar.gz
+          compression-level: 0
+          overwrite: true
+      - name: Start the backend and Expo's server, and have them ready to answer
+        run: |
+          cp apps/server/.dev.vars.example apps/server/.dev.vars
+          pnpm --filter @foyer/server dev > "$RUNNER_TEMP/backend.log" 2>&1 &
+          pnpm --filter @foyer/client start > "$RUNNER_TEMP/expo.log" 2>&1 &
+          until curl -sf -o /dev/null http://localhost:8081/status; do sleep 1; done
+          until curl -sf -o /dev/null "http://localhost:8787/auth/dev?email=you@example.com&app=ipad"; do sleep 1; done
+          bundle=$(curl -sf -H "expo-platform: ios" -H "accept: application/expo+json" \
+            http://localhost:8081 | jq -r .launchAsset.url)
+          curl -sf -o /dev/null -w "Expo built the bundle in %{time_total}s\n" "$bundle"
+      - name: Install the app, and wait up to five minutes for the simulator to calm down
+        run: |
+          tar -xzf "$RUNNER_TEMP/Foyer.tar.gz" -C "$RUNNER_TEMP"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$RUNNER_TEMP/Foyer.app"
+          xcrun simctl launch "$DEVICE" io.github.martin-ez.foyer || true
+          for _ in $(seq 30); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $load"
+            if [ "$load" -lt 20 ]; then break; fi
+            sleep 10
+          done
+      - name: Run the flows, and those that failed once more
+        id: flows
+        run: |
+          echo "ipados=$(xcrun simctl getenv "$DEVICE" SIMULATOR_RUNTIME_VERSION)" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/kept/screenshots"
+          start_the_household_afresh() {
+            pkill -f scripts/dev.mjs || true
+            while curl -s -o /dev/null http://localhost:8787; do sleep 1; done
+            rm -rf apps/server/.wrangler/state
+            pnpm --filter @foyer/server dev >> "$RUNNER_TEMP/backend.log" 2>&1 &
+            until curl -sf -o /dev/null "http://localhost:8787/auth/dev?email=you@example.com&app=ipad"; do sleep 1; done
+          }
+          flows=(ios-checks/documents)
+          for try in 1 2; do
+            if [ "$try" = 2 ]; then start_the_household_afresh; fi
+            passed=true
+            pnpm --filter @foyer/client check-ios-simulator \
+              --format junit --output "$RUNNER_TEMP/kept/try-$try.xml" "${flows[@]}" || passed=false
+            cp -R apps/client/ios-checks/screenshots/. "$RUNNER_TEMP/kept/screenshots"
+            mkdir -p apps/client/ios-checks/results
+            mv apps/client/ios-checks/results "$RUNNER_TEMP/kept/try-$try"
+            if [ "$passed" = true ]; then break; fi
+            if [ -f "$RUNNER_TEMP/kept/try-$try.xml" ]; then
+              read -r -a flows <<< "$(python3 apps/client/ios-checks/results.py failed \
+                "$RUNNER_TEMP/kept/try-$try.xml" | xargs)"
+            fi
+          done
+          {
+            echo "flows<<END_OF_FLOWS"
+            python3 apps/client/ios-checks/results.py summary "$RUNNER_TEMP"/kept/try-*.xml
+            echo "END_OF_FLOWS"
+          } | tee -a "$GITHUB_OUTPUT"
+          [ "$passed" = true ]
+      - name: Gather the logs beside the pictures
+        if: always() && steps.flows.outcome != 'skipped'
+        run: |
+          kept="$RUNNER_TEMP/kept"
+          find "$kept" \( -name takeScreenshot -o -name device-simulator.log \) -prune -exec rm -rf {} +
+          cp "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/expo.log" "$kept"
+          cp ~/Library/Logs/DiagnosticReports/Foyer* "$kept" || true
+          xcrun simctl spawn "$DEVICE" log show --last 40m --style compact \
+            --predicate 'process == "Foyer" AND messageType >= 16' > "$kept/app.log" || true
+          tail -100 "$kept/expo.log"
+      - name: Keep the pictures and the logs
+        id: pictures
+        if: always() && steps.flows.outcome != 'skipped'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ipad-pictures
+          path: ${{ runner.temp }}/kept
+          retention-days: 14
+          overwrite: true
+
+  report:
+    name: Say how it went, and remove the label
+    needs: check
+    if: always() && needs.check.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      COMMIT: ${{ github.event.pull_request.head.sha }}
+      LABEL: ${{ github.event.label.name }}
+      IPADOS: ${{ needs.check.outputs.ipados }}
+      FLOWS: ${{ needs.check.outputs.flows }}
+      PICTURES: ${{ needs.check.outputs.pictures }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Look for a newer run, which speaks for this one, and whether this one got a Mac
+        id: run
+        run: |
+          newer=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ipad.yml/runs" \
+            -f event=pull_request -f branch="$BRANCH" \
+            --jq "any(.workflow_runs[]; .run_number > $GITHUB_RUN_NUMBER and .status != \"completed\")")
+          got_a_mac=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq 'any(.jobs[]; (.labels | index("macos-26")) and .runner_id != 0)')
+          echo "newer=$newer" >> "$GITHUB_OUTPUT"
+          echo "got-a-mac=$got_a_mac" >> "$GITHUB_OUTPUT"
+      - name: Comment on the pull request, and remove the label
+        if: steps.run.outputs.newer == 'false'
+        env:
+          GOT_A_MAC: ${{ steps.run.outputs.got-a-mac }}
+        run: |
+          if [ "$GOT_A_MAC" = false ]; then
+            body="GitHub had no Mac free to try $COMMIT in the iPad app on. Add the \`$LABEL\` label again to ask for one once more."
+          elif [ -z "$FLOWS" ]; then
+            body="Trying $COMMIT in the iPad app stopped before its flows were done. [The workflow's run]($RUN) says why."
+          else
+            body="Tried $COMMIT in the iPad app, on the simulator with iPadOS $IPADOS:
+
+          $FLOWS
+
+          [Its pictures and logs]($PICTURES) are kept for two weeks, and [the workflow's run]($RUN) shows each step."
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body" --silent
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/$(jq -rn --arg l "$LABEL" '$l|@uri')" --silent

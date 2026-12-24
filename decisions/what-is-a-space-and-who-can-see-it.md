@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053, #1273 and #1283
+Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053, #1273, #1283 and #1311
 
 **Applies when:** creating, renaming, colouring, sharing, archiving or restoring a space, giving one an icon, showing or hiding its done tasks, moving an item between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -30,6 +30,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
   - **Where it shows:** in the space's colour, in place of its tab, wherever the space has a row or a button of its own, such as the menu, the iPad's strip, search and choosing a space. Small print, such as "in Christmas" under a title, keeps the tab.
   - **Changing it:** in the menu on the space's page, after its colour, by whoever can recolour the space, for everyone who sees it. The household refuses it on an Inbox and the Budget, which keep their own marks.
   - **It's the item's `icon`,** as any item has, changed with `ItemSetIcon`, where the change made last wins. An app that doesn't know an icon's name shows the tab.
+  - **An icon that was once offered stays,** under the name it's kept by, even where the library it's from renames it or drops it, so nobody loses one they picked.
 - **Done tasks:** each space shows its done tasks on its page, or hides them, the same for everyone who sees it, shown by default. The Inbox and the Budget always show them.
   - **A space that hides its done tasks** leaves them out of its own page, and out of what unfolds there, for everyone who sees it. A done task stays while something inside it is still to do, or isn't a task. Text, headings, pictures and items that aren't tasks always show. Everywhere else, such as an item's own page, Today, the calendar and Search, done tasks show as in any space. The menu on the space's page changes it, beside its colour. One ticked on the page stays until nobody has done anything there for a few seconds, so a slip can be unticked.
 - **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.

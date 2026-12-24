@@ -14,15 +14,14 @@
   // and scripts/preview.mjs turns on HOLDS_COPY for a preview it loads one of the copies into.
   "vars": { "DEV_SIGN_IN": "0", "WEB_APP_DEV_SERVER": "", "HOLDS_COPY": "0" },
   "durable_objects": {
-    "bindings": [
-      { "name": "HOUSEHOLD", "class_name": "Household" },
-      { "name": "DOCUMENTS", "class_name": "Documents" }
-    ]
+    "bindings": [{ "name": "DOCUMENTS", "class_name": "Documents" }]
   },
   // Where the household's weekly copies are kept. Deploys fail unless the bucket exists.
   "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }],
+  // Household was the store of the app Foyer was before. Its entry deletes it, with all it held, and
+  // can go once a deploy says it's safe to remove.
   "exports": {
-    "Household": { "type": "durable-object", "storage": "sqlite" },
+    "Household": { "type": "durable-object", "state": "deleted" },
     "Documents": { "type": "durable-object", "storage": "sqlite" }
   },
   "previews": {
@@ -32,10 +31,7 @@
     // makes copies only with BACKUPS, which previews don't have.
     "r2_buckets": [{ "binding": "COPIES", "bucket_name": "foyer-backups" }],
     "durable_objects": {
-      "bindings": [
-        { "name": "HOUSEHOLD", "class_name": "Household" },
-        { "name": "DOCUMENTS", "class_name": "Documents" }
-      ]
+      "bindings": [{ "name": "DOCUMENTS", "class_name": "Documents" }]
     }
   }
 }
