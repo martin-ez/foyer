@@ -163,6 +163,20 @@ describe("the type of what someone is on", () => {
     expect(device.found(id)).toMatchObject({ task: true, when: dated.when });
   });
 
+  it("goes from a page to a task and back from the title of its own page", () => {
+    const id = keepItem("Rake", { task: false });
+    const own = new Paper(id, id);
+    device.editor.shown(own);
+    device.editor.goTo({ paper: own, id, parentId: device.home, isTitle: true }, 0);
+    choose("task");
+    expect(type()).toBe("Task");
+    expect(device.found(id)?.task).toBe(true);
+
+    choose("page");
+    expect(type()).toBe("Page");
+    expect(device.found(id)?.task).toBe(false);
+  });
+
   it("goes through every type and back to text, with the same words", () => {
     device.tap(paper, keepLine("Rake"));
     const seen = [LineKind.HEADING, "task", LineKind.BULLET, "task", LineKind.TEXT].map((each) => {

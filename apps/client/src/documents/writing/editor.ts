@@ -544,7 +544,7 @@ export class Editor {
     const on = this.on.get();
     if (!on) return;
     if (type === "link") return this.#linkLine(this.#undo.last);
-    if (type === "page" || type === "event") this.makeTask(false);
+    if (type === "task" || type === "page" || type === "event") this.makeTask(type === "task");
     else if (type === LineKind.TEXT && typeOf(this.#view, on) === "link") {
       const name = shownIn(this.piecesOn(on)).trim();
       this.#say(name, name.length);

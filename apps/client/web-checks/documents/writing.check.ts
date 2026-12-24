@@ -149,6 +149,51 @@ test("a line turns into every type and back, with one tool that says which it is
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
 });
 
+test("the keyboard alone picks a type with Tab and Space, and typing goes on in the line", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.keyboard.type("Rake");
+  await page.getByRole("button", { name: "Type: Text" }).click();
+  await expect(page.getByRole("dialog", { name: "Type" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio", { name: "Heading", exact: true })).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Type: Heading" })).toBeVisible();
+  await page.keyboard.type(" the leaves");
+  await expect(await fieldOf(page, "Rake")).toHaveValue("Rake the leaves");
+});
+
+test("the menu of an item's page closes the types, and offers an icon once it isn't a task", async ({
+  page,
+}) => {
+  await goTo(page, "Christmas");
+  await rowOf(page, "Dinner menu").click();
+  await expect(titleOf(page, "Dinner menu")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "Dinner menu");
+  await turnInto(page, "Task");
+  await page.getByRole("button", { name: "Type: Task" }).click();
+  const types = page.getByRole("dialog", { name: "Type" });
+  await expect(types).toBeVisible();
+
+  const more = page.getByRole("button", { name: "More for this page" });
+  await more.click();
+  const menu = page.getByRole("group", { name: "This page" });
+  await expect(menu).toBeVisible();
+  await expect(types).toBeHidden();
+  await expect(menu.getByRole("button", { name: "Icon" })).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await tapIn(page, "Dinner menu");
+  await turnInto(page, "Page");
+  await more.click();
+  await expect(menu.getByRole("button", { name: "Icon" })).toBeVisible();
+});
+
 test("Link puts something called as the line is in its place, and Undo brings the line back", async ({
   page,
 }, testInfo) => {

@@ -5,7 +5,7 @@ import { Circle, Drawing } from "../../design/drawing";
 import { ItemOutline } from "../../design/marks";
 import { Picture } from "../../design/picture";
 import { lines, type TextKind } from "../../design/tokens";
-import { keepsCaret } from "../../design/views";
+import { keepsCaret, turnsWithSpace } from "../../design/views";
 import { Words } from "../../design/words";
 import { useView } from "../../household/household-context";
 import type { On } from "../editor";
@@ -33,6 +33,7 @@ export function TypePanel({ on, type }: { on: On; type: LineType }) {
       {types.map((each) => {
         const isChosen = each === type;
         const tone = isChosen ? "onInk" : "ink";
+        const choose = () => (isChosen ? editor.closePanel() : editor.turnInto(each));
         return (
           <Pressable
             key={each}
@@ -40,7 +41,8 @@ export function TypePanel({ on, type }: { on: On; type: LineType }) {
             aria-checked={isChosen}
             aria-label={typeName(each)}
             {...keepsCaret}
-            onPress={() => (isChosen ? editor.closePanel() : editor.turnInto(each))}
+            onPress={choose}
+            {...turnsWithSpace(choose)}
             style={[styles.type, styles.card, isChosen && styles.chosen]}
           >
             <Mark type={each} tone={tone} />
