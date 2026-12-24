@@ -9,6 +9,7 @@ import {
   useRef,
 } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { type Canvas, letGo, PictureCanvas, type Ready, readyToShow, show } from "./canvas";
 import { type Hue, pigmentOf } from "./colours";
 import { useDesign } from "./design";
 import { Motion } from "./motion";
@@ -76,7 +77,7 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
 function Painted({ painting, style }: { painting: Painting; style?: StyleProp<ViewStyle> }) {
   const { grow, edges } = useDesign();
   const mix = use(MixContext);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<Canvas>(null);
   const shown = useRef("");
   const what = JSON.stringify(painting);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
@@ -95,13 +96,13 @@ function Painted({ painting, style }: { painting: Painting; style?: StyleProp<Vi
     };
   }, []);
   const size: StyleProp<ViewStyle> = {
-    width: painting.dab ? grow(painting.width) : "100%",
+    ...(painting.dab ? { width: grow(painting.width) } : { right: 0 }),
     height: grow(painting.height),
     top: edges.paint,
   };
   return (
     <View aria-hidden style={[styles.paint, size, style]}>
-      <canvas ref={canvas} style={{ display: "block", width: "100%", height: "100%" }} />
+      <PictureCanvas ref={canvas} />
     </View>
   );
 }
@@ -114,44 +115,33 @@ function mixOf({ strength, edges, colours, variety, shuffle }: PaintValue): Mix 
   return { strength, wet: edges, range: colours, variety, shuffle };
 }
 
-const painted = new Map<string, HTMLCanvasElement>();
+const painted = new Map<string, Ready>();
 const mostPainted = 60;
 
-const repaints = new PaintQueue<
-  HTMLCanvasElement,
-  { painting: Painting; mix: Mix },
-  HTMLCanvasElement
->({
+const repaints = new PaintQueue<Canvas, { painting: Painting; mix: Mix }, Ready>({
   *begin({ painting, mix }) {
     return kept(painting, mix) ?? keep(painting, mix, yield* paintInSteps(painting, mix));
   },
   show,
 });
 
-function show(canvas: HTMLCanvasElement, from: HTMLCanvasElement) {
-  canvas.width = from.width;
-  canvas.height = from.height;
-  canvas.getContext("2d")?.drawImage(from, 0, 0);
-}
-
-function picture(painting: Painting, mix: Mix): HTMLCanvasElement {
+function picture(painting: Painting, mix: Mix): Ready {
   return kept(painting, mix) ?? keep(painting, mix, paint(painting, mix));
 }
 
-function kept(painting: Painting, mix: Mix): HTMLCanvasElement | undefined {
+function kept(painting: Painting, mix: Mix): Ready | undefined {
   return painted.get(keyOf(painting, mix));
 }
 
-function keep(painting: Painting, mix: Mix, { width, height, data }: Picture): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const pixels = new ImageData(new Uint8ClampedArray(data), width, height);
-  canvas.getContext("2d")?.putImageData(pixels, 0, 0);
-  const [oldest] = painted.keys();
-  if (oldest !== undefined && painted.size >= mostPainted) painted.delete(oldest);
-  painted.set(keyOf(painting, mix), canvas);
-  return canvas;
+function keep(painting: Painting, mix: Mix, picture: Picture): Ready {
+  const ready = readyToShow(picture);
+  const [oldest] = painted;
+  if (oldest !== undefined && painted.size >= mostPainted) {
+    painted.delete(oldest[0]);
+    letGo(oldest[1]);
+  }
+  painted.set(keyOf(painting, mix), ready);
+  return ready;
 }
 
 function keyOf(painting: Painting, mix: Mix): string {

@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { useStore } from "../frame/store";
+import { wholePage } from "../frame/whole-page";
 import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
 import { useView } from "../household/household-context";
@@ -91,8 +92,9 @@ function useNumberKeys(pressed: (number: number) => void) {
       if (metaKey || ctrlKey || altKey || repeat || defaultPrevented) return;
       if (/^[1-9]$/.test(key)) press(Number(key));
     };
-    window.addEventListener("keydown", down);
-    return () => window.removeEventListener("keydown", down);
+    const page = wholePage();
+    page?.addEventListener("keydown", down);
+    return () => page?.removeEventListener("keydown", down);
   }, []);
 }
 

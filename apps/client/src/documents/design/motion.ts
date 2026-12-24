@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import {
   fewestKeyframesOf,
   keyframesOf,
@@ -104,6 +105,15 @@ export class Motion {
   #shareGone(running: Running): number {
     return Math.min(1, (performance.now() - running.started) / running.pace.duration);
   }
+}
+
+/** A motion that starts at `value`, and moves to it at `pace` whenever it changes. */
+export function useMotionTo(value: number, pace: Pace): Motion {
+  const kept = useRef<Motion>(null);
+  kept.current ??= new Motion(value);
+  const motion = kept.current;
+  useLayoutEffect(() => motion.to(value, pace), [motion, value, pace]);
+  return motion;
 }
 
 /** Moves an element once from how `look` starts to how it ends, where its own styles have it. */

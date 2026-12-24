@@ -4,7 +4,7 @@ import { BudgetTools, type OnBudget } from "../budget/budget-tools";
 import { Card } from "../design/card";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
-import { Drawing } from "../design/drawing";
+import { Circle, Drawing, Path } from "../design/drawing";
 import { icons } from "../design/icons";
 import { SpaceTab } from "../design/marks";
 import { Picture } from "../design/picture";
@@ -290,7 +290,7 @@ function TaskTool({ task, hue }: { task: boolean; hue: Hue }) {
     <Tool
       mark={
         <Drawing width={grow(18)} height={grow(18)} box={[22, 22]}>
-          <circle
+          <Circle
             cx="11"
             cy="11"
             r={task ? 10.5 : 9.5}
@@ -298,7 +298,7 @@ function TaskTool({ task, hue }: { task: boolean; hue: Hue }) {
             stroke={task ? "none" : colour}
             strokeWidth={lines.strong}
           />
-          <path
+          <Path
             d={icons.check}
             stroke={task ? colours.paper : colour}
             strokeWidth={task ? lines.tick : lines.strong}

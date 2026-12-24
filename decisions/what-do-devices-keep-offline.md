@@ -1,5 +1,5 @@
 # What do devices keep, and what works offline?
-Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038, #1045 and #1051
+Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038, #1045, #1050 and #1051
 
 **Applies when:** storing anything on a device, opening the app without a connection, deciding what works offline, or deleting what a device keeps when someone signs out or another member signs in.
 
@@ -36,16 +36,16 @@ Decided in #20, #89, #147, #268, #291, #317, #747, #748, #772, #917, #1038, #104
   - Signing out deletes the iPad's copy, and the web app's kept member and spaces.
   - When the household ends the session (found by `GetSession`, or by code 4401 on the sync connection), or another member opens on the iPad, as after signing in over the member, the iPad forgets the token and the member and deletes the copy except the member's unsent changes. It keeps those until that member signs in again, whoever signs in meanwhile, and sends them then, even for a member who has left the household.
 
-**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`), on the web:
-- **The web app keeps a copy of everything its member sees,** in an IndexedDB database of their own, with where it got to. It opens from the copy at once, with a connection or without, and catches up from there.
+**In the new app** (`how-is-foyer-being-rebuilt-around-documents.md`):
+- **Each device keeps a copy of everything its member sees,** in a database of their own, with where it got to: IndexedDB on the web, and SQLite on the iPad (`expo-sqlite`). It opens from the copy at once, with a connection or without, and catches up from there.
 - **What waits for the household** is kept beside it: changes, and the files of pictures, which are uploaded before their line is sent. A picture that can't be sent holds back only its own line.
 - **Open tabs share the copy.** Each sends its own changes, and those of tabs that have closed.
 - **Offline,** everything works but these: changing words that are already there, changing the Budget's plan, though its bills can be ticked, and sharing a space or making it private. A line or an item added offline can be changed until it's sent.
-- **Light, dark or like the device** is chosen on each device and kept only there, in the browser's local storage.
+- **Light, dark or like the device** is chosen on each device and kept only there, in its local storage.
 - **Signing out** deletes the member's database and takes effect at once, with a connection or without. Without one, the browser keeps a note to end the session on the backend, which it does as soon as it can, and opens as nobody until then. A session that ends by itself, or another member signing in, deletes all but what wasn't sent, which waits for that member to sign in again.
 - **What was never sent from today's app** before the switch stays in that app's own database, for the new app to list, until its member ticks it off. Signing out of the new app keeps it for them.
 - **Which app opens** at Foyer's usual address is kept in each browser's local storage, until the backend says another (`how-is-foyer-being-rebuilt-around-documents.md`).
-- Not built yet: the iPad's copy, #1050.
+- **The iPad** keeps its session's token in the Keychain, where today's app does, so nobody signs in again at the switch. What it never sent from today's app isn't listed yet, #1221.
 
 **Why:**
 - The iPad is where people write, and it must work without a connection (#20). People write next on the current calendar and the pages in use, and a fixed set keeps the kept ink from growing with use.

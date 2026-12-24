@@ -14,7 +14,7 @@ import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { ItemMark } from "../design/marks";
-import { elementOf } from "../design/moved-view";
+import { elementOf, scrollerOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
 import { useTicking } from "../design/ticking";
@@ -266,7 +266,7 @@ export function Page({
   const scroll = useCallback(
     (view: ScrollViewInstance | null) => {
       scroller.current = view;
-      parts.scroll = view ? elementOf(view.getScrollableNode() as unknown as HostInstance) : null;
+      parts.scroll = scrollerOf(view);
     },
     [parts],
   );

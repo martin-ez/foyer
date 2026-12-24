@@ -33,3 +33,7 @@ Development builds follow `foyer://dev/` links where the app is, without opening
 ## Offline
 
 `- runScript: {file: steps/take-offline.js, env: {SECONDS: 120}}` has the local backend refuse `you@example.com`'s sync connections for that long, and `SECONDS: 0` brings the iPad back, which the flow's `onFlowComplete` also runs, so that a flow that fails offline doesn't leave the flows after it offline too. Back online, the iPad connects at its next try, within half a minute, so wait that long for it to be up to date (`offline.yaml`).
+
+## The new app's flows
+
+The new app's flows are in `documents/`, apart from today's as the two apps are, and only run when named: `pnpm --filter @foyer/client check-ios-simulator ios-checks/documents`. They need a build that opens the new app, and Expo's server started for it too, both with `EXPO_PUBLIC_IPAD_APP=new`, as [Development](../../../docs/development.md#the-ipad-simulator) explains. They open the app with `steps/open.yaml`, and fill it with "Add made-up pages" in Settings, which development builds have. The hooks above are today's app's.

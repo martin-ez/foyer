@@ -8,7 +8,7 @@ import { useClickOnLinks, useTapOnWords } from "./clicks";
 import type { At } from "./editor";
 import { useEditor, useOn, useTyped } from "./editor-context";
 import type { RowViews } from "./row-place";
-import { TypingField } from "./typing-field";
+import { TypingField, typesWhereTapped } from "./typing-field";
 import { type NameOf, piecesOf, shownCaret, shownIn } from "./words";
 import { type OtherCaret, WrittenWords } from "./written-words";
 
@@ -40,7 +40,7 @@ export function useLineWords(at: At, stored: string, writer: Writer | null, part
     if (on) clickedLinks(event, pieces);
     else tapOnWords(event, words.length);
   };
-  const startsWhereTapped = (canWrite ? { onClick: tapped } : {}) as object;
+  const startsWhereTapped = canWrite ? typesWhereTapped(tapped) : {};
   return { on, pieces, words, caret, canWrite, startsWhereTapped };
 }
 

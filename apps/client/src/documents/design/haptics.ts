@@ -1,6 +1,6 @@
-const light = 8;
+import { ImpactFeedbackStyle, impactAsync } from "expo-haptics";
 
 /** Gives the finger a light tap, on a device that can. */
 export function tapFinger() {
-  navigator.vibrate?.(light);
+  impactAsync(ImpactFeedbackStyle.Light).catch(() => {});
 }

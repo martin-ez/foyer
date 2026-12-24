@@ -20,9 +20,9 @@ export type MovingColumn = {
   isLinked: boolean;
 };
 
-/** Where a page came out of the page `on`, as tall as its row there, with a copy of the colour that
- *  joined the two, for it to run back once the page closes. */
-export type LeftRow = { on: PageParts; band: Band; copy: HTMLElement | null };
+/** Where a page came out of the page `on`, as tall as its row there, for it to run back once the
+ *  page closes, with the colour that joined the two. */
+export type LeftRow = { on: PageParts; band: Band };
 
 /** A stretch of a column, from how far down it starts to how far down it ends. */
 export type Band = { top: number; bottom: number };
@@ -118,18 +118,20 @@ export function besideStage(setting: BesideSetting): BesideStage {
     }
   });
 
-  for (const { on, copy } of leftRows) {
+  for (const { on } of leftRows) {
     const { was, now } = columns.find(({ parts }) => parts === on) ?? {};
-    if (!was || !now || !copy || !on.page) continue;
-    on.page.insertBefore(copy, on.inside);
-    releases.push(() => copy.remove());
+    const { left } = on;
+    if (!was || !now || !left) continue;
+    releases.push(() => {
+      left.style.display = "none";
+    });
     const shift = wordsFrom(now) - wordsFrom(was);
     const begins: Moment = (time) => was.left - now.left + shift * room(time);
     const back = reversed(partly(arrived ? replacing.gone : closing.row));
-    const whole = copy.offsetWidth;
-    const pieces = stretch(copy, begins, (time) => whole * back(time));
+    const whole = left.offsetWidth;
+    const pieces = stretch(left, begins, (time) => whole * back(time));
     move(pieces?.end, { translateX: begins, opacity: (time) => (back(time) < 1 ? 0 : 1) });
-    move(copy, { opacity: (time) => (back(time) > 0 ? 1 : 0) });
+    move(left, { opacity: (time) => (back(time) > 0 ? 1 : 0) });
   }
 
   function moveShown(column: MovingColumn, index: number) {

@@ -1,11 +1,10 @@
 import { Pressable, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { track } from "../design/moved-look";
 import { paces } from "../design/tokens";
-import { writtenDown } from "../design/views";
-import { Words } from "../design/words";
+import { WordsDown } from "../design/words-down";
 import type { WideLayout } from "./columns";
 import { OnSpot, useDropSpot } from "./drop-spots";
 import { useFrame } from "./frame-context";
@@ -53,11 +52,10 @@ function Block({ id, index, level }: { id: string; index: number; level: number 
           isOver && { backgroundColor: colours.ink, borderColor: colours.ink },
         ]}
       >
+        <Grain />
         <OnSpot isOver={isOver}>
           <library.PageMark id={id} />
-          <Words kind="block" numberOfLines={1} style={[styles.name, writtenDown]}>
-            {name}
-          </Words>
+          <WordsDown kind="block" words={name} />
         </OnSpot>
       </Pressable>
     </Entering>
@@ -78,5 +76,4 @@ const useStyles = stylesFrom(({ beside, lines, spacing }) => ({
     borderRadius: beside.blockCorner,
     overflow: "hidden",
   },
-  name: { flex: 1, minHeight: 0 },
 }));

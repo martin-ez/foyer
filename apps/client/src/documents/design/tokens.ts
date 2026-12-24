@@ -1,5 +1,6 @@
 import type { TextStyle } from "react-native";
 import type { Colours } from "./colours";
+import { bookWeight, equallyWide } from "./letters";
 
 /** How fast a move goes at each moment: the two handles of a cubic Bézier curve. */
 export type Curve = readonly [x1: number, y1: number, x2: number, y2: number];
@@ -103,7 +104,7 @@ export const besideMoves = {
 
 const gabarito = { family: "Gabarito", grown: 0.51 / 0.488 };
 const shantell = { family: "Shantell Sans", grown: 0.49 / 0.494 };
-const devicesOwn = { family: "ui-monospace, Menlo, Consolas, monospace", grown: 1 };
+const devicesOwn = { family: equallyWide, grown: 1 };
 
 /** The names of the fonts' families, as the fonts are loaded under. */
 export const families = { gabarito: gabarito.family, shantell: shantell.family };
@@ -303,7 +304,7 @@ export function textIn(
       fontFamily: set.face.family,
       fontSize: set.size * set.face.grown * scale,
       lineHeight: set.line * scale,
-      fontWeight: set.weight,
+      fontWeight: set.weight === 450 ? bookWeight : set.weight,
       color: colours[set.colour],
       fontVariant: ["lining-nums"],
       ...(set.closerLetters ? { letterSpacing: -set.closerLetters * set.size * scale } : {}),

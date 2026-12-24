@@ -1,3 +1,4 @@
+import { Text } from "react-native";
 import { useDesign } from "./design";
 
 /** Words with a stretch of them, `from` one letter `to` another, marked as what someone searched
@@ -9,15 +10,13 @@ export function MarkedWords({
   words: string;
   marked: { from: number; to: number } | undefined;
 }) {
-  const { colours, grow } = useDesign();
+  const { colours } = useDesign();
   if (!marked) return words;
   const { from, to } = marked;
   return (
     <>
       {words.slice(0, from)}
-      <mark style={{ backgroundColor: colours.match, color: "inherit", borderRadius: grow(3) }}>
-        {words.slice(from, to)}
-      </mark>
+      <Text style={{ backgroundColor: colours.match }}>{words.slice(from, to)}</Text>
       {words.slice(to)}
     </>
   );

@@ -1,5 +1,6 @@
 import { holdMoving } from "../design/stillness";
 import { staysWithin } from "../frame/finger";
+import { wholePage } from "../frame/whole-page";
 
 /** How long a finger rests on something in the calendar to take hold of it, in milliseconds. */
 export const takesHold = 340;
@@ -31,7 +32,8 @@ export class Grip {
    *  carried over `window`. */
   press(event: PointerEvent, window: HTMLElement, gripped: Gripped) {
     this.#stop?.();
-    if (event.button !== 0 || this.#isSpent) return;
+    const everywhere = wholePage();
+    if (!everywhere || event.button !== 0 || this.#isSpent) return;
     const { pointerId } = event;
     const byMouse = event.pointerType === "mouse";
     const from = { x: event.clientX, y: event.clientY };
@@ -56,8 +58,8 @@ export class Grip {
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       still();
-      for (const [name, listener] of listeners) document.removeEventListener(name, listener);
-      document.removeEventListener("keydown", pressed, true);
+      for (const [name, listener] of listeners) everywhere.removeEventListener(name, listener);
+      everywhere.removeEventListener("keydown", pressed, true);
       this.#stop = null;
       if (!this.#holds) return;
       this.#holds = false;
@@ -85,8 +87,8 @@ export class Grip {
       ["pointerup", wentUp],
       ["pointercancel", (now: PointerEvent) => now.pointerId === pointerId && end(false)],
     ] as [string, (event: Event) => void][];
-    for (const [name, listener] of listeners) document.addEventListener(name, listener);
-    document.addEventListener("keydown", pressed, true);
+    for (const [name, listener] of listeners) everywhere.addEventListener(name, listener);
+    everywhere.addEventListener("keydown", pressed, true);
     this.#stop = () => end(false);
   }
 

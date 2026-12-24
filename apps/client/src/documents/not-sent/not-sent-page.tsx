@@ -8,7 +8,7 @@ import { useStore } from "../frame/store";
 import { dayAt, timeAt, useClock } from "../household/clock";
 import { dayWords } from "../household/date-words";
 import { useHousehold } from "../household/household-context";
-import { thisDevice } from "../settings/device-name";
+import { thisDevice } from "../settings/this-device";
 import { doneWords, notSent } from "./not-sent";
 
 /** What the member did before the switch that this device never sent, in words, each to tick off

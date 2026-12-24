@@ -2,7 +2,12 @@ import type { WhenValue } from "@foyer/shared/documents";
 import type { Hue } from "../design/colours";
 
 /** Where something lies across its day, as styles say it. */
-export type Lies = { left: string; width: string };
+export type Lies = {
+  left: `${number}%`;
+  right: `${number}%`;
+  marginLeft: number;
+  marginRight: number;
+};
 
 /** What someone can hold: a date of an item, where the timeline has it, or that it's not on it. */
 export type Holdable = {

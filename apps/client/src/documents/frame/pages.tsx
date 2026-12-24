@@ -10,6 +10,7 @@ import {
 } from "react";
 import { type HostInstance, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useDesign } from "../design/design";
+import { focusOn, hasFocusIn } from "../design/focus";
 import { elementOf } from "../design/moved-view";
 import { movesAreInstant } from "../design/reduced-motion";
 import {
@@ -24,11 +25,13 @@ import { Blocks } from "./blocks";
 import { type ColumnBox, fitOf, type WideLayout, wideLayout } from "./columns";
 import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts, useFrame } from "./frame-context";
+import type { LeftJoin } from "./joins";
 import { Layer, type LayerProps } from "./layer";
+import { openingStage } from "./opening-stage";
 import { ColumnsContext } from "./over-page";
 import { emptyParts, type PageParts, rowOf } from "./parts";
 import type { Place } from "./places";
-import { linkStage, openingStage, type Stage } from "./stage";
+import { linkStage, type Stage } from "./stage";
 import {
   backFrom,
   companionOf,
@@ -51,7 +54,14 @@ export type BackPull = { pull: (share: number) => void; letGo: (goes: boolean) =
  *  null on a page with nothing above it. */
 export type PagesHandle = { pullBack: () => BackPull | null };
 
-type Drawn = { trail: Trail; other: Trail | null; prepared: Trail | null };
+type Drawn = {
+  trail: Trail;
+  other: Trail | null;
+  prepared: Trail | null;
+  left?: readonly LeftOn[];
+};
+
+type LeftOn = LeftRow & { join: LeftJoin | null };
 
 type Running = { stage: Stage; move: Move };
 
@@ -85,7 +95,6 @@ export function Pages({
   const parts = useRef(new Map<string, PageParts>());
   const running = useRef<Running | null>(null);
   const runningBeside = useRef<BesideStage | null>(null);
-  const leftRows = useRef<LeftRow[]>([]);
   const pulling = useRef<{ share: number } | null>(null);
   const shown = useRef(drawn.trail);
   const boxes = useRef(new Map<string, ColumnBox>());
@@ -115,8 +124,8 @@ export function Pages({
         runningBeside.current = null;
         const isSame = sheetOf(from) === sheetOf(trail) || from[0].id !== trail[0].id;
         const moves = !instant && !isSame && !movesAreInstant();
-        leftRows.current = moves ? rowsLeft(from, trail, partsOf) : [];
-        setDrawn({ trail, other: moves ? from : null, prepared: null });
+        const left = moves ? rowsLeft(from, trail, partsOf) : [];
+        setDrawn({ trail, other: moves ? from : null, prepared: null, left });
         return;
       }
       const move = moveBetween(from, trail);
@@ -165,13 +174,13 @@ export function Pages({
   );
 
   useLayoutEffect(() => {
-    const { trail, other } = drawn;
+    const { trail, other, left = [] } = drawn;
     if (!other || running.current || runningBeside.current) return;
     if (isWide) {
       const columns = movingColumns(columnsOf(other), columnsOf(trail), partsOf);
       const stage = besideStage({
         columns,
-        leftRows: leftRows.current,
+        leftRows: left,
         height,
         grow,
         aroundWords: (wide) => Math.max(0, (wide - beside.words) / 2),
@@ -195,9 +204,7 @@ export function Pages({
     inFront.current = drawn.trail;
     if (keyOf(from) === keyOf(drawn.trail)) return;
     const isOnPage = pagesOf(drawn.trail).some(
-      (page) =>
-        places.isShown(lastOf(page).id) &&
-        partsOf(sheetOf(page)).page?.contains(document.activeElement),
+      (page) => places.isShown(lastOf(page).id) && hasFocusIn(partsOf(sheetOf(page)).page),
     );
     if (!isOnPage) focusOnRowOfOrTitle(lastOf(from).id, partsOf(sheetOf(drawn.trail)));
   }, [drawn.trail, partsOf, places]);
@@ -278,7 +285,14 @@ export function Pages({
         {[...parts.current].map(([key, partsOfPage]) => {
           const layer = layers.get(key);
           return layer ? (
-            <Layer key={key} {...layer} parts={partsOfPage} height={height} prepare={prepare} />
+            <Layer
+              key={key}
+              {...layer}
+              parts={partsOfPage}
+              left={(drawn.other && drawn.left?.find(({ on }) => on === partsOfPage)?.join) ?? null}
+              height={height}
+              prepare={prepare}
+            />
           ) : null;
         })}
         <View ref={cover} aria-hidden style={styles.cover} />
@@ -288,7 +302,7 @@ export function Pages({
   );
 }
 
-type LayerOf = Omit<LayerProps, "parts" | "height" | "prepare">;
+type LayerOf = Omit<LayerProps, "parts" | "left" | "height" | "prepare">;
 
 function screenLayers({ trail, other, prepared }: Drawn): Map<string, LayerOf> {
   const front = sheetOf(trail);
@@ -384,19 +398,15 @@ function movingColumns(
   });
 }
 
-function rowsLeft(from: Trail, to: Trail, partsOf: (key: string) => PageParts): LeftRow[] {
-  return pagesOf(from).flatMap((page, index): LeftRow[] => {
-    if (from[index + 1]?.id === to[index + 1]?.id) return [];
+function rowsLeft(from: Trail, to: Trail, partsOf: (key: string) => PageParts): LeftOn[] {
+  return pagesOf(from).flatMap((page, index): LeftOn[] => {
+    const step = from[index + 1];
+    if (!step || step.id === to[index + 1]?.id) return [];
     const on = partsOf(sheetOf(page));
     const band = bandOn(on);
     if (!band) return [];
-    const join = joinOf(on);
-    const copy = join && (join.cloneNode(true) as HTMLElement);
-    if (join && copy) {
-      copy.style.right = "auto";
-      copy.style.width = `${join.offsetWidth}px`;
-    }
-    return [{ on, band, copy }];
+    const joined = joinOf(on);
+    return [{ on, band, join: joined && { step, width: joined.offsetWidth } }];
   });
 }
 
@@ -407,9 +417,9 @@ function sameMove(one: Move, other: Move): boolean {
 }
 
 function focusOnRowOfOrTitle(left: string, { page, rows, heading }: PageParts) {
-  if (page?.contains(document.activeElement)) return;
+  if (hasFocusIn(page)) return;
   const row = [...rows.values()].find(({ id }) => id === left);
-  (row?.opens ?? heading)?.focus({ preventScroll: true });
+  focusOn(row?.opens ?? heading);
 }
 
 const styles = StyleSheet.create({

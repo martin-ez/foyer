@@ -2,7 +2,7 @@ import type { RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { Pressable, type Role, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { Drawing } from "../design/drawing";
+import { Circle, Drawing } from "../design/drawing";
 import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
 import { keepsCaret } from "../design/views";
@@ -50,7 +50,7 @@ function KindMark({ kind }: { kind: SlashChoice["kind"] }) {
   if (kind !== "task") return <Words kind="choice">{marks[kind]}</Words>;
   return (
     <Drawing width={grow(18)} height={grow(18)} box={[22, 22]}>
-      <circle cx="11" cy="11" r="9.5" stroke={colours.ink} strokeWidth={lines.mark} />
+      <Circle cx="11" cy="11" r="9.5" stroke={colours.ink} strokeWidth={lines.mark} />
     </Drawing>
   );
 }

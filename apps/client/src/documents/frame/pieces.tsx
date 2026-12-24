@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { fromCorner, hardlyRounded } from "../design/views";
 
 /** A piece of paper with a line around it, made of its middle, its start and its end, so that a move
@@ -23,6 +23,8 @@ export function Pieces({
   const colour = { backgroundColor: paper, borderColor: edge };
   const over = corner - 1;
   const isJoined = corners !== undefined;
+  const atStart = { borderTopLeftRadius: corner, borderBottomLeftRadius: corner };
+  const atEnd = { borderTopRightRadius: corner, borderBottomRightRadius: corner };
   return (
     <>
       <View
@@ -34,36 +36,30 @@ export function Pieces({
           colour,
           { left: over, right: over },
         ]}
-      />
+      >
+        <Grain />
+      </View>
       <View
         style={[
           styles.piece,
           grain,
           colour,
-          {
-            left: 0,
-            width: corner,
-            borderLeftWidth: lines.hair,
-            borderTopLeftRadius: corner,
-            borderBottomLeftRadius: corner,
-          },
+          { left: 0, width: corner, borderLeftWidth: lines.hair },
+          atStart,
         ]}
-      />
+      >
+        <Grain corners={atStart} />
+      </View>
       <View
         style={[
           styles.piece,
           grain,
           colour,
           { right: 0, width: corner },
-          isJoined
-            ? { borderColor: paper }
-            : {
-                borderRightWidth: lines.hair,
-                borderTopRightRadius: corner,
-                borderBottomRightRadius: corner,
-              },
+          isJoined ? { borderColor: paper } : [{ borderRightWidth: lines.hair }, atEnd],
         ]}
       >
+        <Grain {...(isJoined ? {} : { corners: atEnd })} />
         {corners}
       </View>
     </>

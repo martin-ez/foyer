@@ -1,7 +1,7 @@
 import { Pressable, View } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom, useDesign } from "../../design/design";
-import { Drawing } from "../../design/drawing";
+import { Drawing, Path } from "../../design/drawing";
 import { type ItemIcon, itemIcons } from "../../design/icons";
 import type { Mark } from "../../design/mark";
 import { ItemMark } from "../../design/marks";
@@ -43,7 +43,7 @@ export function IconPanel({ icon, plain, hue }: { icon: ItemIcon | null; plain: 
           style={[styles.icon, icon === name && styles.chosen]}
         >
           <Drawing width={grow(22)} height={grow(22)} box={[24, 24]}>
-            <path
+            <Path
               d={itemIcons[name]}
               stroke={icon === name ? colours.onInk : colours.ink}
               strokeWidth={lines.itemIcon}

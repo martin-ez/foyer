@@ -2,12 +2,13 @@ import { memo, type Ref } from "react";
 import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
-import { Drawing } from "./drawing";
+import { Circle, Drawing, Letters, Path, Rect } from "./drawing";
 import { itemIcons } from "./icons";
 import type { Mark } from "./mark";
-import type { Motion } from "./motion";
+import { type Motion, useMotionTo } from "./motion";
+import { track } from "./moved-look";
+import { MovedView } from "./moved-view";
 import { Picture } from "./picture";
-import { movesAreInstant } from "./reduced-motion";
 import { Revealed } from "./revealed";
 import { tickDrawn } from "./ticking";
 import { families, lines, paces, sizes } from "./tokens";
@@ -21,7 +22,7 @@ export function MoreInside() {
   return (
     <View role="img" aria-label="More inside" style={styles.more}>
       <Drawing width={grow(13)} height={grow(10)} box={[13, 10]}>
-        <path d="M1 1.5h11M1 5h11M1 8.5h6" stroke={colours.label} strokeWidth={lines.moreInside} />
+        <Path d="M1 1.5h11M1 5h11M1 8.5h6" stroke={colours.label} strokeWidth={lines.moreInside} />
       </Drawing>
     </View>
   );
@@ -67,7 +68,7 @@ export function ItemMark({
       ) : null}
       {mark.kind === "icon" ? (
         <Drawing width={21 * scale} height={21 * scale} box={[24, 24]}>
-          <path d={itemIcons[mark.icon]} stroke={colour} strokeWidth={lines.itemIcon} />
+          <Path d={itemIcons[mark.icon]} stroke={colour} strokeWidth={lines.itemIcon} />
         </Drawing>
       ) : null}
       {mark.kind === "square" ? <KindSquare hue={mark.hue} size={large ? 17 : 14} /> : null}
@@ -98,11 +99,11 @@ export function BlockRing({
 
 /** Shows whether what's inside an item is in sight under it, turning over as that changes. */
 export function UnfoldMark({ unfolded }: { unfolded: boolean }) {
-  const styles = useStyles();
+  const turned = useMotionTo(unfolded ? 1 : 0, paces.unfold);
   return (
-    <View style={[styles.unfold, movesAreInstant() && styles.atOnce, unfolded && styles.unfolded]}>
+    <MovedView motion={turned} look={turnsOver}>
       <Picture icon="unfold" size={18} line="strong" tone="label" />
-    </View>
+    </MovedView>
   );
 }
 
@@ -157,7 +158,7 @@ export function OutsideArrow({ tone }: { tone: "ink" | "strong" | "label" }) {
   const { colours, grow } = useDesign();
   return (
     <Drawing width={grow(11)} height={grow(11)} box={[12, 12]}>
-      <path d="M4 2.5h5.5V8M9.3 2.7L2.5 9.5" stroke={colours[tone]} strokeWidth={lines.outside} />
+      <Path d="M4 2.5h5.5V8M9.3 2.7L2.5 9.5" stroke={colours[tone]} strokeWidth={lines.outside} />
     </Drawing>
   );
 }
@@ -176,6 +177,7 @@ export const KindSquare = memo(function KindSquare({
   return <View style={[styles.square, side, { backgroundColor: colours.hues[hue].own }]} />;
 });
 
+const turnsOver = { turn: track(0, 180) };
 const largePictures = 1.2;
 const tickBox = { width: 28, height: 24 };
 const tickOutline = "M6.2 13.1 C7.6 14.2 9 16.3 10.1 18.2 C12.6 12.3 17.2 6 23.4 1.9";
@@ -193,7 +195,7 @@ function Ring({
 }) {
   return (
     <Drawing width={size} height={size} box={[22, 22]}>
-      <circle cx="11" cy="11" r="10" fill={inside} stroke={colour} strokeWidth={lines[line]} />
+      <Circle cx="11" cy="11" r="10" fill={inside} stroke={colour} strokeWidth={lines[line]} />
     </Drawing>
   );
 }
@@ -208,7 +210,7 @@ function Tick({ colour, size, ticking }: { colour: string; size: number; ticking
         height={tickBox.height * scale}
         box={[tickBox.width, tickBox.height]}
       >
-        <path d={tickOutline} stroke={colour} strokeWidth={lines.tick} />
+        <Path d={tickOutline} stroke={colour} strokeWidth={lines.tick} />
       </Drawing>
     </Revealed>
   );
@@ -217,13 +219,13 @@ function Tick({ colour, size, ticking }: { colour: string; size: number; ticking
 function Page({ colour, inside, scale }: { colour: string; inside: string; scale: number }) {
   return (
     <Drawing width={15 * scale} height={18 * scale} box={[15, 18]}>
-      <path
+      <Path
         d="M2.5 1h6.8L14 5.7V15.5A1.5 1.5 0 0 1 12.5 17h-10A1.5 1.5 0 0 1 1 15.5v-13A1.5 1.5 0 0 1 2.5 1z"
         fill={inside}
         stroke={colour}
         strokeWidth={lines.page}
       />
-      <path d="M9 1.3V6h4.7" stroke={colour} strokeWidth={lines.fold} />
+      <Path d="M9 1.3V6h4.7" stroke={colour} strokeWidth={lines.fold} />
     </Drawing>
   );
 }
@@ -241,7 +243,7 @@ function Leaf({
 }) {
   return (
     <Drawing width={20 * scale} height={21 * scale} box={[20, 21]}>
-      <rect
+      <Rect
         x="1"
         y="2.5"
         width="18"
@@ -251,9 +253,9 @@ function Leaf({
         stroke={colour}
         strokeWidth={lines.leaf}
       />
-      <path d="M1 7V5.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V7z" fill={colour} />
-      <path d="M6 1v2.5M14 1v2.5" stroke={colour} strokeWidth={lines.leafRings} />
-      <text
+      <Path d="M1 7V5.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V7z" fill={colour} />
+      <Path d="M6 1v2.5M14 1v2.5" stroke={colour} strokeWidth={lines.leafRings} />
+      <Letters
         x="10"
         y="16.8"
         textAnchor="middle"
@@ -263,7 +265,7 @@ function Leaf({
         fill={colour}
       >
         {day}
-      </text>
+      </Letters>
     </Drawing>
   );
 }
@@ -273,12 +275,6 @@ const useStyles = stylesFrom(({ sizes, grow }) => ({
   large: { width: sizes.titleMark, height: sizes.titleMark, ...centred, ...fromCorner },
   square: { borderRadius: grow(4), opacity: 0.82 },
   more: { height: sizes.mark, justifyContent: "center", marginRight: grow(2) },
-  unfold: {
-    transitionProperty: "transform",
-    transitionDuration: `${paces.unfold.duration}ms`,
-  } as object,
-  atOnce: { transitionDuration: "0ms" } as object,
-  unfolded: { transform: [{ rotate: "180deg" }] },
   writer: {
     width: grow(22),
     height: grow(22),

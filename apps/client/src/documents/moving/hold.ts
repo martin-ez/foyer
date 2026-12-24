@@ -1,6 +1,7 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
 import { fingerHolds, holdTakes, staysWithin } from "../frame/finger";
+import { wholePage } from "../frame/whole-page";
 import { usesMouse } from "../writing/desk";
 import { isDots } from "../writing/row-pieces";
 import { carriedAcross, carriedOnPage, type Point } from "./carried";
@@ -33,7 +34,8 @@ const hosts = new Set<HoldHost>();
 export function followHolds(host: HoldHost): () => void {
   const { holding, parts } = host;
   const page = parts.scroll;
-  if (!page) return () => {};
+  const everywhere = wholePage();
+  if (!page || !everywhere) return () => {};
   hosts.add(host);
   holding.papers.add(host.paper);
   let pressed: { id: string; at: Point; pointer: number; byDots: boolean } | null = null;
@@ -150,9 +152,9 @@ export function followHolds(host: HoldHost): () => void {
   page.addEventListener("touchmove", keepStill, { passive: false });
   page.addEventListener("mousedown", keepCaret);
   page.addEventListener("contextmenu", asked);
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  everywhere.addEventListener("pointermove", move);
+  everywhere.addEventListener("pointerup", end);
+  everywhere.addEventListener("pointercancel", end);
   return () => {
     release();
     stopFollowingHeld();
@@ -163,9 +165,9 @@ export function followHolds(host: HoldHost): () => void {
     page.removeEventListener("touchmove", keepStill);
     page.removeEventListener("mousedown", keepCaret);
     page.removeEventListener("contextmenu", asked);
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
+    everywhere.removeEventListener("pointermove", move);
+    everywhere.removeEventListener("pointerup", end);
+    everywhere.removeEventListener("pointercancel", end);
   };
 }
 

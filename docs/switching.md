@@ -26,7 +26,7 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
    - Everyone stays signed in, and the Shortcut goes on working with the same key and address. Its captures go to the new app's Inbox.
    - Links to `/new/…` lead to the usual address.
 7. **Look around** on each device. If something a device did was never sent, Today has a row at its top that says so, such as "3 changes weren't sent before the switch". It lists them in words. Do again what still matters, and tick each off.
-8. **The iPad's app** still opens today's Foyer, only to read, until the new one is installed (#1050).
+8. **The iPad's app** still opens today's Foyer, only to read, until the new one is installed (#1221).
 9. **Turn on Google Calendar,** last: `switch-app google`. Nobody has to connect again, unless Google had stopped letting Foyer in.
    - Everyone connected in today's Foyer gets a new calendar called Foyer in their Google account, with a copy of each event with a time that they see, past ones too, and of tasks with a time from that day on. The other calendars they chose to see show again.
    - Run `switch-app status` until it no longer says that something is still to make or write, which takes a few minutes. If it says that someone has to connect again, they do it in Settings.

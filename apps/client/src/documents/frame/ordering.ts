@@ -4,6 +4,7 @@ import { holdMoving } from "../design/stillness";
 import { paces } from "../design/tokens";
 import { fingerHolds, holdTakes, staysWithin } from "./finger";
 import { indexAfter, rowBefore } from "./row-order";
+import { wholePage } from "./whole-page";
 
 /** A list whose rows someone can put in another order, all as tall as each other. */
 export type OrderHost = {
@@ -30,6 +31,8 @@ const scrollsPerSecond = 300;
  *  what it gives is called. The others make room for it. With the keyboard, Alt and an arrow move the
  *  row that has the focus. */
 export function followOrder({ list, rows, scale, ids, holds, dropped }: OrderHost): () => void {
+  const everywhere = wholePage();
+  if (!everywhere) return () => {};
   let pressed: { id: string; x: number; y: number; pointer: number } | null = null;
   let held: { from: number; to: number; height: number; scrolled: number } | null = null;
   let y = 0;
@@ -148,9 +151,9 @@ export function followOrder({ list, rows, scale, ids, holds, dropped }: OrderHos
   list.addEventListener("touchmove", keepStill, { passive: false });
   list.addEventListener("contextmenu", noMenu);
   list.addEventListener("keydown", key);
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  everywhere.addEventListener("pointermove", move);
+  everywhere.addEventListener("pointerup", end);
+  everywhere.addEventListener("pointercancel", end);
   return () => {
     release();
     list.removeEventListener("pointerdown", press);
@@ -158,9 +161,9 @@ export function followOrder({ list, rows, scale, ids, holds, dropped }: OrderHos
     list.removeEventListener("touchmove", keepStill);
     list.removeEventListener("contextmenu", noMenu);
     list.removeEventListener("keydown", key);
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
+    everywhere.removeEventListener("pointermove", move);
+    everywhere.removeEventListener("pointerup", end);
+    everywhere.removeEventListener("pointercancel", end);
   };
 }
 

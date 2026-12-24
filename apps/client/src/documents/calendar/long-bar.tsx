@@ -5,7 +5,7 @@ import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { OutsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
-import { onlyShown } from "../design/only-shown";
+import { Hatching, onlyShown } from "../design/only-shown";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
@@ -165,6 +165,7 @@ function EventBar({
       onPress={() => onOpen(place)}
       style={[useBarStyle(at, true), isOpen && [styles.open, styles.openElsewhere]]}
     >
+      <Hatching />
       <OutsideArrow tone="label" />
       <Words kind="onlyShown" numberOfLines={1} style={styles.elsewhere}>
         {name || "No name"}
@@ -213,11 +214,13 @@ function useBarStyle({ lane, count, top, height }: BarProps, isElsewhere = false
     clipped,
     isElsewhere && styles.barElsewhere,
     {
-      left: `calc(${(lane.from / count) * 100}% + ${left}px)`,
-      right: `calc(${((count - 1 - lane.to) / count) * 100}% + ${right}px)`,
+      left: `${(lane.from / count) * 100}%`,
+      right: `${((count - 1 - lane.to) / count) * 100}%`,
+      marginLeft: left,
+      marginRight: right,
       top,
       height,
-    } as object,
+    } as const,
     before && styles.goesOnBefore,
     after && styles.goesOnAfter,
   ];

@@ -24,4 +24,12 @@ export function onlyShown(design: Parts): ViewStyle {
   };
 }
 
+/** Dashes what a view has at one edge alone. */
+export const dashedEdge: ViewStyle = { borderStyle: "dashed" };
+
+/** Draws the lines of hatched paper, which on the web are part of its style. */
+export function Hatching() {
+  return null;
+}
+
 const betweenLines = 7;

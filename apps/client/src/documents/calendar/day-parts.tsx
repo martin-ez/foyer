@@ -99,7 +99,7 @@ export function OwnInDay({
   const isAway = useRead(heldOnDays, (held) => lookOfHeld(held)?.place === place);
   const open = () => openPage(id, "listed", place);
   const press = (event: PointerEvent) => {
-    const on = "at" in thing ? { at: thing.at, lies: { left: "0", width: "100%" } } : null;
+    const on = "at" in thing ? { at: thing.at, lies: wholeDay } : null;
     const minutes = "minutes" in thing ? thing.minutes : wholeHour;
     const held = holdableOf(household, thing, { on, minutes });
     if (held) carrying.press(event, held, false);
@@ -177,6 +177,8 @@ function MarkOf({ hue, isTimed }: { hue: Hue; isTimed: boolean }) {
 }
 
 const wholeHour = 60;
+
+const wholeDay = { left: "0%", right: "0%", marginLeft: 0, marginRight: 0 } as const;
 
 const useStyles = stylesFrom(({ grow, spacing }) => ({
   thing: {

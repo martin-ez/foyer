@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
 import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
+import { typeIn } from "../design/focus";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
 import { useClock } from "../household/clock";
@@ -65,13 +66,12 @@ export function DraftCard() {
 function NameField({ draftId, name }: { draftId: string; name: string }) {
   const household = useHousehold();
   const { colours, text, grow } = useDesign();
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<TextInputInstance>(null);
   const [typed, setTyped] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (justStarted.get() !== draftId) return;
     justStarted.set(null);
-    field.current?.focus({ preventScroll: true });
-    field.current?.select();
+    if (field.current) typeIn(field.current);
   }, [draftId]);
   const keep = () => {
     if (typed !== null) rename(household, typed);
@@ -79,23 +79,19 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
   };
   const { fontFamily, fontSize, fontWeight } = text.draftName;
   return (
-    <input
+    <TextInput
       ref={field}
       aria-label="The draft’s name"
       value={typed ?? name}
-      onChange={({ currentTarget }) => setTyped(currentTarget.value)}
+      onChangeText={setTyped}
       onBlur={keep}
-      onKeyDown={({ key, currentTarget }) => {
-        if (key === "Enter" || key === "Escape") currentTarget.blur();
+      onKeyPress={({ nativeEvent: { key } }) => {
+        if (key === "Escape") field.current?.blur();
       }}
       style={{
         flex: 1,
         minWidth: 0,
         height: grow(32),
-        margin: 0,
-        padding: 0,
-        border: 0,
-        background: "transparent",
         color: colours.pencil,
         outlineOffset: 2,
         ...({ fontFamily, fontSize, fontWeight } as object),

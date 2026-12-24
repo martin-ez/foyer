@@ -20,6 +20,7 @@ const rulesOfBoth = [
 
 const signingIn = [
   "apps/client/src/session/session",
+  "apps/client/src/session/session-token",
   "apps/client/src/session/sign-in",
   "apps/server/src/allowlist",
   "apps/server/src/capture-keys",
@@ -29,6 +30,8 @@ const signingIn = [
   "packages/shared/proto/foyer/member",
   "packages/shared/proto/foyer/session",
 ];
+
+const makingIds = ["apps/client/src/random-values"];
 
 const readingLanguages = ["apps/server/src/currency"];
 
@@ -63,6 +66,7 @@ const runningTheChecks = [
 const shared = [
   ...rulesOfBoth,
   ...signingIn,
+  ...makingIds,
   ...readingLanguages,
   ...readingCloudflaresUsage,
   ...askingGoogle,

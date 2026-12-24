@@ -1,34 +1,38 @@
 import { memo, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { designOnColumn, OwnDesign, stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { clipped, fromCorner, inertWhen, unseen } from "../design/views";
 import { ColumnContext } from "./column";
 import type { ColumnBox } from "./columns";
 import { FrameContext, type FrameParts, PageTrailContext, useFrame } from "./frame-context";
 import { JoinedRow } from "./joined-row";
+import { joinsOf, type LeftJoin } from "./joins";
 import { type PageParts, PagePartsContext, usePart } from "./parts";
 import { Pieces } from "./pieces";
 import { lastOf, levelAt, type Step, type Trail } from "./trail";
 
-/** One of the pages on the way to the one someone is on, or beside it. On a phone it's the whole
- *  screen, and only the one in `front` takes touches. On a wide screen it's a column in `box`, whose
- *  row that's open is joined to the page `opened` beside it. */
+/** One of the pages on the way to the one someone is on, or beside it, of which only those in
+ *  `front` take touches. */
 export type LayerProps = {
   trail: Trail;
   front: boolean;
   seen: boolean;
   parts: PageParts;
+  /** The column it is on a wide screen, or null on a phone, where it's the whole screen. */
   box: ColumnBox | null;
   height: number;
   above: number;
+  /** The page that's open beside it, which its row there is joined to. */
   opened: Step | null;
+  /** The row that's still joined to a page on its way off. */
+  left: LeftJoin | null;
   prepare: FrameParts["prepare"];
 };
 
 export const Layer = memo(
   function Layer(props: LayerProps) {
-    const { trail, front, seen, parts, box, height, above, opened } = props;
+    const { trail, front, seen, parts, box, height, above, opened, left } = props;
     const { places, library } = useFrame();
     const styles = useStyles();
     const design = useDesign();
@@ -93,20 +97,29 @@ export const Layer = memo(
               edge={level > 0 ? levelEdge : colours.edge}
               corner={radii.card}
             />
-          ) : null}
+          ) : (
+            <Grain />
+          )}
         </View>
         <View ref={inside} style={[StyleSheet.absoluteFill, clipped, box && styles.inside]}>
           {contents}
         </View>
-        {box && opened && opened.way !== "link" ? (
-          <JoinedRow parts={parts} opened={opened} level={Math.min(level + 1, deepest)} />
-        ) : null}
+        {(box ? joinsOf(opened, left) : []).map(({ step, leftWidth }) => (
+          <JoinedRow
+            key={`${step.id} ${step.row}`}
+            parts={parts}
+            opened={step}
+            leftWidth={leftWidth}
+            level={Math.min(level + 1, deepest)}
+          />
+        ))}
       </View>
     );
   },
   (before, after) =>
     JSON.stringify(before.trail) === JSON.stringify(after.trail) &&
     JSON.stringify(before.opened) === JSON.stringify(after.opened) &&
+    before.left === after.left &&
     before.front === after.front &&
     before.seen === after.seen &&
     before.parts === after.parts &&

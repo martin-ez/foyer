@@ -1,14 +1,13 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
-import { createConnectTransport } from "@connectrpc/connect-web";
 import { CaptureService } from "@foyer/shared/gen/foyer/capture/v1/capture_pb";
+import { backendTransport, backendUrl } from "../backend";
 import type { ShortcutKeyCalls } from "./shortcut-key";
 
-const { origin } = window.location;
-const service = createClient(CaptureService, createConnectTransport({ baseUrl: origin }));
+const service = createClient(CaptureService, backendTransport());
 
 /** The address a Shortcut sends its tasks to. */
-export const shortcutAddress = `${origin}/${CaptureService.typeName}/${CaptureService.method.capture.name}`;
+export const shortcutAddress = `${backendUrl()}/${CaptureService.typeName}/${CaptureService.method.capture.name}`;
 
 /** Asks the household about the key of whoever is signed in. */
 export const shortcutKeyCalls: ShortcutKeyCalls = {

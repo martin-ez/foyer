@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { Dotted } from "../design/dotted";
 import { OutsideArrow } from "../design/marks";
-import { onlyShown } from "../design/only-shown";
+import { Hatching, onlyShown } from "../design/only-shown";
 import { Words } from "../design/words";
 import { PlacePage } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
@@ -87,6 +87,7 @@ function EventRow({
       onPress={() => onOpen(place)}
       style={styles.event}
     >
+      <Hatching />
       <View style={styles.arrow}>
         <OutsideArrow tone="label" />
       </View>

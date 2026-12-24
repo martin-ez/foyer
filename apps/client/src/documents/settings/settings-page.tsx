@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { View } from "react-native";
+import { backendUrl } from "../backend";
 import { Button } from "../design/button";
 import { Chooser } from "../design/chooser";
 import { stylesFrom } from "../design/design";
@@ -12,11 +13,11 @@ import { useStore } from "../frame/store";
 import { useHousehold, useView } from "../household/household-context";
 import { AddMadeUpPages } from "../made-up/add-made-up-pages";
 import { isLocalBackend } from "../made-up/local-backend";
-import { thisDevice } from "./device-name";
 import { GoogleCalendarPart } from "./google-calendar-part";
 import { chooseLook, type Look, look } from "./look";
 import { settingsIds } from "./pages";
 import { askToSignOut } from "./sign-out";
+import { thisDevice } from "./this-device";
 import { type ShownLimit, storageUsed, storageWords, syncingToday, syncingWords } from "./usage";
 import { usageReading } from "./usage-of-household";
 
@@ -36,7 +37,7 @@ export function SettingsPage() {
       <Heading words="Usage" />
       <Usage />
       <PageRow id={settingsIds.limits} name="All limits" />
-      {isLocalBackend(window.location.hostname) ? (
+      {isLocalBackend(new URL(backendUrl()).hostname) ? (
         <>
           <Heading words="Made-up pages" />
           <AddMadeUpPages />

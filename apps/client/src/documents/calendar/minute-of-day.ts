@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { followSight } from "../frame/sight";
 
 const looksEvery = 10_000;
 
@@ -9,10 +10,10 @@ export function useMinuteOfDay(): number {
 
 function follow(changed: () => void): () => void {
   const timer = setInterval(changed, looksEvery);
-  document.addEventListener("visibilitychange", changed);
+  const stop = followSight(changed);
   return () => {
     clearInterval(timer);
-    document.removeEventListener("visibilitychange", changed);
+    stop();
   };
 }
 

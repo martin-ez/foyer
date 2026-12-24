@@ -1,7 +1,7 @@
 import { use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { Drawing } from "../design/drawing";
+import { Circle, Drawing } from "../design/drawing";
 import { Entering } from "../design/entering";
 import { WriterMark } from "../design/marks";
 import { track } from "../design/moved-look";
@@ -69,7 +69,7 @@ export function Dots({ isInner, top }: { isInner: boolean; top?: Opens["top"] })
         <Drawing width={grow(8)} height={grow(14)} box={[8, 14]}>
           {[2, 7, 12].flatMap((y) =>
             [1.7, 6.3].map((x) => (
-              <circle key={`${x} ${y}`} cx={x} cy={y} r={1.4} fill={colours.grip} />
+              <Circle key={`${x} ${y}`} cx={x} cy={y} r={1.4} fill={colours.grip} />
             )),
           )}
         </Drawing>

@@ -1,10 +1,11 @@
 import { linkedItem } from "@foyer/shared/documents";
 import { Fragment, type ReactNode } from "react";
 import { Text } from "react-native";
+import { CaretOfOther } from "../design/caret-of-other";
 import type { Pen } from "../design/colours";
 import { useDesign } from "../design/design";
 import type { TextKind } from "../design/tokens";
-import { caretOfOther, styleOfRun } from "../design/typed";
+import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";
 import { PageLink } from "../frame/page-link";
 import { useView } from "../household/household-context";
@@ -45,7 +46,7 @@ export function WrittenWords({
       ) : (
         <>
           {piece.shown.slice(0, cut)}
-          <Caret pen={caret.pen} />
+          <Caret pen={caret.pen} kind={kind} />
           {piece.shown.slice(cut)}
         </>
       );
@@ -72,7 +73,7 @@ export function WrittenWords({
           {hint}
         </Words>
       ) : null}
-      {caret && caret.at >= at ? <Caret pen={caret.pen} /> : null}
+      {caret && caret.at >= at ? <Caret pen={caret.pen} kind={kind} /> : null}
       {"\u200B"}
     </Words>
   );
@@ -102,7 +103,7 @@ function ItemLink({
   );
 }
 
-function Caret({ pen }: { pen: Pen }) {
+function Caret({ pen, kind }: { pen: Pen; kind: TextKind }) {
   const { colours } = useDesign();
-  return <span aria-hidden style={caretOfOther(colours.pens[pen])} />;
+  return <CaretOfOther colour={colours.pens[pen]} kind={kind} />;
 }

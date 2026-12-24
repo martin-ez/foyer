@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { stylesFrom, useDesign } from "../../design/design";
-import { wheelLook } from "../../design/wheel-look";
+import { wheelLook, wheelStops } from "../../design/wheel-look";
 import { Words } from "../../design/words";
 
 const rowHeight = 32;
@@ -76,6 +76,7 @@ export function Wheel({
         aria-hidden
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
+        {...wheelStops(height)}
         onPointerDown={() => {
           turned.current = true;
         }}

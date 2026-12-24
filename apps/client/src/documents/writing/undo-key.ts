@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { wholePage } from "../frame/whole-page";
 import { useEditor } from "./editor-context";
 
 /** Whether a key takes back the last thing someone did: Ctrl Z, or ⌘Z. */
@@ -17,7 +18,8 @@ export function useUndoKey() {
       event.preventDefault();
       editor.takeBack();
     };
-    window.addEventListener("keydown", press);
-    return () => window.removeEventListener("keydown", press);
+    const page = wholePage();
+    page?.addEventListener("keydown", press);
+    return () => page?.removeEventListener("keydown", press);
   }, [editor]);
 }
