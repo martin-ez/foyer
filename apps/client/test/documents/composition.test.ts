@@ -15,6 +15,7 @@ const mix: PaintValue = {
   blooms: 0.5,
 };
 const xmas: Painting = { seed: "xmas", colour: "#A8434A", dark: false };
+const looks = ["wash", "hills", "corner", "pools", "blooms", "ribbon", "strokes", "drops"] as const;
 const phone = 2;
 const desktop = 7;
 const seeds = Array.from({ length: 40 }, (_, at) => `place ${at}`);
@@ -54,15 +55,20 @@ describe("compose", () => {
     expect(compose({ ...xmas, look: "blooms" }, calm, phone)).not.toEqual(chosen);
   });
 
-  it("lets water push the paint back more often the more blooms there are, and never without", () => {
-    const lifted = (blooms: number) =>
-      seeds.flatMap((seed) =>
-        compose({ ...xmas, seed }, { ...mix, blooms }, desktop).coats.filter(({ lifts }) => lifts),
-      ).length;
-    expect(lifted(0)).toBe(0);
-    expect(lifted(0.5)).toBeGreaterThan(0);
-    expect(lifted(1)).toBeGreaterThan(lifted(0.5));
-  });
+  it.each(looks)(
+    "lets water push paint in %s back more often the more blooms there are",
+    (look) => {
+      const lifted = (blooms: number) =>
+        seeds.flatMap((seed) =>
+          compose({ ...xmas, seed, look }, { ...mix, blooms }, desktop).coats.filter(
+            ({ lifts }) => lifts,
+          ),
+        ).length;
+      expect(lifted(0)).toBe(0);
+      expect(lifted(0.5)).toBeGreaterThan(0);
+      expect(lifted(1)).toBeGreaterThan(lifted(0.5));
+    },
+  );
 
   it("keeps an item's dab in the corner, and no bigger once it's ticked", () => {
     for (const seed of seeds) {

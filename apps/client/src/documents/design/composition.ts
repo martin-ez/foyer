@@ -116,7 +116,7 @@ export function compose(painting: Painting, mix: PaintValue, width: number): Com
     const look = painting.look ?? lookFor(seed, mix.variety);
     looks[look](brush);
     spatter(brush);
-    if (look !== "blooms") blooms(brush);
+    blooms(brush, look === "blooms" ? Math.max(0, 2 * mix.blooms - 1) : mix.blooms ** 2.7);
   }
   return { coats, reach, rough };
 }
@@ -362,8 +362,8 @@ function spatter({ random, width, mix, ink, add }: Brush) {
   }
 }
 
-function blooms({ mix, ink, add, along }: Brush) {
-  const water = 0.85 * mix.blooms ** 2.7;
+function blooms({ ink, add, along }: Brush, share: number) {
+  const water = 0.85 * share;
   along("lift", phone / 3, (random, step) => {
     const needs = random();
     const x = ((step + random()) * phone) / 3;
