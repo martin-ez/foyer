@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036, #1044 and #1081
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036, #1044, #1081 and #1251
 
 **Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -52,6 +52,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #
 - **Sharing rewrites nothing inside the space.** Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
 - **Any member** can rename, recolour, archive or restore a shared space, or show or hide its done tasks, and only its owner a private one, as today.
 - **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
+- **In the menu,** the shared spaces come first and then the private ones, apart, each in that order. The Budget isn't among them: it has a place of its own, after the Inbox. The boards still show it first in one list of spaces.
 - **A link to something a member can't see** stays in the line's text. The household never says what it leads to, and refuses changes to it as it does for something that doesn't exist.
 - The Inbox and the Budget keep their fixed rules, but there's no Google calendar for each space.
 

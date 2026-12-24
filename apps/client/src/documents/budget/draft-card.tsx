@@ -5,6 +5,7 @@ import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
 import { typeIn } from "../design/focus";
 import { Picture } from "../design/picture";
+import { overWords, unseen } from "../design/views";
 import { Words } from "../design/words";
 import { useKeysIn } from "../frame/page-keys";
 import { useClock } from "../household/clock";
@@ -34,7 +35,9 @@ export function DraftCard() {
   return (
     <View role="region" aria-label={name} style={styles.card}>
       <View style={styles.top}>
-        <Picture icon="pencil" size={18} tone="pencil" />
+        <View style={styles.pencil}>
+          <Picture icon="pencil" size={18} tone="pencil" />
+        </View>
         <NameField key={id} draftId={id} name={name} />
         <PictureButton
           label="Back to the plan"
@@ -66,7 +69,8 @@ export function DraftCard() {
 
 function NameField({ draftId, name }: { draftId: string; name: string }) {
   const household = useHousehold();
-  const { colours, text, grow } = useDesign();
+  const { text } = useDesign();
+  const styles = useStyles();
   const field = useRef<TextInputInstance>(null);
   const [typed, setTyped] = useState<string | null>(null);
   useLayoutEffect(() => {
@@ -78,28 +82,31 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
     if (typed !== null) rename(household, typed);
     setTyped(null);
   };
-  const keys = useKeysIn(field, ({ key }) => {
-    if (key === "Escape") field.current?.blur();
-    return key === "Escape";
+  const keys = useKeysIn(field, ({ key, isComposing }) => {
+    const isDone = key === "Escape" || (key === "Enter" && !isComposing);
+    if (isDone) field.current?.blur();
+    return isDone;
   });
-  const { fontFamily, fontSize, fontWeight } = text.draftName;
+  const shown = typed ?? name;
   return (
-    <TextInput
-      ref={field}
-      aria-label="The draft’s name"
-      value={typed ?? name}
-      onChangeText={setTyped}
-      onBlur={keep}
-      {...keys}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        height: grow(32),
-        color: colours.pencil,
-        outlineOffset: 2,
-        ...({ fontFamily, fontSize, fontWeight } as object),
-      }}
-    />
+    <View style={styles.name}>
+      <Words kind="draftName" aria-hidden style={unseen}>
+        {shown || " "}
+      </Words>
+      <TextInput
+        ref={field}
+        aria-label="The draft’s name"
+        multiline
+        scrollEnabled={false}
+        enterKeyHint="done"
+        submitBehavior="blurAndSubmit"
+        value={shown}
+        onChangeText={(words) => setTyped(words.replace(/[\r\n]+/g, " "))}
+        onBlur={keep}
+        {...keys}
+        style={[text.draftName, overWords(), styles.field]}
+      />
+    </View>
   );
 }
 
@@ -116,7 +123,10 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     borderRadius: radii.list,
     backgroundColor: colours.card,
   },
-  top: { flexDirection: "row", alignItems: "center", gap: spacing.row },
+  top: { flexDirection: "row", gap: spacing.row },
+  pencil: { height: grow(32), justifyContent: "center" },
+  name: { flex: 1, minWidth: 0, marginVertical: grow(4) },
+  field: { overflow: "hidden", outlineOffset: 2 },
   close: { marginVertical: -spacing.close },
   words: { paddingBottom: spacing.mark, paddingRight: spacing.beside },
   make: {

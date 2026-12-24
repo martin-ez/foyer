@@ -140,9 +140,10 @@ function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
     }
     add(iconOf, change({ case: "itemSetIcon", value: { itemId: id, icon } }));
     if (was.space) {
-      const { colour, shared } = was.space;
+      const { colour, shared, archived } = was.space;
       add(colourOf, change({ case: "spaceSetColour", value: { spaceId: id, colour } }));
       add(isShared, change({ case: "spaceSetShared", value: { spaceId: id, shared } }));
+      add(isArchived, change({ case: "spaceSetArchived", value: { spaceId: id, archived } }));
     }
   }
   const { parentId, position } = was;
@@ -184,6 +185,7 @@ const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
 const iconOf = (thing: Thing) => (isItem(thing) ? thing.icon : "");
 const colourOf = (thing: Thing) => (isItem(thing) ? (thing.space?.colour ?? "") : "");
 const isShared = (thing: Thing) => String(isItem(thing) && thing.space?.shared);
+const isArchived = (thing: Thing) => String(isItem(thing) && thing.space?.archived);
 const amountOf = (thing: Thing) => String(isItem(thing) && thing.budget?.amount);
 const kindOf = (thing: Thing) => String(isItem(thing) && thing.budget?.kind);
 const kindAndPlaceOf = (thing: Thing) =>

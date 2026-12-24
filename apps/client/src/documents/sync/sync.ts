@@ -235,6 +235,12 @@ export class Sync {
     this.#connection.open();
   }
 
+  /** Gives up the connection now, as when the device is off every network, instead of once nothing
+   *  has been heard for a while. It goes on trying to connect. */
+  breakOff(): void {
+    this.#connection.breakOff();
+  }
+
   /** Notes whether the app is in sight. Out of it, what's typed is saved at once, and after a while
    *  with nothing left to send, the connection rests until the app is back. */
   setInSight(inSight: boolean): void {

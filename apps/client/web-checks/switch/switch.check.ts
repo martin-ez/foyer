@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
-import { goTo, idOf, titleOf, untilNothingMoves } from "../documents/new-app";
+import { goTo, idOf, menuOf, titleOf, untilNothingMoves } from "../documents/new-app";
 import { connectAtFakeGoogle, openAccount, readGoogleNow } from "../google-calendar";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
@@ -57,6 +57,17 @@ test(
     const opened = await another.newPage();
     await signIn(opened, member);
     await expect(newAppsMenu(opened)).toBeVisible({ timeout: bundleBuildTimeout });
+    await opened.goto("/calendar");
+    await expect(titleOf(opened, "Today")).toBeVisible();
+    await expect(opened).toHaveURL("/today");
+    await newAppsMenu(opened).click();
+    await menuOf(opened).getByRole("button", { name: "Calendar" }).click();
+    await expect(opened).toHaveURL("/calendar");
+    await opened.reload();
+    await expect(newAppsMenu(opened)).toBeVisible();
+    await expect(opened).toHaveURL("/calendar");
+    await opened.goBack();
+    await expect(titleOf(opened, "Today")).toBeVisible();
     await another.close();
 
     await takeStep(page, "go-back");

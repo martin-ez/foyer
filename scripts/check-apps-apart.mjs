@@ -80,6 +80,7 @@ const shared = [
 
 const usesBoth = [
   "apps/client/index",
+  "apps/client/public/index.html",
   "apps/client/src/switch",
   "apps/client/test/switch",
   "apps/client/web-checks/switch",

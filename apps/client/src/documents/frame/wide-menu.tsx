@@ -12,7 +12,7 @@ import { Words } from "../design/words";
 import { OnSpot, useDropSpot } from "./drop-spots";
 import { droppingOn } from "./dropping";
 import { useFrame } from "./frame-context";
-import type { MenuContents } from "./library";
+import type { MenuContents, MenuSpace } from "./library";
 import { MenuList, SettingsPicture, settingsSay, usePaintReady, usePlaces } from "./menu-list";
 import { MenuPicture } from "./menu-row";
 import { OfflineCard, useOffline } from "./offline-sign";
@@ -36,7 +36,7 @@ export const WideMenu = memo(function WideMenu({ shows }: { shows: "names" | "pi
           style={styles.sidebar}
           contentContainerStyle={styles.names}
         >
-          <MenuList contents={contents} brief offline={offline} />
+          <MenuList contents={contents} offline={offline} />
         </ScrollView>
       ) : (
         <Pictures contents={contents} offline={offline} />
@@ -55,8 +55,8 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
   const [names, setNames] = useState<"shown" | "leaving" | null>(null);
   const styles = useStyles();
   const place = usePlaces(() => {});
-  const { spaces, settingsNeeds } = contents;
-  usePaintReady(spaces.map(({ id }) => id));
+  const { hasBudget, shared, mine, settingsNeeds } = contents;
+  usePaintReady(contents);
   return (
     <>
       <ScrollView
@@ -82,12 +82,15 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
         <PictureOf name="Inbox" {...place("inbox")}>
           <MenuPicture icon="inbox" size={22} />
         </PictureOf>
-        <View style={styles.apart} />
-        {spaces.map(({ id, name, hue }) => (
-          <PictureOf key={id} name={name} {...place(id)}>
-            <SpaceTab hue={hue} size="strip" />
+        {hasBudget ? (
+          <PictureOf name="Budget" {...place("budget")}>
+            <MenuPicture icon="budget" size={22} />
           </PictureOf>
-        ))}
+        ) : null}
+        <View style={styles.apart} />
+        <SpacePictures name="Shared spaces" spaces={shared} place={place} />
+        {shared.length > 0 && mine.length > 0 ? <View style={styles.between} /> : null}
+        <SpacePictures name="Private spaces" spaces={mine} place={place} />
         <PictureOf name="New space" onPress={library.addSpace}>
           <MenuPicture icon="add" size={20} line="icon" tone="label" />
         </PictureOf>
@@ -119,14 +122,36 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
   );
 }
 
-function SpotName({ contents: { spaces } }: { contents: MenuContents }) {
+function SpacePictures({
+  name: ofAll,
+  spaces,
+  place,
+}: {
+  name: string;
+  spaces: MenuSpace[];
+  place: ReturnType<typeof usePlaces>;
+}) {
+  const styles = useStyles();
+  if (spaces.length === 0) return null;
+  return (
+    <View role="group" aria-label={ofAll} style={styles.group}>
+      {spaces.map(({ id, name, hue }) => (
+        <PictureOf key={id} name={name} {...place(id)}>
+          <SpaceTab hue={hue} size="strip" />
+        </PictureOf>
+      ))}
+    </View>
+  );
+}
+
+function SpotName({ contents: { shared, mine } }: { contents: MenuContents }) {
   const { library } = useFrame();
   const { colours } = useDesign();
   const styles = useStyles();
   const over = useStore(droppingOn);
   if (over?.kind !== "place") return null;
-  const name =
-    spaces.find(({ id }) => id === over.id)?.name ?? library.factsOf(over.id)?.name ?? "";
+  const space = [...shared, ...mine].find(({ id }) => id === over.id);
+  const name = space?.name ?? library.factsOf(over.id)?.name ?? "";
   return (
     <View aria-hidden style={[styles.spotName, { top: over.top, backgroundColor: colours.ink }]}>
       <Words kind="menuRow" tone="onInk">
@@ -220,7 +245,6 @@ function NamesOver({
           <View ref={menu} role="navigation" aria-label="Menu" tabIndex={-1} style={styles.quiet}>
             <MenuList
               contents={contents}
-              brief
               offline={
                 offline && {
                   isOpen: offline.isOpen,
@@ -273,6 +297,13 @@ const useStyles = stylesFrom(({ beside, colours, edges, grow, lines, radii, size
     pointerEvents: "none",
   },
   apart: { height: spacing.heading },
+  group: { alignItems: "center", gap: beside.betweenIcons },
+  between: {
+    width: sizes.mark,
+    height: lines.hair,
+    marginVertical: spacing.close,
+    backgroundColor: colours.edge,
+  },
   rest: { flexGrow: 1 },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: colours.lightDim },
   over: {

@@ -12,15 +12,13 @@ import type { usePlaces } from "./menu-list";
 import { MenuRow } from "./menu-row";
 import { followOrder } from "./ordering";
 
-/** The household's spaces in the menu. Someone who rests a finger on one of theirs can drag it to
- *  another place among them, which only changes their own menu. */
+/** Some of the spaces in the menu, such as those the household shares. Someone who rests a finger on
+ *  one can drag it to another place among them, which only changes their own menu. */
 export function MenuSpaces({
   spaces,
-  brief,
   place,
 }: {
   spaces: MenuSpace[];
-  brief: boolean;
   place: ReturnType<typeof usePlaces>;
 }) {
   const { library } = useFrame();
@@ -76,7 +74,7 @@ export function MenuSpaces({
         list.current = view && elementOf(view);
       }}
     >
-      {spaces.map(({ id, name, hue, mine, stays }) => (
+      {spaces.map(({ id, name, hue, stays }) => (
         <View
           key={id}
           ref={(view) => {
@@ -85,12 +83,7 @@ export function MenuSpaces({
           }}
           style={id === held && styles.held}
         >
-          <MenuRow
-            icon={<SpaceTab hue={hue} size="tall" />}
-            name={name}
-            {...(mine ? { note: "Only you", brief } : {})}
-            {...place(id)}
-          />
+          <MenuRow icon={<SpaceTab hue={hue} size="tall" />} name={name} {...place(id)} />
         </View>
       ))}
     </View>

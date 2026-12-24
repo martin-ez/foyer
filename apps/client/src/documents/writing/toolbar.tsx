@@ -136,7 +136,7 @@ function OnSpace({ on, facts: { isShared, space } }: { on: On; facts: OnFacts })
           word="Archive"
           label="Archive this space"
           hue={hue}
-          onPress={() => archiveSpace(household, places, on.id)}
+          onPress={() => archiveSpace(editor, household, places, on.id)}
         />
       )}
     </>
