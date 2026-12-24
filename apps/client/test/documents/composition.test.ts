@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  type Coat,
+  compose,
+  lookFor,
+  type Mix,
+  type Painting,
+} from "../../src/documents/design/composition";
+import { watercolour } from "../../src/documents/design/tokens";
+
+const { open, ticked } = watercolour;
+const mix: Mix = {
+  strength: 0.35,
+  edges: 0.4,
+  colours: 0.4,
+  variety: 1,
+  shuffle: 0,
+  grain: 0.5,
+  rims: 0.5,
+  blooms: 0.5,
+};
+const xmas: Painting = { seed: "xmas", colour: "#A8434A", dark: false };
+const phone = 2;
+const desktop = 7;
+const seeds = Array.from({ length: 40 }, (_, at) => `place ${at}`);
+
+describe("compose", () => {
+  it("paints the same seed the same way every time", () => {
+    expect(compose(xmas, mix, phone)).toEqual(compose(xmas, mix, phone));
+  });
+
+  it("paints every seed its own way, and all of them another way once shuffled", () => {
+    const { coats } = compose(xmas, mix, phone);
+    expect(compose({ ...xmas, seed: "garden" }, mix, phone).coats).not.toEqual(coats);
+    expect(compose(xmas, { ...mix, shuffle: 1 }, phone).coats).not.toEqual(coats);
+  });
+
+  it("goes on from what a narrower paper shows on a wider one", () => {
+    const strokes: Painting = { ...xmas, look: "strokes" };
+    const calm = { ...mix, blooms: 0 };
+    const narrow = compose(strokes, calm, phone).coats.filter(isStroke);
+    const wide = compose(strokes, calm, desktop).coats.filter(isStroke);
+    expect(wide.slice(0, narrow.length)).toEqual(narrow);
+    expect(wide.length).toBeGreaterThan(2 * narrow.length);
+  });
+
+  it("covers wide paper up to its right end, whatever the look", () => {
+    for (const look of ["pools", "strokes", "drops", "corner"] as const) {
+      const { coats } = compose({ ...xmas, look }, mix, desktop);
+      const farthest = Math.max(...coats.map(({ shape }) => ("x" in shape ? shape.x : 0)));
+      expect(farthest).toBeGreaterThan(desktop - 1);
+    }
+  });
+
+  it("paints the way it's told to, whatever the seed would choose", () => {
+    const calm = { ...mix, variety: 0 };
+    const chosen = compose(xmas, calm, phone);
+    expect(compose({ ...xmas, look: "wash" }, calm, phone)).toEqual(chosen);
+    expect(compose({ ...xmas, look: "blooms" }, calm, phone)).not.toEqual(chosen);
+  });
+
+  it("lets water push the paint back more often the more blooms there are, and never without", () => {
+    const lifted = (blooms: number) =>
+      seeds.flatMap((seed) =>
+        compose({ ...xmas, seed }, { ...mix, blooms }, desktop).coats.filter(({ lifts }) => lifts),
+      ).length;
+    expect(lifted(0)).toBe(0);
+    expect(lifted(0.5)).toBeGreaterThan(0);
+    expect(lifted(1)).toBeGreaterThan(lifted(0.5));
+  });
+
+  it("keeps an item's dab in the corner, and no bigger once it's ticked", () => {
+    for (const seed of seeds) {
+      const before = compose({ ...xmas, seed, dab: open }, mix, phone).coats;
+      const after = compose({ ...xmas, seed, dab: ticked }, mix, phone).coats;
+      expect(farthestAcross(before)).toBeLessThan(phone);
+      expect(farthestAcross(after)).toBeLessThan(farthestAcross(before));
+    }
+  });
+});
+
+describe("lookFor", () => {
+  it("paints every place in washes without variety, and in many ways with it", () => {
+    expect(new Set(seeds.map((seed) => lookFor(seed, 0)))).toEqual(new Set(["wash"]));
+    expect(new Set(seeds.map((seed) => lookFor(seed, 1))).size).toBeGreaterThan(5);
+  });
+});
+
+function isStroke({ shape }: Coat): boolean {
+  return shape.kind === "stroke";
+}
+
+function farthestAcross(coats: Coat[]): number {
+  return Math.max(...coats.map(({ shape }) => (shape.kind === "oval" ? shape.x + shape.wide : 0)));
+}

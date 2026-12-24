@@ -45,6 +45,7 @@ export function Bar({
   const { edges, grow, sizes } = useDesign();
   const behindBar = usePart(parts, "behindBar");
   const barEnd = usePart(parts, "barEnd");
+  const height = edges.top + sizes.bar;
   const styles = useStyles();
   const gone = useStore(titleGone);
   const kept = useRef<Motion>(null);
@@ -58,14 +59,14 @@ export function Bar({
       }}
       style={[
         styles.bar,
-        { height: edges.top + sizes.bar },
+        { height },
         column ? styles.onColumn : { paddingTop: edges.top + grow(5) },
       ]}
     >
       <MovedView motion={title} look={arriving} style={StyleSheet.absoluteFill}>
         <View ref={behindBar} style={[styles.behind, grain, clipped, fromCorner]}>
           <Grain />
-          {paint ? <PlacePaint {...paint} /> : null}
+          {paint ? <PlacePaint {...paint} only={height - edges.paint} /> : null}
         </View>
       </MovedView>
       {column ? null : <BackOrMenu />}

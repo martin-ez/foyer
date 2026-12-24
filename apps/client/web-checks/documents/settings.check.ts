@@ -147,15 +147,15 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await expect(strength).toHaveValue("0.8");
 
   await page.mouse.move(x + width - 1, y + height / 2);
-  const shown = await topOf(page);
+  const shown = await stillTopOf(page);
   await page.mouse.down();
   await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
-  await expect.poll(() => topOf(page)).not.toBe(shown);
+  await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
   await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(() => topOf(page)).toBe(shown);
+  await expect.poll(() => apartFrom(page, shown)).toBeLessThan(visible);
   await page.getByRole("button", { name: "Shuffle" }).click();
-  await expect.poll(() => topOf(page)).not.toBe(shown);
+  await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
 });
 
 test("signing out is at once, and forgets where someone was", {
@@ -261,6 +261,46 @@ async function topOf(page: Page) {
   const { left, right } = await edgesOf(page);
   const clip = { x: left, y: 0, width: right - left, height: 80 };
   return (await page.screenshot({ clip })).toString("base64");
+}
+
+async function stillTopOf(page: Page) {
+  let top = await topOf(page);
+  await expect
+    .poll(
+      async () => {
+        const before = top;
+        top = await topOf(page);
+        return top === before;
+      },
+      { intervals: [600] },
+    )
+    .toBe(true);
+  return top;
+}
+
+const visible = 10;
+
+async function apartFrom(page: Page, before: string): Promise<number> {
+  return page.evaluate(
+    async (tops) => {
+      const [width, height] = [48, 4];
+      const looks = await Promise.all(
+        tops.map(async (top) => {
+          const picture = new Image();
+          picture.src = `data:image/png;base64,${top}`;
+          await picture.decode();
+          const context = new OffscreenCanvas(width, height).getContext("2d");
+          if (!context) return [];
+          context.imageSmoothingQuality = "high";
+          context.drawImage(picture, 0, 0, width, height);
+          return [...context.getImageData(0, 0, width, height).data];
+        }),
+      );
+      const [was = [], is = []] = looks;
+      return Math.max(...is.map((channel, at) => Math.abs(channel - (was[at] ?? 0))));
+    },
+    [before, await topOf(page)],
+  );
 }
 
 async function boxOf(shown: Locator) {

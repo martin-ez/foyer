@@ -65,6 +65,8 @@ export const paces = {
   picture: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
+  /** Paint soaking into the paper and drying. */
+  soak: { duration: 1100, curve: curves.settle },
 } satisfies Record<string, Pace>;
 
 /** One part of a longer move: how long after the move starts it does, and its pace. */

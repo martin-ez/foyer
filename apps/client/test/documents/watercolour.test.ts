@@ -8,7 +8,7 @@ import {
 } from "../../src/documents/design/watercolour";
 
 const { band, dab, open, ticked } = watercolour;
-const mix = { strength: 0.35, wet: 0.4, range: 0.4, variety: 1, shuffle: 0 };
+const mix = { strength: 0.35, edges: 0.4, colours: 0.4, variety: 1, shuffle: 0 };
 const xmas: Painting = { ...band, seed: "xmas", colour: "#A8434A", dark: false };
 const item: Painting = { ...dab, seed: "goose", colour: "#A8434A", dark: false, dab: open };
 

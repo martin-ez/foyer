@@ -9,27 +9,19 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
-import { type Canvas, letGo, PictureCanvas, type Ready, readyToShow, show } from "./canvas";
-import { coloursIn, type Hue, pigmentOf } from "./colours";
+import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
+import { type Hue, pigmentOf } from "./colours";
+import type { Mix, Painting } from "./composition";
 import { useDesign } from "./design";
 import { Motion } from "./motion";
 import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
-import { PaintQueue } from "./paint-queue";
-import { edges as leastEdges, paces, watercolour } from "./tokens";
-import {
-  colourAlong,
-  type Mix,
-  type Painting,
-  type Picture,
-  paint,
-  paintInSteps,
-} from "./watercolour";
+import { followTops, PaintedView, prepareBand, topOf } from "./painted-view";
+import { paces, watercolour } from "./tokens";
 
-const { band, dab, open, ticked, under } = watercolour;
-const shareOverScreen = (under - leastEdges.top) / band.height;
+const { band, dab, open, ticked } = watercolour;
 const richer = { opacity: track(0, 1) };
+const asApproved = { grain: 0.5, rims: 0.5, blooms: 0.5 };
 
 const MixContext = createContext<Mix | null>(mixOf(defaultPaint));
 
@@ -46,17 +38,26 @@ export function usePreparePaint(): (seed: string, hue: Hue) => void {
   const mix = use(MixContext);
   return useCallback(
     (seed, hue) => {
-      if (mix) picture(bandOf(seed, hue, dark), mix);
+      if (mix) prepareBand(bandOf(seed, hue, dark), mix);
     },
     [mix, dark],
   );
 }
 
-/** The watercolour along the top of a place or a space. `seed` decides its shapes, so the same
- *  place always looks the same. */
-export function PlacePaint({ seed, hue }: { seed: string; hue: Hue }) {
-  const { dark } = useDesign();
-  return <PaintedView painting={bandOf(seed, hue, dark)} />;
+/** The watercolour along the top of a place or a space, or only the top `only` points of it. `seed`
+ *  decides its shapes, so the same place always looks the same. */
+export function PlacePaint({ seed, hue, only }: { seed: string; hue: Hue; only?: number }) {
+  const { dark, edges, grow } = useDesign();
+  const mix = use(MixContext);
+  const place = { left: 0, right: 0, top: edges.paint, height: grow(band.height) };
+  return (
+    <PaintedView
+      painting={bandOf(seed, hue, dark)}
+      mix={mix}
+      only={only}
+      style={[styles.paint, place]}
+    />
+  );
 }
 
 /** The colour the watercolour of a place or a space has at the top of a screen whose device draws
@@ -64,10 +65,7 @@ export function PlacePaint({ seed, hue }: { seed: string; hue: Hue }) {
 export function useTopOfPaint(seed: string, hue: Hue): string | null {
   const { dark } = useDesign();
   const mix = use(MixContext);
-  const top = useSyncExternalStore(
-    followPainted,
-    () => (mix && kept(bandOf(seed, hue, dark), mix)?.top) ?? null,
-  );
+  const top = useSyncExternalStore(followTops, () => mix && topOf(bandOf(seed, hue, dark), mix));
   const last = useRef(top);
   if (top !== null || !mix) last.current = top;
   return last.current;
@@ -76,113 +74,41 @@ export function useTopOfPaint(seed: string, hue: Hue): string | null {
 /** The watercolour behind the way to sign in, which reaches down almost half of the screen. */
 export function OpeningPaint() {
   const { dark } = useDesign();
+  const mix = use(MixContext);
   const painting: Painting = { ...bandOf("foyer", "today", dark), look: "blooms" };
-  return <PaintedView painting={painting} style={styles.halfway} />;
+  return <PaintedView painting={painting} mix={mix} style={[styles.paint, styles.halfway]} />;
 }
 
 /** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. */
 export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boolean }) {
-  const { dark } = useDesign();
+  const { dark, edges, grow } = useDesign();
+  const mix = use(MixContext);
   const rich = useRef<Motion>(null);
   rich.current ??= new Motion(done ? 1 : 0);
   useLayoutEffect(() => rich.current?.to(done ? 1 : 0, paces.richer), [done]);
-  const of = { ...dab, seed, colour: pigmentOf(hue), dark };
+  const of = { seed, colour: pigmentOf(hue), dark };
+  const place = { left: 0, top: edges.paint, width: grow(dab.width), height: grow(dab.height) };
+  const style: StyleProp<ViewStyle> = [styles.paint, place];
   return (
     <>
-      <PaintedView painting={{ ...of, dab: open }} />
+      <PaintedView painting={{ ...of, dab: open }} mix={mix} style={style} />
       <MovedView motion={rich.current} look={richer} style={styles.over}>
-        <PaintedView painting={{ ...of, dab: ticked }} />
+        <PaintedView painting={{ ...of, dab: ticked }} mix={mix} soaks={done} style={style} />
       </MovedView>
     </>
   );
 }
 
-function PaintedView({ painting, style }: { painting: Painting; style?: StyleProp<ViewStyle> }) {
-  const { grow, edges } = useDesign();
-  const mix = use(MixContext);
-  const canvas = useRef<Canvas>(null);
-  const shown = useRef("");
-  const what = JSON.stringify(painting);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
-  useLayoutEffect(() => {
-    const to = canvas.current;
-    if (!to || !mix) return;
-    if (shown.current === what) return repaints.ask(to, { painting, mix });
-    repaints.forget(to);
-    show(to, picture(painting, mix).ready);
-    shown.current = what;
-  }, [what, mix]);
-  useLayoutEffect(() => {
-    const to = canvas.current;
-    return () => {
-      if (to) repaints.forget(to);
-    };
-  }, []);
-  const size: StyleProp<ViewStyle> = {
-    ...(painting.dab ? { width: grow(painting.width) } : { right: 0 }),
-    height: grow(painting.height),
-    top: edges.paint,
-  };
-  return (
-    <View aria-hidden style={[styles.paint, size, style]}>
-      <PictureCanvas ref={canvas} />
-    </View>
-  );
-}
-
 function bandOf(seed: string, hue: Hue, dark: boolean): Painting {
-  return { ...band, seed, colour: pigmentOf(hue), dark };
+  return { seed, colour: pigmentOf(hue), dark };
 }
 
-function mixOf({ strength, edges, colours, variety, shuffle }: PaintValue): Mix {
-  return { strength, wet: edges, range: colours, variety, shuffle };
-}
-
-type Painted = { ready: Ready; top: string };
-
-const painted = new Map<string, Painted>();
-const paintedFollowers = new Set<() => void>();
-const mostPainted = 60;
-
-const repaints = new PaintQueue<Canvas, { painting: Painting; mix: Mix }, Painted>({
-  *begin({ painting, mix }) {
-    return kept(painting, mix) ?? keep(painting, mix, yield* paintInSteps(painting, mix));
-  },
-  show: (canvas, { ready }) => show(canvas, ready),
-});
-
-function followPainted(changed: () => void): () => void {
-  paintedFollowers.add(changed);
-  return () => paintedFollowers.delete(changed);
-}
-
-function picture(painting: Painting, mix: Mix): Painted {
-  return kept(painting, mix) ?? keep(painting, mix, paint(painting, mix));
-}
-
-function kept(painting: Painting, mix: Mix): Painted | undefined {
-  return painted.get(keyOf(painting, mix));
-}
-
-function keep(painting: Painting, mix: Mix, picture: Picture): Painted {
-  const { paper } = coloursIn(painting.dark);
-  const made = { ready: readyToShow(picture), top: colourAlong(picture, shareOverScreen, paper) };
-  const [oldest] = painted;
-  if (oldest !== undefined && painted.size >= mostPainted) {
-    painted.delete(oldest[0]);
-    letGo(oldest[1].ready);
-  }
-  painted.set(keyOf(painting, mix), made);
-  for (const follower of [...paintedFollowers]) follower();
-  return made;
-}
-
-function keyOf(painting: Painting, mix: Mix): string {
-  return JSON.stringify([painting, mix]);
+function mixOf(paint: PaintValue): Mix {
+  return { ...asApproved, ...paint };
 }
 
 const styles = StyleSheet.create({
-  paint: { position: "absolute", left: 0, pointerEvents: "none" },
-  halfway: { top: 0, height: "48%" },
+  paint: { position: "absolute", pointerEvents: "none" },
+  halfway: { left: 0, right: 0, top: 0, height: "48%" },
   over: { position: "absolute", left: 0, top: 0, right: 0, pointerEvents: "none" },
 });

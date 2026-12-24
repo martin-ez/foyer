@@ -4,7 +4,7 @@ import { StyleSheet, useColorScheme, View } from "react-native";
 import { followDraft } from "./budget/drafts";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
-import { Grain, grain } from "./design/grain";
+import { Grain, grain, sharpenGrain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
 import { homeAt, pageAt } from "./frame/address";
@@ -64,6 +64,7 @@ export function NewApp() {
 function LookOfBrowsersPage() {
   const { colours, dark, lines } = useDesign();
   useEffect(() => lookOfPage({ colours, dark, lines }), [colours, dark, lines]);
+  useEffect(() => sharpenGrain(dark), [dark]);
   return null;
 }
 
