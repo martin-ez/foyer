@@ -71,8 +71,8 @@ export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
   };
 }
 
-/** Turns with Space what has the role of a switch. React Native for Web leaves the key to the
- *  browser there, which scrolls the page. */
+/** Turns with Space what has the role of a switch or a radio. React Native for Web leaves the key to
+ *  the browser there, which scrolls the page. */
 export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
   return {
     onKeyDown: (event) => {

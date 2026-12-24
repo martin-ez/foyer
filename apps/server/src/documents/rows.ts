@@ -450,7 +450,7 @@ const sources: readonly Source[] = [
   }),
   source<StoredConnection>({
     table: "google_connections",
-    columns: "member_id, state, calendar_id, read_at",
+    columns: "member_id, state, calendar_id, read_at, others_in_month",
     key: "google_connections.member_id",
     seen: "google_connections.member_id = ?1",
     toRow: (connection) => ({
@@ -458,6 +458,7 @@ const sources: readonly Source[] = [
       value: create(GoogleConnectionSchema, {
         memberId: connection.member_id,
         state: stateSentOf(connection),
+        othersInMonth: connection.others_in_month !== 0,
       }),
     }),
   }),
@@ -506,6 +507,7 @@ type StoredConnection = {
   state: GoogleConnectionState;
   calendar_id: string | null;
   read_at: number | null;
+  others_in_month: number;
 };
 
 function stateSentOf({ state, calendar_id, read_at }: StoredConnection): GoogleConnectionState {

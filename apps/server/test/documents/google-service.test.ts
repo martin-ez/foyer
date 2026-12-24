@@ -185,6 +185,7 @@ describe("the Google Calendar service", () => {
       () => client.listOtherCalendars({}),
       () => client.showOtherCalendar({ googleCalendarId: "any" }),
       () => client.hideOtherCalendar({ otherCalendarId: "any" }),
+      () => client.setOthersInMonth({ shown: true }),
     ];
   };
 
@@ -218,6 +219,22 @@ describe("the Google Calendar service", () => {
 
     await hideOtherCalendar({ otherCalendarId });
     expect(await listed()).toEqual([["Work", ""]]);
+  });
+
+  it("shows the member's other calendars in the month, and no longer", async () => {
+    const isInMonth = async () => {
+      await device.sync();
+      return device.googleConnections.get(ana.memberId)?.othersInMonth;
+    };
+    const { setOthersInMonth } = service(ana.token);
+    await connect(ConnectingApp.WEB);
+    expect(await isInMonth()).toBe(false);
+
+    await setOthersInMonth({ shown: true });
+    expect(await isInMonth()).toBe(true);
+
+    await setOthersInMonth({ shown: false });
+    expect(await isInMonth()).toBe(false);
   });
 
   it("says why it can't show a calendar", async () => {

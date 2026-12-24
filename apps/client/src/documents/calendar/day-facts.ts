@@ -3,7 +3,13 @@ import { dayOfWords, repeatWords, timeWords, whenWords } from "../household/date
 import { type DatedFacts, datedFacts, spaceName } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
 import { type Block, blocksOf, firstHourOf } from "./day-layout";
-import { type DatedEvent, type EventFacts, eventFacts, otherEventsBetween } from "./other-events";
+import {
+  type DatedEvent,
+  type EventFacts,
+  eventFacts,
+  otherEventsBetween,
+  otherEventsInMonth,
+} from "./other-events";
 
 /** What a day of the calendar shows of something: what a list does, and the whole of it in words, for
  *  screen readers. */
@@ -59,9 +65,28 @@ export function dayFacts(view: HouseholdView, clock: Clock, day: string): DayFac
 
 /** What days one after another show. What lasts several isn't among the names of each. */
 export function daysFacts(view: HouseholdView, clock: Clock, days: readonly string[]): DaysFacts {
+  return factsOfDays(view, clock, days, otherEventsBetween);
+}
+
+/** What the days of a month's weeks show. Events from the member's other Google calendars are there
+ *  only if they have the month show them. */
+export function daysOfMonthFacts(
+  view: HouseholdView,
+  clock: Clock,
+  days: readonly string[],
+): DaysFacts {
+  return factsOfDays(view, clock, days, otherEventsInMonth);
+}
+
+function factsOfDays(
+  view: HouseholdView,
+  clock: Clock,
+  days: readonly string[],
+  eventsOf: typeof otherEventsBetween,
+): DaysFacts {
   const [from = clock.today, to = from] = [days[0], days.at(-1)];
   const dates = datesBetween(view, clock, from, to);
-  const events = otherEventsBetween(view, clock, from, to);
+  const events = eventsOf(view, clock, from, to);
   const isLong = ({ place }: Pick<DatedItem, "place">) => place === "days";
   const isShort = (date: Pick<DatedItem, "place">) => !isLong(date);
   const [short, shortEvents] = [dates.filter(isShort), events.filter(isShort)];

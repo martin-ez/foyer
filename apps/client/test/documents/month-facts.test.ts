@@ -73,7 +73,26 @@ describe("a day of the month", () => {
 });
 
 describe("the events of a person's other Google calendars", () => {
+  it("are left out until they have the month show them", () => {
+    household.otherCalendar("Ana’s work", {
+      "Team lunch": on("2026-12-24", "14:00"),
+      "Office closed": lasting("2026-12-24", "2026-12-28"),
+    });
+    household.item("Dinner", { ...event, when: on("2026-12-24", "20:00") });
+    const shown = () => [
+      ...(dayOf("2026-12-24")?.names ?? []).map(({ name }) => name),
+      ...weeks().flatMap(({ bars }) => bars.map(({ name }) => name)),
+    ];
+
+    expect(shown()).toEqual(["Dinner"]);
+    household.showOthersInMonth(false);
+    expect(shown()).toEqual(["Dinner"]);
+    household.showOthersInMonth(true);
+    expect(shown()).toEqual(["Team lunch", "Dinner", "Office closed", "Office closed"]);
+  });
+
   it("are among a day's names by their time, in no space's colour", () => {
+    household.showOthersInMonth(true);
     household.otherCalendar("Ana’s work", {
       "Team lunch": on("2026-12-24", "14:00"),
       "Office closed": on("2026-12-24"),
@@ -95,6 +114,7 @@ describe("the events of a person's other Google calendars", () => {
   });
 
   it("are bars beside what's Foyer's when they last several days", () => {
+    household.showOthersInMonth(true);
     household.otherCalendar("Ana’s work", { "Office closed": lasting("2026-12-24", "2026-12-28") });
     household.item("Grandma", { ...event, when: lasting("2026-12-23", "2026-12-27") });
 

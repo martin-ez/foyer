@@ -345,6 +345,7 @@ export const migrations: readonly Migration[] = [
      captures_day TEXT,
      captures INTEGER NOT NULL DEFAULT 0
    )`,
+  "ALTER TABLE google_connections ADD COLUMN others_in_month INTEGER NOT NULL DEFAULT 0",
   `UPDATE household SET google_calendar = 1, seq = last_seq + 1, last_seq = last_seq + 1
    WHERE google_calendar = 0`,
   (_, kv) => {

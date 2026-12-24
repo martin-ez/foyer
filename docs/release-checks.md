@@ -42,7 +42,7 @@ A and B with Google Calendar on in Settings, each looking at the calendar called
 - **Deleting in Google:** A gives a task in "Release checks" a time. Once it's in Google, B deletes its event there, and the event from the first checks too.
   - **Passes when** the event is gone from Foyer and from A's Google account, and the task is still in Foyer, without its date.
 - **Someone's other calendars:** in Settings, A opens **Other calendars** and turns one on, after connecting again there if Foyer asks.
-  - **Passes when** its events show on A's calendar in Foyer, only to read, and not on B's.
+  - **Passes when** its events show in the week and the days of A's calendar in Foyer, only to read, and not on B's. They show in A's month only once A turns on **Show them in the month**.
 - **A week later:** at least 7 days after the switch, A and B each change an event in Foyer.
   - **Passes when** both show in Google within a minute or two, and nobody's Settings says "Google has stopped letting Foyer in".
 
@@ -76,7 +76,7 @@ A and B each on their phone, with the same document of "Release checks" open.
   - **Passes when** Foyer first tells B that A is writing there, and then lets B write.
 - **Around someone who's writing:** while B types in a line, A ticks another and drags a third past B's.
   - **Passes when** B sees both within a few seconds, and goes on typing without losing a letter or the caret.
-- **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the space's name, opens **Who sees it** in the toolbar, and chooses **Everyone**.
+- **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the three dots at the top right of the space, opens **Who sees it**, and chooses **Everyone**.
   - **Passes when** B finds nothing of it before, Foyer asks A first and names B, and B then has the space with everything in it, without reloading.
 
 ### 6. Phones offline

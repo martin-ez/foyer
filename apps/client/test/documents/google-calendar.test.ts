@@ -25,6 +25,7 @@ class PretendGoogle {
   ]);
   fails: Error | null = null;
   isOn = true;
+  readonly toldOfMonth: boolean[] = [];
   leftFor: string | null = null;
   #held: Promise<void> | null = null;
   #letGo = () => {};
@@ -58,6 +59,10 @@ class PretendGoogle {
           this.#answer(() => {
             for (const [googleId, id] of this.shown)
               if (id === otherId) this.shown.delete(googleId);
+          }),
+        setOthersInMonth: (shown) =>
+          this.#answer(() => {
+            this.toldOfMonth.push(shown);
           }),
       },
       (address) => {
@@ -232,6 +237,50 @@ describe("a person's other calendars", () => {
     expect(calendar.others.get().calendars).toBeNull();
     await calendar.read();
     expect(calendar.others.get().calendars).toHaveLength(2);
+  });
+});
+
+describe("showing the other calendars in the month", () => {
+  it("switches at once, and follows the household again once it says so", async () => {
+    google.holdAnswers();
+    const showing = calendar.showInMonth(true);
+    calendar.monthSettled();
+    expect(calendar.inMonth.get()).toBe(true);
+    google.letAnswersGo();
+    expect(await showing).toBe(true);
+    expect(google.toldOfMonth).toEqual([true]);
+
+    expect(calendar.inMonth.get()).toBe(true);
+    calendar.monthSettled();
+    expect(calendar.inMonth.get()).toBeNull();
+  });
+
+  it("goes back when it didn't work, and can be tried again", async () => {
+    google.fails = new Error("offline");
+    expect(await calendar.showInMonth(true)).toBe(false);
+    expect(calendar.inMonth.get()).toBeNull();
+    google.fails = null;
+    expect(await calendar.showInMonth(true)).toBe(true);
+    expect(google.toldOfMonth).toEqual([true]);
+  });
+
+  it.each([[[true, false]], [[true, false, true]], [[false, true, false]]])(
+    "ends as someone last left it, however fast they change their mind: %j",
+    async (all) => {
+      await Promise.all(all.map((shown) => calendar.showInMonth(shown)));
+      expect(google.toldOfMonth.at(-1)).toBe(all.at(-1));
+      expect(calendar.inMonth.get()).toBe(all.at(-1));
+    },
+  );
+
+  it("is forgotten once the person signs out", async () => {
+    google.holdAnswers();
+    const showing = calendar.showInMonth(true);
+    calendar.signedOut();
+    google.letAnswersGo();
+    await showing;
+    expect(calendar.inMonth.get()).toBeNull();
+    expect(google.toldOfMonth).toEqual([true]);
   });
 });
 

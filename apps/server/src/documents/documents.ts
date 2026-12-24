@@ -389,6 +389,12 @@ export class Documents extends DurableObject<Env> {
     await this.#google.hideOther(memberId, otherCalendarId);
   }
 
+  /** Shows a member's other calendars in the month too, or no longer. */
+  async setOthersInMonth(memberId: string, shown: boolean): Promise<void> {
+    this.#check(memberId);
+    await this.#google.setOthersInMonth(memberId, shown);
+  }
+
   /** Has the store be as it was at a moment in the last 30 days, since the household uses it, the
    *  next time it starts, which `restart` makes it do now. Returns why it can't instead. */
   async rollBackTo(at: number): Promise<{ problem: string } | null> {

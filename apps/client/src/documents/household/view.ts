@@ -108,6 +108,12 @@ export class HouseholdView implements DatedHousehold {
     return undefined;
   }
 
+  /** Whether the member has the calendar's month show the events of their other Google calendars, as
+   *  its week and its days always do. */
+  get showsOthersInMonth(): boolean {
+    return [...this.rows.googleConnection.values()].some(({ othersInMonth }) => othersInMonth);
+  }
+
   /** The spaces people made, as the member ordered them, without the archived ones. */
   get spaces(): Item[] {
     return this.everySpace.filter(({ space }) => !space?.archived);

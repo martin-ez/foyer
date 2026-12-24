@@ -131,6 +131,7 @@ export function ItemPage({
   field,
   nameless,
   pencilled = false,
+  end,
   facts,
   children,
 }: {
@@ -151,6 +152,8 @@ export function ItemPage({
   nameless?: string;
   /** Whether a draft writes the name. */
   pencilled?: boolean;
+  /** What's at the end of its bar. */
+  end?: ReactNode;
   facts?: ReactNode;
   children: ReactNode;
 }) {
@@ -162,6 +165,7 @@ export function ItemPage({
     <Page
       name={name}
       paint={null}
+      end={end}
       behind={<ItemDab seed={id} hue={dab} done={tickedBy !== undefined} />}
     >
       <View style={styles.itemTitle}>

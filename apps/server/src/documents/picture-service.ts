@@ -5,7 +5,7 @@ import { householdOf } from "../households";
 import { householdOfCall, sessionIn, signedInMember } from "../signed-in";
 
 const full =
-  "Pictures already take all the room the household keeps for them. Delete some to make room.";
+  "Pictures already take all the room the household keeps for them. Deleted ones give their room back after 30 days.";
 
 /** Keeps the pictures members upload. */
 export const pictureService: ServiceImpl<typeof PictureService> = {

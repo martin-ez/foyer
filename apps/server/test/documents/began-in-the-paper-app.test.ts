@@ -32,11 +32,11 @@ afterEach(async () => {
 
 const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
-const lastStorageChangeOfTheSwitch = 5;
+const lastStorageChangeBeforeGoogleForAll = 6;
 
 async function setBackToTheSwitch(): Promise<void> {
   await runInDurableObject(theStore(), (_, { storage: { kv, sql } }) => {
-    sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeOfTheSwitch);
+    sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeBeforeGoogleForAll);
     sql.exec("UPDATE household SET google_calendar = 0");
     kv.put("switched", { at: switchedAt });
   });
