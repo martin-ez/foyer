@@ -1,6 +1,5 @@
 // Deploys this checkout to the preview, in place of the one there. It starts with empty data, or
-// with `--copy <date>` or `--copy latest`, with one of the household's weekly copies. With `--convert`
-// too, that copy is also converted into the new app's store.
+// with `--copy <name>` or `--copy latest`, with one of the household's copies.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -14,12 +13,7 @@ import { untilItTakes } from "./new-deployment.mjs";
 const server = fileURLToPath(new URL("..", import.meta.url));
 const previewNotFound = "[code: 10025]";
 
-const { values } = parseArgs({
-  options: { copy: { type: "string" }, convert: { type: "boolean" } },
-});
-if (values.convert && values.copy === undefined) {
-  fail("Say which copy to convert, such as --copy latest --convert.");
-}
+const { values } = parseArgs({ options: { copy: { type: "string" } } });
 
 checkSecrets();
 run("pnpm", ["--filter", "@foyer/client", "export-web"]);
@@ -35,7 +29,6 @@ if (restoreToken) {
     DEPLOY_SPREADS_FOR_SECONDS: "120",
   };
   run("node", ["scripts/restore.mjs", "--copy", values.copy, "--yes"], preview);
-  if (values.convert) run("node", ["scripts/convert.mjs", "--yes", "--allow-failed"], preview);
 }
 console.log(`The preview is at ${address}`);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `address=${address}\n`);

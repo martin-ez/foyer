@@ -25,9 +25,6 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   const others = othersRow(page);
   await openNewApp(page);
   await goTo(page, "Settings");
-  await expect(theSwitch).toHaveCount(0);
-
-  await page.goto("/auth/dev/allow-google-calendar");
   await expect(theSwitch).not.toBeChecked();
   await theSwitch.scrollIntoViewIfNeeded();
   await saveScreenshot(page, testInfo, "new-app-google-off");
@@ -122,7 +119,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   test.setTimeout(bundleBuildTimeout + 60_000);
   const { iso, title, longDay } = tomorrow();
   await openNewApp(page);
-  await page.goto("/auth/dev/allow-google-calendar");
+  await goTo(page, "Settings");
   await switchOf(page, "Google Calendar").click();
   await continueAtGoogle(page);
   await expect(othersRow(page)).toContainText("0 of 0 shown");
@@ -185,7 +182,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
 test("the page of other calendars says why it can't show them, and puts back what didn't work", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await signIn(page, member, "/auth/dev/allow-google-calendar");
+  await signIn(page, member, "/settings");
   const theSwitch = switchOf(page, "Google Calendar");
   await expect(theSwitch).not.toBeChecked({ timeout: bundleBuildTimeout });
   await page.goto("/other-calendars");

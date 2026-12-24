@@ -2,7 +2,7 @@
 
 The checks that agents can't do: real phones and a real iPad, two people at once, and real Google accounts. Agents check everything else with the tests and the web and simulator checks, as [Development](development.md) explains.
 
-They're run once the household has [switched](switching.md), in this order:
+They're for the switch, the household's move to this app from the one before it on 24 December 2026, in this order:
 
 1. **[On the day of the switch](#on-the-day-of-the-switch):** that every device came along, and Google Calendar.
 2. **[After the switch](#after-the-switch):** how Foyer does on real devices.
@@ -13,8 +13,6 @@ Each check says what to do and what passes. Note the results as [Recording the r
 The checks call one person A, who has the iPad and a phone, and the other B, on their own phone. Both are members of the household. The first two rounds are on the household's own Foyer. For what they add, A makes a shared space called "Release checks" and a private one called "Private checks". Archive both once all the checks are done.
 
 ## On the day of the switch
-
-Once [the switch's last step](switching.md#on-the-day) has turned on Google Calendar and `switch-app status` says that nothing is left to make or write.
 
 ### 1. Every device
 
@@ -57,12 +55,7 @@ A and B with Google Calendar on in Settings, each looking at the calendar called
 
 First install the latest `main` on the iPad, with `pnpm --filter @foyer/client ipad refresh --now` on the Mac.
 
-### 4. What came over
-
-- **The conversion's report:** A and B each open `/conversion.html` at Foyer's usual address.
-  - **Passes when** every check in it passed, and nothing either of them looks for is missing, there or in Foyer.
-
-### 5. Signing in with Google
+### 4. Signing in with Google
 
 On A's phone, with nothing waiting to be sent: signing out deletes what the phone keeps.
 
@@ -73,7 +66,7 @@ On A's phone, with nothing waiting to be sent: signing out deletes what the phon
 - **Signing in again** as A. Then close Foyer and open it from the home screen.
   - **Passes when** Foyer opens on the household with everything in it, and opens again still signed in.
 
-### 6. Writing together
+### 5. Writing together
 
 A and B each on their phone, with the same document of "Release checks" open.
 
@@ -86,7 +79,7 @@ A and B each on their phone, with the same document of "Release checks" open.
 - **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the space's name, opens **Who sees it** in the toolbar, and chooses **Everyone**.
   - **Passes when** B finds nothing of it before, Foyer asks A first and names B, and B then has the space with everything in it, without reloading.
 
-### 7. Phones offline
+### 6. Phones offline
 
 On the same two phones, in "Release checks". Wait until neither has anything waiting to be sent before starting.
 
@@ -99,7 +92,7 @@ On the same two phones, in "Release checks". Wait until neither has anything wai
 - **The same words, apart:** B types in the middle of a line that's already there, turns on airplane mode mid-sentence, and goes on typing until Foyer notices, which closes the line. A waits until Foyer lets them write in it, up to a minute or two, and changes it too. Then B turns airplane mode off.
   - **Passes when** both see A's words in the line, and everything B typed until it closed in a line of its own right under it.
 
-### 8. The iPad
+### 7. The iPad
 
 A on the iPad, in "Release checks", with B's phone beside it to see that what A does arrives.
 
@@ -118,16 +111,15 @@ A on the iPad, in "Release checks", with B's phone beside it to see that what A 
 
 ## On a preview
 
-### 9. Rolling back
+### 8. Rolling back
 
 Only a deployed Worker can roll back, so the tests use a stand-in. On both phones, in the browser, with the preview instead of the household's Foyer:
 
 - **Setting up:**
   1. Deploy `main` to a preview with empty data, with `pnpm --filter @foyer/server preview`, as [Previewing a branch](deploying.md#previewing-a-branch) says. Its `HOUSEHOLD_MEMBERS` lists A's email and B's before it's deployed. Don't preview another branch until the check is over.
   2. Give it a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`. In your shell, set `RESTORE_TOKEN` to the same value and `FOYER_BACKEND_URL` to the preview's address, not the household's.
-  3. Restoring reaches the store the app shows only once a household has switched, so switch the preview's: `pnpm --filter @foyer/server switch-app freeze`, `pnpm --filter @foyer/server convert`, then `pnpm --filter @foyer/server switch-app switch`. The script names the address before each: check that it's the preview's.
-  4. A and B sign in there. A makes a shared space and writes a few lines in it. Don't connect Google Calendar.
-- **Rolling back:** at least two minutes after the switch, A adds a task to the space. Once both phones show it, note the time, such as with `date -u +%FT%TZ`, and wait a minute. B ticks the task, and A's phone shows it ticked. Then A turns on airplane mode, leaves Foyer open, and adds a line to the space. Roll back to the noted time with `pnpm --filter @foyer/server restore --at <time>`, then turn airplane mode off.
+  3. A and B sign in there. A makes a shared space and writes a few lines in it. Don't connect Google Calendar.
+- **Rolling back:** A adds a task to the space. Once both phones show it, note the time, such as with `date -u +%FT%TZ`, and wait a minute. B ticks the task, and A's phone shows it ticked. Then A turns on airplane mode, leaves Foyer open, and adds a line to the space. Roll back to the noted time with `pnpm --filter @foyer/server restore --at <time>`, which names the address before it does anything: check that it's the preview's. Then turn airplane mode off.
   - **Passes when** both show the task unticked within half a minute, without anyone reloading or signing in, and the line added offline is on both.
 - **After it:** B ticks the task again.
   - **Passes when** A's phone shows it ticked within a few seconds.
@@ -138,7 +130,7 @@ Afterwards, close the preview on both phones and clear the two variables from yo
 
 ## Recording the results
 
-Fill in the list for the round, in a comment: the day of the switch's on #1052, and the rest on #33. File each failure as an issue that links the comment.
+Fill in the list for the round, in a comment on #33. File each failure as an issue that links the comment.
 
 ```md
 **On the day of the switch**
@@ -161,12 +153,11 @@ Commit: <commit on main, and the one the preview ran>
 iPad: <model>, iPadOS <version>
 Phones: <model>, <system and version> (A); <model>, <system and version> (B)
 
-- [ ] 4. What came over: the conversion's report
-- [ ] 5. Signing in with Google: signing out, not on the allowlist, signing in again
-- [ ] 6. Writing together: words as they're typed, the same line, around someone who's writing, sharing a space
-- [ ] 7. Phones offline: ticking while the other is offline, adding offline, back online, the same words apart
-- [ ] 8. The iPad: its layouts, the screen's keyboard, a hardware keyboard, holding and dragging, photos, offline
-- [ ] 9. Rolling back, on a preview: rolling back, after it
+- [ ] 4. Signing in with Google: signing out, not on the allowlist, signing in again
+- [ ] 5. Writing together: words as they're typed, the same line, around someone who's writing, sharing a space
+- [ ] 6. Phones offline: ticking while the other is offline, adding offline, back online, the same words apart
+- [ ] 7. The iPad: its layouts, the screen's keyboard, a hardware keyboard, holding and dragging, photos, offline
+- [ ] 8. Rolling back, on a preview: rolling back, after it
 
 Failures: <each check that failed, what happened, and its issue>
 ```

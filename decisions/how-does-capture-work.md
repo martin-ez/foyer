@@ -1,5 +1,5 @@
 # How does capture work?
-Decided in #22, #157, #1040, #1051, #1115 and #1053
+Decided in #22, #157, #1040, #1051, #1115, #1053 and #1246
 
 **Applies when:** adding a task without opening its place in the app, capturing from an iOS Shortcut, or changing capture keys.
 
@@ -9,10 +9,9 @@ Decided in #22, #157, #1040, #1051, #1115 and #1053
 - **From an iOS Shortcut,** launched from a widget or the Action Button, the title goes straight to the household with a capture key, never a session: `foyer.capture.v1.CaptureService.Capture {title}`, a plain HTTP POST of JSON with `Authorization: Bearer <key>`.
   - The household makes the task as if the key's member had pushed it, with its own time as `at`, at the end of their Inbox. Their devices receive it through sync.
   - It is refused as unauthenticated for a missing, wrong, replaced or removed key, or a member whose email has left the allowlist; as an invalid argument for a blank or too long title, with a sentence the Shortcut shows; and as resource exhausted after the key's 100th capture of the UTC day, with "This key has made 100 captures today. Replace it if you didn't make them." Refused captures do not count.
-  - While the paper app's store is frozen for the switch, it is refused as unavailable, with "Foyer is moving to its new app. Try again in a few minutes."
   - The Shortcuts app cannot queue, so a capture made offline is lost, and sending one twice makes two tasks.
 - **Capture keys:** each member has at most one, in the `capture_keys` table: `id` (a UUID version 7), `member_id`, `token_hash` (a SHA-256 hash of the key, which is 32 random bytes, as for sessions), `created_at`, `last_used_at` (updated at most once a day), and `captures_day` with `captures`, the UTC day of its last capture and how many it made that day, stored so the limit holds while the household sleeps. A replaced key starts at zero, in a row of its own.
-  - At the switch, the new store took over the keys, so a Shortcut goes on working.
+  - The household that switched from the paper app brought its keys with it, so a Shortcut goes on working.
   - The key is shown once, when made, and never sent again. It works only for `Capture`, and does not expire. It stops when replaced or removed, or while its member's email is off the allowlist.
   - `CaptureService` calls, for a signed-in member: `MakeKey {}` returns `{key}`, replacing any key they had; `RemoveKey {}`; `GetKey {}` returns `{exists, created_at, last_used_at}`.
   - A "Shortcut" row in Settings, after Google Calendar, opens a page of its own, with the address and the key. Replacing or removing a key asks first.
