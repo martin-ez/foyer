@@ -6,6 +6,9 @@ export const fingerHolds = new Store(false);
 /** How long a finger rests on something before it takes hold of it, in milliseconds. */
 export const holdTakes = 380;
 
+/** How long it rests on something in the calendar before it does, in milliseconds. */
+export const calendarHoldTakes = 340;
+
 /** How far a finger can stray, in points, before it no longer rests where it is. */
 export const staysWithin = 8;
 

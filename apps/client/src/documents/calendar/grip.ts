@@ -1,12 +1,10 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
-import { staysWithin } from "../frame/finger";
+import { calendarHoldTakes, staysWithin } from "../frame/finger";
 import { followPointers } from "../frame/page-pointers";
 import { takeFinger } from "../frame/taken-finger";
 import { wholePage } from "../frame/whole-page";
 
-/** How long a finger rests on something in the calendar to take hold of it, in milliseconds. */
-export const takesHold = 340;
 const mouseTakes = 4;
 
 /** A point of the window. */
@@ -59,7 +57,7 @@ export class Grip {
       };
       follow();
     };
-    const timer = byMouse ? undefined : setTimeout(lift, takesHold);
+    const timer = byMouse ? undefined : setTimeout(lift, calendarHoldTakes);
     const end = (dropped: boolean) => {
       clearTimeout(timer);
       cancelAnimationFrame(frame);
