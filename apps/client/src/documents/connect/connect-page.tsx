@@ -175,8 +175,6 @@ function Say({ words }: { words: string }) {
   );
 }
 
-/** A page by itself, without the menu: as wide as a phone, or in the middle of a wider screen. The
- *  focus is on its title each time that changes, for a screen reader to say where someone is. */
 function Alone({ title, children }: { title: string; children?: ReactNode }) {
   const design = useDesign();
   const isWide = useWindowDimensions().width >= widths.two;

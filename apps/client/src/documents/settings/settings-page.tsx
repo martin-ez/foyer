@@ -23,10 +23,9 @@ import { thisDevice } from "./this-device";
 import { type ShownLimit, storageUsed, storageWords, syncingToday, syncingWords } from "./usage";
 import { usageReading } from "./usage-of-household";
 
-/** Settings: who is in the household and signing out, how Foyer looks on this device, the way to
- *  the household's paint, Google Calendar once the household can turn it on, the key of an iPhone's
- *  Shortcut, the apps that use Foyer as whoever is signed in, and how much of the free plan is used.
- *  On a local backend, also made-up pages. */
+/** Settings: who is in the household and signing out, how Foyer looks, Google Calendar once the
+ *  household can turn it on, an iPhone's Shortcut, the apps that use Foyer as whoever is signed in,
+ *  and how much of the free plan is used. On a local backend, also made-up pages. */
 export function SettingsPage() {
   return (
     <PlacePage seed="me" name="Settings" hue="slate">

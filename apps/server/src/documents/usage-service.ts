@@ -8,8 +8,8 @@ import { connectionsShare, type ShareUsed } from "./connections";
 import { dailyLiveLimit } from "./live";
 
 /** Tells any member how much of the free plan is used: the household's own counts of live updates,
- *  of what its pictures take and of what its connections used of their share, and the whole account's other numbers, when the backend can read
- *  them. */
+ *  of what its pictures take and of what its connections used of their share, and the whole
+ *  account's other numbers, when the backend can read them. */
 export const usageService: ServiceImpl<typeof UsageService> = {
   async getUsage(_, context) {
     await signedInMember(context);

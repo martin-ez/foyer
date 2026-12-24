@@ -18,7 +18,6 @@ function app(id: string, changed: Partial<ConnectedApp> = {}): ConnectedApp {
   return { id, name: `App ${id}`, connectedAt: now - 20 * day, ...never, ...changed };
 }
 
-/** Apps in a household of their own, which removes and restores them as the backend does. */
 function appsIn(household: ConnectedApp[], calls: Partial<ConnectedAppsCalls> = {}) {
   const change = (id: string, changed: Partial<ConnectedApp>) => {
     const found = household.find((each) => each.id === id);

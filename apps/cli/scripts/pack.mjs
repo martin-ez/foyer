@@ -10,8 +10,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { tarEntry } from "../src/tar.ts";
 
-// `npm update -g` looks for a newer version of every global package in npm's public registry, by its
-// name, also of one installed from an address. The registry takes no new names with capitals.
 const nameNobodyCanPublish = "Foyer";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
@@ -39,7 +37,6 @@ writeFileSync(
   Buffer.concat(files.map(([name, text]) => tarEntry(`package/${name}`, Buffer.from(text)))),
 );
 
-/** @returns {[name: string, text: string][]} */
 function compiled() {
   const out = mkdtempSync(path.join(tmpdir(), "foyer-cli-"));
   try {

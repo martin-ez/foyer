@@ -3,10 +3,9 @@ import { type HostInstance, Pressable, type StyleProp, type ViewStyle } from "re
 import { stylesFrom } from "./design";
 import { Words } from "./words";
 
-/** A button that says what it does in words, as wide as what it's in makes it. The `main` one is
- *  filled, and there's one at most in a view. A `large` one has a page to itself, a `wide` one is as
- *  wide as its page, and a `snug` one has little room beside its words, for two of them side by side
- *  on a card. */
+/** A button that says what it does in words. The `main` one is filled, and there's one at most in a
+ *  view. A `large` one has a page to itself, a `wide` one is as wide as its page, and a `snug` one
+ *  has little room beside its words, for two side by side on a card. */
 export function Button({
   title,
   main = false,

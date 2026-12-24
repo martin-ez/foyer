@@ -5,12 +5,9 @@ package foyer.api.v1;
 import "foyer/member/v1/member.proto";
 import "google/protobuf/timestamp.proto";
 
-// Connects a program, such as the Foyer command line, to Foyer as one of its members. A connected
-// program sends its key with every call, as `Authorization: Bearer <key>`, and can do whatever that
-// member can. The two calls that log in need no key.
-//
-// A call fails as unauthenticated without a key that works, and as resource exhausted once
-// connections have used up their share of the day, with a `Retry-After` header.
+// Connects a program to Foyer as one of its members. Calls carry its key, but for the two that log
+// in, as `Authorization: Bearer <key>`. They fail as unauthenticated without one that works, and as
+// resource exhausted, with a `Retry-After` header, once a daily limit is reached.
 service AuthService {
   // Asks to connect a program, and returns the code that a member approves in a browser.
   rpc StartLogin(StartLoginRequest) returns (StartLoginResponse);

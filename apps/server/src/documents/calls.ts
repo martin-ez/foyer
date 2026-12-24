@@ -22,7 +22,8 @@ const handlers = new Map(
   router.handlers.map((handler) => [handler.requestPath, createFetchHandler(handler)]),
 );
 
-/** Answers a call to one of the new app's services, or of those programs act through, or gives null for any other request. */
+/** Answers a call to one of the new app's services, or of those that programs act through, or gives
+ *  null for any other request. */
 export async function handleDocumentsCall(request: Request): Promise<Response | null> {
   const handler = handlers.get(new URL(request.url).pathname);
   return handler ? handler(request) : null;
