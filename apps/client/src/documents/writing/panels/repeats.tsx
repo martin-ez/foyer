@@ -13,7 +13,7 @@ import { stylesFrom } from "../../design/design";
 import { focusOn, hasFocusIn } from "../../design/focus";
 import { elementOf } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
-import { keepsCaret } from "../../design/views";
+import { keepsCaret, turnsWithSpace } from "../../design/views";
 import { Words } from "../../design/words";
 import { useOpenThing } from "../../frame/open-things";
 import { useClock } from "../../household/clock";
@@ -132,23 +132,29 @@ function Choices({
   return (
     <View role="radiogroup" aria-label="Repeats" style={styles.choices}>
       {[{ says: "Never", isChosen: !repeating, picked: null }, ...ready].map(
-        ({ says, isChosen, picked }) => (
-          <Pressable
-            key={says}
-            role="radio"
-            aria-checked={isChosen}
-            {...keepsCaret}
-            onPress={() => isChosen || onPick(picked)}
-            style={[styles.choice, isChosen && styles.chosen]}
-          >
-            <Words kind="button" tone={isChosen ? "onInk" : "ink"}>
-              {says}
-            </Words>
-          </Pressable>
-        ),
+        ({ says, isChosen, picked }) => {
+          const choose = () => isChosen || onPick(picked);
+          return (
+            <Pressable
+              key={says}
+              role="radio"
+              aria-checked={isChosen}
+              {...keepsCaret}
+              onPress={choose}
+              {...turnsWithSpace(choose)}
+              style={[styles.choice, isChosen && styles.chosen]}
+            >
+              <Words kind="button" tone={isChosen ? "onInk" : "ink"}>
+                {says}
+              </Words>
+            </Pressable>
+          );
+        },
       )}
       <Pressable
-        {...(isOwn ? { role: "radio", "aria-checked": true } : { role: "button" })}
+        {...(isOwn
+          ? { role: "radio", "aria-checked": true, ...turnsWithSpace(onCustom) }
+          : { role: "button" })}
         {...keepsCaret}
         onPress={onCustom}
         style={[styles.choice, styles.own, isOwn && styles.chosen]}

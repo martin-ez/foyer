@@ -269,6 +269,28 @@ test("a task can count from the day it's ticked, and says when it comes back", a
   await expect(panel.getByRole("group", { name: "On" })).toBeHidden();
 });
 
+test("the menu of a page closes how it repeats, with the list that's open there, and changes nothing", async ({
+  page,
+}) => {
+  await goTo(page, "Garden");
+  await rowOf(page, "Order seeds for spring").click();
+  await expect(titleOf(page, "Order seeds for spring")).toBeVisible();
+  await untilNothingMoves(page);
+  const panel = await openRepeats(page, "Order seeds for spring");
+  await panel.getByRole("radio", { name: "Every day" }).click();
+  await panel.getByRole("button", { name: "Custom" }).click();
+  await panel.getByRole("button", { name: "Unit: day" }).click();
+
+  await page.getByRole("button", { name: "More for this page" }).click();
+
+  await expect(panel).toBeHidden();
+  const menu = page.getByRole("group", { name: "This page" });
+  await menu.getByRole("button", { name: /^Space: / }).click();
+  await expect(page.getByRole("dialog", { name: "Space" })).toBeVisible();
+  await page.getByRole("button", { name: /^Date: / }).click();
+  await expect(panel.getByRole("tab", { name: "Repeats: Daily" })).toBeVisible();
+});
+
 test("an item's page is written in from its title down, and its mark gives it an icon", async ({
   page,
 }, testInfo) => {

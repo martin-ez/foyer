@@ -175,6 +175,26 @@ test("a number key sends the line being sorted to that space", { tag: onlyWide }
   await expect(page.getByText(`is in ${name}`)).toBeVisible();
 });
 
+test("Space picks how something repeats, and from the lists of Custom", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await clickIn(page, seeds);
+  await page.getByRole("button", { name: "Give it a date" }).click();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  await panel.getByRole("tab", { name: "Repeats: Never" }).click();
+
+  await panel.getByRole("radio", { name: "Every weekday" }).press("Space");
+  await expect(panel.getByRole("radio", { name: "Every weekday" })).toBeChecked();
+  await panel.getByRole("button", { name: "Custom" }).press("Space");
+  await panel.getByRole("button", { name: "Unit: week" }).press("Space");
+  await panel.getByRole("option", { name: "Year" }).press("Space");
+
+  await expect(panel.getByRole("listbox")).toBeHidden();
+  await expect(panel.getByRole("tab", { name: "Repeats: Yearly" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel.getByRole("radio", { name: /^Yearly on / })).toBeChecked();
+});
+
 test.describe("with a mouse and no touch", () => {
   test.use({ hasTouch: false, isMobile: false });
 

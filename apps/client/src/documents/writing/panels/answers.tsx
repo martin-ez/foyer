@@ -4,7 +4,7 @@ import { Card } from "../../design/card";
 import { stylesFrom } from "../../design/design";
 import { useFocusWhile } from "../../design/focus";
 import { Picture } from "../../design/picture";
-import { clipped, keepsCaret } from "../../design/views";
+import { clipped, keepsCaret, turnsWithSpace } from "../../design/views";
 import { Words } from "../../design/words";
 import { useOpenThing } from "../../frame/open-things";
 
@@ -53,24 +53,28 @@ export function Answers({
         tabIndex={-1}
         style={[styles.list, clipped]}
       >
-        {answers.map(({ says, isSo, pick }) => (
-          <Pressable
-            key={says}
-            role="option"
-            aria-selected={isSo}
-            {...keepsCaret}
-            onPress={() => {
-              onClose();
-              if (!isSo) pick();
-            }}
-            style={styles.answer}
-          >
-            <Words kind="smallChoice" style={styles.says}>
-              {says}
-            </Words>
-            {isSo ? <Picture icon="chosen" size={20} line="leading" /> : null}
-          </Pressable>
-        ))}
+        {answers.map(({ says, isSo, pick }) => {
+          const choose = () => {
+            onClose();
+            if (!isSo) pick();
+          };
+          return (
+            <Pressable
+              key={says}
+              role="option"
+              aria-selected={isSo}
+              {...keepsCaret}
+              onPress={choose}
+              {...turnsWithSpace(choose)}
+              style={styles.answer}
+            >
+              <Words kind="smallChoice" style={styles.says}>
+                {says}
+              </Words>
+              {isSo ? <Picture icon="chosen" size={20} line="leading" /> : null}
+            </Pressable>
+          );
+        })}
       </Card>
     </>
   );

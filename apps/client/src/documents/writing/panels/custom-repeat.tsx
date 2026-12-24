@@ -151,7 +151,7 @@ export function CustomRepeat({
           <Words kind="putTogether" numberOfLines={1}>
             {upperFirst(ruleWords({ rule, fromTick }))}
           </Words>
-          <Words kind="explanation" numberOfLines={1}>
+          <Words kind="explanation" tone="strong" numberOfLines={1}>
             {coming}
           </Words>
         </View>
@@ -288,7 +288,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     justifyContent: "center",
   },
   said: { flex: 1, minWidth: 0 },
-  card: { borderRadius: radii.choice, backgroundColor: colours.card },
+  card: { borderRadius: radii.message, backgroundColor: colours.card },
   part: {
     flexDirection: "row",
     flexWrap: "wrap",
