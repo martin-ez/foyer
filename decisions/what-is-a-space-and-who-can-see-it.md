@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251 and #1053
+Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053 and #1273
 
 **Applies when:** creating, renaming, colouring, sharing, archiving or restoring a space, showing or hiding its done tasks, moving an item between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -27,9 +27,9 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
   - **Sharing a space whose name another space has numbers it** too, for everyone, its owner included. Private spaces the owner can't see count here, so the number can hint that someone has one.
 - **Colours:** eight muted ones, stored by name: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal`, `moss`. The names are the contract; how they look is design. The Budget starts ochre, and any member can change its colour.
 - **Done tasks:** each space shows its done tasks on its page, or hides them, the same for everyone who sees it, shown by default. The Inbox and the Budget always show them.
-  - **A space that hides its done tasks** leaves them out of its own page, and out of what unfolds there, for everyone who sees it. A done task stays while something inside it is still to do, or isn't a task. Text, headings, pictures and items that aren't tasks always show. Everywhere else, such as an item's own page, Today, the calendar and Search, done tasks show as in any space. The space's toolbar changes it, beside its colour. One ticked on the page stays until nobody has done anything there for a few seconds, so a slip can be unticked.
+  - **A space that hides its done tasks** leaves them out of its own page, and out of what unfolds there, for everyone who sees it. A done task stays while something inside it is still to do, or isn't a task. Text, headings, pictures and items that aren't tasks always show. Everywhere else, such as an item's own page, Today, the calendar and Search, done tasks show as in any space. The menu on the space's page changes it, beside its colour. One ticked on the page stays until nobody has done anything there for a few seconds, so a slip can be unticked.
 - **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
-- **In the menu,** the shared spaces come first and then the private ones, apart, each in that order. The Budget isn't among them: it has a place of its own, after the Inbox. The boards still show it first in one list of spaces.
+- **In the menu,** the shared spaces come first and then the private ones, apart, each in that order. The Budget isn't among them: it has a place of its own, after the Inbox.
 - **A link to something a member can't see** stays in the line's text. The household never says what it leads to, and refuses changes to it as it does for something that doesn't exist.
 
 **Why:**

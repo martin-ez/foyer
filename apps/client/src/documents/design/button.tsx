@@ -4,16 +4,19 @@ import { stylesFrom } from "./design";
 import { Words } from "./words";
 
 /** A button that says what it does in words, as wide as what it's in makes it. The `main` one is
- *  filled, and there's one at most in a view. A `large` one has a page to itself. */
+ *  filled, and there's one at most in a view. A `large` one has a page to itself, and a `snug` one
+ *  has little room beside its words, for two of them side by side on a card. */
 export function Button({
   title,
   main = false,
   large = false,
+  snug = false,
   onPress,
 }: {
   title: string;
   main?: boolean;
   large?: boolean;
+  snug?: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
@@ -25,10 +28,15 @@ export function Button({
         styles.button,
         main && styles.main,
         large && styles.large,
+        snug && styles.snug,
         pressed && styles.pressed,
       ]}
     >
-      <Words kind={large ? "largeButton" : "button"} tone={main ? "onInk" : "ink"}>
+      <Words
+        kind={large ? "largeButton" : "button"}
+        tone={main ? "onInk" : "ink"}
+        style={styles.words}
+      >
         {title}
       </Words>
     </Pressable>
@@ -80,6 +88,8 @@ const useStyles = stylesFrom(({ colours, lines, radii, sizes, spacing }) => ({
   },
   main: { borderColor: colours.ink, backgroundColor: colours.ink },
   large: { minHeight: sizes.largeButton, paddingHorizontal: spacing.page + spacing.close },
+  snug: { paddingVertical: spacing.close, paddingHorizontal: spacing.close },
+  words: { textAlign: "center" },
   picture: {
     minWidth: sizes.touch,
     height: sizes.touch,
