@@ -34,7 +34,7 @@ import { expect } from "vitest";
 /** What a change does, as tests write it. */
 export type ChangeInit = NonNullable<MessageInitShape<typeof ChangeSchema>["change"]>;
 
-/** The new store of the household the tests use. */
+/** The store of the household the tests use. */
 export function theStore() {
   return env.DOCUMENTS.getByName("household");
 }

@@ -7,12 +7,12 @@ import {
   edgesOf,
   goTo,
   menuOf,
+  openApp,
   openMenu,
-  openNewApp,
   titleOf,
   untilNothingMoves,
   wayBackFrom,
-} from "./new-app";
+} from "./app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -27,17 +27,17 @@ test("Settings says who is in the household, and its own pages open from their r
   const other = await browser.newPage();
   await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   const people = page.getByRole("list", { name: "The household" }).getByRole("listitem");
   await expect(people).toHaveCount(2);
   await expect(people.first()).toContainText("You");
-  await saveScreenshot(page, testInfo, "new-app-settings");
+  await saveScreenshot(page, testInfo, "settings");
 
   await page.getByRole("link", { name: "Paint" }).click();
   await expect(titleOf(page, "Paint")).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-paint");
+  await saveScreenshot(page, testInfo, "paint");
   await page.goBack();
   await expect(titleOf(page, "Settings")).toBeVisible();
   await page.getByRole("link", { name: "All limits" }).click();
@@ -45,13 +45,13 @@ test("Settings says who is in the household, and its own pages open from their r
   await expect(page.getByText(/^[\d,]+ of 33,333$/)).toBeVisible();
   await expect(page.getByRole("meter", { name: "Pictures" })).toContainText("0 KB of 1.5 GB");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-limits");
+  await saveScreenshot(page, testInfo, "limits");
 });
 
 test("near a daily limit and the pictures' own, the bars turn red, and the gear in the menu says so", async ({
   page,
 }, testInfo) => {
-  await openNewApp(page);
+  await openApp(page);
   let asked = 0;
   await page.route("**/foyer.documents.v1.UsageService/GetUsage", (route) => {
     asked += 1;
@@ -76,7 +76,7 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
   const gear = menuOf(page).getByRole("button", { name: /^Settings.*close to today’s limit/ });
   await expect(gear).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-menu-near-limit");
+  await saveScreenshot(page, testInfo, "menu-near-limit");
 
   await gear.click();
   await expect(page.getByText("92%")).toBeVisible();
@@ -84,24 +84,24 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
   await expect(page.getByRole("meter", { name: "Storage" })).toContainText("84%");
   await expect(page.getByText(/^The storage for pictures is nearly full\./)).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-settings-near-limit");
+  await saveScreenshot(page, testInfo, "settings-near-limit");
 
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(page.getByText("92,400 of 100,000")).toBeVisible();
   await expect(page.getByText("1.3 GB of 1.5 GB")).toBeVisible();
   await expect(page.getByText(/^Read at \d+:\d\d, a few minutes behind\./)).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-limits-near-limit");
+  await saveScreenshot(page, testInfo, "limits-near-limit");
   expect(asked).toBe(1);
 });
 
 test("light or dark is kept on the device, whatever the device is", async ({ page }, testInfo) => {
   const dark = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   await page.getByRole("group", { name: "Look" }).getByRole("button", { name: "Dark" }).click();
   await expect.poll(dark).toBe("dark");
-  await saveScreenshot(page, testInfo, "new-app-settings-dark");
+  await saveScreenshot(page, testInfo, "settings-dark");
 
   await page.reload();
   await expect(titleOf(page, "Settings")).toBeVisible();
@@ -114,7 +114,7 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   page,
   browser,
 }, testInfo) => {
-  await openNewApp(page);
+  await openApp(page);
   const other = await browser.newPage();
   await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
@@ -142,7 +142,7 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await edges.press("Home");
   await expect(edges).toHaveValue("0");
   await expect.poll(() => paintOf(other)).not.toBe(shuffled);
-  await saveScreenshot(page, testInfo, "new-app-paint-richer");
+  await saveScreenshot(page, testInfo, "paint-richer");
   await expect(strength).toHaveValue("0.8");
 
   await page.mouse.move(x + width - 1, y + height / 2);
@@ -160,7 +160,7 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
 test("signing out is at once, and forgets where someone was", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(signInButton(page)).toBeVisible();
@@ -174,7 +174,7 @@ test("signing out is at once, and forgets where someone was", {
 test("signing out asks first when changes wait, and works without a connection", async ({
   page,
 }, testInfo) => {
-  const connection = await openNewApp(page);
+  const connection = await openApp(page);
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Paint" }).click();
   await untilNothingMoves(page);
@@ -185,7 +185,7 @@ test("signing out asks first when changes wait, and works without a connection",
   const question = page.getByRole("alertdialog", { name: "Sign out?" });
   await expect(question).toContainText("1 change isn’t sent yet. Signing out loses it.");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-question");
+  await saveScreenshot(page, testInfo, "question");
 
   await page.goBack();
   await expect(question).toBeHidden();
@@ -211,7 +211,7 @@ test("signing out asks first when changes wait, and works without a connection",
 test("a sign-in that runs out comes back to where someone was", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Paint" }).click();
   await expect(titleOf(page, "Paint")).toBeVisible();
@@ -241,7 +241,7 @@ test("a household that has nothing yet says what goes in each place", async ({
     await goTo(page, place);
     await expect(page.getByText(words)).toBeVisible();
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, `new-app-empty-${place.toLowerCase()}`);
+    await saveScreenshot(page, testInfo, `empty-${place.toLowerCase()}`);
   }
 });
 
@@ -279,7 +279,7 @@ test("a Shortcut's key is made, copied and shown once, adds tasks, and is replac
   await expect(titleOf(page, "Shortcut")).toBeVisible();
   await expect(page.getByRole("button", { name: "Make a key" })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-shortcut");
+  await saveScreenshot(page, testInfo, "shortcut");
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
   const answerTo = async (address: string, key: string) => {
     const headers = { Authorization: `Bearer ${key}` };
@@ -294,7 +294,7 @@ test("a Shortcut's key is made, copied and shown once, adds tasks, and is replac
   await expect(page.getByRole("status")).toHaveText("The key is copied");
   const first = await copied();
   await expect(page.getByRole("group", { name: "Key" })).toHaveText(first);
-  await saveScreenshot(page, testInfo, "new-app-shortcut-new-key");
+  await saveScreenshot(page, testInfo, "shortcut-new-key");
   expect(await answerTo(address, first)).toBe(200);
 
   await page.getByRole("button", { name: "Done" }).click();
@@ -303,12 +303,12 @@ test("a Shortcut's key is made, copied and shown once, adds tasks, and is replac
   await page.reload();
   await expect(page.getByText("Its key was made today, and last used today.")).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-shortcut-key");
+  await saveScreenshot(page, testInfo, "shortcut-key");
 
   await page.getByRole("button", { name: "Replace key" }).click();
   await expect(page.getByRole("alertdialog", { name: "Replace the key?" })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-shortcut-replacing");
+  await saveScreenshot(page, testInfo, "shortcut-replacing");
   await page.getByRole("button", { name: "Replace it" }).click();
   const second = (await page.getByRole("group", { name: "Key" }).textContent()) ?? "";
   expect(await answerTo(address, first)).toBe(401);

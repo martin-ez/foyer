@@ -3,17 +3,17 @@ import { sizes, spacing } from "../../src/documents/design/tokens";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
-import { holdingFingerOn, type Place } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
-  openNewApp,
+  openApp,
   type PageConnection,
   pageOf,
   reopenWithTextOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
+import { holdingFingerOn, type Place } from "./fingers";
 
 const housing = ["Housing", "Rent", "Electric company", "Water"];
 
@@ -21,7 +21,7 @@ let connection: PageConnection;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
-  connection = await openNewApp(page);
+  connection = await openApp(page);
   await goTo(page, "Budget");
 });
 
@@ -32,7 +32,7 @@ test("a held line of the Budget goes into the kind it's dropped in, and Undo bri
   await expect(add).toBeVisible();
   await drag(page, "Phone", "Marta’s salary", async () => {
     await expect(add).toBeHidden();
-    await saveScreenshot(page, testInfo, "new-app-budget-held");
+    await saveScreenshot(page, testInfo, "budget-held");
   });
   await expect(page.getByRole("status")).toContainText("“Phone” is in Income");
   await expect.poll(() => inOrder(page, "Expenses", "Phone")).toEqual(["Phone", "Expenses"]);
@@ -51,7 +51,7 @@ test("a held heading of the Budget takes its lines along, and reads as moved in 
   await expect.poll(() => inOrder(page, "Expenses", ...housing)).toEqual([...housing, "Expenses"]);
   await expect(page.getByText("Moved from Expenses")).toHaveCount(3);
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-budget-moved");
+  await saveScreenshot(page, testInfo, "budget-moved");
 });
 
 test("a draft offers to take back only the statement it sets for a Debt", async ({
@@ -70,12 +70,12 @@ test("a draft offers to take back only the statement it sets for a Debt", async 
   };
   await openOwed();
   await expect(takeBack).toBeHidden();
-  await saveScreenshot(page, testInfo, "new-app-budget-plans-statement");
+  await saveScreenshot(page, testInfo, "budget-plans-statement");
   for (const key of ["3", "5", "0", "0", "Enter"]) await page.keyboard.press(key);
   await expect(sentence).toContainText("$3,500");
   await openOwed();
   await expect(takeBack).toBeVisible();
-  await saveScreenshot(page, testInfo, "new-app-budget-drafts-statement");
+  await saveScreenshot(page, testInfo, "budget-drafts-statement");
   await takeBack.click();
   await expect(sentence).toContainText("$4,120");
 });
@@ -124,7 +124,7 @@ test(
     await expect(name).not.toBeFocused();
     await expect(name).toHaveValue("If Marta works less");
     expect(await wordsPast(name)).toBe(0);
-    await saveScreenshot(page, testInfo, "new-app-budget-largest-text-draft");
+    await saveScreenshot(page, testInfo, "budget-largest-text-draft");
 
     await page.getByRole("button", { name: "Back to the plan" }).click();
     await draftsButton(page).click();
@@ -133,7 +133,7 @@ test(
     await expect(kept).toBeInViewport({ ratio: 1 });
     const another = page.getByRole("button", { name: "Try some changes" });
     await expect(another).toBeInViewport({ ratio: 1 });
-    await saveScreenshot(page, testInfo, "new-app-budget-largest-text-drafts");
+    await saveScreenshot(page, testInfo, "budget-largest-text-drafts");
   },
 );
 
@@ -161,7 +161,7 @@ test("a tap on a heading's name puts the caret where it lands", async ({ page },
   await expect(heading).toBeFocused();
   await page.keyboard.type("Our ");
   await expect(heading).toHaveValue("Our Housing");
-  await saveScreenshot(page, testInfo, "new-app-budget-heading-typed");
+  await saveScreenshot(page, testInfo, "budget-heading-typed");
 });
 
 test("a tap on a heading's sum opens it", async ({ page }) => {
@@ -213,7 +213,7 @@ test("while someone else writes in a heading, a tap on its name says so, and one
   await tapOnBarOf(page, "Housing");
   await expect(titleOf(page, "Our Housing")).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-budget-heading-opened-while-written");
+  await saveScreenshot(page, testInfo, "budget-heading-opened-while-written");
   await context.close();
 });
 

@@ -3,7 +3,7 @@ import { isId } from "../id";
 import type { ChangeValue } from "./actions";
 import type { PictureFile } from "./picture";
 
-/** The backend's address for the new app's sync connections, which are WebSockets. */
+/** The backend's address for sync connections, which are WebSockets. */
 export const syncPath = "/new/sync";
 
 /** What a sync connection's address calls the id the device made as its app opened. */

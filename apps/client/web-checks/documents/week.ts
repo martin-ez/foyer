@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { menuOf, type Point, rowOf, untilNothingMoves } from "./app";
 import type { DayWords } from "./days";
-import { menuOf, type Point, rowOf, untilNothingMoves } from "./new-app";
 
 /** How tall an hour is where days stand side by side, in points. */
 export const hourTall = 50;

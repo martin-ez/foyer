@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
-import { bundleBuildTimeout, titleOf, untilNothingMoves } from "./new-app";
+import { bundleBuildTimeout, titleOf, untilNothingMoves } from "./app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -27,7 +27,7 @@ test("an app connects once someone signs in and says yes, until they remove it",
 
   await expect(titleOf(page, "Connect this app?")).toBeVisible({ timeout: bundleBuildTimeout });
   await expect(page.getByText(code)).toBeVisible();
-  await saveScreenshot(page, testInfo, "new-app-connect");
+  await saveScreenshot(page, testInfo, "connect");
   expect(await statusWith(page, key)).toBe(401);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(titleOf(page, "Connected")).toBeVisible();
@@ -40,7 +40,7 @@ test("an app connects once someone signs in and says yes, until they remove it",
   await expect(page.getByRole("link", { name: /Sam’s laptop.*Removed/ })).toBeVisible();
   await expect.poll(() => statusWith(page, key), { intervals: [100] }).toBe(401);
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-connected-apps");
+  await saveScreenshot(page, testInfo, "connected-apps");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => statusWith(page, key), { intervals: [100] }).toBe(200);
 

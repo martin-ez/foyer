@@ -19,11 +19,11 @@ message GetStatusResponse {
   UsualApp usual_app = 3;
 }
 
-// The two apps the household can use while it moves from one to the other.
+// The two apps Foyer has been. Browsers that still keep the paper app ask which one opens.
 enum UsualApp {
   USUAL_APP_UNSPECIFIED = 0;
-  // Today's app, before the switch and after going back.
+  // The paper app, which Foyer was until December 2026.
   USUAL_APP_TODAYS = 1;
-  // The new app, once the household has switched.
+  // The app built around documents, which Foyer has been since.
   USUAL_APP_NEW = 2;
 }

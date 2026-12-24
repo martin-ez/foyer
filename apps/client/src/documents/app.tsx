@@ -44,7 +44,7 @@ import { Editor } from "./writing/editor";
 import { EditorContext } from "./writing/editor-context";
 
 declare global {
-  /** What the new app's checks call in development builds, which production builds have none of. */
+  /** What the app's checks call in development builds, which production builds have none of. */
   var foyerDocuments: { sync: Sync; signOut: () => Promise<void> } | undefined;
 }
 
@@ -53,9 +53,9 @@ const openedLately = new OpenedLately(thisBrowser.openedLately);
 const withoutGoogle = signInWithoutGoogle;
 let wayTo: (id: string) => Trail | null = () => null;
 
-/** The new app: the household's pages for whoever is signed in, or the way to sign in. At the address
+/** The app: the household's pages for whoever is signed in, or the way to sign in. At the address
  *  that connects an app, it asks whether to first. */
-export function NewApp() {
+export function App() {
   const dark = isDark(useStore(look), useColorScheme() === "dark");
   return (
     <DesignProvider dark={dark}>

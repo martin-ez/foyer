@@ -1,5 +1,5 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { addUpBudget, type BudgetKindName } from "../budget";
+import { addUpBudget, type BudgetKindName, budgetKindName } from "../budget";
 import { type DebtWorkedOut, wasPaidOffBefore, workOutDebtBy } from "../debt";
 import { BudgetKind, type DebtStatement } from "../gen/foyer/documents/v1/budget_pb";
 import type { BudgetPlan } from "../gen/foyer/documents/v1/draft_pb";
@@ -7,7 +7,7 @@ import type { Item } from "../gen/foyer/documents/v1/item_pb";
 import { LineKind } from "../gen/foyer/documents/v1/line_pb";
 import { byPosition } from "../order";
 import type { DocumentRow } from "./actions";
-import { budgetKindName, everyBudgetKind, isPayable, monthlyAmount } from "./budget";
+import { everyBudgetKind, isPayable, monthlyAmount } from "./budget";
 import { dueFrom } from "./draft";
 import { budgetRuleOf } from "./often";
 

@@ -54,7 +54,7 @@ describe("the status call", () => {
     expect(status).toMatchObject({ app: appName, storage: "ok" });
   });
 
-  it("answers that the new app is the usual one, which a browser with the paper app asks", async () => {
+  it("tells a browser that still keeps the paper app that it's no longer the usual one", async () => {
     const status = await statusClient(false).getStatus({});
 
     expect(status.usualApp).toBe(UsualApp.NEW);

@@ -1,5 +1,5 @@
 appId: io.github.martin-ez.foyer
-name: The new app keeps what's ticked offline between launches, and sends it once back online
+name: The app keeps what's ticked offline between launches, and sends it once back online
 onFlowComplete:
   - runScript:
       file: ../steps/take-offline.js
@@ -19,7 +19,7 @@ onFlowComplete:
 - tapOn: Offline
 - assertVisible: 1 change is waiting on this device\.
 - waitForAnimationToEnd
-- takeScreenshot: new-app-offline-ipad
+- takeScreenshot: offline-ipad
 - runFlow: steps/open-again.yaml
 - extendedWaitUntil:
     visible: Untick Pay the plumber

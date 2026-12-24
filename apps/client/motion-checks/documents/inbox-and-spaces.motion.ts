@@ -8,7 +8,7 @@ import {
   openMenu,
   titleOf,
   untilNothingMoves,
-} from "../../web-checks/documents/new-app";
+} from "../../web-checks/documents/app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -26,7 +26,7 @@ test("lights the next line while the Inbox is sorted", async ({ page, measure })
     .getByRole("button", { name: "Skip" });
   await expect(skip).toBeVisible();
 
-  await measure("lights the next line of the Inbox in the new app", {
+  await measure("lights the next line of the Inbox", {
     act: () => skip.tap(),
     arrived: () => expect(page.getByText(/stays in your Inbox/)).toBeVisible(),
   });
@@ -37,7 +37,7 @@ test("lights a line that the message about the last one would cover", async ({ p
   const bar = page.getByRole("toolbar", { name: "Sort this line" });
   const above = page.getByText("Marta’s sister is allergic to nuts").first();
 
-  await measure("lights a line of the Inbox over a message in the new app", {
+  await measure("lights a line of the Inbox over a message", {
     prepare: async () => {
       if (await bar.isVisible()) await bar.getByRole("button", { name: "Done" }).tap();
       await titleOf(page, "Inbox").scrollIntoViewIfNeeded();
@@ -54,7 +54,7 @@ test("opens a space's menu", async ({ page, measure }) => {
   await goTo(page, "Christmas");
   const archive = page.getByRole("button", { name: "Archive", exact: true });
 
-  await measure("opens a space's menu in the new app", {
+  await measure("opens a space's menu", {
     prepare: async () => {
       if (await archive.isVisible()) await page.keyboard.press("Escape");
       await expect(archive).toBeHidden();
@@ -69,7 +69,7 @@ test("opens the icons a space can have", async ({ page, measure }) => {
   const archive = page.getByRole("button", { name: "Archive", exact: true });
   const field = page.getByRole("textbox", { name: "Find an icon" });
 
-  await measure("opens a space's icons in the new app", {
+  await measure("opens a space's icons", {
     prepare: async () => {
       if (await field.isVisible()) await page.keyboard.press("Escape");
       await expect(field).toBeHidden();
@@ -93,7 +93,7 @@ test("drags a space to another place in the menu", async ({ page, measure }) => 
   };
   let { from, to } = await lookAgain();
 
-  await measure("drags a space to another place in the new app's menu", {
+  await measure("drags a space to another place in the menu", {
     hold: holdTakes,
     prepare: async () => {
       ({ from, to } = await lookAgain());

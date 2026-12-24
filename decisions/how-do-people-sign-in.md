@@ -9,7 +9,7 @@ Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051, #1053, #1059 and #
   - **Web:** the Worker sets the session's cookie and returns to the app, on the page `/auth/google?return=` names, or else its first page. It only ever returns to a page of its own site.
   - **iPad:** the app opens `/auth/google?app=ipad` in the system's sign-in sheet (`expo-web-browser`). The Worker returns to `foyer://signed-in` with a one-time code, valid for a minute, which the app exchanges for its session token.
   - **Refused:** someone not on the allowlist returns to the app with an error, and the app says that account is not part of this household.
-  - Calendar access is asked for separately, of the same Google account, when a member connects Google Calendar, through the same callback (`how-does-the-new-app-keep-google-calendar-in-step.md`).
+  - Calendar access is asked for separately, of the same Google account, when a member connects Google Calendar, through the same callback (`how-does-foyer-keep-google-calendar-in-step.md`).
 - **Sessions are stored in the household and checked on every request.**
   - **Web:** an HttpOnly cookie, first-party because one Worker serves the web app and the backend, locally too. The app keeps the member's id and name in the browser's local storage, never the cookie.
   - **iPad:** a bearer token in the Keychain (`expo-secure-store`), with the member's id and name beside it.

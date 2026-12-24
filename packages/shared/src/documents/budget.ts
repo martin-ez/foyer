@@ -1,6 +1,7 @@
 import {
-  type BudgetKindName,
   budgetAmountProblem,
+  budgetKindName,
+  budgetKindNamed,
   budgetKinds,
   budgetRule,
   budgetRuleProblem,
@@ -13,22 +14,8 @@ import { type Item, RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
 import { hasTime, type WhenValue } from "./item";
 import { budgetRuleOf } from "./often";
 
-const kindsByName: Record<BudgetKindName, BudgetKind> = {
-  income: BudgetKind.INCOME,
-  expense: BudgetKind.EXPENSE,
-  debt: BudgetKind.DEBT,
-  subscription: BudgetKind.SUBSCRIPTION,
-  budget: BudgetKind.BUDGET,
-};
-
-/** The name that what's worked out for the Budget, such as `budgetSums`, takes a kind of budget
- *  item by, or null when it names none. */
-export function budgetKindName(kind: BudgetKind): BudgetKindName | null {
-  return budgetKinds.find((name) => kindsByName[name] === kind) ?? null;
-}
-
 /** Every kind of budget item, in the order the Budget shows them. */
-export const everyBudgetKind: readonly BudgetKind[] = budgetKinds.map((name) => kindsByName[name]);
+export const everyBudgetKind: readonly BudgetKind[] = budgetKinds.map(budgetKindNamed);
 
 /** Whether a kind of budget item can be paid by hand. */
 export function isPayable(kind: BudgetKind): boolean {

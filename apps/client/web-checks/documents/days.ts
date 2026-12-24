@@ -1,4 +1,4 @@
-/** A day as the new app says it, by the date of the browser that runs the checks. */
+/** A day as the app says it, by the date of the browser that runs the checks. */
 export type DayWords = { iso: string; title: string; long: string; month: string };
 
 /** The day so many days from today, or before it. */

@@ -1,20 +1,48 @@
+import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
-  type DebtStatementOn,
   debtBalanceProblem,
   debtRateProblem,
-  paidOffBefore,
-  workOutDebt,
-} from "@foyer/shared";
+  readBudget,
+  workOutDebt as workOutItem,
+} from "@foyer/shared/documents";
+import {
+  BudgetKind,
+  type DebtStatement,
+  DebtStatementSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import { type Item, ItemSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { describe, expect, it } from "vitest";
 
-const card = { amount: 250_00, repeat: "FREQ=MONTHLY;BYMONTHDAY=22", date: "2026-12-22" };
+type Debt = { amount: number; repeat: string; date: string };
+
+const card: Debt = { amount: 250_00, repeat: "FREQ=MONTHLY;BYMONTHDAY=22", date: "2026-12-22" };
 const today = "2026-12-17";
 
-function statement(on: string, balance: number, rate?: number, setAt = 0): DebtStatementOn {
-  return { id: `statement ${on} ${setAt}`, on, balance, rate, setAt };
+function statement(on: string, balance: number, rate?: number, setAt = 0): DebtStatement {
+  return create(DebtStatementSchema, {
+    ...{ id: `statement ${on} ${setAt}`, itemId: "debt", on, balance: BigInt(balance) },
+    ...{ setAt: timestampFromMs(setAt), ...(rate === undefined ? {} : { rate }) },
+  });
 }
 
-describe("workOutDebt", () => {
+function itemOf({ amount, repeat, date }: Debt): Item {
+  return create(ItemSchema, {
+    ...{ id: "debt", parentId: "budget", repeat, when: { starts: date } },
+    budget: { kind: BudgetKind.DEBT, amount: BigInt(amount) },
+  });
+}
+
+function workOutDebt(debt: Debt, statements: DebtStatement[], day: string) {
+  return workOutItem(itemOf(debt), statements, day);
+}
+
+function isPaidOff(debt: Debt, statements: DebtStatement[], day: string): boolean {
+  const plan = { items: [itemOf(debt)], lines: [], statements };
+  return readBudget("budget", plan, day).paidOff.has("debt");
+}
+
+describe("a Debt", () => {
   it("pays a monthly debt off, a month's interest at a time", () => {
     const worked = workOutDebt(card, [statement("2026-12-01", 8_400_00, 1990)], today);
 
@@ -165,31 +193,29 @@ describe("workOutDebt", () => {
   });
 });
 
-describe("paidOffBefore", () => {
+describe("a Debt paid off before a month", () => {
   const owed = [statement("2026-11-01", 400_00, 0)];
 
   it("is paid off before a month that comes after its last payment's", () => {
     expect(workOutDebt(card, owed, "2027-01-05")?.payoff).toMatchObject({ month: "2026-12" });
-    expect(paidOffBefore(card, owed, "2027-01-05")).toBe(true);
-    expect(paidOffBefore(card, [statement("2026-11-30", 0, 1990)], today)).toBe(true);
+    expect(isPaidOff(card, owed, "2027-01-05")).toBe(true);
+    expect(isPaidOff(card, [statement("2026-11-30", 0, 1990)], today)).toBe(true);
   });
 
   it("isn't paid off before the month of its last payment, or one before it", () => {
-    expect(paidOffBefore(card, owed, "2026-12-31")).toBe(false);
-    expect(paidOffBefore(card, owed, "2026-12-01")).toBe(false);
-    expect(paidOffBefore(card, owed, "2026-11-10")).toBe(false);
+    expect(isPaidOff(card, owed, "2026-12-31")).toBe(false);
+    expect(isPaidOff(card, owed, "2026-12-01")).toBe(false);
+    expect(isPaidOff(card, owed, "2026-11-10")).toBe(false);
   });
 
   it("isn't paid off when its payments never cover the interest", () => {
     const slow = { ...card, amount: 100_00 };
-    expect(paidOffBefore(slow, [statement("2026-11-01", 10_000_00, 1990)], "2040-01-01")).toBe(
-      false,
-    );
+    expect(isPaidOff(slow, [statement("2026-11-01", 10_000_00, 1990)], "2040-01-01")).toBe(false);
   });
 
   it("isn't paid off before anything can be worked out", () => {
-    expect(paidOffBefore(card, [], "2027-01-05")).toBe(false);
-    expect(paidOffBefore(card, [statement("2026-11-01", 0)], "2027-01-05")).toBe(false);
+    expect(isPaidOff(card, [], "2027-01-05")).toBe(false);
+    expect(isPaidOff(card, [statement("2026-11-01", 0)], "2027-01-05")).toBe(false);
   });
 });
 
