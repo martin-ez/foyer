@@ -538,8 +538,8 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Erases what was deleted long enough ago, once a day while there's anything to erase later, and
-   *  the connections and codes that ended, keeps members' Google calendars in step, and copies the store to R2 when a copy is due. Does
-   *  nothing while a copy is being loaded. */
+   *  the connections and codes that ended, keeps members' Google calendars in step, and copies the
+   *  store to R2 when a copy is due. Does nothing while a copy is being loaded. */
   override async alarm(): Promise<void> {
     if (this.#loader.isLoading) return;
     const { kv } = this.ctx.storage;

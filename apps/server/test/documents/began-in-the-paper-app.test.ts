@@ -33,10 +33,12 @@ afterEach(async () => {
 const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
 const lastStorageChangeBeforeGoogleForAll = 6;
+const tablesMadeSince = ["connections", "connection_requests", "connection_usage"];
 
 async function setBackToTheSwitch(): Promise<void> {
   await runInDurableObject(theStore(), (_, { storage: { kv, sql } }) => {
     sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeBeforeGoogleForAll);
+    for (const table of tablesMadeSince) sql.exec(`DROP TABLE ${table}`);
     sql.exec("UPDATE household SET google_calendar = 0");
     kv.put("switched", { at: switchedAt });
   });
