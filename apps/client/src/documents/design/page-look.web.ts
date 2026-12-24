@@ -1,4 +1,5 @@
 import type { Design } from "./design";
+import { widths } from "./tokens";
 
 const sheet = document.createElement("style");
 
@@ -29,13 +30,15 @@ const sliders = `
   input[type="range"]::-moz-range-thumb { ${knob} }
 `;
 
-/** Gives the page around Foyer's own views the look of the design: the desk's colour behind them,
- *  the browser's own parts in the light or the dark, sliders among them, a ring around what the
- *  keyboard is on, and a tint over words someone selects. */
+/** Gives the page around Foyer's own views the look of the design: behind them, the colour of what's
+ *  at the window's edges, which an iPhone also gives its status bar, the browser's own parts in the
+ *  light or the dark, sliders among them, a ring around what the keyboard is on, and a tint over
+ *  words someone selects. */
 export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "dark" | "lines">) {
   sheet.textContent = `
     :root { color-scheme: ${dark ? "dark" : "light"}; }
-    html, body { background-color: ${colours.desk}; }
+    html, body { background-color: ${colours.paper}; }
+    @media (min-width: ${widths.two}px) { html, body { background-color: ${colours.desk}; } }
     * { -webkit-tap-highlight-color: transparent; }
     ::selection { background-color: color-mix(in srgb, ${colours.focus} 26%, transparent); }
     :focus { outline: none; }

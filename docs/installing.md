@@ -95,6 +95,12 @@ Phones use the web app, installed on the home screen:
 
 It then opens from its own icon, without the browser's bars. Sign in from the icon. It keeps its files on the phone and opens from them at once, signed in, even without a connection: the capture then takes tasks offline and sends them once the phone is back online. It picks up each deploy in the background and switches to it the next time it's out of sight, unless something is open or being typed.
 
+When Foyer's icon changes, Android picks it up by itself, though it can take some days. An iPhone keeps the icon, and the look of the status bar, from when Foyer was added. To renew them:
+
+1. **Open Foyer** and wait until it says nothing about being offline or changes still to send. Removing it deletes everything it kept on the phone.
+2. **Remove it** from the home screen.
+3. **Open the household's address in Safari,** reload it once, and add it again. Then sign in from the icon.
+
 ## Computers
 
 Computers open the household's address in a browser.

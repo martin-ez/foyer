@@ -1,6 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, test } from "@playwright/test";
-import { oneViewport } from "../browser";
+import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
 import { bundleBuildTimeout, openAddress, openAddressOf, openNewApp, titleOf } from "./new-app";
@@ -30,6 +30,30 @@ test("the new app looks as its boards do in the dark", async ({ page }, testInfo
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await saveScreenshot(page, testInfo, "new-app-today-dark");
 });
+
+test(
+  "a page keeps clear of what the phone draws at its screen's edges, told only after it opened",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await openNewApp(page);
+    const { height = 0 } = page.viewportSize() ?? {};
+    const statusBar = 59;
+    const homeIndicator = 34;
+
+    const browser = await page.context().newCDPSession(page);
+    await browser.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: statusBar, bottom: homeIndicator },
+    });
+
+    const menu = page.getByRole("button", { name: "Open the menu" });
+    await expect.poll(async () => (await menu.boundingBox())?.y).toBeGreaterThanOrEqual(statusBar);
+    const add = await page.getByRole("button", { name: /^Add/ }).last().boundingBox();
+    expect((add?.y ?? height) + (add?.height ?? 0)).toBeLessThanOrEqual(height - homeIndicator);
+    await saveScreenshot(page, testInfo, "new-app-clear-of-screen-edges");
+  },
+);
 
 test("the new app's button signs in with Google and comes back to the new app", {
   tag: oneViewport,
