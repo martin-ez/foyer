@@ -16,7 +16,6 @@ import type {
   OtherEvent,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
-import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type Row, RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
@@ -35,7 +34,6 @@ type Tables = {
   budgetDraft: BudgetDraft;
   budgetDraftChange: BudgetDraftChange;
   budgetVersion: BudgetVersion;
-  drawing: Drawing;
   googleConnection: GoogleConnection;
   otherCalendar: OtherCalendar;
   otherEvent: OtherEvent;
@@ -63,7 +61,6 @@ export const noRows: Rows = {
   budgetDraft: new Map(),
   budgetDraftChange: new Map(),
   budgetVersion: new Map(),
-  drawing: new Map(),
   googleConnection: new Map(),
   otherCalendar: new Map(),
   otherEvent: new Map(),
@@ -86,7 +83,7 @@ export function rowsWithin(rows: Rows, id: string): KeptAt[] {
   for (const [key, row] of rows.line) {
     if (ids.has(row.parentId)) found.push({ kind: "line", key, row });
   }
-  for (const kind of ["tick", "occurrence", "debtStatement", "drawing"] as const) {
+  for (const kind of ["tick", "occurrence", "debtStatement"] as const) {
     for (const [key, row] of rows[kind]) {
       if (ids.has(row.itemId)) found.push({ kind, key, row } as KeptAt);
     }
@@ -126,7 +123,7 @@ export function planOf({ item, line, debtStatement }: Rows, budgetId: string): B
 
 /** What an item holds that keeps it one, as far as a device can tell. */
 export function holdsOf(rows: Rows, itemId: string): ItemHolds {
-  const { item, line, tick, drawing } = rows;
+  const { item, line, tick } = rows;
   const some = <Row>(all: ReadonlyMap<string, Row>, is: (row: Row) => boolean) => {
     for (const row of all.values()) if (is(row)) return true;
     return false;
@@ -136,7 +133,6 @@ export function holdsOf(rows: Rows, itemId: string): ItemHolds {
       some(item, ({ parentId }) => parentId === itemId) ||
       some(line, ({ parentId }) => parentId === itemId),
     ticks: some(tick, (each) => each.itemId === itemId),
-    ink: some(drawing, (each) => each.itemId === itemId),
     links: some(line, ({ text }) => text.includes(itemId) && itemsLinkedIn(text).includes(itemId)),
   };
 }
@@ -196,22 +192,18 @@ export class RowsEditor {
       const events = inCalendar.map((event): [Table, string] => ["otherEvent", event.id]);
       return kind ? [[kind, id], ...events] : [];
     }
-    const { item, line, tick, occurrence, debtStatement, drawing } = this.#rows;
+    const { item, line, tick, occurrence, debtStatement } = this.#rows;
     const items = new Set([id]);
     const lost: [Table, string][] = [];
     if (item.get(id)?.space) {
       for (const each of item.values()) if (each.spaceId === id) items.add(each.id);
       for (const each of line.values()) if (each.spaceId === id) lost.push(["line", each.id]);
-      for (const each of drawing.values()) {
-        if (each.spaceId === id) lost.push(["drawing", each.id]);
-      }
     }
     for (const itemId of items) lost.push(["item", itemId]);
     for (const [kind, rows] of [
       ["tick", tick],
       ["occurrence", occurrence],
       ["debtStatement", debtStatement],
-      ["drawing", drawing],
     ] as const) {
       for (const [key, each] of rows) if (items.has(each.itemId)) lost.push([kind, key]);
     }

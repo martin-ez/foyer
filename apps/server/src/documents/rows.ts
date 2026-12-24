@@ -41,7 +41,6 @@ import {
   RowSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { type SpaceKind, SpacePositionSchema } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { drawingOf, type StoredDrawing } from "./ink";
 
 /** The most rows one pull gives, unless one change alone touched more. */
 export const pullLimit = 500;
@@ -436,17 +435,6 @@ const sources: readonly Source[] = [
         plan: fromBinary(BudgetPlanSchema, new Uint8Array(version.plan)),
       }),
     }),
-  }),
-  source<StoredDrawing>({
-    table: "drawings",
-    from: `drawings JOIN spaces AS home ON home.item_id = drawings.space_id
-      LEFT JOIN items ON items.id = drawings.item_id`,
-    columns: `drawings.id, drawings.item_id, drawings.space_id, drawings.width, drawings.height,
-      drawings.guides, drawings.date, drawings.under`,
-    seen: `${seenHome} AND items.deleted_at IS NULL`,
-    inSpace: "drawings.space_id",
-    live: "items.deleted_at IS NULL",
-    toRow: (drawing) => ({ case: "drawing", value: drawingOf(drawing) }),
   }),
   source<StoredConnection>({
     table: "google_connections",

@@ -9,11 +9,7 @@ import {
   PushSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
-import {
-  InkSchema,
-  PullReplySchema,
-  PullSchema,
-} from "@foyer/shared/gen/foyer/documents/v1/row_pb";
+import { PullReplySchema, PullSchema } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import {
   type DeviceMessage,
   DeviceMessageSchema,
@@ -40,7 +36,6 @@ import type {
 import type { AccessGiven, Connected } from "./google/access";
 import { Google } from "./google/google";
 import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
-import { inkOf } from "./ink";
 import { isDailyLimit } from "./limits";
 import { Live, send } from "./live";
 import { migrate, migrations } from "./migrations";
@@ -416,12 +411,6 @@ export class Documents extends DurableObject<Env> {
     const { cursor, spaceId } = fromBinary(PullSchema, pull);
     const reply = pullRows(this.#sql, memberId, { cursor: Number(cursor), spaceId });
     return toBinary(PullReplySchema, reply);
-  }
-
-  /** The ink stored in an item's document, as an encoded `Ink`: none for one the member can't see. */
-  ink(memberId: string, itemId: string): Uint8Array {
-    this.#check(memberId);
-    return toBinary(InkSchema, inkOf(this.#sql, memberId, itemId));
   }
 
   /** Keeps a picture's files for a member. */

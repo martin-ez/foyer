@@ -5,7 +5,7 @@ import { newId } from "@foyer/shared/documents";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chunkLimits, copyInterval, copyRetryDelay, keptCopies } from "../../src/backups";
+import { chunkLimits, copyInterval, copyRetryDelay, keptCopies, tablesIn } from "../../src/backups";
 import { Documents } from "../../src/documents/documents";
 import { fakeGoogle } from "../../src/fake-google";
 import { captureClient, sessionClient } from "../backend";
@@ -23,7 +23,7 @@ import {
 import { Device, itemCreate, jpeg, lineCreate, makeSpace, runAlarm, theStore } from "./device";
 import { Account, work } from "./google";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
-import { drawAs } from "./stored-ink";
+import { drawnOn, lastStorageChangeWithInk } from "./stored-ink";
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
@@ -390,12 +390,9 @@ describe("loading a copy", () => {
     expect(await titlesFor(alex)).toEqual(["Water the plants", "Weed"]);
   });
 
-  it("brings back pictures and drawings as they were", async () => {
+  it("brings back pictures as they were", async () => {
     const files = { picture: jpeg(1600, 1200, 300_000), thumbnail: jpeg(512, 384, 400) };
     const pictureId = await addPicture(files);
-    await drawAs(alex.memberId, home, home);
-    const device = await deviceOf(alex);
-    const ink = await device.ink(home);
     await copyAt(firstCopyAt, firstCopy);
 
     await loadCopy(firstCopy);
@@ -404,8 +401,6 @@ describe("loading a copy", () => {
       theStore().picture(alex.memberId, pictureId, file);
     expect(await stored("picture")).toEqual(files.picture);
     expect(await stored("thumbnail")).toEqual(files.thumbnail);
-    expect(ink.strokes).toHaveLength(1);
-    expect(await device.ink(home)).toEqual(ink);
   });
 
   it("keeps everyone signed in, and refuses everything while it loads", async () => {
@@ -488,6 +483,28 @@ describe("loading a copy", () => {
     await loadCopy(firstCopy);
 
     expect((await deviceOf(alex)).household?.googleCalendar).toBe(true);
+  });
+
+  it("erases the ink of a copy made while it was kept, with a note that had nothing else", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await write(alex, home, "");
+    await copyAt(firstCopyAt, firstCopy);
+    const notes = await rowsOf(firstCopy, "items");
+    const itemId = String(notes.find(({ title, parent_id }) => parent_id && title === "")?.id);
+    const { drawing, stroke } = drawnOn({ spaceId: home, itemId });
+    const manifest = await manifestOf(firstCopy);
+    const tables = { ...manifest?.tables, drawings: 1, strokes: 1 };
+    const older = { ...manifest, tables, migration: lastStorageChangeWithInk };
+    const samples = btoa(String.fromCharCode(...new Uint8Array(stroke.samples)));
+    await backups.put(`${firstCopy}/manifest.json`, JSON.stringify(older));
+    await backups.put(`${firstCopy}/drawings/1.jsonl`, JSON.stringify(drawing));
+    await backups.put(`${firstCopy}/strokes/1.jsonl`, JSON.stringify({ ...stroke, samples }));
+
+    await loadCopy(firstCopy);
+
+    expect(await titlesFor(alex)).toEqual(["Water the plants"]);
+    const kept = await runInDurableObject(theStore(), (_, { storage: { sql } }) => tablesIn(sql));
+    expect(kept).not.toContain("drawings");
   });
 
   it("is refused for a copy made by newer code", async () => {

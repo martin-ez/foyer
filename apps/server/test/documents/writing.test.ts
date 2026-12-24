@@ -3,14 +3,12 @@ import { newId, onToday, parseRepeat, repeatOn } from "@foyer/shared/documents";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { question } from "../../../client/src/documents/frame/questions";
 import { clock } from "../../../client/src/documents/household/clock";
 import { madeUpChanges } from "../../../client/src/documents/made-up/made-up-changes";
 import type { On } from "../../../client/src/documents/writing/editor";
 import { itemCreate, lineCreate } from "./device";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 import { linkTo, OpenEditor } from "./open-editor";
-import { drawAs } from "./stored-ink";
 
 let alex: SignedIn;
 let sam: SignedIn;
@@ -838,24 +836,6 @@ describe("a tick", () => {
     await laptop.shows(({ rows }) => expect([...rows.tick.values()]).toHaveLength(1));
     theirs.editor.tick(milk, "", false);
     await phone.shows(({ rows }) => expect([...rows.tick.values()]).toHaveLength(0));
-  });
-});
-
-describe("deleting something with handwriting in it", () => {
-  it("asks first, and only then deletes it", async () => {
-    const page = await pageWith("[ ] Beds");
-    const beds = page.household.view.get().rowsIn(home)[0]?.id ?? "";
-    await drawAs(alex.memberId, home, beds);
-    phone.goOffline();
-    phone.goOnline();
-    await phone.shows(() => expect(page.household.view.get().hasInk(beds)).toBe(true));
-
-    page.editor.moves.delete([beds]);
-    expect(question.get()?.title).toBe("Delete “Beds”?");
-    expect(page.page).toEqual(["[ ] Beds"]);
-    question.get()?.go.onPress();
-    expect(page.page).toEqual([]);
-    question.set(null);
   });
 });
 
