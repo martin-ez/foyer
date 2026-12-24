@@ -29,7 +29,7 @@ export class PageCopies {
     edge.style.background = edgeColour;
     window.append(edge);
     if (!page) return window;
-    const copy = copyOf(page, []);
+    const copy = copyOf(page, [], part);
     const { offsetWidth: width, offsetHeight: height } = page;
     lay(copy, { top: -part.from, left: 0, width, height });
     copy.style.visibility = "visible";
@@ -47,7 +47,7 @@ export class PageCopies {
     without: readonly (HTMLElement | null)[],
   ): HTMLElement {
     const window = this.#window(part);
-    const copy = copyOf(row, without);
+    const copy = copyOf(row, without, part);
     lay(copy, { ...box, top: box.top - part.from });
     window.append(copy);
     return window;
@@ -65,6 +65,7 @@ export class PageCopies {
 
   /** Takes them all away. */
   remove(): void {
+    for (const canvas of this.#cover.querySelectorAll("canvas")) canvas.width = 0;
     this.#cover.replaceChildren();
   }
 
@@ -89,17 +90,33 @@ function lay(element: HTMLElement, { top, left, width, height }: Box) {
   });
 }
 
-function copyOf(element: HTMLElement, without: readonly (HTMLElement | null)[]): HTMLElement {
+function copyOf(
+  element: HTMLElement,
+  without: readonly (HTMLElement | null)[],
+  part?: Part,
+): HTMLElement {
   const copy = element.cloneNode(true) as HTMLElement;
   const paints = copy.querySelectorAll("canvas");
   element.querySelectorAll("canvas").forEach((from, index) => {
-    if (from.width && from.height) paints[index]?.getContext("2d")?.drawImage(from, 0, 0);
+    const paint = paints[index];
+    if (!paint || !from.width || !from.height) return;
+    if (showsIn(from, element, part)) paint.getContext("2d")?.drawImage(from, 0, 0);
+    else paint.width = 0;
   });
   for (const part of without) {
     const found = part && sameIn(copy, element, part);
     if (found instanceof HTMLElement) found.style.visibility = "hidden";
   }
   return copy;
+}
+
+function showsIn(canvas: HTMLElement, element: HTMLElement, part?: Part): boolean {
+  const { top, bottom } = canvas.getBoundingClientRect();
+  if (part && (bottom <= part.from || top >= part.to)) return false;
+  for (let at = canvas; at !== element && at.parentElement; at = at.parentElement) {
+    if (getComputedStyle(at).opacity === "0") return false;
+  }
+  return true;
 }
 
 function sameIn(copy: Element, original: Element, part: Element): Element | undefined {

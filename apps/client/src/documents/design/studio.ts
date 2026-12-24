@@ -8,8 +8,9 @@ import { Painter } from "./painter";
 import { PictureShelf } from "./picture-shelf";
 import { movesAreInstant } from "./reduced-motion";
 import { Sharpness } from "./sharpness";
-import { holdMoving, whenStill } from "./stillness";
+import { holdMoving } from "./stillness";
 import { edges, paces, watercolour } from "./tokens";
+import { whenUntouched } from "./untouched";
 
 /** What a canvas shows: a painting, mixed one way, as large as the view around the canvas, or only
  *  the top `only` points of it. */
@@ -123,7 +124,7 @@ export function followGrain(isDark: boolean, done: (picture: Blob) => void): () 
   let drop = () => {};
   const draw = () => {
     drop();
-    drop = whenStill(() =>
+    drop = whenUntouched(() =>
       whenReady((ready) => {
         if (!ready || drawGrain !== draw) return;
         const side = ready.drawGrain(isDark, density());
@@ -200,12 +201,13 @@ function showNow(canvas: HTMLCanvasElement, wanted: Wanted): void {
     else copy(wholeOf(kept), canvas, wanted);
     painted.set(canvas, key);
     shares.set(canvas, kept.width / width);
+    if (isUnsharp(canvas)) finishOnceStill();
     return;
   }
   const waits = !painter?.isReady;
   whenReady((ready) => {
     if (hung.get(canvas) !== wanted) return;
-    put(canvas, wanted, ready, mostMilliseconds.otherwise);
+    put(canvas, wanted, ready, mostMilliseconds.whileMoving);
     if (waits && isSeen(canvas)) moveOnce(canvas, paces.fade, appearing);
   });
 }
@@ -254,7 +256,7 @@ function goOn(): void {
 
 function finishOnceStill(): void {
   dropOnceStill();
-  dropOnceStill = whenStill(() => whenReady(finishSome));
+  dropOnceStill = whenUntouched(() => whenReady(finishSome));
 }
 
 function finishSome(ready: Painter | null): void {
@@ -270,7 +272,7 @@ function prepare(key: string, wanted: Wanted, ready: Painter | null): void {
   toPrepare.delete(key);
   if (!ready || shelf.has(key) || !shelf.hasRoomFor(wanted)) return;
   const canvas = document.createElement("canvas");
-  paintTo(canvas, wanted, ready, mostMilliseconds.otherwise);
+  paintTo(canvas, wanted, ready, mostMilliseconds.whileMoving);
   shelf.keep(key, canvas);
 }
 
