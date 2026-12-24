@@ -106,8 +106,8 @@ export function restore(act: Act, change: Restore): void {
   }
 }
 
-/** Erases what was deleted `deletedLifetime` ago or before, with its ticks, occurrences, statements and
- *  ink. */
+/** Erases what was deleted `deletedLifetime` ago or before, with its ticks, occurrences and
+ *  statements. */
 export function erase(sql: SqlStorage, now: number): void {
   const before = now - deletedLifetime;
   for (const [table, kind] of [
@@ -124,18 +124,7 @@ export function erase(sql: SqlStorage, now: number): void {
     );
   }
   const erased = "SELECT id FROM items WHERE deleted_at <= ?";
-  sql.exec(
-    `DELETE FROM strokes WHERE drawing_id IN (SELECT id FROM drawings WHERE item_id IN (${erased}))`,
-    before,
-  );
-  for (const table of [
-    "ticks",
-    "last_ticks",
-    "occurrences",
-    "budget_items",
-    "debt_statements",
-    "drawings",
-  ]) {
+  for (const table of ["ticks", "last_ticks", "occurrences", "budget_items", "debt_statements"]) {
     sql.exec(`DELETE FROM ${table} WHERE item_id IN (${erased})`, before);
   }
   sql.exec("DELETE FROM items WHERE deleted_at <= ?", before);
@@ -199,8 +188,6 @@ function changeSpace(act: Act, thing: Found, to: Audience & { space_id: string }
       JSON.stringify(ids),
     );
   }
-  const inItems = JSON.stringify(items);
-  sql.exec(`UPDATE drawings SET space_id = ? WHERE item_id ${inJson}`, to.space_id, inItems);
   sendWithItems(act, items);
   if (thing.row.shared !== 0 && to.shared === 0) {
     markGone(act, RowKind.ITEM, items, to, { butOwner: true });
@@ -209,7 +196,7 @@ function changeSpace(act: Act, thing: Found, to: Audience & { space_id: string }
 }
 
 function sendWithItems(act: Act, items: string[]): void {
-  for (const table of ["ticks", "occurrences", "debt_statements", "drawings"]) {
+  for (const table of ["ticks", "occurrences", "debt_statements"]) {
     act.sql.exec(
       `UPDATE ${table} SET seq = ? WHERE item_id ${inJson}`,
       act.seq,

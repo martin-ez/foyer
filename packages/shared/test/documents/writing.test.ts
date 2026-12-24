@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 
 const { TEXT, HEADING, SMALL_HEADING, BULLET, NUMBER, PICTURE } = LineKind;
 const home = "home";
-const nothing = { rows: false, ticks: false, ink: false, links: false };
+const nothing = { rows: false, ticks: false, links: false };
 
 type Row = Partial<Item> | Partial<Line>;
 
@@ -114,7 +114,6 @@ describe("turning a row into another kind", () => {
 
   it.each<[string, Row, typeof nothing]>([
     ["an item with something inside", task("a"), { ...nothing, rows: true }],
-    ["an item with ink", task("a"), { ...nothing, ink: true }],
     ["an item with an icon", item("a", { icon: "bin" }), nothing],
     ["a picture", line("a", { kind: PICTURE }), nothing],
     ["a kind of line it doesn't know", line("a", { kind: 99 as LineKind }), nothing],

@@ -1,4 +1,4 @@
-import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../../src/fake-google";
@@ -7,6 +7,7 @@ import { restore } from "../copies";
 import { Device, theStore } from "./device";
 import { Account, work } from "./google";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
+import { startAgainFrom } from "./stored-ink";
 
 const minute = 60_000;
 const switchedAt = Date.UTC(2054, 11, 18, 17, 30);
@@ -36,11 +37,10 @@ const lastStorageChangeBeforeGoogleForAll = 6;
 
 async function setBackToTheSwitch(): Promise<void> {
   await runInDurableObject(theStore(), (_, { storage: { kv, sql } }) => {
-    sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeBeforeGoogleForAll);
     sql.exec("UPDATE household SET google_calendar = 0");
     kv.put("switched", { at: switchedAt });
   });
-  await evictDurableObject(theStore());
+  await startAgainFrom(lastStorageChangeBeforeGoogleForAll);
 }
 
 async function keepInThePaperAppsStore(calendarId: string): Promise<void> {

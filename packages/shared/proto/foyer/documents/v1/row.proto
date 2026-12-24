@@ -6,13 +6,16 @@ import "foyer/documents/v1/budget.proto";
 import "foyer/documents/v1/draft.proto";
 import "foyer/documents/v1/google_calendar.proto";
 import "foyer/documents/v1/household.proto";
-import "foyer/documents/v1/ink.proto";
 import "foyer/documents/v1/item.proto";
 import "foyer/documents/v1/line.proto";
 import "foyer/documents/v1/space.proto";
 
 // One thing the household stores, as it is now, or that it's gone.
 message Row {
+  // The ink of the paper app, which the household no longer keeps.
+  reserved 12;
+  reserved "drawing";
+
   // The number of the last change to it. Numbers only grow.
   int64 seq = 1;
   oneof row {
@@ -26,7 +29,6 @@ message Row {
     BudgetDraft budget_draft = 9;
     BudgetDraftChange budget_draft_change = 10;
     BudgetVersion budget_version = 11;
-    Drawing drawing = 12;
     Gone gone = 13;
     Occurrence occurrence = 14;
     GoogleConnection google_connection = 15;
@@ -36,8 +38,8 @@ message Row {
 }
 
 // Something the member no longer has: deleted, or moved where they can't see it. An item goes with
-// its ticks, occurrences, statements and drawings, a space with everything in it, and another
-// calendar with its events.
+// its ticks, occurrences and statements, a space with everything in it, and another calendar with its
+// events.
 message Gone {
   RowKind kind = 1;
   string id = 2;
@@ -78,10 +80,4 @@ message PullReply {
   int64 cursor = 2;
   // Whether there was nothing more.
   bool done = 3;
-}
-
-// A document's stored ink, or a space's own.
-message Ink {
-  repeated Drawing drawings = 1;
-  repeated Stroke strokes = 2;
 }

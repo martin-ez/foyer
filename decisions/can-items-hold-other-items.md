@@ -6,7 +6,7 @@ Decided in #29, #60, #80, #332, #334, #419, #753, #772, #810, #1032, #1036, #104
 **Answer:**
 - **Any item can hold lines and items, and lines go in any item.** A document is what's in an item, in one order, at any depth. A space is one too, so everything but a space has a parent.
 - **The space:** what's in an item always lives in its space, and whoever sees the item sees everything in it.
-- **A move takes everything inside along,** ticks and stored ink included, to any document the member sees. A move to a private space takes it out of others' sight.
+- **A move takes everything inside along,** ticks included, to any document the member sees. A move to a private space takes it out of others' sight.
 - **Headings** own the lines and items under them, up to the next heading of their size or bigger, by their order alone: sections are never stored.
 - **Something made on the calendar** isn't a line on its space's page unless it becomes a task: the page shows it above its lines, under "Coming up", until it's past.
 - **Deleting takes everything inside too,** hidden at once and kept for 30 days. Undo brings back exactly what that change deleted, with the same ids, so links to it still work. After 30 days the household erases it, and nothing can take its id.

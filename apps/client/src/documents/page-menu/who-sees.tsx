@@ -21,17 +21,15 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
   const household = useHousehold();
   const styles = useStyles();
   const [asks, setAsks] = useState(false);
-  const { shared, holds, isMine, owner, others, name, hasDrawings } = useView((view) => {
+  const { shared, holds, isMine, owner, others, name } = useView((view) => {
     const { space } = view.item(spaceId) ?? {};
-    const { rows, ink } = holdsOf(view.rows, spaceId);
     return {
       shared: space?.shared ?? false,
-      holds: rows || ink,
+      holds: holdsOf(view.rows, spaceId).rows,
       isMine: space?.ownerId === household.memberId,
       owner: household.nameOf(space?.ownerId ?? ""),
       others: household.others,
       name: spaceName(view, spaceId),
-      hasDrawings: [...view.rows.drawing.values()].some((each) => each.spaceId === spaceId),
     };
   });
   const isAsking = asks && !shared;
@@ -76,7 +74,6 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
         <Asking
           title={`${joinedNames(others) || "Everyone"} will see everything in “${name}”`}
           words="After that, it can’t be made private again."
-          more={hasDrawings ? "That includes its old drawings, which don’t show here." : null}
           onStay={() => setAsks(false)}
           onShare={share}
         />
@@ -126,13 +123,11 @@ function Choice({
 function Asking({
   title,
   words,
-  more,
   onStay,
   onShare,
 }: {
   title: string;
   words: string;
-  more: string | null;
   onStay: () => void;
   onShare: () => void;
 }) {
@@ -142,10 +137,7 @@ function Asking({
   return (
     <View ref={asking} role="alertdialog" aria-label={title} tabIndex={-1} style={styles.asking}>
       <Words kind="asked">{title}</Words>
-      <View>
-        <Words kind="happens">{words}</Words>
-        {more ? <Words kind="happens">{more}</Words> : null}
-      </View>
+      <Words kind="happens">{words}</Words>
       <View style={styles.buttons}>
         <View style={styles.button}>
           <Button title="Keep it private" snug onPress={onStay} />

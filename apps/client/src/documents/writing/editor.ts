@@ -1149,8 +1149,7 @@ export class Editor {
     if (shares) {
       const { spaceId } = shares.value;
       this.#leaveEmptyRowIn(spaceId);
-      const { rows, ink } = this.#holds(spaceId);
-      if (rows || ink) {
+      if (this.#holds(spaceId).rows) {
         const name = named(spaceName(this.#view, spaceId));
         messages.say(`${name} has something in it, so Undo can’t change who sees it`);
         return false;
@@ -1607,8 +1606,8 @@ export class Editor {
 
   #holdsMore(id: string): boolean {
     const item = this.#view.item(id);
-    const { rows, ink } = this.#holds(id);
-    return item !== undefined && (rows || ink || (item.budget?.amount ?? 0n) !== 0n);
+    const { rows } = this.#holds(id);
+    return item !== undefined && (rows || (item.budget?.amount ?? 0n) !== 0n);
   }
 
   #backspaceBy(on: On, isRepeated: boolean): boolean {
@@ -1690,8 +1689,8 @@ export class Editor {
         else this.takeOut();
         return true;
       }
-      const holds = this.#holds(on.id);
-      const isHeld = holds.rows || holds.ink || (row.is === "item" && row.item.when !== undefined);
+      const { rows } = this.#holds(on.id);
+      const isHeld = rows || (row.is === "item" && row.item.when !== undefined);
       if (row.is === "item" && isHeld) {
         if (isEmpty && !isRepeated) this.deleteOn(on);
         return true;
@@ -1850,8 +1849,7 @@ export class Editor {
     this.#redated = null;
     const item = this.#view.item(id);
     if (!item) return this.#leaveLine(id);
-    const { rows, ink } = this.#holds(id);
-    if (item.title === "" && this.#made.has(id) && !rows && !ink) {
+    if (item.title === "" && this.#made.has(id) && !this.#holds(id).rows) {
       this.#follow(change({ case: "delete", value: { id } }));
       return;
     }
