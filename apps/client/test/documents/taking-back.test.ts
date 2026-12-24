@@ -280,16 +280,42 @@ describe("taking back what was done", () => {
       expect(names()[0]).toBe("Rake");
     });
 
-    it("makes it a bullet again after Return ended the list", () => {
+    it.each(["Enter", "Backspace"])("makes it a bullet again after %s ended the list", (key) => {
       device.editor.add(paper);
       pick(BULLET);
       device.type("Rake");
       device.editor.press("Enter", false);
-      device.editor.press("Enter", false);
+      device.editor.press(key, false);
       expect(looks()).toEqual(["BULLET Rake", "TEXT "]);
 
       device.editor.takeBack();
       expect(looks()).toEqual(["BULLET Rake", "BULLET "]);
+    });
+
+    it("makes it a task again after it stopped being one", () => {
+      write("Rake");
+      device.editor.makeTask(true);
+      device.editor.press("Enter", false);
+      device.editor.makeTask(false);
+      expect(looks()).toEqual(["task", "TEXT "]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["task", "task"]);
+    });
+
+    it("takes a date it was given away first", () => {
+      device.editor.add(paper);
+      device.editor.makeTask(true);
+      device.editor.openPanel("date");
+      device.editor.setWhen({ starts: today, ends: "", timeZone: "" });
+      const { id = "" } = device.editor.on.get() ?? {};
+      expect(device.found(id)?.when?.starts).toBe(today);
+
+      device.editor.takeBack();
+      expect(device.found(id)?.when).toBeUndefined();
+      expect(looks()).toEqual(["task"]);
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT "]);
     });
 
     it("takes the words typed in it away first", () => {
@@ -376,6 +402,20 @@ describe("taking back what was done", () => {
       expect(messages.shown.get()).toBeNull();
       expect(names()).toEqual([]);
     });
+  });
+
+  it("forgets an empty line started above another once it's left", () => {
+    write("Rake");
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.choose(id, 0, 0);
+    device.editor.press("Enter", false);
+    const [above] = device.view.rowsIn(device.home);
+    device.tap(paper, above?.id ?? "");
+    device.editor.stop();
+    expect(names()).toEqual(["Rake"]);
+
+    device.editor.takeBack();
+    expect(names()).toEqual([]);
   });
 
   it("takes a / away from an empty line that was there already, and closes the list", () => {
