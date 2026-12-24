@@ -236,6 +236,7 @@ export function Page({
   behind,
   end,
   isWhole = false,
+  isStill = false,
   children,
 }: {
   name: string;
@@ -245,6 +246,8 @@ export function Page({
   end?: ReactNode;
   /** Whether what's on it is as wide as its column, however wide that is, as a month is. */
   isWhole?: boolean;
+  /** Whether it's as tall as the screen and stays there, for what's on it to scroll by itself. */
+  isStill?: boolean;
   children: ReactNode;
 }) {
   const column = useColumn();
@@ -275,9 +278,8 @@ export function Page({
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
     titleGone.set(nativeEvent.contentOffset.y > goneAfter);
   const paper = {
-    flexGrow: 1,
     paddingTop: edges.top + sizes.bar + sizes.underBar,
-    paddingBottom: edges.bottom + spacing.pageEnd,
+    ...(isStill ? places.still : { flexGrow: 1, paddingBottom: edges.bottom + spacing.pageEnd }),
   };
   return (
     <View
@@ -298,9 +300,15 @@ export function Page({
         <View ref={behindPage} style={[places.behind, fromCorner]}>
           {behind}
         </View>
-        <View ref={words} style={[styles.rest, column !== null && !isWhole && styles.words]}>
+        <View
+          ref={words}
+          style={[
+            isStill ? places.still : styles.rest,
+            column !== null && !isWhole && styles.words,
+          ]}
+        >
           {children}
-          <RoomForCover />
+          {isStill ? null : <RoomForCover />}
         </View>
       </ScrollView>
       <View ref={fadingBar} style={places.bar}>
@@ -333,6 +341,7 @@ export function RoomForCover() {
 const places = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
   bar: { position: "absolute", left: 0, right: 0, top: 0 },
+  still: { flex: 1, minHeight: 0 },
 });
 
 const useStyles = stylesFrom(({ beside, grow, sizes, spacing }) => ({

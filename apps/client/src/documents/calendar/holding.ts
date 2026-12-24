@@ -1,5 +1,4 @@
 import { addDays } from "@foyer/shared/documents";
-import { Dimensions } from "react-native";
 import { tapFinger } from "../design/haptics";
 import { Motion } from "../design/motion";
 import { staysWithin } from "../frame/finger";
@@ -7,6 +6,7 @@ import { Store } from "../frame/store";
 import { heldLength, heldStart } from "./day-layout";
 import { Grip } from "./grip";
 import type { Holdable } from "./holdable";
+import { ScreenEdges } from "./screen-edges";
 
 /** Takes hold of something that someone pressed, or of its end when `sized`. */
 export type Holds = {
@@ -31,10 +31,8 @@ export type Ground = {
   under: { top: number; bottom: number };
 };
 
-const carriesAfter = 30;
 const scrollsBy = 6;
 const nearEnds = 60;
-const sideEdge = 28;
 const taskStep = 30;
 const aboveHours = 0.75;
 const underFinger = 0.3;
@@ -77,7 +75,7 @@ export class Holding implements Holds {
     if (!window) return;
     const from = { x: event.clientX, y: event.clientY };
     let grab = 0;
-    let atEdge = 0;
+    const edges = new ScreenEdges();
     this.#grip.press(event, window, {
       lift: () => {
         const ground = this.#ground();
@@ -93,12 +91,9 @@ export class Holding implements Holds {
         const [ground, held] = [this.#ground(), this.held.get()];
         if (!ground || !held) return;
         scrollNear(ground, from.y, y);
-        const isAtEnd = x > Dimensions.get("window").width - sideEdge;
-        const by = sized ? 0 : x < sideEdge ? -1 : isAtEnd ? 1 : 0;
-        atEdge = by === 0 ? 0 : atEdge + 1;
+        const by = sized ? 0 : edges.past(x);
         this.#follow(ground, held, y, grab);
-        if (atEdge > carriesAfter && ground.day === held.day) {
-          atEdge = -carriesAfter;
+        if (by !== 0 && ground.day === held.day) {
           this.held.set({ ...(this.held.get() ?? held), day: addDays(held.day, by) });
           this.#turn(by);
         }

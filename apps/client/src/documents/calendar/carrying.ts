@@ -10,32 +10,40 @@ import {
   type HeldOnDays,
   type HeldThing,
   heldOnDays,
+  isOverDays,
   type Taken,
   takenAt,
 } from "./held-on-days";
 import type { Holdable } from "./holdable";
 import type { Holds } from "./holding";
+import { ScreenEdges } from "./screen-edges";
 
-/** Holds what's on the days of a wide screen: carries it from one place of them to another, changes
- *  when it ends, or draws something new over hours or over whole days. */
+/** Holds what's on days side by side: carries it from one place of them to another, and at the
+ *  screen's edges on to the days past them, changes when it ends, or draws something new over hours
+ *  or over whole days. */
 export class Carrying implements Holds {
   readonly #window: () => HTMLElement | null;
   readonly #lifted: () => void;
+  readonly #turn: (by: number) => void;
   readonly #dropped: (held: HeldOnDays) => void;
   readonly #grip = new Grip();
 
   constructor({
     window,
     lifted,
+    turn,
     dropped,
   }: {
     /** The page it's all on. */
     window: () => HTMLElement | null;
     lifted: () => void;
+    /** Turns to the days after, or to those before for -1. */
+    turn: (by: number) => void;
     dropped: (held: HeldOnDays) => void;
   }) {
     this.#window = window;
     this.#lifted = lifted;
+    this.#turn = turn;
     this.#dropped = dropped;
   }
 
@@ -79,6 +87,7 @@ export class Carrying implements Holds {
     const window = this.#window();
     if (!window) return;
     const from = { x: event.clientX, y: event.clientY };
+    const edges = new ScreenEdges();
     let taken: Taken | null = null;
     this.#grip.press(event, window, {
       ...(isLifted ? { isLifted } : {}),
@@ -100,6 +109,8 @@ export class Carrying implements Holds {
           tapFinger();
         }
         placeHeldName(at, event.pointerType === "mouse");
+        const by = staysOnDay(held) ? 0 : edges.past(at.x);
+        if (by !== 0) this.#turn(by);
       },
       letGo: (dropped) => {
         const held = heldOnDays.get();
@@ -108,6 +119,10 @@ export class Carrying implements Holds {
       },
     });
   }
+}
+
+function staysOnDay(held: HeldOnDays): boolean {
+  return held.does !== "moves" && !isOverDays(held);
 }
 
 function withDays(thing: Holdable): HeldThing {
