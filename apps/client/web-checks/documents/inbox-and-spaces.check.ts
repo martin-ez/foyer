@@ -5,6 +5,7 @@ import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
 import {
   bundleBuildTimeout,
+  closeMenuOf,
   fingerOn,
   goTo,
   hasColumns,
@@ -297,6 +298,63 @@ test("a space gets another colour from its menu, which Ctrl Z takes back", async
   await moreFor(page, "space").click();
   await expect(colourNow).toHaveAccessibleName("Colour: Moss");
 });
+
+test("a space gets an icon from its menu, which takes the place of its tab, and goes back to none", async ({
+  page,
+}, testInfo) => {
+  await pickIcons(page);
+  await page.getByRole("button", { name: "Icon", exact: true }).click();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-space-icons");
+});
+
+test("a space gets an icon from its menu on a computer's screen too", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await pickIcons(page);
+});
+
+async function pickIcons(page: Page) {
+  const icon = (name: string) => page.getByRole("radio", { name, exact: true });
+  const openIcons = async () => {
+    await moreFor(page, "space").click();
+    await page.getByRole("button", { name: "Icon", exact: true }).click();
+  };
+  const inMenu = async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("group", { name: "This space" })).toBeHidden();
+    await openMenu(page);
+    await untilNothingMoves(page);
+    const drawn = await menuOf(page).getByRole("button", { name: "Garden" }).screenshot();
+    if (await closeMenuOf(page).isVisible()) await closeMenuOf(page).click();
+    await untilNothingMoves(page);
+    return drawn.toString("base64");
+  };
+  await goTo(page, "Garden");
+  await openIcons();
+  await expect(icon("Flower")).toBeChecked();
+  const flower = await inMenu();
+
+  await openIcons();
+  await icon("Tent").click();
+  await expect(icon("Tent")).toBeChecked();
+  await icon("Star").focus();
+  await page.keyboard.press("Space");
+  await expect(icon("Star")).toBeChecked();
+  const star = await inMenu();
+
+  await openIcons();
+  await icon("No icon, only its colour").click();
+  await expect(icon("No icon, only its colour")).toBeChecked();
+  const tab = await inMenu();
+  expect(new Set([flower, star, tab]).size).toBe(3);
+
+  await page.keyboard.press("Control+z");
+  await openIcons();
+  await expect(icon("Star")).toBeChecked();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+}
 
 test("an item's menu gives it an icon and another space", async ({ page }, testInfo) => {
   await openAddressOf(page, "Dinner menu");

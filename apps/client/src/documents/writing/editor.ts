@@ -755,6 +755,13 @@ export class Editor {
     this.#undo.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
   }
 
+  /** Gives a space an icon, or none, for everyone who sees it. */
+  setSpaceIcon(spaceId: string, icon: ItemIcon | null) {
+    const picked = icon ?? "";
+    if (this.#view.item(spaceId)?.icon === picked) return;
+    this.#undo.make(changeIcon(spaceId, picked));
+  }
+
   /** Shares a space with everyone, or while it holds nothing, makes it private again. */
   setSpaceShared(spaceId: string, shared: boolean) {
     this.#undo.make(change({ case: "spaceSetShared", value: { spaceId, shared } }));

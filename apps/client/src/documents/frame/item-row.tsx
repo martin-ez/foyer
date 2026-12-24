@@ -3,10 +3,11 @@ import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue, Pen } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
+import type { ItemIcon } from "../design/icons";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { MarkedWords } from "../design/marked-words";
-import { ItemMark, SpaceTab } from "../design/marks";
+import { ItemMark, SpaceMark, SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
@@ -148,10 +149,11 @@ export function TickedRow({
   );
 }
 
-/** A space in a list, by its tab and what it `says` of who sees it. */
+/** A space in a list, by its icon or its tab, and what it `says` of who sees it. */
 export function SpaceRow({
   name,
   hue,
+  icon,
   says,
   marked,
   said,
@@ -159,6 +161,7 @@ export function SpaceRow({
 }: {
   name: string;
   hue: Hue;
+  icon: ItemIcon | null;
   says: string;
   marked?: Stretch | undefined;
   said?: Said | undefined;
@@ -168,7 +171,7 @@ export function SpaceRow({
   return (
     <Pressable role="link" onPress={onOpen} {...opensWithEnter(onOpen)} style={styles.row}>
       <View style={styles.tab}>
-        <SpaceTab hue={hue} size="tall" />
+        <SpaceMark icon={icon} hue={hue} />
       </View>
       <View style={styles.words}>
         <Words kind="item">

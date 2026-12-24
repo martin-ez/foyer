@@ -130,9 +130,15 @@ export function hueOf(view: HouseholdView, spaceId: string): Hue {
   return isSpaceColour(colour) ? colour : "inbox";
 }
 
-/** The icon someone picked for an item, or null for none, or one this app doesn't know. */
+/** The icon someone picked for an item or a space, or null for none, or one this app doesn't know. */
 export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
   return icon in itemIcons ? (icon as ItemIcon) : null;
+}
+
+/** The icon someone picked for a space, or null for one that shows its tab. */
+export function iconOfSpace(view: HouseholdView, spaceId: string): ItemIcon | null {
+  const space = view.item(spaceId);
+  return space ? iconOf(space) : null;
 }
 
 /** What a link to an item says. A device can't tell an item that was deleted from one its member

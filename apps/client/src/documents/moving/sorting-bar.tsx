@@ -59,11 +59,12 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
         </View>
       ) : (
         <SpaceTiles>
-          {spaces.map(({ id: spaceId, name, hue: its }) => (
+          {spaces.map(({ id: spaceId, name, hue: its, icon = null }) => (
             <SpaceTile
               key={spaceId}
               name={name}
               hue={its}
+              icon={icon}
               says={`Move to ${name}`}
               onPress={() => sorting.send(spaceId)}
             />
