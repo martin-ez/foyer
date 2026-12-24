@@ -67,6 +67,19 @@ name: In the new app, rows and events move by holding them, and a photo is added
 - tapOn: Add something
 - tapOn: Add a picture
 - waitForAnimationToEnd
+- takeScreenshot: picker-open
+- extendedWaitUntil:
+    visible: Nothing is called this
+    timeout: 1000
+    optional: true
+- tapOn:
+    point: 140,250
+- waitForAnimationToEnd
+- takeScreenshot: picker-photo-tapped
+- tapOn:
+    point: 735,75
+- waitForAnimationToEnd
+- takeScreenshot: picker-added
 - repeat:
     label: Add the first photo of the iPad's picker, trying again while the picker loads
     times: 4
