@@ -32,6 +32,7 @@ import { pullInk, strokesToRecord } from "./ink";
 import { moveDescriptionsIntoDocuments, spaceOfLine } from "./lists";
 import { type LiveConnection, LiveLane, type LivePlace, newLiveConnection } from "./live";
 import { beingRestored, CopyLoader, type LoadingCopy } from "./load-copy";
+import { isLocalBackend } from "./local";
 import { householdMigrations, migrate, migrateHousehold, runJobs } from "./migrations";
 import { isOfflineLocally, takeOfflineLocally } from "./offline";
 import type { GoogleCalendarListing, OtherCalendarsRefusal } from "./other-calendars";
@@ -441,15 +442,10 @@ export class Household extends DurableObject<Env> {
   /** Takes the members who signed in with an email offline on a local backend for some seconds, as
    *  if their devices lost their connection: closes their sync connections and refuses new ones.
    *  Zero seconds ends it. Does nothing on a deployed backend. */
-  takeOfflineLocally(email: string, seconds: number): void {
+  async takeOfflineLocally(email: string, seconds: number): Promise<void> {
+    if (!isLocalBackend()) return;
     const now = Date.now();
-    const members = this.ctx.storage.sql
-      .exec<{ id: string }>(
-        "SELECT id FROM members WHERE lower(email) = ?",
-        email.trim().toLowerCase(),
-      )
-      .toArray()
-      .map(({ id }) => id);
+    const members = this.#membersWith(email);
     for (const memberId of members) takeOfflineLocally(memberId, seconds, now);
     for (const socket of this.ctx.getWebSockets()) {
       const connection = socket.deserializeAttachment() as SyncConnection | null;
@@ -457,6 +453,18 @@ export class Household extends DurableObject<Env> {
       this.#live.closed(socket);
       closeIfOpen(socket, goingAwayCloseCode, "Taken offline for a check.");
     }
+    await this.#newStore().takeOfflineLocally(members, seconds);
+  }
+
+  /** Ends every session of the members who signed in with an email on a local backend, as if they
+   *  had signed out on each of their devices, and closes those devices' connections in both apps.
+   *  Does nothing on a deployed backend. */
+  async endSessionsLocally(email: string): Promise<void> {
+    if (!isLocalBackend()) return;
+    const members = this.#membersWith(email);
+    for (const memberId of members) this.#sessions.endAllOf(memberId);
+    for (const socket of this.ctx.getWebSockets()) this.#stillSignedIn(socket);
+    await this.#newStore().endSessionsLocally(members);
   }
 
   /** A page's strokes as a stroke fixture, or those of the page someone drew on last when none is
@@ -790,6 +798,16 @@ export class Household extends DurableObject<Env> {
         )
         .toArray(),
     };
+  }
+
+  #membersWith(email: string): string[] {
+    return this.ctx.storage.sql
+      .exec<{ id: string }>(
+        "SELECT id FROM members WHERE lower(email) = ?",
+        email.trim().toLowerCase(),
+      )
+      .toArray()
+      .map(({ id }) => id);
   }
 
   #newStore() {

@@ -48,6 +48,8 @@ const askingGoogle = [
   "apps/server/src/secrets",
 ];
 
+const runningLocally = ["apps/server/src/offline"];
+
 const copyingAndRestoring = [
   "apps/server/src/backups",
   "apps/server/src/load-copy",
@@ -71,6 +73,7 @@ const shared = [
   ...readingLanguages,
   ...readingCloudflaresUsage,
   ...askingGoogle,
+  ...runningLocally,
   ...copyingAndRestoring,
   ...runningTheChecks,
 ];

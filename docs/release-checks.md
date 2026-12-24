@@ -125,7 +125,7 @@ On the household's own Foyer, once [the switch's last step](switching.md#on-the-
 
 - **Signed in:** open Foyer on each device the household uses.
   - **Passes when** each opens the new app at the usual address, without signing in again.
-- **The iPad:** install the new app, calling the household. How to comes with #1221.
+- **The iPad:** install the new app, with `pnpm --filter @foyer/client ipad refresh --now` on the Mac.
   - **Passes when** it opens still signed in, and lists what today's app never sent from it, if there was anything.
 - **The Shortcut** that A already had, unchanged: capture a task with it.
   - **Passes when** the task is in A's Inbox in the new app within a few seconds.

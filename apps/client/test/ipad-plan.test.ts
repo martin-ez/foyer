@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  type App,
+  appInStatus,
   buildSettings,
   callsItsBackend,
   checkEvery,
+  commitsToInstall,
+  installedOver,
   isDue,
   jobPath,
   launchAgent,
   pickIPad,
   previewFor,
+  readInstalledFile,
   renewBefore,
   shouldWarn,
   signingAdvice,
@@ -18,6 +23,99 @@ import {
 const now = Date.parse("2026-12-13T12:00:00Z");
 const hour = 60 * 60 * 1000;
 const endingIn = (time: number) => ({ expires: new Date(now + time).toISOString() });
+
+const build = (app: App, commit: string, changed = false) => ({
+  app,
+  commit,
+  changed,
+  installedAt: "2026-12-11T12:00:00Z",
+  expires: "2026-12-18T12:00:00Z",
+});
+
+describe("appInStatus", () => {
+  it("reads which app the household uses from the backend's answer", () => {
+    const answer = (usualApp: string) => JSON.stringify({ app: "Foyer", storage: "ok", usualApp });
+
+    expect(appInStatus(answer("USUAL_APP_NEW"))).toBe("new");
+    expect(appInStatus(answer("USUAL_APP_TODAYS"))).toBe("todays");
+  });
+
+  it.each(["", "<html>", "null", '{"app":"Foyer"}', '{"usualApp":"USUAL_APP_UNSPECIFIED"}'])(
+    "knows when the answer doesn't say, as %j",
+    (answer) => {
+      expect(appInStatus(answer)).toBeUndefined();
+    },
+  );
+});
+
+describe("what's installed", () => {
+  it("is today's app in a file from before there were two", () => {
+    const { app: _, ...file } = build("todays", "a1");
+
+    expect(readInstalledFile(JSON.stringify(file))).toEqual({
+      ...build("todays", "a1"),
+      lastCommits: { todays: "a1" },
+    });
+    expect(readInstalledFile(JSON.stringify({ ...file, changed: true })).lastCommits).toEqual({});
+  });
+
+  it("is the new app in a trial's file from before the app was named there", () => {
+    const { app: _, ...file } = { ...build("new", "t1"), trial: "https://trial.example" };
+
+    expect(readInstalledFile(JSON.stringify(file))).toEqual({
+      ...build("new", "t1"),
+      trial: "https://trial.example",
+      lastCommits: {},
+    });
+  });
+
+  it("keeps the last commit of each app through a trial, and forgets the trial after it", () => {
+    const todays = installedOver(build("todays", "a1"), undefined);
+    const trial = installedOver({ ...build("new", "t1"), trial: "https://trial.example" }, todays);
+    const after = installedOver(build("todays", "d4"), trial);
+
+    expect(trial).toMatchObject({ trial: "https://trial.example", lastCommits: { todays: "a1" } });
+    expect(after).toEqual({ ...build("todays", "d4"), lastCommits: { todays: "d4" } });
+  });
+
+  it("keeps the last commit of each app, leaving out builds with uncommitted changes", () => {
+    const todays = installedOver(build("todays", "a1"), undefined);
+    const switched = installedOver(build("new", "b2"), todays);
+    const tried = installedOver(build("new", "c3", true), switched);
+
+    expect(readInstalledFile(JSON.stringify(tried))).toEqual({
+      ...build("new", "c3", true),
+      lastCommits: { todays: "a1", new: "b2" },
+    });
+  });
+});
+
+describe("commitsToInstall", () => {
+  const todays = installedOver(build("todays", "a1"), undefined);
+  const switched = installedOver(build("new", "b2"), todays);
+
+  it("installs main, or the last commit of the same app when main doesn't build", () => {
+    expect(commitsToInstall("todays", todays, "d4")).toEqual(["d4", "a1"]);
+    expect(commitsToInstall("new", switched, "d4")).toEqual(["d4", "b2"]);
+  });
+
+  it("goes back to today's app as the iPad last had it", () => {
+    expect(commitsToInstall("todays", switched, "d4")).toEqual(["a1", "d4"]);
+  });
+
+  it("ends a trial with main, then today's last commit, or the trial's own when there's none", () => {
+    const tried = { ...build("new", "t1"), trial: "https://trial.example" };
+
+    expect(commitsToInstall("todays", installedOver(tried, todays), "d4")).toEqual(["d4", "a1"]);
+    expect(commitsToInstall("todays", installedOver(tried, undefined), "d4")).toEqual(["d4", "t1"]);
+  });
+
+  it("has only main without another commit that worked", () => {
+    expect(commitsToInstall("todays", undefined, "d4")).toEqual(["d4"]);
+    expect(commitsToInstall("new", todays, "d4")).toEqual(["d4"]);
+    expect(commitsToInstall("todays", todays, "a1")).toEqual(["a1"]);
+  });
+});
 
 describe("isDue", () => {
   it("renews at once when these scripts installed nothing yet", () => {
@@ -248,16 +346,15 @@ describe("previewFor", () => {
 });
 
 describe("buildSettings", () => {
-  it("builds today's app for the household", () => {
-    expect(buildSettings(household, undefined)).toEqual({
-      EXPO_PUBLIC_BACKEND_URL: household,
-      EXPO_PUBLIC_IPAD_APP: "",
-      EXPO_PUBLIC_IPAD_TRIAL: "",
-    });
+  it("builds either app for the household", () => {
+    const settings = { EXPO_PUBLIC_BACKEND_URL: household, EXPO_PUBLIC_IPAD_TRIAL: "" };
+
+    expect(buildSettings(household, "todays")).toEqual({ ...settings, EXPO_PUBLIC_IPAD_APP: "" });
+    expect(buildSettings(household, "new")).toEqual({ ...settings, EXPO_PUBLIC_IPAD_APP: "new" });
   });
 
   it("builds the new app for a trial, which keeps its things apart", () => {
-    expect(buildSettings(household, preview)).toEqual({
+    expect(buildSettings(household, "new", preview)).toEqual({
       EXPO_PUBLIC_BACKEND_URL: preview,
       EXPO_PUBLIC_IPAD_APP: "new",
       EXPO_PUBLIC_IPAD_TRIAL: "1",

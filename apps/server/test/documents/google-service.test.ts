@@ -394,3 +394,32 @@ describe("the local address that lets the household turn on Google Calendar", ()
     expect(await theStore().allowsGoogleCalendar()).toBe(false);
   });
 });
+
+describe("the local address that connects a member to the fake Google", () => {
+  const visit = (email: string, origin = "http://localhost:8787", method = "POST") =>
+    exports.default.fetch(
+      new Request(
+        `${origin}/auth/dev/connect-google-calendar?email=${email}&time-zone=Europe/Madrid`,
+        { method, redirect: "manual" },
+      ),
+    );
+
+  it("connects them as Google's own page would, and lets the household use Google", async () => {
+    await theStore().allowGoogleCalendar(false);
+
+    const { status } = await visit("member@example.com");
+
+    expect(status).toBe(204);
+    expect(await state()).toBe(GoogleConnectionState.CONNECTED);
+    expect(await theStore().allowsGoogleCalendar()).toBe(true);
+  });
+
+  it("does nothing anywhere else, for anyone else, or unless it's a POST", async () => {
+    const elsewhere = await visit("member@example.com", "https://foyer.test");
+    const stranger = await visit("stranger@example.com");
+    const asked = await visit("member@example.com", undefined, "GET");
+
+    expect([elsewhere.status, stranger.status, asked.status]).toEqual([404, 400, 405]);
+    expect(await state()).toBeUndefined();
+  });
+});

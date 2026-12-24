@@ -19,6 +19,7 @@ const preview = "https://preview-foyer.home.workers.dev";
 const day = 24 * 60 * 60 * 1000;
 
 const standIns = {
+  curl: `echo '{"usualApp":"USUAL_APP_TODAYS"}'`,
   pnpm: "exit 0",
   security: 'cp "$4" "$6"',
   plutil: `case "$2" in
@@ -136,7 +137,9 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
     expect(exitCode).toBe(0);
     expect(onTheIPad()).toBe(trial);
     expect(installed()).toMatchObject({ commit: tried, changed: false, trial: preview });
-    expect(ipad(["status"]).said).toContain(`Trial: it's the new app, calling ${preview}.`);
+    const { said: status } = ipad(["status"]);
+    expect(status).toContain("Installed: the new app at");
+    expect(status).toContain(`Trial: it calls ${preview}.`);
   });
 
   it("calls the preview it's given", () => {
@@ -155,6 +158,13 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
 
     expect(onTheIPad()).toBe(trial);
     expect(installed()).toMatchObject({ commit: tried, trial: preview });
+  });
+
+  it("goes on while its signature isn't due, though the household uses today's app", () => {
+    ipad(["trial"]);
+
+    expect(ipad(["refresh"], { from: job }).said).toContain("Nothing to renew");
+    expect(onTheIPad()).toBe(trial);
   });
 
   it("ends with the latest main's app of today, which the job renews again", () => {

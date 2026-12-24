@@ -7,15 +7,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  appInStatus,
   buildSettings,
   callsItsBackend,
   checkEvery,
+  commitsToInstall,
   exitCodes,
+  installedOver,
   isDue,
   jobPath,
   launchAgent,
   pickIPad,
   previewFor,
+  readInstalledFile,
   renewBefore,
   shouldWarn,
   signingAdvice,
@@ -42,6 +46,7 @@ const appConfig = JSON.parse(fs.readFileSync(path.join(client, "app.json"), "utf
 const hours = checkEvery / 3600;
 const days = renewBefore / (24 * 3600 * 1000);
 const seeDocs = "docs/installing.md explains how.";
+const names = { todays: "today's app", new: "the new app" };
 
 class Failure extends Error {
   /** @param {string} message @param {number} [exitCode] */
@@ -69,14 +74,17 @@ try {
 }
 
 /**
- * Builds this checkout's release build, signs it afresh and installs it on the iPad.
+ * Builds the app the household uses, as this checkout has it, signs it afresh and installs it on
+ * the iPad. `EXPO_PUBLIC_IPAD_APP` picks the app instead when it's set: `new`, or nothing.
  * @param {string[]} options
  */
 function install(options) {
   const config = readConfig();
   const preview = options[0] === "--trial" ? pickPreview(config, options[1]) : undefined;
-  const settings = buildSettings(config.backend, preview);
   const ipad = findIPad(config.ipad);
+  const before = readInstalled();
+  const app = preview ? "new" : (config.app ?? householdsApp(config, before));
+  const settings = buildSettings(config.backend, app, preview);
   rotateBuildLog();
   const commit = run("git", ["rev-parse", "HEAD"]).trim();
   const changed = run("git", ["status", "--porcelain"]).trim() !== "";
@@ -87,28 +95,26 @@ function install(options) {
     ["exec", "expo", "prebuild", "--platform", "ios", "--clean"],
     { cwd: client, env: { ...settings, CI: "1", EXPO_NO_GIT_STATUS: "1", EXPO_NO_TELEMETRY: "1" } },
   );
-  const app = buildWithNewSignature(config, ipad, settings);
-  if (
-    !callsItsBackend(fs.readFileSync(path.join(app.path, "main.jsbundle")), config.backend, preview)
-  ) {
+  const build = buildWithNewSignature(config, ipad, settings);
+  const bundle = fs.readFileSync(path.join(build.path, "main.jsbundle"));
+  if (!callsItsBackend(bundle, config.backend, preview)) {
     throw new Failure(
       `The app that was built doesn't call ${preview ?? config.backend} alone, so it wasn't installed.`,
     );
   }
   step(`Installing it on ${ipad.name}`, "xcrun", [
-    ...["devicectl", "device", "install", "app", "--device", ipad.id, app.path],
+    ...["devicectl", "device", "install", "app", "--device", ipad.id, build.path],
     ...["--timeout", "600"],
   ]);
-  const installed = {
-    commit,
-    changed,
-    installedAt: new Date().toISOString(),
-    expires: app.expires,
-    ...(preview ? { trial: preview } : {}),
-  };
+  const installedAt = new Date().toISOString();
+  const { expires } = build;
+  const installed = installedOver(
+    { app, commit, changed, installedAt, expires, ...(preview ? { trial: preview } : {}) },
+    before,
+  );
   fs.mkdirSync(support, { recursive: true });
   fs.writeFileSync(installedFile, `${JSON.stringify(installed, null, 2)}\n`);
-  say(`Installed ${describe(installed)} on ${ipad.name}, signed until ${when(app.expires)}.`);
+  say(`Installed ${describe(installed)} on ${ipad.name}, signed until ${when(expires)}.`);
 }
 
 /**
@@ -124,21 +130,21 @@ function trial([named]) {
   }
   inJobCheckout(config, () => {
     run("git", ["fetch", "--quiet", root, "HEAD"], jobCheckout);
-    installCommit(config, run("git", ["rev-parse", "HEAD"]).trim(), preview);
+    installCommit(config, run("git", ["rev-parse", "HEAD"]).trim(), "new", preview);
   });
   say("The job renews the trial until `pnpm --filter @foyer/client ipad today` puts today's back.");
 }
 
-/** Ends the trial: installs the latest `main`'s app of today again, which the job goes on renewing. */
+/** Ends the trial: installs today's app again, which the job goes on renewing. */
 function today() {
   const config = readConfig();
-  inJobCheckout(config, () => installMain(config, readInstalled()));
+  inJobCheckout(config, () => installMain(config, readInstalled(), "todays"));
 }
 
 /**
- * What the scheduled job runs: when the signature is due for renewal, or with `--now`, installs
- * the latest `main` again, or the last build that worked when `main` doesn't build. During a trial,
- * installs the trial's commit again.
+ * What the scheduled job runs: when the signature is due for renewal, when the household uses the
+ * other app, or with `--now`, installs the app the household uses. During a trial, installs the
+ * trial's commit again, whichever the household uses.
  * @param {string[]} options
  */
 function refresh(options) {
@@ -146,19 +152,28 @@ function refresh(options) {
     refreshInJobCheckout(options);
     return;
   }
+  const config = readConfig();
   const installed = readInstalled();
-  if (!options.includes("--now") && !isDue(installed, Date.now())) {
+  const app = installed?.trial ? "new" : householdsApp(config, installed);
+  const changesOver = installed !== undefined && installed.app !== app;
+  if (!options.includes("--now") && !changesOver && !isDue(installed, Date.now())) {
     say(`Nothing to renew: the iPad app is signed until ${when(installed?.expires)}.`);
     return;
   }
   const unlock = lock();
   try {
-    renew(installed);
+    findIPad(config.ipad);
+    rotateBuildLog();
+    if (installed?.trial) installCommit(config, installed.commit, app, installed.trial);
+    else installMain(config, installed, app);
   } catch (error) {
     if (!(error instanceof Failure)) throw error;
-    if (shouldWarn(installed, Date.now(), error.exitCode === exitCodes.signing)) {
+    const [why] = error.message.split("\n");
+    if (changesOver && error.exitCode !== exitCodes.away) {
+      notify(`The iPad still has ${names[installed.app]}: installing ${names[app]} failed. ${why}`);
+    } else if (shouldWarn(installed, Date.now(), error.exitCode === exitCodes.signing)) {
       const ends = installed ? `stops opening ${when(installed.expires)}` : "isn't installed";
-      notify(`The iPad app ${ends}: renewing it failed. ${error.message.split("\n")[0]}`);
+      notify(`The iPad app ${ends}: renewing it failed. ${why}`);
     }
     throw error;
   } finally {
@@ -166,42 +181,35 @@ function refresh(options) {
   }
 }
 
-/** @param {ReturnType<typeof readInstalled>} installed */
-function renew(installed) {
-  const config = readConfig();
-  findIPad(config.ipad);
-  rotateBuildLog();
-  if (installed?.trial) installCommit(config, installed.commit, installed.trial);
-  else installMain(config, installed);
-}
-
 /**
  * @param {Config} config
  * @param {ReturnType<typeof readInstalled>} installed
+ * @param {App} app
  */
-function installMain(config, installed) {
+function installMain(config, installed, app) {
   say("Fetching main…");
   run("git", ["fetch", "--quiet", "origin", "main"], jobCheckout);
   const main = run("git", ["rev-parse", "FETCH_HEAD"], jobCheckout).trim();
+  const [commit = main, other] = commitsToInstall(app, installed, main);
   try {
-    installCommit(config, main);
+    installCommit(config, commit, app);
   } catch (error) {
-    const lastCommitted = installed?.changed ? undefined : installed?.commit;
-    if (!(error instanceof Failure) || error.exitCode !== exitCodes.build) throw error;
-    if (!lastCommitted || lastCommitted === main) throw error;
-    say(
-      `main doesn't build, so this installs the last build that did, ${lastCommitted.slice(0, 7)}.`,
+    if (!(error instanceof Failure) || error.exitCode !== exitCodes.build || !other) throw error;
+    const [failed, next] = [commit, other].map((each) =>
+      each === main ? "main" : each.slice(0, 7),
     );
-    installCommit(config, lastCommitted);
+    say(`${failed} doesn't build, so this installs ${next}.`);
+    installCommit(config, other, app);
   }
 }
 
 /**
  * @param {Config} config
  * @param {string} commit
+ * @param {App} app
  * @param {string} [preview]
  */
-function installCommit(config, commit, preview) {
+function installCommit(config, commit, app, preview) {
   run("git", ["checkout", "--quiet", "--force", "--detach", commit], jobCheckout);
   step(
     `Installing the dependencies of ${commit.slice(0, 7)}`,
@@ -210,7 +218,9 @@ function installCommit(config, commit, preview) {
     { cwd: jobCheckout },
   );
   const args = preview ? ["install", "--trial", preview] : ["install"];
-  const exitCode = runScriptOf(jobCheckout, args, { ...process.env, ...configEnv(config) });
+  const { EXPO_PUBLIC_IPAD_APP } = buildSettings(config.backend, app, preview);
+  const env = { ...process.env, ...configEnv(config), EXPO_PUBLIC_IPAD_APP };
+  const exitCode = runScriptOf(jobCheckout, args, env);
   if (exitCode !== 0) throw new Failure(`Installing ${commit.slice(0, 7)} failed.`, exitCode);
 }
 
@@ -326,7 +336,7 @@ function status() {
   if (installed) {
     const expires = Date.parse(installed.expires);
     say(`Installed: ${describe(installed)}, on ${when(installed.installedAt)}.`);
-    if (installed.trial) say(`Trial: it's the new app, calling ${installed.trial}.`);
+    if (installed.trial) say(`Trial: it calls ${installed.trial}.`);
     say(
       expires < Date.now()
         ? `Signed until: ${when(installed.expires)}, so the app no longer opens.`
@@ -338,7 +348,8 @@ function status() {
   say(`What the job did: ${jobLog}. The last build's output: ${buildLog}.`);
 }
 
-/** @typedef {{ team: string, backend: string, ipad: string | undefined }} Config */
+/** @typedef {import("./ipad-plan.mjs").App} App */
+/** @typedef {{ team: string, backend: string, app: App | undefined, ipad: string | undefined }} Config */
 
 /** @returns {Config} */
 function readConfig() {
@@ -352,7 +363,31 @@ function readConfig() {
   if (!backend?.startsWith("https://")) {
     throw new Failure(`Set EXPO_PUBLIC_BACKEND_URL to the household's address. ${seeDocs}`);
   }
-  return { team, backend, ipad: process.env.IPAD || undefined };
+  const asked = process.env.EXPO_PUBLIC_IPAD_APP;
+  const app = asked === undefined ? undefined : asked === "new" ? "new" : "todays";
+  return { team, backend, app, ipad: process.env.IPAD || undefined };
+}
+
+/**
+ * @param {Config} config
+ * @param {ReturnType<typeof readInstalled>} installed
+ * @returns {App}
+ */
+function householdsApp(config, installed) {
+  const address = new URL("/foyer.status.v1.StatusService/GetStatus", config.backend);
+  const { stdout } = spawnSync(
+    "curl",
+    [
+      ...["--silent", "--fail", "--max-time", "30", "--data", "{}"],
+      ...["--header", "Content-Type: application/json", address.href],
+    ],
+    { encoding: "utf8" },
+  );
+  const app = appInStatus(stdout ?? "");
+  if (app) return app;
+  const last = installed?.app ?? "todays";
+  say(`The household's backend didn't say which app it uses, so this keeps to ${names[last]}.`);
+  return last;
 }
 
 /** @param {Config} config @returns {Record<string, string>} */
@@ -388,7 +423,8 @@ function findIPad(wanted) {
  */
 function buildWithNewSignature(config, ipad, settings) {
   const checkout = createHash("sha256").update(root).digest("hex").slice(0, 12);
-  const derivedData = path.join(support, "builds", checkout);
+  const kind = settings.EXPO_PUBLIC_IPAD_APP === "new" ? `${checkout}-new` : checkout;
+  const derivedData = path.join(support, "builds", kind);
   const app = path.join(
     derivedData,
     "Build",
@@ -524,18 +560,17 @@ function isRunning(pid) {
   }
 }
 
-/** @returns {{ commit: string, changed: boolean, installedAt: string, expires: string, trial?: string } | undefined} */
 function readInstalled() {
   try {
-    return JSON.parse(fs.readFileSync(installedFile, "utf8"));
+    return readInstalledFile(fs.readFileSync(installedFile, "utf8"));
   } catch {
     return undefined;
   }
 }
 
-/** @param {{ commit: string, changed: boolean }} installed */
-function describe(installed) {
-  return `${installed.commit.slice(0, 7)}${installed.changed ? " with uncommitted changes" : ""}`;
+/** @param {import("./ipad-plan.mjs").Installed} installed */
+function describe({ app, commit, changed }) {
+  return `${names[app]} at ${commit.slice(0, 7)}${changed ? " with uncommitted changes" : ""}`;
 }
 
 function run(/** @type {string} */ command, /** @type {string[]} */ args, cwd = root) {

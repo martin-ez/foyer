@@ -96,6 +96,11 @@ export class Sessions {
     this.#sql.exec("DELETE FROM sessions WHERE token_hash = ?", await hashSecret(token));
   }
 
+  /** Ends every session of a member. */
+  endAllOf(memberId: string): void {
+    this.#sql.exec("DELETE FROM sessions WHERE member_id = ?", memberId);
+  }
+
   #live(by: "id" | "token_hash", value: string): LiveSession | null {
     const [session] = this.#sql
       .exec<{ id: string; last_used_at: number; member_id: string; name: string; email: string }>(

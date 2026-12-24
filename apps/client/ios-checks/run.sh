@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 
 backend="${EXPO_PUBLIC_BACKEND_URL:-http://localhost:8787}"
 expo_server="http://localhost:${RCT_METRO_PORT:-8081}"
+todays_expo_server="http://localhost:${TODAYS_METRO_PORT:-8082}"
+saved_token=$(sed -n 's/^RESTORE_TOKEN=//p' ../server/.dev.vars 2>/dev/null | tr -d "\"'") || true
+restore_token="${RESTORE_TOKEN-$saved_token}"
 
 fail() {
   echo "$1" >&2
@@ -27,6 +30,13 @@ curl -s -o /dev/null --max-time 5 "$backend" ||
   fail "The local backend doesn't answer at $backend."
 curl -s -o /dev/null --max-time 5 "$expo_server/status" ||
   fail "Expo's development server doesn't answer at $expo_server."
+case "$*" in
+  *ios-checks/switch*)
+    curl -s -o /dev/null --max-time 5 "$todays_expo_server/status" ||
+      fail "Expo's development server for today's app doesn't answer at $todays_expo_server."
+    [ -n "$restore_token" ] || fail "RESTORE_TOKEN isn't set in apps/server/.dev.vars."
+    ;;
+esac
 
 open_foyer_links_without_asking
 
@@ -35,7 +45,8 @@ rm -rf ios-checks/results ios-checks/screenshots
 status=0
 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
   maestro test --test-output-dir ios-checks/results \
-  -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" "$@" || status=$?
+  -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" \
+  -e TODAYS_EXPO_SERVER="$todays_expo_server" -e RESTORE_TOKEN="$restore_token" "$@" || status=$?
 mkdir -p ios-checks/screenshots
 find ios-checks/results -path "*/takeScreenshot/*.png" -exec cp {} ios-checks/screenshots/ \;
 exit "$status"
