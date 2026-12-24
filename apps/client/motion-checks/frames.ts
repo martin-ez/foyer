@@ -17,15 +17,16 @@ export type Work = "script" | "style" | "layout" | "paint" | "gc";
 
 /** How one move went, on the screen and on the page's main thread, in milliseconds. */
 export type Motion = {
-  /** From the touch to the first frame shown after it. */
+  /** From the touch, or from the end of the hold it starts with, to the first frame shown after. */
   response: number;
   /** From the touch to the last change on the page. */
   duration: number;
   /** The frames shown while it moved, and those dropped. */
   shown: number;
   dropped: number;
-  /** The longest time between two frames shown while it moved, unless it paused with nothing to
-   *  draw: the worst stutter. */
+  /** The longest wait for a frame once the first was shown: the worst stutter. It starts from the
+   *  frame before, or, after a pause with nothing to draw, from when the page next had something
+   *  to draw or a long task held it up. */
   longestGap: number;
   /** The main thread's longest task while it moved, and the time it spent on each kind of work. */
   longestTask: number;
@@ -56,10 +57,14 @@ const workOf: Record<string, Work> = {
 
 const shownStates = new Set(["STATE_PRESENTED_ALL", "STATE_PRESENTED_PARTIAL"]);
 const lastFrameAfter = 200_000;
+const touches = new Set(["pointerdown", "pointermove", "keydown"]);
+const refresh = 17_000;
+const longTask = 50_000;
 
 /** The moves a trace holds, one for each `performance.measure` whose name starts with `prefix`,
- *  measured from the touch to the last change on the page, in the order they were made. */
-export function motionsIn(events: readonly TraceEvent[], prefix: string): Motion[] {
+ *  measured from the touch to the last change on the page, in the order they were made. When they
+ *  start with a hold of `hold` milliseconds, their response counts from its end. */
+export function motionsIn(events: readonly TraceEvent[], prefix: string, hold = 0): Motion[] {
   const windows = windowsIn(events, prefix);
   const [first] = windows;
   if (!first) return [];
@@ -77,10 +82,12 @@ export function motionsIn(events: readonly TraceEvent[], prefix: string): Motion
     const until = lastFrame && lastFrame.at - end < lastFrameAfter ? lastFrame.at : end;
     const during = after.filter((frame) => frame.at <= until);
     const shown = during.filter((frame) => frame.state === "shown").map((frame) => frame.at);
-    const gaps = stutters(during);
+    const asked = start + hold * 1_000;
+    const answered = shown.find((at) => at > asked) ?? Math.max(until, asked);
     const busy = tasks.filter((task) => task.ts < until && task.ts + (task.dur ?? 0) > start);
+    const gaps = stutters(during, freezesIn(busy, during));
     return {
-      response: ms((shown[0] ?? until) - start),
+      response: ms(answered - asked),
       duration: ms(end - start),
       shown: shown.length,
       dropped: during.filter((frame) => frame.state === "dropped").length,
@@ -94,36 +101,62 @@ export function motionsIn(events: readonly TraceEvent[], prefix: string): Motion
 function windowsIn(events: readonly TraceEvent[], prefix: string) {
   const user = events.filter((e) => e.cat === "blink.user_timing" && e.name.startsWith(prefix));
   return slicesOf(user)
-    .map(({ begin, end }) => ({ pid: begin.pid, tid: begin.tid, start: begin.ts, end }))
+    .map(({ begin: { pid, tid, ts }, end }) => {
+      const touched = events.filter((e) => isTouch(e, pid, tid) && e.ts >= ts && e.ts <= end);
+      const start = touched.length > 0 ? Math.min(...touched.map((e) => e.ts)) : ts;
+      return { pid, tid, start, end };
+    })
     .sort((a, b) => a.start - b.start);
+}
+
+function isTouch(e: TraceEvent, pid: number, tid: number): boolean {
+  if (e.name !== "EventDispatch" || e.pid !== pid || e.tid !== tid) return false;
+  const { type = "" } = (e.args?.data ?? {}) as { type?: string };
+  return touches.has(type);
 }
 
 function framesOf(events: readonly TraceEvent[], pid: number): Frame[] {
   const reports = events.filter((e) => e.name === "PipelineReporter" && e.pid === pid);
   return slicesOf(reports)
-    .flatMap(({ begin, end }) => {
+    .map(({ begin, end }) => {
       const { state = "" } = (begin.args?.frame_reporter ?? {}) as { state?: string };
-      return [{ at: end, state: stateOf(state) }];
+      return { from: begin.ts, at: end, state: stateOf(state) };
     })
     .sort((a, b) => a.at - b.at);
 }
 
-type Frame = { at: number; state: "shown" | "dropped" | "idle" };
+type Frame = { from: number; at: number; state: "shown" | "dropped" | "idle" };
 
 function stateOf(state: string): Frame["state"] {
   if (state === "STATE_NO_UPDATE_DESIRED") return "idle";
   return shownStates.has(state) ? "shown" : "dropped";
 }
 
-function stutters(frames: readonly Frame[]): number[] {
+function freezesIn(tasks: readonly TraceEvent[], frames: readonly Frame[]): Frame[] {
+  const wanted = frames.filter((frame) => frame.state !== "idle");
+  const freezes: Frame[] = [];
+  for (const { ts, dur = 0 } of [...tasks].sort((a, b) => b.ts - a.ts)) {
+    const task: Frame = { from: ts, at: ts + dur, state: "dropped" };
+    const isNext = ({ from, at }: Frame) => at >= task.at && from <= task.at + refresh;
+    if (dur >= longTask && [...wanted, ...freezes].some(isNext)) freezes.push(task);
+  }
+  return freezes;
+}
+
+function stutters(frames: readonly Frame[], freezes: readonly Frame[]): number[] {
+  const isFrozen = (idle: Frame) =>
+    freezes.some(({ from, at }) => from < idle.at && at > idle.from);
   const gaps: number[] = [];
-  let last: number | null = null;
-  for (const frame of frames) {
-    if (frame.state === "idle") last = null;
-    else if (frame.state === "shown") {
-      if (last !== null) gaps.push(frame.at - last);
-      last = frame.at;
-    }
+  let shownAt: number | null = null;
+  let dueSince: number | null = null;
+  for (const frame of [...frames, ...freezes].sort((a, b) => a.at - b.at)) {
+    if (frame.state === "shown") {
+      if (dueSince !== null) gaps.push(frame.at - dueSince);
+      shownAt = frame.at;
+      dueSince = frame.at;
+    } else if (frame.state === "idle") {
+      if (!isFrozen(frame)) dueSince = null;
+    } else if (shownAt !== null) dueSince ??= Math.max(frame.from, shownAt);
   }
   return gaps;
 }
@@ -180,9 +213,9 @@ function ms(microseconds: number): number {
   return Math.round(microseconds / 100) / 10;
 }
 
-/** The worst gap of a move made several times: the median of each time's, the higher of the middle
- *  two when it was made an even number of times, or 0 when it wasn't made. */
-export function worstGapOf(motions: readonly Motion[]): number {
-  const gaps = motions.map((motion) => motion.longestGap).sort((a, b) => a - b);
-  return gaps[Math.floor(gaps.length / 2)] ?? 0;
+/** The median of a number of a move made several times, which `pick` gives for each time: the higher
+ *  of the middle two when it was made an even number of times, or 0 when it wasn't made. */
+export function medianOf(motions: readonly Motion[], pick: (motion: Motion) => number): number {
+  const sorted = motions.map(pick).sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }

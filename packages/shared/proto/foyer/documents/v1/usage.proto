@@ -6,8 +6,8 @@ import "google/protobuf/timestamp.proto";
 
 // Reports how much of the free plan Foyer runs on is used.
 service UsageService {
-  // Returns today's use of each daily limit, and the storage used in total, to any member. A number
-  // the backend can't read is left out.
+  // Returns today's use of each daily limit, and what's stored in total, to any member. A number the
+  // backend can't read is left out.
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
 }
 
@@ -28,6 +28,8 @@ message GetUsageResponse {
   google.protobuf.Timestamp read_at = 6;
   // When the daily limits start again: the next midnight UTC.
   google.protobuf.Timestamp limits_lift_at = 7;
+  // Bytes the household's pictures take, against the most they may. They count towards `storage` too.
+  LimitUse pictures = 8;
 }
 
 // How much of one of the free plan's limits is used.

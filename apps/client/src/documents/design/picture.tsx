@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Colours } from "./colours";
 import { useDesign } from "./design";
 import { Drawing } from "./drawing";
@@ -6,7 +7,7 @@ import { lines } from "./tokens";
 
 /** One of the pictures on buttons and in the menu, `size` points wide before it grows with the
  *  text, in the colour `tone` names. */
-export function Picture({
+export const Picture = memo(function Picture({
   icon,
   size = 24,
   line = "icon",
@@ -24,4 +25,4 @@ export function Picture({
       <path d={icons[icon]} stroke={design.colours[tone]} strokeWidth={lines[line]} />
     </Drawing>
   );
-}
+});

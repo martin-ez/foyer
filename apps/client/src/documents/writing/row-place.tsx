@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useDeferredValue, useState } from "react";
 import { type PointerEvent, type StyleProp, View, type ViewStyle } from "react-native";
 import { stylesFrom } from "../design/design";
 import { useIsOpened } from "../frame/parts";
@@ -52,14 +52,14 @@ export function RowPlace({
   const styles = useStyles();
   const holding = useHolding();
   const held = useRowHeld(id);
-  const isMoving = useRead(holding.held, (now) => now !== null);
   const isChoosing = useRead(holding.chosen, (now) => now !== null);
   const sorted = useSorted(paper, isInner ? parentId : id);
   const fading = useFadingStyle(sorted === "faded");
   const isOn = useOn(at) !== null;
   const isOpened = useIsOpened(id, place);
   const [isPointedAt, setPointedAt] = useState(false);
-  const isPointed = isPointedAt && !isMoving && sorted === null;
+  const isFree = useRead(holding.held, (now) => isPointedAt && now === null);
+  const isPointed = useDeferredValue(isFree) && sorted === null;
   const showsArrow = opens && !isOpened && !isChoosing && (isOn || isPointed);
   return (
     <View

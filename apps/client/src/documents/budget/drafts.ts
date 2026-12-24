@@ -21,8 +21,9 @@ import { changesWords, statementDay } from "./budget-words";
 /** The draft someone has just started, whose name is ready for them to change, or null. */
 export const justStarted = new Store<string | null>(null);
 
-/** A draft or an earlier plan in the list of them: what it's called, and what's said under that. */
-export type Listed = { id: string; name: string; says: string };
+/** A draft or an earlier plan in the list of them: what it's called, and what's said under that,
+ *  in pieces. */
+export type Listed = { id: string; name: string; says: string[] };
 
 /** The drafts to go on with, but for the one that's open, and every earlier plan, the last first. */
 export function draftsListed(
@@ -36,7 +37,7 @@ export function draftsListed(
       .filter(({ id }) => id !== view.draft?.id)
       .map(({ id, name, madeBy }) => {
         const changes = rowsWithDraft(rows, id, today)?.changes ?? 0;
-        return { id, name, says: `By ${household.nameOf(madeBy)} · ${changesWords(changes)}` };
+        return { id, name, says: [`By ${household.nameOf(madeBy)}`, changesWords(changes)] };
       }),
     earlier: [...rows.budgetVersion.values()]
       .sort((one, other) => madeAt(other) - madeAt(one))
@@ -45,7 +46,7 @@ export function draftsListed(
         return {
           id,
           name: `Before “${draftName}”`,
-          says: `The plan until ${untilOf(version, today)}`,
+          says: [`The plan until ${untilOf(version, today)}`],
         };
       }),
   };

@@ -12,6 +12,18 @@ The household's Foyer runs on Cloudflare, at `https://foyer.<subdomain>.workers.
 
 To change what a build does, change the `deploy` script rather than the dashboard, so the change goes through a pull request.
 
+## First setup
+
+A Cloudflare account that never ran Foyer needs these, in this order. The first build fails, and passes once it's retried at the end:
+
+1. **Turn on R2 and create the `foyer-backups` bucket,** as [Backups](#backups) says.
+2. **Create the Google OAuth client,** with the first two steps of [Google sign-in](#google-sign-in).
+3. **Import the repository.** In the Cloudflare dashboard, under Workers & Pages, select Create application, then GitHub and the repository, and give it the settings above. This creates the Worker and starts a build at once, which fails because the Worker has no secrets yet.
+4. **Set the three secrets that deploys need,** `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, in the Worker's settings, under Variables and Secrets. [Who can sign in](#who-can-sign-in) says what the first one holds. Choose the type Secret for each, since the dashboard adds a plain-text variable by default. A variable doesn't work, even for the client's id, which isn't secret: the build still fails because the secret is missing, and each deploy replaces the Worker's variables with those in `wrangler.jsonc`. If one is already there as a variable, delete it first.
+5. **Retry the build.** In the Worker's Deployments tab, open the build history, and select Retry build from the failed build's menu.
+
+Google Calendar, Usage and the preview each need a little more, which their sections below explain.
+
 ## The web app
 
 The `deploy` and `preview` scripts first export the web app with Expo, into `apps/client/dist`, and the Worker deploys it as its static assets:
@@ -120,6 +132,18 @@ On your computer, sign in to Cloudflare once with `pnpm --filter @foyer/server e
 - **`CLOUDFLARE_ACCOUNT_ID`:** the account's id, shown on the dashboard's Workers & Pages overview.
 
 The preview takes its secrets, `HOUSEHOLD_MEMBERS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and Usage's optional `CLOUDFLARE_ANALYTICS_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, from the previews' base configuration, set with `pnpm --filter @foyer/server exec wrangler preview base-config secret put <NAME>`. The script checks the first three before it deletes or deploys anything, and names any that are missing.
+
+## A Cloudflare token for agents
+
+Agents in cloud sessions use a Cloudflare token to read the logs of the household's builds, and to run Wrangler's commands, such as listing the previews' secrets. It's saved in the cloud environment's credentials, for `api.cloudflare.com`.
+
+It has to be a user token. In the Cloudflare dashboard, under My Profile and then API Tokens, create a custom token for the account Foyer runs on. With an account token, from Manage account, Wrangler works but the logs don't: [Cloudflare's builds API](https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/) answers "Invalid token". Give it these permissions:
+
+- **Workers Builds Configuration: Read,** for the builds and their logs.
+- **Workers Scripts: Edit,** for Wrangler's commands, and for the Worker's tag, which the builds API asks for instead of its name. It can change the household's Worker too.
+- **Account Settings: Read, User Details: Read and Memberships: Read,** for Wrangler to find the account and who the token belongs to.
+
+No token lets a cloud session deploy the preview itself, so agents use the pull request's [labels](#previewing-a-branch) for that.
 
 ## Converting to the new app
 

@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
+import { Dotted } from "../design/dotted";
 import { Picture } from "../design/picture";
 import type { Tone } from "../design/words";
 import { Words } from "../design/words";
@@ -94,7 +95,7 @@ function ListedRow({
       <Words kind="item" tone={tone} numberOfLines={1}>
         {name}
       </Words>
-      <Words kind="detail">{says}</Words>
+      <Dotted kind="detail">{says}</Dotted>
     </Pressable>
   );
 }

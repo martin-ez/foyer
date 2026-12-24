@@ -1,5 +1,7 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
+import { takesHold } from "../../src/documents/calendar/grip";
+import { holdTakes } from "../../src/documents/frame/finger";
 import { dayFromNow, weekFromNow } from "../../web-checks/documents/days";
 import {
   addMadeUpPages,
@@ -91,6 +93,7 @@ test("holds something over the week and Today's hours", async ({ page, measure }
   const carry = await carrierOf(page);
 
   await measure("gives a task its time on the new app's Today", {
+    hold: holdTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
       await expect(plumber).toHaveCount(0);
@@ -105,6 +108,7 @@ test("holds something over the week and Today's hours", async ({ page, measure }
   await openCalendar(page);
   const boiler = page.getByRole("link", { name: /^Boiler service/ });
   await measure("moves something over the new app's week", {
+    hold: takesHold,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
       await expect(boiler).toHaveAccessibleName(/10:00/);

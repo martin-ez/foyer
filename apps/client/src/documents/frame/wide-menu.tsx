@@ -22,7 +22,7 @@ import { useStore } from "./store";
 /** The menu of a wide screen, which stays beside the columns: by name, or once those need the room,
  *  as pictures alone, whose first one opens the names over the columns. */
 export const WideMenu = memo(function WideMenu({ shows }: { shows: "names" | "pictures" }) {
-  const contents = useFrame().library.useMenu(true);
+  const contents = useFrame().library.useMenu(true, true);
   const offline = useOffline();
   const design = useDesign();
   const styles = useStyles();

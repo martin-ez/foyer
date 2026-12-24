@@ -1,5 +1,6 @@
 import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
+import { holdTakes } from "../../src/documents/frame/finger";
 import {
   addMadeUpPages,
   fingerOn,
@@ -7,6 +8,7 @@ import {
   menuOf,
   openMenu,
   titleOf,
+  untilNothingMoves,
 } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
@@ -31,6 +33,24 @@ test("lights the next line while the Inbox is sorted", async ({ page, measure })
   });
 });
 
+test("lights a line that the message about the last one would cover", async ({ page, measure }) => {
+  await goTo(page, "Inbox");
+  const bar = page.getByRole("toolbar", { name: "Sort this line" });
+  const above = page.getByText("Marta’s sister is allergic to nuts").first();
+
+  await measure("lights a line of the Inbox over a message in the new app", {
+    prepare: async () => {
+      if (await bar.isVisible()) await bar.getByRole("button", { name: "Done" }).tap();
+      await titleOf(page, "Inbox").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: /^Sort all/ }).tap();
+      await above.tap({ force: true });
+      await untilNothingMoves(page);
+    },
+    act: () => bar.getByRole("button", { name: "Skip" }).tap(),
+    arrived: () => expect(page.getByText(/^“Marta’s.*stays in your Inbox/)).toBeVisible(),
+  });
+});
+
 test("drags a space to another place in the menu", async ({ page, measure }) => {
   await openMenu(page);
   const finger = await fingerOn(page);
@@ -43,6 +63,7 @@ test("drags a space to another place in the menu", async ({ page, measure }) => 
   let { from, to } = await lookAgain();
 
   await measure("drags a space to another place in the new app's menu", {
+    hold: holdTakes,
     prepare: async () => {
       ({ from, to } = await lookAgain());
     },

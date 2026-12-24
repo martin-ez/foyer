@@ -1,12 +1,10 @@
 import { itemsLinkedIn } from "@foyer/shared/documents";
 import { Pressable, StyleSheet, View } from "react-native";
-import { elementOf } from "../design/moved-view";
 import type { TextKind } from "../design/tokens";
 import { useStore } from "../frame/store";
 import { useHousehold, useView } from "../household/household-context";
 import type { Writer } from "../sync/sync";
-import { placeIn } from "./caret-place";
-import { useClickOnLinks } from "./clicks";
+import { useClickOnLinks, useTapOnWords } from "./clicks";
 import type { At } from "./editor";
 import { useEditor, useOn, useTyped } from "./editor-context";
 import type { RowViews } from "./row-place";
@@ -20,6 +18,7 @@ export function useLineWords(at: At, stored: string, writer: Writer | null, part
   const { id } = at;
   const editor = useEditor();
   const clickedLinks = useClickOnLinks(at);
+  const tapOnWords = useTapOnWords(at, parts);
   const household = useHousehold();
   const on = useOn(at);
   const typedHere = useTyped(id);
@@ -38,12 +37,8 @@ export function useLineWords(at: At, stored: string, writer: Writer | null, part
         }
       : null;
   const tapped = (event: MouseEvent) => {
-    const { clientX, clientY, target } = event;
-    if (on) return clickedLinks(event, pieces);
-    if (editor.on.get() || !parts.name.current) return;
-    if (target instanceof Element && target.closest("a, [role=button]")) return;
-    const place = placeIn(elementOf(parts.name.current), clientX, clientY);
-    editor.goTo(at, Math.min(place, words.length));
+    if (on) clickedLinks(event, pieces);
+    else tapOnWords(event, words.length);
   };
   const startsWhereTapped = (canWrite ? { onClick: tapped } : {}) as object;
   return { on, pieces, words, caret, canWrite, startsWhereTapped };

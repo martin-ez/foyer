@@ -106,7 +106,6 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
   const [root] = trail;
   const adds = root.id !== "settings";
-  const isHolding = useStore(fingerHolds);
   const isWriting = useSyncExternalStore(covered.follow, () => covered.get() > 0);
   return (
     <FrameContext value={shared}>
@@ -132,7 +131,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
               <Pages ref={pages}>
                 <OverPageInUse>
                   <AddButton
-                    shown={adds && !menu.inSight && !isWriting && !isHolding}
+                    shown={adds && !menu.inSight && !isWriting}
                     onPress={() => library.add(places.inUse.get())}
                   />
                 </OverPageInUse>

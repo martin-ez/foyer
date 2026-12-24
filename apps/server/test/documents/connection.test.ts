@@ -354,12 +354,12 @@ describe("live updates", () => {
     phone.send({ case: "hold", value: { lineId } });
 
     const today = uncountedLimit + 6;
-    await vi.waitFor(async () => expect(await theStore().liveUpdatesToday()).toBe(today));
+    await vi.waitFor(async () => expect((await theStore().ownUse()).liveUpdates).toBe(today));
     phone.close();
-    await vi.waitFor(async () => expect(await theStore().liveUpdatesToday()).toBe(today));
+    await vi.waitFor(async () => expect((await theStore().ownUse()).liveUpdates).toBe(today));
 
     vi.setSystemTime(Date.now() + 60 * minute);
-    expect(await theStore().liveUpdatesToday()).toBe(0);
+    expect((await theStore().ownUse()).liveUpdates).toBe(0);
   });
 
   it("stop showing words at the day's limit, which every device is told, while holding goes on", async () => {

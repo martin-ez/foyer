@@ -17,7 +17,7 @@ export const Menu = memo(function Menu({
   seen: boolean;
   onClose: () => void;
 }) {
-  const contents = useFrame().library.useMenu(open);
+  const contents = useFrame().library.useMenu(open, seen);
   const styles = useStyles();
   const menu = useRef<HostInstance>(null);
   useFocusWhile(menu, open);

@@ -1,7 +1,8 @@
 import { holdMoving } from "../design/stillness";
 import { staysWithin } from "../frame/finger";
 
-const takesHold = 340;
+/** How long a finger rests on something in the calendar to take hold of it, in milliseconds. */
+export const takesHold = 340;
 const mouseTakes = 4;
 
 /** A point of the window. */

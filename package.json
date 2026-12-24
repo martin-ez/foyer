@@ -24,7 +24,7 @@
     "sign-in-ipad": "node scripts/sign-in-ipad.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
-    "qrcode-terminal": "0.12.0"
+    "@biomejs/biome": "catalog:",
+    "qrcode-terminal": "catalog:"
   }
 }

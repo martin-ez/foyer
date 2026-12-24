@@ -135,6 +135,29 @@ test(
 );
 
 test(
+  "a message leaves the tools in reach for what someone names at an hour of today, and its Undo too",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    const today = dayFromNow(0);
+    const hours = pageOf(page, "Today, hour by hour");
+    const plumber = hours.getByRole("link", { name: "Pay the plumber" });
+    await dragByDots(page, "Pay the plumber", await pointAt(page, today, 13.1));
+    await expect(says(page)).toContainText("“Pay the plumber” is today, 13:00");
+    await expect(plumber).toBeVisible();
+    const free = await pointAt(page, today, 11.6);
+    await page.mouse.click(free.x, free.y);
+    await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "new-app-message-over-naming");
+
+    const space = page.getByRole("button", { name: "Space: Inbox" });
+    await space.click({ trial: true, timeout: 1000 });
+    await says(page).getByRole("button", { name: "Undo" }).click();
+    await expect(plumber).toHaveCount(0);
+  },
+);
+
+test(
   "a day opens beside the week, of which an upright iPad then shows three days",
   { tag: onlyWide },
   async ({ page }, testInfo) => {

@@ -24,11 +24,14 @@ export type Undoing = {
   /** Whether what they changed is still as they left it, so taking it back undoes nobody else's
    *  change. */
   isAsLeft: (now: Things) => boolean;
+  /** The new ids of the Debts' statements it brings back, by the ids they had, since a deleted id
+   *  can't be used again. */
+  newIds: ReadonlyMap<string, string>;
 };
 
 /** How to take back `changes` that a person made `today`, from what there was before and after them.
- *  It leaves out what isn't about an item or a line, such as a space's colour, so there may be
- *  nothing to take back. */
+ *  It leaves out what isn't about an item or a line, such as how the pages are painted, so there may
+ *  be nothing to take back. */
 export function takesBack(
   before: Things,
   after: Things,
@@ -69,6 +72,7 @@ export function takesBack(
     const value = { itemId, occurrence, skipped, ...(when ? { when } : {}) };
     return [change({ case: "occurrenceSet", value })];
   });
+  const newIds = new Map<string, string>();
   const statements = changes.flatMap((each) => {
     if (each.case === "debtSetStatement") {
       const { statementId } = each.value;
@@ -77,9 +81,11 @@ export function takesBack(
     if (each.case !== "debtDeleteStatement") return [];
     const deleted = before.debtStatement.get(each.value.statementId);
     if (!deleted) return [];
-    const { itemId, on, balance, rate } = deleted;
+    const { id, itemId, on, balance, rate } = deleted;
+    const statementId = newId();
+    newIds.set(id, statementId);
     const value = {
-      statementId: newId(),
+      statementId,
       itemId,
       on,
       balance,
@@ -90,6 +96,7 @@ export function takesBack(
   return {
     changes: [...brought, ...made.reverse(), ...turned, ...occurrences, ...ticks, ...statements],
     isAsLeft: (now) => left.every((isLeft) => isLeft(now)),
+    newIds,
   };
 }
 
@@ -132,6 +139,11 @@ function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
       else add(repeatOf, ...(repeat ? [setsWhen, setsRepeat] : [setsRepeat, setsWhen]));
     }
     add(iconOf, change({ case: "itemSetIcon", value: { itemId: id, icon } }));
+    if (was.space) {
+      const { colour, shared } = was.space;
+      add(colourOf, change({ case: "spaceSetColour", value: { spaceId: id, colour } }));
+      add(isShared, change({ case: "spaceSetShared", value: { spaceId: id, shared } }));
+    }
   }
   const { parentId, position } = was;
   add(placeOf, change({ case: "move", value: { id, parentId, position } }));
@@ -170,6 +182,8 @@ const wordsOf = (thing?: Thing) => (!thing ? "" : isItem(thing) ? thing.title : 
 const placeOf = ({ parentId, position }: Thing) => `${parentId} ${position}`;
 const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
 const iconOf = (thing: Thing) => (isItem(thing) ? thing.icon : "");
+const colourOf = (thing: Thing) => (isItem(thing) ? (thing.space?.colour ?? "") : "");
+const isShared = (thing: Thing) => String(isItem(thing) && thing.space?.shared);
 const amountOf = (thing: Thing) => String(isItem(thing) && thing.budget?.amount);
 const kindOf = (thing: Thing) => String(isItem(thing) && thing.budget?.kind);
 const kindAndPlaceOf = (thing: Thing) =>

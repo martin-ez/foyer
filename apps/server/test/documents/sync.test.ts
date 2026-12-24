@@ -325,14 +325,14 @@ describe("writing in a line", () => {
     const paint = newId();
     phone.make(lineCreate(paint, plans, "Paint"));
     await phone.sent();
-    const before = await theStore().liveUpdatesToday();
+    const { liveUpdates: before } = await theStore().ownUse();
 
     const writing = phone.write(paint);
     writing.type("Paint, white", 12);
     writing.leave();
 
     await phone.sent();
-    expect((await theStore().liveUpdatesToday()) - before).toBe(1);
+    expect((await theStore().ownUse()).liveUpdates - before).toBe(1);
   });
 
   it("shows the words once they're saved after the day's limit of live updates", async () => {

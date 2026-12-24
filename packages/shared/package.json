@@ -21,8 +21,8 @@
     "@bufbuild/protobuf": "catalog:"
   },
   "devDependencies": {
-    "@bufbuild/buf": "^1.75.0",
-    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@bufbuild/buf": "catalog:",
+    "@bufbuild/protoc-gen-es": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

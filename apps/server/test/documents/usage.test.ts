@@ -4,12 +4,13 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { newId } from "@foyer/shared/documents";
+import { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { type LimitUse, UsageService } from "@foyer/shared/gen/foyer/documents/v1/usage_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../../src/index";
 import { analyticsUrl } from "../../src/usage";
 import { refusalOf } from "../cloudflare-analytics";
-import { lineCreate } from "./device";
+import { jpeg, lineCreate } from "./device";
 import { closeApps, OpenApp, signIn } from "./open-app";
 
 afterEach(async () => {
@@ -21,8 +22,8 @@ afterEach(async () => {
 
 const secrets = { CLOUDFLARE_ANALYTICS_TOKEN: "analytics-token", CLOUDFLARE_ACCOUNT_ID: "account" };
 
-function getUsage(token: string | null, settings: Record<string, string> = secrets) {
-  const transport = createConnectTransport({
+function calls(token: string | null, settings: Record<string, string> = secrets) {
+  return createConnectTransport({
     baseUrl: "https://foyer.test",
     fetch: (input, init) => {
       const headers = new Headers(init?.headers);
@@ -33,7 +34,10 @@ function getUsage(token: string | null, settings: Record<string, string> = secre
       ) as Promise<Response>;
     },
   });
-  return createClient(UsageService, transport).getUsage({});
+}
+
+function getUsage(token: string | null, settings?: Record<string, string>) {
+  return createClient(UsageService, calls(token, settings)).getUsage({});
 }
 
 function analyticsAnswer(answer: () => Response) {
@@ -86,15 +90,29 @@ describe("the free plan's usage in the new app", () => {
     expect(usage.limitsLiftAt && timestampMs(usage.limitsLiftAt)).toBe(Date.UTC(2026, 11, 23));
   });
 
-  it("gives only the household's own count when Cloudflare doesn't answer", async () => {
+  it("gives only the household's own counts when Cloudflare doesn't answer", async () => {
     analyticsAnswer(() => new Response(null, { status: 403 }));
 
     const usage = await getUsage((await signIn("member@example.com")).token);
 
     expect(numbers(usage.liveUpdates)).toEqual([0n, 33_333n]);
+    expect(numbers(usage.pictures)).toEqual([0n, 1_500_000_000n]);
     for (const left of [usage.requests, usage.saves, usage.reads, usage.storage]) {
       expect(left).toBeUndefined();
     }
+  });
+
+  it("gives what all the household's pictures take, against their own limit", async () => {
+    const [alex, sam] = [await signIn("member@example.com"), await signIn("housemate@example.com")];
+    const files = { picture: jpeg(1600, 1200, 400), thumbnail: jpeg(512, 384, 100) };
+    for (const { token } of [alex, sam]) {
+      await createClient(PictureService, calls(token)).upload({ pictureId: newId(), ...files });
+    }
+
+    const usage = await getUsage(sam.token, {});
+
+    expect(numbers(usage.pictures)).toEqual([1000n, 1_500_000_000n]);
+    expect(usage.storage).toBeUndefined();
   });
 
   it("gives the household's own count of live updates without the analytics' secrets", async () => {

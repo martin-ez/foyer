@@ -85,9 +85,9 @@ export function daysFacts(view: HouseholdView, clock: Clock, days: readonly stri
   };
 }
 
-/** An event from another Google calendar in the list of a day: when it is that day, and whose it
- *  is. */
-export type EventOfDay = EventFacts & { says: string };
+/** An event from another Google calendar in the list of a day, which says when it is that day and
+ *  whose it is, each a piece of its own. */
+export type EventOfDay = EventFacts & { says: string[] };
 
 /** The events of a day from other Google calendars, those at an hour first. */
 export function eventsOfDay(view: HouseholdView, clock: Clock, day: string): EventOfDay[] {
@@ -99,7 +99,7 @@ export function eventsOfDay(view: HouseholdView, clock: Clock, day: string): Eve
     const [at, ends] = [timeWords(timeOf(shown.starts)), timeWords(until)];
     const says = isLong ? dayOfWords(when, day, clock) : at && ends ? `${at} to ${ends}` : at;
     const facts = eventFacts(event, says, clock);
-    return { ...facts, says: [says, facts.calendar].filter(Boolean).join(" · ") };
+    return { ...facts, says: [says, facts.calendar].filter(Boolean) };
   });
 }
 
