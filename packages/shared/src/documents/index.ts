@@ -136,6 +136,8 @@ export {
   mixPaint,
   type PaintValue,
   paintProblem,
+  type SomePaint,
+  wholePaint,
 } from "./household";
 export {
   dayOf,

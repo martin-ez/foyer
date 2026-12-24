@@ -1,4 +1,3 @@
-import { defaultPaint } from "@foyer/shared/documents";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 import { followDraft } from "./budget/drafts";
@@ -6,7 +5,7 @@ import { askedToConnect, connectAddress } from "./connect/asked-to-connect";
 import { ConnectPage } from "./connect/connect-page";
 import { DesignProvider, stylesFrom, useDesign } from "./design/design";
 import { useFontsReady } from "./design/fonts";
-import { Grain, grain } from "./design/grain";
+import { Grain, grain, sharpenGrain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
 import { pageAt } from "./frame/address";
@@ -23,7 +22,8 @@ import { bringBack } from "./household/archiving";
 import { followClock } from "./household/follow-clock";
 import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
-import { HouseholdContext, useView } from "./household/household-context";
+import { HouseholdContext } from "./household/household-context";
+import { useHouseholdsPaint } from "./household/households-paint";
 import { besideOf, type HouseholdLibrary, libraryOf } from "./household/library";
 import { OpenedLately } from "./household/opened-lately";
 import { running } from "./household/running";
@@ -68,6 +68,7 @@ export function App() {
 function LookOfBrowsersPage() {
   const { colours, dark, lines } = useDesign();
   useEffect(() => lookOfPage({ colours, dark, lines }), [colours, dark, lines]);
+  useEffect(() => sharpenGrain(dark), [dark]);
   return null;
 }
 
@@ -173,8 +174,7 @@ function InStep({
 }
 
 function HouseholdsPaint({ children }: { children: ReactNode }) {
-  const paint = useView(({ rows }) => rows.household?.paint) ?? defaultPaint;
-  return <PaintMixed paint={paint}>{children}</PaintMixed>;
+  return <PaintMixed paint={useHouseholdsPaint()}>{children}</PaintMixed>;
 }
 
 function Ready({
