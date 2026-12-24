@@ -79,7 +79,7 @@ export class Undo<Place extends { id: string }> {
   make(...changes: ChangeValue[]): Done | null {
     const undoing = this.#changed(changes);
     const ids = changes.flatMap(idsChangedBy);
-    return undoing && this.#note({ undoing, ids }, this.#idsToTidy(changes));
+    return undoing && this.#note({ undoing, ids }, changes.flatMap(idsToTidy));
   }
 
   /** Adds a picture with changes that make its line, as part of something they did when that was the
@@ -244,14 +244,6 @@ export class Undo<Place extends { id: string }> {
     };
   }
 
-  #idsToTidy(changes: readonly ChangeValue[]): string[] {
-    const view = this.#household.view.get();
-    const setsSpace = (change: ChangeValue) =>
-      changesOfSpace.includes(change.case ?? "") ||
-      (change.case === "itemSetIcon" && view.item(change.value.itemId)?.space !== undefined);
-    return changes.filter((change) => !setsSpace(change)).flatMap(idsChangedBy);
-  }
-
   #note(part: Part<Place>, ids: readonly string[]): Entry<Place> {
     let entry = this.#together;
     if (!entry) {
@@ -278,6 +270,10 @@ export class Undo<Place extends { id: string }> {
 }
 
 const changesOfSpace = ["spaceSetColour", "spaceSetShared", "spaceSetShowDone", "spaceSetArchived"];
+
+function idsToTidy(change: ChangeValue): string[] {
+  return changesOfSpace.includes(change.case ?? "") ? [] : idsChangedBy(change);
+}
 
 function draftedIn({ rows }: HouseholdView) {
   return rows.budgetDraftChange.values();

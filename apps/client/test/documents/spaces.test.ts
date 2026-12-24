@@ -179,6 +179,18 @@ describe("the colour of a space", () => {
   });
 });
 
+describe("the icon of a space", () => {
+  it("changes to the one that's picked, and back to none", () => {
+    const garden = make("Garden");
+
+    device.editor.setSpaceIcon(garden, "flower-2");
+    expect(device.found(garden)?.icon).toBe("flower-2");
+
+    device.editor.setSpaceIcon(garden, null);
+    expect(device.found(garden)?.icon).toBe("");
+  });
+});
+
 describe("who sees a space", () => {
   it("can be everyone, and only its owner again while it's empty", () => {
     const garden = make("Garden");

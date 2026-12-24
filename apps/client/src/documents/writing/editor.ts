@@ -88,15 +88,12 @@ import {
   withStyle,
 } from "./words";
 
-/** What a tool opens in the keyboard's place. Those from `budgetKind` on are the Budget's, and
- *  `colour` and `who` are a space's. */
+/** What a tool opens in the keyboard's place. Those from `budgetKind` on are the Budget's. */
 export type Panel =
   | "kind"
   | "date"
   | "space"
   | "icon"
-  | "colour"
-  | "who"
   | "budgetKind"
   | "amount"
   | "often"
@@ -759,6 +756,13 @@ export class Editor {
   setSpaceColour(spaceId: string, colour: SpaceColour) {
     if (this.#view.item(spaceId)?.space?.colour === colour) return;
     this.#undo.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
+  }
+
+  /** Gives a space an icon, or none, for everyone who sees it. */
+  setSpaceIcon(spaceId: string, icon: ItemIcon | null) {
+    const picked = icon ?? "";
+    if (this.#view.item(spaceId)?.icon === picked) return;
+    this.#undo.make(changeIcon(spaceId, picked));
   }
 
   /** Shares a space with everyone, or while it holds nothing, makes it private again. */
