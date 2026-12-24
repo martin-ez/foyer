@@ -9,6 +9,7 @@ import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf, MovedView } from "../design/moved-view";
+import { useTopColour } from "../design/page-look";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
 import { clipped, inertWhen, saidAsPicture } from "../design/views";
@@ -40,6 +41,8 @@ export function OpenedPictures() {
   const [drawn, setDrawn] = useState(opened);
   if (opened && opened !== drawn) setDrawn(opened);
   const isOpen = opened !== null;
+  const { colours } = useDesign();
+  useTopColour(isOpen ? colours.desk : null);
   useOpenThing("layer", isOpen, () => pictures.close());
   useLayoutEffect(() => {
     coveredWhole.set(isOpen);

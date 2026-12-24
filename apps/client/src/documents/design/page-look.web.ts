@@ -1,7 +1,12 @@
+import { useLayoutEffect } from "react";
 import type { Design } from "./design";
+import { afterMoves } from "./stillness";
 import { widths } from "./tokens";
 
 const sheet = document.createElement("style");
+const tops: { colour: string }[] = [];
+let paper = "";
+let isAsked = false;
 
 const groove = `
   height: var(--groove); border-radius: var(--groove);
@@ -53,7 +58,38 @@ export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "d
     }
   `;
   if (!sheet.isConnected) document.head.append(sheet);
-  themeColour().content = colours.paper;
+  paper = colours.paper;
+  colourTop();
+}
+
+/** Says the colour of what's at the top of the window, once nothing moves, for a phone to give its
+ *  status bar. While several views do, the last one counts. For null it's the paper's. */
+export function useTopColour(colour: string | null) {
+  useLayoutEffect(() => {
+    if (colour === null) return;
+    const top = { colour };
+    tops.push(top);
+    colourTopOnceStill();
+    return () => {
+      tops.splice(tops.indexOf(top), 1);
+      colourTopOnceStill();
+    };
+  }, [colour]);
+}
+
+function colourTopOnceStill() {
+  if (isAsked) return;
+  isAsked = true;
+  requestAnimationFrame(() =>
+    afterMoves(() => {
+      isAsked = false;
+      colourTop();
+    }),
+  );
+}
+
+function colourTop() {
+  themeColour().content = tops.at(-1)?.colour ?? paper;
 }
 
 function themeColour(): HTMLMetaElement {

@@ -21,6 +21,7 @@ import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext, useFading } from "../frame/parts";
 import { useStore } from "../frame/store";
+import { TopOfPage } from "../frame/top-of-page";
 import { lastOf } from "../frame/trail";
 import { Sheets, TurnButtons } from "../frame/turning-page";
 import { calendarAt, calendarShows, firstOf, showCalendarAt } from "../household/calendar-at";
@@ -181,6 +182,7 @@ function Whole({ head, children }: { head: ReactNode; children: ReactNode }) {
       }}
       style={StyleSheet.absoluteFill}
     >
+      <TopOfPage {...paint} />
       <View
         ref={(view) => {
           parts.scroll = view && elementOf(view);
@@ -189,7 +191,7 @@ function Whole({ head, children }: { head: ReactNode; children: ReactNode }) {
       >
         <View style={places.all}>
           <View ref={behind} style={[places.behind, fromCorner]}>
-            <PlacePaint seed="cal" hue="calendar" />
+            <PlacePaint {...paint} />
           </View>
           {head}
           <View ref={fading} style={places.rest}>
@@ -263,6 +265,8 @@ function ShowsWhat({ isSnug }: { isSnug: boolean }) {
     />
   );
 }
+
+const paint = { seed: "cal", hue: "calendar" } as const;
 
 const places = StyleSheet.create({
   all: { flex: 1, minHeight: 0 },
