@@ -97,7 +97,6 @@ final class TypedWords: UITextView, NSTextStorageDelegate {
   }
 }
 
-/// Lays letters out without drawing them.
 private final class UndrawnLetters: NSLayoutManager {
   override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {}
 }

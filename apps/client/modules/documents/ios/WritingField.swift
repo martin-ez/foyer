@@ -46,8 +46,6 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
     isAccessibilityElement = true
   }
 
-  // MARK: What the app says
-
   /// Takes in what the app said last, unless someone typed here since, which it's still to answer.
   func settle() {
     accessibilityLabel = label
@@ -95,8 +93,6 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
     let start = max(0, min(from, length))
     field.selectedRange = NSRange(location: start, length: max(start, min(to, length)) - start)
   }
-
-  // MARK: What someone types
 
   /// Types something that was kept.
   func type(_ typed: HeldTyping.Typed) {
@@ -172,8 +168,6 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
     onChosen(["words": told, "from": chosen.lowerBound, "to": chosen.upperBound])
   }
 
-  // MARK: UITextViewDelegate
-
   func textView(
     _ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String
   ) -> Bool {
@@ -213,8 +207,6 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
       if Self.typing == nil { self?.onLeft() }
     }
   }
-
-  // MARK: The view
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     guard isTitle || Self.rowsTakeTouches, self.point(inside: point, with: event) else {

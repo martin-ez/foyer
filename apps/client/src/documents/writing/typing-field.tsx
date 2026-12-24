@@ -165,7 +165,6 @@ export function TypingField({
   );
 }
 
-/** Counts the carets a field was asked to take, so that it can tell one from the last. */
 function useAsks(wanted: WantedCaret | null) {
   const last = useRef<{ count: number; wanted: WantedCaret | null }>({ count: 0, wanted: null });
   if (wanted && wanted !== last.current.wanted) {
@@ -182,7 +181,6 @@ const none: readonly string[] = [];
 const upAndDown = ["ArrowUp", "ArrowDown"];
 const allArrows = [...upAndDown, "ArrowLeft", "ArrowRight"];
 
-/** The keys that go through the list that's open for what someone types, while they're here. */
 function useListKeys(isOn: boolean): readonly string[] {
   const { slash, linking } = useEditor();
   const hasSlash = useRead(slash, (list) => isOn && list !== null);

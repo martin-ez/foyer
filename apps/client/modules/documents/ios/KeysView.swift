@@ -112,7 +112,6 @@ final class KeysView: ExpoView {
 extension UIResponder {
   private static weak var found: UIResponder?
 
-  /// What hears the keyboard first, or null when nothing does.
   fileprivate static var withFocus: UIResponder? {
     found = nil
     UIApplication.shared.sendAction(#selector(UIResponder.noteFocus), to: nil, from: nil, for: nil)
