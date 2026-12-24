@@ -7,16 +7,18 @@ import type { Trail } from "./trail";
  *  shapes of its watercolour, and whether it's a place of the menu or an item in one. */
 export type PageFacts = { name: string; hue: Hue; seed: string; kind: "place" | "item" };
 
-/** A space in the menu. `mine` says nobody else sees it, and `stays`, that it's always in the same
- *  place there. */
-export type MenuSpace = { id: string; name: string; hue: Hue; mine?: boolean; stays?: boolean };
+/** A space in the menu. `stays` says that it's always in the same place there. */
+export type MenuSpace = { id: string; name: string; hue: Hue; stays?: boolean };
 
-/** What the menu lists besides what's always there. `settingsNeeds` says what in Settings needs a
- *  look, such as "close to today’s limit", which puts a dot on it. */
+/** What the menu lists besides what's always there: whether there's a Budget to open, and the spaces
+ *  the household shares apart from the `mine` that only this person sees. `settingsNeeds` says what
+ *  in Settings needs a look, such as "close to today’s limit", which puts a dot on it. */
 export type MenuContents = {
   leftToday: number;
   inInbox: number;
-  spaces: MenuSpace[];
+  hasBudget: boolean;
+  shared: MenuSpace[];
+  mine: MenuSpace[];
   archived: MenuSpace[];
   settingsNeeds?: string | null;
 };

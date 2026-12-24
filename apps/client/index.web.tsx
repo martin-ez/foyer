@@ -12,6 +12,7 @@ export async function openFoyer() {
   const kept = keptUsualApp.read();
   const { app, address, isUsual } = await whichApp(new URL(location.href), {
     kept,
+    wrote: typeof history.state?.foyer === "number",
     ask: async () => {
       loadCanvasKit();
       const { askUsualApp } = await import("./src/switch/ask-usual-app");

@@ -2,7 +2,10 @@ import { change, newId } from "@foyer/shared/documents";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { holdMoving } from "../../src/documents/design/stillness";
 import { messages } from "../../src/documents/frame/messages";
+import { archiveSpace, bringBack } from "../../src/documents/household/archiving";
+import { followPages } from "../../src/documents/household/follow-pages";
 import { Paper } from "../../src/documents/writing/paper";
 import { PretendDevice, today } from "./pretend-device";
 
@@ -227,6 +230,57 @@ describe("taking back what was done", () => {
     expect(device.editor.slash.get()).toBeNull();
     device.editor.takeBack();
     expect(typing()).toBe("Oil");
+  });
+});
+
+describe("taking back what was done while something moves", () => {
+  let rake: string;
+  let stopMoving: () => void;
+
+  beforeEach(() => {
+    rake = newId();
+    const place = { parentId: device.home, position: "a5" };
+    device.editor.make(
+      change({ case: "itemCreate", value: { itemId: rake, title: "Rake", ...place } }),
+    );
+    stopMoving = holdMoving();
+  });
+  afterEach(() => stopMoving());
+
+  const icon = () => device.found(rake)?.icon;
+  const setIcon = (value: string) =>
+    device.editor.make(change({ case: "itemSetIcon", value: { itemId: rake, icon: value } }));
+
+  function martaSets(values: { icon?: string; title?: string }) {
+    const item = device.found(rake);
+    if (!item) throw new Error("There's no rake.");
+    device.send({ case: "item", value: { ...item, ...values } });
+  }
+
+  it("keeps what someone else changed on the same item", () => {
+    martaSets({ icon: "leaf" });
+    expect(icon()).toBe("");
+    device.editor.make(change({ case: "itemSetTask", value: { itemId: rake, task: true } }));
+    device.editor.takeBack();
+
+    expect(device.found(rake)?.task).toBe(false);
+    expect(icon()).toBe("leaf");
+  });
+
+  it("puts back what someone else had just set, not what was shown", () => {
+    martaSets({ icon: "leaf" });
+    setIcon("house");
+    device.editor.takeBack();
+
+    expect(icon()).toBe("leaf");
+  });
+
+  it("leaves something that someone else has renamed since, and says so", () => {
+    martaSets({ title: "Rake the leaves" });
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["task Rake the leaves"]);
+    expect(messages.shown.get()?.words).toContain("changed since");
   });
 });
 
@@ -522,5 +576,162 @@ describe("taking back a date or how often something comes", () => {
     device.editor.takeBack();
     expect(now()).toEqual(["2026-12-30", weekly]);
     expect(messages.shown.get()?.words).toContain("changed since");
+  });
+});
+
+describe("taking back archiving a space, and bringing one back", () => {
+  let garden: string;
+  let stop: () => void;
+
+  beforeEach(() => {
+    stop = followPages(device.household, device.places, device.opened);
+    garden = newId();
+    const value = { spaceId: garden, name: "Garden", colour: "teal" };
+    device.make(change({ case: "spaceCreate", value }));
+  });
+  afterEach(() => stop());
+
+  const said = () => messages.shown.get()?.words;
+  const offered = () => messages.shown.get()?.offers.map(({ title }) => title);
+  const openPage = () => device.places.place.get().trail[0].id;
+  const isArchived = () => device.found(garden)?.space?.archived;
+  const archive = () => archiveSpace(device.editor, device.household, device.places, garden);
+  const setElsewhere = (archived: boolean) =>
+    device.make(change({ case: "spaceSetArchived", value: { spaceId: garden, archived } }));
+
+  function openGarden(): Paper {
+    const page = new Paper(garden, garden);
+    device.places.goTo([{ id: garden, way: "place" }]);
+    device.editor.shown(page);
+    return page;
+  }
+
+  it("brings the space back, and then takes back what was written before it", () => {
+    write("Rake the leaves");
+    device.editor.stop();
+    archive();
+
+    device.editor.takeBack();
+    expect(isArchived()).toBe(false);
+    expect(names()).toEqual(["Rake the leaves"]);
+    expect(said()).toBeUndefined();
+    device.editor.takeBack();
+
+    expect(names()).toEqual([]);
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("takes back what was written in the space once the space is back", () => {
+    device.editor.add(openGarden());
+    device.type("Prune the roses");
+    archive();
+    device.editor.takeBack();
+    expect(device.view.rowsIn(garden)).toHaveLength(1);
+
+    device.editor.takeBack();
+
+    expect(device.view.rowsIn(garden)).toHaveLength(0);
+  });
+
+  it("leaves nothing to take back once the message's Undo did it", () => {
+    openGarden();
+    archive();
+    messages.take();
+
+    expect(isArchived()).toBe(false);
+    expect(openPage()).toBe(garden);
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("leaves a space someone else brought back since, and says so", () => {
+    archive();
+    setElsewhere(false);
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toContain("changed since");
+  });
+
+  it("archives a space again that was brought back, says so and offers to bring it back", () => {
+    setElsewhere(true);
+    bringBack(device.editor, garden);
+
+    device.editor.takeBack();
+    expect(isArchived()).toBe(true);
+    expect(said()).toBe("“Garden” is archived, with everything in it");
+    expect(offered()).toEqual(["Bring back"]);
+    messages.take();
+
+    expect(isArchived()).toBe(false);
+    expect(canTakeBack()).toBe(true);
+  });
+
+  it("has nothing to take back for a space that was already back", () => {
+    bringBack(device.editor, garden);
+
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("counts bringing a space back from the message that says it's archived", () => {
+    setElsewhere(true);
+    device.editor.add(openGarden());
+    expect(offered()).toEqual(["Bring back"]);
+    messages.take();
+    expect(isArchived()).toBe(false);
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(true);
+  });
+
+  it("goes to Today from a new line in the space it archives again, and leaves no line there", () => {
+    setElsewhere(true);
+    bringBack(device.editor, garden);
+    device.editor.add(openGarden());
+    expect(typing()).toBe("");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(true);
+    expect(openPage()).toBe("today");
+    expect(device.editor.on.get()).toBeNull();
+    expect(device.view.rowsIn(garden)).toHaveLength(0);
+    expect(said()).toBe("“Garden” is archived, with everything in it");
+  });
+
+  it("leaves no empty line in the space it archives again after taking back its words", () => {
+    setElsewhere(true);
+    bringBack(device.editor, garden);
+    device.editor.add(openGarden());
+    device.type("Seeds");
+    vi.advanceTimersByTime(pause);
+    device.editor.takeBack();
+    expect(typing()).toBe("");
+    expect(isArchived()).toBe(false);
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(true);
+    expect(device.view.rowsIn(garden)).toHaveLength(0);
+  });
+
+  it("goes on typing in another space while it takes back archiving this one", () => {
+    archive();
+    device.places.goTo([{ id: device.home, way: "place" }]);
+    device.editor.add(paper);
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(typing()).toBe("");
+  });
+
+  it("works without a connection", () => {
+    device.drop();
+    archive();
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
   });
 });
