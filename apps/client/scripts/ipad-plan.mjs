@@ -1,6 +1,6 @@
-// What `scripts/ipad.mjs` decides, apart from what it runs: which of the two apps goes on the iPad,
-// from which commit, when the iPad's signature is due for renewal, which iPad to install on, why a
-// build failed, and the launchd job that renews it.
+// What `scripts/ipad.mjs` decides, apart from what it runs: which app goes on the iPad and from
+// which commit, when the iPad's signature is due for renewal, which iPad to install on, why a build
+// failed, and the launchd job that renews it.
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;

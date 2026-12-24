@@ -1,0 +1,96 @@
+appId: io.github.martin-ez.foyer
+name: The new app lists what today's app never sent before the switch, and today's app sends the rest after going back
+onFlowComplete:
+  - runScript:
+      file: ../steps/take-offline.js
+      env:
+        SECONDS: 0
+  - runScript:
+      file: steps/take.js
+      env:
+        STEPS: back
+---
+- runScript:
+    file: steps/take.js
+    env:
+      STEPS: back
+- runFlow:
+    file: ../steps/open-and-sign-in.yaml
+    env:
+      EXPO_SERVER: ${TODAYS_EXPO_SERVER}
+- runScript:
+    file: ../steps/take-offline.js
+    env:
+      SECONDS: 600
+- extendedWaitUntil:
+    visible:
+      id: sync-status
+      text: Offline.*
+    timeout: 15000
+- evalScript: ${output.run = Date.now().toString(36)}
+- runFlow:
+    file: ../steps/capture-task.yaml
+    env:
+      TITLE: ${'Water the plants ' + output.run}
+- runFlow: ../steps/close-capture.yaml
+- runFlow:
+    file: ../steps/capture-task.yaml
+    env:
+      TITLE: ${'Buy milk ' + output.run}
+- runFlow: ../steps/close-capture.yaml
+
+- stopApp
+- runScript:
+    file: steps/take.js
+    env:
+      STEPS: freeze convert switch
+- runScript:
+    file: ../steps/take-offline.js
+    env:
+      SECONDS: 0
+- runFlow: ../documents/steps/open-again.yaml
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 180000
+- tapOn: Today
+- extendedWaitUntil:
+    visible: 2 changes weren’t sent before the switch
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: switched-today-ipad
+- tapOn: 2 changes weren’t sent before the switch
+- assertVisible: .*Adding “Buy milk ${output.run}”.*
+- tapOn: Tick Adding “Water the plants ${output.run}”
+- assertVisible: Untick Adding “Water the plants ${output.run}”
+- waitForAnimationToEnd
+- takeScreenshot: switched-not-sent-ipad
+
+- runScript:
+    file: steps/take.js
+    env:
+      STEPS: back
+- runFlow:
+    label: Open today's app again, as once it's installed over the new one
+    file: ../documents/steps/open-again.yaml
+    env:
+      EXPO_SERVER: ${TODAYS_EXPO_SERVER}
+- extendedWaitUntil:
+    visible:
+      id: sync-status
+      text: Up to date
+    timeout: 180000
+- runFlow:
+    file: ../steps/open-card.yaml
+    env:
+      CARD: Inbox
+- runFlow:
+    file: ../steps/find-in-list.yaml
+    env:
+      TEXT: Buy milk ${output.run}
+- assertNotVisible: .*Water the plants ${output.run}.*
+- takeScreenshot: went-back-inbox-ipad
+- tapOn: Buy milk ${output.run}
+- runFlow:
+    file: ../steps/delete-open-task.yaml
+    env:
+      TITLE: Buy milk ${output.run}

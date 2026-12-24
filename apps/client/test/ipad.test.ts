@@ -13,7 +13,6 @@ const commit = "1234567890abcdef1234567890abcdef12345678";
 const main = "abcdef1234567890abcdef1234567890abcdef12";
 const tools = ["curl", "git", "osascript", "plutil", "pnpm", "security", "xcodebuild", "xcrun"];
 
-/** What the household's backend, the iPad and the Mac's tools say, and what became of them. */
 type Mac = {
   household: "USUAL_APP_NEW" | "USUAL_APP_TODAYS" | null;
   main: string;

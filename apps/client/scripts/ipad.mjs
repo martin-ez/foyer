@@ -289,7 +289,6 @@ function readConfig() {
 }
 
 /**
- * The app the household uses now, or when its backend doesn't say, the one installed last.
  * @param {ReturnType<typeof readConfig>} config
  * @param {import("./ipad-plan.mjs").Installed | undefined} installed
  */

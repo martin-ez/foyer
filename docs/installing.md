@@ -27,7 +27,7 @@ The iPad app is installed from the owner's Mac and signed by the owner's free Ap
 `pnpm --filter @foyer/client ipad schedule` sets up the job, then installs the app at once unless it was installed less than 4 days ago:
 
 - **Every 6 hours,** the job looks at when the installed app's signature ends. Once less than 3 days are left, it fetches `main`, builds the release build, signs it with a new signature from Apple, and installs it on the iPad. The iPad keeps everything it keeps, as [What the iPad keeps](#what-the-ipad-keeps) says.
-- **When `main` doesn't build,** it installs the commit it installed last again, with a new signature, unless that one came from a checkout with uncommitted changes.
+- **When `main` doesn't build,** it installs the last commit it installed of the same app again, with a new signature, unless that one came from a checkout with uncommitted changes.
 - **When the iPad isn't reachable,** asleep or away, it tries again 6 hours later. With 3 days of margin, the iPad only has to be home and on the Wi-Fi once in a while.
 - **When the signature has less than a day left,** a failed renewal shows a notification on the Mac, with what went wrong. So does every failure only the owner can fix, such as Xcode no longer being signed in: Apple ends Xcode's session now and then, and the notification says to sign in again.
 
@@ -35,12 +35,21 @@ The Mac must be awake and logged in for the job to run: it runs as soon as the M
 
 The other commands, each run as `pnpm --filter @foyer/client ipad <command>`:
 
-- **`status`** says whether the job is on, which commit is installed, and until when it's signed.
-- **`refresh --now`** installs the latest `main` at once, through the job's checkout.
-- **`install`** builds your checkout, as it is, and installs it at once, such as for the [release checks](release-checks.md). The job carries on from its signature.
+- **`status`** says whether the job is on, which app and commit is installed, and until when it's signed.
+- **`refresh --now`** installs the app the household uses at once, through the job's checkout: the latest `main`, or the last commit of today's app just after going back.
+- **`install`** builds your checkout, as it is, and installs it at once, such as for the [release checks](release-checks.md). The job carries on from its signature. It builds the app the household uses, unless `EXPO_PUBLIC_IPAD_APP` chooses: `new` for the new app, or empty for today's. The job goes back to the household's app at its next run.
 - **`unschedule`** stops the job. The app keeps opening until its signature ends.
 
 The job says what it did in `~/Library/Logs/Foyer/ipad.log`, and the output of the last build is in `ipad-build.log` beside it.
+
+### Which app it installs
+
+At each run, the job also asks the household's Worker which app the household uses, today's or the [new one](../decisions/how-is-foyer-being-rebuilt-around-documents.md), and installs that one, always over the other, never beside it:
+
+- **After [the switch](switching.md),** it installs the new app without waiting for the signature to end. The new app keeps the iPad signed in, and leaves everything today's app keeps where it is.
+- **After [going back](switching.md#going-back),** it installs today's app in the same way, from the commit of today's app it installed last, which is known to work on this iPad. Only if that one doesn't build does it take `main`.
+- **When the Worker doesn't answer,** it keeps to the app installed last.
+- **When the other app can't be installed,** a notification on the Mac says so, unless the iPad is only asleep or away.
 
 ### What the iPad keeps
 

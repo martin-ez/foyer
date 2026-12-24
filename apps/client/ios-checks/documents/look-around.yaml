@@ -3,22 +3,15 @@ name: The new app opens, signs in and shows its pages
 ---
 - runFlow: ../steps/open.yaml
 - takeScreenshot: new-app-sign-in-ipad
-- tapOn: Sign in without Google
-- extendedWaitUntil:
-    visible: Settings
-    timeout: 180000
+- runFlow: steps/open-with-pages.yaml
 - tapOn: Settings
 - scrollUntilVisible:
     element: Add made-up pages
 - takeScreenshot: new-app-settings-ipad
-- tapOn: Add made-up pages
-- extendedWaitUntil:
-    visible: The made-up pages are in the menu
-    timeout: 30000
 - tapOn: Today
 - extendedWaitUntil:
     visible: .*Pay the plumber.*
-    timeout: 30000
+    timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: new-app-today-ipad
 - tapOn: Calendar
@@ -47,14 +40,7 @@ name: The new app opens, signs in and shows its pages
 - tapOn: .*Roast goose.*
 - waitForAnimationToEnd
 - takeScreenshot: new-app-levels-ipad
-- stopApp
-- launchApp:
-    stopApp: false
-    arguments:
-      --initialUrl: ${EXPO_SERVER}
-      -EXDevMenuIsOnboardingFinished: true
-      -EXDevMenuShowsAtLaunch: false
-      -EXDevMenuShowFloatingActionButton: false
+- runFlow: steps/open-again.yaml
 - extendedWaitUntil:
     visible: .*Apple and sage stuffing.*
     timeout: 180000

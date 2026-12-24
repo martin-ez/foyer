@@ -3,7 +3,6 @@ import path from "node:path";
 
 const [file = "", tool = "", ...args] = process.argv.slice(2);
 
-/** What the Mac's tools say and what they did, in a file each run of one reads and writes. */
 const mac = JSON.parse(readFileSync(file, "utf8"));
 
 const after = (/** @type {string} */ option) => args[args.indexOf(option) + 1] ?? "";
