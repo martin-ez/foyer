@@ -10,17 +10,16 @@ struct WordsSet: Record {
   @Field var spacing = 0.0
 }
 
-/// How wide words are on one line in one of the app's fonts, which are registered by names such as
-/// `Gabarito-SemiBold`.
+/// How wide words are on one line in one of the app's fonts.
 enum WordWidth {
   static func of(_ words: String, family: String, size: Double, weight: Int) -> Double {
-    let font = Self.font(family: family, size: size, weight: weight)
+    let font = Fonts.font(family: family, size: size, weight: weight)
     return (words as NSString).size(withAttributes: [.font: font]).width
   }
 
   /// How wide each line of the words is, broken as a view as wide as `within` breaks them.
   static func ofLines(_ words: String, _ set: WordsSet, within: Double) -> [Double] {
-    let font = Self.font(family: set.family, size: set.size, weight: set.weight)
+    let font = Fonts.font(family: set.family, size: set.size, weight: set.weight)
     var letters: [NSAttributedString.Key: Any] = [.font: font]
     if set.spacing != 0 { letters[.kern] = set.spacing }
     let text = NSTextStorage(string: words, attributes: letters)
@@ -34,12 +33,5 @@ enum WordWidth {
       widths.append(used.width)
     }
     return widths
-  }
-
-  private static let styles = [400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"]
-
-  private static func font(family: String, size: Double, weight: Int) -> UIFont {
-    let name = "\(family.replacingOccurrences(of: " ", with: ""))-\(styles[weight] ?? "Book")"
-    return UIFont(name: name, size: size) ?? .systemFont(ofSize: size)
   }
 }

@@ -6,14 +6,18 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { sendPointers, WindowControlsView } from "../../../modules/documents";
+import { KeysView, sendPointers, WindowControlsView } from "../../../modules/documents";
 import { lookAtClock } from "../household/clock";
 import { NewApp } from "../new-app";
 import { tagOf } from "./elements";
 import { hearsPointers } from "./pointers";
+import { hasKeyboard, pressOnPage } from "./pressed-keys";
+import { shortcuts } from "./shortcuts";
+import { fingerDown, fingerUp } from "./taps";
 
-/** The new app on the iPad, with what a browser's window does around it: pointers for touches, a
- *  clock that's right once someone touches it, and room for the controls of its window. */
+/** The new app on the iPad, with what a browser's window does around it: pointers for touches, the
+ *  keys of a keyboard, a clock that's right once someone touches it, and room for the controls of
+ *  its window. */
 export function WholeApp() {
   const root = useCallback((view: HostInstance | null) => {
     if (view) setTimeout(() => sendPointers(tagOf(view)));
@@ -21,15 +25,26 @@ export function WholeApp() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ClearOfControls>
-        <View
-          ref={root}
-          collapsable={false}
-          onTouchStartCapture={lookAtClock}
-          {...hearsPointers}
+        <KeysView
+          shortcuts={shortcuts}
+          onKey={({ nativeEvent }) => pressOnPage(nativeEvent)}
+          onAttached={({ nativeEvent }) => hasKeyboard.set(nativeEvent.attached)}
           style={StyleSheet.absoluteFill}
         >
-          <NewApp />
-        </View>
+          <View
+            ref={root}
+            collapsable={false}
+            onTouchStartCapture={(event) => {
+              lookAtClock();
+              fingerDown(event);
+            }}
+            onTouchEnd={fingerUp}
+            {...hearsPointers}
+            style={StyleSheet.absoluteFill}
+          >
+            <NewApp />
+          </View>
+        </KeysView>
       </ClearOfControls>
     </SafeAreaProvider>
   );

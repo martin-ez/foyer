@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Holdable } from "../../../src/documents/calendar/holdable";
 import { type Held, Holding } from "../../../src/documents/calendar/holding";
+import { followKeys } from "../../../src/documents/frame/page-keys";
 import { completePointerEvents, hearsPointers } from "../../../src/documents/ipad/pointers";
+import { pressOnPage } from "../../../src/documents/ipad/pressed-keys";
 import { asElement, iPad, PretendView } from "./pretend-ipad";
 
 vi.mock("expo", async () => (await import("./pretend-ipad")).expo);
@@ -54,6 +56,15 @@ const moveTo = (x: number, y: number) => {
   vi.advanceTimersByTime(20);
 };
 const letGo = () => hearsPointers.onPointerUp?.(finger("pointerup", 0, 0) as never);
+const pressEscape = () =>
+  pressOnPage({
+    key: "Escape",
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    repeat: false,
+  });
 const takenAway = () => hearsPointers.onPointerCancel?.(finger("pointercancel", 0, 0) as never);
 
 beforeAll(completePointerEvents);
@@ -126,6 +137,21 @@ describe("something held on the iPad's calendar", () => {
     takenAway();
     expect(dropped).toEqual([]);
     expect(holding.held.get()).toBeNull();
+  });
+
+  it("goes back to where it was with Escape, which does nothing else until nothing is held", () => {
+    const { holding, dropped } = timeline();
+    const leftToThePage: boolean[] = [];
+    const stop = followKeys(({ defaultPrevented }) => leftToThePage.push(!defaultPrevented));
+    holding.press(finger("pointerdown", 200, yAt(10.5)), swimming, false);
+    rest();
+    moveTo(200, yAt(12.5));
+    pressEscape();
+    expect(dropped).toEqual([]);
+    expect(holding.held.get()).toBeNull();
+    pressEscape();
+    expect(leftToThePage).toEqual([false, true]);
+    stop();
   });
 
   it("isn't held by a finger that moves on before it rested", () => {

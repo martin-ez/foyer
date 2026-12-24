@@ -15,9 +15,10 @@ import { paces } from "../design/tokens";
 import { clipped, inertWhen, saidAsPicture } from "../design/views";
 import { Words } from "../design/words";
 import { coveredWhole } from "../frame/covered";
+import type { PageKey } from "../frame/key";
 import { useOpenThing } from "../frame/open-things";
+import { followKeys } from "../frame/page-keys";
 import { useStore } from "../frame/store";
-import { wholePage } from "../frame/whole-page";
 import { useView } from "../household/household-context";
 import { spaceName } from "../household/item-facts";
 import type { At } from "../writing/editor";
@@ -183,14 +184,13 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
       },
       close: () => pictures.close(),
     });
-    const press = ({ key }: KeyboardEvent) => {
+    const press = ({ key }: PageKey) => {
       if (key === "ArrowRight") turn(1);
       if (key === "ArrowLeft") turn(-1);
     };
-    const page = wholePage();
-    page?.addEventListener("keydown", press);
+    const stopKeys = followKeys(press);
     return () => {
-      page?.removeEventListener("keydown", press);
+      stopKeys();
       stop();
     };
   }, [isOpen, across, down, pictures]);

@@ -63,6 +63,11 @@ export class Carrying implements Holds {
     this.#hold(event, () => drawnFrom(place), place.over === "hours" ? undefined : isElsewhere);
   }
 
+  /** Whether the last press only ended what someone was doing. */
+  get onlyStopped(): boolean {
+    return this.#grip.onlyStopped;
+  }
+
   /** Keeps the page from scrolling, and what's under the finger from being pressed, while something
    *  is held in `window`, until what it gives is called. `stops` says whether a press only ends what
    *  someone was doing. */

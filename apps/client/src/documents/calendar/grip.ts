@@ -1,9 +1,9 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
 import { calendarHoldTakes, staysWithin } from "../frame/finger";
+import { followKeysFirst } from "../frame/page-keys";
 import { followPointers } from "../frame/page-pointers";
 import { takeFinger } from "../frame/taken-finger";
-import { wholePage } from "../frame/whole-page";
 
 const mouseTakes = 4;
 
@@ -28,6 +28,12 @@ export class Grip {
   #stop: (() => void) | null = null;
   #holds = false;
   #isSpent = false;
+  #onlyStopped = false;
+
+  /** Whether the last press only ended what someone was doing, as what `guard` is given says. */
+  get onlyStopped(): boolean {
+    return this.#onlyStopped;
+  }
 
   /** Follows a finger or a mouse that came down on something, until it lets go. What it holds is
    *  carried over `window`. */
@@ -63,7 +69,7 @@ export class Grip {
       cancelAnimationFrame(frame);
       still();
       stopHearing();
-      page?.removeEventListener("keydown", pressed, true);
+      stopHearingKeys();
       this.#stop = null;
       if (!this.#holds) return;
       this.#holds = false;
@@ -81,14 +87,12 @@ export class Grip {
     const ended = (now: PointerEvent) => {
       if (now.pointerId === pointerId) end(now.type === "pointerup");
     };
-    const pressed = (key: KeyboardEvent) => {
-      if (key.key !== "Escape" || !this.#holds) return;
-      key.stopPropagation();
-      end(false);
-    };
     const stopHearing = followPointers({ moved, ended });
-    const page = wholePage();
-    page?.addEventListener("keydown", pressed, true);
+    const stopHearingKeys = followKeysFirst(({ key }) => {
+      const letsGo = key === "Escape" && this.#holds;
+      if (letsGo) end(false);
+      return letsGo;
+    });
     this.#stop = () => end(false);
   }
 
@@ -100,7 +104,8 @@ export class Grip {
       if (this.#holds) event.preventDefault();
     };
     const touched = (event: PointerEvent) => {
-      this.#isSpent = stops(event);
+      this.#onlyStopped = stops(event);
+      this.#isSpent = this.#onlyStopped;
     };
     const stopsPress = (event: Event) => {
       if (!this.#isSpent) return;

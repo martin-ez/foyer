@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { wholePage } from "../frame/whole-page";
+import type { Key, PageKey } from "../frame/key";
+import { followKeys } from "../frame/page-keys";
 import { useEditor } from "./editor-context";
 
 /** Whether a key takes back the last thing someone did: Ctrl Z, or ⌘Z. */
-export function isUndo({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean {
+export function isUndo({ key, ctrlKey, metaKey, altKey, shiftKey }: Key): boolean {
   return (ctrlKey || metaKey) && !altKey && !shiftKey && key.toLowerCase() === "z";
 }
 
@@ -11,15 +12,13 @@ export function isUndo({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEven
 export function useUndoKey() {
   const editor = useEditor();
   useEffect(() => {
-    const press = (event: KeyboardEvent) => {
+    const press = (event: PageKey) => {
       const { target } = event;
       const isField = target instanceof Element && target.matches("input, textarea");
       if (event.defaultPrevented || isField || !isUndo(event)) return;
       event.preventDefault();
       editor.takeBack();
     };
-    const page = wholePage();
-    page?.addEventListener("keydown", press);
-    return () => page?.removeEventListener("keydown", press);
+    return followKeys(press);
   }, [editor]);
 }

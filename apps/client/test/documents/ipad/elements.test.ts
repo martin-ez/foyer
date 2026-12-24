@@ -13,7 +13,12 @@ class Drawn extends PretendView {
   }
 }
 
-class View extends Drawn {}
+class View extends Drawn {
+  height = 0;
+  override getBoundingClientRect() {
+    return { top: this.top, bottom: this.top + this.height };
+  }
+}
 
 class Page extends View {
   scrollHeight = 1000;
@@ -65,6 +70,19 @@ describe("what scrolls on the iPad", () => {
     vi.advanceTimersByTime(200);
     expect(asElement(page).scrollTop).toBe(150);
     expect(page.animated).toBe(true);
+  });
+
+  it.each([
+    ["stays for a row that's all in sight", { top: 150, height: 44 }, 200],
+    ["goes up to the top of a row above", { top: 70, height: 44 }, 170],
+    ["goes down to the foot of a row below", { top: 490, height: 44 }, 234],
+    ["goes to the top of a row that's taller than it", { top: 150, height: 900 }, 250],
+  ])("%s when asked to show one", (_, lies, scrolledTo) => {
+    const row = Object.assign(new View(), lies);
+    const page = Object.assign(new Page({}, [new View({}, [row])]), { top: 100, height: 400 });
+    Drawn.shown.set(page, 200);
+    asElement(row).scrollIntoView();
+    expect(asElement(page).scrollTop).toBe(scrolledTo);
   });
 
   it("is the nearest view around something that does, or else all of it", () => {

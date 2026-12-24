@@ -1,5 +1,6 @@
 import { type HostInstance, StyleSheet } from "react-native";
 import { type MoveStart, moveViews } from "../../../modules/documents";
+import { scrollerAround } from "../frame/scroller";
 import {
   framesOf,
   isFromCorner,
@@ -15,8 +16,8 @@ type OnIpad = HTMLElement &
 
 /** Gives the views of the iPad what a browser's elements do that React Native's leave out, so that
  *  what moves, measures and listens to a page is the same code in both: writing styles on them,
- *  running keyframes, listening to their events, scrolling them, following their size and finding
- *  the one around another by its data or its role. */
+ *  running keyframes, listening to their events, scrolling them and to them, following their size
+ *  and finding the one around another by its data or its role. */
 export function completeElements(): void {
   const prototype = HTMLElement.prototype;
   const native = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
@@ -25,6 +26,7 @@ export function completeElements(): void {
     ...Object.getOwnPropertyDescriptors(Listens),
     style: { configurable: true, get: styleOf },
     animate: { configurable: true, value: animate },
+    scrollIntoView: { configurable: true, value: scrollIntoView },
     scrollTop: {
       configurable: true,
       get(this: OnIpad) {
@@ -74,6 +76,15 @@ function attributeOf(this: Element, name: string): string | null {
   const ofData = /^data-(.+)/.exec(name)?.[1];
   const value = ofData ? props.dataSet?.[nameInReactNative(ofData)] : props[name];
   return typeof value === "string" ? value : null;
+}
+
+function scrollIntoView(this: HTMLElement): void {
+  const scroller = scrollerAround(this);
+  const [own, shown] = [this.getBoundingClientRect(), scroller.getBoundingClientRect()];
+  const above = own.top - shown.top;
+  const below = own.bottom - shown.bottom;
+  if (above < 0) scroller.scrollTop += above;
+  else if (below > 0) scroller.scrollTop += Math.min(above, below);
 }
 
 const { addEventListener, removeEventListener, dispatchEvent } = EventTarget.prototype;

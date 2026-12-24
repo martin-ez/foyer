@@ -145,7 +145,7 @@ export class Undo<Place extends { id: string }> {
       : this.#entries.length - 1;
     const entry = this.#drop(at);
     if (!entry) return false;
-    for (const part of entry.parts.toReversed()) {
+    for (const part of [...entry.parts].reverse()) {
       const putBack = this.#puttingBack(part);
       if (!putBack) {
         messages.say("It has changed since, so it can’t be undone");
