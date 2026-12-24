@@ -308,6 +308,7 @@ function useFactsOf(on: On | null) {
       kind: line ? (line.kind as RowKind) : null,
       isSpace: item?.space !== undefined,
       isShared: item?.space?.shared ?? false,
+      hidesDone: item?.space?.showDone === false,
       isPicture: line?.kind === LineKind.PICTURE,
       task: item?.task ?? false,
       date: when && shortWhenWords(when, clock),

@@ -156,9 +156,10 @@ describe("taking back what someone did", () => {
 });
 
 describe("taking back a change to a space", () => {
-  const space = (values: { colour?: string; shared?: boolean; title?: string } = {}) => {
-    const { title = "Garden", colour = "sage", shared = false } = values;
-    const facts = create(SpaceSchema, { kind: SpaceKind.ORDINARY, colour, shared });
+  type Values = { colour?: string; shared?: boolean; showDone?: boolean; title?: string };
+  const space = (values: Values = {}) => {
+    const { title = "Garden", colour = "sage", shared = false, showDone = true } = values;
+    const facts = create(SpaceSchema, { kind: SpaceKind.ORDINARY, colour, shared, showDone });
     return item({ parentId: "", position: "", title, space: facts });
   };
 
@@ -187,6 +188,20 @@ describe("taking back a change to a space", () => {
     ]);
     expect(changes).toHaveLength(1);
     expect(isAsLeft(things([space({ shared: true, title: "Garden 2" })]))).toBe(true);
+    expect(isAsLeft(things([space()]))).toBe(false);
+  });
+
+  it("puts back whether it shows its done tasks", () => {
+    const { changes, isAsLeft } = back(
+      things([space()]),
+      things([space({ showDone: false })]),
+      change({ case: "spaceSetShowDone", value: { spaceId: id, showDone: false } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetShowDone", value: { spaceId: id, showDone: true } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ showDone: false, colour: "plum" })]))).toBe(true);
     expect(isAsLeft(things([space()]))).toBe(false);
   });
 });

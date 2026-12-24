@@ -9,14 +9,17 @@ import { Words } from "../design/words";
 import { EmptyPlace } from "../frame/empty-place";
 import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
-import { useRead, useView } from "../household/household-context";
+import { useClock } from "../household/clock";
+import { useHousehold, useRead, useView } from "../household/household-context";
 import type { HouseholdView } from "../household/view";
+import { useHolding } from "../moving/holding-context";
 import { LitInSight } from "../moving/lit-in-sight";
 import { useFinds, useSorts } from "../moving/use-sorts";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
 import { MentionedIn } from "./mentioned-in";
 import type { Paper, ShownRow } from "./paper";
+import { putsAwayDone } from "./putting-away";
 import { Row } from "./row";
 import { RowList } from "./row-list";
 
@@ -28,14 +31,19 @@ const belowNeeded = 20;
  *  once and the rest once nothing moves. */
 export function Document({ paper }: { paper: Paper }) {
   const editor = useEditor();
+  const household = useHousehold();
+  const holding = useHolding();
   const parts = use(PagePartsContext);
   const styles = useStyles();
+  useClock();
   useStore(paper.unfolded);
+  useStore(paper.putAwayAt);
   const last = useRef<PlacedRow[]>([]);
   last.current =
     useView((view) => (view.item(paper.id) ? placed(paper, view) : null)) ?? last.current;
   const rows = last.current;
   const isInbox = useView((view) => view.item(paper.id)?.space?.kind === SpaceKind.INBOX);
+  const isAllDone = useView((view) => rows.length === 0 && view.rowsIn(paper.id).length > 0);
   const hasInk = useView((view) => view.hasInk(paper.id));
   const [count, setCount] = useState(atFirst);
   const wanted = useRead(editor.wanted, (caret) => caret?.id ?? null);
@@ -53,6 +61,10 @@ export function Document({ paper }: { paper: Paper }) {
     editor.shown(paper);
     return () => editor.left(paper);
   }, [editor, paper]);
+  useEffect(
+    () => putsAwayDone(paper, household, { editor, holding, parts }),
+    [paper, household, editor, holding, parts],
+  );
   const drawn = rows.slice(0, shown);
   return (
     <>
@@ -62,13 +74,14 @@ export function Document({ paper }: { paper: Paper }) {
         </Words>
       ) : null}
       <RowList paper={paper} parts={parts} rowIds={drawn.map(({ id }) => id)}>
-        {drawn.map(({ id, parentId, number }) => (
+        {drawn.map(({ id, parentId, number, isCleared }) => (
           <Row
             key={id}
             paper={paper}
             id={id}
             parentId={parentId}
             number={number}
+            isCleared={isCleared}
             alone={rows.length === 1}
           />
         ))}
@@ -82,6 +95,10 @@ export function Document({ paper }: { paper: Paper }) {
       >
         {rows.length > 0 ? null : isInbox ? (
           <EmptyPlace place="inbox" />
+        ) : isAllDone ? (
+          <Words kind="text" tone="label" style={styles.words}>
+            All done. This space hides its done tasks.
+          </Words>
         ) : (
           <Words kind="text" tone="faint" style={styles.words}>
             Write anything here
@@ -95,7 +112,7 @@ export function Document({ paper }: { paper: Paper }) {
   );
 }
 
-type PlacedRow = { id: string; parentId: string; number: number | null };
+type PlacedRow = { id: string; parentId: string; number: number | null; isCleared: boolean };
 
 function placed(paper: Paper, view: HouseholdView): PlacedRow[] {
   const add = (rows: readonly ShownRow[]): PlacedRow[] => {
@@ -103,7 +120,12 @@ function placed(paper: Paper, view: HouseholdView): PlacedRow[] {
     return rows.flatMap(({ row, parentId, inside }) => {
       const isNumber = row.is === "line" && row.line.kind === LineKind.NUMBER;
       number = isNumber ? number + 1 : 0;
-      return [{ id: row.id, parentId, number: isNumber ? number : null }, ...add(inside)];
+      const isCleared =
+        paper.hidesDone(view) && !paper.rowsIn(view, row.id).some(({ is }) => is === "item");
+      return [
+        { id: row.id, parentId, number: isNumber ? number : null, isCleared },
+        ...add(inside),
+      ];
     });
   };
   return add(paper.rows(view));

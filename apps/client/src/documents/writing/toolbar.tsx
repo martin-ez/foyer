@@ -8,10 +8,11 @@ import { Circle, Drawing, Path } from "../design/drawing";
 import { icons } from "../design/icons";
 import { SpaceTab } from "../design/marks";
 import { Picture } from "../design/picture";
-import { lines } from "../design/tokens";
+import { lines, spaceToolsWidth } from "../design/tokens";
 import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
+import { useWidthUnder } from "../frame/over-page";
 import { useStore } from "../frame/store";
 import { archiveSpace } from "../household/archiving";
 import { useHousehold } from "../household/household-context";
@@ -26,9 +27,11 @@ export type OnFacts = {
   /** The kind of line, or null on an item. */
   kind: RowKind | null;
   isPicture: boolean;
-  /** Whether it's the name of a space, and whether everyone sees that. */
+  /** Whether it's the name of a space, whether everyone sees that, and whether its page leaves out
+   *  its done tasks. */
   isSpace: boolean;
   isShared: boolean;
+  hidesDone: boolean;
   task: boolean;
   /** The date in few words, or null without one. */
   date: string | null;
@@ -101,18 +104,20 @@ function UndoTool() {
   );
 }
 
-function OnSpace({ on, facts: { isShared, space } }: { on: On; facts: OnFacts }) {
+function OnSpace({ on, facts: { isShared, hidesDone, space } }: { on: On; facts: OnFacts }) {
   const editor = useEditor();
   const household = useHousehold();
   const { places } = useFrame();
   const { panel } = on;
   const { hue } = space;
+  const { grow } = useDesign();
+  const hasRoom = useWidthUnder() >= grow(spaceToolsWidth);
   const who = isShared ? "Shared" : "Only you";
   return (
     <>
       <Tool
         mark={<SpaceTab hue={hue} size="tool" />}
-        word={colourName(hue)}
+        word={hasRoom ? colourName(hue) : null}
         label={`Colour: ${colourName(hue)}`}
         isSet
         isOpen={panel === "colour"}
@@ -130,10 +135,18 @@ function OnSpace({ on, facts: { isShared, space } }: { on: On; facts: OnFacts })
         hue={hue}
         onPress={() => editor.openPanel("who")}
       />
+      <Tool
+        mark={<PictureMark icon="hideDone" isSet={hidesDone} />}
+        word="Hide done"
+        label={hidesDone ? "Show its done tasks" : "Hide its done tasks"}
+        isSet={hidesDone}
+        hue={hue}
+        onPress={() => editor.setSpaceShowDone(on.id, hidesDone)}
+      />
       {editor.isNewSpace(on.id) && on.text.trim() === "" ? null : (
         <Tool
           mark={<PictureMark icon="archive" />}
-          word="Archive"
+          word={hasRoom ? "Archive" : null}
           label="Archive this space"
           hue={hue}
           onPress={() => archiveSpace(household, places, on.id)}

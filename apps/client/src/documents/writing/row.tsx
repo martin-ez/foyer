@@ -44,6 +44,8 @@ export type RowProps = {
   number: number | null;
   /** The only row there is, which says that anything can be written. */
   alone: boolean;
+  /** Whether the page leaves out all the items inside it, so there's nothing to unfold. */
+  isCleared?: boolean;
   /** What tells the row from others of the same item on the page. */
   place?: string;
 };
@@ -51,7 +53,15 @@ export type RowProps = {
 type LineFacts = { kind: LineKind; text: string; picture: PictureValue | null };
 
 /** A row of a page: a line of words, or an item. Its words can be typed in where they are. */
-export const Row = memo(function Row({ paper, id, parentId, number, alone, place = id }: RowProps) {
+export const Row = memo(function Row({
+  paper,
+  id,
+  parentId,
+  number,
+  alone,
+  isCleared = false,
+  place = id,
+}: RowProps) {
   const clock = useClock();
   const item = useView((view) => {
     const found = view.item(id);
@@ -70,7 +80,10 @@ export const Row = memo(function Row({ paper, id, parentId, number, alone, place
   const at = { paper, id, parentId, isTitle: false };
   const isOn = useOn(at) !== null;
   const isInner = parentId !== paper.id;
-  if (item) return <ItemOf at={at} item={item} writer={writer} place={place} isInner={isInner} />;
+  if (item) {
+    const unfolds = !isInner && !isCleared;
+    return <ItemOf {...{ at, item, writer, place, isInner, unfolds }} />;
+  }
   if (!line) return null;
   if (line.picture) {
     return <PictureRow at={at} picture={line.picture} text={line.text} writer={writer} />;
@@ -92,7 +105,7 @@ export const DatedRow = memo(function DatedRow({
   const { id, parentId, place } = item;
   const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
   const at = { paper, id, parentId, isTitle: false };
-  return <ItemOf at={at} item={item} writer={writer} place={place} isInner={false} />;
+  return <ItemOf at={at} item={item} writer={writer} place={place} isInner={false} unfolds />;
 }, isSame);
 
 function ItemOf({
@@ -101,12 +114,14 @@ function ItemOf({
   writer,
   place,
   isInner,
+  unfolds,
 }: {
   at: At;
   item: ItemFacts;
   writer: Writer | null;
   place: string;
   isInner: boolean;
+  unfolds: boolean;
 }) {
   const { paper, id } = at;
   const editor = useEditor();
@@ -136,7 +151,7 @@ function ItemOf({
     if (isTyping && !canWrite) editor.sayWhyNot(id);
     else openAlone();
   };
-  const folds = item.inside === "tasks" && !isInner && !isOpened;
+  const folds = item.inside === "tasks" && unfolds && !isOpened;
   const openThis = () => (on ? editor.open() : openAlone());
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (

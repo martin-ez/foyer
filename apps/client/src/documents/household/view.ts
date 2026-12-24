@@ -140,6 +140,14 @@ export class HouseholdView implements DatedHousehold {
     return this.#ticks.get(itemId) ?? [];
   }
 
+  /** The tick a task has for now, or null while it's still to do, or for anything else. */
+  tickNow(item: Item, clock: Clock): Tick | null {
+    const ticks = item.task ? this.ticksOf(item.id) : [];
+    if (ticks.length === 0) return null;
+    const now = this.occurrenceOf(item, clock);
+    return ticks.find(({ occurrence }) => occurrence === now) ?? null;
+  }
+
   /** What became of single dates of something that repeats. */
   historyOf(itemId: string): SeriesHistory {
     const known = this.#histories.get(itemId);

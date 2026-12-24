@@ -134,10 +134,10 @@ export function takeOut(
   return moveRows(outer, ids, parentId);
 }
 
-/** Starts a row at the end of a document, which copies the last one, or gives that one when it's
- *  still without words. The first row of an Inbox is a task. */
-export function addRow({ id, rows }: DocumentRows, isInbox: boolean): Written {
-  const last = rows.at(-1);
+/** Starts a row at the end of a document, which copies the last one that's `shown`, or gives that
+ *  one when it's still without words. The first row of an Inbox is a task. */
+export function addRow({ id, rows }: DocumentRows, isInbox: boolean, shown = rows): Written {
+  const last = shown.at(-1);
   if (last && !hasWords(last)) return { id: last.id, changes: [] };
   if (last || !isInbox) return newRow(id, rows, last?.id ?? null, "");
   const itemId = newId();

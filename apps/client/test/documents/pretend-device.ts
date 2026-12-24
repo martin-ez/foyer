@@ -55,7 +55,7 @@ export class PretendDevice {
     const space = (id: string, title: string, kind: SpaceKind, shared = true) =>
       this.#rows.push({
         case: "item",
-        value: { id, spaceId: id, title, space: { kind, shared, colour: "sage" } },
+        value: { id, spaceId: id, title, space: { kind, shared, colour: "sage", showDone: true } },
       });
     this.#rows.push(
       { case: "household", value: { currency } },
