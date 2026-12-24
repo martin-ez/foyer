@@ -6,11 +6,11 @@ import {
   bundleBuildTimeout,
   goTo,
   openAddressOf,
-  openNewApp,
+  openApp,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
-import { apart, apartFrom, stillTopOf, topOf, visible } from "./painted";
+} from "./app";
+import { apart, apartFrom, stillTopOf, topOf, untilGrainIsSharp, visible } from "./painted";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -20,24 +20,24 @@ test("ticking an item makes its paint richer, and unticking makes it pale again"
   page,
 }, testInfo) => {
   const dab = { width: 60, height: 30 };
-  const slight = 4;
-  await openNewApp(page);
+  await openApp(page);
   await openAddressOf(page, "Order the goose");
   await untilNothingMoves(page);
+  await untilGrainIsSharp(page);
   const pale = await stillTopOf(page, dab);
   await page.getByRole("button", { name: "Tick Order the goose" }).last().click();
-  await expect.poll(() => apartFrom(page, pale, dab)).toBeGreaterThan(slight);
+  await expect.poll(() => apartFrom(page, pale, dab)).toBeGreaterThan(0);
   await stillTopOf(page, dab);
-  await saveScreenshot(page, testInfo, "new-app-item-ticked");
+  await saveScreenshot(page, testInfo, "item-ticked");
   await page.getByRole("button", { name: "Untick Order the goose" }).last().click();
-  await expect.poll(() => apartFrom(page, pale, dab)).toBeLessThan(slight);
+  await expect.poll(() => apartFrom(page, pale, dab)).toBe(0);
 });
 
 test("shuffled paint is there at once with Reduce Motion", { tag: oneViewport }, async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Paint" }).click();
   await expect(titleOf(page, "Paint")).toBeVisible();
@@ -53,7 +53,7 @@ test("a place looks the same after the window was narrower for a while", {
   tag: onlyWide,
 }, async ({ page }) => {
   const size = page.viewportSize() ?? { width: 1194, height: 834 };
-  await openNewApp(page);
+  await openApp(page);
   const before = await stillTopOf(page);
   await page.setViewportSize({ width: 900, height: size.height });
   await untilNothingMoves(page);
@@ -91,7 +91,7 @@ test("places are painted again after the browser takes the GPU back", {
       return context;
     } as typeof getContext;
   });
-  await openNewApp(page);
+  await openApp(page);
   const today = await stillTopOf(page);
   expect(await page.evaluate(() => Reflect.get(window, "takeTheGpuBack")())).toBeGreaterThan(0);
   await goTo(page, "Inbox");
@@ -112,9 +112,9 @@ test(
         return asked[0] === "webgl2" ? null : getContext.apply(this, asked);
       } as typeof getContext;
     });
-    await openNewApp(page);
+    await openApp(page);
     const today = await stillTopOf(page);
-    await saveScreenshot(page, testInfo, "new-app-without-a-gpu");
+    await saveScreenshot(page, testInfo, "without-a-gpu");
     await goTo(page, "Inbox");
     await expect.poll(() => apartFrom(page, today)).toBeGreaterThan(visible);
   },

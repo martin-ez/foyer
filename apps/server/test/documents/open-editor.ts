@@ -30,7 +30,7 @@ const jpgsArePictures: Photos = {
   hide: () => {},
 };
 
-/** A page of the new app someone writes on, on a device with a keyboard: the household, the page's
+/** A page of the app someone writes on, on a device with a keyboard: the household, the page's
  *  paper and the editor, without the views. */
 export class OpenEditor {
   readonly #app: OpenApp;

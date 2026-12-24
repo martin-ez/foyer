@@ -10,7 +10,7 @@ import {
   rowOf,
   titleOf,
   wayBackFrom,
-} from "../../web-checks/documents/new-app";
+} from "../../web-checks/documents/app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -24,7 +24,7 @@ test("opens and closes the menu", async ({ page, measure }) => {
   const open = page.getByRole("button", { name: "Open the menu" });
   const close = closeMenuOf(page);
 
-  await measure("opens the new app's menu", {
+  await measure("opens the menu", {
     prepare: async () => {
       if (await close.isVisible()) await close.tap();
       await expect(close).toBeHidden();
@@ -32,7 +32,7 @@ test("opens and closes the menu", async ({ page, measure }) => {
     act: () => open.tap(),
     arrived: () => expect(close).toBeVisible(),
   });
-  await measure("closes the new app's menu", {
+  await measure("closes the menu", {
     prepare: async () => {
       if (await close.isHidden()) await open.tap();
       await expect(close).toBeVisible();
@@ -45,7 +45,7 @@ test("opens and closes the menu", async ({ page, measure }) => {
 test("goes to another place by the menu", async ({ page, measure }) => {
   const christmas = menuOf(page).getByRole("button", { name: "Christmas" });
 
-  await measure("goes to a space by the new app's menu", {
+  await measure("goes to a space by the menu", {
     prepare: async () => {
       if (await titleOf(page, "Christmas").isVisible()) await goTo(page, "Today");
       await openMenu(page);
@@ -60,7 +60,7 @@ test("opens an item from its row and goes back into it", async ({ page, measure 
   const back = wayBackFrom(page, "Order the goose", "Today");
   const item = titleOf(page, "Order the goose");
 
-  await measure("opens an item in the new app", {
+  await measure("opens an item", {
     prepare: async () => {
       if (await item.isVisible()) await back.tap();
       await expect(titleOf(page, "Today")).toBeVisible();
@@ -68,7 +68,7 @@ test("opens an item from its row and goes back into it", async ({ page, measure 
     act: () => row.tap(),
     arrived: () => expect(item).toBeVisible(),
   });
-  await measure("goes back into an item's row in the new app", {
+  await measure("goes back into an item's row", {
     prepare: async () => {
       if (await item.isHidden()) await row.tap();
       await expect(item).toBeVisible();
@@ -90,7 +90,7 @@ test("opens pages side by side", async ({ page, measure }) => {
   await rowOf(page, "Dinner menu").tap();
   await expect(menu).toBeVisible();
 
-  await measure("opens another page in the place of the one beside in the new app", {
+  await measure("opens another page in the place of the one beside", {
     prepare: async () => {
       if (await menu.isHidden()) await rowOf(page, "Dinner menu").tap();
       await expect(menu).toBeVisible();
@@ -105,7 +105,7 @@ test("opens pages side by side", async ({ page, measure }) => {
   await rowOf(page, "Dinner menu").tap();
   await pageOf(page, "Dinner menu").getByRole("link", { name: "Roast goose" }).tap();
   await expect(goose).toBeVisible();
-  await measure("opens a level deeper than fits in the new app", {
+  await measure("opens a level deeper than fits", {
     prepare: async () => {
       if (await stuffing.isVisible()) await page.goBack();
       await expect(stuffing).toBeHidden();
@@ -118,7 +118,7 @@ test("opens pages side by side", async ({ page, measure }) => {
       await expect(menu).toBeHidden();
     },
   });
-  await measure("goes back up by a block in the new app", {
+  await measure("goes back up by a block", {
     prepare: async () => {
       if (await stuffing.isHidden()) {
         await pageOf(page, "Roast goose")
@@ -140,7 +140,7 @@ test("follows a link", async ({ page, measure }) => {
   await page.getByRole("link", { name: "Boiler service" }).first().tap();
   await expect(titleOf(page, "Boiler service")).toBeVisible();
 
-  await measure("follows a link in the new app", {
+  await measure("follows a link", {
     prepare: async () => {
       if (await manual.isVisible()) await page.goBack();
       await expect(titleOf(page, "Boiler service")).toBeVisible();
@@ -154,7 +154,7 @@ test("ticks an item", async ({ page, measure }) => {
   const tick = page.getByRole("button", { name: "Tick Pay the plumber" });
   const untick = page.getByRole("button", { name: "Untick Pay the plumber" });
 
-  await measure("ticks an item in the new app", {
+  await measure("ticks an item", {
     prepare: async () => {
       if (await untick.isVisible()) await untick.tap();
       await expect(tick).toBeVisible();
@@ -168,7 +168,7 @@ test("opens Settings' paint and mixes it", async ({ page, measure }) => {
   const paint = titleOf(page, "Paint");
   await goTo(page, "Settings");
 
-  await measure("opens a page of the new app's Settings", {
+  await measure("opens a page of Settings", {
     prepare: async () => {
       if (await paint.isVisible()) await page.goBack();
       await expect(titleOf(page, "Settings")).toBeVisible();
@@ -181,7 +181,7 @@ test("opens Settings' paint and mixes it", async ({ page, measure }) => {
   const { x, y, width, height } = await boxOf(strength);
   const least = x + 10;
   const most = x + width - 10;
-  await measure("mixes the new app's paint while a slider slides", {
+  await measure("mixes the paint while a slider slides", {
     prepare: async () => {
       await page.mouse.up();
       await page.getByRole("button", { name: "Shuffle" }).tap();

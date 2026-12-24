@@ -7,15 +7,15 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { KeysView, sendPointers, WindowControlsView } from "../../../modules/documents";
+import { App } from "../app";
 import { lookAtClock } from "../household/clock";
-import { NewApp } from "../new-app";
 import { tagOf } from "./elements";
 import { hearsPointers } from "./pointers";
 import { hasKeyboard, pressOnPage } from "./pressed-keys";
 import { shortcuts } from "./shortcuts";
 import { fingerDown, fingerUp } from "./taps";
 
-/** The new app on the iPad, with what a browser's window does around it: pointers for touches, the
+/** The app on the iPad, with what a browser's window does around it: pointers for touches, the
  *  keys of a keyboard, a clock that's right once someone touches it, and room for the controls of
  *  its window. */
 export function WholeApp() {
@@ -42,7 +42,7 @@ export function WholeApp() {
             {...hearsPointers}
             style={StyleSheet.absoluteFill}
           >
-            <NewApp />
+            <App />
           </View>
         </KeysView>
       </ClearOfControls>

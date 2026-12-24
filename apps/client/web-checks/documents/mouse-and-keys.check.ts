@@ -1,18 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   fingerOn,
   goTo,
-  openNewApp,
+  openApp,
   pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
   valuesOf,
-} from "./new-app";
+} from "./app";
+import { dayFromNow } from "./days";
 import { openCalendar } from "./week";
 
 const seeds = "Order seeds for spring";
@@ -20,7 +20,7 @@ const pots = "Bring the lemon pots inside";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Garden");
 });
 
@@ -69,7 +69,7 @@ test(
     const month = panel.locator('[role="grid"]:not([inert] *)');
     await expect(month).toBeVisible();
     const before = (await month.getAttribute("aria-label")) ?? "";
-    await saveScreenshot(page, testInfo, "new-app-date-in-column");
+    await saveScreenshot(page, testInfo, "date-in-column");
     await month.hover();
     await page.mouse.wheel(0, 120);
     await expect(month).not.toHaveAccessibleName(before);

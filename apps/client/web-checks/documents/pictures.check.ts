@@ -1,15 +1,15 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
-import { holdingFingerOn } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
-  openNewApp,
+  openApp,
   type PageConnection,
   stopTyping,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
+import { holdingFingerOn } from "./fingers";
 import { addPictures, openedPicture, photosOf, picturesOn } from "./photos";
 
 const [moss, clay, slate] = ["#7d9a63", "#a8694a", "#5d7488"];
@@ -18,7 +18,7 @@ let connection: PageConnection;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
-  connection = await openNewApp(page);
+  connection = await openApp(page);
   await goTo(page, "Garden");
 });
 
@@ -28,7 +28,7 @@ test("a picture is added by the mark on a new line, with a caption, and stays", 
   await addPictures(page, moss);
   await page.keyboard.type("The bed by the wall");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-picture");
+  await saveScreenshot(page, testInfo, "picture");
   await stopTyping(page);
 
   await page.reload();
@@ -50,7 +50,7 @@ test("a picture added without a connection shows at once, and is sent later", as
   await expect(waits).toBeVisible();
   await expect.poll(() => shownIn(page)).toBe(true);
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-picture-waits");
+  await saveScreenshot(page, testInfo, "picture-waits");
 
   await connection.comeBack();
   await expect(waits).toHaveCount(0);
@@ -69,7 +69,7 @@ test("an opened picture turns to the others by a swipe, and a pull down puts it 
   await expect(opened).toBeFocused();
   await expect(opened.getByText("1 of 3")).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-picture-opened");
+  await saveScreenshot(page, testInfo, "picture-opened");
 
   const finger = await holdingFingerOn(page);
   const { width = 0, height = 0 } = page.viewportSize() ?? {};

@@ -1,4 +1,4 @@
-import { isTimeOfDay, minutesIntoDay, minutesOf, timeOfDay } from "@foyer/shared";
+import { dayIn, isTimeOfDay, minutesIntoDay, minutesOf, timeOfDay } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
 describe("isTimeOfDay", () => {
@@ -27,9 +27,20 @@ describe("minutesOf and timeOfDay", () => {
   });
 });
 
-describe("minutesIntoDay", () => {
-  const sevenPmInMadrid = Date.UTC(2026, 10, 17, 18, 0);
+const sevenPmInMadrid = Date.UTC(2026, 10, 17, 18, 0);
 
+describe("dayIn", () => {
+  it("is the day a moment falls on in a time zone", () => {
+    expect(dayIn(sevenPmInMadrid, "Europe/Madrid")).toBe("2026-11-17");
+    expect(dayIn(sevenPmInMadrid, "Asia/Tokyo")).toBe("2026-11-18");
+  });
+
+  it("counts a time zone it doesn't know as UTC", () => {
+    expect(dayIn(sevenPmInMadrid, "Nowhere/Else")).toBe("2026-11-17");
+  });
+});
+
+describe("minutesIntoDay", () => {
   it("counts from the day's midnight in a time zone", () => {
     expect(minutesIntoDay(sevenPmInMadrid, "2026-11-17", "Europe/Madrid")).toBe(19 * 60);
     expect(minutesIntoDay(sevenPmInMadrid, "2026-11-17", "UTC")).toBe(18 * 60);

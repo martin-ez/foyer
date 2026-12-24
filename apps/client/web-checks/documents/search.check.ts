@@ -5,19 +5,19 @@ import {
   bundleBuildTimeout,
   goTo,
   menuOf,
+  openApp,
   openMenu,
-  openNewApp,
   type PageConnection,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
 
 let connection: PageConnection;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  connection = await openNewApp(page);
+  connection = await openApp(page);
 });
 
 async function openSearch(page: Page) {
@@ -93,7 +93,7 @@ test("a match far down a long page opens the page there, and the page stays as i
   await expect(
     page.getByText("The gardener’s number is on the shed door").first(),
   ).toBeInViewport();
-  await saveScreenshot(page, testInfo, "new-app-found-line");
+  await saveScreenshot(page, testInfo, "found-line");
   expect(await staysOnPage(page, "The gardener’s number is on the shed door", 3500)).toBe(true);
 });
 
@@ -108,7 +108,7 @@ test(
     await expect(search).toContainText("You’re offline, so this searches what’s on this device.");
     await page.keyboard.type("passport");
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-search-offline");
+    await saveScreenshot(page, testInfo, "search-offline");
     await search.getByRole("button", { name: "Add “passport” to your Inbox" }).click();
     await expect(search).toBeHidden();
     await expect(page.getByRole("status")).toContainText("“Passport” is in your Inbox");

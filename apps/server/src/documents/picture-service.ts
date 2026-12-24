@@ -22,7 +22,7 @@ export const pictureService: ServiceImpl<typeof PictureService> = {
   },
 };
 
-/** Answers a request for one of the new app's pictures' files, or gives null for any other. A file
+/** Answers a request for one of the pictures' files, or gives null for any other. A file
  *  goes only to a member who sees a line that shows it, as a JPEG they keep for good. Anyone else
  *  gets the same 404 as for one that doesn't exist. */
 export async function handlePictureFiles(request: Request): Promise<Response | null> {

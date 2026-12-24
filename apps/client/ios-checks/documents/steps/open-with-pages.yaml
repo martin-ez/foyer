@@ -1,4 +1,4 @@
-# Opens the new app afresh, signs in without Google as you@example.com, and shows Today with the
+# Opens the app afresh, signs in without Google as you@example.com, and shows Today with the
 # made-up pages, which it adds when Today doesn't have them. Unticks what an earlier run ticked.
 appId: io.github.martin-ez.foyer
 ---

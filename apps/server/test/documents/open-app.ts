@@ -44,7 +44,7 @@ export async function closeApps(): Promise<void> {
   for (const app of opened.splice(0)) await app.close();
 }
 
-/** The new app open on a device: its real sync, with the backend at the other end of a network the
+/** The app open on a device: its real sync, with the backend at the other end of a network the
  *  test can cut, and a disk that outlives it. */
 export class OpenApp {
   readonly sync: Sync;

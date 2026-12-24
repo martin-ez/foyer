@@ -1,4 +1,4 @@
-export { budgetKinds, budgetRule } from "../budget";
+export { budgetKindName, budgetKinds, budgetRule } from "../budget";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../dates";
 export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
@@ -50,7 +50,6 @@ export {
   type BudgetItemValue,
   budgetItemProblem,
   budgetItemValue,
-  budgetKindName,
   everyBudgetKind,
   isDated,
   isPayable,

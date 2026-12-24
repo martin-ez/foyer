@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { edgesOf } from "./new-app";
+import { edgesOf } from "./app";
 
 /** How far apart two pictures of paint, from 0 to 255, look like different ones. A device without a
  *  GPU may paint the same picture more or less sharply. */
@@ -21,6 +21,13 @@ export async function untilPainted(page: Page) {
     const canvases = [...document.querySelectorAll("canvas")];
     return canvases.length > 0 && canvases.every((canvas) => canvas.toDataURL() !== blank);
   });
+}
+
+/** Waits until the grain of the paper is as sharp as the screen, in place of what Foyer opens with. */
+export async function untilGrainIsSharp(page: Page) {
+  await page.waitForFunction(() =>
+    document.documentElement.style.getPropertyValue("--paper-grain"),
+  );
 }
 
 /** The same picture as `topOf`, once there's paint and it has stopped changing. */

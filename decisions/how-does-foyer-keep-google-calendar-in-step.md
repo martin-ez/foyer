@@ -1,4 +1,4 @@
-# How does the new app keep Google Calendar in step?
+# How does Foyer keep Google Calendar in step?
 Decided in #1032, #1033, #1047, #1100, #1143, #1053, #1246, #1289 and #1054
 
 **Applies when:** changing what goes to Google or comes back from it, asking Google for access, sharing, moving or archiving things with a time, or showing someone's other calendars.

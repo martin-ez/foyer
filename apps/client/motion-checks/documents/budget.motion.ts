@@ -1,13 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { holdTakes } from "../../src/documents/frame/finger";
+import { addMadeUpPages, goTo, rowOf, titleOf, wayBackFrom } from "../../web-checks/documents/app";
 import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
-import {
-  addMadeUpPages,
-  goTo,
-  rowOf,
-  titleOf,
-  wayBackFrom,
-} from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -22,7 +16,7 @@ test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
   const kind = page.getByRole("link", { name: "Open Expenses" });
   const back = wayBackFrom(page, "Expenses", "Budget");
 
-  await measure("opens a kind of the new app's Budget", {
+  await measure("opens a kind of the Budget", {
     responseBudget: { phone: 240 },
     prepare: async () => {
       if (await titleOf(page, "Expenses").isVisible()) await back.tap();
@@ -31,7 +25,7 @@ test("opens a kind of the Budget and goes back", async ({ page, measure }) => {
     act: () => kind.tap(),
     arrived: () => expect(titleOf(page, "Expenses")).toBeVisible(),
   });
-  await measure("goes back to the new app's Budget", {
+  await measure("goes back to the Budget", {
     prepare: async () => {
       if (await titleOf(page, "Expenses").isHidden()) await kind.tap();
       await expect(titleOf(page, "Expenses")).toBeVisible();
@@ -51,7 +45,7 @@ test("types an amount, and the strip follows", async ({ page, measure }) => {
   const key = (name: string) => page.getByRole("button", { name, exact: true });
   await key("2").tap();
 
-  await measure("types an amount in the new app's Budget", {
+  await measure("types an amount in the Budget", {
     prepare: async () => {
       if (await amount("22").isVisible()) await key("Delete").tap();
       await expect(amount("2")).toBeVisible();
@@ -66,7 +60,7 @@ test("drags a line into another kind", async ({ page, measure }) => {
   const undo = page.getByRole("button", { name: "Undo" });
   let [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
 
-  await measure("drags a line into another kind of the new app's Budget", {
+  await measure("drags a line into another kind of the Budget", {
     hold: holdTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
@@ -90,7 +84,7 @@ test("tries some changes", async ({ page, measure }) => {
   const drafts = page.getByRole("button", { name: "Drafts and earlier plans" }).last();
   const tries = page.getByRole("button", { name: "Try some changes" });
 
-  await measure("lays a draft over the new app's Budget", {
+  await measure("lays a draft over the Budget", {
     prepare: async () => {
       if (await name.isVisible())
         await page.getByRole("button", { name: "Back to the plan" }).tap();

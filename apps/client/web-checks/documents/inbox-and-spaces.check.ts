@@ -11,17 +11,17 @@ import {
   hasColumns,
   menuOf,
   openAddressOf,
+  openApp,
   openMenu,
-  openNewApp,
   pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
-  await openNewApp(page);
+  await openApp(page);
 });
 
 test("the Inbox is sorted a line at a time, by tapping a space or what else can be done", async ({
@@ -37,7 +37,7 @@ test("the Inbox is sorted a line at a time, by tapping a space or what else can 
   };
   const before = await left();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-sorting");
+  await saveScreenshot(page, testInfo, "sorting");
 
   await bar.getByRole("button", { name: "Move to Garden" }).click();
   await expect(page.getByText(/is in Garden/)).toBeVisible();
@@ -65,7 +65,7 @@ test(
     }
     await expect.poll(() => coveredBy(message, lit), { intervals: [100] }).toBeLessThanOrEqual(0);
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-message-over-sorting");
+    await saveScreenshot(page, testInfo, "message-over-sorting");
 
     const before = await lit.boundingBox();
     await expect(message).toHaveText("", { timeout: 8000 });
@@ -200,7 +200,7 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
   await finger.down(from.x, from.y);
   await page.waitForTimeout(500);
   await finger.slideTo(to.x, to.y);
-  await saveScreenshot(page, testInfo, "new-app-ordering-spaces");
+  await saveScreenshot(page, testInfo, "ordering-spaces");
   await finger.up();
   const after = [last, ...before.slice(0, -1)];
   await expect.poll(() => sharedSpacesInMenu(page)).toEqual(after);
@@ -280,7 +280,7 @@ test("a space gets another colour from its menu, which Ctrl Z takes back", async
   await moreFor(page, "space").click();
   await expect(colourNow).toHaveAccessibleName("Colour: Sage");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-space-menu");
+  await saveScreenshot(page, testInfo, "space-menu");
 
   await colourNow.click();
   await expect(page.getByRole("radio", { name: "Sage" })).toBeChecked();
@@ -305,7 +305,7 @@ test("a space gets an icon from its menu, which takes the place of its tab, and 
   await pickIcons(page);
   await page.getByRole("button", { name: "Icon", exact: true }).click();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-space-icons");
+  await saveScreenshot(page, testInfo, "space-icons");
 });
 
 test("a space gets an icon from its menu on a computer's screen too", {
@@ -365,7 +365,7 @@ test("an item's menu gives it an icon and another space", async ({ page }, testI
   const openMenuOfItem = () => moreFor(pageOf(page, "Dinner menu"), "page").click();
   await openMenuOfItem();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-item-menu");
+  await saveScreenshot(page, testInfo, "item-menu");
 
   const icon = page
     .getByRole("dialog", { name: "Icon" })

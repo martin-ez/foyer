@@ -4,20 +4,20 @@ import { saveScreenshot } from "../screenshot";
 import {
   bundleBuildTimeout,
   menuOf,
+  openApp,
   openMenu,
-  openNewApp,
   type PageConnection,
   pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
 
 let connection: PageConnection;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  connection = await openNewApp(page);
+  connection = await openApp(page);
 });
 
 test("a message can be undone, and leaves on its own", { tag: oneViewport }, async ({ page }) => {
@@ -49,7 +49,7 @@ test("ticking counts, and being offline says how many changes wait", async ({ pa
   const card = page.getByRole("dialog", { name: "You’re offline" });
   await expect(card).toContainText("1 change is waiting on this");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-offline");
+  await saveScreenshot(page, testInfo, "offline");
   await card.getByRole("button", { name: "Try again" }).click();
   await expect(card.getByRole("button", { name: "Trying…" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();

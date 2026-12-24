@@ -1,7 +1,7 @@
 # The points are those of the iPad Pro 11-inch held upright. The page it renames gets its name back,
 # and what it adds stays.
 appId: io.github.martin-ez.foyer
-name: Someone writes in the new app with the iPad's keyboard
+name: Someone writes with the iPad's keyboard
 ---
 - runFlow: steps/open-with-pages.yaml
 - tapOn:
