@@ -20,8 +20,8 @@ export type SqlDatabase = {
   closeAsync(): Promise<void>;
 };
 
-/** The file a member's database is in. */
-export type SqlFile = { open(): Promise<SqlDatabase>; remove(): Promise<void> };
+/** The file a member's database is in, which can't be removed while anything has it open. */
+export type SqlFile = { name: string; open(): Promise<SqlDatabase>; remove(): Promise<void> };
 
 const tables = `
   PRAGMA journal_mode = WAL;
@@ -36,15 +36,26 @@ const rowsAtOnce = 200;
 
 type Work<T> = (database: SqlDatabase) => Promise<T>;
 
-/** What a device keeps for a member in a SQLite database, one step at a time and in order. When the
- *  file can't be opened, nothing is kept. */
+type Shared = { last: Promise<unknown>; lettingGo: Set<() => Promise<void>> };
+
+const files = new Map<string, Shared>();
+
+function sharedBy(name: string): Shared {
+  const shared = files.get(name) ?? { last: Promise.resolve(), lettingGo: new Set() };
+  files.set(name, shared);
+  return shared;
+}
+
+/** What a device keeps for a member in a SQLite database, one step at a time and in order, however
+ *  many use the same file. When the file can't be opened, nothing is kept. */
 export function sqliteStorage(file: SqlFile): Storage {
+  const shared = sharedBy(file.name);
   let database: Promise<SqlDatabase | null> | null = null;
-  let last: Promise<unknown> = Promise.resolve();
 
   const open = async () => {
     try {
       const opened = await file.open();
+      shared.lettingGo.add(letGo);
       await opened.execAsync(tables);
       return opened;
     } catch {
@@ -52,7 +63,7 @@ export function sqliteStorage(file: SqlFile): Storage {
     }
   };
   const inTurn = <T>(fallback: T, work: Work<T>): Promise<T> => {
-    const done = last.then(async () => {
+    const done = shared.last.then(async () => {
       database ??= open();
       const opened = await database;
       if (!opened) return fallback;
@@ -62,7 +73,7 @@ export function sqliteStorage(file: SqlFile): Storage {
         return fallback;
       }
     });
-    last = done;
+    shared.last = done;
     return done;
   };
   const atOnce = (work: Work<void>) =>
@@ -71,9 +82,10 @@ export function sqliteStorage(file: SqlFile): Storage {
       return true;
     });
   const letGo = async () => {
-    await last;
+    await shared.last;
     const opened = await database;
     database = Promise.resolve(null);
+    shared.lettingGo.delete(letGo);
     await opened?.closeAsync().catch(() => undefined);
   };
 
@@ -173,6 +185,7 @@ export function sqliteStorage(file: SqlFile): Storage {
     forgetCopy,
     async forgetAll() {
       await letGo();
+      await Promise.all([...shared.lettingGo].map((lets) => lets()));
       await file.remove().catch(() => undefined);
     },
     close: letGo,

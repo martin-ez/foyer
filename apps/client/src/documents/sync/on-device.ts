@@ -16,10 +16,11 @@ type SocketWithHeaders = new (
 
 /** What the iPad keeps for a member between launches, in a SQLite database of their own. */
 export function deviceStorage(memberId: string): Storage {
-  const file = `foyer-documents-${memberId}.db`;
+  const name = `foyer-documents-${memberId}.db`;
   return sqliteStorage({
-    open: () => openDatabaseAsync(file),
-    remove: () => deleteDatabaseAsync(file),
+    name,
+    open: () => openDatabaseAsync(name),
+    remove: () => deleteDatabaseAsync(name),
   });
 }
 

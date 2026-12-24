@@ -60,3 +60,14 @@ name: The new app opens, signs in and shows its pages
     timeout: 180000
 - waitForAnimationToEnd
 - takeScreenshot: new-app-opened-again-ipad
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Sign out
+- tapOn: Sign out
+- extendedWaitUntil:
+    visible: Sign in without Google
+    timeout: 30000
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 60000

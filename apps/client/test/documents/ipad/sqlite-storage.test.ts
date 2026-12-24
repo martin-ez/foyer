@@ -162,6 +162,30 @@ describe("what the household doesn't have yet", () => {
     expect(await storage.load()).toEqual({ ...nothing, changes: [change("typed", 1)] });
   });
 
+  it("stays when the session ends while the copy is still being written", async () => {
+    const storage = sqliteStorage(file);
+    storage.startCopy("one");
+    storage.keepChanges([change("typed", 1)]);
+    storage.keepCopy(copyAt(9), 0, [row("line milk", 9)]);
+
+    await sqliteStorage(file).forgetCopy();
+
+    expect(await storage.load()).toEqual({ ...nothing, changes: [change("typed", 1)] });
+  });
+
+  it("goes on signing out, though the household is still open", async () => {
+    const storage = sqliteStorage(file);
+    storage.startCopy("one");
+    storage.keepCopy(copyAt(9), 0, [row("line milk", 9)]);
+    storage.keepChanges([change("typed", 1)]);
+    await storage.load();
+
+    await sqliteStorage(file).forgetAll();
+    await storage.close();
+
+    expect(await sqliteStorage(file).load()).toEqual(nothing);
+  });
+
   it("goes with everything else on signing out", async () => {
     const storage = sqliteStorage(file);
     storage.startCopy("one");
@@ -177,6 +201,7 @@ describe("what the household doesn't have yet", () => {
 describe("an iPad that can't keep anything", () => {
   it("works on without", async () => {
     const storage = sqliteStorage({
+      name: "full",
       open: () => Promise.reject(new Error("The disk is full.")),
       remove: async () => {},
     });
