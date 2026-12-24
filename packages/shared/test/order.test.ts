@@ -1,12 +1,12 @@
-import { describe, expect, it } from "vitest";
 import {
   byPosition,
   isPosition,
   orderBetween,
   positionAtEnd,
-  positionLimit,
   positionsInOrder,
-} from "../src/order";
+} from "@foyer/shared/documents";
+import { describe, expect, it } from "vitest";
+import { positionLimit } from "../src/order";
 
 describe("isPosition", () => {
   it("takes digits and letters that don't end in 0, up to the longest", () => {
