@@ -5,6 +5,7 @@ Foyer is a pnpm workspace with apps in `apps/` and shared code in `packages/`:
 - `apps/client`: the Expo app, built as a native iPad app and as a web app.
 - `apps/server`: the backend, a Cloudflare Worker with one Durable Object per household.
 - `packages/shared`: code used by both, including the contracts between them. The contracts are Protocol Buffers in `proto/`. The TypeScript for them is generated into `src/gen/` when the dependencies are installed, and git ignores it.
+- `packages/search-benchmark`: a made-up household with searches for it, which measures how well search finds things, as [its README](../packages/search-benchmark/README.md) explains.
 
 Foyer is built around documents, as [its decision record](../decisions/how-is-foyer-being-rebuilt-around-documents.md) explains. The app, its store and its contracts are in folders named `documents`.
 
