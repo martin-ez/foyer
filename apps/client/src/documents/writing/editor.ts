@@ -15,6 +15,7 @@ import {
   type DocumentRow,
   dayOf,
   holdsWords,
+  idsChangedBy,
   joinToAbove,
   lastDayOf,
   leaveBudgetItem,
@@ -530,7 +531,7 @@ export class Editor {
   turn(kind: RowKind) {
     const on = this.on.get();
     if (!on) return;
-    if (this.#row?.id === on.id) return this.#redraft(on, kind);
+    if (this.#isDraft(on.id) && on.text === "") return this.#turnNewRow(on, kind);
     this.#save();
     const row = this.row();
     if (!row) return;
@@ -587,8 +588,8 @@ export class Editor {
   makeTask(task: boolean) {
     const on = this.on.get();
     if (!on) return;
-    if (this.#row?.id === on.id && on.paper.day === null) {
-      return this.#redraft(on, task ? "task" : LineKind.TEXT);
+    if (this.#isDraft(on.id) && on.text === "" && on.paper.day === null) {
+      return this.#turnNewRow(on, task ? "task" : LineKind.TEXT);
     }
     this.#save();
     const item = this.item();
@@ -1119,6 +1120,7 @@ export class Editor {
   #makeOrKeep(...changes: ChangeValue[]): boolean {
     const [first] = changes;
     if (first && changes.length === 1 && this.#changeNewSpace(first)) return true;
+    if (this.#changeNewRow(changes)) return true;
     return this.#household.make(...changes);
   }
 
@@ -1210,10 +1212,7 @@ export class Editor {
 
   #leaveToPicture(on: On) {
     if (on.text !== "") return this.stop();
-    if (this.#isDraft(on.id)) {
-      this.#row = null;
-      this.#showDrafts();
-    }
+    if (this.#isDraft(on.id)) this.#dropNewRow();
     this.#household.act(() => this.#writing?.leave());
     this.#writing = null;
     this.on.set(null);
@@ -1361,23 +1360,45 @@ export class Editor {
     const above = before.slice(0, Math.max(0, at)).findLast(isThere);
     const madeId = newId();
     const { position, changes } = placeAfter(parentId, rows, madeId, above?.id ?? null);
-    const made = draftOf({ id: madeId, parentId, position, kind: LineKind.TEXT, text: "" });
+    const made = draftOf({ id: madeId, parentId, position, kind: LineKind.TEXT });
     this.#startRow(paper, parentId, { id: madeId, changes: [...changes, made] });
   }
 
-  #redraft(on: On, kind: RowKind) {
-    const [create] = this.#row?.changes.slice(-1) ?? [];
-    if (!this.#row || !create) return;
-    if (create.case !== "lineCreate" && create.case !== "itemCreate") return;
-    const { parentId, position } = create.value;
-    const text = on.text;
-    const words = create.case === "itemCreate" ? textOf(text) : text;
-    const made = draftOf({ id: on.id, parentId, position, kind, text: words });
-    this.#row = { ...this.#row, changes: [...this.#row.changes.slice(0, -1), made] };
-    this.#showDrafts();
-    this.on.set({ ...on, text: this.#storedAt(on), panel: null, typing: true });
+  #turnNewRow(on: On, kind: RowKind) {
+    const row = this.row(on);
+    const isKind = row?.is === "line" ? row.line.kind === kind : kind === "task";
+    if (!isKind) this.#undo.make(turnsInto(on.id, kind));
+    const now = this.on.get();
+    if (!now) return;
+    this.on.set({ ...now, panel: null, typing: true });
     this.#keepCaret();
     this.#lookForLists();
+  }
+
+  #changeNewRow(changes: readonly ChangeValue[]): boolean {
+    const row = this.#row;
+    const kind = row && kindTurnedInto(row.id, changes);
+    const create = row?.changes.at(-1);
+    if (!row || kind === null) return false;
+    if (create?.case !== "lineCreate" && create?.case !== "itemCreate") return false;
+    const { parentId, position } = create.value;
+    const made = draftOf({ id: row.id, parentId, position, kind });
+    this.#row = { ...row, changes: [...row.changes.slice(0, -1), made] };
+    this.#showDrafts();
+    if (this.on.get()?.typing) this.#keepCaret();
+    return true;
+  }
+
+  #dropNewRow() {
+    const row = this.#row;
+    if (!row) return;
+    this.#row = null;
+    this.#undo.forgetAbout(row.id);
+    this.#showDrafts();
+  }
+
+  #forgetWordless(id: string) {
+    if (this.#made.has(id) && !this.#undo.hasWordsFor(id)) this.#undo.forgetAbout(id);
   }
 
   #startRow(
@@ -1558,7 +1579,7 @@ export class Editor {
     const { position } = last.value;
     const kind = row.is === "line" ? (row.line.kind as RowKind) : LineKind.TEXT;
     const isList = kind === LineKind.BULLET || kind === LineKind.NUMBER;
-    const place = { id, parentId: on.parentId, position, text: "" };
+    const place = { id, parentId: on.parentId, position };
     const made = draftOf({ ...place, kind: isList ? kind : LineKind.TEXT });
     if (this.#make(...changes.slice(0, -1), made)) this.#made.add(id);
     this.#keepCaret();
@@ -1567,8 +1588,7 @@ export class Editor {
   #takeDraftOut(on: On) {
     const outer = this.#view.item(on.parentId)?.parentId;
     if (outer === undefined) return;
-    this.#row = null;
-    this.#showDrafts();
+    this.#dropNewRow();
     this.on.set(null);
     this.#startRow(on.paper, outer, newRow(outer, this.#rowsIn(outer), on.parentId, ""));
   }
@@ -1643,10 +1663,8 @@ export class Editor {
   }
 
   #dropRow(on: On) {
-    if (this.#isDraft(on.id)) {
-      this.#row = null;
-      this.#showDrafts();
-    } else {
+    if (this.#isDraft(on.id)) this.#dropNewRow();
+    else {
       this.#household.act(() => this.#writing?.leave());
       const row = this.row(on);
       if (row) this.#make(change({ case: "delete", value: { id: on.id } }));
@@ -1707,10 +1725,7 @@ export class Editor {
     this.keepTyped();
     const draft = this.#isDraft(on.id) ? this.#row : null;
     if (draft && on.text !== "") this.#commit(on.text);
-    else if (draft) {
-      this.#row = null;
-      this.#showDrafts();
-    }
+    else if (draft) this.#dropNewRow();
     const wrote = this.#writing !== null;
     this.#household.act(() => this.#writing?.leave());
     this.#writing = null;
@@ -1728,6 +1743,7 @@ export class Editor {
     const changes = leaveRow(rows, id, this.#made, this.#holds(id)).filter(
       (change) => next === null || !buildsOn(change, new Set([next])),
     );
+    for (const each of changes) if (each.case === "delete") this.#forgetWordless(each.value.id);
     this.#follow(...changes);
   }
 
@@ -1879,20 +1895,31 @@ function draftOf({
   parentId,
   position,
   kind,
-  text,
 }: {
   id: string;
   parentId: string;
   position: string;
   kind: RowKind;
-  text: string;
 }): ChangeValue {
   return kind === "task"
-    ? change({
-        case: "itemCreate",
-        value: { itemId: id, parentId, position, title: limitTitle(plainText(text)), task: true },
-      })
-    : change({ case: "lineCreate", value: { lineId: id, parentId, position, kind, text } });
+    ? change({ case: "itemCreate", value: { itemId: id, parentId, position, task: true } })
+    : change({ case: "lineCreate", value: { lineId: id, parentId, position, kind } });
+}
+
+function turnsInto(id: string, kind: RowKind): ChangeValue {
+  return kind === "task"
+    ? change({ case: "lineTurnIntoItem", value: { lineId: id, task: true } })
+    : change({ case: "lineSetKind", value: { lineId: id, kind } });
+}
+
+function kindTurnedInto(id: string, changes: readonly ChangeValue[]): RowKind | null {
+  const kinds = changes.flatMap((each): RowKind[] => {
+    if (!idsChangedBy(each).includes(id)) return [];
+    if (each.case === "lineSetKind") return [each.value.kind as RowKind];
+    if (each.case === "lineTurnIntoItem") return ["task"];
+    return each.case === "itemTurnIntoText" ? [LineKind.TEXT] : [];
+  });
+  return kinds.at(-1) ?? null;
 }
 
 function withWords({ id, changes }: Draft, text: string): ChangeValue[] {
