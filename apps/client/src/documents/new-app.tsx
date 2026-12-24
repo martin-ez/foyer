@@ -7,7 +7,7 @@ import { useFontsReady } from "./design/fonts";
 import { Grain, grain, sharpenGrain } from "./design/grain";
 import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
-import { homeAt, pageAt } from "./frame/address";
+import { pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
 import { messages } from "./frame/messages";
 import { openThings } from "./frame/open-things";
@@ -109,9 +109,8 @@ function Opened() {
 }
 
 function whereToReturn(): string {
-  const pathname = thisBrowser.pathname();
   const reopensWhereItWas = places !== null;
-  return reopensWhereItWas ? homeAt(pathname) : pathname;
+  return reopensWhereItWas ? "/" : thisBrowser.pathname();
 }
 
 function InStep({

@@ -11,8 +11,9 @@ import { dueWords } from "../budget/budget-words";
 import { messages, named } from "../frame/messages";
 import type { Doing } from "../writing/moves";
 import { clock } from "./clock";
-import { endWords, movedAllWords, movedWords } from "./date-words";
+import { endWords, movedWords } from "./date-words";
 import type { Household } from "./household";
+import { movedAllWords } from "./repeat-words";
 
 /** A date of an item: the occurrence it is, and when that's on. */
 export type HeldDate = { id: string; occurrence: string; when: WhenValue };
@@ -47,8 +48,8 @@ export function moveOnCalendar(
     const known = now.historyOf(id).changed ?? [];
     const all = series ? doing.make(...moveAll(series, known, occurrence, when)) : null;
     if (!all) return;
-    const { repeat = "" } = household.view.get().item(id) ?? {};
-    messages.say(`${name} ${movedAllWords(when, repeat, clock.get())}`, () => {
+    const after = household.view.get().item(id) ?? item;
+    messages.say(`${name} ${movedAllWords(after, when, clock.get())}`, () => {
       doing.takeBack(all);
       undo();
     });

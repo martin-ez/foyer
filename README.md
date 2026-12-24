@@ -14,17 +14,16 @@ The underlying idea of Foyer is to embrace the mess of a household planner: a hu
 
 This gives us the building blocks of Foyer:
 
-- **Pages** are paper-like sheets of a fixed size you can write on.
-- **Ink** is what you write and draw on a page, initially supporting Apple Pencil.
-- **Stickers** are tasks, events and notes stuck onto a page. Think of them as links to other items or pages.
-- **Spaces** are the container where your pages and tasks live. They can be personal for projects, or shared to hold household things.
+- **Items** are everything you put in Foyer. A task, an event and a note are the same thing, with a box to tick, a date or a time set on it when it needs one.
+- **Documents** are what's inside an item: text, headings, pictures and other items, in the order you want. You can open any item and write in it.
+- **Spaces** are the container where your items live. They can be private for projects, or shared to hold household things.
 
 Using these building blocks, Foyer can build a couple of useful views:
 
-- **Calendar**. Month, week and day pages, displayed as a bulletin board for the whole household to write on and collaborate.
-- **Notebooks**. One for each space and the Inbox: its notes, as a journal you flip through, opening where today's writing is.
-- **Tasks**. Quickly capture what needs to get done, as a simple To-Do list.
-- **Budget** *(later)*. A monthly view of income, bills and budgets.
+- **Today**. What there is to do and where to be today, from every space you see.
+- **Calendar**. Everything with a date, by day, week and month, in step with Google Calendar.
+- **Inbox**. Quickly capture what needs to get done, and sort it into a space later.
+- **Budget**. A monthly view of income, bills and budgets.
 
 ## Getting started
 
@@ -39,8 +38,8 @@ Open the web app at `http://localhost:8787`. To sign in without Google, open `ht
 
 - [Development](docs/development.md): how the code is organised, its commands and tests, and signing in locally.
 - [Deploying](docs/deploying.md): how changes reach the household, the secrets it needs, and previewing a branch.
-- [Switching to the new app](docs/switching.md): the steps for the day the household moves to it, and for going back.
+- [Switching to the new app](docs/switching.md): how the household moved to this app from the one before it.
 - [Installing](docs/installing.md): putting Foyer on the household's iPad, phones and computers, and keeping the iPad app signed.
 - [Capturing from a Shortcut](docs/capturing-from-a-shortcut.md): adding tasks to your Inbox from an iPhone's Action Button or a widget.
-- [Release checks](docs/release-checks.md): the checks to run by hand, on real devices, on the day the household moves to the new app and in the two weeks after.
+- [Release checks](docs/release-checks.md): the checks to run by hand, on real phones, a real iPad and with real Google accounts.
 - [Decisions](decisions/): how Foyer is built and why, one question per file.

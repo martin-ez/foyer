@@ -2,10 +2,10 @@
 
 The checks that agents can't do: real phones and a real iPad, two people at once, and real Google accounts. Agents check everything else with the tests and the web and simulator checks, as [Development](development.md) explains.
 
-They're run once the household has [switched](switching.md) to the [new app](../decisions/how-is-foyer-being-rebuilt-around-documents.md), in this order:
+They're run once the household has [switched](switching.md), in this order:
 
 1. **[On the day of the switch](#on-the-day-of-the-switch):** that every device came along, and Google Calendar.
-2. **[In the two weeks after](#in-the-two-weeks-after),** while [going back](switching.md#going-back) is still possible: how the new app does on real devices.
+2. **[After the switch](#after-the-switch):** how Foyer does on real devices.
 3. **[On a preview](#on-a-preview),** with made-up data: rolling back, which would lose what the household wrote.
 
 Each check says what to do and what passes. Note the results as [Recording the results](#recording-the-results) says, and file each failure as an issue.
@@ -19,11 +19,11 @@ Once [the switch's last step](switching.md#on-the-day) has turned on Google Cale
 ### 1. Every device
 
 - **Signed in:** open Foyer on each device the household uses.
-  - **Passes when** each opens the new app at the usual address, without signing in again.
-- **The iPad:** install the new app, with `pnpm --filter @foyer/client ipad refresh --now` on the Mac.
-  - **Passes when** it opens still signed in, and lists what today's app never sent from it, if there was anything.
+  - **Passes when** each opens at the usual address, without signing in again.
+- **The iPad:** install the latest `main`, with `pnpm --filter @foyer/client ipad refresh --now` on the Mac.
+  - **Passes when** it opens still signed in.
 - **The Shortcut** that A already had, unchanged: capture a task with it.
-  - **Passes when** the task is in A's Inbox in the new app within a few seconds.
+  - **Passes when** the task is in A's Inbox within a few seconds.
 
 ### 2. Google Calendar
 
@@ -44,7 +44,7 @@ A and B with Google Calendar on in Settings, each looking at the calendar called
 - **Deleting in Google:** A gives a task in "Release checks" a time. Once it's in Google, B deletes its event there, and the event from the first checks too.
   - **Passes when** the event is gone from Foyer and from A's Google account, and the task is still in Foyer, without its date.
 - **Someone's other calendars:** in Settings, A opens **Other calendars** and turns one on, after connecting again there if Foyer asks.
-  - **Passes when** its events show on A's calendar in Foyer, only to read, and not on B's.
+  - **Passes when** its events show in the week and the days of A's calendar in Foyer, only to read, and not on B's. They show in A's month only once A turns on **Show them in the month**.
 - **A week later:** at least 7 days after the switch, A and B each change an event in Foyer.
   - **Passes when** both show in Google within a minute or two, and nobody's Settings says "Google has stopped letting Foyer in".
 
@@ -53,13 +53,13 @@ A and B with Google Calendar on in Settings, each looking at the calendar called
 - **The morning after the switch,** look in the `foyer-backups` bucket, in the Cloudflare dashboard.
   - **Passes when** `documents/` holds a copy with that day's date or the day before's, in UTC, with a `manifest.json`, which is written last.
 
-## In the two weeks after
+## After the switch
 
 First install the latest `main` on the iPad, with `pnpm --filter @foyer/client ipad refresh --now` on the Mac.
 
 ### 4. What came over
 
-- **The conversion's report:** A and B each open `/conversion.html` at Foyer's usual address. It goes away with today's app.
+- **The conversion's report:** A and B each open `/conversion.html` at Foyer's usual address.
   - **Passes when** every check in it passed, and nothing either of them looks for is missing, there or in Foyer.
 
 ### 5. Signing in with Google
@@ -83,7 +83,7 @@ A and B each on their phone, with the same document of "Release checks" open.
   - **Passes when** Foyer first tells B that A is writing there, and then lets B write.
 - **Around someone who's writing:** while B types in a line, A ticks another and drags a third past B's.
   - **Passes when** B sees both within a few seconds, and goes on typing without losing a letter or the caret.
-- **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the space's name, opens **Who sees it** in the toolbar, and chooses **Everyone**.
+- **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the three dots at the top right of the space, opens **Who sees it**, and chooses **Everyone**.
   - **Passes when** B finds nothing of it before, Foyer asks A first and names B, and B then has the space with everything in it, without reloading.
 
 ### 7. Phones offline
@@ -125,7 +125,7 @@ Only a deployed Worker can roll back, so the tests use a stand-in. On both phone
 - **Setting up:**
   1. Deploy `main` to a preview with empty data, with `pnpm --filter @foyer/server preview`, as [Previewing a branch](deploying.md#previewing-a-branch) says. Its `HOUSEHOLD_MEMBERS` lists A's email and B's before it's deployed. Don't preview another branch until the check is over.
   2. Give it a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`. In your shell, set `RESTORE_TOKEN` to the same value and `FOYER_BACKEND_URL` to the preview's address, not the household's.
-  3. A new preview opens today's app, so switch it: `pnpm --filter @foyer/server switch-app freeze`, `pnpm --filter @foyer/server convert`, then `pnpm --filter @foyer/server switch-app switch`. The script names the address before each: check that it's the preview's.
+  3. Restoring reaches the store the app shows only once a household has switched, so switch the preview's: `pnpm --filter @foyer/server switch-app freeze`, `pnpm --filter @foyer/server convert`, then `pnpm --filter @foyer/server switch-app switch`. The script names the address before each: check that it's the preview's.
   4. A and B sign in there. A makes a shared space and writes a few lines in it. Don't connect Google Calendar.
 - **Rolling back:** at least two minutes after the switch, A adds a task to the space. Once both phones show it, note the time, such as with `date -u +%FT%TZ`, and wait a minute. B ticks the task, and A's phone shows it ticked. Then A turns on airplane mode, leaves Foyer open, and adds a line to the space. Roll back to the noted time with `pnpm --filter @foyer/server restore --at <time>`, then turn airplane mode off.
   - **Passes when** both show the task unticked within half a minute, without anyone reloading or signing in, and the line added offline is on both.
@@ -155,7 +155,7 @@ Failures: <each check that failed, what happened, and its issue>
 ```
 
 ```md
-**In the two weeks after, and on a preview**
+**After the switch, and on a preview**
 
 Commit: <commit on main, and the one the preview ran>
 iPad: <model>, iPadOS <version>

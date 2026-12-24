@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
@@ -26,7 +25,7 @@ test("Settings says who is in the household, and its own pages open from their r
   browser,
 }, testInfo) => {
   const other = await browser.newPage();
-  await signIn(other, housemate, newAppAddress);
+  await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await openNewApp(page);
   await goTo(page, "Settings");
@@ -117,7 +116,7 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
 }, testInfo) => {
   await openNewApp(page);
   const other = await browser.newPage();
-  await signIn(other, housemate, newAppAddress);
+  await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   const before = await paintOf(other);
 
@@ -168,7 +167,7 @@ test("signing out is at once, and forgets where someone was", {
 
   await page.reload();
   await expect(signInButton(page)).toBeVisible({ timeout: bundleBuildTimeout });
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
 });
 
@@ -232,7 +231,7 @@ test("a sign-in that runs out comes back to where someone was", {
 test("a household that has nothing yet says what goes in each place", async ({
   page,
 }, testInfo) => {
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   const goesHere = {
     Today: "Nothing for today. What you add here waits in your Inbox, dated today.",
@@ -263,7 +262,7 @@ test("a Shortcut's key is made, copied and shown once, adds tasks, and is replac
   page,
 }, testInfo) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Shortcut" }).click();
@@ -317,7 +316,7 @@ test("a Shortcut's key that can't be read, made or copied says so, and can be tr
 }, async ({ page }) => {
   const calls = "**/foyer.capture.v1.CaptureService/*";
   const problem = page.getByRole("alert");
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await goTo(page, "Settings");
   await page.route(calls, (route) => route.abort());

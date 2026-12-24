@@ -282,7 +282,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     borderRadius: radii.shareBar,
     backgroundColor: colours.barGroove,
   },
-  grooveOfHeading: { marginTop: grow(1) },
+  grooveOfHeading: { marginTop: grow(1), zIndex: 2 },
   bar: { position: "absolute", top: 0, bottom: 0 },
   opens: { zIndex: 1 },
 }));

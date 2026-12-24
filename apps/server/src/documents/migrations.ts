@@ -344,6 +344,7 @@ export const migrations: readonly Migration[] = [
      captures_day TEXT,
      captures INTEGER NOT NULL DEFAULT 0
    )`,
+  "ALTER TABLE google_connections ADD COLUMN others_in_month INTEGER NOT NULL DEFAULT 0",
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,

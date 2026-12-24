@@ -45,7 +45,7 @@ describe("signing in on the iPad", () => {
     iPadOS.returned = { type: "success", url: "foyer://signed-in?code=once" };
     const { signInHere } = await signingIn();
 
-    expect(await signInHere("/new")).toMatchObject({ status: "signed-in", member: alex });
+    expect(await signInHere("/")).toMatchObject({ status: "signed-in", member: alex });
 
     expect(iPadOS.opened).toEqual(["http://localhost:8787/auth/google?app=ipad"]);
     expect(await (await tokens()).readSessionToken()).toBe("new-token");
@@ -53,7 +53,7 @@ describe("signing in on the iPad", () => {
 
   it("leaves someone who closes the page signed out, with nothing to explain", async () => {
     const { signInHere } = await signingIn();
-    expect(await signInHere("/new")).toEqual({ status: "signed-out" });
+    expect(await signInHere("/")).toEqual({ status: "signed-out" });
   });
 
   it("says why it didn't work", async () => {
@@ -61,7 +61,7 @@ describe("signing in on the iPad", () => {
     const { signInHere } = await signingIn();
     const { signInProblem } = await import("../../../src/documents/sign-in-problem");
 
-    expect(await signInHere("/new")).toEqual({
+    expect(await signInHere("/")).toEqual({
       status: "signed-out",
       problem: signInProblem("not-in-household"),
     });

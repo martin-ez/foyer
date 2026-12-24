@@ -22,13 +22,6 @@ export const current: Version = { name: "current", folder: path.join(versionsFol
  *  It stands in for the version that a deploy replaces under an open tab. */
 export const earlier: Version = { name: "earlier", folder: path.join(versionsFolder, "earlier") };
 
-/** `current` without the Inbox view's file, standing in for a deploy that lost one of its files:
- *  the Inbox can't open, even after reloading for its file. */
-export const missingInbox: Version = {
-  name: "missing-inbox",
-  folder: path.join(versionsFolder, "missing-inbox"),
-};
-
 const scriptsFolder = "_expo/static/js/web";
 
 /** Serves `version` from the export checks' backend in place of the version it served before, as

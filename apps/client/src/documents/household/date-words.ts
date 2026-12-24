@@ -3,8 +3,6 @@ import {
   daysBetween,
   lastDayOf,
   monthOf,
-  parseRepeat,
-  type SeriesRule,
   shownIn,
   timeOf,
   type WhenValue,
@@ -28,7 +26,18 @@ export function dayWords(day: string, today: string): string {
   const away = daysBetween(today, day);
   if (away === 0) return "Today";
   if (away === 1) return "Tomorrow";
-  return `${weekdayOf(day)} ${shortDay(day)}${yearIfFar(day, today)}`;
+  return `${weekdayOf(day)} ${dateWords(day, today)}`;
+}
+
+/** A day as a date alone, such as "26 Dec", with its year when it's far from today. */
+export function dateWords(day: string, today: string): string {
+  return `${shortDay(day)}${yearIfFar(day, today)}`;
+}
+
+/** A day as a date alone, such as "26 Dec" or "21 Mar 2027", with any year but this one. */
+export function dateInYear(day: string, today: string): string {
+  const [year, thisYear] = [day, today].map((each) => each.slice(0, 4));
+  return `${shortDay(day)}${year === thisYear ? "" : ` ${year}`}`;
 }
 
 /** A day in the middle of a sentence, such as "today" or "Fri 1 Jan". */
@@ -60,6 +69,11 @@ export function dayInWeek(day: string): string {
 /** A month in words, from any of its days, such as "December 2026". */
 export function monthWords(day: string): string {
   return inWords(day, words.month);
+}
+
+/** The name of a month in short, from its number, such as "Dec". */
+export function monthInShort(month: number): string {
+  return shortDay(`2028-${String(month).padStart(2, "0")}-01`).slice(2);
 }
 
 /** The name of a month, with its year beside it when that isn't the one it is. */
@@ -95,7 +109,7 @@ export function whenWords(when: WhenValue, clock: Clock, ends = false): string {
   if (last === day) return `${dayWords(day, today)}${at}${ends && until ? ` to ${until}` : ""}`;
   const inOneMonth = isSameMonth(day, last) && !from && !until;
   const first = inOneMonth && !isSoon(day, today) ? dayInWeek(day) : "";
-  const end = `${weekdayOf(last)} ${shortDay(last)}${yearIfFar(last, today)}`;
+  const end = `${weekdayOf(last)} ${dateWords(last, today)}`;
   return `${first || dayWords(day, today)}${at} to ${end}${until && `, ${until}`}`;
 }
 
@@ -118,15 +132,6 @@ export function endWords(when: WhenValue, clock: Clock, wasOnDays = false): stri
   return `ends at ${timeWords(timeOf(shownIn(when, clock.timeZone).ends))}`;
 }
 
-/** Where all the dates of something went once one of them moved to `when` and the rest with it, to
- *  follow its name: "is now every Thursday, 10:00", or "is now every month, from Sat 26 Dec". */
-export function movedAllWords(when: WhenValue, repeat: string, clock: Clock): string {
-  const { from } = partsOf(when, clock);
-  const often = repeatWords(repeat);
-  if (/^every [A-Z]/.test(often)) return `is now ${often}${from && `, ${from}`}`;
-  return `is now ${often}, from ${whenWords(when, clock)}`;
-}
-
 /** Which day of something that lasts several it is, such as "Day 2 of 5", with when it starts on the
  *  first and when it ends on the last. */
 export function dayOfWords(when: WhenValue, day: string, clock: Clock): string {
@@ -147,47 +152,10 @@ export function shortWhenWords(when: WhenValue, clock: Clock): string {
   return from ? `${shortDayWords(day, clock.today)}, ${from}` : dayWords(day, clock.today);
 }
 
-/** How something repeats, in the words of a list, such as "every Monday" or "every 2 weeks". */
-export function repeatWords(repeat: string): string {
-  const rule = repeat === "" ? null : parseRepeat(repeat);
-  if (!rule) return "";
-  if (rule.interval > 1) return `every ${rule.interval} ${units[rule.frequency]}s`;
-  if (rule.frequency !== "weekly") return `every ${units[rule.frequency]}`;
-  const days = rule.days.map((day) => weekdayNames[day]);
-  return `every ${listed(days)}`;
-}
-
-/** How something repeats, in a word, such as "Mondays" or "Monthly". */
-export function repeatWord(repeat: string): string {
-  const rule = repeat === "" ? null : parseRepeat(repeat);
-  if (!rule) return "Never";
-  const words = repeatWords(repeat).replace("every ", "");
-  if (rule.interval > 1) return words.charAt(0).toUpperCase() + words.slice(1);
-  if (rule.frequency !== "weekly") return often[rule.frequency];
-  return rule.days.length === 1 ? `${words}s` : "Weekly";
-}
-
 /** Whether something for a day before today is late. */
 export function isLate(when: WhenValue, { today, timeZone }: Clock): boolean {
   return lastDayOf(shownIn(when, timeZone)) < today;
 }
-
-const units: Record<SeriesRule["frequency"], string> = {
-  daily: "day",
-  weekly: "week",
-  monthly: "month",
-  yearly: "year",
-};
-const often = { daily: "Daily", monthly: "Monthly", yearly: "Yearly" };
-const weekdayNames = {
-  MO: "Monday",
-  TU: "Tuesday",
-  WE: "Wednesday",
-  TH: "Thursday",
-  FR: "Friday",
-  SA: "Saturday",
-  SU: "Sunday",
-};
 
 const farAway = 330;
 
@@ -231,7 +199,8 @@ function shortDay(day: string): string {
   return `${dayNumber(day)} ${inWords(day, words.shortMonth).slice(0, 3)}`;
 }
 
-function listed(words: string[]): string {
+/** Words one after another, such as "Mon, Wed and Fri". */
+export function listed(words: string[]): string {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 

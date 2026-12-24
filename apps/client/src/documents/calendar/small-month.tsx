@@ -8,7 +8,7 @@ import { useClock } from "../household/clock";
 import { weekdayOf } from "../household/date-words";
 import { isSame, useView } from "../household/household-context";
 import type { Carrying } from "./carrying";
-import { type DaysFacts, daysFacts } from "./day-facts";
+import { type DaysFacts, daysOfMonthFacts } from "./day-facts";
 import { OpensDay, useDayPlace } from "./day-parts";
 import type { Long } from "./long-bar";
 import { useLongLanes } from "./long-lanes";
@@ -28,7 +28,9 @@ export const SmallMonth = memo(function SmallMonth({
   const clock = useClock();
   const styles = useStyles();
   const weeks = weeksOf(month);
-  const { days, lasting } = useView(({ asPlanned }) => daysFacts(asPlanned, clock, weeks.flat()));
+  const { days, lasting } = useView(({ asPlanned }) =>
+    daysOfMonthFacts(asPlanned, clock, weeks.flat()),
+  );
   return (
     <View style={styles.month}>
       <View aria-hidden style={styles.week}>

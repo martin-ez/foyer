@@ -9,7 +9,6 @@ import { EmptyPlace } from "../frame/empty-place";
 import { PlacePage } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
 import { useHolds } from "../moving/use-holds";
-import { NotSentRow } from "../not-sent/not-sent-row";
 import { CaretInSight } from "../writing/caret-in-sight";
 import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
 import { useEditor } from "../writing/editor-context";
@@ -43,7 +42,6 @@ export function TodayPage() {
   const allDone = tasks.length > 0 && tasks.every(({ tickedBy }) => tickedBy !== null);
   return (
     <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(today)}>
-      <NotSentRow />
       <DatedRows paper={paper} rows={rows} />
       {rows.length === 0 ? <EmptyPlace place="today" /> : null}
       <View aria-live="polite" style={onlySpoken}>

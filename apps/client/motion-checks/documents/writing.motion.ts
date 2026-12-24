@@ -1,9 +1,10 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import {
   addMadeUpPages,
+  fieldOf,
   goTo,
   hasColumns,
+  stopTyping,
   tapIn,
   titleOf,
 } from "../../web-checks/documents/new-app";
@@ -11,7 +12,7 @@ import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
 });
@@ -40,6 +41,26 @@ test("starts and stops typing in a document", async ({ page, measure }) => {
     },
     act: stop,
     arrived: () => expect(tools).toBeHidden(),
+  });
+});
+
+test("opens the keyboard on a line", async ({ page, measure }) => {
+  await goTo(page, "Garden");
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  const line = await fieldOf(page, "Nothing much");
+  let [x, y] = [0, 0];
+
+  await measure("opens the keyboard on a line in the new app", {
+    prepare: async () => {
+      if (await tools.isVisible()) await stopTyping(page);
+      const box = await line.boundingBox();
+      [x, y] = [(box?.x ?? 0) + 60, (box?.y ?? 0) + 12];
+    },
+    act: () => page.touchscreen.tap(x, y),
+    arrived: async () => {
+      await expect(line).toBeFocused();
+      await expect(tools).toBeVisible();
+    },
   });
 });
 

@@ -15,6 +15,8 @@ export type GoogleCalendarCalls = {
   /** Gives the id of the other calendar that shows it. */
   showOtherCalendar(googleCalendarId: string): Promise<string>;
   hideOtherCalendar(otherCalendarId: string): Promise<void>;
+  /** Shows their other calendars in the calendar's month too, or no longer. */
+  setOthersInMonth(shown: boolean): Promise<void>;
 };
 
 /** One of a person's other calendars in Google, and whether they see it in Foyer. */
@@ -65,12 +67,15 @@ export class GoogleCalendar {
   /** Why turning it on or off last failed, in words, or null. */
   readonly problem = new Store<string | null>(null);
   readonly others = new Store<KnownCalendars>({ calendars: null, problem: null });
+  /** Whether the month was just set to show the other calendars, or null once the household says. */
+  readonly inMonth = new Store<boolean | null>(null);
   readonly #calls: GoogleCalendarCalls;
   readonly #leaveFor: (address: string) => void;
   readonly #otherIds = new Map<string, string>();
   readonly #changing = new Map<string, Promise<void>>();
   #round = 0;
   #readingRound: number | null = null;
+  #isSettingMonth = false;
 
   /** `leaveFor` opens an address in place of the app. */
   constructor(calls: GoogleCalendarCalls, leaveFor: (address: string) => void) {
@@ -117,6 +122,7 @@ export class GoogleCalendar {
   signedOut(): void {
     this.settled();
     this.left();
+    this.inMonth.set(null);
     this.#forgetOthers();
   }
 
@@ -168,6 +174,34 @@ export class GoogleCalendar {
     this.#changing.delete(googleId);
     this.#mark(googleId, this.#otherIds.has(googleId));
     return worked;
+  }
+
+  /** Shows the other calendars in the month too, or no longer, as they last asked. Gives whether it
+   *  worked. */
+  async showInMonth(shown: boolean): Promise<boolean> {
+    this.inMonth.set(shown);
+    if (this.#isSettingMonth) return true;
+    this.#isSettingMonth = true;
+    try {
+      let sent: boolean | null = null;
+      let wanted: boolean | null = shown;
+      while (wanted !== null && wanted !== sent) {
+        await this.#calls.setOthersInMonth(wanted);
+        sent = wanted;
+        wanted = this.inMonth.get();
+      }
+      return true;
+    } catch {
+      this.inMonth.set(null);
+      return false;
+    } finally {
+      this.#isSettingMonth = false;
+    }
+  }
+
+  /** Takes in that the household said whether the month shows them, unless it's still being told. */
+  monthSettled(): void {
+    if (!this.#isSettingMonth) this.inMonth.set(null);
   }
 
   async #change(googleId: string, shown: boolean): Promise<void> {

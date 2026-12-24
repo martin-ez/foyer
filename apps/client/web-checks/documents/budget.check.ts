@@ -1,11 +1,14 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { sizes, spacing } from "../../src/documents/design/tokens";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
+import { housemate, signIn } from "../sign-in";
 import { holdingFingerOn, type Place } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
   openNewApp,
+  type PageConnection,
   pageOf,
   reopenWithTextOf,
   titleOf,
@@ -14,9 +17,11 @@ import {
 
 const housing = ["Housing", "Rent", "Electric company", "Water"];
 
+let connection: PageConnection;
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
-  await openNewApp(page);
+  connection = await openNewApp(page);
   await goTo(page, "Budget");
 });
 
@@ -165,6 +170,53 @@ test("a tap on a heading's sum opens it", async ({ page }) => {
   await expect(titleOf(page, "Housing")).toBeVisible();
 });
 
+test("a tap on a heading's bar opens it", async ({ page }) => {
+  await goInto(page, "Expenses");
+  await tapOnBarOf(page, "Housing");
+  await expect(titleOf(page, "Housing")).toBeVisible();
+});
+
+test("offline, a tap on a heading's name says why it can't change, and one on its bar opens it", async ({
+  page,
+}) => {
+  await goInto(page, "Expenses");
+  await connection.goOffline();
+  await expect(pageOf(page, "Expenses").getByRole("textbox", { name: "Heading" })).toHaveCount(0);
+  await tapOnNameOf(page, "Housing");
+  await expect(page.getByRole("status")).toContainText("The Budget can change once you’re back");
+  await expect(titleOf(page, "Housing")).toBeHidden();
+
+  await tapOnBarOf(page, "Housing");
+  await expect(titleOf(page, "Housing")).toBeVisible();
+});
+
+test("while someone else writes in a heading, a tap on its name says so, and one on its bar opens it", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const context = await browser.newContext(testInfo.project.use);
+  const other = await context.newPage();
+  await signIn(other, housemate);
+  await expect(titleOf(other, "Today")).toBeVisible();
+  await goTo(other, "Budget");
+  await goInto(page, "Expenses");
+  await goInto(other, "Expenses");
+  await tapOnNameOf(other, "Housing");
+  await other.keyboard.type("Our ");
+  await expect(
+    pageOf(page, "Expenses").getByRole("img", { name: "housemate is writing here" }),
+  ).toBeVisible();
+  await tapOnNameOf(page, "Housing");
+  await expect(page.getByRole("status")).toContainText("housemate is writing here");
+  await expect(titleOf(page, "Our Housing")).toBeHidden();
+
+  await tapOnBarOf(page, "Housing");
+  await expect(titleOf(page, "Our Housing")).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-budget-heading-opened-while-written");
+  await context.close();
+});
+
 test("an amount being typed is taken back by Undo, and its keys start over", async ({ page }) => {
   await page.getByRole("button", { name: /^Amount of Phone/ }).click();
   const panel = page.getByRole("dialog", { name: "Amount" });
@@ -218,6 +270,23 @@ async function goInto(page: Page, kind: string) {
   await page.getByRole("link", { name: new RegExp(`^Open ${kind},`) }).tap();
   await expect(titleOf(page, kind)).toBeVisible();
   await untilNothingMoves(page);
+}
+
+async function tapOnNameOf(page: Page, heading: string) {
+  const { x, y, height } = await boxOfHeading(page, heading);
+  await page.touchscreen.tap(x + 4, y + height / 2);
+}
+
+async function tapOnBarOf(page: Page, heading: string) {
+  const { x, y, height } = await boxOfHeading(page, heading);
+  await page.touchscreen.tap(x + 20, y + height + spacing.close + sizes.shareBar / 2);
+}
+
+async function boxOfHeading(page: Page, name: string) {
+  const heading = pageOf(page, "Expenses").getByRole("heading", { level: 3, name });
+  const box = await heading.boundingBox();
+  if (!box) throw new Error(`“${name}” isn't on the page.`);
+  return box;
 }
 
 async function drag(page: Page, name: string, under: string, whileHeld = async () => {}) {

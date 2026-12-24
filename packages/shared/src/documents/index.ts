@@ -10,7 +10,15 @@ export {
   positionAtEnd,
   positionsInOrder,
 } from "../order";
-export { datesBefore, datesOf, type RepeatRule, type SeriesRule, type Weekday } from "../repeat";
+export {
+  datesBefore,
+  datesOf,
+  type MonthlyOn,
+  type RepeatRule,
+  type SeriesRule,
+  type Weekday,
+  weekdays,
+} from "../repeat";
 export {
   defaultSpaceColour,
   isSpaceColour,
@@ -37,7 +45,6 @@ export {
   turnIntoItem,
   turnsIntoText,
 } from "./actions";
-export { isNewAppAddress, newAppAddress } from "./address";
 export {
   asBudgetKind,
   type BudgetItemValue,
@@ -171,12 +178,27 @@ export {
   repeatOn,
 } from "./repeat";
 export {
+  countedFrom,
+  countedIn,
+  datesPassed,
+  endingBy,
+  isSameRule,
+  onceRepeating,
+  type RepeatEnd,
+  type Repeating,
+  readyRules,
+  repeatingOf,
+  waysInMonth,
+  withDayTurned,
+} from "./repeating";
+export {
   afterTick,
   beforeTick,
   type ChangedDate,
   currentOccurrence,
   type OccurrenceValue,
   occurrenceOf,
+  occurrencesAfter,
   occurrencesBetween,
   repeatProblem,
   repeatsFromTick,

@@ -1,7 +1,6 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { oneViewport, onlyPhone } from "../browser";
+import { oneViewport, onlyPhone, onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
 import {
@@ -10,8 +9,10 @@ import {
   goTo,
   hasColumns,
   menuOf,
+  openAddressOf,
   openMenu,
   openNewApp,
+  pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
@@ -112,33 +113,42 @@ test(
   async ({ page, browser }, testInfo) => {
     const context = await browser.newContext(testInfo.project.use);
     const other = await context.newPage();
-    await signIn(other, housemate, newAppAddress);
+    await signIn(other, housemate);
     await expect(titleOf(other, "Today")).toBeVisible();
 
     await openMenu(page);
     await menuOf(page).getByRole("button", { name: "New space" }).click();
     const title = page.getByRole("textbox", { name: "Name of this space" });
     await expect(title).toBeFocused();
+    await expect(moreFor(page, "space")).toBeHidden();
     await page.keyboard.type("Allotment");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Seeds to order");
-    await title.click();
+    await moreFor(page, "space").click();
     await page.getByRole("button", { name: "Who sees it: Only you" }).click();
     await page.getByRole("radio", { name: /^Everyone/ }).click();
     await expect(page.getByRole("alertdialog")).toContainText(
       "After that, it can’t be made private",
     );
+    await page.getByRole("button", { name: "Keep it private" }).click();
+    await expect(page.getByRole("radio", { name: /^Only you/ })).toBeChecked();
+    await page.getByRole("radio", { name: /^Everyone/ }).click();
     await page.getByRole("button", { name: "Share it" }).click();
-    await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
     await expect(page.getByRole("radio", { name: /^Only you/ })).toBeDisabled();
     await expect(page.getByText("Once shared, a space stays shared.")).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
     await page.keyboard.press("Escape");
 
     await goTo(other, "Allotment");
     await expect(other.getByText("Seeds to order").first()).toBeVisible();
-    await page.getByRole("button", { name: "Archive this space" }).click();
+    await moreFor(page, "space").click();
+    await page.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(other.getByRole("status")).toContainText("“Allotment” was archived");
     await expect(titleOf(other, "Today")).toBeVisible();
+    await openAddressOf(other, "Allotment");
+    await expect(titleOf(other, "Allotment")).toBeVisible();
+    await expect(moreFor(other, "space")).toBeHidden();
 
     await openMenu(other);
     await menuOf(other).getByRole("button", { name: "Archived" }).click();
@@ -245,17 +255,158 @@ async function sharedSpacesInMenu(page: Page): Promise<string[]> {
   return rows.map((row) => row.split("\n")[0] ?? "").filter((name) => names.includes(name));
 }
 
-test("a space hides its done tasks from its toolbar, and shows them again", async ({ page }) => {
+test("a space hides its done tasks from its menu, and shows them again", async ({ page }) => {
   const done = page.getByRole("button", { name: "Untick Take back the library books" });
   await goTo(page, "Home");
   await page.getByRole("button", { name: "Tick Take back the library books" }).click();
-  await titleOf(page, "Home").click({ position: { x: 40, y: 20 } });
   await expect(done).toBeVisible();
 
-  await page.getByRole("button", { name: "Hide its done tasks" }).click();
+  await moreFor(page, "space").click();
+  await page.getByRole("button", { name: "Hide done tasks" }).click();
   await expect(done).toBeHidden();
   await expect(page.getByRole("button", { name: "Tick Take the bins out" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Show its done tasks" }).click();
+  await moreFor(page, "space").click();
+  await page.getByRole("button", { name: "Show done tasks" }).click();
   await expect(done).toBeVisible();
 });
+
+test("a space gets another colour from its menu, which Ctrl Z takes back", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Garden");
+  const colourNow = page.getByRole("button", { name: /^Colour:/ });
+  await moreFor(page, "space").click();
+  await expect(colourNow).toHaveAccessibleName("Colour: Sage");
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-space-menu");
+
+  await colourNow.click();
+  await expect(page.getByRole("radio", { name: "Sage" })).toBeChecked();
+  await page.getByRole("radio", { name: "Moss" }).click();
+  await expect(page.getByRole("radio", { name: "Moss" })).toBeChecked();
+  await page.getByRole("radio", { name: "Plum" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("radio", { name: "Plum" })).toBeChecked();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(colourNow).toHaveAccessibleName("Colour: Plum");
+  await page.keyboard.press("Escape");
+  await expect(colourNow).toBeHidden();
+
+  await page.keyboard.press("Control+z");
+  await moreFor(page, "space").click();
+  await expect(colourNow).toHaveAccessibleName("Colour: Moss");
+});
+
+test("an item's menu gives it an icon and another space", async ({ page }, testInfo) => {
+  await openAddressOf(page, "Dinner menu");
+  await expect(titleOf(page, "Dinner menu")).toBeVisible();
+  const openMenuOfItem = () => moreFor(pageOf(page, "Dinner menu"), "page").click();
+  await openMenuOfItem();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-item-menu");
+
+  const icon = page.getByRole("dialog", { name: "Icon" }).getByRole("radio").nth(1);
+  await page.getByRole("button", { name: "Icon", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeHidden();
+  await icon.click();
+  await openMenuOfItem();
+  await page.getByRole("button", { name: "Icon", exact: true }).click();
+  await expect(icon).toBeChecked();
+
+  await openMenuOfItem();
+  await page.getByRole("button", { name: "Space: Christmas" }).click();
+  await page.getByRole("dialog", { name: "Space" }).getByRole("radio", { name: "Garden" }).click();
+  await openMenuOfItem();
+  await expect(page.getByRole("button", { name: "Space: Garden" })).toBeVisible();
+});
+
+test("deleting an item from its menu goes back to the page above, and Undo opens it again", async ({
+  page,
+}) => {
+  await openAddressOf(page, "Order the goose");
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+  await moreFor(pageOf(page, "Order the goose"), "page").click();
+  await expect(page.getByRole("button", { name: "Icon", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(titleOf(page, "Order the goose")).toBeHidden();
+  await expect(titleOf(page, "Christmas")).toBeVisible();
+  await expect(rowOf(page, "Order the goose")).toBeHidden();
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await expect(titleOf(page, "Order the goose")).toBeVisible();
+});
+
+test("a page's menu closes before the page does, by a tap outside, Escape and Back", async ({
+  page,
+}) => {
+  await goTo(page, "Christmas");
+  await rowOf(page, "Dinner menu").click();
+  const title = titleOf(page, "Dinner menu");
+  await expect(title).toBeVisible();
+  const menu = page.getByRole("group", { name: "This page" });
+  const ways = [
+    () => page.mouse.click(edgeOfPage, (page.viewportSize()?.height ?? 0) - edgeOfPage),
+    () => page.keyboard.press("Escape"),
+    () => page.goBack(),
+  ];
+  for (const close of ways) {
+    await moreFor(pageOf(page, "Dinner menu"), "page").click();
+    await expect(menu).toBeVisible();
+    await close();
+    await expect(menu).toBeHidden();
+    await expect(title).toBeVisible();
+  }
+});
+
+test("the places and the Budget's items have no menu", { tag: oneViewport }, async ({ page }) => {
+  const menus = page.getByRole("button", { name: /^More for this/ });
+  await goTo(page, "Garden");
+  await expect(menus).toHaveCount(1);
+  for (const place of ["Today", "Calendar", "Inbox", "Settings", "Budget"]) {
+    await openMenu(page);
+    await menuOf(page)
+      .getByRole("button", { name: new RegExp(`^${place}`) })
+      .click();
+    await untilNothingMoves(page);
+    await expect(menus).toHaveCount(0);
+  }
+  await openAddressOf(page, "Rent");
+  await expect(titleOf(page, "Rent")).toBeVisible();
+  await expect(menus).toHaveCount(0);
+});
+
+test("a space's name has only Undo and what stops typing over a phone's keyboard", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  await titleOf(page, "Garden").click();
+  const tools = page.getByRole("toolbar", { name: "Tools" }).getByRole("button");
+
+  await expect(tools).toHaveCount(2);
+  await expect(tools.nth(0)).toHaveAccessibleName("Undo the last thing");
+  await expect(tools.nth(1)).toHaveAccessibleName("Stop typing");
+});
+
+test("a space's name has no toolbar with a mouse, and Ctrl Z takes back what was typed in it", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  const box = await titleOf(page, "Garden").boundingBox();
+  await page.mouse.click((box?.x ?? 0) + 40, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  const typedIn = page.locator("textarea:focus");
+  await expect(typedIn).toHaveValue("Garden");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" plans");
+  await expect(typedIn).toHaveValue("Garden plans");
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
+
+  await page.keyboard.press("Control+z");
+  await expect(typedIn).toHaveValue("Garden");
+});
+
+const edgeOfPage = 20;
+
+function moreFor(within: Page | Locator, what: "space" | "page"): Locator {
+  return within.getByRole("button", { name: `More for this ${what}` });
+}

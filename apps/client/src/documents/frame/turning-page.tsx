@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, use, useMemo } from "react";
+import { type ReactNode, use, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
@@ -103,11 +103,7 @@ export function Sheets({
   const styles = useStyles();
   const grows = isStill ? styles.still : styles.window;
   return (
-    <View
-      ref={turning.view as RefObject<never>}
-      {...turning.swipes}
-      style={[grows, sidesClipped, scrollsDown]}
-    >
+    <View ref={turning.follow} {...turning.swipes} style={[grows, sidesClipped, scrollsDown]}>
       <MovedView motion={turning.shift.motion} look={turning.shift.look} style={grows}>
         {ids.map((id) => (
           <View

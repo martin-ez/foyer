@@ -10,7 +10,7 @@ import { weekdayOf } from "../household/date-words";
 import { isSame, useView } from "../household/household-context";
 import type { Paper } from "../writing/paper";
 import type { Carrying } from "./carrying";
-import { type DaysFacts, daysFacts } from "./day-facts";
+import { type DaysFacts, daysOfMonthFacts } from "./day-facts";
 import { EventInDay, OpensDay, OwnInDay, useDayPlace } from "./day-parts";
 import { LongBar } from "./long-bar";
 import { useLongLanes } from "./long-lanes";
@@ -43,7 +43,7 @@ export const WideMonth = memo(function WideMonth({ month, ...rest }: MonthProps)
   const { height = 0 } = useColumn() ?? {};
   const styles = useStyles();
   const weeks = weeksOf(month);
-  const facts = useView(({ asPlanned }) => daysFacts(asPlanned, clock, weeks.flat()));
+  const facts = useView(({ asPlanned }) => daysOfMonthFacts(asPlanned, clock, weeks.flat()));
   const tall = Math.max(
     grow(shortestWeek),
     Math.floor((height - grow(aroundWeeks)) / weeks.length),

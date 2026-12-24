@@ -11,29 +11,20 @@ const built = (/** @type {string} */ app, /** @type {string} */ what) => path.jo
 
 /** @type {Record<string, () => string | undefined>} */
 const tools = {
-  curl() {
-    if (mac.household === null) process.exit(7);
-    return JSON.stringify({ app: "Foyer", storage: "ok", usualApp: mac.household });
-  },
   git() {
     if (args[0] === "checkout") mac.head = args.at(-1);
     if (args[0] === "rev-parse") return args[1] === "HEAD" ? mac.head : mac.main;
     return "";
   },
   pnpm() {
-    if (args.includes("prebuild")) {
-      mkdirSync("ios", { recursive: true });
-      mac.prepared = process.env.EXPO_PUBLIC_IPAD_APP;
-    }
+    if (args.includes("prebuild")) mkdirSync("ios", { recursive: true });
     return "";
   },
   xcodebuild() {
     if (mac.broken.includes(mac.head)) process.exit(65);
     const app = path.join(after("-derivedDataPath"), "Build/Products/Release-iphoneos/Foyer.app");
     mkdirSync(app, { recursive: true });
-    const opens = process.env.EXPO_PUBLIC_IPAD_APP === "new" ? "new" : "todays";
-    if ((mac.prepared === "new") !== (opens === "new")) process.exit(65);
-    const build = { opens, commit: mac.head, backend: process.env.EXPO_PUBLIC_BACKEND_URL };
+    const build = { commit: mac.head, backend: process.env.EXPO_PUBLIC_BACKEND_URL };
     writeFileSync(built(app, "main.jsbundle"), JSON.stringify(build));
     writeFileSync(built(app, "embedded.mobileprovision"), "");
     return "";

@@ -1,4 +1,4 @@
-import { newAppAddress, newId } from "@foyer/shared/documents";
+import { newId } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { housemate, member, signIn } from "../sign-in";
@@ -33,7 +33,7 @@ async function shows<K extends keyof Look>(page: Page, what: K, value: Look[K], 
 }
 
 async function openNewApp(page: Page) {
-  await page.goto(newAppAddress);
+  await page.goto("/");
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await shows(page, "loaded", true);
 }
@@ -52,7 +52,7 @@ async function addLine(page: Page, parentId: string, text: string) {
 }
 
 async function signedInWithASpace(page: Page): Promise<string> {
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await openNewApp(page);
   await shows(page, "connection", "open");
   const spaceId = newId();
@@ -173,7 +173,7 @@ test("a session that ends elsewhere leaves only what wasn't sent, until its memb
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible({
     timeout: bundleBuildTimeout,
   });
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await openNewApp(page);
 
   await shows(page, "lines", ["Eggs", "Milk"]);
@@ -189,12 +189,12 @@ test("someone else signing in on the browser neither sees nor sends what its las
   await addLine(page, spaceId, "Eggs");
   await connection.letThrough();
 
-  await signIn(page, housemate, newAppAddress);
+  await signIn(page, housemate);
   await openNewApp(page);
   await shows(page, "connection", "open");
   expect(await look(page)).toMatchObject({ lines: [], waiting: 0 });
 
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await openNewApp(page);
   await shows(page, "lines", ["Eggs", "Milk"]);
   await shows(page, "waiting", 0);

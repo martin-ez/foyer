@@ -70,6 +70,12 @@ export const googleCalendarService: ServiceImpl<typeof GoogleCalendarService> = 
     await store.hideOtherCalendar(memberId, otherCalendarId);
     return {};
   },
+
+  async setOthersInMonth({ shown }, context) {
+    const { store, memberId } = await allowedMember(context);
+    await store.setOthersInMonth(memberId, shown);
+    return {};
+  },
 };
 
 async function allowedMember(context: HandlerContext) {

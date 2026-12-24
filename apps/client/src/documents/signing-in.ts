@@ -4,7 +4,6 @@ import { openAuthSessionAsync } from "expo-web-browser";
 import { finishSignIn, type Session } from "../session/session";
 import { forgetSessionToken, keepSessionToken, readSessionToken } from "../session/session-token";
 import { backendTransport, backendUrl } from "./backend";
-import { signInProblem } from "./sign-in-problem";
 
 const returnsTo = "foyer://signed-in";
 const localEmail = "you@example.com";
@@ -37,8 +36,5 @@ async function signInAt(address: string, options?: typeof inPrivate): Promise<Se
   const returned = await openAuthSessionAsync(`${backendUrl()}${address}`, returnsTo, options);
   if (returned.type !== "success") return { status: "signed-out" };
   const sessions = createClient(SessionService, backendTransport());
-  const session = await finishSignIn(returned.url, sessions, keepSessionToken);
-  if (session.status !== "signed-out" || !session.problem) return session;
-  const error = new URL(returned.url).searchParams.get("error") ?? "failed";
-  return { status: "signed-out", problem: signInProblem(error) };
+  return finishSignIn(returned.url, sessions, keepSessionToken);
 }

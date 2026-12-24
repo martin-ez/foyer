@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { holdMoving } from "../../src/documents/design/stillness";
 import { messages } from "../../src/documents/frame/messages";
 import { archiveSpace, bringBack } from "../../src/documents/household/archiving";
+import { deletePage } from "../../src/documents/household/deleting";
 import { followPages } from "../../src/documents/household/follow-pages";
 import { Paper } from "../../src/documents/writing/paper";
 import { PretendDevice, today } from "./pretend-device";
@@ -16,7 +17,7 @@ let paper: Paper;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new").open();
+  device = await new PretendDevice("/").open();
   device.places.goTo([{ id: device.home, way: "place" }]);
   paper = new Paper(device.home, device.home);
   device.editor.shown(paper);
@@ -215,6 +216,207 @@ describe("taking back what was done", () => {
 
       expect(names()).toEqual(["Rake"]);
     });
+  });
+
+  describe("with a new line turned into something else", () => {
+    const { HEADING, BULLET } = LineKind;
+    const looks = () =>
+      device.view
+        .rowsIn(device.home)
+        .map((row) => (row.is === "item" ? "task" : `${LineKind[row.line.kind]} ${row.line.text}`));
+
+    function choose(typed: string) {
+      device.type(typed);
+      device.editor.press("Enter", false);
+    }
+    function pick(kind: LineKind.HEADING | LineKind.BULLET) {
+      device.editor.openPanel("kind");
+      device.editor.turn(kind);
+      device.editor.closePanel();
+    }
+
+    it.each([
+      ["a heading from the list", () => choose("/hea"), "HEADING "],
+      ["a task from the list", () => choose("/task"), "task"],
+      ["a heading from the toolbar", () => pick(HEADING), "HEADING "],
+      ["a task from the toolbar", () => device.editor.makeTask(true), "task"],
+    ])("makes %s text again first, and typing goes on there", (_, turn, look) => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      turn();
+      expect(looks()).toEqual(["TEXT Rake", look]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "TEXT "]);
+      expect(typing()).toBe("");
+      device.type("Oil");
+      device.editor.stop();
+      expect(looks()).toEqual(["TEXT Rake", "TEXT Oil"]);
+    });
+
+    it("then takes back what was done before it", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      choose("/hea");
+      device.editor.takeBack();
+      device.editor.takeBack();
+      device.editor.stop();
+
+      expect(names()).toEqual([]);
+      expect(canTakeBack()).toBe(false);
+    });
+
+    it("goes back one kind at a time", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      pick(HEADING);
+      device.editor.makeTask(true);
+      pick(BULLET);
+
+      const seen = [0, 1, 2].map(() => {
+        device.editor.takeBack();
+        return looks().at(-1);
+      });
+      expect(seen).toEqual(["task", "HEADING ", "TEXT "]);
+      expect(names()[0]).toBe("Rake");
+    });
+
+    it.each(["Enter", "Backspace"])("makes it a bullet again after %s ended the list", (key) => {
+      device.editor.add(paper);
+      pick(BULLET);
+      device.type("Rake");
+      device.editor.press("Enter", false);
+      device.editor.press(key, false);
+      expect(looks()).toEqual(["BULLET Rake", "TEXT "]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["BULLET Rake", "BULLET "]);
+    });
+
+    it("makes it a task again after it stopped being one", () => {
+      write("Rake");
+      device.editor.makeTask(true);
+      device.editor.press("Enter", false);
+      device.editor.makeTask(false);
+      expect(looks()).toEqual(["task", "TEXT "]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["task", "task"]);
+    });
+
+    it("takes a date it was given away first", () => {
+      device.editor.add(paper);
+      device.editor.makeTask(true);
+      device.editor.openPanel("date");
+      device.editor.setWhen({ starts: today, ends: "", timeZone: "" });
+      const { id = "" } = device.editor.on.get() ?? {};
+      expect(device.found(id)?.when?.starts).toBe(today);
+
+      device.editor.takeBack();
+      expect(device.found(id)?.when).toBeUndefined();
+      expect(looks()).toEqual(["task"]);
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT "]);
+    });
+
+    it("takes the words typed in it away first", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      choose("/hea");
+      device.type("Shed");
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "HEADING "]);
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "TEXT "]);
+      device.editor.takeBack();
+      device.editor.stop();
+      expect(names()).toEqual([]);
+    });
+
+    it("makes it text again before it takes away a / that was there already", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      device.type("/");
+      pick(HEADING);
+      expect(looks()).toEqual(["TEXT Rake", "HEADING /"]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "TEXT /"]);
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "TEXT "]);
+    });
+
+    it("can be done when nothing was done before, and sends nothing", () => {
+      device.editor.add(paper);
+      choose("/hea");
+      expect(canTakeBack()).toBe(true);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT "]);
+      expect(canTakeBack()).toBe(false);
+      expect(device.waiting).toBe(0);
+    });
+
+    it("has nothing to take back for the kind it was already", () => {
+      device.editor.add(paper);
+      device.editor.turn(LineKind.TEXT);
+
+      expect(canTakeBack()).toBe(false);
+    });
+
+    it("forgets it once the line is left after its words were taken back", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      choose("/hea");
+      device.type("Shed");
+      device.editor.takeBack();
+      device.editor.stop();
+      expect(looks()).toEqual(["TEXT Rake"]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual([]);
+    });
+
+    it("still brings back a line whose words were erased before it was left", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      choose("/hea");
+      device.type("Shed");
+      vi.advanceTimersByTime(pause);
+      const { id = "" } = device.editor.on.get() ?? {};
+      device.editor.type(id, "", 0);
+      device.editor.stop();
+      expect(looks()).toEqual(["TEXT Rake"]);
+
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "HEADING Shed"]);
+    });
+
+    it("forgets it once the line is left without words", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      choose("/hea");
+      device.editor.stop();
+      device.editor.takeBack();
+
+      expect(messages.shown.get()).toBeNull();
+      expect(names()).toEqual([]);
+    });
+  });
+
+  it("forgets an empty line started above another once it's left", () => {
+    write("Rake");
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.choose(id, 0, 0);
+    device.editor.press("Enter", false);
+    const [above] = device.view.rowsIn(device.home);
+    device.tap(paper, above?.id ?? "");
+    device.editor.stop();
+    expect(names()).toEqual(["Rake"]);
+
+    device.editor.takeBack();
+    expect(names()).toEqual([]);
   });
 
   it("takes a / away from an empty line that was there already, and closes the list", () => {
@@ -744,5 +946,56 @@ describe("taking back archiving a space, and bringing one back", () => {
     device.editor.takeBack();
 
     expect(isArchived()).toBe(false);
+  });
+});
+
+describe("deleting an item from its own page", () => {
+  const shed = newId();
+  const roof = newId();
+  let stop: () => void;
+
+  beforeEach(() => {
+    stop = followPages(device.household, device.places, device.opened);
+    const inHome = { parentId: device.home, position: "a5" };
+    const inShed = { parentId: shed, position: "a5" };
+    device.make(change({ case: "itemCreate", value: { itemId: shed, title: "Shed", ...inHome } }));
+    device.make(change({ case: "itemCreate", value: { itemId: roof, title: "Roof", ...inShed } }));
+    device.places.open(shed, "row");
+    device.places.open(roof, "row");
+  });
+  afterEach(() => stop());
+
+  const openPages = () => device.places.place.get().trail.map(({ id }) => id);
+  const deleteIt = (id: string) => deletePage(device.editor, device.household, device.places, id);
+
+  it("goes back to the page above, and Undo in the message opens it again", () => {
+    deleteIt(roof);
+    expect(openPages()).toEqual([device.home, shed]);
+    expect(device.found(roof)).toBeUndefined();
+    expect(messages.shown.get()?.words).toBe("“Roof” is deleted");
+
+    messages.take();
+
+    expect(openPages()).toEqual([device.home, shed, roof]);
+    expect(device.found(roof)?.title).toBe("Roof");
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("closes what was open inside it too, and Undo opens both again", () => {
+    deleteIt(shed);
+    expect(openPages()).toEqual([device.home]);
+
+    messages.take();
+
+    expect(openPages()).toEqual([device.home, shed, roof]);
+  });
+
+  it("goes back from another place to where the item was, once Undo brings it back", () => {
+    deleteIt(roof);
+    device.places.goTo([{ id: "today", way: "place" }]);
+
+    messages.take();
+
+    expect(openPages()).toEqual([device.home, shed, roof]);
   });
 });

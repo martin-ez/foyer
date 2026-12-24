@@ -3,7 +3,7 @@ import type { Hue } from "../design/colours";
 import { hueOf, placeOf } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
 import { byTime, type Lane, lanesIn, lanesOver, weeksOf } from "./month-layout";
-import { type DatedEvent, otherEventsBetween } from "./other-events";
+import { type DatedEvent, otherEventsInMonth } from "./other-events";
 
 /** What the calendar shows of something: its name in the colour of its space. */
 type Named = { place: string; name: string; hue: Hue | null; isDone: boolean; isToCome: boolean };
@@ -25,12 +25,12 @@ export type MonthDay = {
 export type MonthWeek = { days: MonthDay[]; bars: Bar[] };
 
 /** What a month shows, week by week, the days of the months around it with them. Events from the
- *  member's other Google calendars have no hue. */
+ *  member's other Google calendars, if they have the month show them, have no hue. */
 export function monthFacts(view: HouseholdView, clock: Clock, month: string): MonthWeek[] {
   const weeks = weeksOf(month);
   const [first, last] = [weeks[0]?.[0] ?? month, weeks.at(-1)?.at(-1) ?? month];
   const dates = datesBetween(view, clock, first, last);
-  const events = otherEventsBetween(view, clock, first, last);
+  const events = otherEventsInMonth(view, clock, first, last);
   const long = [...dates, ...events].filter(({ place }) => place === "days");
   const named = (date: DatedItem | DatedEvent): Named => {
     if (!("item" in date)) {

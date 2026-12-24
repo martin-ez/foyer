@@ -11,7 +11,7 @@ let paper: Paper;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new").open();
+  device = await new PretendDevice("/").open();
   device.places.goTo([{ id: device.home, way: "place" }]);
   paper = new Paper(device.home, device.home);
   device.editor.shown(paper);

@@ -25,8 +25,7 @@ export async function takenOver(page: Page, times = 1) {
     .toBe(times);
 }
 
-/** The scripts the open page started the app with, by their addresses, which say its version,
- *  leaving out the files the app loads as it opens views. */
+/** The scripts the open page started the app with, by their addresses, which say its version. */
 export function scriptsInPage(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.scripts].flatMap((script) => (script.defer && script.getAttribute("src")) || []),
