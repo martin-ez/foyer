@@ -1,24 +1,30 @@
 import { createClient } from "@connectrpc/connect";
-import { createConnectTransport } from "@connectrpc/connect-web";
 import { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openSession, type Session } from "../session/session";
-import { errorFromSignIn } from "../session/sign-in";
+import { backendTransport } from "./backend";
+import { followSight } from "./frame/sight";
+import { wholePage } from "./frame/whole-page";
 import { forgetSignIn, keptLeaving, keptSignIn } from "./kept-sign-in";
 import { Leaving } from "./leaving";
 import { signInProblem } from "./sign-in-problem";
+import { endingSession, whySignInFailed } from "./signing-in";
 
-const transport = createConnectTransport({ baseUrl: window.location.origin });
-const sessions = createClient(SessionService, transport);
-const leaving = new Leaving(sessions, keptLeaving);
+const sessions = createClient(SessionService, backendTransport());
+const leaving = new Leaving(
+  { signOut: () => endingSession(() => sessions.signOut({})) },
+  keptLeaving,
+);
 const longestWait = 2000;
 
-/** Who is signed in on this browser: the member it opened as last, at once, then whoever the
- *  backend says at each `check`, with why signing in just failed. `signOut` is done once this
- *  browser has forgotten them, and the backend hears of it as soon as it can. */
+/** Who is signed in on this device: the member it opened as last, at once, then whoever the backend
+ *  says at each `check`, with why signing in just failed. `signOut` is done once the device has
+ *  forgotten them, and the backend hears of it as soon as it can. */
 export function useSession(): {
   session: Session;
   check: () => Promise<void>;
+  /** Signs in as `way` does. */
+  signIn: (way: () => Promise<Session>) => Promise<void>;
   signOut: () => Promise<void>;
 } {
   const [session, setSession] = useState<Session>({ status: "checking" });
@@ -30,7 +36,7 @@ export function useSession(): {
       await leaving.finish();
       return;
     }
-    const error = errorFromSignIn();
+    const error = whySignInFailed();
     await openSession(sessions, keptSignIn, (opened) => {
       if (signingOut.current || leaving.isUnfinished) return;
       const problem = opened.status === "signed-out" && error && signInProblem(error);
@@ -40,9 +46,22 @@ export function useSession(): {
   useEffect(() => {
     check();
     const finish = () => leaving.finish();
-    window.addEventListener("online", finish);
-    return () => window.removeEventListener("online", finish);
+    const page = wholePage();
+    page?.addEventListener("online", finish);
+    const stop = followSight(finish);
+    return () => {
+      page?.removeEventListener("online", finish);
+      stop();
+    };
   }, [check]);
+  const signIn = useCallback(async (way: () => Promise<Session>) => {
+    const waited = new Promise((resolve) => setTimeout(resolve, longestWait));
+    await Promise.race([leaving.finish(), waited]);
+    leaving.drop();
+    const opened = await way();
+    if (opened.status === "signed-in") await keptSignIn.signedIn(opened.member);
+    setSession(opened);
+  }, []);
   const signOut = useCallback(async () => {
     signingOut.current = true;
     leaving.start();
@@ -51,13 +70,5 @@ export function useSession(): {
     signingOut.current = false;
     leaving.finish();
   }, []);
-  return { session, check, signOut };
-}
-
-/** Leaves for Google, which returns to `address` once the person is signed in. */
-export async function signInWithGoogle(address: string): Promise<void> {
-  const waited = new Promise((resolve) => setTimeout(resolve, longestWait));
-  await Promise.race([leaving.finish(), waited]);
-  leaving.drop();
-  window.location.assign(`/auth/google?${new URLSearchParams({ return: address })}`);
+  return { session, check, signIn, signOut };
 }

@@ -1,12 +1,26 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { exitCodes } from "../scripts/ipad-plan.mjs";
 
 const client = path.join(import.meta.dirname, "..");
 const day = 24 * 60 * 60 * 1000;
 const settings = { APPLE_TEAM_ID: "ABCDE12345", EXPO_PUBLIC_BACKEND_URL: "https://foyer.example" };
+
+const commit = "1234567890abcdef1234567890abcdef12345678";
+const main = "abcdef1234567890abcdef1234567890abcdef12";
+const tools = ["git", "osascript", "plutil", "pnpm", "security", "xcodebuild", "xcrun"];
+
+type Mac = {
+  main: string;
+  head: string;
+  broken: string[];
+  isAway: boolean;
+  onIPad: { commit: string; backend: string } | null;
+  notified: string[];
+};
 
 function sandbox({ scheduled = true } = {}) {
   const home = mkdtempSync(path.join(tmpdir(), "ipad-"));
@@ -19,18 +33,40 @@ function sandbox({ scheduled = true } = {}) {
       cpSync(path.join(client, file), path.join(copy, file));
     }
   }
+  const bin = path.join(home, "bin");
+  const macFile = path.join(home, "mac.json");
+  const mac: Mac = {
+    main,
+    head: commit,
+    broken: [],
+    isAway: false,
+    onIPad: null,
+    notified: [],
+  };
+  mkdirSync(bin);
+  writeFileSync(macFile, JSON.stringify(mac));
+  for (const tool of tools) {
+    const script = path.join(client, "test", "mac-tools.mjs");
+    const run = `#!/bin/sh\nexec "${process.execPath}" "${script}" "${macFile}" ${tool} "$@"\n`;
+    writeFileSync(path.join(bin, tool), run, { mode: 0o755 });
+  }
+  const readMac = (): Mac => JSON.parse(readFileSync(macFile, "utf8"));
   const ipad = (where: string, args: string[], env: Record<string, string>) => {
     const run = spawnSync(process.execPath, [path.join(where, "scripts", "ipad.mjs"), ...args], {
       encoding: "utf8",
-      env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", HOME: home, ...env },
+      env: { NODE_ENV: "test", PATH: `${bin}:${process.env.PATH}`, HOME: home, ...env },
     });
     return { exitCode: run.status, said: run.stdout + run.stderr };
   };
   return {
+    mac: readMac,
+    set(changes: Partial<Mac>) {
+      writeFileSync(macFile, JSON.stringify({ ...readMac(), ...changes }));
+    },
     installed(expiresIn: number) {
       mkdirSync(support, { recursive: true });
       const installed = {
-        commit: "1234567890abcdef1234567890abcdef12345678",
+        commit,
         changed: false,
         installedAt: new Date(Date.now() - day).toISOString(),
         expires: new Date(Date.now() + expiresIn).toISOString(),
@@ -64,7 +100,7 @@ describe("ipad", () => {
       const home = sandbox();
       home.installed(5 * day);
       const { said } = home.inMine(["status"]);
-      expect(said).toContain("Installed: 1234567,");
+      expect(said).toContain("Installed: Foyer at 1234567,");
       expect(said).toContain("Signed until");
       expect(said).not.toContain("no longer opens");
     });
@@ -104,6 +140,18 @@ describe("ipad", () => {
       home.withEnvLocal("APPLE_TEAM_ID=ABCDE12345\n");
       expect(home.inMine(["install"]).said).toContain("Set EXPO_PUBLIC_BACKEND_URL");
     });
+
+    it("installs Foyer as the checkout has it", () => {
+      const home = sandbox();
+
+      const { exitCode, said } = home.inMine(["install"], settings);
+
+      expect(exitCode).toBe(0);
+      expect(said).toContain("Installed Foyer at 1234567 on Kitchen");
+      const backend = settings.EXPO_PUBLIC_BACKEND_URL;
+      expect(home.mac().onIPad).toEqual({ commit, backend });
+      expect(home.inMine(["status"]).said).toContain("Installed: Foyer at 1234567,");
+    });
   });
 
   describe("refresh", () => {
@@ -127,6 +175,46 @@ describe("ipad", () => {
       const { exitCode, said } = sandbox({ scheduled: false }).inMine(["refresh"], settings);
       expect(exitCode).toBe(1);
       expect(said).toContain("Nothing is scheduled");
+    });
+
+    it("installs main again once the signature is due", () => {
+      const home = sandbox();
+      home.installed(day);
+
+      const { exitCode } = home.inJob(["refresh"], settings);
+
+      expect(exitCode).toBe(0);
+      expect(home.mac().onIPad).toMatchObject({ commit: main });
+    });
+
+    it("installs the last commit that worked when main doesn't build", () => {
+      const home = sandbox();
+      home.inJob(["install"], settings);
+      home.set({ broken: [main] });
+
+      const { said } = home.inJob(["refresh", "--now"], settings);
+
+      expect(said).toContain("main doesn't build, so this installs 1234567.");
+      expect(home.mac().onIPad).toMatchObject({ commit });
+    });
+
+    it("tells the owner when the signature is about to end and renewing it fails", () => {
+      const home = sandbox();
+      home.installed(day / 2);
+      home.set({ broken: [main] });
+
+      expect(home.inJob(["refresh"], settings).exitCode).toBe(exitCodes.build);
+      const [notified] = home.mac().notified;
+      expect(notified).toContain("renewing it failed");
+    });
+
+    it("doesn't tell the owner while there's time to try again", () => {
+      const home = sandbox();
+      home.installed(2 * day);
+      home.set({ isAway: true });
+
+      expect(home.inJob(["refresh"], settings).exitCode).toBe(exitCodes.away);
+      expect(home.mac().notified).toEqual([]);
     });
   });
 });

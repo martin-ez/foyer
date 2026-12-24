@@ -132,7 +132,8 @@ const useStyles = stylesFrom(({ beside, colours, edges, grow, radii, sizes, spac
     backgroundColor: colours.ink,
   },
   words: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     minWidth: 0,
     paddingVertical: spacing.beside,
     paddingRight: spacing.close,

@@ -1,6 +1,8 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
 import { fingerHolds, holdTakes, staysWithin } from "../frame/finger";
+import { followPointers } from "../frame/page-pointers";
+import { leaveTaps, takeFinger } from "../frame/taken-finger";
 import { usesMouse } from "../writing/desk";
 import { isDots } from "../writing/row-pieces";
 import { carriedAcross, carriedOnPage, type Point } from "./carried";
@@ -64,14 +66,16 @@ export function followHolds(host: HoldHost): () => void {
     if (!holding.held.get()) return release();
     swallows = true;
     wasMoved = false;
-    fingerHolds.set(true);
+    fingerHolds.set("row");
     tapFinger();
     const isStill = holdMoving();
+    const giveBack = takeFinger();
     const stop = follow(host, pressed.at, () => point);
     stopFollowing = () => {
       stop();
+      giveBack();
       isStill();
-      fingerHolds.set(false);
+      fingerHolds.set(null);
     };
   };
   const press = (event: PointerEvent) => {
@@ -150,12 +154,14 @@ export function followHolds(host: HoldHost): () => void {
   page.addEventListener("touchmove", keepStill, { passive: false });
   page.addEventListener("mousedown", keepCaret);
   page.addEventListener("contextmenu", asked);
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  const stops = [
+    stopFollowingHeld,
+    followPointers({ moved: move, ended: end }),
+    leaveTaps(page, () => holding.chosen.get() !== null),
+  ];
   return () => {
     release();
-    stopFollowingHeld();
+    for (const stop of stops) stop();
     hosts.delete(host);
     holding.papers.delete(host.paper);
     page.removeEventListener("pointerdown", press);
@@ -163,9 +169,6 @@ export function followHolds(host: HoldHost): () => void {
     page.removeEventListener("touchmove", keepStill);
     page.removeEventListener("mousedown", keepCaret);
     page.removeEventListener("contextmenu", asked);
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
   };
 }
 

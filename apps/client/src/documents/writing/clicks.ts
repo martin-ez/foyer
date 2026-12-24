@@ -7,6 +7,7 @@ import { placeIn } from "./caret-place";
 import { usesMouse } from "./desk";
 import type { At } from "./editor";
 import { useEditor } from "./editor-context";
+import { isDots } from "./row-pieces";
 import type { RowViews } from "./row-place";
 import type { Piece } from "./words";
 
@@ -42,7 +43,7 @@ export function useTapOnWords(
 ): (event: MouseEvent, length: number) => void {
   const editor = useEditor();
   return ({ target, clientX, clientY }, length) => {
-    if (editor.on.get() || !parts.name.current) return;
+    if (editor.on.get()?.id === at.id || !parts.name.current || isDots(target)) return;
     if (target instanceof Element && target.closest("a, [role=button]")) return;
     const place = placeIn(elementOf(parts.name.current), clientX, clientY);
     editor.goTo(at, Math.min(place, length));

@@ -7,13 +7,12 @@ import {
   useState,
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
+import { leftEdge } from "./left-edge";
 import { Motion } from "./motion";
 import type { MovedLook } from "./moved-look";
 import { elementOf } from "./moved-view";
 import { paces } from "./tokens";
-
-/** The part of the screen's left edge where a swipe is the frame's, for the way back or the menu. */
-export const leftEdge = 28;
+import { takesFinger } from "./views";
 
 const takesHold = 10;
 const flick = { points: 24, speed: 0.3 };
@@ -23,6 +22,9 @@ const wheel = { turns: 30, restsAfter: 160 };
 export type Turning = {
   /** The view that's swiped, which is as wide as each month in it. */
   view: RefObject<HostInstance | null>;
+  /** The `ref` of the view that's swiped, which follows it when another takes its place. The browser
+   *  never goes back or forward by a trackpad's swipe on it. */
+  follow: (view: HostInstance | null) => void;
   /** What moves the months in it, and how they lie as it does. */
   shift: { motion: Motion; look: MovedLook };
   swipes: ViewProps;
@@ -45,18 +47,9 @@ export function useTurning(
   const [width, setWidth] = useState(0);
   const latest = useRef({ onTurned, width, past, byWheel, byTouch });
   latest.current = { onTurned, width, past, byWheel, byTouch };
-  useLayoutEffect(() => {
-    if (!view.current) return;
-    const element = elementOf(view.current);
-    const look = () => setWidth(element.offsetWidth);
-    look();
-    const sizes = new ResizeObserver(look);
-    sizes.observe(element);
-    return () => sizes.disconnect();
-  }, []);
 
   const acts = useMemo(() => {
-    let pull: { x: number; at: number; holds: boolean } | null = null;
+    let pull: { x: number; last: number; at: number; holds: boolean } | null = null;
     let going: number | null = null;
     let isLanding = false;
     const waiting: number[] = [];
@@ -90,14 +83,17 @@ export function useTurning(
       else motion.to(0, paces.turn);
     };
     const swipes = {
+      ...takesFinger(() => pull?.holds === true),
       onPointerDown: ({ nativeEvent: { pageX, pointerType }, timeStamp }) => {
         swiped = false;
         const isElsewhere = pageX < leftEdge;
         const isMouse = latest.current.byTouch && pointerType === "mouse";
-        pull = isElsewhere || isMouse ? null : { x: pageX, at: timeStamp, holds: false };
+        pull =
+          isElsewhere || isMouse ? null : { x: pageX, last: pageX, at: timeStamp, holds: false };
       },
       onPointerMove: ({ nativeEvent: { pageX, pointerId } }) => {
         if (!pull) return;
+        pull.last = pageX;
         const moved = pageX - pull.x;
         if (!pull.holds && Math.abs(moved) < takesHold) return;
         if (!pull.holds) {
@@ -109,21 +105,41 @@ export function useTurning(
         motion.set(Math.max(-1, Math.min(1, moved / (latest.current.width || 1))));
       },
       onPointerUp: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
-      onPointerCancel: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
+      onPointerCancel: ({ timeStamp }) => letGo(pull?.last ?? 0, timeStamp),
       onClickCapture: (event: { stopPropagation: () => void }) => {
         if (swiped) event.stopPropagation();
       },
-      onWheel: ({ deltaX, deltaY, timeStamp }: WheelEvent) => {
-        const isRested = timeStamp - rolled.at > wheel.restsAfter;
-        const isAside = Math.abs(deltaX) > Math.abs(deltaY);
-        const by = isAside ? deltaX : latest.current.byWheel ? deltaY : 0;
-        const { by: before, hasTurned } = isRested ? { by: 0, hasTurned: false } : rolled;
-        rolled = { by: before + by, at: timeStamp, hasTurned };
-        if (hasTurned || Math.abs(rolled.by) < wheel.turns) return;
-        rolled.hasTurned = true;
-        turn(rolled.by > 0 ? 1 : -1);
-      },
     } as ViewProps;
+    const roll = (event: WheelEvent) => {
+      const { deltaX, deltaY, ctrlKey: pinches, timeStamp } = event;
+      if (pinches) return;
+      const isAside = Math.abs(deltaX) >= Math.abs(deltaY);
+      const by = isAside ? deltaX : latest.current.byWheel ? deltaY : 0;
+      if (by !== 0) event.preventDefault();
+      const isRested = timeStamp - rolled.at > wheel.restsAfter;
+      const { by: before, hasTurned } = isRested ? { by: 0, hasTurned: false } : rolled;
+      rolled = { by: before + by, at: timeStamp, hasTurned };
+      if (hasTurned || Math.abs(rolled.by) < wheel.turns) return;
+      rolled.hasTurned = true;
+      turn(rolled.by > 0 ? 1 : -1);
+    };
+    let letGoOfView = () => {};
+    const follow = (shown: HostInstance | null) => {
+      letGoOfView();
+      letGoOfView = () => {};
+      view.current = shown;
+      if (!shown) return;
+      const element = elementOf(shown);
+      const look = () => setWidth(element.offsetWidth);
+      look();
+      const sizes = new ResizeObserver(look);
+      sizes.observe(element);
+      element.addEventListener("wheel", roll, { passive: false });
+      letGoOfView = () => {
+        sizes.disconnect();
+        element.removeEventListener("wheel", roll);
+      };
+    };
     const drop = () => {
       pull = null;
       if (going === null) motion.set(0);
@@ -134,13 +150,14 @@ export function useTurning(
       const by = waiting.shift();
       if (by !== undefined) turn(by);
     };
-    return { swipes, turn, drop, landed };
+    return { follow, swipes, turn, drop, landed };
   }, [motion]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another one starts in its place.
   useLayoutEffect(() => acts.landed(), [acts, at]);
   const look = { translateX: { at: [-1, 1], is: [-width, width] } };
   return {
     view,
+    follow: acts.follow,
     shift: { motion, look },
     swipes: acts.swipes,
     turn: acts.turn,

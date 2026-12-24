@@ -1,5 +1,6 @@
 import type { TextStyle } from "react-native";
 import type { Colours } from "./colours";
+import { bookWeight, equallyWide } from "./letters";
 
 /** How fast a move goes at each moment: the two handles of a cubic Bézier curve. */
 export type Curve = readonly [x1: number, y1: number, x2: number, y2: number];
@@ -58,6 +59,8 @@ export const paces = {
   unfold: { duration: 160, curve: curves.fade },
   /** A month taking its place after a swipe, and a wheel after a turn. */
   turn: { duration: 240, curve: curves.settle },
+  /** What stands on the iPad's keyboard, going up and down with it. */
+  keyboard: { duration: 400, curve: curves.settle },
   /** A picture opening large, and going back. */
   picture: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */
@@ -103,7 +106,7 @@ export const besideMoves = {
 
 const gabarito = { family: "Gabarito", grown: 0.51 / 0.488 };
 const shantell = { family: "Shantell Sans", grown: 0.49 / 0.494 };
-const devicesOwn = { family: "ui-monospace, Menlo, Consolas, monospace", grown: 1 };
+const devicesOwn = { family: equallyWide, grown: 1 };
 
 /** The names of the fonts' families, as the fonts are loaded under. */
 export const families = { gabarito: gabarito.family, shantell: shantell.family };
@@ -201,13 +204,13 @@ const kinds = {
   tool: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   toolSet: { face: gabarito, size: 15, line: 22, weight: 700, colour: "ink" },
   /** What someone can choose that's explained under it, and the explanation. */
-  explained: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
-  explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "strong" },
-  /** The name of a colour under it. */
-  colourName: { face: gabarito, size: 14, line: 18, weight: 500, colour: "ink" },
-  /** What a panel asks before it does something, and what would happen then. */
-  asked: { face: gabarito, size: 19, line: 25, weight: 600, colour: "ink" },
-  happens: { face: shantell, size: 16, line: 24, weight: 450, colour: "strong" },
+  explained: { face: gabarito, size: 16, line: 21, weight: 500, colour: "ink" },
+  explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "label" },
+  /** What a card shows, beside the way back to what it showed first. */
+  cardTitle: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  /** What a card asks before it does something, and what would happen then. */
+  asked: { face: gabarito, size: 17, line: 23, weight: 600, colour: "ink" },
+  happens: { face: shantell, size: 15, line: 22, weight: 450, colour: "strong" },
   /** What a field of a panel is, what it says, and what it says once it's set. */
   fieldName: { face: gabarito, size: 12, line: 16, weight: 400, colour: "label" },
   field: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
@@ -248,7 +251,7 @@ const kinds = {
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
   /** The initial of someone who's writing. */
   writerInitial: { face: gabarito, size: 12, line: 22, weight: 700, colour: "onInk" },
-  /** Under a large mark that's pressed, such as a space to send something to. */
+  /** Under a large mark that's pressed, such as a colour or a space to send something to. */
   underMark: { face: gabarito, size: 13, line: 16, weight: 500, colour: "ink" },
   /** How many rows are chosen. */
   chosenCount: { face: gabarito, size: 15, line: 22, weight: 500, colour: "ink" },
@@ -303,7 +306,7 @@ export function textIn(
       fontFamily: set.face.family,
       fontSize: set.size * set.face.grown * scale,
       lineHeight: set.line * scale,
-      fontWeight: set.weight,
+      fontWeight: set.weight === 450 ? bookWeight : set.weight,
       color: colours[set.colour],
       fontVariant: ["lining-nums"],
       ...(set.closerLetters ? { letterSpacing: -set.closerLetters * set.size * scale } : {}),
@@ -398,8 +401,8 @@ export const sizes = {
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
   /** A colour a space can have, and a choice that's explained. */
-  colour: 100,
-  explained: 72,
+  colour: 72,
+  explained: 58,
   /** A space to send something to, and what can be done with the rows someone chose. */
   spaceTile: 74,
   tile: 56,
@@ -497,8 +500,6 @@ export const radii = {
   openedPicture: 10,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
-  /** A colour, or a choice that's explained. */
-  choice: 14,
   /** The strip of the Budget, its parts, and the bars of its rows. */
   strip: 12,
   part: 7,
@@ -525,6 +526,8 @@ export const lines = {
   strong: 2,
   /** The arrow at the end of a row that leads to a page. */
   leading: 2.2,
+  /** The three dots that open what's rarely done to a page. */
+  dots: 2.8,
   /** Pictures between words, which are small. */
   small: 3,
   /** A mark that's a picture, such as an event's own icon. */

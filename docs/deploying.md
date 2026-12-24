@@ -28,9 +28,9 @@ Google Calendar, Usage and the preview each need a little more, which their sect
 
 The `deploy` and `preview` scripts first export the web app with Expo, into `apps/client/dist`, and the Worker deploys it as its static assets:
 
-- **The app's files,** such as its JavaScript and `canvaskit.wasm`, are served without running the Worker, so they don't count against its daily requests.
-- **Every other request runs the Worker.** It answers its own routes first: the calls in the contracts, and sign-in under `/auth/`. Any other address gets the app's `index.html`, and the app shows the page for that address. A missing file, such as a script from an older deploy, is not found rather than answered with the page. A tab opened before a deploy, in a browser that doesn't keep the app's files, asks for such files when it first opens a view: the app then reloads itself to get the new version, once nothing is left unsaved, or says it's offline when the server doesn't answer. Cloudflare can keep an older deploy's files reachable, but only through rules on a domain of your own, which don't run on `workers.dev`.
-- **Each device keeps the app's files** with a service worker, `sw.js`, which `export-web` writes into the export with the list of its files and a hash of each (`apps/client/scripts/write-service-worker.mjs`, from `apps/client/service-worker.js`). The app opens from them without waiting on the network. At each open, and each time the app comes back into sight, the browser looks for a newer `sw.js` in the background. A new deploy's worker downloads only the files that changed, four at a time, and takes over once it has them all. The app then reloads into it the next time it's out of sight, unless something holds the reload (`apps/client/src/shell/reload-holds.ts`): an open sheet or layer, a field being typed in, or unsaved changes. Otherwise the next open uses it. Until then, the page keeps opening its views from the version before's files, which stay kept until the deploy after.
+- **The app's files,** such as its JavaScript and its fonts, are served without running the Worker, so they don't count against its daily requests.
+- **Every other request runs the Worker.** It answers its own routes first: the calls in the contracts, and sign-in under `/auth/`. Any other address gets the app's `index.html`, and the app shows the page for that address. A missing file, such as a script from an older deploy, is not found rather than answered with the page. Cloudflare can keep an older deploy's files reachable, but only through rules on a domain of your own, which don't run on `workers.dev`.
+- **Each device keeps the app's files** with a service worker, `sw.js`, which `export-web` writes into the export with the list of its files and a hash of each (`apps/client/scripts/write-service-worker.mjs`, from `apps/client/service-worker.js`). The app opens from them without waiting on the network. At each open, and each time the app comes back into sight, the browser looks for a newer `sw.js` in the background. A new deploy's worker downloads only the files that changed, four at a time, and takes over once it has them all. The app then reloads into it the next time it's out of sight and nobody is typing (`apps/client/src/documents/app-files.ts`), or uses it from its next open. Until then, the page keeps using the version before's files, which stay kept until the deploy after.
 
 The local backend never serves the export: it forwards pages to Expo's development server, as [Development](development.md) explains. It answers `/sw.js` itself, with a worker that removes an export's, so a browser that tried an export at its address reloads into the development server's app at its next open.
 
@@ -54,28 +54,26 @@ People sign in with Google, through a Google OAuth client the Worker holds in tw
 
 ## Google Calendar
 
-Each member connects their own Google account from the account menu, and the household then keeps a Google calendar for each of their spaces, as [the decision](../decisions/where-do-calendar-events-live.md) says. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`: access to the calendars Foyer creates, and nothing else in the person's account. Only a member who chooses to show their other calendars is also asked for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read them. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
+Each member connects their own Google account in Settings, and the household then keeps one calendar called Foyer in it, as [the decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says. A household can turn it on once the last step of [the switch](switching.md#on-the-day) has. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`, access to the calendars Foyer creates, and for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read the person's other calendars. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
 
 1. Enable the Google Calendar API, under APIs & Services.
 2. Add the `.../auth/calendar.app.created`, `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly` scopes to the consent screen's data access.
 3. Publish the app "In production", without asking Google to verify it. In testing, Google stops accepting its access after 7 days. Unverified, Google shows a "Google hasn't verified this app" screen when someone connects, which they continue past.
 
-The new app keeps one Foyer calendar for each person instead, as [its own decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says, with the same client, callback address and permissions, all asked for at once. A household can turn it on once the last step of [the switch](switching.md#on-the-day) has.
-
 Until these are done, connecting fails and says so in the app. The household tries Google again later when it can't reach it, and a member whose access Google stops accepting is asked to reconnect.
 
 ## Usage
 
-Usage, in the account menu, shows how much of Cloudflare's free plan the account uses, as [the decision](../decisions/how-does-foyer-show-its-use-of-the-free-plan.md) says. The real-time updates come from the household itself. The rest come from Cloudflare's GraphQL Analytics API, which the Worker reads with two optional secrets. Without them, Usage says those numbers aren't available. The new app shows the same numbers in its Settings, read the same way.
+Usage, in Settings, shows how much of Cloudflare's free plan the account uses, as [the decision](../decisions/how-does-foyer-show-its-use-of-the-free-plan.md) says. The real-time updates and the pictures come from the household itself. The rest come from Cloudflare's GraphQL Analytics API, which the Worker reads with two optional secrets. Without them, Usage says those numbers are "Not known here".
 
 - **`CLOUDFLARE_ANALYTICS_TOKEN`:** in the Cloudflare dashboard, under Manage account and then Account API tokens, create a token with a custom template and only the "Account Analytics: Read" permission, for the account Foyer runs on.
 - **`CLOUDFLARE_ACCOUNT_ID`:** the account's id, shown on the dashboard's Workers & Pages overview.
 
 Set both on the household's Worker, in its settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put CLOUDFLARE_ANALYTICS_TOKEN`, then the same for `CLOUDFLARE_ACCOUNT_ID`. Set them in the previews' base configuration too, as the next section shows, for the preview to show them. Locally, `apps/server/.dev.vars` can set them, and the local backend then reads the account's numbers.
 
-In a cloud session, the local backend can't read them even with both set, because the local Workers runtime doesn't send its requests through the session's proxy. Usage then shows only the real-time updates. To try the query in `apps/server/src/usage.ts` there, send it with `curl`, which goes through the proxy.
+In a cloud session, the local backend can't read them even with both set, because the local Workers runtime doesn't send its requests through the session's proxy. Usage then shows only the real-time updates and the pictures. To try the query in `apps/server/src/usage.ts` there, send it with `curl`, which goes through the proxy.
 
-The numbers are the whole account's, the preview's included, since the free plan's limits are. Usage shows the preview's part apart: from the Worker's requests marked as the preview's, and from the Durable Object namespaces that served the preview in the last month. The new app doesn't.
+The numbers are the whole account's, the preview's included, since the free plan's limits are.
 
 ## Backups
 
@@ -98,7 +96,7 @@ Only the owner restores, from the command line, never from the app. A restore is
 2. Set `FOYER_BACKEND_URL` to the household's address, `https://foyer.<subdomain>.workers.dev`, and `RESTORE_TOKEN` to the same value, in your shell.
 3. Run one of:
    - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it. The new app's store can only go back to a moment since the switch.
-   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. The new app's copies have their folder in their names, such as `--copy documents/2027-01-17`. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, from the account menu. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. The new app's copies have their folder in their names, such as `--copy documents/2027-01-17`. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, in Settings. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
 
 Once members connect Google again, what was done since the restored moment to events in Foyer's calendars comes back from Google, deletions included (#1130).
 
@@ -114,15 +112,12 @@ The script asks before restoring; `--yes` skips the question. While a copy loads
 
 There are two ways to deploy a branch to the preview, at `https://preview-foyer.<subdomain>.workers.dev`:
 
-- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy, and the `preview: converted copy` label then [converts it](#converting-to-the-new-app) into the new app's store.
+- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy, which the app doesn't show until it's converted. The `preview: converted copy` label [converts it](#converting-to-the-new-app) too, into the new app's store.
 - **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy, and with `--convert` too, it converts it. These are only ever today's store's copies, also after the switch (#1131).
 
 Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
 
-With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. The copy knows the household's own Google calendars, and connected to Google, the preview would write to them:
-
-- **The new app** doesn't connect Google Calendar on such a preview, and Settings says why. The script deploys it with `HOLDS_COPY` on, which tells the backend, and a preview deployed without a copy refuses to load one.
-- **Today's app** still can, so don't connect Google Calendar in it there.
+With a copy loaded, the preview holds the household's real data, open only to the emails in its `HOUSEHOLD_MEMBERS`. The copy knows the household's own Google calendars, and connected to Google, the preview would write to them. So Foyer doesn't connect Google Calendar on such a preview, and Settings says why. The script deploys it with `HOLDS_COPY` on, which tells the backend, and a preview deployed without a copy refuses to load one.
 
 On a preview with a made-up household, connect only a spare Google account. The preview and the household's Worker share one Google client, and Google [ends all of an account's access to it at once](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke). So disconnecting your own account on the preview also ends the household's connection to it, until you connect it again in the household's Foyer.
 
@@ -159,8 +154,8 @@ To convert any other household, such as the local one:
 
 While a conversion runs, the new app can't sync. If something changes in today's Foyer meanwhile, the script stops and says to convert again, and the new app stays out of reach until a conversion finishes.
 
-[Switching to the new app](switching.md) has the steps for the day the household moves to it, and for going back. Once it has switched, the backend refuses to convert, which would replace everything written since.
+[Switching to the new app](switching.md) has the steps for moving a household to it. Once it has switched, the backend refuses to convert, which would replace everything written since.
 
 ## Which backend an app build calls
 
-The web app calls the backend at the address it's served from. The iPad app calls the backend that `EXPO_PUBLIC_BACKEND_URL` names when the app is built, and the local backend when it's unset. To build the iPad app for the household, set it to the household's address, for example in `apps/client/.env.local`, which git ignores, as [Installing](installing.md) explains. A development build can point at the preview the same way.
+The web app calls the backend at the address it's served from. The iPad app calls the backend that `EXPO_PUBLIC_BACKEND_URL` names when the app is built, and the local backend when it's unset. To build the iPad app for the household, set it to the household's address, for example in `apps/client/.env.local`, which git ignores, as [Installing](installing.md) explains. A development build can point at the preview the same way. On the household's iPad, install the preview's app with [`ipad trial`](installing.md#trying-a-preview) instead, which keeps what's done there apart from the household's.

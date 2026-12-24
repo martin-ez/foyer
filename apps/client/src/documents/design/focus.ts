@@ -1,22 +1,28 @@
-import { type RefObject, useLayoutEffect } from "react";
-import type { HostInstance } from "react-native";
-import { elementOf } from "./moved-view";
+import { type RefObject, useEffect } from "react";
+import { AccessibilityInfo, type HostInstance, type TextInputInstance } from "react-native";
 
-/** Puts the focus on `view` while `on`, as something that opens over the page does, and gives it
- *  back to what had it once it closes, unless something else has taken it by then. */
+/** Has a screen reader go to `view` while `on`, as something that opens over the page does. It goes
+ *  back by itself once that closes. */
 export function useFocusWhile(view: RefObject<HostInstance | null>, on = true) {
-  useLayoutEffect(() => {
-    if (!on || !view.current) return;
-    const element = elementOf(view.current);
-    const before = document.activeElement;
-    element.focus({ preventScroll: true });
-    const isLeft = () => {
-      const at = document.activeElement;
-      return !at || at === document.body || element.contains(at);
-    };
-    return () => {
-      if (!isLeft() || !(before instanceof HTMLElement)) return;
-      queueMicrotask(() => isLeft() && before.focus({ preventScroll: true }));
-    };
+  useEffect(() => {
+    if (on && view.current) AccessibilityInfo.sendAccessibilityEvent(view.current, "focus");
   }, [view, on]);
 }
+
+/** Whether what has the focus is `view` or inside it. iPadOS doesn't say where a screen reader is. */
+export function hasFocusIn(_: HTMLElement | null): boolean {
+  return false;
+}
+
+/** Has a screen reader go to `view`. */
+export function focusOn(view: HTMLElement | null | undefined): void {
+  if (view) AccessibilityInfo.sendAccessibilityEvent(view as unknown as HostInstance, "focus");
+}
+
+/** Puts the caret in `field`, with all its words chosen. */
+export function typeIn(field: TextInputInstance): void {
+  field.focus();
+  field.setSelection(0, longest);
+}
+
+const longest = 100_000;

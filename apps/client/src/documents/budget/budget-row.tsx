@@ -4,6 +4,7 @@ import { ChartPart } from "../design/chart-part";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { useTicking } from "../design/ticking";
+import { lines } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
@@ -15,7 +16,7 @@ import { useClickOnItem, useTapOnWords } from "../writing/clicks";
 import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { useRowParts } from "../writing/row-pieces";
 import { RowPlace } from "../writing/row-place";
-import { TypingField } from "../writing/typing-field";
+import { TypingField, typesWhereTapped } from "../writing/typing-field";
 import { budgetOf, type RowFacts, rowFacts, typedMonthly } from "./budget-now";
 import type { BudgetPaper } from "./budget-paper";
 import { putBackInDraft } from "./drafts";
@@ -87,7 +88,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
           ? null
           : { name: spoken, onPress: () => (on ? editor.open() : openPage()) }
       }
-      {...({ onClick: tapped } as object)}
+      {...typesWhereTapped(tapped)}
     >
       <View
         style={[
@@ -228,11 +229,13 @@ function amountSaid({ amount }: RowFacts): string {
 }
 
 function barPlace({ start, share }: { start: number; share: number }, least: number) {
-  const place = {
-    left: `min(${start * 100}%, calc(100% - ${least}px))`,
-    width: `max(${least}px, calc(${share * 100}% - 1px))`,
-  };
-  return place as object;
+  const end = 1 - start - share;
+  return {
+    left: `${start * 100}%`,
+    right: `${Math.max(0, end) * 100}%`,
+    marginRight: lines.hair,
+    minWidth: least,
+  } as const;
 }
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({

@@ -1,0 +1,89 @@
+# The points are those of the iPad Pro 11-inch held upright. The page it renames gets its name back,
+# and what it adds stays.
+appId: io.github.martin-ez.foyer
+name: Someone writes in the new app with the iPad's keyboard
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Inbox
+- waitForAnimationToEnd
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: .*Six of us on Christmas Eve.*
+- waitForAnimationToEnd
+- takeScreenshot: write-in-words-ipad
+- tapOn: Stop typing
+- extendedWaitUntil:
+    notVisible: Stop typing
+    timeout: 5000
+- scrollUntilVisible:
+    element: Write at the end
+- tapOn: Write at the end
+- waitForAnimationToEnd
+- takeScreenshot: write-new-line-ipad
+- inputText: Choose a tree at the market
+- pressKey: Enter
+- inputText: And carry it home on the sledge if there’s snow, or ask for the van if there isn’t any and the tree is too tall for the two of us
+- takeScreenshot: write-wrapped-ipad
+- pressKey: Enter
+- inputText: /
+- waitForAnimationToEnd
+- takeScreenshot: write-slash-ipad
+- tapOn: H, Heading
+- inputText: Things to borrow
+- waitForAnimationToEnd
+- takeScreenshot: write-heading-ipad
+- tapOn: Stop typing
+- assertVisible: .*Choose a tree at the market.*
+- assertVisible: Things to borrow
+- waitForAnimationToEnd
+- takeScreenshot: write-written-ipad
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
+- tapOn:
+    label: Tap the end of the title
+    text: Title
+    point: 95%, 50%
+- eraseText: 20
+- inputText: What we eat
+- tapOn: Stop typing
+- assertVisible: What we eat
+- waitForAnimationToEnd
+- takeScreenshot: write-title-ipad
+- tapOn:
+    label: Open Today from the menu
+    point: 4%, 13%
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    label: Tap today's hours at half past one
+    point: 78%, 33%
+- waitForAnimationToEnd
+- inputText: Fetch the tree
+- takeScreenshot: write-hour-ipad
+- tapOn: Stop typing
+- assertVisible: .*Fetch the tree.*
+- assertVisible: .*13:30.*
+- tapOn: Search
+- inputText: What we e
+- extendedWaitUntil:
+    visible: .*What we eat.*
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: write-search-ipad
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertNotVisible: Search everything
+- takeScreenshot: write-found-ipad
+- tapOn:
+    label: Tap the end of the title
+    text: Title
+    point: 95%, 50%
+- eraseText: 20
+- inputText: Dinner menu
+- tapOn: Stop typing
+- assertVisible: Dinner menu

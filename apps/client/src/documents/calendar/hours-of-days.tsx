@@ -12,6 +12,7 @@ import { elementOf } from "../design/moved-view";
 import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
+import { pressedAt } from "../frame/press-point";
 import { useClock } from "../household/clock";
 import { longDayWords } from "../household/date-words";
 import { isSame, useRead, useView } from "../household/household-context";
@@ -106,12 +107,12 @@ const HoursOfDay = memo(function HoursOfDay({
   }, [isShown, day, firstHour, hourTall, scroller]);
   const { shown, more } = acrossDay(hours, isTight);
   const topOf = (at: number) => (at / 60 - firstHour) * hourTall + 1;
-  const add = ({ nativeEvent }: GestureResponderEvent) => {
-    if (!view.current) return;
-    const { clientY } = nativeEvent as unknown as MouseEvent;
+  const add = (event: GestureResponderEvent) => {
+    if (carrying.onlyStopped || !view.current) return;
+    const pressed = pressedAt(event);
     const { top } = elementOf(view.current).getBoundingClientRect();
-    const isPlace = clientY > top;
-    const minutes = isPlace ? ((clientY - top) / hourTall + firstHour) * 60 : usualStart;
+    const isPlace = pressed > top;
+    const minutes = isPlace ? ((pressed - top) / hourTall + firstHour) * 60 : usualStart;
     editor.startAt(paper, startAt(minutes), usualLength, day);
   };
   const openDay = () => openPage(day, "row");

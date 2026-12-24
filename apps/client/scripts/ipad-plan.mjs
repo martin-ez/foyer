@@ -1,5 +1,6 @@
-// What `scripts/ipad.mjs` decides, apart from what it runs: when the iPad's signature is due for
-// renewal, which iPad to install on, why a build failed, and the launchd job that renews it.
+// What `scripts/ipad.mjs` decides, apart from what it runs: which commit goes on the iPad, when its
+// signature is due for renewal, which iPad to install on, which backend a trial calls, why a build
+// failed, and the launchd job that renews it.
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
@@ -15,6 +16,53 @@ export const warnBefore = day;
 
 /** The exit codes of `ipad install`, so the scheduled job can tell what went wrong. */
 export const exitCodes = { failed: 1, away: 3, signing: 4, build: 5 };
+
+/**
+ * What these scripts installed on the iPad last, with the last commit they installed for the
+ * household, outside a trial, and the preview that a trial calls.
+ * @typedef {{
+ *   commit: string,
+ *   changed: boolean,
+ *   installedAt: string,
+ *   expires: string,
+ *   lastCommit?: string,
+ *   trial?: string,
+ * }} Installed
+ */
+
+/**
+ * Reads the file where these scripts write what they installed, or wrote it while there were two
+ * apps to install.
+ * @param {string} file
+ * @returns {Installed}
+ */
+export function readInstalledFile(file) {
+  const { app: _, lastCommits, lastCommit = lastCommits?.new, ...installed } = JSON.parse(file);
+  return lastCommit ? { ...installed, lastCommit } : installed;
+}
+
+/**
+ * What's installed after `build` went on the iPad over `before`. Neither a trial nor a build of
+ * uncommitted changes, which can't be made again, counts as the last commit.
+ * @param {Omit<Installed, "lastCommit">} build
+ * @param {Installed | undefined} before
+ * @returns {Installed}
+ */
+export function installedOver(build, before) {
+  const lastCommit = build.changed || build.trial ? before?.lastCommit : build.commit;
+  return lastCommit ? { ...build, lastCommit } : build;
+}
+
+/**
+ * The commit to install the household's Foyer from when `main` doesn't build: the last one that
+ * worked, or a trial's own when there's no other.
+ * @param {string} main
+ * @param {Installed | undefined} installed
+ */
+export function commitInsteadOf(main, installed) {
+  const last = installed?.lastCommit ?? (installed?.trial && installed.commit);
+  return last === main ? undefined : last;
+}
 
 /**
  * Whether the signature of what was installed on the iPad, `{ expires }` with an ISO date, needs
@@ -88,6 +136,52 @@ export function pickIPad(devices, wanted) {
 function choices(ipads) {
   if (ipads.length === 0) return "";
   return ` The paired iPads: ${ipads.map((ipad) => `${ipad.name} (${ipad.udid})`).join(", ")}.`;
+}
+
+/**
+ * The preview a trial calls: the one `named`, or else the one beside the household's address on
+ * `workers.dev`. Never the household itself, which would take what's tried for real.
+ * @param {string} household
+ * @param {string | undefined} named
+ * @returns {{ preview: string } | { problem: string }}
+ */
+export function previewFor(household, named) {
+  const { host, origin } = new URL(household);
+  if (!named && !/^foyer\.[^.]+\.workers\.dev$/.test(host)) {
+    return { problem: "Name the preview's address: `ipad trial https://…`." };
+  }
+  const address = named ?? `https://preview-${host}`;
+  if (!URL.canParse(address) || new URL(address).protocol !== "https:") {
+    return { problem: `${address} isn't an address that starts with https://.` };
+  }
+  const preview = new URL(address).origin;
+  if (preview === origin) {
+    return { problem: `${preview} is the household's own address, and a trial never calls it.` };
+  }
+  return { preview };
+}
+
+/**
+ * The settings Foyer is built with: calling the household, or in a trial, calling that preview and
+ * keeping what it keeps apart.
+ * @param {string} household
+ * @param {string} [trial]
+ * @returns {{ EXPO_PUBLIC_BACKEND_URL: string, EXPO_PUBLIC_IPAD_TRIAL: string }}
+ */
+export function buildSettings(household, trial) {
+  return { EXPO_PUBLIC_BACKEND_URL: trial ?? household, EXPO_PUBLIC_IPAD_TRIAL: trial ? "1" : "" };
+}
+
+/**
+ * Whether the app's bundle calls the backend it was built for: the preview alone in a trial, and
+ * otherwise the household.
+ * @param {Buffer} bundle
+ * @param {string} household
+ * @param {string | undefined} trial
+ */
+export function callsItsBackend(bundle, household, trial) {
+  if (!trial) return bundle.includes(household);
+  return bundle.includes(trial) && !bundle.includes(new URL(household).origin);
 }
 
 const signingFailures = [

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
-import { type HostInstance, View, type ViewStyle } from "react-native";
+import { type HostInstance, View } from "react-native";
+import { CutPaper } from "../design/cut-paper";
 import { stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
 import { elementOf } from "../design/moved-view";
+import { followRow } from "./follow-row";
 import { useFrame } from "./frame-context";
 import { type PageParts, rowOf } from "./parts";
 import { Pieces } from "./pieces";
@@ -10,32 +11,45 @@ import type { Step } from "./trail";
 
 /** Joins the row that's open to the column beside, in the colour that column has `level` levels
  *  inside its space, with the line around both. It follows the row as the page scrolls or its rows
- *  change. */
+ *  change, or with a `leftWidth`, stays where it was, that wide. */
 export function JoinedRow({
   parts,
   opened,
+  leftWidth,
   level,
 }: {
   parts: PageParts;
   opened: Step;
+  leftWidth: number | null;
   level: number;
 }) {
   const { library } = useFrame();
   const { colours, beside, grow, lines, radii } = useDesign();
   const styles = useStyles();
-  const { hue } = library.useFacts(opened.id) ?? { hue: "inbox" as const };
-  const { levels, levelEdge } = colours.hues[hue];
+  const hueNow = library.useFacts(opened.id)?.hue;
+  const hue = useRef(hueNow ?? "inbox");
+  if (hueNow) hue.current = hueNow;
+  const { levels, levelEdge } = colours.hues[hue.current];
   const paper = levels[level] ?? colours.paper;
   const view = useRef<HostInstance>(null);
   const { id, row: key } = opened;
   const aroundCorner = radii.card + beside.gap;
+  const isLeft = leftWidth !== null;
+  useLayoutEffect(() => {
+    const joined = view.current && elementOf(view.current);
+    if (!joined || !isLeft) return;
+    parts.left = joined;
+    return () => {
+      if (parts.left === joined) parts.left = null;
+    };
+  }, [parts, isLeft]);
   useLayoutEffect(() => {
     const { scroll, words } = parts;
     const joined = view.current && elementOf(view.current);
     const page = joined?.parentElement;
-    if (!page) return;
+    if (!page || isLeft) return;
     if (!scroll || !words) {
-      joined.style.visibility = "hidden";
+      joined.style.display = "none";
       return;
     }
     parts.joined = joined;
@@ -48,32 +62,31 @@ export function JoinedRow({
       const end = place ? place.top + place.height : 0;
       const bottom = Math.min(end, page.offsetHeight - aroundCorner);
       const isInSight = place !== null && bottom - top >= grow(least);
-      joined.style.visibility = isInSight ? "" : "hidden";
-      joined.style.height = isInSight ? `${bottom - top}px` : "0";
+      joined.style.display = isInSight ? "" : "none";
       if (!isInSight) return;
+      joined.style.height = `${bottom - top}px`;
       joined.style.top = `${top}px`;
       joined.style.left = `${place.left + 1}px`;
     };
     lie();
-    const sized = new ResizeObserver(lie);
-    sized.observe(words);
-    sized.observe(page);
-    const changed = new MutationObserver(lie);
-    changed.observe(words, { childList: true, subtree: true, characterData: true });
+    const letGo = followRow({ page, words, row: () => rowOf(parts, id, key)?.row ?? null }, lie);
     scroll.addEventListener("scroll", lie, { passive: true });
     return () => {
-      sized.disconnect();
-      changed.disconnect();
+      letGo();
       scroll.removeEventListener("scroll", lie);
       if (parts.joined === joined) parts.joined = null;
     };
-  }, [parts, id, key, grow, aroundCorner]);
+  }, [parts, id, key, grow, aroundCorner, isLeft]);
   const colour = { paper, edge: levelEdge };
   return (
     <View
       ref={view}
       aria-hidden
-      style={[styles.joined, { right: -(beside.gap + lines.hair), height: 0 }]}
+      style={[
+        styles.joined,
+        isLeft ? { width: leftWidth } : { right: -(beside.gap + lines.hair) },
+        { height: 0 },
+      ]}
     >
       <Pieces
         paper={paper}
@@ -102,16 +115,13 @@ function Corner({ paper, edge, side }: { paper: string; edge: string; side: "abo
     above: `M${size} ${size - gap}V${size}H0V${middle}A${middle} ${middle} 0 0 0 ${middle} 0V${size - gap}Z`,
     below: `M${size} ${gap}V0H0V${size - middle}A${middle} ${middle} 0 0 1 ${middle} ${size}V${gap}Z`,
   };
-  const clipPath = `path("${outside[side]}")`;
   return (
     <>
-      <View
-        style={[
-          styles.fill,
-          styles[side],
-          grain,
-          { width: size, height: size, backgroundColor: paper, clipPath } as ViewStyle,
-        ]}
+      <CutPaper
+        size={size}
+        outline={outside[side]}
+        colour={paper}
+        style={[styles.fill, styles[side]]}
       />
       <View
         style={[

@@ -1,7 +1,6 @@
 import { addDays } from "@foyer/shared/documents";
-import { memo, use, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import {
-  type HostInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
@@ -9,12 +8,13 @@ import {
   View,
 } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { elementOf } from "../design/moved-view";
+import { scrollerOf } from "../design/moved-view";
 import { scrollsDown } from "../design/views";
+import { useColumn } from "../frame/column";
 import { RoomForCover } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
 import { useClock } from "../household/clock";
-import { useView } from "../household/household-context";
+import { useViewInSight } from "../household/view-in-sight";
 import { CaretInSight } from "../writing/caret-in-sight";
 import type { Paper } from "../writing/paper";
 import type { Carrying } from "./carrying";
@@ -25,6 +25,23 @@ import { WeekHeadings } from "./week-headings";
 /** Which hour is at the top of the weeks as they scroll, or null while they're at their first one,
  *  and what brings each of the weeks drawn there, so that turning keeps the hour. */
 export type ScrolledHours = { at: number | null; readonly weeks: Set<() => void> };
+
+/** What a week of the calendar takes. */
+export type WeekProps = {
+  /** The first day it shows, and how many. */
+  first: string;
+  count: number;
+  paper: Paper;
+  isShown: boolean;
+  isTight: boolean;
+  /** Whether it shows every hour, and what asks for that. */
+  showsBefore: boolean;
+  onShowBefore: () => void;
+  carrying: Carrying;
+  scrolled: ScrolledHours;
+  openEvent: string | null;
+  onOpenEvent: (place: string) => void;
+};
 
 /** A week of the calendar, or some of its days: what each day has above its hours, and what's at
  *  them, which scrolls under that. */
@@ -40,30 +57,20 @@ export const Week = memo(function Week({
   scrolled,
   openEvent,
   onOpenEvent,
-}: {
-  /** The first day it shows, and how many. */
-  first: string;
-  count: number;
-  paper: Paper;
-  isShown: boolean;
-  isTight: boolean;
-  /** Whether it shows every hour, and what asks for that. */
-  showsBefore: boolean;
-  onShowBefore: () => void;
-  carrying: Carrying;
-  scrolled: ScrolledHours;
-  openEvent: string | null;
-  onOpenEvent: (place: string) => void;
-}) {
+}: WeekProps) {
   const clock = useClock();
   const { sizes } = useDesign();
   const parts = use(PagePartsContext);
   const styles = useStyles();
-  const facts = useView(({ asPlanned }) =>
-    daysFacts(
-      asPlanned,
-      clock,
-      Array.from({ length: count }, (_, by) => addDays(first, by)),
+  const facts = useViewInSight(
+    useCallback(
+      ({ asPlanned }) =>
+        daysFacts(
+          asPlanned,
+          clock,
+          Array.from({ length: count }, (_, by) => addDays(first, by)),
+        ),
+      [clock, first, count],
     ),
   );
   const firstHour = showsBefore ? 0 : Math.min(...facts.days.map((day) => day.firstHour));
@@ -81,6 +88,15 @@ export const Week = memo(function Week({
       scrolled.weeks.delete(goThere);
     };
   }, [scrolled, firstHour, hourTall]);
+  const fillsScreen = useColumn() === null;
+  useLayoutEffect(() => {
+    if (!fillsScreen) return;
+    const ofPage = parts.scroll;
+    parts.scroll = scroller.current;
+    return () => {
+      parts.scroll = ofPage;
+    };
+  }, [parts, fillsScreen]);
   const scroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!isShown) return;
     const { y } = nativeEvent.contentOffset;
@@ -109,7 +125,7 @@ export const Week = memo(function Week({
       />
       <ScrollView
         ref={(view: ScrollViewInstance | null) => {
-          scroller.current = view && elementOf(view.getScrollableNode() as unknown as HostInstance);
+          scroller.current = scrollerOf(view);
         }}
         onScroll={scroll}
         scrollEventThrottle={16}

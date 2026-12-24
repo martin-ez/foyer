@@ -1,8 +1,14 @@
 import { useSyncExternalStore } from "react";
+import { Dimensions, Keyboard, type KeyboardEvent } from "react-native";
 
 const leastKeyboard = 120;
 
+let height = 0;
 let last = 0;
+const followers = new Set<() => void>();
+
+Keyboard.addListener("keyboardWillChangeFrame", moved);
+Keyboard.addListener("keyboardWillHide", () => settle(0));
 
 /** How much of the window's bottom the keyboard on the screen covers, in points: 0 without one. */
 export function useKeyboardHeight(): number {
@@ -20,20 +26,22 @@ export function isKeyboardShown(): boolean {
 }
 
 function follow(changed: () => void): () => void {
-  const view = window.visualViewport;
-  view?.addEventListener("resize", changed);
-  view?.addEventListener("scroll", changed);
-  return () => {
-    view?.removeEventListener("resize", changed);
-    view?.removeEventListener("scroll", changed);
-  };
+  followers.add(changed);
+  return () => followers.delete(changed);
 }
 
 function look(): number {
-  const view = window.visualViewport;
-  if (!view || view.scale > 1.01) return 0;
-  const height = Math.round(window.innerHeight - view.height - view.offsetTop);
-  if (height < leastKeyboard) return 0;
-  last = Math.round(window.innerHeight - view.height);
   return height;
+}
+
+function moved({ endCoordinates }: KeyboardEvent) {
+  const covered = Math.round(Dimensions.get("window").height - endCoordinates.screenY);
+  settle(covered < leastKeyboard ? 0 : covered);
+}
+
+function settle(now: number) {
+  if (now === height) return;
+  height = now;
+  if (now > 0) last = now;
+  for (const changed of followers) changed();
 }

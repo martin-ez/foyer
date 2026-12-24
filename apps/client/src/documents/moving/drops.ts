@@ -1,3 +1,4 @@
+import { wholePage } from "../frame/whole-page";
 import type { Holding } from "./holding";
 import type { Place } from "./landing";
 import { type PageRows, placeUnder } from "./place-under";
@@ -11,6 +12,8 @@ export function followDrops(
   holding: Holding,
   drop: (place: Place, files: File[]) => void,
 ): () => void {
+  const everywhere = wholePage();
+  if (!everywhere) return () => {};
   const { over, dropping } = holding;
   const has = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes("Files") === true;
   const takesPictures = !page.paper.onlyWords && !page.paper.rules && page.paper.day === null;
@@ -40,13 +43,13 @@ export function followDrops(
   const gone = ({ relatedTarget }: DragEvent) => {
     if (relatedTarget === null) leave();
   };
-  window.addEventListener("dragover", drag);
-  window.addEventListener("drop", dropped);
-  window.addEventListener("dragleave", gone);
+  everywhere.addEventListener("dragover", drag);
+  everywhere.addEventListener("drop", dropped);
+  everywhere.addEventListener("dragleave", gone);
   return () => {
     leave();
-    window.removeEventListener("dragover", drag);
-    window.removeEventListener("drop", dropped);
-    window.removeEventListener("dragleave", gone);
+    everywhere.removeEventListener("dragover", drag);
+    everywhere.removeEventListener("drop", dropped);
+    everywhere.removeEventListener("dragleave", gone);
   };
 }

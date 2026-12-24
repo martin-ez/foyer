@@ -12,7 +12,7 @@ let week: Paper;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new/calendar").open();
+  device = await new PretendDevice("/calendar").open();
   week = new Paper("calendar", "calendar", { around: "week" });
 });
 afterEach(async () => {

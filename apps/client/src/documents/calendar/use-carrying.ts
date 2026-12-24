@@ -16,17 +16,18 @@ import { type HeldOnDays, whenHeldOn } from "./held-on-days";
 import type { Holdable } from "./holdable";
 
 /** Lets someone hold what's on the days in `window`, and draw something new there, for `paper`. While
- *  they type, a press there only stops that. `lifted` is called once they hold something. */
+ *  they type, a press there only stops that. `lifted` is called once they hold something, and `turn`
+ *  brings the days after, or those before for -1, to what's held at the screen's edges. */
 export function useCarrying(
   paper: Paper,
   window: RefObject<HostInstance | null>,
-  lifted?: () => void,
+  { lifted, turn }: { lifted?: () => void; turn?: (by: number) => void } = {},
 ): Carrying {
   const household = useHousehold();
   const editor = useEditor();
   const parts = use(PagePartsContext);
-  const latest = useRef({ paper, lifted });
-  latest.current = { paper, lifted };
+  const latest = useRef({ paper, lifted, turn });
+  latest.current = { paper, lifted, turn };
   const carrying = useMemo(
     () =>
       new Carrying({
@@ -35,6 +36,7 @@ export function useCarrying(
           editor.stop();
           latest.current.lifted?.();
         },
+        turn: (by) => latest.current.turn?.(by),
         dropped: (held) => letGo(household, editor, latest.current.paper, held),
       }),
     [household, editor, window],

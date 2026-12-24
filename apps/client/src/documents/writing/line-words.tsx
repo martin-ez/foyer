@@ -1,6 +1,7 @@
 import { itemsLinkedIn } from "@foyer/shared/documents";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { TextKind } from "../design/tokens";
+import { tappedThrough } from "../design/views";
 import { useStore } from "../frame/store";
 import { useHousehold, useView } from "../household/household-context";
 import type { Writer } from "../sync/sync";
@@ -8,7 +9,7 @@ import { useClickOnLinks, useTapOnWords } from "./clicks";
 import type { At } from "./editor";
 import { useEditor, useOn, useTyped } from "./editor-context";
 import type { RowViews } from "./row-place";
-import { TypingField } from "./typing-field";
+import { TypingField, typesWhereTapped } from "./typing-field";
 import { type NameOf, piecesOf, shownCaret, shownIn } from "./words";
 import { type OtherCaret, WrittenWords } from "./written-words";
 
@@ -40,7 +41,7 @@ export function useLineWords(at: At, stored: string, writer: Writer | null, part
     if (on) clickedLinks(event, pieces);
     else tapOnWords(event, words.length);
   };
-  const startsWhereTapped = (canWrite ? { onClick: tapped } : {}) as object;
+  const startsWhereTapped = canWrite ? typesWhereTapped(tapped) : {};
   return { on, pieces, words, caret, canWrite, startsWhereTapped };
 }
 
@@ -62,10 +63,15 @@ export function LineWords({
 }) {
   const editor = useEditor();
   const linksOpen = on === null;
-  const isRead = !canWrite || (linksOpen && pieces.some(({ whole }) => whole));
+  const hasLinks = linksOpen && pieces.some(({ whole }) => whole);
+  const isRead = !canWrite || hasLinks;
   return (
     <>
-      <View ref={parts.name} aria-hidden={!isRead || undefined} style={styles.drawn}>
+      <View
+        ref={parts.name}
+        aria-hidden={!isRead || undefined}
+        style={[styles.drawn, tappedThrough(hasLinks)]}
+      >
         <WrittenWords
           row={at.id}
           pieces={pieces}
@@ -96,4 +102,4 @@ export function useNamesIn(text: string): NameOf {
   return nameOf;
 }
 
-const styles = StyleSheet.create({ drawn: { zIndex: 1, pointerEvents: "none" } });
+const styles = StyleSheet.create({ drawn: { zIndex: 1 } });

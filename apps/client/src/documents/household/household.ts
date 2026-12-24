@@ -1,6 +1,5 @@
 import {
   type ChangeValue,
-  change,
   idsChangedBy,
   type MemberColour,
   memberColours,
@@ -40,6 +39,7 @@ export class Household {
   readonly #sync: Sync;
   readonly #gone = new Map<string, string>();
   #typed: { changes: readonly ChangeValue[]; at: number } | null = null;
+  #bringBack: ((spaceId: string) => void) | null = null;
   #acts = 0;
   #dropWait = () => {};
   #shown: { rows: Rows; typed: unknown; draftId: string | null; today: string } | null = null;
@@ -72,6 +72,12 @@ export class Household {
       for (const stop of stops) stop();
       this.#dropWait();
     };
+  }
+
+  /** Shows what came from elsewhere now, even while something moves. */
+  showArrived() {
+    this.#dropWait();
+    this.#show();
   }
 
   /** Runs something the person does, whose changes show at once. */
@@ -167,6 +173,15 @@ export class Household {
     const writer = this.writerOf(id);
     if (writer) return messages.say(`${this.nameOf(writer.memberId)} is writing here`);
     messages.say(this.isInBudget(id) ? offlineBudgetWords : offlineWords);
+  }
+
+  /** Has `bringBack` bring an archived space back when a message offers to, until the function it
+   *  gives is called. */
+  bringBackBy(bringBack: (spaceId: string) => void): () => void {
+    this.#bringBack = bringBack;
+    return () => {
+      if (this.#bringBack === bringBack) this.#bringBack = null;
+    };
   }
 
   /** Says that a space can't be shared until there's a connection. */
@@ -266,11 +281,10 @@ export class Household {
     return null;
   }
 
-  #sayArchived({ id: spaceId, title }: Item) {
-    const back = change({ case: "spaceSetArchived", value: { spaceId, archived: false } });
+  #sayArchived({ id, title }: Item) {
     messages.say(`${named(title)} is archived`, {
       title: "Bring back",
-      go: () => this.make(back),
+      go: () => this.#bringBack?.(id),
     });
   }
 

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf, MovedView } from "../design/moved-view";
@@ -64,13 +64,14 @@ export function Bar({
     >
       <MovedView motion={title} look={arriving} style={StyleSheet.absoluteFill}>
         <View ref={behindBar} style={[styles.behind, grain, clipped, fromCorner]}>
+          <Grain />
           {paint ? <PlacePaint {...paint} /> : null}
         </View>
       </MovedView>
       {column ? null : <BackOrMenu />}
       <View style={styles.middle}>
         <MovedView motion={title} look={leaving} inert={gone} style={styles.names}>
-          {column ? null : <NamesAbove />}
+          {column ? null : <NamesAbove hasEnd={end !== undefined} />}
         </MovedView>
         <MovedView motion={title} look={arriving} inert={!gone} style={styles.title}>
           <Pressable

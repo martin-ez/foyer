@@ -141,16 +141,14 @@ function datesOf(
 ): DatedItem[] {
   const history = household.historyOf(item.id);
   const { timeZone } = clock;
-  const current = currentOf(household, clock, item);
-  const found = occurrencesBetween(item, history, { from, to, timeZone }).map((value) =>
-    dateOf(household, clock, item, value, current),
-  );
+  const found = occurrencesBetween(item, history, { from, to, timeZone });
   const known = new Set(found.map(({ occurrence }) => occurrence));
-  const ticked = tickedDates(household, item)
-    .filter(({ occurrence }) => !known.has(occurrence))
+  const ticked = tickedDates(household, item).filter(({ occurrence }) => !known.has(occurrence));
+  if (found.length + ticked.length === 0) return [];
+  const current = currentOf(household, clock, item);
+  return [...found, ...ticked]
     .map((value) => dateOf(household, clock, item, value, current))
     .filter(({ first, last }) => first <= to && last >= from);
-  return [...found, ...ticked];
 }
 
 function todayOf(household: DatedHousehold, clock: Clock, item: Item): DatedItem[] {

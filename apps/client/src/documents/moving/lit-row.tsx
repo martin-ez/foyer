@@ -1,6 +1,9 @@
 import { type ReactNode, useRef } from "react";
 import { View } from "react-native";
 import { stylesFrom } from "../design/design";
+import { useMotionTo } from "../design/motion";
+import { track } from "../design/moved-look";
+import { MovedView } from "../design/moved-view";
 import { movesAreInstant } from "../design/reduced-motion";
 import { paces } from "../design/tokens";
 import { foundLine } from "../household/found-line";
@@ -16,12 +19,17 @@ export function LitRow() {
 
 /** Behind the line of a page that search opened it at, until it fades. */
 export function FoundTint({ paper, id }: { paper: Paper; id: string }) {
-  const styles = useStyles();
   const isFound = useRead(foundLine, (at) => at?.pageId === paper.id && at.lineId === id);
   const wasFound = useRef(false);
   wasFound.current ||= isFound;
-  if (!wasFound.current) return null;
-  return <View style={[styles.lit, styles.leaves, !isFound && styles.left]} />;
+  return wasFound.current ? <Fades shown={isFound} /> : null;
+}
+
+function Fades({ shown }: { shown: boolean }) {
+  const styles = useStyles();
+  return (
+    <MovedView motion={useMotionTo(shown ? 1 : 0, paces.small)} look={shows} style={styles.lit} />
+  );
 }
 
 /** A row that isn't one of a page's document, lit while someone sorts it and faded while they sort
@@ -53,6 +61,8 @@ export function useFadingStyle(faded: boolean) {
   return [fades.current && !movesAreInstant() && styles.fades, faded && styles.faded];
 }
 
+const shows = { opacity: track(0, 1) };
+
 const useStyles = stylesFrom(({ colours, grow, lines, radii }) => ({
   lit: {
     position: "absolute",
@@ -63,11 +73,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii }) => ({
     borderRadius: radii.tool,
     backgroundColor: colours.selected,
   },
-  leaves: {
-    transitionProperty: "opacity",
-    transitionDuration: `${movesAreInstant() ? 0 : paces.small.duration}ms`,
-  } as object,
-  left: { opacity: 0 },
   fades: {
     transitionProperty: "opacity",
     transitionDuration: `${paces.small.duration}ms`,

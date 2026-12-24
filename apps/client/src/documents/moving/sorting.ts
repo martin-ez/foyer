@@ -65,7 +65,7 @@ export class Sorting {
   /** Sends the line to the end of a space. */
   send(spaceId: string) {
     const lit = this.lit.get();
-    if (lit) this.#editor.moves.send([lit.id], spaceId, () => this.#lightAgain(lit));
+    if (lit) this.#editor.moves.send([lit.id], spaceId, { undone: () => this.#lightAgain(lit) });
   }
 
   /** Deletes the line. */

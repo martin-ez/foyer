@@ -14,7 +14,7 @@ import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { ItemMark } from "../design/marks";
-import { elementOf } from "../design/moved-view";
+import { elementOf, scrollerOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
 import { useTicking } from "../design/ticking";
@@ -26,6 +26,7 @@ import { useCovered, useCoveredByMessage } from "./covered";
 import { PagePartsContext, useFading, usePart } from "./parts";
 import { Store } from "./store";
 import { TickButton } from "./tick-button";
+import { TopOfPage } from "./top-of-page";
 
 /** The page of a place or a space, or one of Settings' own: its name in large letters under its
  *  watercolour, whose shapes `seed` decides, with what's beside the name, such as the day, and
@@ -130,6 +131,7 @@ export function ItemPage({
   field,
   nameless,
   pencilled = false,
+  end,
   facts,
   children,
 }: {
@@ -150,6 +152,8 @@ export function ItemPage({
   nameless?: string;
   /** Whether a draft writes the name. */
   pencilled?: boolean;
+  /** What's at the end of its bar. */
+  end?: ReactNode;
   facts?: ReactNode;
   children: ReactNode;
 }) {
@@ -161,6 +165,7 @@ export function ItemPage({
     <Page
       name={name}
       paint={null}
+      end={end}
       behind={<ItemDab seed={id} hue={dab} done={tickedBy !== undefined} />}
     >
       <View style={styles.itemTitle}>
@@ -235,6 +240,7 @@ export function Page({
   behind,
   end,
   isWhole = false,
+  isStill = false,
   children,
 }: {
   name: string;
@@ -244,6 +250,8 @@ export function Page({
   end?: ReactNode;
   /** Whether what's on it is as wide as its column, however wide that is, as a month is. */
   isWhole?: boolean;
+  /** Whether it's as tall as the screen and stays there, for what's on it to scroll by itself. */
+  isStill?: boolean;
   children: ReactNode;
 }) {
   const column = useColumn();
@@ -266,7 +274,7 @@ export function Page({
   const scroll = useCallback(
     (view: ScrollViewInstance | null) => {
       scroller.current = view;
-      parts.scroll = view ? elementOf(view.getScrollableNode() as unknown as HostInstance) : null;
+      parts.scroll = scrollerOf(view);
     },
     [parts],
   );
@@ -274,9 +282,8 @@ export function Page({
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
     titleGone.set(nativeEvent.contentOffset.y > goneAfter);
   const paper = {
-    flexGrow: 1,
     paddingTop: edges.top + sizes.bar + sizes.underBar,
-    paddingBottom: edges.bottom + spacing.pageEnd,
+    ...(isStill ? places.still : { flexGrow: 1, paddingBottom: edges.bottom + spacing.pageEnd }),
   };
   return (
     <View
@@ -285,6 +292,7 @@ export function Page({
       }}
       style={StyleSheet.absoluteFill}
     >
+      {paint ? <TopOfPage {...paint} /> : null}
       <ScrollView
         ref={scroll}
         onScroll={scrolled}
@@ -296,9 +304,15 @@ export function Page({
         <View ref={behindPage} style={[places.behind, fromCorner]}>
           {behind}
         </View>
-        <View ref={words} style={[styles.rest, column !== null && !isWhole && styles.words]}>
+        <View
+          ref={words}
+          style={[
+            isStill ? places.still : styles.rest,
+            column !== null && !isWhole && styles.words,
+          ]}
+        >
           {children}
-          <RoomForCover />
+          {isStill ? null : <RoomForCover />}
         </View>
       </ScrollView>
       <View ref={fadingBar} style={places.bar}>
@@ -331,6 +345,7 @@ export function RoomForCover() {
 const places = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
   bar: { position: "absolute", left: 0, right: 0, top: 0 },
+  still: { flex: 1, minHeight: 0 },
 });
 
 const useStyles = stylesFrom(({ beside, grow, sizes, spacing }) => ({

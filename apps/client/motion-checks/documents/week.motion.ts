@@ -1,7 +1,5 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
-import { takesHold } from "../../src/documents/calendar/grip";
-import { holdTakes } from "../../src/documents/frame/finger";
+import { calendarHoldTakes, holdTakes } from "../../src/documents/frame/finger";
 import { dayFromNow, weekFromNow } from "../../web-checks/documents/days";
 import {
   addMadeUpPages,
@@ -24,7 +22,7 @@ const [nextWeek] = weekFromNow(1);
 
 test.beforeEach(async ({ page }) => {
   test.skip(!hasColumns(page), "Only a wide screen has the week");
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
 });
@@ -108,7 +106,7 @@ test("holds something over the week and Today's hours", async ({ page, measure }
   await openCalendar(page);
   const boiler = page.getByRole("link", { name: /^Boiler service/ });
   await measure("moves something over the new app's week", {
-    hold: takesHold,
+    hold: calendarHoldTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
       await expect(boiler).toHaveAccessibleName(/10:00/);

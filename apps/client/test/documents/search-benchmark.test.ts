@@ -9,7 +9,7 @@ import { PretendDevice, today } from "./pretend-device";
 let device: PretendDevice;
 
 beforeAll(async () => {
-  device = await new PretendDevice("/new").open();
+  device = await new PretendDevice("/").open();
   device.make(...changesFor(device.inbox));
 });
 afterAll(() => device.close());

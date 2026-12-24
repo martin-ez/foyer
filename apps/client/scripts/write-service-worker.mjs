@@ -19,7 +19,6 @@ const notKept = [
   /^\/\.assetsignore$/,
   new RegExp(`^/${serviceWorkerFile.replace(".", "\\.")}$`),
   /\.map$/,
-  /\/NotoColorEmoji\.[^/]*$/,
 ];
 
 /**

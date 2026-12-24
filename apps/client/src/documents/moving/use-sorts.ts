@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useDesign } from "../design/design";
 import type { PageParts } from "../frame/parts";
+import { leaveTaps } from "../frame/taken-finger";
 import { foundLine } from "../household/found-line";
 import { useRead } from "../household/household-context";
 import type { Paper } from "../writing/paper";
@@ -25,7 +26,11 @@ export function useSorts(paper: Paper, parts: PageParts): string | null {
       if (row) sorting.light(row.id);
     };
     page.addEventListener("click", tapped, true);
-    return () => page.removeEventListener("click", tapped, true);
+    const leaves = leaveTaps(page, () => true);
+    return () => {
+      page.removeEventListener("click", tapped, true);
+      leaves();
+    };
   }, [isSorting, parts, sorting]);
   return id;
 }

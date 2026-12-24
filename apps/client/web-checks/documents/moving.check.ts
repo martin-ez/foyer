@@ -11,6 +11,7 @@ import {
   openMenu,
   openNewApp,
   pageOf,
+  reopenWithTextOf,
   rowOf,
   titleOf,
   untilNothingMoves,
@@ -95,7 +96,7 @@ test(
     await untilNothingMoves(page);
     await above.getByRole("button", { name: "Back to Christmas" }).click();
     await expect(titleOf(page, "Christmas")).toBeVisible();
-    await expect(page).toHaveURL(/\/new\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/[0-9a-f-]{36}$/);
   },
 );
 
@@ -223,7 +224,7 @@ test("moves are instant for someone who asked for less motion", {
 
 test("everything grows with the text someone set", async ({ page }, testInfo) => {
   const usual = await sizesOf(page);
-  await reopenWithTextOf(page, 24);
+  await reopenWithTextOf(page, 24, "Today");
   await saveScreenshot(page, testInfo, "new-app-large-text");
   const large = await sizesOf(page);
   for (const [name, size] of Object.entries(usual)) expect(large[name], name).toBeGreaterThan(size);
@@ -235,7 +236,7 @@ test(
     tag: onlyPhone,
   },
   async ({ page }, testInfo) => {
-    await reopenWithTextOf(page, 32);
+    await reopenWithTextOf(page, 32, "Today");
     await rowOf(page, "Boiler service").tap();
     await expect(titleOf(page, "Boiler service")).toBeVisible();
     await untilNothingMoves(page);
@@ -255,14 +256,6 @@ test(
     await expect(found).toHaveAccessibleName("Boiler service Home · Today, 10:00 · every year");
   },
 );
-
-async function reopenWithTextOf(page: Page, size: number) {
-  const session = await page.context().newCDPSession(page);
-  await session.send("Page.setFontSizes", { fontSizes: { standard: size } });
-  await page.reload();
-  await expect(titleOf(page, "Today")).toBeVisible();
-  await untilNothingMoves(page);
-}
 
 async function sizesOf(page: Page): Promise<Record<string, number>> {
   const things = {

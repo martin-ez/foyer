@@ -1,43 +1,49 @@
-import type { Browser, Kept } from "./browser";
+import type { Browser } from "./browser";
+import type { Entry } from "./browser-history";
+import { keptIn } from "./kept";
+import { followSight } from "./sight";
 
-/** The browser Foyer runs in. */
+type Shown = { address: string; at: number | null };
+
+let entries: Shown[] = [{ address: "/", at: null }];
+let index = 0;
+let keptEntries: Entry[] | null = null;
+let tellPopped = (_: boolean) => {};
+
+function now(): Shown {
+  return entries[index] as Shown;
+}
+
+/** What stands for a browser in the iPad's app: a history of its own, for as long as it's open. */
 export const thisBrowser: Browser = {
-  pathname: () => window.location.pathname,
-  at: () => {
-    const at: unknown = window.history.state?.foyer;
-    return typeof at === "number" ? at : null;
+  pathname: () => now().address,
+  at: () => now().at,
+  push: (at, address) => {
+    entries = [...entries.slice(0, index + 1), { address, at }];
+    index += 1;
   },
-  push: (at, address) => window.history.pushState({ foyer: at }, "", address),
-  replace: (at, address) => window.history.replaceState({ foyer: at }, "", address),
-  go: (by) => window.history.go(by),
-  whenPopped: (popped) => {
-    window.addEventListener("popstate", (event) => popped(event.hasUAVisualTransition === true));
+  replace: (at, address) => {
+    entries[index] = { address, at };
   },
-  whenSeen: ({ left, back }) => {
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") left();
-      else back();
+  go: (by) => {
+    setTimeout(() => {
+      index = Math.max(0, Math.min(entries.length - 1, index + by));
+      tellPopped(false);
     });
   },
-  entries: keptIn(() => window.sessionStorage, "foyer-entries"),
-  lastPlace: keptIn(() => window.localStorage, "foyer-last-place"),
-  openedLately: keptIn(() => window.localStorage, "foyer-opened-lately"),
+  whenPopped: (popped) => {
+    tellPopped = popped;
+  },
+  whenSeen: ({ left, back }) => {
+    followSight((inSight) => (inSight ? back() : left()));
+  },
+  entries: {
+    read: () => keptEntries,
+    write: (kept) => {
+      keptEntries = kept;
+    },
+  },
+  lastPlace: keptIn(() => localStorage, "foyer-last-place"),
+  openedLately: keptIn(() => localStorage, "foyer-opened-lately"),
   now: () => Date.now(),
 };
-
-function keptIn<Value>(storage: () => Storage, name: string): Kept<Value> {
-  return {
-    read: () => {
-      try {
-        return JSON.parse(storage().getItem(name) ?? "null");
-      } catch {
-        return null;
-      }
-    },
-    write: (value) => {
-      try {
-        storage().setItem(name, JSON.stringify(value));
-      } catch {}
-    },
-  };
-}

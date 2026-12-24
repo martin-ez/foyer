@@ -9,10 +9,11 @@ import {
 } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { MovedView } from "../design/moved-view";
+import { useTopColour } from "../design/page-look";
 import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
@@ -20,13 +21,15 @@ import { fitOf, wideLayout } from "./columns";
 import { covered, coveredWhole } from "./covered";
 import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts } from "./frame-context";
+import type { Key, PageKey } from "./key";
 import type { Library } from "./library";
 import { Menu } from "./menu";
 import { MessageView } from "./message-view";
 import { messages } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
 import { OverPageInUse } from "./over-page";
-import { PageCards } from "./page-card";
+import { closesColumnCard, PageCards } from "./page-card";
+import { followKeys } from "./page-keys";
 import { Pages, type PagesHandle } from "./pages";
 import type { Places } from "./places";
 import { QuestionView } from "./question-view";
@@ -35,13 +38,14 @@ import { Search } from "./search";
 import { useStore } from "./store";
 import { type Swiped, useSwipes } from "./swipes";
 import { lastOf } from "./trail";
+import { nameTab } from "./whole-page";
 import { WideMenu } from "./wide-menu";
 
 /** Everything of Foyer: the page someone is on with the menu under it on a phone, or on a wider
  *  screen, the pages side by side with the menu beside them, and what opens over either. Back,
  *  Escape and a swipe from the left edge of a phone close what's open one thing at a time. */
 export function Frame({ library, places }: { library: Library; places: Places }) {
-  const { beside, sizes } = useDesign();
+  const { beside, colours, sizes } = useDesign();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const fit = fitOf(width);
@@ -52,6 +56,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const searched = useRef({ words: "", at: 0 });
   const menu = useMenu(sizes.menu);
   const { close: closeMenu } = menu;
+  useTopColour(isWide || menu.shown ? colours.desk : null);
   useLayoutEffect(() => {
     if (isWide) closeMenu();
   }, [isWide, closeMenu]);
@@ -60,11 +65,11 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const isCovered = useStore(coveredWhole);
   const { name } = library.factsOf(lastOf(trail).id) ?? { name: "Foyer" };
   useEffect(() => {
-    document.title = `${name} · Foyer`;
+    nameTab(name);
   }, [name]);
   useEffect(() => {
     if (places.openedAtNothing) messages.say("There’s nothing at that address");
-    const pressed = (event: KeyboardEvent) => {
+    const pressed = (event: PageKey) => {
       if (event.defaultPrevented) return;
       const isEscape = event.key === "Escape";
       const searches = asksToSearch(event) && question.get() === null;
@@ -74,8 +79,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
       openThings.closeAll();
       setSearching(true);
     };
-    window.addEventListener("keydown", pressed);
-    return () => window.removeEventListener("keydown", pressed);
+    return followKeys(pressed);
   }, [places]);
 
   const shared = useMemo(
@@ -110,9 +114,10 @@ export function Frame({ library, places }: { library: Library; places: Places })
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
+        <Grain />
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           {isWide ? (
-            <View style={styles.beside}>
+            <View {...closesColumnCard} style={styles.beside}>
               <WideMenu shows={wideLayout(trail, width, beside).menu} />
             </View>
           ) : (
@@ -175,7 +180,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
 
 const wordsKept = 60_000;
 
-function asksToSearch({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean {
+function asksToSearch({ key, ctrlKey, metaKey, altKey, shiftKey }: Key): boolean {
   return key.toLowerCase() === "k" && (ctrlKey || metaKey) && !altKey && !shiftKey;
 }
 

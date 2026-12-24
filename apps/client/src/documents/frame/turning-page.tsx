@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, use, useRef } from "react";
+import { type ReactNode, use, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
@@ -26,7 +26,9 @@ export function TurningPage({
   turning,
   buttons,
   over,
+  underTitle = 0,
   isWhole = false,
+  isStill = false,
   children,
 }: {
   seed: string;
@@ -39,8 +41,12 @@ export function TurningPage({
   buttons: ReactNode;
   /** What stays over the sheets while they turn, such as something someone holds. */
   over?: ReactNode;
+  /** How much room there is under the title for something that lies `over` the sheets. */
+  underTitle?: number;
   /** Whether its sheets are as wide as its column. */
   isWhole?: boolean;
+  /** Whether its sheets are as tall as the screen, for what's on them to scroll by itself. */
+  isStill?: boolean;
   children: (id: string, isShown: boolean) => ReactNode;
 }) {
   const shown = sheets.find(({ id }) => id === at);
@@ -52,14 +58,22 @@ export function TurningPage({
       behind={<PlacePaint {...paint} />}
       end={buttons}
       isWhole={isWhole}
+      isStill={isStill}
     >
-      <Sheets turning={turning} ids={sheets.map(({ id }) => id)} at={at} over={over}>
+      <Sheets
+        turning={turning}
+        ids={sheets.map(({ id }) => id)}
+        at={at}
+        over={over}
+        isStill={isStill}
+      >
         {(id, isShown) => {
           const { name = "", beside } = sheets.find((sheet) => sheet.id === id) ?? {};
           return (
             <>
               <PlaceTitle name={name} beside={beside} />
-              <Rest>{children(id, isShown)}</Rest>
+              {underTitle > 0 ? <View style={{ height: underTitle }} /> : null}
+              <Rest isStill={isStill}>{children(id, isShown)}</Rest>
             </>
           );
         }}
@@ -89,11 +103,7 @@ export function Sheets({
   const styles = useStyles();
   const grows = isStill ? styles.still : styles.window;
   return (
-    <View
-      ref={turning.view as RefObject<never>}
-      {...turning.swipes}
-      style={[grows, sidesClipped, scrollsDown]}
-    >
+    <View ref={turning.follow} {...turning.swipes} style={[grows, sidesClipped, scrollsDown]}>
       <MovedView motion={turning.shift.motion} look={turning.shift.look} style={grows}>
         {ids.map((id) => (
           <View
@@ -116,15 +126,16 @@ export function Sheets({
 
 function SheetParts({ isShown, children }: { isShown: boolean; children: ReactNode }) {
   const ofPage = use(PagePartsContext);
-  const own = useRef(emptyParts()).current;
+  const { inSight } = ofPage;
+  const own = useMemo(() => ({ ...emptyParts(), inSight }), [inSight]);
   return <PagePartsContext value={isShown ? ofPage : own}>{children}</PagePartsContext>;
 }
 
-function Rest({ children }: { children: ReactNode }) {
+function Rest({ isStill, children }: { isStill: boolean; children: ReactNode }) {
   const fading = useFading();
   const styles = useStyles();
   return (
-    <View ref={fading} style={styles.window}>
+    <View ref={fading} style={isStill ? styles.still : styles.window}>
       {children}
     </View>
   );

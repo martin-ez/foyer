@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildSettings,
+  callsItsBackend,
   checkEvery,
+  commitInsteadOf,
+  installedOver,
   isDue,
   jobPath,
   launchAgent,
   pickIPad,
+  previewFor,
+  readInstalledFile,
   renewBefore,
   shouldWarn,
   signingAdvice,
@@ -15,6 +21,64 @@ import {
 const now = Date.parse("2026-12-13T12:00:00Z");
 const hour = 60 * 60 * 1000;
 const endingIn = (time: number) => ({ expires: new Date(now + time).toISOString() });
+
+const build = (commit: string, changed = false) => ({
+  commit,
+  changed,
+  installedAt: "2026-12-11T12:00:00Z",
+  expires: "2026-12-18T12:00:00Z",
+});
+const trialOf = (commit: string) => ({ ...build(commit), trial: "https://trial.example" });
+
+describe("what's installed", () => {
+  it("keeps the last commit through a trial, and forgets the trial after it", () => {
+    const household = installedOver(build("a1"), undefined);
+    const trial = installedOver(trialOf("t1"), household);
+    const after = installedOver(build("d4"), trial);
+
+    expect(trial).toEqual({ ...trialOf("t1"), lastCommit: "a1" });
+    expect(after).toEqual({ ...build("d4"), lastCommit: "d4" });
+  });
+
+  it("keeps the last commit through a build with uncommitted changes", () => {
+    const tried = installedOver(build("b2", true), installedOver(build("a1"), undefined));
+
+    expect(tried).toEqual({ ...build("b2", true), lastCommit: "a1" });
+    expect(installedOver(build("b2", true), undefined)).toEqual(build("b2", true));
+  });
+
+  it("reads back what was written", () => {
+    const installed = installedOver(trialOf("t1"), installedOver(build("a1"), undefined));
+
+    expect(readInstalledFile(JSON.stringify(installed))).toEqual(installed);
+  });
+
+  it("reads a file from while there were two apps, with the last commit of the one that's left", () => {
+    const file = { app: "new", ...build("b2"), lastCommits: { todays: "a1", new: "b2" } };
+    const before = { app: "todays", ...build("a1"), lastCommits: { todays: "a1" } };
+
+    expect(readInstalledFile(JSON.stringify(file))).toEqual({ ...build("b2"), lastCommit: "b2" });
+    expect(readInstalledFile(JSON.stringify(before))).toEqual(build("a1"));
+  });
+});
+
+describe("commitInsteadOf", () => {
+  const household = installedOver(build("a1"), undefined);
+
+  it("is the last commit that worked, also after a trial", () => {
+    expect(commitInsteadOf("d4", household)).toBe("a1");
+    expect(commitInsteadOf("d4", installedOver(trialOf("t1"), household))).toBe("a1");
+  });
+
+  it("is the trial's own when nothing else worked", () => {
+    expect(commitInsteadOf("d4", installedOver(trialOf("t1"), undefined))).toBe("t1");
+  });
+
+  it("is none when nothing else is known to work", () => {
+    expect(commitInsteadOf("d4", undefined)).toBeUndefined();
+    expect(commitInsteadOf("a1", household)).toBeUndefined();
+  });
+});
 
 describe("isDue", () => {
   it("renews at once when these scripts installed nothing yet", () => {
@@ -208,3 +272,69 @@ function readJob(xml: string): Record<string, unknown> {
   const top = xml.slice(xml.indexOf("<dict>") + "<dict>".length, xml.lastIndexOf("</dict>"));
   return Object.fromEntries(entries(top));
 }
+
+const household = "https://foyer.home.workers.dev";
+const preview = "https://preview-foyer.home.workers.dev";
+
+describe("previewFor", () => {
+  it("finds the preview beside the household's address", () => {
+    expect(previewFor(household, undefined)).toEqual({ preview });
+    expect(previewFor(`${household}/`, undefined)).toEqual({ preview });
+  });
+
+  it("takes the preview that's named, without what follows its address", () => {
+    expect(previewFor(household, "https://trial.example/settings")).toEqual({
+      preview: "https://trial.example",
+    });
+  });
+
+  it("asks for a name when the household's address doesn't say where its preview is", () => {
+    expect(previewFor("https://foyer.example", undefined)).toEqual({
+      problem: expect.stringContaining("Name the preview's address"),
+    });
+  });
+
+  it.each([household, `${household}/`, "https://FOYER.home.workers.dev/settings"])(
+    "never takes the household itself, named as %s",
+    (named) => {
+      expect(previewFor(household, named)).toEqual({
+        problem: expect.stringContaining("the household's own address"),
+      });
+    },
+  );
+
+  it.each(["http://trial.example", "trial.example", ""])("refuses %j", (named) => {
+    expect(previewFor("https://foyer.example", named)).toHaveProperty("problem");
+  });
+});
+
+describe("buildSettings", () => {
+  it("calls the household", () => {
+    expect(buildSettings(household)).toEqual({
+      EXPO_PUBLIC_BACKEND_URL: household,
+      EXPO_PUBLIC_IPAD_TRIAL: "",
+    });
+  });
+
+  it("calls the preview in a trial, which keeps its things apart", () => {
+    expect(buildSettings(household, preview)).toEqual({
+      EXPO_PUBLIC_BACKEND_URL: preview,
+      EXPO_PUBLIC_IPAD_TRIAL: "1",
+    });
+  });
+});
+
+describe("callsItsBackend", () => {
+  const bundleCalling = (...addresses: string[]) => Buffer.from(`\0${addresses.join("\0")}\0`);
+
+  it("takes a build for the household that calls it", () => {
+    expect(callsItsBackend(bundleCalling(household), household, undefined)).toBe(true);
+    expect(callsItsBackend(bundleCalling(preview), household, undefined)).toBe(false);
+  });
+
+  it("takes a trial that calls its preview alone", () => {
+    expect(callsItsBackend(bundleCalling(preview), household, preview)).toBe(true);
+    expect(callsItsBackend(bundleCalling(household), household, preview)).toBe(false);
+    expect(callsItsBackend(bundleCalling(preview, household), household, preview)).toBe(false);
+  });
+});

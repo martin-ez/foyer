@@ -1,0 +1,59 @@
+appId: io.github.martin-ez.foyer
+name: The new app opens, signs in and shows its pages
+---
+- runFlow: ../steps/open.yaml
+- takeScreenshot: new-app-sign-in-ipad
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Add made-up pages
+- takeScreenshot: new-app-settings-ipad
+- tapOn: Today
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-today-ipad
+- tapOn: Calendar
+- waitForAnimationToEnd
+- takeScreenshot: new-app-calendar-ipad
+- swipe:
+    start: 80%,50%
+    end: 20%,50%
+- evalScript: ${output.inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)}
+- evalScript: ${output.month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][output.inAWeek.getMonth()]}
+- extendedWaitUntil:
+    visible: ".* ${output.inAWeek.getDate()} ${output.month}.*"
+    timeout: 10000
+- tapOn: Inbox
+- waitForAnimationToEnd
+- takeScreenshot: new-app-inbox-ipad
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-space-ipad
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
+- takeScreenshot: new-app-beside-ipad
+- tapOn: .*Roast goose.*
+- waitForAnimationToEnd
+- takeScreenshot: new-app-levels-ipad
+- runFlow: steps/open-again.yaml
+- extendedWaitUntil:
+    visible: .*Apple and sage stuffing.*
+    timeout: 180000
+- waitForAnimationToEnd
+- takeScreenshot: new-app-opened-again-ipad
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Sign out
+- tapOn: Sign out
+- extendedWaitUntil:
+    visible: Sign in without Google
+    timeout: 30000
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 60000

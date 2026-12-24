@@ -7,18 +7,28 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useSyncExternalStore,
 } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
-import { type Hue, pigmentOf } from "./colours";
+import { type Canvas, letGo, PictureCanvas, type Ready, readyToShow, show } from "./canvas";
+import { coloursIn, type Hue, pigmentOf } from "./colours";
 import { useDesign } from "./design";
 import { Motion } from "./motion";
 import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
 import { PaintQueue } from "./paint-queue";
-import { paces, watercolour } from "./tokens";
-import { type Mix, type Painting, type Picture, paint, paintInSteps } from "./watercolour";
+import { edges as leastEdges, paces, watercolour } from "./tokens";
+import {
+  colourAlong,
+  type Mix,
+  type Painting,
+  type Picture,
+  paint,
+  paintInSteps,
+} from "./watercolour";
 
-const { band, dab, open, ticked } = watercolour;
+const { band, dab, open, ticked, under } = watercolour;
+const shareOverScreen = (under - leastEdges.top) / band.height;
 const richer = { opacity: track(0, 1) };
 
 const MixContext = createContext<Mix | null>(mixOf(defaultPaint));
@@ -46,14 +56,28 @@ export function usePreparePaint(): (seed: string, hue: Hue) => void {
  *  place always looks the same. */
 export function PlacePaint({ seed, hue }: { seed: string; hue: Hue }) {
   const { dark } = useDesign();
-  return <Painted painting={bandOf(seed, hue, dark)} />;
+  return <PaintedView painting={bandOf(seed, hue, dark)} />;
+}
+
+/** The colour the watercolour of a place or a space has at the top of a screen whose device draws
+ *  nothing there, or null until it's painted for the first time. */
+export function useTopOfPaint(seed: string, hue: Hue): string | null {
+  const { dark } = useDesign();
+  const mix = use(MixContext);
+  const top = useSyncExternalStore(
+    followPainted,
+    () => (mix && kept(bandOf(seed, hue, dark), mix)?.top) ?? null,
+  );
+  const last = useRef(top);
+  if (top !== null || !mix) last.current = top;
+  return last.current;
 }
 
 /** The watercolour behind the way to sign in, which reaches down almost half of the screen. */
 export function OpeningPaint() {
   const { dark } = useDesign();
   const painting: Painting = { ...bandOf("foyer", "today", dark), look: "blooms" };
-  return <Painted painting={painting} style={styles.halfway} />;
+  return <PaintedView painting={painting} style={styles.halfway} />;
 }
 
 /** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. */
@@ -65,18 +89,18 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
   const of = { ...dab, seed, colour: pigmentOf(hue), dark };
   return (
     <>
-      <Painted painting={{ ...of, dab: open }} />
+      <PaintedView painting={{ ...of, dab: open }} />
       <MovedView motion={rich.current} look={richer} style={styles.over}>
-        <Painted painting={{ ...of, dab: ticked }} />
+        <PaintedView painting={{ ...of, dab: ticked }} />
       </MovedView>
     </>
   );
 }
 
-function Painted({ painting, style }: { painting: Painting; style?: StyleProp<ViewStyle> }) {
+function PaintedView({ painting, style }: { painting: Painting; style?: StyleProp<ViewStyle> }) {
   const { grow, edges } = useDesign();
   const mix = use(MixContext);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<Canvas>(null);
   const shown = useRef("");
   const what = JSON.stringify(painting);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
@@ -85,7 +109,7 @@ function Painted({ painting, style }: { painting: Painting; style?: StyleProp<Vi
     if (!to || !mix) return;
     if (shown.current === what) return repaints.ask(to, { painting, mix });
     repaints.forget(to);
-    show(to, picture(painting, mix));
+    show(to, picture(painting, mix).ready);
     shown.current = what;
   }, [what, mix]);
   useLayoutEffect(() => {
@@ -95,13 +119,13 @@ function Painted({ painting, style }: { painting: Painting; style?: StyleProp<Vi
     };
   }, []);
   const size: StyleProp<ViewStyle> = {
-    width: painting.dab ? grow(painting.width) : "100%",
+    ...(painting.dab ? { width: grow(painting.width) } : { right: 0 }),
     height: grow(painting.height),
     top: edges.paint,
   };
   return (
     <View aria-hidden style={[styles.paint, size, style]}>
-      <canvas ref={canvas} style={{ display: "block", width: "100%", height: "100%" }} />
+      <PictureCanvas ref={canvas} />
     </View>
   );
 }
@@ -114,44 +138,43 @@ function mixOf({ strength, edges, colours, variety, shuffle }: PaintValue): Mix 
   return { strength, wet: edges, range: colours, variety, shuffle };
 }
 
-const painted = new Map<string, HTMLCanvasElement>();
+type Painted = { ready: Ready; top: string };
+
+const painted = new Map<string, Painted>();
+const paintedFollowers = new Set<() => void>();
 const mostPainted = 60;
 
-const repaints = new PaintQueue<
-  HTMLCanvasElement,
-  { painting: Painting; mix: Mix },
-  HTMLCanvasElement
->({
+const repaints = new PaintQueue<Canvas, { painting: Painting; mix: Mix }, Painted>({
   *begin({ painting, mix }) {
     return kept(painting, mix) ?? keep(painting, mix, yield* paintInSteps(painting, mix));
   },
-  show,
+  show: (canvas, { ready }) => show(canvas, ready),
 });
 
-function show(canvas: HTMLCanvasElement, from: HTMLCanvasElement) {
-  canvas.width = from.width;
-  canvas.height = from.height;
-  canvas.getContext("2d")?.drawImage(from, 0, 0);
+function followPainted(changed: () => void): () => void {
+  paintedFollowers.add(changed);
+  return () => paintedFollowers.delete(changed);
 }
 
-function picture(painting: Painting, mix: Mix): HTMLCanvasElement {
+function picture(painting: Painting, mix: Mix): Painted {
   return kept(painting, mix) ?? keep(painting, mix, paint(painting, mix));
 }
 
-function kept(painting: Painting, mix: Mix): HTMLCanvasElement | undefined {
+function kept(painting: Painting, mix: Mix): Painted | undefined {
   return painted.get(keyOf(painting, mix));
 }
 
-function keep(painting: Painting, mix: Mix, { width, height, data }: Picture): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const pixels = new ImageData(new Uint8ClampedArray(data), width, height);
-  canvas.getContext("2d")?.putImageData(pixels, 0, 0);
-  const [oldest] = painted.keys();
-  if (oldest !== undefined && painted.size >= mostPainted) painted.delete(oldest);
-  painted.set(keyOf(painting, mix), canvas);
-  return canvas;
+function keep(painting: Painting, mix: Mix, picture: Picture): Painted {
+  const { paper } = coloursIn(painting.dark);
+  const made = { ready: readyToShow(picture), top: colourAlong(picture, shareOverScreen, paper) };
+  const [oldest] = painted;
+  if (oldest !== undefined && painted.size >= mostPainted) {
+    painted.delete(oldest[0]);
+    letGo(oldest[1].ready);
+  }
+  painted.set(keyOf(painting, mix), made);
+  for (const follower of [...paintedFollowers]) follower();
+  return made;
 }
 
 function keyOf(painting: Painting, mix: Mix): string {

@@ -27,7 +27,7 @@ The iPad app is installed from the owner's Mac and signed by the owner's free Ap
 `pnpm --filter @foyer/client ipad schedule` sets up the job, then installs the app at once unless it was installed less than 4 days ago:
 
 - **Every 6 hours,** the job looks at when the installed app's signature ends. Once less than 3 days are left, it fetches `main`, builds the release build, signs it with a new signature from Apple, and installs it on the iPad. The iPad keeps everything it keeps, as [What the iPad keeps](#what-the-ipad-keeps) says.
-- **When `main` doesn't build,** it installs the commit it installed last again, with a new signature, unless that one came from a checkout with uncommitted changes.
+- **When `main` doesn't build,** it installs the last commit that worked again, with a new signature. A trial, or a checkout with uncommitted changes, never counts as that one.
 - **When the iPad isn't reachable,** asleep or away, it tries again 6 hours later. With 3 days of margin, the iPad only has to be home and on the Wi-Fi once in a while.
 - **When the signature has less than a day left,** a failed renewal shows a notification on the Mac, with what went wrong. So does every failure only the owner can fix, such as Xcode no longer being signed in: Apple ends Xcode's session now and then, and the notification says to sign in again.
 
@@ -36,11 +36,12 @@ The Mac must be awake and logged in for the job to run: it runs as soon as the M
 The other commands, each run as `pnpm --filter @foyer/client ipad <command>`:
 
 - **`status`** says whether the job is on, which commit is installed, and until when it's signed.
-- **`refresh --now`** installs the latest `main` at once, through the job's checkout.
-- **`install`** builds your checkout, as it is, and installs it at once, such as for the [release checks](release-checks.md). The job carries on from its signature.
+- **`refresh --now`** installs the latest `main` at once, through the job's checkout, or during a trial, the trial's commit again.
+- **`install`** builds your checkout, as it is, and installs it at once, such as for the [release checks](release-checks.md). The job carries on from its signature, and goes back to `main` at its next renewal.
 - **`unschedule`** stops the job. The app keeps opening until its signature ends.
+- **`trial`** and **`end-trial`** install a preview's app, to [try it on the iPad](#trying-a-preview), and put the household's back.
 
-The job says what it did in `~/Library/Logs/Foyer/ipad.log`, and the output of the last build is in `ipad-build.log` beside it.
+The job says what it did in `~/Library/Logs/Foyer/ipad.log`, and the output of the last build is in `ipad-build.log` beside it. It builds in `~/Library/Application Support/Foyer/derived-data/`.
 
 ### What the iPad keeps
 
@@ -53,6 +54,28 @@ Two things lose it:
 
 A development build installed on the iPad, as [Development](development.md) explains, is the same app: the job replaces it with a release build at its next renewal. Run `unschedule` while you need one there, and `schedule` once you're done.
 
+### Trying a preview
+
+A preview's app can be tried on the household's iPad. It's installed over the household's app, and calls the preview. Until the trial ends, use the household's Foyer in the iPad's browser.
+
+The trial's app keeps its sign-in, its copy and its unsent changes apart, so nothing from the trial reaches the household. What the household's app keeps stays on the iPad, and is there again afterwards.
+
+To start:
+
+1. **Deploy the preview,** as [Previewing a branch](deploying.md#previewing-a-branch) explains.
+2. **Open Foyer on the iPad** and wait until its menu no longer says "Offline". Anything not sent yet stays on the iPad, but only reaches the household once the trial is over.
+3. **On the Mac, check out the commit the preview was deployed from,** with nothing uncommitted, and with the job [scheduled](#keeping-it-installed).
+4. **Install it,** with the iPad unlocked: `pnpm --filter @foyer/client ipad trial`. It calls `https://preview-foyer.<subdomain>.workers.dev`, beside the household's address. For another preview, add its address at the end.
+5. **Open Foyer on the iPad and sign in** with Google, as one of the preview's `HOUSEHOLD_MEMBERS`.
+
+Until the trial ends, the job renews its app from the same commit, not from `main`. `ipad status` says that a trial is on, and which address it calls. To start over with a fresh copy, sign out on the iPad first, then take the steps again.
+
+To put the household's app back:
+
+1. **Sign out of the trial's Foyer,** in its Settings. That deletes its copy from the iPad, with anything it never sent.
+2. **End the trial,** with the iPad unlocked: `pnpm --filter @foyer/client ipad end-trial`. It installs the latest `main`, or if that doesn't build, the last commit that worked. The job renews it from then on.
+3. **Open it.** It's still signed in, since a session lasts 90 days without use, and it sends what was waiting.
+
 ## Phones
 
 Phones use the web app, installed on the home screen:
@@ -60,7 +83,13 @@ Phones use the web app, installed on the home screen:
 - **iPhone:** open the household's address in Safari, tap Share, then **Add to Home Screen**.
 - **Android:** open the household's address in Chrome, and install it from Chrome's menu.
 
-It then opens from its own icon, without the browser's bars. Sign in from the icon. It keeps its files on the phone and opens from them at once, signed in, even without a connection: the capture then takes tasks offline and sends them once the phone is back online. It picks up each deploy in the background and switches to it the next time it's out of sight, unless something is open or being typed.
+It then opens from its own icon, without the browser's bars. Sign in from the icon. It keeps its files on the phone and opens from them at once, signed in, even without a connection: what's added offline is sent once the phone is back online. It picks up each deploy in the background and switches to it the next time it's out of sight, unless someone is typing.
+
+A phone keeps the icon it was installed with: an iPhone always does, and Chrome on Android does unless the new one looks almost the same. An iPhone also keeps the look of the status bar. To renew them, once the new version is deployed:
+
+1. **Open Foyer** and wait until it says nothing about being offline or changes still to send. On an iPhone, removing it deletes everything it kept.
+2. **Remove it:** delete it from an iPhone's home screen, or uninstall it on Android.
+3. **Open the household's address** in Safari or Chrome, reload it once, and add it again as above. Sign in again if it asks.
 
 ## Computers
 

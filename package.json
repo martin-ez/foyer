@@ -13,18 +13,13 @@
     }
   },
   "scripts": {
-    "check": "pnpm typecheck && biome check . && pnpm check-apps-apart && pnpm --filter @foyer/shared lint-contracts && pnpm --filter @foyer/client check-design-values",
-    "check-apps-apart": "node scripts/check-apps-apart.mjs",
+    "check": "pnpm typecheck && biome check . && pnpm --filter @foyer/shared lint-contracts && pnpm --filter @foyer/client check-design-values",
     "typecheck": "pnpm generate && pnpm -r typecheck",
     "format": "biome check --write . && pnpm --filter @foyer/shared format-contracts",
     "generate": "pnpm --filter @foyer/shared generate",
-    "test": "pnpm -r --workspace-concurrency=1 --if-present test",
-    "update-golden-images": "pnpm -r --if-present update-golden-images",
-    "record-strokes": "node scripts/record-strokes.mjs",
-    "sign-in-ipad": "node scripts/sign-in-ipad.mjs"
+    "test": "pnpm -r --workspace-concurrency=1 --if-present test"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
-    "qrcode-terminal": "catalog:"
+    "@biomejs/biome": "catalog:"
   }
 }

@@ -26,7 +26,6 @@ const sha256 = (content: string) => createHash("sha256").update(content).digest(
 
 const anExport = {
   "index.html": "<html>the app</html>",
-  "canvaskit.wasm": "canvaskit",
   "_expo/static/js/web/__common-1a2b.js": "common",
   "_expo/static/js/web/[spaceId]-3c4d.js": "space",
   "assets/assets/fonts/IBMPlexSans-Regular.5e6f.woff2": "font",
@@ -42,7 +41,6 @@ describe("keptFiles", () => {
       "/_expo/static/js/web/[spaceId]-3c4d.js",
       "/_expo/static/js/web/__common-1a2b.js",
       "/assets/assets/fonts/IBMPlexSans-Regular.5e6f.woff2",
-      "/canvaskit.wasm",
       "/icons/icon-192.png",
     ]);
   });
@@ -53,10 +51,10 @@ describe("keptFiles", () => {
     const files = keptFiles(folder);
 
     expect(files.find(({ url }) => url === "/")?.revision).toBe(sha256("<html>the app</html>"));
-    expect(files.find(({ url }) => url === "/canvaskit.wasm")?.revision).toBe(sha256("canvaskit"));
+    expect(files.find(({ url }) => url === "/icons/icon-192.png")?.revision).toBe(sha256("icon"));
   });
 
-  it("leaves out what Expo and Cloudflare read, the worker itself, and the emoji font", () => {
+  it("leaves out what Expo and Cloudflare read, and the worker itself", () => {
     exportHolding({
       ...anExport,
       "metadata.json": "{}",
@@ -65,7 +63,6 @@ describe("keptFiles", () => {
       ".assetsignore": "*.map",
       "sw.js": "an earlier worker",
       "_expo/static/js/web/__common-1a2b.js.map": "{}",
-      "assets/assets/fonts/NotoColorEmoji.7a8b.ttf": "emoji",
     });
 
     expect(keptFiles(folder)).toHaveLength(Object.keys(anExport).length);
@@ -83,7 +80,7 @@ describe("serviceWorkerFor", () => {
     exportHolding(anExport);
     const before = serviceWorkerFor(folder);
 
-    exportHolding({ "canvaskit.wasm": "another canvaskit" });
+    exportHolding({ "icons/icon-192.png": "another icon" });
 
     expect(serviceWorkerFor(folder)).not.toBe(before);
   });

@@ -1,43 +1,60 @@
+import { use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  type ClipboardEvent,
-  type CSSProperties,
-  type FocusEvent,
-  type KeyboardEvent,
-  use,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-} from "react";
-import type { HostInstance } from "react-native";
+  type GestureResponderEvent,
+  type HostInstance,
+  StyleSheet,
+  type ViewProps,
+} from "react-native";
+import {
+  letRowsTakeTouches,
+  type PressedKey,
+  WritingField,
+  type WritingFieldHandle,
+} from "../../../modules/documents";
 import { useDesign } from "../design/design";
-import { elementOf } from "../design/moved-view";
 import type { TextKind } from "../design/tokens";
-import { fieldOver } from "../design/typed";
 import { PagePartsContext } from "../frame/parts";
-import { useHousehold } from "../household/household-context";
-import type { At } from "./editor";
+import { Store, useStore } from "../frame/store";
+import { useHousehold, useRead } from "../household/household-context";
+import { lettersOf } from "../ipad/letters";
+import { pressOnPage } from "../ipad/pressed-keys";
+import { followTapsElsewhere, keepsTyping } from "../ipad/taps";
+import { typedOver } from "../ipad/typed-over";
+import type { At, WantedCaret } from "./editor";
 import { useEditor, useOn, useWanted } from "./editor-context";
-import { lineBeside } from "./line-beside";
-import { isUndo } from "./undo-key";
+import { useTitleAmongLines } from "./line-beside";
+import { pressedIn } from "./pressed";
+import { shownIn } from "./words";
 
-const ours = "data-writes";
-
-const touches = "--fields-take-touches";
-
-const takesTouches = { pointerEvents: `var(${touches}, auto)` } as unknown as CSSProperties;
+let rowsTakeTouches = false;
 
 /** Keeps the fields in a view from taking touches while nobody types, so that a finger that rests on
  *  a row takes hold of it, and not of its words. */
-export function useFieldsAtRest(view: { current: HostInstance | null }) {
+export function useFieldsAtRest(_: { current: HostInstance | null }) {
   const { on } = useEditor();
   useLayoutEffect(() => {
     const look = () => {
-      if (!view.current) return;
-      elementOf(view.current).style.setProperty(touches, on.get() ? "auto" : "none");
+      const isTyping = on.get() !== null;
+      if (isTyping === rowsTakeTouches) return;
+      rowsTakeTouches = isTyping;
+      letRowsTakeTouches(isTyping);
     };
     look();
     return on.follow(look);
-  }, [view, on]);
+  }, [on]);
+}
+
+/** What makes a view start typing where it's tapped, but for its field, which does that itself. */
+export function typesWhereTapped(tapped: (event: MouseEvent) => void): ViewProps {
+  return {
+    ...keepsTyping,
+    onStartShouldSetResponder: () => true,
+    onResponderRelease: ({ target, nativeEvent }: GestureResponderEvent) => {
+      if ((target as unknown as HTMLElement).tagName.endsWith("_WritingField")) return;
+      const { pageX: clientX, pageY: clientY } = nativeEvent;
+      tapped({ target: null, clientX, clientY } as unknown as MouseEvent);
+    },
+  };
 }
 
 /** The field that changes the words of a row or a title, which are drawn exactly under it. What's
@@ -56,127 +73,117 @@ export function TypingField({
   const editor = useEditor();
   const household = useHousehold();
   const { text, colours } = useDesign();
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<WritingFieldHandle>(null);
+  const hasCaret = useRef(false);
   const parts = use(PagePartsContext);
-  const wanted = useWanted(at);
+  useTitleAmongLines(parts, at);
+  const [count] = useState(() => new Store(0));
+  const seen = useStore(count);
+  const asks = useAsks(useWanted(at));
   const on = useOn(at);
   const hasPanel = on?.panel != null;
   const isOn = on !== null;
+  const listKeys = useListKeys(isOn);
+  const letters = useMemo(() => lettersOf(text[kind]), [text, kind]);
 
+  const leave = () => {
+    if (hasCaret.current) field.current?.leave().catch(() => {});
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `leave` only reads refs.
   useLayoutEffect(() => {
-    if (!wanted) return;
-    let frame = 0;
-    const take = () => {
-      const element = field.current;
-      if (!element) return;
-      element.focus({ preventScroll: true });
-      if (document.activeElement === element) {
-        element.setSelectionRange(wanted.from, wanted.to);
-        editor.took(wanted);
-      } else frame = requestAnimationFrame(take);
-    };
-    take();
-    return () => cancelAnimationFrame(frame);
-  }, [editor, wanted]);
-  useLayoutEffect(() => {
-    if (hasPanel || (!isOn && editor.on.get() === null)) field.current?.blur();
+    if (hasPanel || (!isOn && editor.on.get() === null)) leave();
   }, [editor, hasPanel, isOn]);
 
   useEffect(() => {
-    const element = field.current;
-    const undo = (event: InputEvent) => {
-      if (event.inputType !== "historyUndo") return;
-      event.preventDefault();
-      editor.takeBack();
-    };
-    element?.addEventListener("beforeinput", undo);
-    return () => element?.removeEventListener("beforeinput", undo);
-  }, [editor]);
+    if (!isOn || hasPanel) return;
+    return followTapsElsewhere(() => {
+      if (editor.on.get()?.id === at.id && !editor.wanted.get()) editor.stop();
+    });
+  }, [editor, at.id, isOn, hasPanel]);
 
-  const pressed = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const { key, metaKey, ctrlKey, altKey, shiftKey, repeat, nativeEvent } = event;
-    if (nativeEvent.isComposing) return;
-    const element = event.currentTarget;
-    editor.choose(at.id, element.selectionStart, element.selectionEnd);
-    const isDone = () => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    if (isUndo(nativeEvent)) {
-      isDone();
-      return editor.takeBack();
-    }
-    const asked = { d: "date", enter: "page" }[key.toLowerCase()];
-    if ((metaKey || ctrlKey) && !altKey && !shiftKey && asked) {
-      isDone();
-      return asked === "date" ? editor.giveDate() : editor.goInto();
-    }
-    if (metaKey || ctrlKey) {
-      const style = { b: "bold", i: "italic" }[key.toLowerCase()];
-      if (style !== "bold" && style !== "italic") return;
-      event.preventDefault();
-      editor.setStyle(style);
-      return;
-    }
-    if (!at.isTitle && key === "Tab" && !altKey) {
-      isDone();
-      return shiftKey ? editor.takeOut() : editor.putInside();
-    }
-    if (!at.isTitle && altKey && !shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
-      isDone();
-      return editor.step(key === "ArrowUp" ? "up" : "down");
-    }
-    if (altKey || (shiftKey && key !== "Enter")) return;
-    if (editor.press(key, repeat)) return isDone();
-    const way = { ArrowUp: "up", ArrowDown: "down" }[key];
-    if (way !== "up" && way !== "down") return;
-    if (element.selectionStart !== element.selectionEnd) return;
-    const caret = element.selectionStart;
-    const from = { id: at.isTitle ? null : at.id, caret };
-    const next = lineBeside(parts, from, way, (id) => editor.canWriteRow(id));
-    if (!next) return;
-    isDone();
-    editor.goToRow(at.paper, next.id, next.caret);
-  };
-  const pasted = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const { files, types } = event.clipboardData;
-    const spot = editor.spot();
-    if (files.length === 0 || types.includes("text/plain") || !spot) return;
-    event.preventDefault();
-    editor.pictures.add(spot, [...files]);
-  };
-  const left = ({ relatedTarget }: FocusEvent) => {
+  const now = () => {
     const on = editor.on.get();
-    const goesOn = relatedTarget instanceof Element && relatedTarget.hasAttribute(ours);
-    if (on?.id !== at.id || on.panel || goesOn || editor.wanted.get() || !document.hasFocus()) {
-      return;
-    }
-    editor.stop();
+    if (on?.id !== at.id) return null;
+    return { words: shownIn(editor.piecesOn(on)), from: on.from, to: on.to };
+  };
+  const pressed = (key: PressedKey, words: string, chosen: { from: number; to: number }) => {
+    const here = now();
+    if (!here) return;
+    const { from, to } = here.words === words ? chosen : here;
+    if (pressedIn(editor, parts, at, key, { from, to })) return;
+    const end = { ArrowUp: 0, ArrowDown: here.words.length }[key.key];
+    if (end !== undefined) editor.goTo(at, end);
+    else pressOnPage(key);
   };
   return (
-    <textarea
+    <WritingField
       ref={field}
-      {...{ [ours]: "" }}
-      aria-label={label}
-      rows={1}
-      spellCheck
-      autoCapitalize="sentences"
-      enterKeyHint="enter"
-      value={shown}
-      onChange={({ target }) => editor.type(at.id, target.value, target.selectionEnd)}
-      onFocus={({ target }) => {
-        if (!editor.enter(at, target.selectionStart, target.selectionEnd)) target.blur();
+      {...keepsTyping}
+      words={shown}
+      seen={seen}
+      caret={on ? [on.from, on.to] : []}
+      asked={asks.now}
+      letters={letters}
+      colour={colours.pens[household.penOf(household.memberId)]}
+      label={label}
+      isTitle={at.isTitle}
+      listKeys={listKeys}
+      onTyped={({ nativeEvent: { words, before, caret, count: done } }) => {
+        count.set(done);
+        const here = now();
+        if (!here) return;
+        const wanted = editor.wanted.get();
+        if (wanted?.id === at.id) editor.took(wanted);
+        const next = typedOver(here, before, { words, caret });
+        editor.type(at.id, next.words, next.caret);
       }}
-      onSelect={({ currentTarget: { selectionStart, selectionEnd } }) =>
-        editor.choose(at.id, selectionStart, selectionEnd)
-      }
-      onKeyDown={pressed}
-      onPaste={pasted}
-      onBlur={left}
-      style={{
-        ...fieldOver(text[kind], colours.pens[household.penOf(household.memberId)]),
-        ...takesTouches,
+      onChosen={({ nativeEvent: { words, from, to } }) => {
+        if (now()?.words === words) editor.choose(at.id, from, to);
       }}
+      onEntered={({ nativeEvent: { from, to } }) => {
+        hasCaret.current = true;
+        if (!editor.enter(at, from, to)) leave();
+      }}
+      onTook={({ nativeEvent: { asked } }) => {
+        hasCaret.current = true;
+        const wanted = asks.of(asked);
+        if (wanted) editor.took(wanted);
+        const on = editor.on.get();
+        if (!on || on.panel) leave();
+      }}
+      onLeft={() => {
+        hasCaret.current = false;
+        const on = editor.on.get();
+        if (on?.id === at.id && !on.panel && !editor.wanted.get()) editor.stop();
+      }}
+      onKey={({ nativeEvent: { words, from, to, count: done, ...key } }) => {
+        count.set(done);
+        pressed(key, words, { from, to });
+      }}
+      style={StyleSheet.absoluteFill}
     />
   );
+}
+
+function useAsks(wanted: WantedCaret | null) {
+  const last = useRef<{ count: number; wanted: WantedCaret | null }>({ count: 0, wanted: null });
+  if (wanted && wanted !== last.current.wanted) {
+    last.current = { count: last.current.count + 1, wanted };
+  }
+  const { count } = last.current;
+  return {
+    now: wanted ? [count, wanted.from, wanted.to] : [],
+    of: (asked: number) => (last.current.count === asked ? last.current.wanted : null),
+  };
+}
+
+const none: readonly string[] = [];
+const upAndDown = ["ArrowUp", "ArrowDown"];
+const allArrows = [...upAndDown, "ArrowLeft", "ArrowRight"];
+
+function useListKeys(isOn: boolean): readonly string[] {
+  const { slash, linking } = useEditor();
+  const hasSlash = useRead(slash, (list) => isOn && list !== null);
+  const hasLinking = useRead(linking, (list) => isOn && list !== null);
+  return hasSlash ? allArrows : hasLinking ? upAndDown : none;
 }

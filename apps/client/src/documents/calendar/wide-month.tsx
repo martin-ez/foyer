@@ -241,5 +241,5 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     pointerEvents: "box-none",
   },
   more: { pointerEvents: "none" },
-  bars: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, pointerEvents: "none" },
+  bars: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, pointerEvents: "box-none" },
 }));

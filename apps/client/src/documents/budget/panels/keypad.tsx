@@ -4,6 +4,8 @@ import { stylesFrom } from "../../design/design";
 import { Picture } from "../../design/picture";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
+import type { PageKey } from "../../frame/key";
+import { followKeys } from "../../frame/page-keys";
 import { useEditor } from "../../writing/editor-context";
 import { type Key, keyOf, keys } from "../keypad";
 
@@ -17,7 +19,7 @@ export function Keypad({ hasPoint, onKey }: { hasPoint: boolean; onKey: (key: Ke
   const latest = useRef(onKey);
   latest.current = onKey;
   useEffect(() => {
-    const pressed = (event: KeyboardEvent) => {
+    const pressed = (event: PageKey) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const onButton = event.target instanceof Element && event.target.closest("[role=button]");
       if (event.key === "Enter" && !onButton) return editor.closePanel();
@@ -26,8 +28,7 @@ export function Keypad({ hasPoint, onKey }: { hasPoint: boolean; onKey: (key: Ke
       event.preventDefault();
       latest.current(key);
     };
-    document.addEventListener("keydown", pressed);
-    return () => document.removeEventListener("keydown", pressed);
+    return followKeys(pressed);
   }, [editor]);
   return (
     <View style={styles.keys}>

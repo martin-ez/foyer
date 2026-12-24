@@ -1,13 +1,14 @@
 import type { PictureValue } from "@foyer/shared/documents";
 import { pictureLimits } from "@foyer/shared/documents";
-import { type CSSProperties, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { PixelRatio, StyleSheet, View } from "react-native";
 import { useDesign } from "../design/design";
 import { Picture } from "../design/picture";
 import { whenStill } from "../design/stillness";
 import { useStore } from "../frame/store";
 import { useHousehold, useRead } from "../household/household-context";
 import { useEditor } from "../writing/editor-context";
+import { PictureOnScreen } from "./picture-on-screen";
 
 /** A picture as large as the view around it, which shows `width` points of it across. Its thumbnail
  *  shows at once, and the picture itself once nothing moves, where the thumbnail isn't sharp. With
@@ -31,7 +32,7 @@ export function Photo({
   useEffect(() => whenStill(() => setStill(true)), []);
   const addresses = pictures.addressesOf(pictureId);
   const share = Math.min(1, pictureLimits.thumbnail.side / Math.max(picture.width, picture.height));
-  const needsMore = width * devicePixelRatio > picture.width * share;
+  const needsMore = width * PixelRatio.get() > picture.width * share;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colours.card }]}>
       <View style={styles.instead}>
@@ -51,32 +52,13 @@ function File({ address, ahead }: { address: string; ahead: boolean }) {
   const { dark } = useDesign();
   const isOnline = useStore(useHousehold().connection.online);
   const [failed, setFailed] = useState(false);
+  const fail = useCallback(() => setFailed(true), []);
   useEffect(() => {
     if (isOnline) setFailed(false);
   }, [isOnline]);
   if (failed) return null;
-  return (
-    <img
-      src={address}
-      alt=""
-      draggable={false}
-      decoding="async"
-      loading={ahead ? "eager" : "lazy"}
-      onError={() => setFailed(true)}
-      style={dark ? { ...fills, ...dimmed } : fills}
-    />
-  );
+  return <PictureOnScreen address={address} ahead={ahead} dimmed={dark} onFailed={fail} />;
 }
-
-const fills: CSSProperties = {
-  position: "absolute",
-  inset: 0,
-  width: "100%",
-  height: "100%",
-  objectFit: "cover",
-};
-
-const dimmed: CSSProperties = { filter: "brightness(.9)" };
 
 const styles = StyleSheet.create({
   instead: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },

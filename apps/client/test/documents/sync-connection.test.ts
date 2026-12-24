@@ -145,10 +145,43 @@ describe("a connection", () => {
     expect(connection.state).toBe("lost");
   });
 
+  it("is lost at once when it's broken off, and tried again as after any loss", () => {
+    const old = latest();
+    old.welcome();
+
+    connection.breakOff();
+
+    expect(old.closed).toBe(true);
+    expect(states).toEqual(["open", "lost"]);
+    vi.advanceTimersByTime(second);
+    expect(sockets).toHaveLength(2);
+    latest().welcome();
+    expect(connection.state).toBe("open");
+  });
+
+  it("is lost at once when it's broken off while being opened", () => {
+    connection.breakOff();
+
+    expect(latest().closed).toBe(true);
+    expect(connection.state).toBe("lost");
+  });
+
+  it("goes on resting when it's broken off meanwhile", () => {
+    latest().welcome();
+    connection.rest();
+
+    connection.breakOff();
+    vi.advanceTimersByTime(hour);
+
+    expect(connection.state).toBe("opening");
+    expect(sockets).toHaveLength(1);
+  });
+
   it("isn't opened again once nobody is signed in", () => {
     latest().events.closed(syncCloseCodes.signedOut);
 
     connection.open();
+    connection.breakOff();
     vi.advanceTimersByTime(hour);
 
     expect(connection.state).toBe("ended");
@@ -180,6 +213,16 @@ describe("a daily limit", () => {
     expect(sockets).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(2);
+  });
+
+  it("is still waited out when the connection is broken off meanwhile", () => {
+    latest().events.closed(syncCloseCodes.limitReached);
+
+    connection.breakOff();
+    vi.advanceTimersByTime(3 * hour - 1);
+
+    expect(connection.state).toBe("limited");
+    expect(sockets).toHaveLength(1);
   });
 
   it("is tried again in minutes when it hasn't lifted just after midnight", () => {

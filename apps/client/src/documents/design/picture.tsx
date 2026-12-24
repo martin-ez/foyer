@@ -1,7 +1,7 @@
 import { memo } from "react";
 import type { Colours } from "./colours";
 import { useDesign } from "./design";
-import { Drawing } from "./drawing";
+import { Drawing, Path } from "./drawing";
 import { type Icon, icons } from "./icons";
 import { lines } from "./tokens";
 
@@ -22,7 +22,7 @@ export const Picture = memo(function Picture({
   const width = design.grow(size);
   return (
     <Drawing width={width} height={width} box={[24, 24]}>
-      <path d={icons[icon]} stroke={design.colours[tone]} strokeWidth={lines[line]} />
+      <Path d={icons[icon]} stroke={design.colours[tone]} strokeWidth={lines[line]} />
     </Drawing>
   );
 });

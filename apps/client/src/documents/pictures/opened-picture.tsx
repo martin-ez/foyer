@@ -5,16 +5,19 @@ import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { useFocusWhile } from "../design/focus";
-import { grain } from "../design/grain";
+import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf, MovedView } from "../design/moved-view";
+import { useTopColour } from "../design/page-look";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
-import { clipped, inertWhen } from "../design/views";
+import { clipped, inertWhen, saidAsPicture } from "../design/views";
 import { Words } from "../design/words";
 import { coveredWhole } from "../frame/covered";
+import type { PageKey } from "../frame/key";
 import { useOpenThing } from "../frame/open-things";
+import { followKeys } from "../frame/page-keys";
 import { useStore } from "../frame/store";
 import { useView } from "../household/household-context";
 import { spaceName } from "../household/item-facts";
@@ -39,6 +42,8 @@ export function OpenedPictures() {
   const [drawn, setDrawn] = useState(opened);
   if (opened && opened !== drawn) setDrawn(opened);
   const isOpen = opened !== null;
+  const { colours } = useDesign();
+  useTopColour(isOpen ? colours.desk : null);
   useOpenThing("layer", isOpen, () => pictures.close());
   useLayoutEffect(() => {
     coveredWhole.set(isOpen);
@@ -86,6 +91,7 @@ function Opened({ at, leaving, left }: { at: At; leaving: boolean; left: () => v
         tabIndex={-1}
         style={[styles.desk, grain, clipped]}
       >
+        <Grain />
         <View style={styles.top}>
           <Words kind="button" numberOfLines={1} style={styles.name}>
             {name}
@@ -133,7 +139,7 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
   const styles = useStyles();
   const stage = useRef<HostInstance>(null);
   const zooming = useRef<HTMLElement>(null);
-  const [motions] = useState(() => ({ across: new Motion(0), down: new Motion(0) }));
+  const [motions] = useState(() => ({ across: new Motion(index), down: new Motion(0) }));
   const { across, down } = motions;
   const [size, setSize] = useState<Size | null>(null);
   const aside = spacing.beside * 2;
@@ -141,12 +147,12 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
   const latest = useRef({ all, index, room });
   latest.current = { all, index, room };
   const shownId = all[index]?.id;
-  const startsAt = useRef(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another picture starts in its place.
+  const hasTurned = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another picture can have its place.
   useLayoutEffect(() => {
-    across.set(startsAt.current);
-    startsAt.current = 0;
-  }, [across, shownId]);
+    if (!hasTurned.current) across.set(index);
+    hasTurned.current = false;
+  }, [across, index, shownId]);
   useLayoutEffect(() => {
     if (!stage.current) return;
     const element = elementOf(stage.current);
@@ -170,30 +176,32 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
         const shown = fitted(picture, room);
         return { shown, room, most: mostOf(picture, shown) };
       },
+      index: () => latest.current.index,
       canTurn: (by) => latest.current.all[latest.current.index + by] !== undefined,
-      turned: (by, at) => {
-        startsAt.current = at;
+      turned: (by) => {
+        hasTurned.current = true;
         pictures.turn(by);
       },
       close: () => pictures.close(),
     });
-    const press = ({ key }: KeyboardEvent) => {
+    const press = ({ key }: PageKey) => {
       if (key === "ArrowRight") turn(1);
       if (key === "ArrowLeft") turn(-1);
     };
-    window.addEventListener("keydown", press);
+    const stopKeys = followKeys(press);
     return () => {
-      window.removeEventListener("keydown", press);
+      stopKeys();
       stop();
     };
   }, [isOpen, across, down, pictures]);
   const width = size?.width ?? 0;
+  const ends = [-1, all.length];
   return (
     <View ref={stage} style={[styles.stage, clipped]}>
       <MovedView motion={down} look={pulled} style={StyleSheet.absoluteFill}>
         <MovedView
           motion={across}
-          look={{ translateX: { at: [-1, 1], is: [-width, width] } }}
+          look={{ translateX: { at: ends, is: ends.map((end) => -end * width) } }}
           style={StyleSheet.absoluteFill}
         >
           {room
@@ -206,15 +214,14 @@ function Stage({ all, index, isOpen }: { all: Shown[]; index: number; isOpen: bo
                     {...inertWhen(!isShown)}
                     style={[
                       styles.place,
-                      { left: width * (all.findIndex((each) => each.id === id) - index), width },
+                      { left: width * all.findIndex((each) => each.id === id), width },
                     ]}
                   >
                     <View
                       ref={(view) => {
                         if (view && isShown) zooming.current = elementOf(view);
                       }}
-                      role="img"
-                      aria-label={text || "Picture"}
+                      {...saidAsPicture(text || "Picture")}
                       style={[styles.picture, clipped, shown]}
                     >
                       <Photo picture={picture} width={shown.width} ahead />

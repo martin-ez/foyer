@@ -1,11 +1,12 @@
 import { addDays } from "@foyer/shared/documents";
+import { tapFinger } from "../design/haptics";
 import { Motion } from "../design/motion";
-import { leftEdge } from "../design/turning";
 import { staysWithin } from "../frame/finger";
 import { Store } from "../frame/store";
 import { heldLength, heldStart } from "./day-layout";
 import { Grip } from "./grip";
 import type { Holdable } from "./holdable";
+import { ScreenEdges } from "./screen-edges";
 
 /** Takes hold of something that someone pressed, or of its end when `sized`. */
 export type Holds = {
@@ -30,7 +31,6 @@ export type Ground = {
   under: { top: number; bottom: number };
 };
 
-const carriesAfter = 30;
 const scrollsBy = 6;
 const nearEnds = 60;
 const taskStep = 30;
@@ -75,7 +75,7 @@ export class Holding implements Holds {
     if (!window) return;
     const from = { x: event.clientX, y: event.clientY };
     let grab = 0;
-    let atEdge = 0;
+    const edges = new ScreenEdges();
     this.#grip.press(event, window, {
       lift: () => {
         const ground = this.#ground();
@@ -91,12 +91,9 @@ export class Holding implements Holds {
         const [ground, held] = [this.#ground(), this.held.get()];
         if (!ground || !held) return;
         scrollNear(ground, from.y, y);
-        const isAtEnd = x > globalThis.innerWidth - leftEdge;
-        const by = sized ? 0 : x < leftEdge ? -1 : isAtEnd ? 1 : 0;
-        atEdge = by === 0 ? 0 : atEdge + 1;
+        const by = sized ? 0 : edges.past(x);
         this.#follow(ground, held, y, grab);
-        if (atEdge > carriesAfter && ground.day === held.day) {
-          atEdge = -carriesAfter;
+        if (by !== 0 && ground.day === held.day) {
           this.held.set({ ...(this.held.get() ?? held), day: addDays(held.day, by) });
           this.#turn(by);
         }
@@ -130,7 +127,10 @@ export class Holding implements Holds {
       return { at, minutes: held.minutes };
     };
     const next = place();
-    if (next.at !== held.at || next.minutes !== held.minutes) this.held.set({ ...held, ...next });
+    if (next.at !== held.at || next.minutes !== held.minutes) {
+      this.held.set({ ...held, ...next });
+      tapFinger();
+    }
     const from = window.getBoundingClientRect().top;
     const start = hours.getBoundingClientRect().top - from;
     if (next.at !== null) this.top.set(start + 1 + (next.at / 60 - firstHour) * hourTall);

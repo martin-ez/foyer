@@ -1,71 +1,74 @@
 import type { ViewProps, ViewStyle } from "react-native";
+import { keepsTyping } from "../ipad/taps";
 
-/** Clips what's in a view to it. Unlike "hidden", nothing can scroll a view with it, not even the
- *  browser bringing something inside it into sight. */
-export const clipped = { overflow: "clip" } as unknown as ViewStyle;
+/** Clips what's in a view to it. */
+export const clipped: ViewStyle = { overflow: "hidden" };
 
-/** Clips what's in a view at its sides alone. */
-export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
+/** Clips what's in a view at its sides alone, which the iPad can't: nothing there reaches past
+ *  them. */
+export const sidesClipped: ViewStyle = {};
 
 /** Keeps a view laid out but out of sight. */
-export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
+export const unseen: ViewStyle = { opacity: 0 };
+
+/** Lays a field of many lines exactly over the same words, laid out under it. */
+export function overWords(): ViewStyle {
+  return { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 };
+}
 
 /** Keeps a view as wide as what's in it, when an equal share of the room is less. */
-export const fitsWords = { minWidth: "min-content" } as unknown as ViewStyle;
+export const fitsWords: ViewStyle = { flexShrink: 0, flexBasis: "auto" };
 
 /** Leaves a view to screen readers alone. */
-export const onlySpoken = {
+export const onlySpoken: ViewStyle = {
   position: "absolute",
   width: 1,
   height: 1,
-  overflow: "clip",
-  clipPath: "inset(50%)",
-  whiteSpace: "nowrap",
-} as unknown as ViewStyle;
+  overflow: "hidden",
+  opacity: 0.02,
+};
 
-/** Writes words down the page instead of across it. */
-export const writtenDown = { writingMode: "vertical-rl" } as unknown as ViewStyle;
-
-/** Rounds a view's corners by less than anyone can see. Without it, a browser takes a view in one
- *  colour as solid, and can draw a black line under it while it changes size. */
-export const hardlyRounded: ViewStyle = { borderRadius: 0.5 };
+/** Rounds a view's corners by less than anyone can see, for browsers alone. */
+export const hardlyRounded: ViewStyle = {};
 
 /** Grows and shrinks a view from its top-left corner. */
 export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
 
 /** Lets a finger scroll a view up and down, and leaves its moves to the sides to Foyer. */
-export const scrollsDown = { touchAction: "pan-y" } as unknown as ViewStyle;
+export const scrollsDown: ViewStyle = {};
 
-/** Props that keep a view and all inside it from taking touches, clicks and the focus, and screen
- *  readers from reading it. */
-export function inertWhen(inert: boolean): { inert?: true } {
-  return inert ? { inert: true } : {};
+/** Props that keep a view and all inside it from taking touches and the focus, and screen readers
+ *  from reading it. */
+export function inertWhen(inert: boolean): ViewProps {
+  return inert ? { pointerEvents: "none", accessibilityElementsHidden: true } : {};
 }
 
-/** Opens with Enter what has the role of a link. React Native for Web leaves the key to the
- *  browser there, which only follows real links. */
-export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
-  return {
-    onKeyDown: ({ nativeEvent }) => {
-      if (nativeEvent.key === "Enter") open();
-    },
-  };
+/** Props that have screen readers say a view is a picture, and what it shows. */
+export function saidAsPicture(shows: string): ViewProps {
+  return { accessible: true, role: "img", "aria-label": shows };
 }
 
-/** Turns with Space what has the role of a switch. React Native for Web leaves the key to the
- *  browser there, which scrolls the page. */
-export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
-  return {
-    onKeyDown: (event) => {
-      if (event.nativeEvent.key !== " ") return;
-      event.preventDefault();
-      if (!(event.nativeEvent as unknown as KeyboardEvent).repeat) turn();
-    },
-  };
+/** Opens with a key what has the role of a link, which iPadOS does by itself. */
+export function opensWithEnter(_: () => void): ViewProps {
+  return {};
 }
 
-/** Keeps the caret where it is when a mouse or a finger presses a view, as a tool does that works on
- *  the words someone is typing. */
-export const keepsCaret = {
-  onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(),
-} as ViewProps;
+/** Turns with a key what has the role of a switch or a radio, which iPadOS does by itself. */
+export function turnsWithSpace(_: () => void): ViewProps {
+  return {};
+}
+
+/** Takes a finger from what it pressed once a swipe `holds` it, so that nothing is tapped as it's
+ *  lifted. */
+export function takesFinger(holds: () => boolean): ViewProps {
+  return { onMoveShouldSetResponderCapture: holds };
+}
+
+/** Keeps the caret where it is when a finger presses a view, as a tool does that works on the words
+ *  someone is typing. */
+export const keepsCaret: ViewProps = keepsTyping;
+
+/** Lets taps through words to what's under them, but those on a link, when they have some. */
+export function tappedThrough(hasLinks: boolean): ViewStyle {
+  return hasLinks ? {} : { pointerEvents: "none" };
+}

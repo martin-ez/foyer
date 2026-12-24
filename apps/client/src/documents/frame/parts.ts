@@ -36,11 +36,14 @@ export type PageParts = {
   barEnd: HTMLElement | null;
   /** The colour that joins the row that's open to the column beside, while there is one. */
   joined: HTMLElement | null;
+  /** The colour that joined a row to a column on its way off, while it goes. */
+  left: HTMLElement | null;
   /** What scrolls. */
   scroll: HTMLElement | null;
   /** The bar along the top. */
   bar: HTMLElement | null;
-  title: MarkAndName;
+  /** The page's title, and whether it has a field to write in. */
+  title: MarkAndName & { isWritten: boolean };
   /** The page's title as a heading, which takes the focus as the page opens. */
   heading: HTMLElement | null;
   /** What fades in once the page opens: everything but its title. */
@@ -48,6 +51,8 @@ export type PageParts = {
   rows: Map<string, RowParts>;
   /** The page that's open beside this one from it, and how it was opened. */
   opened: Store<Step | null>;
+  /** Whether any of the page is in sight, or all of it is under another. */
+  inSight: Store<boolean>;
 };
 
 /** A page none of whose parts are on the screen yet. */
@@ -62,13 +67,15 @@ export function emptyParts(): PageParts {
     behindBar: null,
     barEnd: null,
     joined: null,
+    left: null,
     scroll: null,
     bar: null,
-    title: { mark: null, name: null },
+    title: { mark: null, name: null, isWritten: false },
     heading: null,
     fading: new Set(),
     rows: new Map(),
     opened: new Store<Step | null>(null),
+    inSight: new Store(true),
   };
 }
 

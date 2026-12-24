@@ -1,12 +1,11 @@
 # What does an id look like?
-Decided in #54, #106 and #334
+Decided in #54, #106, #334 and #1053
 
 **Applies when:** giving anything stored or sent an id, or reading, comparing or sorting ids.
 
 **Answer:**
 - **Every id is a UUID version 7, written as a lowercase string,** such as `019a8f4e-5c00-7a3b-8c4d-1e2f3a4b5c6d`. `newId()` in `@foyer/shared` makes one, on the Worker and in the apps.
-- **Whoever creates a thing makes its id.** The server makes members' ids. Devices make the ids of what they create, such as tasks and strokes, even offline.
-- **Calendar pages are the exception,** named by their date, such as `day:2026-11-14`, so every device agrees on them offline (`what-is-a-page.md`).
+- **Whoever creates a thing makes its id.** The server makes members' ids. Devices make the ids of what they create, such as items and lines, even offline.
 - Ids sort by when they were made, to the millisecond, by their maker's clock.
 - **Ids from one device sort in the order it made them, even within a millisecond:** an id made in the same millisecond as the last one, or after the clock went back, keeps the last id's time and adds one to its random bits, as RFC 9562's monotonic random method does.
 
@@ -19,4 +18,4 @@ Decided in #54, #106 and #334
 **Rejected:**
 - Numbers counted by the household: they need the server, so nothing could be created offline.
 - Random UUIDs (version 4): they scatter inserts across indexes.
-- 16 raw bytes: they save about 20 bytes, little next to a 1 KB stroke.
+- 16 raw bytes: they save about 20 bytes, little next to what they name.

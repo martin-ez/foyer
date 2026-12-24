@@ -6,10 +6,10 @@ import type { Pace } from "./tokens";
 export type Track = { at: readonly number[]; is: readonly number[] };
 
 /** How a view follows a motion: where it lies, its scale, how much wider and taller still than its
- *  scale it's drawn, and how much it shows. Nothing else moves, so that a move never lays the page out or
- *  paints it again. */
+ *  scale it's drawn, how many degrees it's turned, and how much it shows. Nothing else moves, so
+ *  that a move never lays the page out or paints it again. */
 export type MovedLook = Partial<
-  Record<"translateX" | "translateY" | "scale" | "widen" | "heighten" | "opacity", Track>
+  Record<"translateX" | "translateY" | "scale" | "widen" | "heighten" | "turn" | "opacity", Track>
 >;
 
 /** A look's style at one moment, as CSS writes it. */
@@ -43,10 +43,11 @@ export function trackAt({ at, is }: Track, value: number): number {
 
 /** How a view with `look` lies when its motion's value is `value`. */
 export function styleAt(look: MovedLook, value: number): MovedStyle {
-  const { translateX, translateY, scale, widen, heighten, opacity } = look;
+  const { translateX, translateY, scale, widen, heighten, turn, opacity } = look;
   const moves = [
     (translateX || translateY) &&
       `translate(${at(translateX, value)}px, ${at(translateY, value)}px)`,
+    turn && `rotate(${at(turn, value)}deg)`,
     (scale || widen || heighten) &&
       `scale(${at(scale, value, 1) * at(widen, value, 1)}, ${at(scale, value, 1) * at(heighten, value, 1)})`,
   ].filter(Boolean);

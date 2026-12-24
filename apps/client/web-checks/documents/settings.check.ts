@@ -1,10 +1,10 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, member, signIn } from "../sign-in";
 import {
   bundleBuildTimeout,
+  edgesOf,
   goTo,
   menuOf,
   openMenu,
@@ -25,7 +25,7 @@ test("Settings says who is in the household, and its own pages open from their r
   browser,
 }, testInfo) => {
   const other = await browser.newPage();
-  await signIn(other, housemate, newAppAddress);
+  await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await openNewApp(page);
   await goTo(page, "Settings");
@@ -116,7 +116,7 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
 }, testInfo) => {
   await openNewApp(page);
   const other = await browser.newPage();
-  await signIn(other, housemate, newAppAddress);
+  await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   const before = await paintOf(other);
 
@@ -144,6 +144,17 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await expect.poll(() => paintOf(other)).not.toBe(shuffled);
   await saveScreenshot(page, testInfo, "new-app-paint-richer");
   await expect(strength).toHaveValue("0.8");
+
+  await page.mouse.move(x + width - 1, y + height / 2);
+  const shown = await topOf(page);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
+  await expect.poll(() => topOf(page)).not.toBe(shown);
+  await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => topOf(page)).toBe(shown);
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await expect.poll(() => topOf(page)).not.toBe(shown);
 });
 
 test("signing out is at once, and forgets where someone was", {
@@ -156,7 +167,7 @@ test("signing out is at once, and forgets where someone was", {
 
   await page.reload();
   await expect(signInButton(page)).toBeVisible({ timeout: bundleBuildTimeout });
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
 });
 
@@ -220,7 +231,7 @@ test("a sign-in that runs out comes back to where someone was", {
 test("a household that has nothing yet says what goes in each place", async ({
   page,
 }, testInfo) => {
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   const goesHere = {
     Today: "Nothing for today. What you add here waits in your Inbox, dated today.",
@@ -245,6 +256,12 @@ async function paintOf(page: Page) {
   );
 }
 
+async function topOf(page: Page) {
+  const { left, right } = await edgesOf(page);
+  const clip = { x: left, y: 0, width: right - left, height: 80 };
+  return (await page.screenshot({ clip })).toString("base64");
+}
+
 async function boxOf(shown: Locator) {
   const box = await shown.boundingBox();
   if (!box) throw new Error("Not shown");
@@ -255,7 +272,7 @@ test("a Shortcut's key is made, copied and shown once, adds tasks, and is replac
   page,
 }, testInfo) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await goTo(page, "Settings");
   await page.getByRole("link", { name: "Shortcut" }).click();
@@ -309,7 +326,7 @@ test("a Shortcut's key that can't be read, made or copied says so, and can be tr
 }, async ({ page }) => {
   const calls = "**/foyer.capture.v1.CaptureService/*";
   const problem = page.getByRole("alert");
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await goTo(page, "Settings");
   await page.route(calls, (route) => route.abort());

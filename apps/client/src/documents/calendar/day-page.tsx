@@ -37,8 +37,9 @@ import { Words } from "../design/words";
 import { covered } from "../frame/covered";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
+import { pressedAt } from "../frame/press-point";
 import { TurnButtons, TurningPage } from "../frame/turning-page";
-import { firstOf, showCalendarAt } from "../household/calendar-at";
+import { calendarAt, calendarShows, showCalendarAt, showMonthOf } from "../household/calendar-at";
 import { clock, useClock } from "../household/clock";
 import { dayTitle } from "../household/date-words";
 import { useHousehold, useRead, useView } from "../household/household-context";
@@ -81,8 +82,8 @@ export function DayPage({ day: opened }: { day: string }) {
     () =>
       afterMoves(() => {
         const { today } = clock.get();
-        const month = firstOf(day);
-        showCalendarAt(month === firstOf(today) ? today : month, today);
+        if (calendarShows.get() === "week") showCalendarAt(day, today, calendarAt.get().from);
+        else showMonthOf(day, today);
       }),
     [day],
   );
@@ -231,7 +232,9 @@ const Day = memo(function Day({
   const parts = use(PagePartsContext);
   const styles = useStyles();
   const [paper] = useState(() => new Paper(day, day, { day }));
-  const facts = useView(({ asPlanned }) => dayFacts(asPlanned, now, day));
+  const facts = useView(
+    useCallback(({ asPlanned }: HouseholdView) => dayFacts(asPlanned, now, day), [now, day]),
+  );
   const { firstHour } = facts;
   const grid = useRef<HostInstance>(null);
   useLayoutEffect(() => {
@@ -328,10 +331,8 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
       row.style.removeProperty("opacity");
     };
   }, [parts, heldPlace]);
-  const pressed = (event: PointerEvent) => {
-    const row = rows.find(({ place }) =>
-      parts.rows.get(place)?.row?.contains(event.target as Element),
-    );
+  const pressed = (event: PointerEvent, on: Node) => {
+    const row = rows.find(({ place }) => parts.rows.get(place)?.row?.contains(on));
     if (!row?.when || editor.on.get()?.id === row.id) return;
     const isTimeless = household.view.get().item(row.id)?.budget !== undefined;
     const isPaid = isTimeless && row.tickedBy !== null;
@@ -342,7 +343,11 @@ function Tasks({ paper, day, holding }: { paper: Paper; day: string; holding: Ho
     holding.press(event, held, false);
   };
   return (
-    <View onPointerDown={({ nativeEvent }) => pressed(nativeEvent as unknown as PointerEvent)}>
+    <View
+      onPointerDown={({ nativeEvent, target }) =>
+        pressed(nativeEvent as unknown as PointerEvent, elementOf(target as HostInstance))
+      }
+    >
       <DatedRows paper={paper} rows={rows} />
     </View>
   );
@@ -434,28 +439,19 @@ const Hours = memo(function Hours({
       ? ({ place: held.place, look: held.sized ? "gone" : "pale" } as const)
       : null,
   );
-  const shown = Array.from({ length: hoursInDay - firstHour }, (_, index) => firstHour + index);
-  const add = ({ nativeEvent }: GestureResponderEvent) => {
+  const add = (event: GestureResponderEvent) => {
     if (wasTyping.current || !grid.current) return;
-    const { clientY } = nativeEvent as unknown as MouseEvent;
+    const pressed = pressedAt(event);
     const { top } = elementOf(grid.current).getBoundingClientRect();
-    const isPlace = clientY > top;
-    const minutes = isPlace ? ((clientY - top) / tall + firstHour) * 60 : usualStart;
+    const isPlace = pressed > top;
+    const minutes = isPlace ? ((pressed - top) / tall + firstHour) * 60 : usualStart;
     editor.startAt(paper, startAt(minutes), usualLength);
   };
   return (
     <View style={styles.hours}>
-      <View aria-hidden style={styles.labels}>
-        {shown.map((hour) => (
-          <Words key={hour} kind="hour" style={styles.label}>
-            {`${hour}:00`}
-          </Words>
-        ))}
-      </View>
+      <HourLabels firstHour={firstHour} />
       <View ref={grid} style={[styles.grid, day === today && styles.today]}>
-        {shown.map((hour) => (
-          <View key={hour} style={styles.hour} />
-        ))}
+        <HourLines firstHour={firstHour} />
         <Pressable
           role="button"
           aria-label="Add something at an hour"
@@ -493,6 +489,28 @@ const Hours = memo(function Hours({
     </View>
   );
 });
+
+const HourLabels = memo(function HourLabels({ firstHour }: { firstHour: number }) {
+  const styles = useStyles();
+  return (
+    <View aria-hidden style={styles.labels}>
+      {hoursFrom(firstHour).map((hour) => (
+        <Words key={hour} kind="hour" style={styles.label}>
+          {`${hour}:00`}
+        </Words>
+      ))}
+    </View>
+  );
+});
+
+const HourLines = memo(function HourLines({ firstHour }: { firstHour: number }) {
+  const styles = useStyles();
+  return hoursFrom(firstHour).map((hour) => <View key={hour} style={styles.hour} />);
+});
+
+function hoursFrom(first: number): number[] {
+  return Array.from({ length: hoursInDay - first }, (_, index) => first + index);
+}
 
 const usualStart = 9 * 60;
 

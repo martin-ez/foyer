@@ -92,7 +92,7 @@ test(
 );
 
 test(
-  "a tap on an hour starts something there, for someone to name",
+  "a tap on an hour starts something there, for someone to name, and the month counts it",
   { tag: onlyPhone },
   async ({ page }, testInfo) => {
     const day = dayFromNow(3);
@@ -109,6 +109,9 @@ test(
     await page.keyboard.press("Enter");
 
     await expect(rowOf(page, "Dentist, 10:00 to 11:00")).toBeVisible();
+    const above = page.getByRole("navigation", { name: "Pages above" });
+    await above.getByRole("button", { name: `Back to ${day.month}` }).click();
+    await expect(page.getByRole("link", { name: `${day.long}, 2 events` })).toBeVisible();
   },
 );
 

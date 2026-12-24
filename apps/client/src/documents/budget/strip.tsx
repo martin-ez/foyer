@@ -72,6 +72,7 @@ const DrawnStrip = memo(function DrawnStrip({
             strong="leftAmount"
             tone={left.isOver ? "red" : undefined}
             after={` ${left.rest}`}
+            style={styles.leftWords}
           />
         </View>
       ) : null}
@@ -107,4 +108,5 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     paddingTop: grow(7),
     paddingHorizontal: spacing.page,
   },
+  leftWords: { textAlign: "right" },
 }));

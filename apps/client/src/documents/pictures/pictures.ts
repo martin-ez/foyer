@@ -5,7 +5,7 @@ import { Store } from "../frame/store";
 import type { Household } from "../household/household";
 import type { At, Editor, Spot } from "../writing/editor";
 import type { Done } from "../writing/undo";
-import type { Photos } from "./photos";
+import type { Photos, PickedFile } from "./photos";
 
 /** The addresses a picture's files show from. */
 export type Addresses = Record<PictureFile, string>;
@@ -68,7 +68,7 @@ export class Pictures {
 
   /** Adds the pictures in some files, each as soon as it's ready, and says which of them can't be
    *  added. The caret goes to the caption of one that's added alone. */
-  async add(spot: Spot, files: readonly File[]) {
+  async add(spot: Spot, files: readonly PickedFile[]) {
     const lines: string[] = [];
     const wrong: string[] = [];
     let done: Done | null = null;

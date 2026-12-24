@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import { holdTakes } from "../../src/documents/frame/finger";
 import {
@@ -14,7 +13,7 @@ import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
 });
@@ -48,6 +47,20 @@ test("lights a line that the message about the last one would cover", async ({ p
     },
     act: () => bar.getByRole("button", { name: "Skip" }).tap(),
     arrived: () => expect(page.getByText(/^“Marta’s.*stays in your Inbox/)).toBeVisible(),
+  });
+});
+
+test("opens a space's menu", async ({ page, measure }) => {
+  await goTo(page, "Christmas");
+  const archive = page.getByRole("button", { name: "Archive", exact: true });
+
+  await measure("opens a space's menu in the new app", {
+    prepare: async () => {
+      if (await archive.isVisible()) await page.keyboard.press("Escape");
+      await expect(archive).toBeHidden();
+    },
+    act: () => page.getByRole("button", { name: "More for this space" }).tap(),
+    arrived: () => expect(archive).toBeVisible(),
   });
 });
 

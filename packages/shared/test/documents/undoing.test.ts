@@ -19,6 +19,7 @@ import {
   ItemSchema,
   type Occurrence,
   OccurrenceSchema,
+  RepeatFrom,
   WhenSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
@@ -156,9 +157,16 @@ describe("taking back what someone did", () => {
 });
 
 describe("taking back a change to a space", () => {
-  const space = (values: { colour?: string; shared?: boolean; title?: string } = {}) => {
-    const { title = "Garden", colour = "sage", shared = false } = values;
-    const facts = create(SpaceSchema, { kind: SpaceKind.ORDINARY, colour, shared });
+  type Values = {
+    colour?: string;
+    shared?: boolean;
+    showDone?: boolean;
+    archived?: boolean;
+    title?: string;
+  };
+  const space = ({ title = "Garden", ...values }: Values = {}) => {
+    const defaults = { kind: SpaceKind.ORDINARY, colour: "sage", showDone: true };
+    const facts = create(SpaceSchema, { ...defaults, ...values });
     return item({ parentId: "", position: "", title, space: facts });
   };
 
@@ -188,6 +196,34 @@ describe("taking back a change to a space", () => {
     expect(changes).toHaveLength(1);
     expect(isAsLeft(things([space({ shared: true, title: "Garden 2" })]))).toBe(true);
     expect(isAsLeft(things([space()]))).toBe(false);
+  });
+
+  it("puts back whether it shows its done tasks", () => {
+    const { changes, isAsLeft } = back(
+      things([space()]),
+      things([space({ showDone: false })]),
+      change({ case: "spaceSetShowDone", value: { spaceId: id, showDone: false } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetShowDone", value: { spaceId: id, showDone: true } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ showDone: false, colour: "plum" })]))).toBe(true);
+    expect(isAsLeft(things([space()]))).toBe(false);
+  });
+
+  it.each([true, false])("puts back whether it's archived, after archived: %s", (archived) => {
+    const { changes, isAsLeft } = back(
+      things([space({ archived: !archived })]),
+      things([space({ archived })]),
+      change({ case: "spaceSetArchived", value: { spaceId: id, archived } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetArchived", value: { spaceId: id, archived: !archived } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ archived, colour: "plum" })]))).toBe(true);
+    expect(isAsLeft(things([space({ archived: !archived })]))).toBe(false);
   });
 });
 
@@ -267,5 +303,39 @@ describe("whether something is still as someone left it", () => {
     const added = back(things([]), things([line()]), made);
     expect(added.isAsLeft(things([line({ position: "D" })]))).toBe(true);
     expect(added.isAsLeft(things([line({ text: "Two geese" })]))).toBe(false);
+  });
+
+  describe("when they changed a date or how often it comes", () => {
+    const [monthly, weekly] = ["FREQ=MONTHLY", "FREQ=WEEKLY"];
+    const { SCHEDULE, TICK } = RepeatFrom;
+    const later = create(WhenSchema, { starts: "2026-12-30" });
+    const comes = (values: Partial<Item> = {}) =>
+      things([item({ when, repeat: monthly, repeatFrom: SCHEDULE, ...values })]);
+    const setsRepeat = (repeat: string) =>
+      change({ case: "itemSetRepeat", value: { itemId: id, repeat, repeatFrom: SCHEDULE } });
+    const setsLater = change({ case: "itemSetWhen", value: { itemId: id, when: later } });
+
+    it("isn't so for how often it comes once someone changed its date", () => {
+      const undoing = back(comes(), comes({ repeat: weekly }), setsRepeat(weekly));
+      expect(undoing.isAsLeft(comes({ repeat: weekly, title: "Two geese" }))).toBe(true);
+      expect(undoing.isAsLeft(comes({ repeat: weekly, when: later }))).toBe(false);
+    });
+
+    it("isn't so for a date once someone changed how often it comes", () => {
+      const undoing = back(comes(), comes({ when: later }), setsLater);
+      expect(undoing.changes).toMatchObject([{ case: "itemSetWhen", value: { when } }]);
+      expect(undoing.changes).toHaveLength(1);
+      expect(undoing.isAsLeft(comes({ when: later, icon: "wine" }))).toBe(true);
+      expect(undoing.isAsLeft(comes({ when: later, repeat: weekly }))).toBe(false);
+      expect(undoing.isAsLeft(comes({ when: later, repeatFrom: TICK }))).toBe(false);
+    });
+
+    it("isn't so for a repeat they stopped once someone changed its date", () => {
+      const stopped = { repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED };
+      const undoing = back(comes(), comes(stopped), setsRepeat(""));
+      expect(undoing.isAsLeft(comes(stopped))).toBe(true);
+      expect(undoing.isAsLeft(comes({ ...stopped, when: later }))).toBe(false);
+      expect(undoing.isAsLeft(comes({ ...stopped, when: undefined }))).toBe(false);
+    });
   });
 });

@@ -6,8 +6,8 @@ import {
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import { stylesFrom } from "./design";
-import { grain } from "./grain";
+import { stylesFrom, useDesign } from "./design";
+import { Grain, grain } from "./grain";
 
 /** A piece of paper that lies over the page, with a line around it and a soft shadow under it. */
 export function Card({
@@ -19,9 +19,11 @@ export function Card({
   children: ReactNode;
   ref?: Ref<HostInstance>;
 }) {
+  const { radii } = useDesign();
   const styles = useStyles();
   return (
     <View {...rest} style={[styles.card, grain, style]}>
+      <Grain corners={{ borderRadius: radii.card }} />
       {children}
     </View>
   );

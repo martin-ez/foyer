@@ -135,14 +135,16 @@ function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
         case: "itemSetRepeat",
         value: { itemId: id, repeat, repeatFrom },
       });
-      if (repeatOf(was) === repeatOf(is)) add(whenOf, setsWhen);
-      else add(repeatOf, ...(repeat ? [setsWhen, setsRepeat] : [setsRepeat, setsWhen]));
+      const setsBoth = repeat ? [setsWhen, setsRepeat] : [setsRepeat, setsWhen];
+      add(datesOf, ...(repeatOf(was) === repeatOf(is) ? [setsWhen] : setsBoth));
     }
     add(iconOf, change({ case: "itemSetIcon", value: { itemId: id, icon } }));
     if (was.space) {
-      const { colour, shared } = was.space;
+      const { colour, shared, showDone, archived } = was.space;
       add(colourOf, change({ case: "spaceSetColour", value: { spaceId: id, colour } }));
       add(isShared, change({ case: "spaceSetShared", value: { spaceId: id, shared } }));
+      add(showsDone, change({ case: "spaceSetShowDone", value: { spaceId: id, showDone } }));
+      add(isArchived, change({ case: "spaceSetArchived", value: { spaceId: id, archived } }));
     }
   }
   const { parentId, position } = was;
@@ -184,12 +186,15 @@ const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
 const iconOf = (thing: Thing) => (isItem(thing) ? thing.icon : "");
 const colourOf = (thing: Thing) => (isItem(thing) ? (thing.space?.colour ?? "") : "");
 const isShared = (thing: Thing) => String(isItem(thing) && thing.space?.shared);
+const showsDone = (thing: Thing) => String(isItem(thing) && thing.space?.showDone);
+const isArchived = (thing: Thing) => String(isItem(thing) && thing.space?.archived);
 const amountOf = (thing: Thing) => String(isItem(thing) && thing.budget?.amount);
 const kindOf = (thing: Thing) => String(isItem(thing) && thing.budget?.kind);
 const kindAndPlaceOf = (thing: Thing) =>
-  [kindOf, isTask, whenOf, repeatOf, placeOf].map((read) => read(thing)).join(" ");
+  [kindOf, isTask, datesOf, placeOf].map((read) => read(thing)).join(" ");
 const whenOf = (thing: Thing) => {
   const when = isItem(thing) ? thing.when : undefined;
   return when ? `${when.starts} ${when.ends} ${when.timeZone}` : "";
 };
 const repeatOf = (thing: Thing) => (isItem(thing) ? `${thing.repeat} ${thing.repeatFrom}` : "");
+const datesOf = (thing: Thing) => `${whenOf(thing)} ${repeatOf(thing)}`;

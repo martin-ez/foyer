@@ -257,7 +257,7 @@ export class Places {
       return;
     }
     const entry = "push" in change ? change.push : change.replace;
-    const address = addressOf(lastOf(entry.trail).id, this.#browser.pathname());
+    const address = addressOf(lastOf(entry.trail).id);
     const first = this.#browser.at() === null;
     const after = "push" in change ? [] : this.#entries.slice(change.at + 1);
     this.#entries = [...this.#entries.slice(0, change.at), entry, ...after];
@@ -273,7 +273,7 @@ export class Places {
     this.#at = 0;
     this.#wanted = this.#entries;
     const { id } = lastOf(this.#wantedTrail());
-    this.#browser.replace(0, addressOf(id, this.#browser.pathname()));
+    this.#browser.replace(0, addressOf(id));
     this.#browser.entries.write(this.#entries);
   }
 }

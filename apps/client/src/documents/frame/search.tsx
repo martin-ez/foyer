@@ -12,11 +12,13 @@ import {
 import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
-import { grain } from "../design/grain";
+import { typeIn } from "../design/focus";
+import { Grain, grain } from "../design/grain";
 import type { Icon } from "../design/icons";
 import { useKeyboardHeight } from "../design/keyboard";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
+import { useTopColour } from "../design/page-look";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
 import { clipped, opensWithEnter } from "../design/views";
@@ -26,6 +28,7 @@ import { useFrame } from "./frame-context";
 import type { Found } from "./library";
 import { named } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
+import { useKeysIn } from "./page-keys";
 import { useStore } from "./store";
 
 const shown = { opacity: track(0, 1) };
@@ -54,12 +57,10 @@ export function Search({
   const [showsAll, setShowsAll] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   useOpenThing("layer", true, onClose);
+  useTopColour(isWide ? null : colours.paper);
   const field = useRef<TextInputInstance>(null);
   useLayoutEffect(() => {
-    if (!field.current) return;
-    const input = elementOf(field.current) as HTMLInputElement;
-    input.focus({ preventScroll: true });
-    input.select();
+    if (field.current) typeIn(field.current);
   }, []);
   const isOnline = useStore(library.connection.online);
   const asked = words.trim();
@@ -133,12 +134,11 @@ export function Search({
               placeholder="Search everything"
               placeholderTextColor={colours.label}
               enterKeyHint="go"
+              submitBehavior="submit"
               autoComplete="off"
               value={words}
               onChangeText={type}
-              onKeyPress={(event) => {
-                if (press(event.nativeEvent)) event.preventDefault();
-              }}
+              {...useKeysIn(field, press)}
               style={[text.menuRow, styles.input]}
             />
           </View>
@@ -185,6 +185,7 @@ function SearchPlace({ onClose, children }: { onClose: () => void; children: Rea
   if (fitOf(width) === 1) {
     return (
       <View {...it} style={[styles.search, grain]}>
+        <Grain />
         {children}
       </View>
     );

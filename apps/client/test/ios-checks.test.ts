@@ -62,6 +62,16 @@ it("runs the flows against the backend and Expo's server its variables name", as
   expect(exitCode).toBe(0);
 });
 
+it("runs all the flows when none is named", async () => {
+  const { exitCode, said } = await runChecks({
+    EXPO_PUBLIC_BACKEND_URL: `http://localhost:${await portAnswering()}`,
+    RCT_METRO_PORT: String(await portAnswering()),
+  });
+
+  expect(said).toContain("maestro given ios-checks/documents\n");
+  expect(exitCode).toBe(0);
+});
+
 it("stops, saying where, when the backend doesn't answer", async () => {
   const backend = `http://localhost:${await portNobodyAnswers()}`;
   const expoPort = String(await portAnswering());

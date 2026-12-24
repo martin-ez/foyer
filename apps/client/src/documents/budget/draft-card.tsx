@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
 import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
+import { typeIn } from "../design/focus";
 import { Picture } from "../design/picture";
+import { overWords, unseen } from "../design/views";
 import { Words } from "../design/words";
+import { useKeysIn } from "../frame/page-keys";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
 import { budgetOf, outOf } from "./budget-now";
@@ -32,7 +35,9 @@ export function DraftCard() {
   return (
     <View role="region" aria-label={name} style={styles.card}>
       <View style={styles.top}>
-        <Picture icon="pencil" size={18} tone="pencil" />
+        <View style={styles.pencil}>
+          <Picture icon="pencil" size={18} tone="pencil" />
+        </View>
         <NameField key={id} draftId={id} name={name} />
         <PictureButton
           label="Back to the plan"
@@ -64,43 +69,44 @@ export function DraftCard() {
 
 function NameField({ draftId, name }: { draftId: string; name: string }) {
   const household = useHousehold();
-  const { colours, text, grow } = useDesign();
-  const field = useRef<HTMLInputElement>(null);
+  const { text } = useDesign();
+  const styles = useStyles();
+  const field = useRef<TextInputInstance>(null);
   const [typed, setTyped] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (justStarted.get() !== draftId) return;
     justStarted.set(null);
-    field.current?.focus({ preventScroll: true });
-    field.current?.select();
+    if (field.current) typeIn(field.current);
   }, [draftId]);
   const keep = () => {
     if (typed !== null) rename(household, typed);
     setTyped(null);
   };
-  const { fontFamily, fontSize, fontWeight } = text.draftName;
+  const keys = useKeysIn(field, ({ key, isComposing }) => {
+    const isDone = key === "Escape" || (key === "Enter" && !isComposing);
+    if (isDone) field.current?.blur();
+    return isDone;
+  });
+  const shown = typed ?? name;
   return (
-    <input
-      ref={field}
-      aria-label="The draft’s name"
-      value={typed ?? name}
-      onChange={({ currentTarget }) => setTyped(currentTarget.value)}
-      onBlur={keep}
-      onKeyDown={({ key, currentTarget }) => {
-        if (key === "Enter" || key === "Escape") currentTarget.blur();
-      }}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        height: grow(32),
-        margin: 0,
-        padding: 0,
-        border: 0,
-        background: "transparent",
-        color: colours.pencil,
-        outlineOffset: 2,
-        ...({ fontFamily, fontSize, fontWeight } as object),
-      }}
-    />
+    <View style={styles.name}>
+      <Words kind="draftName" aria-hidden style={unseen}>
+        {shown || " "}
+      </Words>
+      <TextInput
+        ref={field}
+        aria-label="The draft’s name"
+        multiline
+        scrollEnabled={false}
+        enterKeyHint="done"
+        submitBehavior="blurAndSubmit"
+        value={shown}
+        onChangeText={(words) => setTyped(words.replace(/[\r\n]+/g, " "))}
+        onBlur={keep}
+        {...keys}
+        style={[text.draftName, overWords(), styles.field]}
+      />
+    </View>
   );
 }
 
@@ -117,7 +123,10 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     borderRadius: radii.list,
     backgroundColor: colours.card,
   },
-  top: { flexDirection: "row", alignItems: "center", gap: spacing.row },
+  top: { flexDirection: "row", gap: spacing.row },
+  pencil: { height: grow(32), justifyContent: "center" },
+  name: { flex: 1, minWidth: 0, marginVertical: grow(4) },
+  field: { overflow: "hidden", outlineOffset: 2 },
   close: { marginVertical: -spacing.close },
   words: { paddingBottom: spacing.mark, paddingRight: spacing.beside },
   make: {

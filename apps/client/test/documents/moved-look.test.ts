@@ -39,6 +39,7 @@ describe("styleAt", () => {
       transform: "scale(3, 2)",
     });
     expect(styleAt({ heighten: track(1, 1.5) }, 1)).toEqual({ transform: "scale(1, 1.5)" });
+    expect(styleAt({ turn: track(0, 90) }, 0.5)).toEqual({ transform: "rotate(45deg)" });
   });
 });
 
