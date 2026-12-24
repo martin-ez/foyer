@@ -140,6 +140,19 @@ export class OtherCalendars {
     });
   }
 
+  /** Shows a member's other calendars in the month too, or no longer. */
+  setInMonth(memberId: string, shown: boolean): void {
+    this.#storage.transactionSync(() => {
+      this.#sql.exec(
+        `UPDATE google_connections SET others_in_month = ?1, seq = ?2
+         WHERE member_id = ?3 AND others_in_month != ?1`,
+        shown ? 1 : 0,
+        nextSeq(this.#sql),
+        memberId,
+      );
+    });
+  }
+
   /** Has every other calendar a member shows read at the next run, as after they connect again. */
   readSoon(memberId: string): void {
     this.#sql.exec("UPDATE other_calendars SET read_at = NULL WHERE member_id = ?", memberId);

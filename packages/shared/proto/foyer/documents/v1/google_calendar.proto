@@ -26,6 +26,9 @@ service GoogleCalendarService {
   // Stops showing one of the member's other calendars, and forgets it and its events. Does nothing
   // for one that isn't shown.
   rpc HideOtherCalendar(HideOtherCalendarRequest) returns (HideOtherCalendarResponse);
+  // Shows the events of the member's other calendars in the calendar's month too, or no longer. Does
+  // nothing for a member who hasn't turned Google Calendar on.
+  rpc SetOthersInMonth(SetOthersInMonthRequest) returns (SetOthersInMonthResponse);
 }
 
 message StartConnectingRequest {
@@ -81,6 +84,12 @@ message HideOtherCalendarRequest {
 
 message HideOtherCalendarResponse {}
 
+message SetOthersInMonthRequest {
+  bool shown = 1;
+}
+
+message SetOthersInMonthResponse {}
+
 // The app a person is connecting from, which the backend returns to.
 enum ConnectingApp {
   CONNECTING_APP_UNSPECIFIED = 0;
@@ -93,6 +102,9 @@ message GoogleConnection {
   // The member it belongs to, which is also its id.
   string member_id = 1;
   GoogleConnectionState state = 2;
+  // Whether the calendar's month shows them the events of their other calendars, as its week and its
+  // days always do.
+  bool others_in_month = 3;
 }
 
 // Whether Foyer can use a member's Google account.

@@ -1154,6 +1154,27 @@ describe("other calendars", () => {
     expect(rowsRead).toBeLessThan(eventCount);
   });
 
+  it("show in the month for the one who wants them there, until they turn Google Calendar off", async () => {
+    const inMonth = async (device: Device) => {
+      await device.sync();
+      return [...device.googleConnections.values()].map(({ othersInMonth }) => othersInMonth);
+    };
+    await bens.connect();
+
+    await theStore().setOthersInMonth(ana.memberId, true);
+    expect(await inMonth(ana)).toEqual([true]);
+    expect(await inMonth(ben)).toEqual([false]);
+
+    await anas.connect();
+    expect(await inMonth(ana)).toEqual([true]);
+
+    await theStore().turnOffGoogle(ana.memberId);
+    await theStore().setOthersInMonth(ana.memberId, true);
+    expect(await inMonth(ana)).toEqual([]);
+    await anas.connect();
+    expect(await inMonth(ana)).toEqual([false]);
+  });
+
   it("goes once it's gone from the member's account", async () => {
     await theStore().showOtherCalendar(ana.memberId, work_);
     await work();
