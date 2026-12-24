@@ -56,7 +56,7 @@ name: The new app opens, signs in and shows its pages
       -EXDevMenuShowsAtLaunch: false
       -EXDevMenuShowFloatingActionButton: false
 - extendedWaitUntil:
-    visible: Settings
+    visible: .*Apple and sage stuffing.*
     timeout: 180000
 - waitForAnimationToEnd
 - takeScreenshot: new-app-opened-again-ipad

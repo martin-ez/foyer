@@ -2,7 +2,9 @@ appId: io.github.martin-ez.foyer
 name: Trying more
 ---
 - runFlow: ../steps/open.yaml
-- tapOn: Sign in without Google
+- tapOn:
+    text: Sign in without Google
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: Settings
     timeout: 180000
