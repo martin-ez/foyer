@@ -14,7 +14,6 @@ function linked(rel: string): string {
   return href;
 }
 
-/** What's served at an address of the web app, whatever the version it asks for. */
 function servedAt(address: string): Buffer {
   return readFileSync(path.join(publicFolder, pathnameOf(address)));
 }
@@ -54,9 +53,8 @@ describe("the web app's manifest", () => {
 });
 
 describe("the web app's icons", () => {
-  // Phones keep the icon they have until its address changes.
   it.each([...manifest.icons.map(({ src }) => src), linked("apple-touch-icon")])(
-    "gives %s a new address whenever the picture changes",
+    "gives %s a new address whenever the picture changes, or phones keep the old one",
     (address) => {
       expect(address).toBe(versioned(address));
     },

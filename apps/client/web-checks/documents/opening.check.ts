@@ -49,7 +49,7 @@ test(
 
     const menu = page.getByRole("button", { name: "Open the menu" });
     await expect.poll(async () => (await menu.boundingBox())?.y).toBeGreaterThanOrEqual(statusBar);
-    const add = await page.getByRole("button", { name: /^Add/ }).last().boundingBox();
+    const add = await page.getByRole("button", { name: "Add something" }).boundingBox();
     expect((add?.y ?? height) + (add?.height ?? 0)).toBeLessThanOrEqual(height - homeIndicator);
     await saveScreenshot(page, testInfo, "new-app-clear-of-screen-edges");
   },

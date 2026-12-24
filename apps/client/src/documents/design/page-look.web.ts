@@ -30,10 +30,9 @@ const sliders = `
   input[type="range"]::-moz-range-thumb { ${knob} }
 `;
 
-/** Gives the page around Foyer's own views the look of the design: behind them, the colour of what's
- *  at the window's edges, which an iPhone also gives its status bar, the browser's own parts in the
- *  light or the dark, sliders among them, a ring around what the keyboard is on, and a tint over
- *  words someone selects. */
+/** Gives the page around Foyer's own views the look of the design: the colour of what's at the
+ *  window's edges, the browser's own parts in the light or the dark, sliders among them, a ring
+ *  around what the keyboard is on, and a tint over words someone selects. */
 export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "dark" | "lines">) {
   sheet.textContent = `
     :root { color-scheme: ${dark ? "dark" : "light"}; }

@@ -12,7 +12,8 @@ export type Device = { textScale: number; top: number; bottom: number };
 let device: Device | null = null;
 let probe: HTMLElement | null = null;
 
-/** The device Foyer runs on, followed as it changes. */
+/** The device Foyer runs on, followed as it changes, also when a phone says what it keeps of its
+ *  screen only after the page opened. */
 export function useDevice(): Device {
   return useSyncExternalStore(followDevice, thisDevice);
 }
@@ -30,19 +31,17 @@ function followDevice(changed: () => void): () => void {
     device = now;
     changed();
   };
-  // A phone can say what it keeps of the screen only after the page opened, without a resize.
-  const resized = new ResizeObserver(look);
-  resized.observe(probeOfDevice(), { box: "border-box" });
+  const probeResized = new ResizeObserver(look);
+  probeResized.observe(probeOfDevice(), { box: "border-box" });
   window.addEventListener("resize", look);
   document.addEventListener("visibilitychange", look);
   return () => {
-    resized.disconnect();
+    probeResized.disconnect();
     window.removeEventListener("resize", look);
     document.removeEventListener("visibilitychange", look);
   };
 }
 
-/** An element out of sight whose size changes with everything `measured` reads from it. */
 function probeOfDevice(): HTMLElement {
   if (probe) return probe;
   probe = document.createElement("div");
