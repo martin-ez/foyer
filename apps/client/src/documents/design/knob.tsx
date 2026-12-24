@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { type GestureResponderEvent, View } from "react-native";
 import { stylesFrom, useDesign } from "./design";
+import { useFingerOn } from "./finger-on";
 import type { Sliding } from "./sliding";
 
 /** A knob in the groove it slides along. */
@@ -13,6 +14,7 @@ export function Knob({ name, says, value, least, most, step, onSlide, onSet }: S
   const from = useRef({ page: 0, value });
   const latest = useRef(value);
   latest.current = value;
+  const finger = useFingerOn();
   const valueAt = (at: number) => {
     const steps = Math.round((Math.min(most, Math.max(least, at)) - least) / step);
     return Number((least + steps * step).toFixed(6));
@@ -23,6 +25,7 @@ export function Knob({ name, says, value, least, most, step, onSlide, onSet }: S
     onSlide(next);
   };
   const take = ({ nativeEvent }: GestureResponderEvent) => {
+    finger.landed();
     const at = least + ((nativeEvent.locationX - sizes.knob / 2) / slides) * (most - least);
     from.current = { page: nativeEvent.pageX, value: at };
     slideTo(valueAt(at));
@@ -30,6 +33,10 @@ export function Knob({ name, says, value, least, most, step, onSlide, onSet }: S
   const follow = ({ nativeEvent }: GestureResponderEvent) => {
     const by = ((nativeEvent.pageX - from.current.page) / slides) * (most - least);
     slideTo(valueAt(from.current.value + by));
+  };
+  const letGo = () => {
+    finger.lifted();
+    onSet(latest.current);
   };
   const stepBy = (by: number) => {
     slideTo(valueAt(value + by));
@@ -51,8 +58,8 @@ export function Knob({ name, says, value, least, most, step, onSlide, onSet }: S
       onResponderTerminationRequest={() => false}
       onResponderGrant={take}
       onResponderMove={follow}
-      onResponderRelease={() => onSet(latest.current)}
-      onResponderTerminate={() => onSet(latest.current)}
+      onResponderRelease={letGo}
+      onResponderTerminate={letGo}
       style={styles.sliding}
     >
       <View style={styles.inside}>

@@ -5,6 +5,7 @@ import { saveScreenshot } from "../screenshot";
 import { housemate, member, signIn } from "../sign-in";
 import {
   bundleBuildTimeout,
+  edgesOf,
   goTo,
   menuOf,
   openMenu,
@@ -144,6 +145,17 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await expect.poll(() => paintOf(other)).not.toBe(shuffled);
   await saveScreenshot(page, testInfo, "new-app-paint-richer");
   await expect(strength).toHaveValue("0.8");
+
+  await page.mouse.move(x + width - 1, y + height / 2);
+  const shown = await topOf(page);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
+  await expect.poll(() => topOf(page)).not.toBe(shown);
+  await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => topOf(page)).toBe(shown);
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await expect.poll(() => topOf(page)).not.toBe(shown);
 });
 
 test("signing out is at once, and forgets where someone was", {
@@ -243,6 +255,12 @@ async function paintOf(page: Page) {
   return page.evaluate(() =>
     [...document.querySelectorAll("canvas")].map((canvas) => canvas.toDataURL()).join(),
   );
+}
+
+async function topOf(page: Page) {
+  const { left, right } = await edgesOf(page);
+  const clip = { x: left, y: 0, width: right - left, height: 80 };
+  return (await page.screenshot({ clip })).toString("base64");
 }
 
 async function boxOf(shown: Locator) {
