@@ -11,7 +11,7 @@ export const sidesClipped: ViewStyle = {};
 /** Keeps a view laid out but out of sight. */
 export const unseen: ViewStyle = { opacity: 0 };
 
-/** Lays a field that takes many lines exactly over words, which it may stand for. */
+/** Lays a field of many lines exactly over the same words, laid out under it. */
 export function overWords(): ViewStyle {
   return { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 };
 }

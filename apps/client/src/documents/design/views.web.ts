@@ -10,8 +10,8 @@ export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
 /** Keeps a view laid out but out of sight. */
 export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
 
-/** Lays a field that takes many lines exactly over words, which it may stand for. Apple's browsers
- *  leave a little room at the sides of its own words, so it reaches out by as much. */
+/** Lays a field of many lines exactly over the same words, laid out under it. Apple's browsers keep a
+ *  little room at the sides of a field's words, so it reaches out by as much. */
 export function overWords(): ViewStyle {
   const sides = CSS.supports("-webkit-touch-callout", "none") ? -sidesOnApple : 0;
   return {
