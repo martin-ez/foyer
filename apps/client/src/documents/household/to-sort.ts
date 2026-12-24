@@ -8,8 +8,7 @@ import type { Clock, HouseholdView } from "./view";
 export function toSort(view: HouseholdView, clock: Clock): string[] {
   const { inbox } = view;
   if (!inbox) return [];
-  const isLeft = (item: Item) =>
-    item.title.trim() !== "" && !(item.task && isTicked(view, item, clock));
+  const isLeft = (item: Item) => item.title.trim() !== "" && !view.tickNow(item, clock);
   const made = comingUp(view, clock, inbox.id).filter(({ item }) => isLeft(item));
   const rows = view.rowsIn(inbox.id).filter((row) => {
     if (row.is === "item") return isLeft(row.item);
@@ -17,9 +16,4 @@ export function toSort(view: HouseholdView, clock: Clock): string[] {
     return kind === LineKind.PICTURE || text.trim() !== "";
   });
   return [...made.map(({ item }) => item.id), ...rows.map(({ id }) => id)];
-}
-
-function isTicked(view: HouseholdView, item: Item, clock: Clock): boolean {
-  const now = view.occurrenceOf(item, clock);
-  return view.ticksOf(item.id).some(({ occurrence }) => occurrence === now);
 }

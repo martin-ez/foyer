@@ -39,7 +39,7 @@ import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
 import { pressedAt } from "../frame/press-point";
 import { TurnButtons, TurningPage } from "../frame/turning-page";
-import { firstOf, showCalendarAt } from "../household/calendar-at";
+import { calendarAt, calendarShows, showCalendarAt, showMonthOf } from "../household/calendar-at";
 import { clock, useClock } from "../household/clock";
 import { dayTitle } from "../household/date-words";
 import { useHousehold, useRead, useView } from "../household/household-context";
@@ -82,8 +82,8 @@ export function DayPage({ day: opened }: { day: string }) {
     () =>
       afterMoves(() => {
         const { today } = clock.get();
-        const month = firstOf(day);
-        showCalendarAt(month === firstOf(today) ? today : month, today);
+        if (calendarShows.get() === "week") showCalendarAt(day, today, calendarAt.get().from);
+        else showMonthOf(day, today);
       }),
     [day],
   );

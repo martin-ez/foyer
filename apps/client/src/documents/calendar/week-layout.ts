@@ -1,7 +1,10 @@
 import { addDays } from "@foyer/shared/documents";
 import { type Block, endOf, togetherIn } from "./day-layout";
 
-/** How many days of a week show while something is open beside them on a narrow window. */
+export const daysInWeek = 7;
+
+/** How many days of a week show on a phone, or while something is open beside them on a narrow
+ *  window. */
 export const fewDays = 3;
 
 const most = 3;
@@ -13,7 +16,7 @@ const steps = { most: 0.3, together: 0.6 };
  *  long as that shows it. */
 export function shownDays(day: string, from: string | null, isFew: boolean): string[] {
   const weekday = (new Date(`${day}T00:00Z`).getUTCDay() + 6) % 7;
-  if (!isFew) return daysFrom(addDays(day, -weekday), 7);
+  if (!isFew) return daysFrom(addDays(day, -weekday), daysInWeek);
   const stays = from !== null && from <= day && day <= addDays(from, fewDays - 1);
   return daysFrom(stays ? from : addDays(day, -1), fewDays);
 }

@@ -61,9 +61,7 @@ function later(view: HouseholdView, clock: Clock, { id }: Found): number {
   const item = view.item(id);
   if (!item) return 0;
   if (view.item(item.spaceId)?.space?.archived) return whenArchived;
-  const occurrence = item.task ? view.occurrenceOf(item, clock) : "";
-  const isDone = item.task && view.ticksOf(id).some((tick) => tick.occurrence === occurrence);
-  return isDone ? whenDone : 0;
+  return view.tickNow(item, clock) ? whenDone : 0;
 }
 
 function inOrder<Row extends { id: string }>(view: HouseholdView, pageId: string, lines: Row[]) {

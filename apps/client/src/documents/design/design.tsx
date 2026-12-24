@@ -81,6 +81,24 @@ export function designOnColumn(design: Design, hue: Hue, level: number): Design 
   return onColumn;
 }
 
+const ofDays = new WeakMap<Design, Design>();
+
+/** The design of days side by side on a page that fills a phone: that of the same days on a column,
+ *  whose words are smaller, for more of each name to fit. */
+export function designOfDays(design: Design): Design {
+  const { colours, grow, scale } = design;
+  const { hour, shortBlock } = columnSizes;
+  const { besideBlock, aboveBlock, aboveShortBlock } = columnSpacing;
+  const made: Design = ofDays.get(design) ?? {
+    ...design,
+    text: textIn(colours, scale, "column"),
+    sizes: { ...design.sizes, ...grown({ hour, shortBlock }, grow) },
+    spacing: { ...design.spacing, ...grown({ besideBlock, aboveBlock, aboveShortBlock }, grow) },
+  };
+  ofDays.set(design, made);
+  return made;
+}
+
 const onInks = new WeakMap<Design, Design>();
 
 /** The design of what lies on ink, such as the name of somewhere that something held would go. */

@@ -243,3 +243,18 @@ async function sharedSpacesInMenu(page: Page): Promise<string[]> {
   const rows = await menuOf(page).getByRole("button").allInnerTexts();
   return rows.map((row) => row.split("\n")[0] ?? "").filter((name) => names.includes(name));
 }
+
+test("a space hides its done tasks from its toolbar, and shows them again", async ({ page }) => {
+  const done = page.getByRole("button", { name: "Untick Take back the library books" });
+  await goTo(page, "Home");
+  await page.getByRole("button", { name: "Tick Take back the library books" }).click();
+  await titleOf(page, "Home").click({ position: { x: 40, y: 20 } });
+  await expect(done).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide its done tasks" }).click();
+  await expect(done).toBeHidden();
+  await expect(page.getByRole("button", { name: "Tick Take the bins out" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Show its done tasks" }).click();
+  await expect(done).toBeVisible();
+});

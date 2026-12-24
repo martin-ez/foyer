@@ -57,15 +57,17 @@ export function moveRowsToEnd(document: DocumentRows, ids: readonly string[]): C
   return moveRows(document, ids, last?.id ?? null);
 }
 
-/** Moves rows of a document one row up or down, all together. Gives no changes at its start or its
- *  end. */
+/** Moves rows of a document one row up or down, all together, past those that are `shown`. Gives no
+ *  changes at its start or its end. */
 export function stepRows(
   document: DocumentRows,
   ids: readonly string[],
   way: "up" | "down",
+  shown = document.rows,
 ): ChangeValue[] {
-  const step = stepOf(document.rows, ids, way);
-  return step ? moveRows(document, step.ids, step.after) : [];
+  const step = stepOf(shown, ids, way);
+  const inOrder = document.rows.filter(({ id }) => ids.includes(id)).map(({ id }) => id);
+  return step ? moveRows(document, inOrder, step.after) : [];
 }
 
 /** Where rows go when they move one row up or down, all together: which they are, in order, and the

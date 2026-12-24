@@ -414,6 +414,10 @@ export const sizes = {
 /** How wide a window is, in points, once it shows documents side by side: two of them, and three. */
 export const widths = { two: 700, three: 1280 } as const;
 
+/** The least width of a page, or of a phone's screen, that has room for the words of all the tools
+ *  of a space. */
+export const spaceToolsWidth = 480;
+
 /** The sizes and the space a column of a wide screen has in place of those of a page that fills a
  *  phone. */
 export const columnSizes = {

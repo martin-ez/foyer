@@ -1,19 +1,15 @@
-import { addMonths } from "@foyer/shared/documents";
-import { memo, use, useCallback, useDeferredValue, useLayoutEffect, useRef } from "react";
+import { memo, use, useCallback, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { dashedEdge, Hatching, hatched, onlyShown } from "../design/only-shown";
-import { useAround, useTurning } from "../design/turning";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
-import { TurnButtons, TurningPage } from "../frame/turning-page";
-import { calendarAt, firstOf, showCalendarAt } from "../household/calendar-at";
 import { useClock } from "../household/clock";
-import { countWords, longDayWords, monthName } from "../household/date-words";
-import { isSame, useRead } from "../household/household-context";
+import { countWords, longDayWords } from "../household/date-words";
+import { isSame } from "../household/household-context";
 import { useViewInSight } from "../household/view-in-sight";
 import { type Bar, type MonthDay, type MonthWeek, monthFacts } from "./month-facts";
 import { namesThatFit } from "./month-layout";
@@ -21,45 +17,17 @@ import { TodayCircle } from "./today-circle";
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** The calendar: a month that fills the screen, with what's on each of its days. A swipe or an arrow
- *  turns to the month before or after, and a tap on a day opens it. */
-export function MonthPage() {
-  const { today } = useClock();
-  const thisMonth = firstOf(today);
-  const month = useDeferredValue(useRead(calendarAt, ({ day }) => firstOf(day ?? today)));
-  const show = (next: string) => showCalendarAt(next === thisMonth ? today : next, today);
-  const turning = useTurning(month, (by) => show(addMonths(month, by)));
-  const sheets = useAround(month, addMonths);
-  const goToday = () => {
-    const by = [-1, 1].find((each) => addMonths(month, each) === thisMonth);
-    if (by) turning.turn(by);
-    else show(thisMonth);
-  };
-  return (
-    <TurningPage
-      seed="cal"
-      hue="calendar"
-      at={month}
-      sheets={sheets.map((id) => ({ id, ...monthName(id, today) }))}
-      turning={turning}
-      isWhole
-      buttons={
-        <TurnButtons
-          before="The month before"
-          after="The month after"
-          onTurn={turning.turn}
-          onToday={month === thisMonth ? null : goToday}
-        />
-      }
-    >
-      {(id) => <Month month={id} />}
-    </TurningPage>
-  );
-}
-
 const largeText = 1.2;
 
-const Month = memo(function Month({ month }: { month: string }) {
+/** A month that fills a phone's screen, with what's on each of its days. A tap on a day opens it. */
+export const PhoneMonth = memo(function PhoneMonth({
+  month,
+  underTitle,
+}: {
+  month: string;
+  /** How much room there is between the title and it. */
+  underTitle: number;
+}) {
   const clock = useClock();
   const styles = useStyles();
   const { edges, sizes, spacing, text, grow, scale } = useDesign();
@@ -67,7 +35,8 @@ const Month = memo(function Month({ month }: { month: string }) {
   const weeks = useViewInSight(
     useCallback(({ asPlanned }) => monthFacts(asPlanned, clock, month), [clock, month]),
   );
-  const title = edges.top + sizes.bar + sizes.underBar + Number(text.placeTitle.lineHeight);
+  const name = Number(text.placeTitle.lineHeight) + underTitle;
+  const title = edges.top + sizes.bar + sizes.underBar + name;
   const top = title + spacing.heading - grow(aboveWeekdays) + grow(weekdaysTall);
   const room = height - top - edges.bottom - grow(underMonth);
   const tall = Math.max(grow(shortestWeek), Math.floor(room / weeks.length));

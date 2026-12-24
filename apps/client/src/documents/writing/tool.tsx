@@ -35,8 +35,9 @@ export function PictureMark({
   );
 }
 
-/** A tool: a mark and a word. The word is light while nothing's set, and once something is, it's
- *  bold and says what. Behind one that's open is the colour of the space. */
+/** A tool: a mark and a word, or the mark alone where there's no room for the word. It's light while
+ *  nothing's set, and once something is, it's bold and says what. Behind one that's open is the
+ *  colour of the space. */
 export function Tool({
   mark,
   word,
@@ -48,7 +49,7 @@ export function Tool({
   onPress,
 }: {
   mark: ReactNode;
-  word: string;
+  word: string | null;
   label: string;
   isSet?: boolean;
   isOpen?: boolean;
@@ -73,14 +74,16 @@ export function Tool({
       ]}
     >
       {mark}
-      <Words
-        kind={isSet ? "toolSet" : "tool"}
-        {...(isOpen && !isSet ? { tone: "strong" } : {})}
-        numberOfLines={1}
-        style={styles.word}
-      >
-        {word}
-      </Words>
+      {word === null ? null : (
+        <Words
+          kind={isSet ? "toolSet" : "tool"}
+          {...(isOpen && !isSet ? { tone: "strong" } : {})}
+          numberOfLines={1}
+          style={styles.word}
+        >
+          {word}
+        </Words>
+      )}
     </Pressable>
   );
 }

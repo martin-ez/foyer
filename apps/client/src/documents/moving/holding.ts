@@ -146,8 +146,8 @@ export class Holding {
     const { paper, ids } = held;
     const { moves } = this.#editor;
     if (!over) moves.sayWhyTheyStay(ids);
-    else if ("spaceId" in over) moves.send(ids, over.spaceId);
-    else if ("spot" in over) this.#dropOn(over.spot, ids);
+    else if ("spaceId" in over) moves.send(ids, over.spaceId, { from: paper });
+    else if ("spot" in over) this.#dropOn(over.spot, held);
     else if ("on" in over) moves.putOnDay(paper, ids, over.on);
     else moves.land(over.paper, ids, over.place, paper);
   }
@@ -220,7 +220,7 @@ export class Holding {
     const { paper, ids } = chosen;
     const { moves } = this.#editor;
     if (paper.rules) moves.sendWithin(paper.rules, ids, placeId);
-    else moves.send(ids, placeId);
+    else moves.send(ids, placeId, { from: paper });
   }
 
   /** Deletes the chosen rows. */
@@ -239,12 +239,12 @@ export class Holding {
     return spaces.some((space) => space.id === id) ? id : null;
   }
 
-  #dropOn({ kind, id }: DropSpot, ids: readonly string[]) {
+  #dropOn({ kind, id }: DropSpot, { paper, ids }: Held) {
     const { moves } = this.#editor;
-    if (kind === "level") return moves.putAtEnd(ids, id);
+    if (kind === "level") return moves.putAtEnd(paper, ids, id);
     if (id === "today") return moves.putOnToday(ids);
     const spaceId = this.#spaceAt(id);
-    return spaceId !== null && moves.send(ids, spaceId);
+    return spaceId !== null && moves.send(ids, spaceId, { from: paper });
   }
 
   #parentOf(id = ""): string | undefined {

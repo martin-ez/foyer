@@ -7,7 +7,7 @@ import { CalendarPage } from "../calendar/calendar-page";
 import { ComingUp } from "../calendar/coming-up";
 import { DayListPage } from "../calendar/day-list-page";
 import { DayPage } from "../calendar/day-page";
-import { MonthPage } from "../calendar/month-page";
+import { PhoneCalendar } from "../calendar/phone-calendar";
 import { TodayHours } from "../calendar/today-hours";
 import { useColumn } from "../frame/column";
 import { Facts, FactsButton } from "../frame/facts";
@@ -40,7 +40,7 @@ export function HouseholdPage({ id }: { id: string }) {
   const isBeside = useColumn() !== null;
   if (id === "today") return <TodayPage />;
   if (id === hoursOfToday) return <TodayHours />;
-  if (id === "calendar") return isBeside ? <CalendarPage /> : <MonthPage />;
+  if (id === "calendar") return isBeside ? <CalendarPage /> : <PhoneCalendar />;
   if (isIsoDate(id)) return isBeside ? <DayListPage day={id} /> : <DayPage day={id} />;
   if (id === settingsIds.settings) return <SettingsPage />;
   if (id === settingsIds.paint) return <PaintPage />;

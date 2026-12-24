@@ -1,4 +1,5 @@
 import { change, newId } from "@foyer/shared/documents";
+import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { holdMoving } from "../../src/documents/design/stillness";
@@ -6,7 +7,7 @@ import { messages } from "../../src/documents/frame/messages";
 import { archiveSpace, bringBack } from "../../src/documents/household/archiving";
 import { followPages } from "../../src/documents/household/follow-pages";
 import { Paper } from "../../src/documents/writing/paper";
-import { PretendDevice } from "./pretend-device";
+import { PretendDevice, today } from "./pretend-device";
 
 const pause = 2_000;
 
@@ -283,7 +284,7 @@ describe("taking back what was done while something moves", () => {
   });
 });
 
-describe("taking back a space's colour and who sees it", () => {
+describe("taking back how a space is set", () => {
   let garden: string;
   let page: Paper;
 
@@ -367,6 +368,17 @@ describe("taking back a space's colour and who sees it", () => {
     device.editor.setSpaceShared(garden, false);
     device.editor.takeBack();
     expect(spaceOf(garden)?.shared).toBe(true);
+  });
+
+  it("shows a space's done tasks again, or hides them again", () => {
+    device.editor.setSpaceShowDone(garden, false);
+    device.editor.takeBack();
+    expect(spaceOf(garden)?.showDone).toBe(true);
+
+    device.editor.setSpaceShowDone(garden, false);
+    device.editor.setSpaceShowDone(garden, true);
+    device.editor.takeBack();
+    expect(spaceOf(garden)?.showDone).toBe(false);
   });
 
   it("keeps a space that holds something shared, says why, and goes on to what came before", () => {
@@ -523,6 +535,58 @@ describe("taking back a space's colour and who sees it", () => {
 
     expect(device.found(id)).toBeUndefined();
     expect(canTakeBack()).toBe(false);
+  });
+});
+
+describe("taking back a date or how often something comes", () => {
+  const [monthly, weekly] = ["FREQ=MONTHLY", "FREQ=WEEKLY"];
+  let task: string;
+
+  beforeEach(() => {
+    task = newId();
+    const place = { parentId: device.home, position: "a5", task: true };
+    const value = { itemId: task, title: "Rake", ...place, when: { starts: today } };
+    device.make(change({ case: "itemCreate", value }), comes(monthly));
+  });
+
+  const now = () => {
+    const { when, repeat } = device.found(task) ?? {};
+    return [when?.starts, repeat];
+  };
+  const comes = (repeat: string) =>
+    change({
+      case: "itemSetRepeat",
+      value: { itemId: task, repeat, repeatFrom: RepeatFrom.SCHEDULE },
+    });
+  const goesTo = (starts: string) =>
+    change({ case: "itemSetWhen", value: { itemId: task, when: { starts } } });
+
+  it("puts back how often it came, and then its date", () => {
+    device.editor.make(goesTo("2026-12-30"));
+    device.editor.make(comes(weekly));
+
+    device.editor.takeBack();
+    expect(now()).toEqual(["2026-12-30", monthly]);
+    device.editor.takeBack();
+    expect(now()).toEqual([today, monthly]);
+  });
+
+  it("leaves both, and says so, once someone else changed the date", () => {
+    device.editor.make(comes(weekly));
+    device.make(goesTo("2026-12-30"));
+
+    device.editor.takeBack();
+    expect(now()).toEqual(["2026-12-30", weekly]);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it("leaves both, and says so, once someone else changed how often it comes", () => {
+    device.editor.make(goesTo("2026-12-30"));
+    device.make(comes(weekly));
+
+    device.editor.takeBack();
+    expect(now()).toEqual(["2026-12-30", weekly]);
+    expect(messages.shown.get()?.words).toContain("changed since");
   });
 });
 
