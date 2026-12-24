@@ -1,18 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { type DayWords, dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   fingerOn,
   menuOf,
   middleOf,
+  openApp,
   openMenu,
-  openNewApp,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
+import { type DayWords, dayFromNow } from "./days";
 import { headingOf, hourTall, pointAt } from "./week";
 
 const [yesterday, today, tomorrow, after, third] = [-1, 0, 1, 2, 3].map(dayFromNow) as [
@@ -25,7 +25,7 @@ const [yesterday, today, tomorrow, after, third] = [-1, 0, 1, 2, 3].map(dayFromN
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  await openApp(page);
   await openMenu(page);
   await menuOf(page).getByRole("button", { name: "Calendar" }).click();
   await expect(titleOf(page, today.month)).toBeVisible();
@@ -35,10 +35,10 @@ test(
   "a phone's calendar goes from the month to three days, which turn by three, and back",
   { tag: onlyPhone },
   async ({ page }, testInfo) => {
-    await saveScreenshot(page, testInfo, "new-app-phone-month-with-week");
+    await saveScreenshot(page, testInfo, "phone-month-with-week");
     await show(page, "Week");
     await expectDays(page, [yesterday, today, tomorrow]);
-    await saveScreenshot(page, testInfo, "new-app-phone-week");
+    await saveScreenshot(page, testInfo, "phone-week");
 
     const { width = 0, height = 0 } = page.viewportSize() ?? {};
     const finger = await fingerOn(page);
@@ -79,7 +79,7 @@ test(
     await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
     await page.keyboard.type("Dentist");
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-phone-week-named");
+    await saveScreenshot(page, testInfo, "phone-week-named");
     await page.keyboard.press("Enter");
     const dentist = rowOf(page, "Dentist, 8:00 to 9:00");
     await expect(dentist).toBeVisible();
@@ -102,7 +102,7 @@ test(
     await expectDays(page, [2, 3, 4].map(dayFromNow));
     const next = await pointAt(page, third, 9.5);
     await finger.slideTo(next.x, next.y);
-    await saveScreenshot(page, testInfo, "new-app-phone-week-held");
+    await saveScreenshot(page, testInfo, "phone-week-held");
     await finger.up();
     await expect(rowOf(page, "Dentist, 9:00 to 10:00")).toBeInViewport();
     await page.getByRole("button", { name: "Undo" }).click();

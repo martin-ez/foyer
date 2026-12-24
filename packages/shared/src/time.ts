@@ -19,17 +19,32 @@ export function timeOfDay(minutes: number): string {
   return `${pad(Math.floor(within / 60))}:${pad(within % 60)}`;
 }
 
+/** The day a moment, in milliseconds since 1970, falls on in a time zone, an IANA name such as
+ *  "Europe/Madrid", as an ISO 8601 date. A time zone that isn't known counts as UTC. */
+export function dayIn(at: number, timeZone: string): string {
+  return dayOf(partsIn(at, timeZone));
+}
+
 /** How many minutes after the start of `date` a moment, in milliseconds since 1970, is in a time
  *  zone, an IANA name such as "Europe/Madrid": negative on a day before, and a day or more on a day
  *  after. A time zone that isn't known counts as UTC. */
 export function minutesIntoDay(at: number, date: string, timeZone: string): number {
-  const parts = Object.fromEntries(
+  const parts = partsIn(at, timeZone);
+  return daysBetween(date, dayOf(parts)) * 1440 + Number(parts.hour) * 60 + Number(parts.minute);
+}
+
+type Parts = Record<string, string>;
+
+function dayOf({ year, month, day }: Parts): string {
+  return `${year}-${month}-${day}`;
+}
+
+function partsIn(at: number, timeZone: string): Parts {
+  return Object.fromEntries(
     formatIn(timeZone)
       .formatToParts(at)
       .map(({ type, value }) => [type, value]),
   );
-  const day = `${parts.year}-${parts.month}-${parts.day}`;
-  return daysBetween(date, day) * 1440 + Number(parts.hour) * 60 + Number(parts.minute);
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();

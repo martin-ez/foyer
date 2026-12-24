@@ -41,13 +41,12 @@ export function freeSpaceName(name: string, names: Iterable<string>): string {
   if (!taken.has(name.toLowerCase())) return name;
   for (let number = 2; ; number++) {
     const suffix = ` ${number}`;
-    const numbered = `${limitSpaceName(name, spaceNameLimit - suffix.length).trimEnd()}${suffix}`;
+    const numbered = `${startOf(name, spaceNameLimit - suffix.length).trimEnd()}${suffix}`;
     if (!taken.has(numbered.toLowerCase())) return numbered;
   }
 }
 
-/** The start of `name`, cut to at most `limit` characters, counted as code points. */
-export function limitSpaceName(name: string, limit = spaceNameLimit): string {
+function startOf(name: string, limit: number): string {
   const points = codePoints(name);
   return points.length > limit ? points.slice(0, limit).join("") : name;
 }

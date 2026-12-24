@@ -2,7 +2,6 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   billsInOrder,
-  budgetKindName,
   budgetStrip,
   nextDue,
   partsOf,
@@ -19,8 +18,6 @@ import {
 import { type Item, ItemSchema, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { describe, expect, it } from "vitest";
-import { type BudgetKindName, budgetSums } from "../../src/budget";
-import { paidOffBefore, workOutDebt as workOutToday } from "../../src/debt";
 
 const { INCOME, EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
 const today = "2026-12-22";
@@ -112,42 +109,21 @@ describe("the Budget", () => {
     expect(reading.out).toBe(0);
   });
 
-  it("comes to the same as today's Budget, to the cent", () => {
-    const rules = [
-      ...["FREQ=WEEKLY", "FREQ=WEEKLY;INTERVAL=2", "FREQ=WEEKLY;INTERVAL=7"],
-      ...["FREQ=MONTHLY", "FREQ=MONTHLY;BYMONTHDAY=1,15", "FREQ=MONTHLY;INTERVAL=3"],
-      ...["FREQ=MONTHLY;BYDAY=-1FR", "FREQ=YEARLY", "FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=1"],
-    ];
-    const amounts = [0, 1, 6, 99, 14_50, 36_99, 1_234_567, 10_000_000_000_000];
-    const kinds = [INCOME, EXPENSE, DEBT, SUBSCRIPTION];
-    const items = kinds.flatMap((kind) =>
-      rules.flatMap((repeat) =>
-        amounts.map((amount) => item(`${kind} ${repeat} ${amount}`, kind, amount, { repeat })),
-      ),
+  it("counts a Debt paid off before the month as nothing, and only a Debt", () => {
+    const paid = item("paid", DEBT, 250_00);
+    const owed = item("owed", DEBT, 120_00);
+    const reading = read(
+      [paid, owed, item("Rent", EXPENSE, 900_00)],
+      [],
+      [
+        statement("paid", "2026-10-05", 100_00, 0),
+        statement("owed", "2026-10-05", 5_000_00, 0),
+        statement("Rent", "2026-10-05", 0, 0),
+      ],
     );
-    items.push(...amounts.map((amount) => item(`Budget ${amount}`, BUDGET, amount)));
-    const loans = items.filter(({ budget }) => budget?.kind === DEBT);
-    const statements = loans.flatMap(({ id }, index) => {
-      return index % 3 === 0 ? [] : [statement(id, "2026-10-05", index * 1_000, index * 10)];
-    });
-
-    const reading = read(items, [], statements);
-    const ofToday = budgetSums(
-      items.map(({ id, budget, repeat, when }) => {
-        const debt = { amount: budget?.amount ?? 0n, repeat, date: when?.starts ?? "" };
-        const own = statements.filter(({ itemId }) => itemId === id);
-        const as = own.map(({ on, balance, rate }) => ({ id, on, balance, rate, setAt: 0 }));
-        return {
-          budgetKind: budgetKindName(budget?.kind ?? INCOME) as BudgetKindName,
-          ...{ amount: debt.amount, repeat, paidOff: paidOffBefore(debt, as, today) },
-        };
-      }),
-    );
-    for (const { kind, sum } of reading.sections) {
-      expect(sum).toBe(ofToday[budgetKindName(kind) as BudgetKindName]);
-    }
-    expect([reading.income, reading.out]).toEqual([ofToday.income, ofToday.out]);
-    expect(reading.paidOff.size).toBeGreaterThan(0);
+    expect([...reading.paidOff]).toEqual(["paid"]);
+    expect(sectionOf(reading, DEBT).sum).toBe(120_00);
+    expect(reading.out).toBe(1_020_00);
   });
 
   it("counts a rule with a shorter month's last day as any other month's", () => {
@@ -274,20 +250,12 @@ describe("bills", () => {
 describe("a Debt", () => {
   const card = item("card", DEBT, 250_00, { when: { starts: "2026-12-29" } });
 
-  it("is worked out from its latest statement, as today's Budget does", () => {
+  it("is worked out from its latest statement", () => {
     const statements = [statement("card", "2026-11-29", 4_120_00, 19_90)];
-    const worked = workOutDebt(card, statements, today);
-    expect(worked).toMatchObject({
+    expect(workOutDebt(card, statements, today)).toMatchObject({
       balance: 4_120_00,
       payoff: { kind: "paid-off", month: "2028-08", interest: 732_81 },
     });
-    expect(worked).toEqual(
-      workOutToday(
-        { amount: 250_00, repeat: "FREQ=MONTHLY", date: "2026-12-29" },
-        [{ id: "a", on: "2026-11-29", balance: 4_120_00, rate: 19_90, setAt: 0 }],
-        today,
-      ),
-    );
   });
 
   it("is paid on a shorter month's last day", () => {

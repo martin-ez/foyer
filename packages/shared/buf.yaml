@@ -7,11 +7,30 @@ lint:
   use:
     - STANDARD
 breaking:
-  # Fields can be removed once their number and name are reserved, which the default rules forbid.
-  # Calls travel in JSON too, so names count as much as numbers. Calls, services and packages are
-  # never removed, because an older app may still make them.
+  # Fields can be removed once their number and name, which JSON uses, are reserved. The default
+  # rules forbid that. Calls and services are never removed, as an older app may still make them, nor
+  # is a package until no device has an app that uses it.
   use:
     - WIRE_JSON
     - RPC_NO_DELETE
     - PACKAGE_SERVICE_NO_DELETE
     - PACKAGE_NO_DELETE
+  ignore_only:
+    # The paper app's packages. No device has that app any more, and these lines do nothing once
+    # main has none of the packages.
+    PACKAGE_NO_DELETE:
+      - proto/foyer/budget
+      - proto/foyer/calendar
+      - proto/foyer/debt
+      - proto/foyer/event
+      - proto/foyer/image
+      - proto/foyer/ink
+      - proto/foyer/item
+      - proto/foyer/lists
+      - proto/foyer/page
+      - proto/foyer/space
+      - proto/foyer/sticker
+      - proto/foyer/sync
+      - proto/foyer/task
+      - proto/foyer/text
+      - proto/foyer/usage

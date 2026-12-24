@@ -2,7 +2,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
-import { dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   goTo,
@@ -10,37 +9,38 @@ import {
   menuOf,
   openAddress,
   openAddressOf,
+  openApp,
   openMenu,
-  openNewApp,
   rowOf,
   stopTyping,
   titleOf,
-} from "./new-app";
+} from "./app";
+import { dayFromNow } from "./days";
 import { addPictures, openedPicture, picturesOn } from "./photos";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 30_000);
 });
 
-test("the new app opens on Today once someone signs in", async ({ page }, testInfo) => {
+test("the app opens on Today once someone signs in", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible({
     timeout: bundleBuildTimeout,
   });
-  await saveScreenshot(page, testInfo, "new-app-signed-out");
+  await saveScreenshot(page, testInfo, "signed-out");
 
   await signIn(page, member);
 
   await expect(titleOf(page, "Today")).toBeVisible();
   await expect(page).toHaveURL("/today");
   await expect(page).toHaveTitle("Today · Foyer");
-  await saveScreenshot(page, testInfo, "new-app-today");
+  await saveScreenshot(page, testInfo, "today");
 });
 
 test("an old link to the calendar opens Today, and the calendar stays open once reloaded", async ({
   page,
 }) => {
-  await openNewApp(page);
+  await openApp(page);
   await page.goto("/calendar");
   await expect(titleOf(page, "Today")).toBeVisible();
   await expect(page).toHaveURL("/today");
@@ -55,11 +55,11 @@ test("an old link to the calendar opens Today, and the calendar stays open once 
   await expect(titleOf(page, "Today")).toBeVisible();
 });
 
-test("the new app looks as its boards do in the dark", async ({ page }, testInfo) => {
+test("the app looks as its boards do in the dark", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
-  await saveScreenshot(page, testInfo, "new-app-today-dark");
+  await saveScreenshot(page, testInfo, "today-dark");
 });
 
 test("the page is light or dark as Foyer is before any of its code has loaded", async ({
@@ -88,7 +88,7 @@ test(
     tag: onlyPhone,
   },
   async ({ page }, testInfo) => {
-    await openNewApp(page);
+    await openApp(page);
     const { height = 0 } = page.viewportSize() ?? {};
     const statusBar = 59;
     const homeIndicator = 34;
@@ -102,14 +102,14 @@ test(
     await expect.poll(async () => (await menu.boundingBox())?.y).toBeGreaterThanOrEqual(statusBar);
     const add = await page.getByRole("button", { name: "Add something" }).boundingBox();
     expect((add?.y ?? height) + (add?.height ?? 0)).toBeLessThanOrEqual(height - homeIndicator);
-    await saveScreenshot(page, testInfo, "new-app-clear-of-screen-edges");
+    await saveScreenshot(page, testInfo, "clear-of-screen-edges");
   },
 );
 
 test("the colour at the top of the page goes on into the phone's status bar", {
   tag: onlyPhone,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   await expectTopToGoOn(page);
 
   for (const place of ["Inbox", "Garden", "Calendar"]) {
@@ -136,7 +136,7 @@ test("the colour at the top of the page goes on into the phone's status bar", {
 test("a place's paint goes on to the screen's edge on a phone that lets the page reach it", {
   tag: onlyPhone,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   await expectTopToGoOn(page);
 
   const browser = await page.context().newCDPSession(page);
@@ -148,7 +148,7 @@ test("a place's paint goes on to the screen's edge on a phone that lets the page
 test("what opens over a page gives the phone's status bar its colour too, until it closes", {
   tag: onlyPhone,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   await openMenu(page);
   await menuOf(page).getByRole("button", { name: "Search" }).click();
   const search = page.getByRole("dialog", { name: "Search" });
@@ -217,7 +217,7 @@ async function furthestFromStatusBar(topOfPage: string): Promise<number> {
   return Math.max(...apart);
 }
 
-test("the new app's button signs in with Google and comes back to the new app", {
+test("the app's button signs in with Google and comes back to the app", {
   tag: oneViewport,
 }, async ({ page }) => {
   await page.route("**/auth/google?*", (route) => route.abort());
@@ -231,18 +231,18 @@ test("the new app's button signs in with Google and comes back to the new app", 
   expect(searchParams.get("return")).toBe("/");
 });
 
-test("the new app says why signing in didn't work", async ({ page }, testInfo) => {
+test("the app says why signing in didn't work", async ({ page }, testInfo) => {
   await signIn(page, "someone@example.com");
 
   await expect(page.getByRole("alert")).toHaveText(
     "That Google account isn’t part of this household. Try another one.",
     { timeout: bundleBuildTimeout },
   );
-  await saveScreenshot(page, testInfo, "new-app-another-account");
+  await saveScreenshot(page, testInfo, "another-account");
   await expect(page).toHaveURL("/");
 });
 
-test("the new app tries again when the backend couldn't be reached", {
+test("the app tries again when the backend couldn't be reached", {
   tag: oneViewport,
 }, async ({ page }) => {
   await page.route("**/foyer.session.v1.SessionService/*", (route) => route.abort());
@@ -256,7 +256,7 @@ test("the new app tries again when the backend couldn't be reached", {
   await expect(titleOf(page, "Today")).toBeVisible();
 });
 
-test("the new app opens as whoever was signed in when the backend can't be reached", {
+test("the app opens as whoever was signed in when the backend can't be reached", {
   tag: oneViewport,
 }, async ({ page }) => {
   await signIn(page, member);
@@ -271,7 +271,7 @@ test("the new app opens as whoever was signed in when the backend can't be reach
 test("an address opens the page it names, with the pages above it to go back to", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   await openAddressOf(page, "Roast goose");
   await expect(titleOf(page, "Roast goose")).toBeVisible();
   await page.goBack();
@@ -285,7 +285,7 @@ test("an address opens the page it names, with the pages above it to go back to"
 test("an address from before the household switched opens the page it names", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await openNewApp(page);
+  await openApp(page);
   const id = await idOf(page, "Roast goose");
   for (const address of [`new/${id}`, `?open=${id}`, `spaces/${id}`]) {
     await openAddress(page, address);
@@ -304,10 +304,10 @@ test("an address that names nothing opens Today and says so", {
   await expect(page.getByRole("status")).toHaveText("There’s nothing at that address");
 });
 
-test("the new app opens where someone left it, and on Today after an hour", {
+test("the app opens where someone left it, and on Today after an hour", {
   tag: oneViewport,
 }, async ({ page, context }) => {
-  await openNewApp(page);
+  await openApp(page);
   await openAddressOf(page, "Order the goose");
   await expect(titleOf(page, "Order the goose")).toBeVisible();
 

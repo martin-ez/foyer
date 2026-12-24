@@ -21,8 +21,8 @@ export type RepeatRule =
   | { frequency: "monthly"; interval: number; on: MonthlyOn | null }
   | { frequency: "yearly"; interval: number; on: { month: number; day: number } | null };
 
-/** A rule with what only the new app takes, all of which can be left out. `RepeatRule` is what
- *  today's app takes, and `parseRepeat` reads no more than that. */
+/** A rule with the parts that say which days it falls on more exactly and when it ends, all of which
+ *  can be left out. `parseRepeat` reads none of them. */
 export type SeriesRule = RepeatRule & {
   /** A month without the rule's day, such as the 31st, has it on its last day, and isn't skipped. */
   orLastDay?: boolean;
@@ -36,9 +36,6 @@ export type SeriesRule = RepeatRule & {
 
 /** Where a repeating task's next date comes from: its rule's own dates, or the day it's ticked. */
 export type RepeatFrom = "schedule" | "completion";
-
-/** The largest interval a rule can have, such as every 999 days. */
-export const repeatIntervalLimit = 999;
 
 /** A rule from an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU", or null when Foyer can't repeat
  *  by it: one with a part Foyer doesn't take, such as COUNT, or a day that never comes. */

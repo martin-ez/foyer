@@ -6,12 +6,12 @@ import {
   dragByDots,
   goTo,
   menuOf,
-  openNewApp,
+  openApp,
   pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
 import { showTouchKeyboard } from "./touch-keyboard";
 
 const [iPad, computer] = [
@@ -21,7 +21,7 @@ const [iPad, computer] = [
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  await openApp(page);
 });
 
 test(
@@ -35,7 +35,7 @@ test(
     await openFrom(page, "Dinner menu", "Roast goose");
     await openFrom(page, "Roast goose", "Apple and sage stuffing");
     await expect.poll(() => columnsOf(page)).toEqual(["Roast goose", "Apple and sage stuffing"]);
-    await saveScreenshot(page, testInfo, "new-app-levels");
+    await saveScreenshot(page, testInfo, "levels");
 
     await page.getByRole("button", { name: "Go to Dinner menu" }).click();
     await expect.poll(() => columnsOf(page)).toEqual(["Dinner menu", "Roast goose"]);
@@ -69,7 +69,7 @@ test(
     await openFrom(page, "Dinner menu", "Roast goose");
     const all = ["Christmas", "Dinner menu", "Roast goose"];
     await expect.poll(() => columnsOf(page)).toEqual(all);
-    await saveScreenshot(page, testInfo, "new-app-three-columns");
+    await saveScreenshot(page, testInfo, "three-columns");
     await page.setViewportSize(iPad);
     await expect.poll(() => columnsOf(page)).toEqual(all.slice(1));
     await page.setViewportSize({ width: 390, height: 780 });
@@ -132,7 +132,7 @@ test(
     const message = page.getByRole("status").getByText("Nothing is called");
     await expect(message).toBeVisible();
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-message-over-keyboard");
+    await saveScreenshot(page, testInfo, "message-over-keyboard");
 
     const { y = 0, height = 0 } = (await message.boundingBox()) ?? {};
     expect(y + height).toBeLessThan((page.viewportSize()?.height ?? 0) - keyboardHeight);
@@ -160,7 +160,7 @@ test(
 
     const strip = menuOf(page);
     await dragByDots(page, shelf, strip.getByRole("button", { name: "Home" }), () =>
-      saveScreenshot(page, testInfo, "new-app-dragged-to-a-space"),
+      saveScreenshot(page, testInfo, "dragged-to-a-space"),
     );
     await expect(says).toContainText(/“Clear a shelf.*” is in Home/);
     await undo.click();

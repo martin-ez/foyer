@@ -1,11 +1,11 @@
 import { registerRootComponent } from "expo";
+import { App } from "./app";
 import { keepAppFiles } from "./app-files";
 import { coloursIn } from "./design/colours";
 import { loadFonts } from "./design/fonts";
 import { lookOfPage } from "./design/page-look";
 import { lines } from "./design/tokens";
 import { addressNow } from "./frame/address";
-import { NewApp } from "./new-app";
 import { forgetPaperApp } from "./paper-app";
 import { isDark, look } from "./settings/look";
 
@@ -18,6 +18,6 @@ if (address !== location.pathname + location.search) {
 const dark = isDark(look.get(), window.matchMedia("(prefers-color-scheme: dark)").matches);
 lookOfPage({ colours: coloursIn(dark), dark, lines });
 loadFonts();
-registerRootComponent(NewApp);
+registerRootComponent(App);
 keepAppFiles();
 forgetPaperApp();

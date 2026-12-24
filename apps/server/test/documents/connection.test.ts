@@ -144,7 +144,7 @@ async function failStorage(problem: string): Promise<void> {
 }
 
 describe("opening a connection", () => {
-  it("welcomes a member, who is in the new store from then on", async () => {
+  it("welcomes a member, who is in the household from then on", async () => {
     const connection = await connect(alex);
 
     expect(await connection.next("welcome")).toMatchObject({ memberId: alex.memberId });

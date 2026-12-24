@@ -1,6 +1,6 @@
 import { budgetAmountLimit, timesAYear } from "./budget";
 import { addDays, addMonths, daysBetween, isIsoDate, monthOf } from "./dates";
-import { occurrenceAfter, parseRepeat, type SeriesRule } from "./repeat";
+import { occurrenceAfter, type SeriesRule } from "./repeat";
 
 /** The highest yearly rate a Debt can have, in hundredths of a percent: 1,000%. */
 export const debtRateLimit = 100_000;
@@ -25,7 +25,7 @@ export function debtRateProblem(rate: number): string | null {
   return null;
 }
 
-/** A Debt's statement, as `workOutDebt` reads it: its day, its balance in minor units, its yearly
+/** A Debt's statement, as `workOutDebtBy` reads it: its day, its balance in minor units, its yearly
  *  rate in hundredths of a percent or undefined to keep the one before, and when it was set, in
  *  milliseconds since 1970, which orders statements on the same day. */
 export type DebtStatementOn = {
@@ -56,16 +56,6 @@ export type DebtPayoff =
 /** Works out a Debt on `today` from its latest statement then and the payments due since, ticked or
  *  not, each adding the interest it covers at a twelfth of the yearly rate a month. Null without
  *  such a statement, a rate, or a rule and due date it can count. */
-export function workOutDebt(
-  debt: { amount: number | bigint; repeat: string; date: string },
-  statements: Iterable<DebtStatementOn>,
-  today: string,
-): DebtWorkedOut | null {
-  const rule = parseRepeat(debt.repeat);
-  return rule && workOutDebtBy(rule, debt, statements, today);
-}
-
-/** Works out a Debt whose rule is already read, as `workOutDebt` says. */
 export function workOutDebtBy(
   rule: SeriesRule,
   debt: { amount: number | bigint; date: string },
@@ -120,17 +110,8 @@ export function workOutDebtBy(
   return { balance: Number(owedToday), thisMonth: numbers(thisMonth), payoff };
 }
 
-/** Whether a Debt was paid off before the month of `day`: its last payment, as `workOutDebt` works
- *  it out on `day`, came in an earlier month. False when nothing can be worked out yet. */
-export function paidOffBefore(
-  debt: { amount: number | bigint; repeat: string; date: string },
-  statements: Iterable<DebtStatementOn>,
-  day: string,
-): boolean {
-  return wasPaidOffBefore(workOutDebt(debt, statements, day), day);
-}
-
-/** Whether a Debt worked out on `day` was paid off before its month, as `paidOffBefore` says. */
+/** Whether a Debt worked out on `day` was paid off before its month: its last payment came in an
+ *  earlier one. False when nothing could be worked out. */
 export function wasPaidOffBefore(worked: DebtWorkedOut | null, day: string): boolean {
   const payoff = worked?.payoff;
   return payoff?.kind === "paid-off" && payoff.month < monthOf(day);

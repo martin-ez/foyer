@@ -1,7 +1,7 @@
 import { measureOpens } from "../measure";
 
 measureOpens({
-  name: "the new app",
+  name: "Foyer",
   address: "/",
   watch: watchForPage,
   untilOpen: async (page) => {

@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["fonttools[woff]==4.69.1", "skia-pathops==0.9.2"]
 # ///
-"""`uv run apps/client/scripts/cut-documents-fonts.py` cuts the new app's fonts for the iPad from the
+"""`uv run apps/client/scripts/cut-documents-fonts.py` cuts the app's fonts for the iPad from the
 web's: a TrueType file for each weight and slant, since iPadOS can't thicken or slant one itself."""
 
 import math

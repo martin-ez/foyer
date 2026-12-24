@@ -1,18 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import { saveScreenshot } from "../screenshot";
-import { holdingFingerOn, type Place } from "./fingers";
 import {
   bundleBuildTimeout,
   goTo,
   hasColumns,
   menuOf,
-  openNewApp,
+  openApp,
   rowOf,
   stopTyping,
   tapIn,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
+import { holdingFingerOn, type Place } from "./fingers";
 
 const seeds = "Order seeds for spring";
 const pots = "Bring the lemon pots inside";
@@ -20,7 +20,7 @@ const beds = "Beds for next year";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Garden");
 });
 
@@ -29,7 +29,7 @@ test("a held line goes where it's dragged, and Undo brings it back", async ({ pa
   const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
   await finger.hold(from);
   await finger.drag({ x: from.x, y: to.y - 30 }, 320);
-  await saveScreenshot(page, testInfo, "new-app-held");
+  await saveScreenshot(page, testInfo, "row-held");
   await finger.lift();
   await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -64,7 +64,7 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
   await page.touchscreen.tap(other.x, other.y);
   await expect(tools.getByText("2 selected")).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-chosen");
+  await saveScreenshot(page, testInfo, "chosen");
 
   await tools.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("status")).toContainText("2 lines deleted");
@@ -98,7 +98,7 @@ test("an item is linked by its name, and says where it's mentioned", async ({ pa
   const list = page.getByRole("listbox", { name: "What to link" });
   await expect(list.getByRole("option", { name: /Boiler service/ })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-linking");
+  await saveScreenshot(page, testInfo, "linking");
   await page.keyboard.press("Enter");
   await stopTyping(page);
 

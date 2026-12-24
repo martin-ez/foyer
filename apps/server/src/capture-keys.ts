@@ -1,4 +1,4 @@
-import { itemTitleProblem, newId } from "@foyer/shared";
+import { newId, titleProblem } from "@foyer/shared/documents";
 import { isOnAllowlist } from "./allowlist";
 import { utcDay } from "./days";
 import { hashSecret, newSecret } from "./secrets";
@@ -99,7 +99,7 @@ export class CaptureKeys {
     const captures = found.captures_day === today ? found.captures : 0;
     if (captures >= dailyCaptureLimit) return "limited";
     const trimmed = title.trim();
-    const problem = itemTitleProblem(trimmed);
+    const problem = trimmed === "" ? "A title can't be blank." : titleProblem(trimmed);
     if (problem) return { problem };
     this.#storage.transactionSync(() => {
       sql.exec(
