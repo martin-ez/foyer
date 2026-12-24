@@ -121,17 +121,28 @@ test("the colour at the top of the page goes on into the phone's status bar", {
   await goTo(page, "Today");
   await rowOf(page, "Pay the plumber").click();
   await expect(titleOf(page, "Pay the plumber")).toBeVisible();
-  const besideItsPaint = { from: 250 };
-  await expectTopToGoOn(page, besideItsPaint);
+  await expectTopToGoOn(page);
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await expectTopToGoOn(page, besideItsPaint);
+  await expectTopToGoOn(page);
   await page.goBack();
   await expect(titleOf(page, "Today")).toBeVisible();
   await expectTopToGoOn(page);
 
   await openWithoutCode(page);
   await expectTopToGoOn(page);
+});
+
+test("a place's paint goes on to the screen's edge on a phone that lets the page reach it", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await openNewApp(page);
+  await expectTopToGoOn(page);
+
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 24 } });
+
+  await expect.poll(() => topApartFromStatusBar(page)).toBeGreaterThan(10);
 });
 
 test("what opens over a page gives the phone's status bar its colour too, until it closes", {
@@ -170,19 +181,18 @@ async function openWithCode(page: Page) {
   await page.reload();
 }
 
-async function expectTopToGoOn(
-  page: Page,
-  { from = 0, to = page.viewportSize()?.width ?? 0 }: { from?: number; to?: number } = {},
-) {
-  const clip = { x: from, y: 0, width: to - from, height: 1 };
-  const apart = async () => {
-    const top = await page.screenshot({ clip, scale: "css" });
-    return page.evaluate(furthestFromStatusBar, top.toString("base64"));
-  };
-  await expect.poll(apart).toBeLessThan(6);
+async function expectTopToGoOn(page: Page, { to }: { to?: number } = {}) {
+  await expect.poll(() => topApartFromStatusBar(page, to)).toBeLessThan(6);
+}
+
+async function topApartFromStatusBar(page: Page, to = page.viewportSize()?.width ?? 0) {
+  const clip = { x: 0, y: 0, width: to, height: 1 };
+  const top = await page.screenshot({ clip, scale: "css" });
+  return page.evaluate(furthestFromStatusBar, top.toString("base64"));
 }
 
 async function furthestFromStatusBar(topOfPage: string): Promise<number> {
+  const wideEnoughToHideGrain = 30;
   const picture = new Image();
   picture.src = `data:image/png;base64,${topOfPage}`;
   await picture.decode();
@@ -194,10 +204,15 @@ async function furthestFromStatusBar(topOfPage: string): Promise<number> {
   context.fillRect(picture.width, 0, 1, 1);
   context.drawImage(picture, 0, 0);
   const { data } = context.getImageData(0, 0, canvas.width, 1);
-  const apart = [0, 1, 2].map((channel) => {
+  const apart = [0, 1, 2].flatMap((channel) => {
     const row = Array.from(data).filter((_, index) => index % 4 === channel);
     const said = row.pop() ?? 0;
-    return Math.abs(row.reduce((sum, value) => sum + value, 0) / row.length - said);
+    const stretches = Math.floor(row.length / wideEnoughToHideGrain);
+    return Array.from({ length: stretches }, (_, at) => {
+      const start = at * wideEnoughToHideGrain;
+      const stretch = row.slice(start, start + wideEnoughToHideGrain);
+      return Math.abs(stretch.reduce((sum, value) => sum + value, 0) / stretch.length - said);
+    });
   });
   return Math.max(...apart);
 }

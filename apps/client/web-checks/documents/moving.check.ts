@@ -1,6 +1,7 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
+import { dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   closeMenuOf,
@@ -8,6 +9,7 @@ import {
   goTo,
   hasColumns,
   menuOf,
+  openAddress,
   openMenu,
   openNewApp,
   pageOf,
@@ -43,21 +45,49 @@ test("an item opens from its row, and Back returns to the same line and place", 
   expect(await row.boundingBox()).toEqual(before);
 });
 
-test("the item's name is in sight from the first moment of the move to the last", {
+test("an item grows out of its row wherever it's opened from, its name always in sight", {
   tag: onlyPhone,
 }, async ({ page }) => {
-  await goTo(page, "Christmas");
-  const row = rowOf(page, "Order the goose");
-  await row.scrollIntoViewIfNeeded();
-  await untilNothingMoves(page);
-  const watching = page.evaluate(seenAtEachFrameOfTheNextMove, "Order the goose");
-  await row.tap();
-  const seen = await watching;
+  await expectToGrowFromRow(page, "Order the goose", rowOf(page, "Order the goose"));
 
-  expect(Math.min(...seen.map(({ shown }) => shown))).toBeGreaterThan(0.6);
-  const tops = seen.map(({ top }) => Math.round(top));
-  expect(tops).toEqual([...tops].sort((a, b) => b - a));
-  expect(tops.at(-1)).toBeLessThan(tops[0] ?? 0);
+  await page.goBack();
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await goTo(page, "Christmas");
+  await expectToGrowFromRow(page, "Order the goose", rowOf(page, "Order the goose"));
+
+  await openAddress(page, dayFromNow(0).iso);
+  await expect(titleOf(page, dayFromNow(0).title)).toBeVisible();
+  await expectToGrowFromRow(page, "Boiler service", rowOf(page, "Boiler service"));
+
+  const birthday = dayFromNow(6);
+  await openAddress(page, birthday.iso);
+  await expect(titleOf(page, birthday.title)).toBeVisible();
+  await expectToGrowFromRow(page, "Grandpa’s birthday", rowOf(page, "Grandpa’s birthday"));
+});
+
+test("the phone's status bar changes colour with the page that opens, never all at once", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await untilNothingMoves(page);
+  const opening = page.evaluate(statusBarAtEachFrame, 1000);
+  await rowOf(page, "Order the goose").tap();
+  expectToFade(await opening);
+
+  await untilNothingMoves(page);
+  const goingBack = page.evaluate(statusBarAtEachFrame, 1000);
+  await page.goBack();
+  expectToFade(await goingBack);
+});
+
+test("the phone's status bar changes colour at once for someone who asked for less motion", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await untilNothingMoves(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const opening = page.evaluate(statusBarAtEachFrame, 1000);
+  await rowOf(page, "Order the goose").tap();
+  const colours = new Set((await opening).map(String));
+  expect(colours.size).toBe(2);
 });
 
 test("a move turns back from where it is when someone changes their mind", async ({ page }) => {
@@ -257,6 +287,28 @@ test(
   },
 );
 
+async function expectToGrowFromRow(page: Page, name: string, row: Locator) {
+  await row.scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  const watching = page.evaluate(seenAtEachFrameOfTheNextMove, name);
+  await row.tap();
+  const seen = await watching;
+
+  expect(Math.min(...seen.map(({ shown }) => shown))).toBeGreaterThan(0.6);
+  const tops = seen.map(({ top }) => Math.round(top));
+  expect(tops).toEqual([...tops].sort((a, b) => b - a));
+  expect(tops.at(-1)).toBeLessThan(tops[0] ?? 0);
+}
+
+function expectToFade(colours: number[][]) {
+  const apart = (one: number[] = [], other: number[] = []) =>
+    Math.max(...one.map((channel, index) => Math.abs(channel - (other[index] ?? 0))));
+  const whole = apart(colours[0], colours.at(-1));
+  expect(whole).toBeGreaterThan(20);
+  const steps = colours.slice(1).map((colour, index) => apart(colours[index], colour));
+  expect(Math.max(...steps)).toBeLessThan(whole / 2);
+}
+
 async function sizesOf(page: Page): Promise<Record<string, number>> {
   const things = {
     title: titleOf(page, "Today"),
@@ -274,6 +326,23 @@ async function swipeSlowly(page: Page, from: number, to: number) {
   await finger.down(from, 420);
   await finger.slideTo(to, 420);
   await finger.up();
+}
+
+function statusBarAtEachFrame(milliseconds: number): Promise<number[][]> {
+  const context = new OffscreenCanvas(1, 1).getContext("2d");
+  const statusBar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const colours: number[][] = [];
+  const until = performance.now() + milliseconds;
+  return new Promise((resolve) => {
+    const look = () => {
+      if (!context || !statusBar || performance.now() > until) return resolve(colours);
+      context.fillStyle = statusBar.content;
+      context.fillRect(0, 0, 1, 1);
+      colours.push([...context.getImageData(0, 0, 1, 1).data.slice(0, 3)]);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
 }
 
 function seenAtEachFrameOfTheNextMove(name: string): Promise<{ top: number; shown: number }[]> {

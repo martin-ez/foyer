@@ -15,13 +15,16 @@ export function CopyViews(): null {
  *  while the page itself stays as it is. */
 export class PageCopies {
   readonly #cover: HTMLElement;
+  readonly #top: number;
 
   constructor(cover: HTMLElement) {
     this.#cover = cover;
+    this.#top = cover.getBoundingClientRect().top;
   }
 
-  /** A `part` of a page as it's scrolled, with a line of `edgeColour` where the rest of it goes on. */
-  ofPage({ page, scroll }: PageParts, part: Part, edgeColour: string): HTMLElement {
+  /** A `part` of a page as it's scrolled, with a line of `edgeColour` where the rest of it goes on.
+   *  The rows that are out of it only take up their room, since drawing them all takes long. */
+  ofPage({ page, scroll, rows }: PageParts, part: Part, edgeColour: string): HTMLElement {
     const window = this.#window(part);
     const edge = document.createElement("div");
     edge.style.cssText = "position: absolute; left: 0; right: 0; height: 1px; z-index: 1";
@@ -30,6 +33,9 @@ export class PageCopies {
     window.append(edge);
     if (!page) return window;
     const copy = copyOf(page, []);
+    for (const { row } of rows.values()) {
+      if (row && this.#isOutOf(part, row)) leaveOnlyRoom(sameIn(copy, page, row), row);
+    }
     const { offsetWidth: width, offsetHeight: height } = page;
     lay(copy, { top: -part.from, left: 0, width, height });
     copy.style.visibility = "visible";
@@ -68,6 +74,12 @@ export class PageCopies {
     this.#cover.replaceChildren();
   }
 
+  #isOutOf({ from, to }: Part, element: HTMLElement): boolean {
+    const { top, bottom } = element.getBoundingClientRect();
+    const start = this.#top;
+    return bottom - start <= from || top - start >= to;
+  }
+
   #window({ from, to }: Part): HTMLElement {
     const window = document.createElement("div");
     const height = Math.max(0, to - from);
@@ -87,6 +99,12 @@ function lay(element: HTMLElement, { top, left, width, height }: Box) {
     width: `${width}px`,
     height: `${height}px`,
   });
+}
+
+function leaveOnlyRoom(copy: Element | undefined, { offsetHeight }: HTMLElement) {
+  if (!(copy instanceof HTMLElement)) return;
+  copy.style.height = `${offsetHeight}px`;
+  copy.replaceChildren();
 }
 
 function copyOf(element: HTMLElement, without: readonly (HTMLElement | null)[]): HTMLElement {

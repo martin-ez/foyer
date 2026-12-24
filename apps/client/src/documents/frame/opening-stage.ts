@@ -10,9 +10,9 @@ import { type WordsShape, wordsIn } from "./words-shape";
 
 const { open, back, fade } = paces;
 
-/** Sets a page growing out of its row on the page below, or shrinking back into it: the item's mark
- *  and name glide and grow into the title, what's around the row is pushed off the screen, and the
- *  rest of the page fades in. A row that's out of sight, or none, leaves a page that only fades. */
+/** Sets a page growing out of its row on the page below, or shrinking back into it: the name, and
+ *  the mark if the row shows it, glide and grow into the title, what's around the row is pushed off
+ *  the screen, and the rest fades in. A row out of sight, or none, leaves a page that only fades. */
 export function openingStage(setting: Setting): Stage {
   const { below, above, row, cover, edgeColour, up, far } = setting;
   const { page, moved } = above;
@@ -32,6 +32,7 @@ export function openingStage(setting: Setting): Stage {
   if (glide) {
     releases.push(motion.bind(glide.title, glide.titleLook));
     if (glide.mark) releases.push(motion.bind(glide.mark, glide.markLook));
+    else if (above.title.mark) fades.push(above.title.mark);
   } else {
     fades.push(...[above.title.mark, above.title.name].filter((part) => part !== null));
   }
@@ -96,17 +97,17 @@ function glideBetween(screen: DOMRect, row: RowParts, title: MarkAndName): Glide
   const scale = from.size / to.size;
   const centred = (from.lineHeight - to.lineHeight * scale) / 2;
   const drop = small.top + centred - large.top;
-  const marks = title.mark && row.mark && markLook(screen, row.mark, title.mark, drop);
+  const mark = row.mark && title.mark;
   return {
     title: title.name,
-    mark: title.mark,
+    mark,
     drop,
     titleLook: {
       translateX: track(small.left - large.left, 0),
       scale: track(scale, 1),
       opacity: { at: [0, 0.15], is: [0, 1] },
     },
-    markLook: marks ?? {},
+    markLook: row.mark && mark ? markLook(screen, row.mark, mark, drop) : {},
     nameLook: {
       translateX: track(small.left, large.left),
       translateY: track(small.top, large.top - centred / scale),
@@ -154,8 +155,10 @@ function inSight(
   const bar = page.scroll && page.scroll.scrollTop > 0 ? barOver(page, screen) : 0;
   const top = Math.max(row.top, bar);
   const bottom = Math.min(row.top + row.height, screen.height);
-  return bottom - top < 30 ? null : { top, bottom };
+  return bottom - top < Math.min(leastInSight, row.height) ? null : { top, bottom };
 }
+
+const leastInSight = 30;
 
 function barOver(page: PageParts, screen: DOMRect): number {
   if (!page.bar) return 0;

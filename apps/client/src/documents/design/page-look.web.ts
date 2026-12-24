@@ -1,12 +1,15 @@
 import { useLayoutEffect } from "react";
+import { mixed } from "./colours";
+import { curveAt } from "./curve";
 import type { Design } from "./design";
-import { afterMoves } from "./stillness";
-import { widths } from "./tokens";
+import { movesAreInstant } from "./reduced-motion";
+import { isMoving } from "./stillness";
+import { paces, widths } from "./tokens";
 
 const sheet = document.createElement("style");
 const tops: { colour: string }[] = [];
 let paper = "";
-let isAsked = false;
+let nextFrame: number | null = null;
 
 const groove = `
   height: var(--groove); border-radius: var(--groove);
@@ -59,37 +62,61 @@ export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "d
   `;
   if (!sheet.isConnected) document.head.append(sheet);
   paper = colours.paper;
-  colourTop();
+  colourTop(topNow());
 }
 
-/** Says the colour of what's at the top of the window, once nothing moves, for a phone to give its
- *  status bar. While several views do, the last one counts. For null it's the paper's. */
+/** Says the colour of what's at the top of the window, for a phone to give its status bar: at once,
+ *  or, while a page comes or goes, fading along with it. While several views do, the last one
+ *  counts. For null it's the paper's. */
 export function useTopColour(colour: string | null) {
   useLayoutEffect(() => {
     if (colour === null) return;
     const top = { colour };
     tops.push(top);
-    colourTopOnceStill();
+    followTop();
     return () => {
       tops.splice(tops.indexOf(top), 1);
-      colourTopOnceStill();
+      followTop();
     };
   }, [colour]);
 }
 
-function colourTopOnceStill() {
-  if (isAsked) return;
-  isAsked = true;
-  requestAnimationFrame(() =>
-    afterMoves(() => {
-      isAsked = false;
-      colourTop();
-    }),
-  );
+function topNow(): string {
+  return tops.at(-1)?.colour ?? paper;
 }
 
-function colourTop() {
-  themeColour().content = tops.at(-1)?.colour ?? paper;
+function followTop() {
+  inNextFrame(() => {
+    if (isMoving() && !movesAreInstant()) fadeTop(themeColour().content, topNow());
+    else colourTop(topNow());
+  });
+}
+
+function fadeTop(from: string, to: string) {
+  if (from === to) return;
+  const { curve, duration } = paces.top;
+  const started = performance.now();
+  const step = () => {
+    const share = (performance.now() - started) / duration;
+    if (share >= 1) return colourTop(to);
+    themeColour().content = mixed(from, to, curveAt(curve, share));
+    inNextFrame(step);
+  };
+  step();
+}
+
+function colourTop(colour: string) {
+  if (nextFrame !== null) cancelAnimationFrame(nextFrame);
+  nextFrame = null;
+  themeColour().content = colour;
+}
+
+function inNextFrame(work: () => void) {
+  if (nextFrame !== null) cancelAnimationFrame(nextFrame);
+  nextFrame = requestAnimationFrame(() => {
+    nextFrame = null;
+    work();
+  });
 }
 
 function themeColour(): HTMLMetaElement {

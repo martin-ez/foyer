@@ -43,6 +43,8 @@ export const paces = {
   message: { duration: 200, curve: curves.settle },
   /** The title taking its place in the bar. */
   bar: { duration: 200, curve: curves.fade },
+  /** A phone's status bar taking the colour of the page that comes under it. */
+  top: { duration: 300, curve: curves.fade },
   /** A tick being drawn. */
   tick: { duration: 220, curve: curves.fade },
   /** The parts of the Budget's strip taking their new sizes. */
@@ -582,6 +584,8 @@ export const watercolour = {
   band: { width: 390, height: 190 },
   dab: { width: 210, height: 130 },
   under: 47,
+  /** How far down a page the colour that the device draws above it reaches, ever paler. */
+  meets: 32,
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0 },
   ticked: { boost: 0.75, core: 0.13 },
