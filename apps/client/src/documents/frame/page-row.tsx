@@ -9,17 +9,19 @@ import { useFrame } from "./frame-context";
 import { PagePartsContext } from "./parts";
 
 /** A row that leads to a page which isn't an item, such as one of Settings' own, by its name, with
- *  what it `says` at the end. One that `leads` is as large as a heading. The page grows from
- *  here. */
+ *  what it `says` at the end and what's `under` the name. One that `leads` is as large as a heading.
+ *  The page grows from here. */
 export function PageRow({
   id,
   name,
   says,
+  under,
   leads = false,
 }: {
   id: string;
   name: string;
   says?: string;
+  under?: string;
   leads?: boolean;
 }) {
   const { open: openPage, prepare } = useFrame();
@@ -43,11 +45,24 @@ export function PageRow({
       onPressIn={() => prepare(id, "row")}
       onPress={open}
       {...opensWithEnter(open)}
-      style={[styles.row, leads ? styles.leading : styles.following]}
+      style={[
+        styles.row,
+        leads ? styles.leading : styles.following,
+        under !== undefined && styles.ofTwo,
+      ]}
     >
-      <View ref={nameView} style={[styles.name, fromCorner]}>
-        <Words kind={leads ? "heading" : "menuRow"}>{name}</Words>
-      </View>
+      {under ? (
+        <View style={styles.words}>
+          <View ref={nameView} style={[styles.name, fromCorner]}>
+            <Words kind="menuRow">{name}</Words>
+          </View>
+          <Words kind="underRow">{under}</Words>
+        </View>
+      ) : (
+        <View ref={nameView} style={[styles.name, fromCorner]}>
+          <Words kind={leads ? "heading" : "menuRow"}>{name}</Words>
+        </View>
+      )}
       {says ? <Words kind="facts">{says}</Words> : null}
       <Picture icon="next" size={14} line="leading" tone="faint" />
     </Pressable>
@@ -64,5 +79,7 @@ const useStyles = stylesFrom(({ sizes, spacing }) => ({
   },
   leading: { marginTop: spacing.page, paddingVertical: spacing.close },
   following: { minHeight: sizes.menuRow },
+  ofTwo: { paddingVertical: spacing.row },
+  words: { flex: 1, minWidth: 0, alignItems: "flex-start" },
   name: { marginRight: "auto" },
 }));

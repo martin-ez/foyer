@@ -86,6 +86,12 @@ export {
   readBudget,
   workOutDebt,
 } from "./budget-plan";
+export {
+  connectionCodeFrom,
+  connectionCodeLetters,
+  connectionNameLimit,
+  connectionNameProblem,
+} from "./connection";
 export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
 export {
   type Clock,
@@ -129,6 +135,7 @@ export {
   dayOf,
   hasTime,
   iconProblem,
+  isTimeZone,
   lastDayOf,
   limitTitle,
   movedTo,

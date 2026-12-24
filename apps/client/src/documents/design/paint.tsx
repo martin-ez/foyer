@@ -72,14 +72,20 @@ export function useTopOfPaint(seed: string, hue: Hue): string | null {
   return last.current;
 }
 
-/** The watercolour behind the way to sign in, which reaches down almost half of the screen. */
-export function OpeningPaint() {
-  const { colours, dark } = useDesign();
+/** The watercolour of a page by itself: behind the way to sign in, where it reaches down almost half
+ *  of the screen, or along the `top` of a wide one. */
+export function OpeningPaint({ hue = "today", top = false }: { hue?: Hue; top?: boolean }) {
+  const { colours, dark, edges, grow } = useDesign();
   const mix = use(MixContext);
-  const painting: Painting = { ...bandOf("foyer", "today", dark), look: "blooms" };
+  const painting: Painting = { ...bandOf("foyer", hue, dark), look: "blooms" };
+  const along = { left: 0, right: 0, top: edges.paint, height: grow(band.height) };
   return (
     <>
-      <PaintedView painting={painting} mix={mix} style={[styles.paint, styles.halfway]} />
+      <PaintedView
+        painting={painting}
+        mix={mix}
+        style={[styles.paint, top ? along : styles.halfway]}
+      />
       <MeetsAbove colour={colours.paper} />
     </>
   );

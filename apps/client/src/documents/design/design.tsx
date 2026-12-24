@@ -3,6 +3,7 @@ import { type ImageStyle, StyleSheet, type TextStyle, type ViewStyle } from "rea
 import { coloursIn, type Hue } from "./colours";
 import { type Device, useDevice } from "./device";
 import {
+  alone,
   beside,
   columnSizes,
   columnSpacing,
@@ -35,6 +36,7 @@ export function designFor(dark: boolean, { textScale: scale, top, bottom }: Devi
     sizes: grown(sizes, grow),
     radii: grown(radii, grow),
     lines: { ...grown(lines, grow), hair: lines.hair },
+    alone: grown(alone, grow),
     /** How much of the page's top and bottom to keep clear, where its paint starts, and whether
      *  the device leaves no page under what it draws at the top, so that the paint has to meet a
      *  plain colour there. */

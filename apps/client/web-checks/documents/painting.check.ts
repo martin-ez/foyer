@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { oneViewport, onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
+import { member, signIn } from "../sign-in";
 import {
   bundleBuildTimeout,
   goTo,
@@ -9,7 +10,7 @@ import {
   titleOf,
   untilNothingMoves,
 } from "./new-app";
-import { apartFrom, stillTopOf, topOf, visible } from "./painted";
+import { apart, apartFrom, stillTopOf, topOf, visible } from "./painted";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -59,6 +60,20 @@ test("a place looks the same after the window was narrower for a while", {
   await stillTopOf(page);
   await page.setViewportSize(size);
   await expect.poll(() => apartFrom(page, before)).toBeLessThan(visible);
+});
+
+test("the page that connects an app has paint all along its top", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await signIn(page, member, "/connect");
+  await expect(titleOf(page, "Connect an app")).toBeVisible({ timeout: bundleBuildTimeout });
+  const { width, height } = page.viewportSize() ?? { width: 1194, height: 834 };
+  const strip = async (y: number) => {
+    const clip = { x: 0, y, width, height: 80 };
+    return (await page.screenshot({ clip })).toString("base64");
+  };
+  const paper = await strip(height - 80);
+  await expect.poll(async () => apart(page, paper, await strip(0))).toBeGreaterThan(visible);
 });
 
 test("places are painted again after the browser takes the GPU back", {

@@ -1,0 +1,19 @@
+{
+  "name": "@foyer/cli",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "pack-into": "node scripts/pack.mjs",
+    "typecheck": "pnpm --filter @foyer/shared generate && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@foyer/shared": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

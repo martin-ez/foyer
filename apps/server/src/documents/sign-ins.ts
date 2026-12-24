@@ -3,6 +3,7 @@ import { hasLeftAllowlist, isOnAllowlist, removeFromAllowlistLocally } from "../
 import { CaptureKeys } from "../capture-keys";
 import { type Member, Sessions } from "../sessions";
 import { first, insert } from "./act";
+import { Connections } from "./connections";
 
 /** A Google account that signed in: Google's id for it, its email and its owner's first name. */
 export type Account = { subject: string; email: string; name: string };
@@ -12,11 +13,12 @@ const switchedKey = "switched";
 const people = `(SELECT members.id, members.name, sign_ins.email
   FROM members JOIN sign_ins ON sign_ins.member_id = members.id)`;
 
-/** Who can sign in to the household, with their sessions and capture keys. None of it is ever sent
- *  to a device. */
+/** Who can sign in to the household, with their sessions, capture keys and connections. None of it is
+ *  ever sent to a device. */
 export class SignIns {
   readonly sessions: Sessions;
   readonly captureKeys: CaptureKeys;
+  readonly connections: Connections;
   readonly #storage: DurableObjectStorage;
   readonly #householdId: string;
 
@@ -26,6 +28,7 @@ export class SignIns {
     this.#householdId = householdId;
     this.sessions = new Sessions(storage.sql, householdId, people);
     this.captureKeys = new CaptureKeys(storage, householdId, people);
+    this.connections = new Connections(storage, householdId, people);
   }
 
   /** Since when a household that began in the paper app's store has had its sign-ins here, or null

@@ -43,6 +43,11 @@ export async function stillTopOf(page: Page, part?: Part): Promise<string> {
 /** How far the top of the page is from an earlier picture of it, from 0 to 255, where they differ
  *  the most, however sharp each of them is. */
 export async function apartFrom(page: Page, before: string, part?: Part): Promise<number> {
+  return apart(page, before, await topOf(page, part));
+}
+
+/** How far two pictures of the same size are from each other, as `apartFrom` says. */
+export async function apart(page: Page, one: string, other: string): Promise<number> {
   return page.evaluate(
     async (tops) => {
       const [width, height] = [48, 4];
@@ -61,6 +66,6 @@ export async function apartFrom(page: Page, before: string, part?: Part): Promis
       const [was = [], is = []] = looks;
       return Math.max(...is.map((channel, at) => Math.abs(channel - (was[at] ?? 0))));
     },
-    [before, await topOf(page, part)],
+    [one, other],
   );
 }
