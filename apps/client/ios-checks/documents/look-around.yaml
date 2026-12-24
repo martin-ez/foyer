@@ -41,10 +41,10 @@ name: The new app opens, signs in and shows its pages
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: new-app-space-ipad
-- tapOn: Open Dinner menu
+- tapOn: .*Dinner menu.*
 - waitForAnimationToEnd
 - takeScreenshot: new-app-beside-ipad
-- tapOn: Open Roast goose
+- tapOn: .*Roast goose.*
 - waitForAnimationToEnd
 - takeScreenshot: new-app-levels-ipad
 - stopApp

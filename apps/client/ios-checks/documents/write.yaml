@@ -2,6 +2,7 @@ appId: io.github.martin-ez.foyer
 name: Someone writes in the new app with the iPad's keyboard
 ---
 - runFlow: ../steps/open.yaml
+- waitForAnimationToEnd
 - tapOn: Sign in without Google
 - extendedWaitUntil:
     visible: Settings
@@ -35,7 +36,7 @@ name: Someone writes in the new app with the iPad's keyboard
 - inputText: /
 - waitForAnimationToEnd
 - takeScreenshot: write-slash-ipad
-- tapOn: Heading
+- tapOn: Small heading
 - inputText: Things to borrow
 - waitForAnimationToEnd
 - takeScreenshot: write-heading-ipad
@@ -44,7 +45,7 @@ name: Someone writes in the new app with the iPad's keyboard
 - assertVisible: .*Things to borrow.*
 - waitForAnimationToEnd
 - takeScreenshot: write-written-ipad
-- tapOn: Open Dinner menu
+- tapOn: .*Dinner menu.*
 - waitForAnimationToEnd
 - tapOn: Title
 - eraseText: 20

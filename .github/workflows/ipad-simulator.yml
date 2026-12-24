@@ -123,19 +123,47 @@ jobs:
         if: always()
         run: |
           shots=apps/client/ios-checks/screenshots
-          mkdir -p "$shots"
+          mkdir -p "$shots" apps/client/ios-checks/results
+          ls "$(xcode-select -p)/Applications" || true
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true
-          open -a Simulator
+          open "$(xcode-select -p)/Applications/Simulator.app" || exit 0
           sleep 10
-          tell() { osascript -e 'tell application "Simulator" to activate' -e "tell application \"System Events\" to $1" || true; sleep 1; }
-          shot() { sleep 1; xcrun simctl io "$DEVICE" screenshot "$shots/keys-$1.png" || true; }
-          tell 'tell process "Simulator" to get name of menu items of menu 1 of menu bar item "I/O" of menu bar 1'
-          tell 'tell process "Simulator" to get name of menu items of menu 1 of menu item "Input" of menu 1 of menu bar item "I/O" of menu bar 1'
-          tell 'tell process "Simulator" to get name of menu items of menu 1 of menu item "Keyboard" of menu 1 of menu bar item "I/O" of menu bar 1'
+          events() { osascript -e 'tell application "Simulator" to activate' -e "tell application \"System Events\" to $1" || true; sleep 1; }
+          press() { events "key code $1${2:+ using {$2\}}"; }
+          shot() { sleep 1; xcrun simctl io "$DEVICE" screenshot "$shots/keys-$1.png" > /dev/null 2>&1 || true; }
+          tap() { printf 'appId: io.github.martin-ez.foyer\n---\n- tapOn: %s\n- waitForAnimationToEnd\n' "$1" > "$RUNNER_TEMP/tap.yaml"; maestro test "$RUNNER_TEMP/tap.yaml" || true; }
+          menu='menu 1 of menu bar item "I/O" of menu bar 1'
+          for item in 'Connect Hardware Keyboard|Keyboard' 'Send Keyboard Input to Device|Input'; do
+            events "tell process \"Simulator\" to get value of attribute \"AXMenuItemMarkChar\" of menu item \"${item%|*}\" of menu 1 of menu item \"${item#*|}\" of $menu"
+          done
+          xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$RUNNER_TEMP/keys.mp4" &
+          recorder=$!
+          tap Christmas
+          tap '"Write at the end"'
+          shot attached
+          events "tell process \"Simulator\" to click menu item \"Send Keyboard Input to Device\" of menu 1 of menu item \"Input\" of $menu"
           screencapture -x "$shots/mac.png" || true
-          shot opened
-          tell 'keystroke "k" using command down'
-          shot command-k
+          events 'keystroke "Buy "'
+          events 'keystroke "b" using {command down}'
+          events 'keystroke "bread"'
+          events 'keystroke "b" using {command down}'
+          shot bold
+          press 36; events 'keystroke "And milk"'
+          press 48; shot tab
+          press 48 'shift down'; shot shift-tab
+          press 126 'option down'; press 126 'option down'; shot moved-up
+          press 126; press 126; events 'keystroke "x"'; shot arrow-up
+          events 'keystroke "z" using {command down}'; shot undone
+          events 'keystroke "d" using {command down}'; shot date
+          press 53; shot escape-panel
+          events 'key down command'; sleep 3; shot held
+          events 'key up command'
+          press 53; shot escape-typing
+          events 'keystroke "k" using {command down}'; events 'keystroke "gar"'; shot search
+          press 125; press 36; shot found
+          screencapture -x "$shots/mac-after.png" || true
+          kill -INT $recorder; wait $recorder || true
+          mv "$RUNNER_TEMP/keys.mp4" apps/client/ios-checks/results/ || true
       - name: Show the logs
         if: always()
         run: |
