@@ -92,7 +92,7 @@ function ListedRow({
   const styles = useStyles();
   return (
     <Pressable role="button" onPress={onPress} style={styles.listed}>
-      <Words kind="item" tone={tone} numberOfLines={1}>
+      <Words kind="item" tone={tone}>
         {name}
       </Words>
       <Dotted kind="detail">{says}</Dotted>
@@ -105,7 +105,9 @@ function Choice({ title, icon, onPress }: { title: string; icon: ReactNode; onPr
   return (
     <Pressable role="button" onPress={onPress} style={styles.choice}>
       {icon}
-      <Words kind="item">{title}</Words>
+      <Words kind="item" style={styles.title}>
+        {title}
+      </Words>
     </Pressable>
   );
 }
@@ -118,7 +120,12 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     height: sizes.touch,
     paddingHorizontal: spacing.beside,
   },
-  card: { right: spacing.beside, width: grow(300), padding: spacing.close },
+  card: {
+    right: spacing.beside,
+    width: grow(300),
+    maxWidth: "94%",
+    padding: spacing.close,
+  },
   listed: {
     paddingVertical: grow(8),
     paddingHorizontal: spacing.edge,
@@ -128,10 +135,12 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.beside,
-    height: grow(46),
+    minHeight: grow(46),
+    paddingVertical: grow(8),
     paddingHorizontal: spacing.edge,
     borderRadius: radii.row,
   },
+  title: { flexShrink: 1 },
   earlier: {
     marginTop: spacing.close,
     marginHorizontal: spacing.edge,

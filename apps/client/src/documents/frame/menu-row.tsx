@@ -27,8 +27,6 @@ export function MenuRow({
   icon,
   name,
   count = 0,
-  note,
-  brief = false,
   expanded,
   says,
   chosen = false,
@@ -41,9 +39,6 @@ export function MenuRow({
   /** What screen readers say in place of what's written. */
   says?: string;
   count?: number;
-  /** Who sees a space, when that's only this person, as a lock alone when it's `brief`. */
-  note?: string;
-  brief?: boolean;
   expanded?: boolean;
   chosen?: boolean;
   quiet?: boolean;
@@ -74,12 +69,6 @@ export function MenuRow({
           {name}
         </Words>
         {count > 0 ? <Words kind="above">{count}</Words> : null}
-        {note && brief ? (
-          <View role="img" aria-label={note}>
-            <Picture icon="onlyYou" size={16} line="strong" tone={chosen ? "ink" : "label"} />
-          </View>
-        ) : null}
-        {note && !brief ? <Words kind="detail">{note}</Words> : null}
       </OnSpot>
     </Pressable>
   );

@@ -20,7 +20,7 @@ import { DraftCard } from "./draft-card";
 import { DraftsButton } from "./drafts-button";
 import { KindHeading } from "./kind-heading";
 import { budgetPageId, factsOfKind, type KindFacts } from "./kinds";
-import { Money } from "./money";
+import { Money, MoneyAndShare } from "./money";
 import { Strip } from "./strip";
 
 /** The Budget's first page: what comes in and where it goes, and under it, everything by kind. */
@@ -52,7 +52,7 @@ export function KindPage({ budgetId, kind }: { budgetId: string; kind: KindFacts
     <PlacePage seed={kind.id} name={kind.name} hue={kind.hue} wears="dab">
       {sum ? (
         <Sum>
-          <Money two={sum} kind="underTitle" after={` a month${sum.share && ` · ${sum.share}`}`} />
+          <MoneyAndShare sum={sum} kind="underTitle" after=" a month" />
         </Sum>
       ) : null}
       <List paper={paper} />

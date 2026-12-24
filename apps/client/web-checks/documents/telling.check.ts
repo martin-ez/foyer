@@ -92,3 +92,14 @@ test("being back takes the Offline sign away", { tag: oneViewport }, async ({ pa
   await connection.comeBack();
   await expect(sign).toBeHidden();
 });
+
+test("the Offline sign shows as soon as the browser says it's offline", {
+  tag: oneViewport,
+}, async ({ page, context }) => {
+  const sign = page.getByRole("button", { name: "Offline", exact: true });
+  await expect(sign).toBeHidden();
+  await context.setOffline(true);
+  await expect(sign).toBeVisible({ timeout: 2000 });
+  await context.setOffline(false);
+  await expect(sign).toBeHidden();
+});

@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { oneViewport } from "../browser";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { holdingFingerOn, type Place } from "./fingers";
 import {
@@ -7,6 +7,7 @@ import {
   goTo,
   openNewApp,
   pageOf,
+  reopenWithTextOf,
   titleOf,
   untilNothingMoves,
 } from "./new-app";
@@ -37,7 +38,7 @@ test("a held line of the Budget goes into the kind it's dropped in, and Undo bri
 test("a held heading of the Budget takes its lines along, and reads as moved in a draft", async ({
   page,
 }, testInfo) => {
-  await page.getByRole("button", { name: "Drafts and earlier plans" }).last().click();
+  await draftsButton(page).click();
   await page.getByRole("button", { name: "Try some changes" }).click();
   await untilNothingMoves(page);
   await drag(page, "Housing", "Marta’s salary");
@@ -51,7 +52,7 @@ test("a held heading of the Budget takes its lines along, and reads as moved in 
 test("a draft offers to take back only the statement it sets for a Debt", async ({
   page,
 }, testInfo) => {
-  await page.getByRole("button", { name: "Drafts and earlier plans" }).last().click();
+  await draftsButton(page).click();
   await page.getByRole("button", { name: "Try some changes" }).click();
   await untilNothingMoves(page);
   await rowNamed(page, "Credit card").click();
@@ -77,21 +78,59 @@ test("a draft offers to take back only the statement it sets for a Debt", async 
 test("a draft that's kept says in the list who made it and how much it changes", {
   tag: oneViewport,
 }, async ({ page }) => {
-  const drafts = page.getByRole("button", { name: "Drafts and earlier plans" }).last();
-  await drafts.click();
-  await page.getByRole("button", { name: "Try some changes" }).click();
-  await untilNothingMoves(page);
-  await page.getByRole("button", { name: /^Amount of Phone/ }).click();
-  await expect(page.getByRole("dialog", { name: "Amount" })).toBeVisible();
-  for (const key of ["6", "0", "Enter"]) await page.keyboard.press(key);
+  await tryAnotherAmount(page);
   const card = page.getByRole("region", { name: "New draft" });
   await expect(card).toContainText("Draft by you · 1 change");
 
   await card.getByRole("button", { name: "Back to the plan" }).click();
-  await drafts.click();
+  await draftsButton(page).click();
   const kept = page.getByRole("button", { name: "New draft By you · 1 change", exact: true });
   await expect(kept).toBeVisible();
 });
+
+test("a draft's name pasted over two lines goes on one, and Enter keeps it", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await draftsButton(page).click();
+  await page.getByRole("button", { name: "Try some changes" }).click();
+  const name = page.getByRole("textbox", { name: "The draft’s name" });
+  await name.fill("If Marta\nworks less");
+  await name.press("Enter");
+  await expect(name).not.toBeFocused();
+  await expect(name).toHaveValue("If Marta works less");
+  await expect(page.getByRole("region", { name: "If Marta works less" })).toBeVisible();
+});
+
+test(
+  "in the largest text, sums, a draft's name and the list of drafts fit on a phone",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Budget");
+    const sum = page.getByText("$6,550 a month", { exact: true });
+    await sum.scrollIntoViewIfNeeded();
+    expect(await wordsPast(sum)).toBe(0);
+
+    await tryAnotherAmount(page);
+    const name = page.getByRole("textbox", { name: "The draft’s name" });
+    await name.fill("If Marta works less");
+    await name.press("Enter");
+    await expect(name).not.toBeFocused();
+    await expect(name).toHaveValue("If Marta works less");
+    expect(await wordsPast(name)).toBe(0);
+    await saveScreenshot(page, testInfo, "new-app-budget-largest-text-draft");
+
+    await page.getByRole("button", { name: "Back to the plan" }).click();
+    await draftsButton(page).click();
+    await untilNothingMoves(page);
+    const kept = page.getByRole("button", { name: "If Marta works less By you · 1 change" });
+    await expect(kept).toBeInViewport({ ratio: 1 });
+    const another = page.getByRole("button", { name: "Try some changes" });
+    await expect(another).toBeInViewport({ ratio: 1 });
+    await saveScreenshot(page, testInfo, "new-app-budget-largest-text-drafts");
+  },
+);
 
 test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {
   const finger = await holdingFingerOn(page);
@@ -155,6 +194,25 @@ test("a photo dropped on the Budget goes nowhere, and doesn't open", async ({ pa
   await expect(page.getByRole("textbox", { name: "Caption" })).toHaveCount(0);
   await expect(page.getByRole("status")).toBeEmpty();
 });
+
+function draftsButton(page: Page) {
+  return page.getByRole("button", { name: "Drafts and earlier plans" }).last();
+}
+
+async function tryAnotherAmount(page: Page) {
+  await draftsButton(page).click();
+  await page.getByRole("button", { name: "Try some changes" }).click();
+  await untilNothingMoves(page);
+  await page.getByRole("button", { name: /^Amount of Phone/ }).click();
+  await expect(page.getByRole("dialog", { name: "Amount" })).toBeVisible();
+  for (const key of ["6", "0", "Enter"]) await page.keyboard.press(key);
+}
+
+async function wordsPast(thing: Locator): Promise<number> {
+  return thing.evaluate(({ scrollWidth, clientWidth, scrollHeight, clientHeight }) =>
+    Math.max(scrollWidth - clientWidth, scrollHeight - clientHeight),
+  );
+}
 
 async function goInto(page: Page, kind: string) {
   await page.getByRole("link", { name: new RegExp(`^Open ${kind},`) }).tap();

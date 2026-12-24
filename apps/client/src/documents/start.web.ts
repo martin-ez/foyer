@@ -10,7 +10,8 @@ import { forgetPaperApp } from "./paper-app";
 import { isDark, look } from "./settings/look";
 
 const { location, history } = window;
-const address = addressNow(new URL(location.href));
+const wrote = typeof history.state?.foyer === "number";
+const address = addressNow(new URL(location.href), { wrote });
 if (address !== location.pathname + location.search) {
   history.replaceState(history.state, "", address + location.hash);
 }

@@ -7,6 +7,7 @@ import {
   bundleBuildTimeout,
   fingerOn,
   goTo,
+  hasColumns,
   menuOf,
   openMenu,
   openNewApp,
@@ -147,12 +148,36 @@ test(
   },
 );
 
+test("the menu has the Budget with the places, and private spaces apart from the shared ones", async ({
+  page,
+}) => {
+  const shared = ["Home", "Christmas", "Garden"];
+  if (hasColumns(page)) {
+    const groupOf = (name: string) => menuOf(page).getByRole("group", { name }).getByRole("button");
+    await expect(groupOf("Shared spaces")).toHaveCount(shared.length);
+    await expect(groupOf("Private spaces")).toHaveAccessibleName("Kyoto trip");
+  }
+
+  await openMenu(page);
+
+  const rows = menuOf(page).getByRole("button").or(menuOf(page).getByRole("heading"));
+  const names = (await rows.allInnerTexts()).map((row) => row.split("\n")[0]);
+  expect(names).toEqual([
+    ...["Search", "Today", "Calendar", "Inbox", "Budget"],
+    ...["Shared spaces", ...shared],
+    ...["Private spaces", "Kyoto trip", "New space"],
+    "Settings",
+  ]);
+  await menuOf(page).getByRole("button", { name: "Budget" }).click();
+  await expect(titleOf(page, "Budget")).toBeVisible();
+});
+
 test("a space dragged in the menu keeps its new place, and a tap still opens one", async ({
   page,
 }, testInfo) => {
   await openMenu(page);
   await untilNothingMoves(page);
-  const before = await spacesInMenu(page);
+  const before = await sharedSpacesInMenu(page);
   const [first, last] = [before[0] ?? "", before.at(-1) ?? ""];
   const boxOf = async (name: string) => {
     const box = await menuOf(page).getByRole("button", { name }).boundingBox();
@@ -166,19 +191,19 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
   await saveScreenshot(page, testInfo, "new-app-ordering-spaces");
   await finger.up();
   const after = [last, ...before.slice(0, -1)];
-  await expect.poll(() => spacesInMenu(page)).toEqual(after);
+  await expect.poll(() => sharedSpacesInMenu(page)).toEqual(after);
   await expect(titleOf(page, "Today")).toBeAttached();
 
   await menuOf(page).getByRole("button", { name: last }).focus();
   await page.keyboard.press("Alt+ArrowDown");
   const between = [before[0] ?? "", last, ...before.slice(1, -1)];
-  await expect.poll(() => spacesInMenu(page)).toEqual(between);
+  await expect.poll(() => sharedSpacesInMenu(page)).toEqual(between);
   await page.keyboard.press("Alt+ArrowUp");
-  await expect.poll(() => spacesInMenu(page)).toEqual(after);
+  await expect.poll(() => sharedSpacesInMenu(page)).toEqual(after);
 
   await page.reload();
   await openMenu(page);
-  await expect.poll(() => spacesInMenu(page)).toEqual(after);
+  await expect.poll(() => sharedSpacesInMenu(page)).toEqual(after);
   await menuOf(page).getByRole("button", { name: first }).click();
   await expect(titleOf(page, first)).toBeVisible();
   await goTo(page, "Garden");
@@ -213,8 +238,8 @@ async function bringRefusal(page: Page) {
   await expect(messageOn(page)).toContainText("can't change");
 }
 
-async function spacesInMenu(page: Page): Promise<string[]> {
-  const names = ["Home", "Christmas", "Garden", "Kyoto trip"];
+async function sharedSpacesInMenu(page: Page): Promise<string[]> {
+  const names = ["Home", "Christmas", "Garden"];
   const rows = await menuOf(page).getByRole("button").allInnerTexts();
   return rows.map((row) => row.split("\n")[0] ?? "").filter((name) => names.includes(name));
 }

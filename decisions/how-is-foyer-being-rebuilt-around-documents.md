@@ -9,7 +9,7 @@ Decided in #1032, #1033, #1034, #1050, #1051, #1100, #1145, #1221, #1052 and #10
 - **Ink already written is kept,** stored and not shown (`how-is-ink-stored.md`). The code that drew it and heard the Pencil was removed with the paper app. The last version that has it whole is 25fe278, for whoever brings ink back (#1250).
 - **The household switched on 24 December 2026,** once, from the paper app and its store to a new app and a new store built beside them. Everything it had was converted, with every check passed on its own data.
 - **The paper app was removed right after** (#1053), without waiting the two weeks in which the household could have gone back to it, because the owner decided it isn't going back. Nobody can now: its store stays frozen until it's removed too (#1054), and nothing opens it.
-- **Foyer opens at its usual address.** While it was built it was at `/new`, so addresses there, and the paper app's own, lead to the page they name. Its backend's addresses stay under `/new`.
+- **Foyer opens at its usual address.** While it was built it was at `/new`, so addresses there, and the paper app's own, lead to the page they name. The calendar's address, where the paper app started, opens Foyer as its usual address does, unless Foyer itself went there. Its backend's addresses stay under `/new`.
 - **The switch, the conversion and the way back** are still in the backend, until #1246: a household still starts in the paper app's store, and `docs/switching.md` says how it moves.
 - **The iPad keeps an app of its own.** Its screens are native, and the same ones the web app shows, from the same code. Only what draws, moves, measures, or takes touches and typing has a version of its own for the iPad.
 

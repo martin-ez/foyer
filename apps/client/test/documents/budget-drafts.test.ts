@@ -23,6 +23,7 @@ import {
   tryChanges,
 } from "../../src/documents/budget/drafts";
 import { moveTo } from "../../src/documents/budget/moving";
+import { holdMoving } from "../../src/documents/design/stillness";
 import { messages } from "../../src/documents/frame/messages";
 import { PretendBudget, today } from "./pretend-budget";
 
@@ -306,6 +307,52 @@ describe("undoing in a draft", () => {
 
       expect(device.view.draft?.marks.get(phone)).toBe("removed");
       expect(said()).toBe("It has changed since, so it can’t be undone");
+    });
+
+    it("keeps the name Marta gave an item while something moved", () => {
+      start("Tighter");
+      const stopMoving = holdMoving();
+      martaDoes(phone, EDIT, { title: "Mobile" });
+      device.editor.make(...changeAmount(phone, 60_00));
+      stopMoving();
+      device.editor.takeBack();
+
+      expect(amountOf(phone)).toBe(85_00);
+      expect(device.found(phone)?.title).toBe("Mobile");
+    });
+  });
+
+  describe("that Marta makes the plan while something moves", () => {
+    let stopMoving: () => void;
+
+    beforeEach(() => {
+      const item = device.found(phone);
+      if (!item) throw new Error("There's no phone.");
+      device.make(...changePaidByHand(item, true, today));
+      const draft = { id: newId(), name: "Tighter", madeBy: device.marta };
+      device.send({ case: "budgetDraft", value: draft });
+      goOnWith(device.household, draft.id);
+      stopMoving = holdMoving();
+      const closedAt = { seconds: BigInt(Date.UTC(2026, 11, 22, 9) / 1000) };
+      device.send({ case: "budgetDraft", value: { ...draft, closedAt } });
+      expect(device.view.draft).not.toBeNull();
+    });
+    afterEach(() => stopMoving());
+
+    it("never changes the plan in the draft's place, and says it's gone", () => {
+      device.editor.make(...changeAmount(phone, 60_00));
+
+      expect(device.view.draft).toBeNull();
+      expect(amountOf(phone)).toBe(85_00);
+      expect(said()).toBe("“Tighter” is the plan now");
+      expect(device.editor.canTakeBack.get()).toBe(false);
+    });
+
+    it("still ticks a bill, which was always in the plan", () => {
+      device.editor.tick(phone, "2027-01-01", true);
+
+      expect(device.view.draft).toBeNull();
+      expect(device.view.rows.tick.size).toBe(1);
     });
   });
 });

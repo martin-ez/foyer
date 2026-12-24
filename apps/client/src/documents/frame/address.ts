@@ -1,3 +1,5 @@
+const paperAppsStart = "calendar";
+
 /** The address of the page `id`. */
 export function addressOf(id: string): string {
   return `/${encodeURIComponent(id)}`;
@@ -15,12 +17,15 @@ export function pageAt(pathname: string): string | null {
 }
 
 /** Where `at` leads: an address of the paper app, which Foyer was before, or one from while this app
- *  was at `/new`, leads to the same page here. Any other stays as it is. */
-export function addressNow(at: URL): string {
+ *  was at `/new`, leads to the same page here, and the paper app's start to this one's. One this app
+ *  `wrote` itself, as when it's reloaded, stays as it is. */
+export function addressNow(at: URL, { wrote }: { wrote: boolean }): string {
   const { pathname, search, searchParams } = at;
   const [, place, ...inPlace] = pathname.split("/");
   const page = pageAt(inPlace.join("/"));
   if (place === "new") return (page ? addressOf(page) : "/") + search;
+  if (wrote) return pathname + search;
   const opened = searchParams.getAll("open").at(-1) || (place === "spaces" && page);
-  return opened ? addressOf(opened) : pathname + search;
+  if (opened) return addressOf(opened);
+  return (place === paperAppsStart ? "/" : pathname) + search;
 }

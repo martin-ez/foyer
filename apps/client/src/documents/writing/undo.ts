@@ -94,7 +94,8 @@ export class Undo<Place extends { id: string }> {
   }
 
   /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
-   *  go with it when it's taken back. Nothing follows from a space's colour or who sees it. */
+   *  go with it when it's taken back. Nothing follows from a space's colour, who sees it, or
+   *  archiving it. */
   follow(...changes: ChangeValue[]): boolean {
     const undoing = this.#changed(changes);
     const last = this.#together ?? this.#entries.findLast(({ ids }) => ids.size > 0);
@@ -140,6 +141,7 @@ export class Undo<Place extends { id: string }> {
   /** Takes back one thing someone did, or the last one. False when there's nothing left of it to
    *  take back. When it can't be, it says why. */
   takeBack(done?: Done): boolean {
+    this.#household.showArrived();
     const at = done
       ? this.#entries.findIndex(({ id }) => id === done.id)
       : this.#entries.length - 1;
@@ -200,14 +202,21 @@ export class Undo<Place extends { id: string }> {
 
   #changed(changes: readonly ChangeValue[]): ChangesBack | null {
     if (changes.length === 0) return null;
+    const shown = this.#household.view.get();
     let isMade = true;
     const undoing = this.#changedBy(changes, () => {
-      isMade = this.#pages.make(...changes);
+      isMade = !this.#wereForClosedDraft(changes, shown) && this.#pages.make(...changes);
     });
     return isMade ? undoing : null;
   }
 
+  #wereForClosedDraft(changes: readonly ChangeValue[], shown: HouseholdView): boolean {
+    const isClosed = shown.draft !== null && this.#household.view.get().draft === null;
+    return isClosed && changesDrafted(shown, changes).length > 0;
+  }
+
   #changedBy(changes: readonly ChangeValue[], make: () => void): ChangesBack {
+    this.#household.showArrived();
     const before = this.#household.view.get();
     make();
     const after = this.#household.view.get();
@@ -254,9 +263,10 @@ export class Undo<Place extends { id: string }> {
   }
 }
 
+const changesOfSpace = ["spaceSetColour", "spaceSetShared", "spaceSetArchived"];
+
 function idsToTidy(change: ChangeValue): string[] {
-  const isOfSpace = change.case === "spaceSetColour" || change.case === "spaceSetShared";
-  return isOfSpace ? [] : idsChangedBy(change);
+  return changesOfSpace.includes(change.case ?? "") ? [] : idsChangedBy(change);
 }
 
 function draftedIn({ rows }: HouseholdView) {

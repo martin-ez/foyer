@@ -18,7 +18,8 @@ describe("the address of a page", () => {
 describe("where an address leads now", () => {
   const space = "019a8f4e-5c00-7000-8000-0000000000a2";
   const item = "019a8f4e-5c00-7000-8000-0000000000b1";
-  const now = (address: string) => addressNow(new URL(address, "https://foyer.example"));
+  const now = (address: string, wrote = false) =>
+    addressNow(new URL(address, "https://foyer.example"), { wrote });
 
   it.each([
     ["/new", "/"],
@@ -34,8 +35,24 @@ describe("where an address leads now", () => {
     [`/spaces/${space}`, `/${space}`],
     [`/spaces/${space}?open=${space}&open=${item}`, `/${item}`],
     [`/inbox?open=${item}`, `/${item}`],
+    [`/calendar?open=${item}`, `/${item}`],
   ])("is the same page for %s, from the paper app", (address, leads) => {
     expect(now(address)).toBe(leads);
+  });
+
+  it.each([
+    ["/calendar", "/"],
+    ["/calendar?span=week", "/?span=week"],
+  ])("only opens the app for %s, where the paper app started", (address, leads) => {
+    expect(now(address)).toBe(leads);
+  });
+
+  it.each(["/calendar", "/2026-12-24", `/${item}`])("is %s itself once this app wrote it", (at) => {
+    expect(now(at, true)).toBe(at);
+  });
+
+  it("still leaves /new for a page this app wrote there", () => {
+    expect(now("/new/calendar", true)).toBe("/calendar");
   });
 
   it.each(["/", "/today", "/news", "/spaces", `/${item}`, "/?sign-in-error=failed"])(
