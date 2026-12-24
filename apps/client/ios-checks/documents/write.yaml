@@ -4,6 +4,8 @@ appId: io.github.martin-ez.foyer
 name: Someone writes in the new app with the iPad's keyboard
 ---
 - runFlow: steps/open-with-pages.yaml
+- tapOn: Inbox
+- waitForAnimationToEnd
 - tapOn: Christmas
 - extendedWaitUntil:
     visible: .*Dinner menu.*
