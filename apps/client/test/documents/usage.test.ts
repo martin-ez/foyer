@@ -151,7 +151,7 @@ describe("the storage", () => {
     const none = usage(pictures(1_500_000_000 - largest + 1));
     expect(storageUsed(none)).toMatchObject({ says: "100%", share: 1 });
     expect(storageWords(none)).toBe(
-      "The storage for pictures is full. Pictures can’t be added. Everything else works.",
+      "The storage for pictures is full. Pictures can’t be added. Deleted ones give their room back after 30 days. Everything else works.",
     );
   });
 
