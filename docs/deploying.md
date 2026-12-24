@@ -82,7 +82,7 @@ The household can be rolled back to any moment in the last 30 days, as [the deci
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
 
-The copies are in the bucket's `documents/` folder, which is part of their names, such as `documents/2027-01-10`. The last 4 are kept. The store of the app Foyer was before still copies itself every week too, to the top of the bucket, until it's removed (#1054). Nothing loads those copies any more.
+The copies are in the bucket's `documents/` folder, which is part of their names, such as `documents/2027-01-10`. The last 4 are kept.
 
 To copy the household now, such as before something risky, set `FOYER_BACKEND_URL` and `RESTORE_TOKEN` as for [restoring](#restoring), and run `pnpm --filter @foyer/server copy`. It says the copy's name once it's done, with a number when that day has a copy already, such as `documents/2027-01-10-2`.
 

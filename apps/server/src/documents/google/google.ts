@@ -41,8 +41,6 @@ export type Surroundings = {
   sendChanges: (after: number) => void;
   /** Which of these members have left the household. */
   whoLeft: (memberIds: string[]) => string[];
-  /** Google's ids for the calendars the paper app made. */
-  todaysCalendars: () => Promise<string[]>;
   /** Whether the store holds only a copy of the household's data, so it never gets access to
    *  anyone's Google account. */
   holdsCopy: boolean;
@@ -85,8 +83,7 @@ export class Google {
 
   /** The calendars in a member's Google account but Foyer's. */
   async listOthers(memberId: string): Promise<Listing[] | OtherCalendarsProblem> {
-    const foyers = await this.#foyers();
-    return this.#sending(() => this.#others.list(memberId, foyers));
+    return this.#sending(() => this.#others.list(memberId, this.#foyers()));
   }
 
   /** Shows a member one of the calendars in their Google account. */
@@ -94,8 +91,7 @@ export class Google {
     memberId: string,
     googleCalendarId: string,
   ): Promise<{ id: string } | OtherCalendarsProblem> {
-    const foyers = await this.#foyers();
-    return this.#sending(() => this.#others.show(memberId, googleCalendarId, foyers));
+    return this.#sending(() => this.#others.show(memberId, googleCalendarId, this.#foyers()));
   }
 
   /** Stops showing a member one of their other calendars. */
@@ -245,15 +241,15 @@ export class Google {
     kv.put(leaversCheckedAt, now);
   }
 
-  async #foyers(): Promise<Set<string>> {
-    const own = this.#sql
+  #foyers(): Set<string> {
+    const ids = this.#sql
       .exec<{ id: string }>(
         `SELECT calendar_id AS id FROM google_connections WHERE calendar_id IS NOT NULL
          UNION SELECT calendar_id FROM google_revocations WHERE calendar_id IS NOT NULL`,
       )
       .toArray()
       .map(({ id }) => id);
-    return new Set([...own, ...(await this.#around.todaysCalendars())]);
+    return new Set(ids);
   }
 
   #turnOff(memberId: string, how?: { keepCalendar: boolean }): void {

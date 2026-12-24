@@ -1,16 +1,15 @@
 import { useState } from "react";
-import { View } from "react-native";
-import { stylesFrom } from "../design/design";
+import { stylesFrom, useDesign } from "../design/design";
 import { IconChoices } from "../design/icon-choices";
 import { SpaceTab } from "../design/marks";
-import { Picture } from "../design/picture";
+import { ItemPicture, Picture } from "../design/picture";
 import { useFrame } from "../frame/frame-context";
 import { archiveSpace } from "../household/archiving";
 import { useHousehold, useView } from "../household/household-context";
-import { hueOf, iconOfSpace } from "../household/item-facts";
+import { hueOf, iconOfSpace, spaceName } from "../household/item-facts";
 import { useEditor } from "../writing/editor-context";
 import { ColourChoices, colourName } from "./colour-choices";
-import { MenuChoice, MenuPart, PageMenu } from "./page-menu";
+import { MenuChoice, MenuList, MenuPart, PageMenu } from "./page-menu";
 import { WhoSees } from "./who-sees";
 
 /** The menu of a space, with its colour, its icon, who sees it, whether its page shows its done
@@ -27,11 +26,13 @@ function OfSpace({ spaceId, close }: { spaceId: string; close: () => void }) {
   const editor = useEditor();
   const household = useHousehold();
   const { places } = useFrame();
+  const { spacing } = useDesign();
   const styles = useStyles();
   const [part, setPart] = useState<"colour" | "icon" | "who" | null>(null);
-  const { hue, icon, isShared, hidesDone } = useView((view) => {
+  const { name, hue, icon, isShared, hidesDone } = useView((view) => {
     const { space } = view.item(spaceId) ?? {};
     return {
+      name: spaceName(view, spaceId),
       hue: hueOf(view, spaceId),
       icon: iconOfSpace(view, spaceId),
       isShared: space?.shared ?? false,
@@ -41,7 +42,7 @@ function OfSpace({ spaceId, close }: { spaceId: string; close: () => void }) {
   const goBack = () => setPart(null);
   return (
     <>
-      <View style={part !== null && styles.hidden}>
+      <MenuList isHidden={part !== null}>
         <MenuChoice
           mark={<SpaceTab hue={hue} size="tall" />}
           title="Colour"
@@ -50,7 +51,13 @@ function OfSpace({ spaceId, close }: { spaceId: string; close: () => void }) {
           onPress={() => setPart("colour")}
         />
         <MenuChoice
-          mark={<Picture icon={icon ?? "smile"} size={20} line="strong" />}
+          mark={
+            icon ? (
+              <ItemPicture icon={icon} size={20} line="strong" />
+            ) : (
+              <Picture icon="smile" size={20} line="strong" />
+            )
+          }
           title="Icon"
           opens
           onPress={() => setPart("icon")}
@@ -78,20 +85,24 @@ function OfSpace({ spaceId, close }: { spaceId: string; close: () => void }) {
             archiveSpace(editor, household, places, spaceId);
           }}
         />
-      </View>
+      </MenuList>
       {part === "colour" ? (
         <MenuPart title="Colour" onBack={goBack}>
-          <ColourChoices spaceId={spaceId} colour={hue} />
+          <MenuList>
+            <ColourChoices spaceId={spaceId} colour={hue} />
+          </MenuList>
         </MenuPart>
       ) : null}
       {part === "icon" ? (
         <MenuPart title="Icon" onBack={goBack}>
           <IconChoices
+            title={name}
             picked={icon}
             none={<SpaceTab hue={hue} size="tall" onInk={icon === null} />}
             saysNone="No icon, only its colour"
             style={styles.icons}
             room={styles.icon}
+            foot={spacing.close}
             onPick={(picked) => editor.setSpaceIcon(spaceId, picked)}
           />
         </MenuPart>
@@ -102,7 +113,6 @@ function OfSpace({ spaceId, close }: { spaceId: string; close: () => void }) {
 }
 
 const useStyles = stylesFrom(({ grow, spacing }) => ({
-  hidden: { display: "none" },
-  icons: { paddingTop: grow(2), paddingBottom: spacing.close, paddingHorizontal: grow(4) },
+  icons: { maxHeight: grow(620), marginHorizontal: spacing.beside },
   icon: { width: "16.66%", minWidth: grow(36), padding: grow(1) },
 }));

@@ -107,7 +107,6 @@ export class Documents extends DurableObject<Env> {
       isHere: (memberId) => this.#live.connected().has(memberId),
       sendChanges: (after) => this.#sendUpdates(after),
       whoLeft: (memberIds) => this.#signIns.whoLeft(memberIds),
-      todaysCalendars: () => bindings.HOUSEHOLD.getByName(ctx.id.name ?? "").spaceCalendars(),
       holdsCopy: holdsCopy(bindings),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

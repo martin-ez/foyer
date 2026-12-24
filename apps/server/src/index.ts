@@ -11,7 +11,6 @@ import { handleSignIn } from "./sign-in";
 import { serveWebApp } from "./web-app";
 
 export { Documents } from "./documents/documents";
-export { Household } from "./household";
 
 export default {
   async fetch(request) {
