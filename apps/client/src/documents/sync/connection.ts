@@ -90,7 +90,7 @@ export class Connection {
         socket.close();
       },
     };
-    this.#timers.push(setTimeout(() => this.#breakOff(), longestOpening));
+    this.#timers.push(setTimeout(() => this.breakOff(), longestOpening));
   }
 
   /** Sends a message, or gives false while there's no connection. */
@@ -98,6 +98,14 @@ export class Connection {
     if (this.state !== "open" || !this.#socket) return false;
     this.#socket.send(toBinary(DeviceMessageSchema, create(DeviceMessageSchema, { message })));
     return true;
+  }
+
+  /** Gives up the connection that's open or being opened as lost, without waiting for the socket to
+   *  close, and tries again as after any other loss. */
+  breakOff(): void {
+    if (!this.#socket) return;
+    this.#abandon();
+    this.#lost(0);
   }
 
   /** Closes the connection until it's opened again, as while the app is out of sight. */
@@ -130,11 +138,6 @@ export class Connection {
     socket?.abandon();
   }
 
-  #breakOff(): void {
-    this.#abandon();
-    this.#lost(0);
-  }
-
   #lost(code: number): void {
     this.#socket = null;
     this.#clearTimers();
@@ -153,7 +156,7 @@ export class Connection {
   #ping(): void {
     this.#timers = [
       setTimeout(() => {
-        if (Date.now() - this.#heardAt >= longestSilence) return this.#breakOff();
+        if (Date.now() - this.#heardAt >= longestSilence) return this.breakOff();
         this.#failures = 0;
         this.#socket?.send("ping");
         this.#ping();
