@@ -23,9 +23,9 @@ describe("the app that opens at Foyer's usual address", () => {
     async (kept) => {
       const ask = vi.fn();
 
-      expect(await at("/calendar", kept, ask)).toEqual({
+      expect(await at("/inbox", kept, ask)).toEqual({
         app: kept,
-        address: "/calendar",
+        address: "/inbox",
         isUsual: true,
       });
       expect(ask).not.toHaveBeenCalled();
@@ -52,10 +52,19 @@ describe("an address of the other app", () => {
     [`/spaces/${space}`, `/${space}`],
     [`/spaces/${space}?open=${space}&open=${item}`, `/${item}`],
     [`/inbox?open=${item}`, `/${item}`],
+    [`/calendar?open=${item}`, `/${item}`],
     ["/budget", "/budget"],
     ["/?error=not-allowed", "/?error=not-allowed"],
   ])("opens the same page in the new app: %s", async (address, opens) => {
     expect((await at(address, "new")).address).toBe(opens);
+  });
+
+  it.each([
+    ["/calendar", "/"],
+    ["/calendar?span=week", "/?span=week"],
+  ])("only opens the new app when today's app starts there: %s", async (address, opens) => {
+    expect((await at(address, "new")).address).toBe(opens);
+    expect((await at(address, "todays")).address).toBe(address);
   });
 
   it.each(["/today", "/settings", `/${item}`])(
@@ -69,6 +78,15 @@ describe("an address of the other app", () => {
     const address = `/spaces/${space}?open=${item}`;
 
     expect((await at(address, "todays")).address).toBe(address);
+  });
+});
+
+describe("an address the new app wrote", () => {
+  it.each(["/calendar", "/2026-12-24", `/${item}`])("stays as it is: %s", async (address) => {
+    const url = new URL(address, "https://foyer.example");
+    const opening = await whichApp(url, { kept: "new", ask: async () => null, wrote: true });
+
+    expect(opening).toEqual({ app: "new", address, isUsual: true });
   });
 });
 

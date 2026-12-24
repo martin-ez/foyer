@@ -1,6 +1,6 @@
-import { isIsoDate, onToday, plainText } from "@foyer/shared/documents";
+import { isIsoDate, plainText } from "@foyer/shared/documents";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
-import type { Library, MenuContents, PageFacts } from "../frame/library";
+import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { OverAll, Tools } from "../moving/tools";
 import { useSettingsNeeds } from "../settings/settings-needs";
@@ -15,12 +15,12 @@ import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
 import { hueOf, spaceName } from "./item-facts";
+import { menuContentsIn } from "./menu-contents";
 import type { OpenedLately } from "./opened-lately";
 import { ownPageFacts, wayToOwnPage } from "./own-pages";
 import { PageMark } from "./page-mark";
 import { searchIn } from "./searching";
 import { orderSpace } from "./space-order";
-import { toSort } from "./to-sort";
 import type { HouseholdView } from "./view";
 
 /** The page of the hours of today, which stands beside Today. */
@@ -61,29 +61,6 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     PageMark,
     Page: HouseholdPage,
     FoundRow,
-  };
-}
-
-function menuContentsIn({ asPlanned: now }: HouseholdView): Omit<MenuContents, "settingsNeeds"> {
-  const at = clock.get();
-  return {
-    leftToday: onToday(now, at).filter(({ item, tick }) => item.task && !tick).length,
-    inInbox: toSort(now, at).length,
-    spaces: [
-      ...(now.budget
-        ? [{ id: budgetPageId, name: "Budget", hue: "ochre" as const, stays: true }]
-        : []),
-      ...now.spaces.map((space) => ({
-        id: space.id,
-        name: spaceName(now, space.id),
-        hue: hueOf(now, space.id),
-        mine: !space.space?.shared,
-        stays: space.title === "",
-      })),
-    ],
-    archived: now.everySpace
-      .filter(({ space }) => space?.archived)
-      .map(({ id }) => ({ id, name: spaceName(now, id), hue: hueOf(now, id) })),
   };
 }
 
