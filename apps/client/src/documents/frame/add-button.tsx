@@ -3,13 +3,15 @@ import { Pressable } from "react-native";
 import { stylesFrom } from "../design/design";
 import { Picture } from "../design/picture";
 import { inertWhen, unseen } from "../design/views";
+import { covered } from "./covered";
 import { fingerHolds } from "./finger";
 
 /** The button that adds something, which stays where it is as pages move under it. It's out of the
- *  way while a finger holds a row. */
+ *  way while a finger holds a row, or something covers the screen's bottom, such as the keyboard. */
 export function AddButton({ shown, onPress }: { shown: boolean; onPress: () => void }) {
-  const isInTheWay = useSyncExternalStore(fingerHolds.follow, () => fingerHolds.get() === "row");
-  const isShown = shown && !isInTheWay;
+  const holdsRow = useSyncExternalStore(fingerHolds.follow, () => fingerHolds.get() === "row");
+  const isCovered = useSyncExternalStore(covered.follow, () => covered.get() > 0);
+  const isShown = shown && !holdsRow && !isCovered;
   const styles = useStyles();
   return (
     <Pressable
