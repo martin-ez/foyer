@@ -58,6 +58,11 @@ test("an item grows out of its row wherever it's opened from, its name always in
   await openAddress(page, dayFromNow(0).iso);
   await expect(titleOf(page, dayFromNow(0).title)).toBeVisible();
   await expectToGrowFromRow(page, "Boiler service", rowOf(page, "Boiler service"));
+
+  const birthday = dayFromNow(6);
+  await openAddress(page, birthday.iso);
+  await expect(titleOf(page, birthday.title)).toBeVisible();
+  await expectToGrowFromRow(page, "Grandpa’s birthday", rowOf(page, "Grandpa’s birthday"));
 });
 
 test("the phone's status bar changes colour with the page that opens, never all at once", {
@@ -72,6 +77,17 @@ test("the phone's status bar changes colour with the page that opens, never all 
   const goingBack = page.evaluate(statusBarAtEachFrame, 1000);
   await page.goBack();
   expectToFade(await goingBack);
+});
+
+test("the phone's status bar changes colour at once for someone who asked for less motion", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await untilNothingMoves(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const opening = page.evaluate(statusBarAtEachFrame, 1000);
+  await rowOf(page, "Order the goose").tap();
+  const colours = new Set((await opening).map(String));
+  expect(colours.size).toBe(2);
 });
 
 test("a move turns back from where it is when someone changes their mind", async ({ page }) => {

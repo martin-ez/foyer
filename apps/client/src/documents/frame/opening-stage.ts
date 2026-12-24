@@ -10,10 +10,9 @@ import { type WordsShape, wordsIn } from "./words-shape";
 
 const { open, back, fade } = paces;
 
-/** Sets a page growing out of its row on the page below, or shrinking back into it: the item's mark
- *  and name glide and grow into the title, what's around the row is pushed off the screen, and the
- *  rest of the page fades in, with a mark that the row doesn't show. A row that's out of sight, or
- *  none, leaves a page that only fades. */
+/** Sets a page growing out of its row on the page below, or shrinking back into it: the name, and
+ *  the mark if the row shows it, glide and grow into the title, what's around the row is pushed off
+ *  the screen, and the rest fades in. A row out of sight, or none, leaves a page that only fades. */
 export function openingStage(setting: Setting): Stage {
   const { below, above, row, cover, edgeColour, up, far } = setting;
   const { page, moved } = above;

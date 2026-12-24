@@ -114,6 +114,18 @@ test("the colour at the top of the page goes on into the phone's status bar", {
   await expectTopToGoOn(page);
 });
 
+test("a place's paint goes on to the screen's edge on a phone that lets the page reach it", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await openNewApp(page);
+  await expectTopToGoOn(page);
+
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 24 } });
+
+  await expect.poll(() => topApartFromStatusBar(page)).toBeGreaterThan(10);
+});
+
 test("what opens over a page gives the phone's status bar its colour too, until it closes", {
   tag: onlyPhone,
 }, async ({ page }) => {
@@ -150,16 +162,14 @@ async function openWithCode(page: Page) {
   await page.reload();
 }
 
-async function expectTopToGoOn(
-  page: Page,
-  { to = page.viewportSize()?.width ?? 0 }: { to?: number } = {},
-) {
+async function expectTopToGoOn(page: Page, { to }: { to?: number } = {}) {
+  await expect.poll(() => topApartFromStatusBar(page, to)).toBeLessThan(6);
+}
+
+async function topApartFromStatusBar(page: Page, to = page.viewportSize()?.width ?? 0) {
   const clip = { x: 0, y: 0, width: to, height: 1 };
-  const apart = async () => {
-    const top = await page.screenshot({ clip, scale: "css" });
-    return page.evaluate(furthestFromStatusBar, top.toString("base64"));
-  };
-  await expect.poll(apart).toBeLessThan(6);
+  const top = await page.screenshot({ clip, scale: "css" });
+  return page.evaluate(furthestFromStatusBar, top.toString("base64"));
 }
 
 async function furthestFromStatusBar(topOfPage: string): Promise<number> {
