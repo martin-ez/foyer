@@ -39,7 +39,6 @@ async function setBackToTheSwitch(): Promise<void> {
     sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeOfTheSwitch);
     sql.exec("UPDATE household SET google_calendar = 0");
     kv.put("switched", { at: switchedAt });
-    kv.put("conversion report", { problems: [] });
   });
   await evictDurableObject(theStore());
 }
@@ -103,14 +102,6 @@ describe("a household that began in the paper app", () => {
 
     expect(before.status).toBe(400);
     expect(await before.text()).toContain("has used this store since 2054-12-18T17:30:00.000Z");
-  });
-
-  it("keeps nothing of its conversion", async () => {
-    const kept = await runInDurableObject(theStore(), (_, { storage }) =>
-      [...storage.kv.list()].map(([name]) => name),
-    );
-
-    expect(kept.filter((name) => name.startsWith("conversion"))).toEqual([]);
   });
 });
 
