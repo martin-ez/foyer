@@ -70,10 +70,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [xcode-27, macos-26]
+        include:
+          - { mac: xcode-27, ios: "27" }
+          - { mac: xcode-27, ios: "26" }
+          - { mac: macos-26, ios: "26" }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
+      - name: Get iPadOS 26
+        if: matrix.mac == 'xcode-27' && matrix.ios == '26'
+        run: |
+          xcrun simctl list runtimes
+          if ! xcrun simctl list runtimes | grep -q "iOS 26"; then
+            xcodebuild -downloadPlatform iOS -buildVersion 26.5 | tail -5
+            xcrun simctl list runtimes
+          fi
+          runtime=$(xcrun simctl list runtimes | grep "iOS 26" | tail -1 | awk '{print $NF}')
+          echo "DEVICE=$(xcrun simctl create 'iPad on 26' "$DEVICE" "$runtime")" >> "$GITHUB_ENV"
       - name: Start the simulator
         run: |
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
@@ -120,7 +133,7 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot apps/client/ios-checks/screenshots/at-the-end.png || true
           exit $wrote
       - name: See what cancels a touch
-        if: failure() && matrix.mac == 'macos-26'
+        if: failure() && matrix.ios == '26'
         timeout-minutes: 20
         run: |
           export PATH="$HOME/.local/bin:$PATH"
@@ -230,7 +243,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots-${{ matrix.mac }}
+          name: screenshots-${{ matrix.mac }}-${{ matrix.ios }}
           path: |
             apps/client/ios-checks/screenshots
             apps/client/ios-checks/results
