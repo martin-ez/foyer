@@ -69,8 +69,7 @@ try {
 }
 
 /**
- * Builds this checkout's release build, signs it afresh and installs it on the iPad: today's app,
- * or, with `--trial <address>`, as `trial` runs it, the new one, calling the preview there.
+ * Builds this checkout's release build, signs it afresh and installs it on the iPad.
  * @param {string[]} options
  */
 function install(options) {
@@ -139,7 +138,7 @@ function today() {
 /**
  * What the scheduled job runs: when the signature is due for renewal, or with `--now`, installs
  * the latest `main` again, or the last build that worked when `main` doesn't build. During a trial,
- * it installs the trial's commit again instead.
+ * installs the trial's commit again.
  * @param {string[]} options
  */
 function refresh(options) {
@@ -198,7 +197,6 @@ function installMain(config, installed) {
 }
 
 /**
- * Installs a commit from the job's checkout, with that commit's own version of this script.
  * @param {Config} config
  * @param {string} commit
  * @param {string} [preview]
@@ -217,7 +215,6 @@ function installCommit(config, commit, preview) {
 }
 
 /**
- * Does `work` in the job's checkout once the iPad is there, while the job itself stays out of it.
  * @param {Config} config
  * @param {() => void} work
  */

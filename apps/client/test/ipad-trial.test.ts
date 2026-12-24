@@ -201,16 +201,21 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
     expect(installed()).toHaveProperty("trial", preview);
   });
 
-  it("never calls the household", () => {
-    const named = ipad(["trial", household]);
-    expect(named.exitCode).toBe(1);
-    expect(named.said).toContain("the household's own address");
+  it("refuses the household's own address", () => {
+    const { exitCode, said } = ipad(["trial", household]);
 
+    expect(exitCode).toBe(1);
+    expect(said).toContain("the household's own address");
+    expect(onTheIPad()).toBe("nothing");
+  });
+
+  it("never installs a build that calls the household", () => {
     writeFileSync(path.join(home, "stale-address"), household);
-    const built = ipad(["trial"]);
-    expect(built.exitCode).toBe(1);
-    expect(built.said).toContain("so it wasn't installed");
 
+    const { exitCode, said } = ipad(["trial"]);
+
+    expect(exitCode).toBe(1);
+    expect(said).toContain("so it wasn't installed");
     expect(onTheIPad()).toBe("nothing");
     expect(existsSync(installedFile)).toBe(false);
   });
