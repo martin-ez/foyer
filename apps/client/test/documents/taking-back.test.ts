@@ -540,6 +540,23 @@ describe("taking back how a space is set", () => {
     expect(canTakeBack()).toBe(false);
   });
 
+  it("puts the icon back, and then a row emptied before it", () => {
+    writeLine("Oil");
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.type(id, "", 0);
+    vi.advanceTimersByTime(pause);
+    const icon = "tent";
+    device.editor.make(change({ case: "itemSetIcon", value: { itemId: garden, icon } }));
+    device.editor.stop();
+
+    device.editor.takeBack();
+    expect(device.found(garden)?.icon).toBe("");
+    device.editor.takeBack();
+    device.editor.stop();
+
+    expect(device.view.rowsIn(garden)).toMatchObject([{ line: { text: "Oil" } }]);
+  });
+
   it("has nothing to take back when the colour it has is picked again", () => {
     device.editor.setSpaceColour(garden, "teal");
 

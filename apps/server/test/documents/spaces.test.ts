@@ -148,21 +148,23 @@ describe("making a space", () => {
 });
 
 describe("changing a space", () => {
-  it("shows its name, colour, and whether it's archived or shows done tasks to who sees it", async () => {
+  it("shows its name, colour, icon, and whether it's archived or shows done tasks to who sees it", async () => {
     const spaceId = await makeSpace(alex, "Home");
 
     expect(
       await sam.make(
         change("itemSetTitle", { itemId: spaceId, title: " The flat " }),
         change("spaceSetColour", { spaceId, colour: "plum" }),
+        change("itemSetIcon", { itemId: spaceId, icon: "house" }),
         change("spaceSetShowDone", { spaceId, showDone: false }),
         change("spaceSetArchived", { spaceId, archived: true }),
       ),
-    ).toEqual([null, null, null, null]);
+    ).toEqual([null, null, null, null, null]);
 
     await alex.sync();
     expect(alex.items.get(spaceId)).toMatchObject({
       title: "The flat",
+      icon: "house",
       space: { colour: "plum", showDone: false, archived: true },
     });
   });
@@ -173,10 +175,31 @@ describe("changing a space", () => {
 
     await alex.makeAt(now - minute, change("spaceSetColour", { spaceId, colour: "plum" }));
     await sam.makeAt(now - 2 * minute, change("spaceSetColour", { spaceId, colour: "sage" }));
+    await alex.makeAt(now - minute, change("itemSetIcon", { itemId: spaceId, icon: "house" }));
+    await sam.makeAt(now - 2 * minute, change("itemSetIcon", { itemId: spaceId, icon: "tent" }));
     await sam.makeAt(now - 2 * minute, change("itemSetTitle", { itemId: spaceId, title: "Flat" }));
 
     await alex.sync();
-    expect(alex.items.get(spaceId)).toMatchObject({ title: "Flat", space: { colour: "plum" } });
+    expect(alex.items.get(spaceId)).toMatchObject({
+      title: "Flat",
+      icon: "house",
+      space: { colour: "plum" },
+    });
+  });
+
+  it("starts without an icon, and goes back to none", async () => {
+    const spaceId = await makeSpace(alex, "Garden");
+    const setIcon = (icon: string) => change("itemSetIcon", { itemId: spaceId, icon });
+    expect(alex.items.get(spaceId)?.icon).toBe("");
+
+    expect(await alex.make(setIcon("flower-2"), setIcon("A flower"), setIcon(""))).toEqual([
+      null,
+      "An icon's name is made of lowercase letters, digits and hyphens.",
+      null,
+    ]);
+
+    await sam.sync();
+    expect(sam.items.get(spaceId)?.icon).toBe("");
   });
 
   it("can't take the name of another the member sees", async () => {
@@ -203,20 +226,22 @@ describe("changing a space", () => {
         change("itemSetTitle", { itemId: spaceId, title: "Found" }),
         share(spaceId),
         change("spaceSetColour", { spaceId, colour: "sage" }),
+        change("itemSetIcon", { itemId: spaceId, icon: "plane" }),
         change("spaceSetArchived", { spaceId, archived: false }),
         change("spaceSetShowDone", { spaceId, showDone: false }),
         change("spaceSetPosition", { spaceId, position: "V" }),
       ),
-    ).toEqual(Array(6).fill(noThing));
+    ).toEqual(Array(7).fill(noThing));
     expect(
       await alex.make(
         lineCreate(newId(), spaceId, "Porto"),
         change("lineSetText", { lineId: inside, text: "Porto" }),
         change("delete", { id: inside }),
+        change("itemSetIcon", { itemId: spaceId, icon: "plane" }),
         change("spaceSetArchived", { spaceId, archived: false }),
         change("lineSetText", { lineId: inside, text: "Porto" }),
       ),
-    ).toEqual([archived, archived, archived, null, null]);
+    ).toEqual([archived, archived, archived, archived, null, null]);
   });
 
   it("keeps the rules of the Inbox and the Budget", async () => {
@@ -230,9 +255,10 @@ describe("changing a space", () => {
         ...both((spaceId) => change("spaceSetArchived", { spaceId, archived: true })),
         ...both((spaceId) => change("spaceSetShowDone", { spaceId, showDone: false })),
         ...both((spaceId) => change("spaceSetPosition", { spaceId, position: "V" })),
+        ...both((itemId) => change("itemSetIcon", { itemId, icon: "house" })),
         ...both((spaceId) => change("spaceSetColour", { spaceId, colour: "plum" })),
       ),
-    ).toEqual([...Array(11).fill(fixed), null]);
+    ).toEqual([...Array(13).fill(fixed), null]);
   });
 
   it("keeps each person's own order of spaces to them", async () => {

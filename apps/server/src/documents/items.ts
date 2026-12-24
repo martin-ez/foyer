@@ -35,7 +35,7 @@ import { addBudgetItem, refuseInBudget } from "./budget";
 import { isOpen, keepLateWords, lineKeeping } from "./late-words";
 import { setText } from "./lines";
 import { historyOf, seriesOf, takeOccurrence } from "./occurrences";
-import { renameSpace } from "./spaces";
+import { refuseFixed, renameSpace } from "./spaces";
 import {
   itemFor,
   markGone,
@@ -162,11 +162,13 @@ export function setRepeat(act: Act, change: ItemSetRepeat): void {
   setValue(act, item, "repeat", { repeat, repeat_from: repeatFrom });
 }
 
-/** Picks an item's icon, or goes back to none. */
+/** Picks the icon of an item or a space, or goes back to none. */
 export function setIcon(act: Act, change: ItemSetIcon): void {
   refuseFor(iconProblem(change.icon));
-  const item = notSpace(itemFor(act, change.itemId));
-  if (item) setValue(act, item, "icon", { icon: change.icon });
+  const item = itemFor(act, change.itemId);
+  if (!item) return;
+  if (item.parent_id === null) refuseFixed(item);
+  setValue(act, item, "icon", { icon: change.icon });
 }
 
 /** Changes what an item's events in Google Calendar say under their title, which only Google does. */

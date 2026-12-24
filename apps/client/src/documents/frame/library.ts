@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Hue } from "../design/colours";
+import type { ItemIcon } from "../design/icons";
 import type { Connection } from "./connection";
 import type { Trail } from "./trail";
 
@@ -7,8 +8,15 @@ import type { Trail } from "./trail";
  *  shapes of its watercolour, and whether it's a place of the menu or an item in one. */
 export type PageFacts = { name: string; hue: Hue; seed: string; kind: "place" | "item" };
 
-/** A space in the menu. `stays` says that it's always in the same place there. */
-export type MenuSpace = { id: string; name: string; hue: Hue; stays?: boolean };
+/** A space in the menu, with the icon someone picked for it, if any. `stays` says that it's always in
+ *  the same place there. */
+export type MenuSpace = {
+  id: string;
+  name: string;
+  hue: Hue;
+  icon: ItemIcon | null;
+  stays?: boolean;
+};
 
 /** What the menu lists besides what's always there: whether there's a Budget to open, and the spaces
  *  the household shares apart from the `mine` that only this person sees. `settingsNeeds` says what

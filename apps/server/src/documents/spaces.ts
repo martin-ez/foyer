@@ -233,7 +233,8 @@ function setValue(
   return true;
 }
 
-function refuseFixed(space: StoredItem): void {
+/** Refuses the Inbox and the Budget, whose rules are fixed. */
+export function refuseFixed(space: StoredItem): void {
   if (space.space_kind !== SpaceKind.ORDINARY) refuse(fixedRules);
 }
 

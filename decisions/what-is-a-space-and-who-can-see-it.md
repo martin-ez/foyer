@@ -1,7 +1,7 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036, #1044, #1081, #1190 and #1251
+Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251 and #1283
 
-**Applies when:** creating, renaming, colouring, archiving or restoring a space, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
+**Applies when:** creating, renaming, colouring, archiving or restoring a space, giving one an icon, showing or hiding its done tasks, creating an item or moving it between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
 **Answer:**
 - **Spaces decide who sees what.** Every task, event, note and budget item lives in exactly one space, and every member who can see a space can see and edit its items. There are no rules for single items. Moving an item to another space changes who sees it.
@@ -52,6 +52,10 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #
 - **Sharing rewrites nothing inside the space.** Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
 - **Any member** can rename, recolour, archive or restore a shared space, or show or hide its done tasks, and only its owner a private one, as today.
 - **A space that hides its done tasks** leaves them out of its own page, and out of what unfolds there, for everyone who sees it. A done task stays while something inside it is still to do, or isn't a task. Text, headings, pictures and items that aren't tasks always show. Everywhere else, such as an item's own page, Today, the calendar and Search, done tasks show as in any space. The space's toolbar changes it, beside its colour. One ticked on the page stays for a few seconds, as in `how-do-tasks-work.md`.
+- **A space can have an icon,** besides its colour: one of those a page or an event can have, or none, as every space starts.
+  - **Where it shows:** in the space's colour, in place of its tab, wherever the space has a row or a button of its own, such as the menu, the iPad's strip, search and choosing a space. Small print, such as "in Christmas" under a title, keeps the tab.
+  - **Changing it:** whoever can recolour the space, for everyone who sees it. The household refuses it on an Inbox and the Budget, which keep their own marks, and on archived spaces. Restoring keeps it.
+  - **It's the item's `icon`,** as any item has, changed with `ItemSetIcon`, where the change made last wins. An app that doesn't know an icon's name shows the tab.
 - **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
 - **In the menu,** the shared spaces come first and then the private ones, apart, each in that order. The Budget isn't among them: it has a place of its own, after the Inbox. The boards still show it first in one list of spaces.
 - **A link to something a member can't see** stays in the line's text. The household never says what it leads to, and refuses changes to it as it does for something that doesn't exist.
@@ -65,6 +69,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #770, #772, #876, #959, #1032, #
 - The calendar is the household's board, like one on the fridge; one shared layer of ink avoids separate boards or layers.
 - Unique names keep spaces apart in every list without revealing anyone's private spaces.
 - A colour tells spaces apart where their items meet, such as on Today. Storing it lets people choose it and keeps it the same everywhere; storing a name lets the palette change without conversion.
+- In the new app, an icon tells spaces apart in the menu, above all on the iPad's strip, which has no names, where the tab's colour was all there was.
 - Done tasks are shown or hidden for a whole space, so everyone who shares it sees the same list, and a long list of chores can stay short without losing the record of what got done.
 - Archiving tidies lists without loss, and can be undone. Read-only keeps a restore exact, stickers on the calendar keep its history, and counting archived names means restoring never renames.
 

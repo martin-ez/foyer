@@ -348,6 +348,25 @@ describe("the menu's spaces", () => {
     expect([...shared, ...mine].map(({ id }) => id)).toEqual([device.home]);
   });
 
+  it("have the icon someone picked, archived or not, and none that this app doesn't know", () => {
+    const [garden, attic] = [make("Garden"), make("Attic")];
+    const setIcon = (itemId: string, icon: string) =>
+      device.make(change({ case: "itemSetIcon", value: { itemId, icon } }));
+    setIcon(garden, "flower-2");
+    setIcon(attic, "tent");
+    device.editor.setSpaceArchived(attic, true);
+
+    expect(menuContentsIn(device.view)).toMatchObject({
+      shared: [{ name: "Home", icon: null }],
+      mine: [{ name: "Garden", icon: "flower-2" }],
+      archived: [{ name: "Attic", icon: "tent" }],
+    });
+
+    setIcon(garden, "from-a-later-app");
+
+    expect(menuContentsIn(device.view).mine).toMatchObject([{ name: "Garden", icon: null }]);
+  });
+
   it("go to the shared ones once they're shared", () => {
     const garden = make("Garden");
 

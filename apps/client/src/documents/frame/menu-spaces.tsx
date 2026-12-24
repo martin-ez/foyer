@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { SpaceTab } from "../design/marks";
+import { SpaceMark } from "../design/marks";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
@@ -74,7 +74,7 @@ export function MenuSpaces({
         list.current = view && elementOf(view);
       }}
     >
-      {spaces.map(({ id, name, hue, stays }) => (
+      {spaces.map(({ id, name, hue, icon, stays }) => (
         <View
           key={id}
           ref={(view) => {
@@ -83,7 +83,7 @@ export function MenuSpaces({
           }}
           style={id === held && styles.held}
         >
-          <MenuRow icon={<SpaceTab hue={hue} size="tall" />} name={name} {...place(id)} />
+          <MenuRow icon={<SpaceMark icon={icon} hue={hue} />} name={name} {...place(id)} />
         </View>
       ))}
     </View>
