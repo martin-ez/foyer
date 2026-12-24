@@ -54,7 +54,7 @@ People sign in with Google, through a Google OAuth client the Worker holds in tw
 
 ## Google Calendar
 
-Each member connects their own Google account in Settings, and the household then keeps one calendar called Foyer in it, as [the decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`, access to the calendars Foyer creates, and for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read the person's other calendars. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
+Each member connects their own Google account in Settings, and the household then keeps one calendar called Foyer in it, as [the decision](../decisions/how-does-foyer-keep-google-calendar-in-step.md) says. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`, access to the calendars Foyer creates, and for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read the person's other calendars. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
 
 1. Enable the Google Calendar API, under APIs & Services.
 2. Add the `.../auth/calendar.app.created`, `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly` scopes to the consent screen's data access.

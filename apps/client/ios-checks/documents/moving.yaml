@@ -1,7 +1,7 @@
 # The points are those of the iPad Pro 11-inch held upright. A swipe this slow is held before it
 # moves, so what it starts on is lifted. Everything goes back to where it was at the end.
 appId: io.github.martin-ez.foyer
-name: In the new app, rows and events move by holding them, and a photo is added and opened
+name: Rows and events move by holding them, and a photo is added and opened
 ---
 - runFlow: steps/open-with-pages.yaml
 - tapOn: Garden
@@ -33,7 +33,7 @@ name: In the new app, rows and events move by holding them, and a photo is added
     end: 31,353
     duration: 12000
 - assertVisible: “Beds for next year” is in Home
-- takeScreenshot: new-app-moved-to-a-space-ipad
+- takeScreenshot: moved-to-a-space-ipad
 - tapOn:
     label: Undo it, by its point, since finding it can outlast its message
     point: 560,1166
@@ -60,7 +60,7 @@ name: In the new app, rows and events move by holding them, and a photo is added
     end: 235,591
     duration: 6000
 - assertVisible: “Sofa delivery” is on .*, 13:30
-- takeScreenshot: new-app-moved-by-the-hour-ipad
+- takeScreenshot: moved-by-the-hour-ipad
 - tapOn:
     label: Undo it, by its point again
     point: 774,1166
@@ -89,13 +89,13 @@ name: In the new app, rows and events move by holding them, and a photo is added
           optional: true
 - assertVisible: Open the picture
 - waitForAnimationToEnd
-- takeScreenshot: new-app-photo-added-ipad
+- takeScreenshot: photo-added-ipad
 - tapOn: Stop typing
 - waitForAnimationToEnd
 - tapOn: Open the picture
 - assertVisible: Add a caption
 - waitForAnimationToEnd
-- takeScreenshot: new-app-photo-open-ipad
+- takeScreenshot: photo-open-ipad
 - swipe:
     label: Pull the photo down to close it
     start: 417,500

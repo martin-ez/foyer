@@ -2,13 +2,12 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { housemate, signIn } from "../sign-in";
-import { dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   fieldOf,
   goTo,
   openAddressOf,
-  openNewApp,
+  openApp,
   rowOf,
   stopTyping,
   tapIn,
@@ -16,14 +15,15 @@ import {
   turnInto,
   untilNothingMoves,
   valuesOf,
-} from "./new-app";
+} from "./app";
+import { dayFromNow } from "./days";
 import { showTouchKeyboard } from "./touch-keyboard";
 
 const keyboardHeight = 340;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
-  await openNewApp(page);
+  await openApp(page);
 });
 
 test("a tap puts the caret in the words, and what's typed goes there and on", async ({
@@ -39,7 +39,7 @@ test("a tap puts the caret in the words, and what's typed goes there and on", as
   await page.keyboard.press("Enter");
   await page.keyboard.type("Oil the shears");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-writing");
+  await saveScreenshot(page, testInfo, "writing");
   await expect(await fieldOf(page, "Oil the shears")).toBeFocused();
 
   await stopTyping(page);
@@ -58,7 +58,7 @@ test("the line someone types stays between the bar and the toolbar, over the key
   const list = page.getByRole("listbox", { name: "What this line becomes" });
   await expect(list).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-slash");
+  await saveScreenshot(page, testInfo, "slash");
 
   const height = page.viewportSize()?.height ?? 0;
   expect(await bottomOf(tools)).toBeLessThanOrEqual(height - keyboardHeight + 1);
@@ -83,7 +83,7 @@ test("the line someone types stays over a message, and where it is once the mess
     await page.getByRole("button", { name: "Link something" }).click();
     await expect(message).toContainText("Nothing is called");
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, `new-app-${length}-message-over-typing`);
+    await saveScreenshot(page, testInfo, `${length}-message-over-typing`);
     const field = await fieldOf(page, words);
     expect(await bottomOf(field)).toBeLessThanOrEqual(await topOf(message));
 
@@ -127,7 +127,7 @@ test("a panel takes the keyboard's place, and gives it back", async ({ page }, t
   await showTouchKeyboard(page, 0);
   await untilNothingMoves(page);
   expect(await topOf(tools)).toBe(before);
-  await saveScreenshot(page, testInfo, "new-app-types");
+  await saveScreenshot(page, testInfo, "types");
 
   await page.getByRole("radio", { name: "Heading", exact: true }).tap();
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
@@ -143,7 +143,7 @@ test("a line turns into every type and back, with one tool that says which it is
     await turnInto(page, type);
     await expect(page.getByRole("button", { name: `Type: ${type}` })).toBeVisible();
     await expect(await fieldOf(page, "Nothing much")).toBeFocused();
-    await saveScreenshot(page, testInfo, `new-app-type-${type.toLowerCase().replace(" ", "-")}`);
+    await saveScreenshot(page, testInfo, `type-${type.toLowerCase().replace(" ", "-")}`);
   }
 
   await turnInto(page, "Text");
@@ -208,14 +208,14 @@ test("Link puts something called as the line is in its place, and Undo brings th
   await expect(list.getByRole("option")).toHaveText([/Order seeds for spring.*Garden/]);
   await expect(page.getByRole("button", { name: "Type: Link" })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-link-line");
+  await saveScreenshot(page, testInfo, "link-line");
 
   await list.getByRole("option").click();
   const linked = page.getByRole("link", { name: "Order seeds for spring, in Garden" });
   await expect(linked).toBeVisible();
   await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-linked-line");
+  await saveScreenshot(page, testInfo, "linked-line");
 
   await page.keyboard.press("Control+z");
   await expect(linked).toHaveCount(0);
@@ -236,7 +236,7 @@ test("an item with a date or something inside can only be a task or not", async 
   await types.first().click();
   await page.getByRole("button", { name: "Type: Task" }).click();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-task-or-event");
+  await saveScreenshot(page, testInfo, "task-or-event");
   await page.keyboard.press("Escape");
   await stopTyping(page);
 
@@ -247,7 +247,7 @@ test("an item with a date or something inside can only be a task or not", async 
   await tapIn(page, "Dinner menu");
   await page.getByRole("button", { name: "Type: Page" }).click();
   await expect(types).toHaveText(["Task", "Page"]);
-  await saveScreenshot(page, testInfo, "new-app-task-or-page");
+  await saveScreenshot(page, testInfo, "task-or-page");
 });
 
 test("the button that adds makes room for the toolbar while someone types, then comes back", async ({
@@ -292,7 +292,7 @@ test("a date is given and changed in its panel, by swiping to another month and 
   const panel = page.getByRole("dialog", { name: "Date" });
   await expect(panel.getByRole("tab", { name: "Date: Today" })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-date");
+  await saveScreenshot(page, testInfo, "date");
 
   const month = panel.locator('[role="grid"]:not([inert] *)');
   const name = (await month.getAttribute("aria-label")) ?? "";
@@ -306,7 +306,7 @@ test("a date is given and changed in its panel, by swiping to another month and 
   await turn(panel.getByRole("spinbutton", { name: "Starts, hour" }), 3);
   await expect(panel.getByRole("tab", { name: "Time: 15:00" })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-time");
+  await saveScreenshot(page, testInfo, "time");
   await page.goBack();
   await expect(panel).toBeHidden();
   await expect(titleOf(page, "Garden")).toBeVisible();
@@ -331,7 +331,7 @@ test("how often something repeats is put together in the panel, and said in word
   await panel.getByRole("button", { name: "Unit: weeks" }).click();
   const units = panel.getByRole("listbox", { name: "Unit" });
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-custom-repeat");
+  await saveScreenshot(page, testInfo, "custom-repeat");
   await panel
     .getByRole("button", { name: "Close the choices" })
     .click({ position: { x: 5, y: 5 } });
@@ -442,7 +442,7 @@ test("an item's page is written in from its title down, and its mark gives it an
   await page.getByRole("button", { name: "Change its icon" }).click();
   await page.getByRole("radio", { name: "Wine" }).first().click();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-item-written");
+  await saveScreenshot(page, testInfo, "item-written");
   await page.goBack();
   await expect(rowOf(page, "Dinner menu for six")).toBeVisible();
 });
@@ -470,7 +470,7 @@ test(
     await expect(sprout).toBeVisible();
     expect(await bottomOf(sprout)).toBeLessThan(keyboardTop);
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-icon-found");
+    await saveScreenshot(page, testInfo, "icon-found");
 
     await page.keyboard.press("Enter");
     await expect(field).not.toBeFocused();
@@ -505,8 +505,8 @@ test("two people write in one document at once, and see each other's words and c
     other.keyboard.type("Buy new gloves", { delay: 30 }),
   ]);
   await expect(page.getByText("Buy new gloves")).toBeVisible();
-  await saveScreenshot(page, testInfo, "new-app-two-writing");
-  await saveScreenshot(other, testInfo, "new-app-two-writing-other");
+  await saveScreenshot(page, testInfo, "two-writing");
+  await saveScreenshot(other, testInfo, "two-writing-other");
   await expect(other.getByText("For now: only the pots. Nothing much")).toBeVisible();
   await expect(await fieldOf(other, "Buy new gloves")).toBeFocused();
   await context.close();

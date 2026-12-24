@@ -76,7 +76,7 @@ describe("a household that began in the paper app", () => {
   });
 });
 
-describe("a household that starts in the new app", () => {
+describe("a household that never had the paper app", () => {
   it("signs in, captures with a key and can turn on Google Calendar from the first day", async () => {
     await reset();
     const ana = await signIn("member@example.com");

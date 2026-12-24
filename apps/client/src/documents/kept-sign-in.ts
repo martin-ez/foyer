@@ -24,7 +24,7 @@ export const keptLeaving: KeptLeaving = {
   },
 };
 
-/** Who the new app last opened as on this device, to open as them again without a connection. When
+/** Who the app last opened as on this device, to open as them again without a connection. When
  *  their session ends, or someone else signs in, what the device holds of their household is
  *  forgotten, but for what they did that wasn't sent. */
 export const keptSignIn: KeptSignIn = {
@@ -42,7 +42,7 @@ export const keptSignIn: KeptSignIn = {
   },
 };
 
-/** Forgets who the new app last opened as on this device, and everything it holds of theirs. */
+/** Forgets who the app last opened as on this device, and everything it holds of theirs. */
 export async function forgetSignIn(): Promise<void> {
   const member = readMember();
   forgetMember();

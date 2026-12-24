@@ -1,4 +1,4 @@
-import { addDays, addMonths, daysBetween, daysIn, monthOf } from "@foyer/shared";
+import { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
 describe("addDays", () => {
@@ -54,5 +54,23 @@ describe("daysIn", () => {
     ["2028-02", 29],
   ])("counts the days of %s", (month, days) => {
     expect(daysIn(month)).toBe(days);
+  });
+});
+
+describe("isIsoDate", () => {
+  it.each(["2026-11-14", "2028-02-29", "0001-01-01"])("accepts %s", (date) => {
+    expect(isIsoDate(date)).toBe(true);
+  });
+
+  it.each([
+    ["a day that doesn't exist", "2026-02-29"],
+    ["a month that doesn't exist", "2026-13-01"],
+    ["a day 0", "2026-11-00"],
+    ["a date without leading zeros", "2026-1-5"],
+    ["a date and time", "2026-11-14T10:00"],
+    ["a month", "2026-11"],
+    ["nothing", ""],
+  ])("refuses %s", (_, date) => {
+    expect(isIsoDate(date)).toBe(false);
   });
 });

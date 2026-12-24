@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
+import { addMadeUpPages, goTo, titleOf } from "../../web-checks/documents/app";
 import { holdingFingerOn } from "../../web-checks/documents/fingers";
-import { addMadeUpPages, goTo, titleOf } from "../../web-checks/documents/new-app";
 import { addPictures, openedPicture, picturesOn } from "../../web-checks/documents/photos";
 import { signIn } from "../../web-checks/sign-in";
 import { sizeOf, test } from "../measure";
@@ -18,7 +18,7 @@ test("opens a picture, turns to the next, and puts it back", async ({ page, meas
   const first = picturesOn(page).first();
   await first.scrollIntoViewIfNeeded();
 
-  await measure("opens a picture in the new app", {
+  await measure("opens a picture", {
     prepare: async () => {
       if ((await opened.count()) > 0) await page.keyboard.press("Escape");
       await expect(opened).toHaveCount(0);
@@ -31,7 +31,7 @@ test("opens a picture, turns to the next, and puts it back", async ({ page, meas
   const { width, height } = await sizeOf(page);
   const middle = { x: width / 2, y: height / 2 };
   let turns = 0;
-  await measure("turns to the next picture in the new app", {
+  await measure("turns to the next picture", {
     prepare: async () => {
       turns = (await opened.getByText("1 of 3").count()) > 0 ? -1 : 1;
     },
@@ -43,7 +43,7 @@ test("opens a picture, turns to the next, and puts it back", async ({ page, meas
     arrived: () => expect(opened.getByText(turns < 0 ? "2 of 3" : "1 of 3")).toBeVisible(),
   });
 
-  await measure("puts a picture back in the new app", {
+  await measure("puts a picture back", {
     prepare: async () => {
       if ((await opened.count()) === 0) await first.tap();
       await expect(opened).toBeVisible();

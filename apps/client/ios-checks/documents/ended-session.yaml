@@ -1,5 +1,5 @@
 appId: io.github.martin-ez.foyer
-name: The new app asks to sign in once the session ends, and then sends what it hadn't sent
+name: The app asks to sign in once the session ends, and then sends what it hadn't sent
 onFlowComplete:
   - runScript:
       file: ../steps/take-offline.js
@@ -26,7 +26,7 @@ onFlowComplete:
     visible: Sign in without Google
     timeout: 60000
 - assertNotVisible: Settings
-- takeScreenshot: new-app-session-ended-ipad
+- takeScreenshot: session-ended-ipad
 - tapOn: Sign in without Google
 - extendedWaitUntil:
     visible: Untick Order the goose

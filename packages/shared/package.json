@@ -5,8 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./documents": "./src/documents/index.ts",
-    "./gen/*": "./src/gen/*.ts",
-    "./stroke-fixtures": "./test/fixtures/strokes/index.ts"
+    "./gen/*": "./src/gen/*.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",

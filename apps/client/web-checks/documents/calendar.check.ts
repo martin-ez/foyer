@@ -1,25 +1,25 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { dayFromNow, wordsOf } from "./days";
 import {
   bundleBuildTimeout,
   fingerOn,
   menuOf,
   openAddress,
   openAddressOf,
+  openApp,
   openMenu,
-  openNewApp,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
+import { dayFromNow, wordsOf } from "./days";
 
 const hourTall = 44;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  await openApp(page);
 });
 
 test(
@@ -28,7 +28,7 @@ test(
   async ({ page }, testInfo) => {
     const [today, tomorrow] = [dayFromNow(0), dayFromNow(1)];
     await goToCalendar(page, today.month);
-    await saveScreenshot(page, testInfo, "new-app-month");
+    await saveScreenshot(page, testInfo, "month");
 
     const { width = 0 } = page.viewportSize() ?? {};
     const middle = (page.viewportSize()?.height ?? 0) / 2;
@@ -44,7 +44,7 @@ test(
     await page.getByRole("link", { name: new RegExp(`^${today.long}`) }).click();
     await expect(titleOf(page, today.title)).toBeVisible();
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-day");
+    await saveScreenshot(page, testInfo, "day");
     const next = page.getByRole("button", { name: "The day after" });
     await next.click();
     await expect(titleOf(page, tomorrow.title)).toBeVisible();
@@ -83,7 +83,7 @@ test(
     await page.waitForTimeout(400);
     await finger.slideTo(width - 6, y);
     await expect(titleOf(page, after.title)).toBeVisible();
-    await saveScreenshot(page, testInfo, "new-app-held");
+    await saveScreenshot(page, testInfo, "event-held");
     await finger.slideTo(x, y);
     await finger.up();
     await expect(rowOf(page, "Leo’s swimming")).toBeVisible();
@@ -105,7 +105,7 @@ test(
     await page.touchscreen.tap((box?.x ?? 0) + 120, (box?.y ?? 0) + 150);
     await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
     await page.keyboard.type("Dentist");
-    await saveScreenshot(page, testInfo, "new-app-named-at-an-hour");
+    await saveScreenshot(page, testInfo, "named-at-an-hour");
     await page.keyboard.press("Enter");
 
     await expect(rowOf(page, "Dentist, 10:00 to 11:00")).toBeVisible();
@@ -199,7 +199,7 @@ test(
     await expect(rent).toBeVisible();
     await expect(page.getByText("2,100").first()).toBeVisible();
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-bill-on-its-day");
+    await saveScreenshot(page, testInfo, "bill-on-its-day");
     const { x, y } = await middleOf(rent);
     const { width = 0 } = page.viewportSize() ?? {};
 
@@ -209,12 +209,12 @@ test(
     await finger.slideTo(width - 6, y + 5 * hourTall);
     await expect(titleOf(page, after.title)).toBeVisible();
     await finger.slideTo(x, y + 5 * hourTall);
-    await saveScreenshot(page, testInfo, "new-app-bill-held");
+    await saveScreenshot(page, testInfo, "bill-held");
     await finger.up();
 
     await expect(page.getByRole("status")).toContainText(/“Rent” is due .*, then every month/);
     await expect(rent).toBeVisible();
-    await saveScreenshot(page, testInfo, "new-app-bill-moved");
+    await saveScreenshot(page, testInfo, "bill-moved");
     await openAddress(page, monthAfter.iso);
     await expect(titleOf(page, monthAfter.title)).toBeVisible();
     await page.getByRole("button", { name: "1 to do" }).first().click();

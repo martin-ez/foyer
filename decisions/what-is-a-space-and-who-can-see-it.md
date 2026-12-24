@@ -17,7 +17,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
   - Sharing rewrites nothing inside the space. Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
 - **A new space stays on the device** until it has a name or something is put in it, when it's called "New space" if nobody named it. One left without either is never sent, since the household takes no space without a name.
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.
-  - It leaves the menu, the calendar and Today, past days included, for everyone. Search still finds its things, marked as archived, and their pages open. What's still to come leaves Google Calendar (`how-does-the-new-app-keep-google-calendar-in-step.md`).
+  - It leaves the menu, the calendar and Today, past days included, for everyone. Search still finds its things, marked as archived, and their pages open. What's still to come leaves Google Calendar (`how-does-foyer-keep-google-calendar-in-step.md`).
   - It is read-only. The household refuses every change inside it with "This space is archived. Restore it to change it.", moves in or out included.
   - Its name still counts, so restoring never renames.
 - **Names,** checked by the household, and by the app before saving:

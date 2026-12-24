@@ -2,7 +2,7 @@ import { newId } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { housemate, member, signIn } from "../sign-in";
-import { bundleBuildTimeout, connectionOf, titleOf } from "./new-app";
+import { bundleBuildTimeout, connectionOf, titleOf } from "./app";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -32,7 +32,7 @@ async function shows<K extends keyof Look>(page: Page, what: K, value: Look[K], 
     .toEqual(value);
 }
 
-async function openNewApp(page: Page) {
+async function openApp(page: Page) {
   await page.goto("/");
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await shows(page, "loaded", true);
@@ -53,7 +53,7 @@ async function addLine(page: Page, parentId: string, text: string) {
 
 async function signedInWithASpace(page: Page): Promise<string> {
   await signIn(page, member);
-  await openNewApp(page);
+  await openApp(page);
   await shows(page, "connection", "open");
   const spaceId = newId();
   const value = { spaceId, name: "Home", colour: "moss", icon: "", position: "" };
@@ -85,7 +85,7 @@ test("opens without a connection with all it had, and sends what was added once 
   await connection.comeBack();
   await shows(page, "waiting", 0);
   const other = await page.context().newPage();
-  await openNewApp(other);
+  await openApp(other);
   await shows(other, "lines", ["Eggs", "Milk"]);
 });
 
@@ -97,13 +97,13 @@ test("another tab sends what a tab couldn't, but only once that tab closes", {
   await connection.goOffline();
   await addLine(page, spaceId, "Eggs");
   const second = await context.newPage();
-  await openNewApp(second);
+  await openApp(second);
   await shows(second, "connection", "open");
   await shows(second, "lines", ["Milk"]);
 
   await page.close();
   await second.reload();
-  await openNewApp(second);
+  await openApp(second);
 
   await shows(second, "lines", ["Eggs", "Milk"]);
   await shows(second, "waiting", 0);
@@ -174,7 +174,7 @@ test("a session that ends elsewhere leaves only what wasn't sent, until its memb
     timeout: bundleBuildTimeout,
   });
   await signIn(page, member);
-  await openNewApp(page);
+  await openApp(page);
 
   await shows(page, "lines", ["Eggs", "Milk"]);
   await shows(page, "waiting", 0);
@@ -190,12 +190,12 @@ test("someone else signing in on the browser neither sees nor sends what its las
   await connection.letThrough();
 
   await signIn(page, housemate);
-  await openNewApp(page);
+  await openApp(page);
   await shows(page, "connection", "open");
   expect(await look(page)).toMatchObject({ lines: [], waiting: 0 });
 
   await signIn(page, member);
-  await openNewApp(page);
+  await openApp(page);
   await shows(page, "lines", ["Eggs", "Milk"]);
   await shows(page, "waiting", 0);
 });

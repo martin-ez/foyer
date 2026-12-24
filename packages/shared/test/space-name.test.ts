@@ -1,7 +1,6 @@
 import {
   clashingName,
   freeSpaceName,
-  limitSpaceName,
   nameClashProblem,
   spaceNameLimit,
   spaceNameProblem,
@@ -68,22 +67,15 @@ describe("freeSpaceName", () => {
     expect(freeSpaceName(name, [name])).toBe(`${"a".repeat(118)} 2`);
   });
 
+  it("counts the characters of a name it shortens as code points", () => {
+    const name = "🏡".repeat(120);
+
+    expect(freeSpaceName(name, [name])).toBe(`${"🏡".repeat(118)} 2`);
+  });
+
   it("drops spaces left at the end of a shortened name", () => {
     const name = `${"a".repeat(117)} bc`;
 
     expect(freeSpaceName(name, [name])).toBe(`${"a".repeat(117)} 2`);
-  });
-});
-
-describe("limitSpaceName", () => {
-  it("keeps the first 120 characters, counted as code points", () => {
-    const emoji = "🏡".repeat(121);
-
-    expect(limitSpaceName(emoji)).toBe("🏡".repeat(120));
-    expect(limitSpaceName("Home")).toBe("Home");
-  });
-
-  it("keeps the first characters up to a limit it's given", () => {
-    expect(limitSpaceName("Groceries", 6)).toBe("Grocer");
   });
 });

@@ -17,6 +17,11 @@ describe("a picture's files", () => {
     expect(pictureFilesProblem({ picture, thumbnail })).toBe(null);
   });
 
+  it("have the same shape when shrinking the thumbnail rounded it", () => {
+    const files = { picture: jpeg(1920, 1081), thumbnail: jpeg(512, 288) };
+    expect(pictureFilesProblem(files)).toBe(null);
+  });
+
   it.each([
     [{ picture: new Uint8Array(64) }, "A picture and its thumbnail must be JPEGs."],
     [

@@ -1,7 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   closeMenuOf,
@@ -10,19 +9,20 @@ import {
   hasColumns,
   menuOf,
   openAddress,
+  openApp,
   openMenu,
-  openNewApp,
   pageOf,
   reopenWithTextOf,
   rowOf,
   titleOf,
   untilNothingMoves,
   wayBackFrom,
-} from "./new-app";
+} from "./app";
+import { dayFromNow } from "./days";
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  await openApp(page);
 });
 
 test("an item opens from its row, and Back returns to the same line and place", async ({
@@ -37,7 +37,7 @@ test("an item opens from its row, and Back returns to the same line and place", 
   await expect(titleOf(page, "Ask the insurance company")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: /^Ask the insurance/ })).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-item");
+  await saveScreenshot(page, testInfo, "item");
 
   await wayBackFrom(page, "Ask the insurance company", "Today").click();
   await expect(titleOf(page, "Today")).toBeVisible();
@@ -117,7 +117,7 @@ test(
 
     const above = page.getByRole("navigation", { name: "Pages above" });
     await above.getByRole("button", { name: "Pages between" }).click();
-    await saveScreenshot(page, testInfo, "new-app-pages-between");
+    await saveScreenshot(page, testInfo, "pages-between");
     await page
       .getByRole("navigation", { name: "Pages between" })
       .getByRole("button", { name: "Dinner menu" })
@@ -154,7 +154,7 @@ test("the title moves to the bar as the page scrolls, and a tap there goes to th
   const toTop = page.getByRole("button", { name: "Christmas, to the top" });
   await expect(toTop).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-scrolled");
+  await saveScreenshot(page, testInfo, "scrolled");
 
   await toTop.click();
   await expect(titleOf(page, "Christmas")).toBeInViewport({ ratio: 1 });
@@ -165,7 +165,7 @@ test("the menu opens with the page's edge in view, and closes with Escape, Back 
 }, testInfo) => {
   await openMenu(page);
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-menu");
+  await saveScreenshot(page, testInfo, "menu");
   await expect(menuOf(page).getByRole("button", { name: "Today" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -255,7 +255,7 @@ test("moves are instant for someone who asked for less motion", {
 test("everything grows with the text someone set", async ({ page }, testInfo) => {
   const usual = await sizesOf(page);
   await reopenWithTextOf(page, 24, "Today");
-  await saveScreenshot(page, testInfo, "new-app-large-text");
+  await saveScreenshot(page, testInfo, "large-text");
   const large = await sizesOf(page);
   for (const [name, size] of Object.entries(usual)) expect(large[name], name).toBeGreaterThan(size);
 });
@@ -270,7 +270,7 @@ test(
     await rowOf(page, "Boiler service").tap();
     await expect(titleOf(page, "Boiler service")).toBeVisible();
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-largest-text-item");
+    await saveScreenshot(page, testInfo, "largest-text-item");
     const when = page.getByRole("button", {
       name: "Today, 10:00 to 11:00 · every year",
       exact: true,

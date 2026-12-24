@@ -2,14 +2,14 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { widths } from "../../src/documents/design/tokens";
 import { member, signIn } from "../sign-in";
 
-/** How long Expo's server may take to build the new app the first time a check asks for it. */
+/** How long Expo's server may take to build the app the first time a check asks for it. */
 export const bundleBuildTimeout = 120_000;
 
 const timeToConnectAgain = 40_000;
 
-/** Signs in, opens the new app on Today, and fills the household with the made-up pages. Gives the
+/** Signs in, opens the app on Today, and fills the household with the made-up pages. Gives the
  *  page's connection, to cut and bring back. */
-export async function openNewApp(page: Page): Promise<PageConnection> {
+export async function openApp(page: Page): Promise<PageConnection> {
   const connection = await connectionOf(page);
   await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
@@ -53,7 +53,7 @@ export async function openAddressOf(page: Page, name: string) {
   await openAddress(page, await idOf(page, name));
 }
 
-/** Opens an address of the new app in a tab that was never anywhere. */
+/** Opens an address of the app in a tab that was never anywhere. */
 export async function openAddress(page: Page, id: string) {
   await page.evaluate(() => {
     localStorage.clear();
@@ -70,7 +70,7 @@ export type PageConnection = {
   comeBack(): Promise<void>;
 };
 
-/** Takes hold of a page's connection to the household, before it opens the new app. */
+/** Takes hold of a page's connection to the household, before it opens the app. */
 export async function connectionOf(page: Page): Promise<PageConnection> {
   let online = true;
   const drops: (() => Promise<void>)[] = [];

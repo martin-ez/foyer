@@ -2,8 +2,7 @@ import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { itemTitleLimit } from "@foyer/shared";
-import { newId } from "@foyer/shared/documents";
+import { newId, titleLimit } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/households";
@@ -174,9 +173,9 @@ describe("refusing a capture", () => {
       code: Code.InvalidArgument,
       message: "A title can't be blank.",
     });
-    expect(await codeOf(capture(key, "a".repeat(itemTitleLimit + 1)))).toEqual({
+    expect(await codeOf(capture(key, "a".repeat(titleLimit + 1)))).toEqual({
       code: Code.InvalidArgument,
-      message: `A title can't be longer than ${itemTitleLimit} characters.`,
+      message: `A title can't be longer than ${titleLimit} characters.`,
     });
     expect(await tasksOf(device)).toEqual([]);
   });
@@ -184,7 +183,7 @@ describe("refusing a capture", () => {
   it("takes a title of exactly the longest length", async () => {
     const { key } = await memberWithKey(alex);
 
-    expect(await codeOf(capture(key, "a".repeat(itemTitleLimit)))).toEqual({});
+    expect(await codeOf(capture(key, "a".repeat(titleLimit)))).toEqual({});
   });
 
   it.each([

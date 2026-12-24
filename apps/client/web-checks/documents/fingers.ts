@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { fingerOn } from "./new-app";
+import { fingerOn } from "./app";
 
 /** A place on the screen, in points from its top-left corner. */
 export type Place = { x: number; y: number };

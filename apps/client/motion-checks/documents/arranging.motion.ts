@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { holdTakes } from "../../src/documents/frame/finger";
+import { addMadeUpPages, goTo, rowOf, titleOf } from "../../web-checks/documents/app";
 import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
-import { addMadeUpPages, goTo, rowOf, titleOf } from "../../web-checks/documents/new-app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -20,7 +20,7 @@ test("drags a line above another", async ({ page, measure }) => {
   let [below, above] = [seeds, pots];
   let [from, to] = [await middleOf(page, below), await middleOf(page, above)];
 
-  await measure("drags a line above another in the new app", {
+  await measure("drags a line above another", {
     hold: holdTakes,
     prepare: async () => {
       if ((await middleOf(page, seeds)).y < (await middleOf(page, pots)).y) {
@@ -44,7 +44,7 @@ test("chooses a line", async ({ page, measure }) => {
   const tools = page.getByRole("toolbar", { name: "Chosen lines" });
   let at = await middleOf(page, seeds);
 
-  await measure("chooses a line in the new app", {
+  await measure("chooses a line", {
     hold: holdTakes,
     prepare: async () => {
       if (await tools.isVisible()) await tools.getByRole("button", { name: "Done" }).tap();
