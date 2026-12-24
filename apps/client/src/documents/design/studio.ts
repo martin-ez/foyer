@@ -1,5 +1,6 @@
+import type { PaintValue } from "@foyer/shared/documents";
 import { coloursIn } from "./colours";
-import type { Mix, Painting } from "./composition";
+import type { Painting } from "./composition";
 import { curveAt } from "./curve";
 import { averageOver, channelsOf } from "./hues";
 import { moveOnce } from "./motion";
@@ -14,7 +15,7 @@ import { whenUntouched } from "./untouched";
 
 /** What a canvas shows: a painting, mixed one way, as large as the view around the canvas, or only
  *  the top `only` points of it. */
-export type Hung = { painting: Painting; mix: Mix; only?: number | undefined };
+export type Hung = { painting: Painting; mix: PaintValue; only?: number | undefined };
 
 type Size = { width: number; height: number; density: number };
 
@@ -94,7 +95,7 @@ export function takeDown(canvas: HTMLCanvasElement): void {
 
 /** Paints the band of a place before it's shown, when there's room to keep it, after whatever is
  *  shown already. */
-export function prepareBand(painting: Painting, mix: Mix): void {
+export function prepareBand(painting: Painting, mix: PaintValue): void {
   if (topFollowers.size > 0) findTop({ painting, mix });
   if (!lastBand) return;
   for (const [key, other] of toPrepare) if (other.mix !== mix) toPrepare.delete(key);
@@ -105,7 +106,7 @@ export function prepareBand(painting: Painting, mix: Mix): void {
 
 /** The colour a band has where a phone keeps the screen for its status bar, or null until it's
  *  known. */
-export function topOf(painting: Painting, mix: Mix): string | null {
+export function topOf(painting: Painting, mix: PaintValue): string | null {
   return tops.get(topKeyOf({ painting, mix })) ?? null;
 }
 
@@ -430,7 +431,7 @@ function washPlainly(canvas: HTMLCanvasElement, { painting, mix, width, height }
   context.fillRect(0, 0, width, height);
 }
 
-function plainStrengthOf({ dab }: Painting, { strength }: Mix): number {
+function plainStrengthOf({ dab }: Painting, { strength }: PaintValue): number {
   return (0.1 + 0.4 * strength) * (dab?.boost ?? 1);
 }
 

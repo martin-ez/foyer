@@ -506,6 +506,7 @@ describe("without a connection", () => {
     [
       "putting a space away, and changing the paint",
       () => [
+        change("paintSet", { paint: { strength: 0.5, grain: 0, rims: 1 } }),
         change("paintSet", { paint: { strength: 0.5, edges: 0.2, colours: 1, variety: 0 } }),
         change("spaceSetArchived", { spaceId: home, archived: true }),
       ],

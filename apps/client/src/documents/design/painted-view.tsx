@@ -1,15 +1,16 @@
+import type { PaintValue } from "@foyer/shared/documents";
 import { useLayoutEffect, useRef } from "react";
 import { type StyleProp, View, type ViewStyle } from "react-native";
 import { type Canvas, letGo, PictureCanvas, type Ready, readyToShow, show } from "./canvas";
 import { coloursIn } from "./colours";
-import type { Mix, Painting } from "./composition";
+import type { Painting } from "./composition";
 import { PaintQueue } from "./paint-queue";
 import { edges, watercolour } from "./tokens";
 import { colourAlong, type Picture, paint, paintInSteps } from "./watercolour";
 
 type Painted = { ready: Ready; top: string };
 
-type Wanted = { painting: Painting; mix: Mix };
+type Wanted = { painting: Painting; mix: PaintValue };
 
 const { band, dab, under } = watercolour;
 const shareOverScreen = (under - edges.top) / band.height;
@@ -36,7 +37,7 @@ export function PaintedView({
   style,
 }: {
   painting: Painting;
-  mix: Mix | null;
+  mix: PaintValue | null;
   only?: number | undefined;
   soaks?: boolean;
   style: StyleProp<ViewStyle>;
@@ -67,13 +68,13 @@ export function PaintedView({
 }
 
 /** Paints the band of a place before it's shown. */
-export function prepareBand(painting: Painting, mix: Mix): void {
+export function prepareBand(painting: Painting, mix: PaintValue): void {
   pictureOf({ painting, mix });
 }
 
 /** The colour a band has where a device keeps the screen for its status bar, or null until it's
  *  painted. */
-export function topOf(painting: Painting, mix: Mix): string | null {
+export function topOf(painting: Painting, mix: PaintValue): string | null {
   return painted.get(keyOf({ painting, mix }))?.top ?? null;
 }
 

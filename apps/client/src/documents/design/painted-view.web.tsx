@@ -1,6 +1,7 @@
+import type { PaintValue } from "@foyer/shared/documents";
 import { useLayoutEffect, useRef } from "react";
 import { type StyleProp, View, type ViewStyle } from "react-native";
-import type { Mix, Painting } from "./composition";
+import type { Painting } from "./composition";
 import { hang, takeDown } from "./studio";
 
 export { followTops, prepareBand, topOf } from "./studio";
@@ -15,7 +16,7 @@ export function PaintedView({
   style,
 }: {
   painting: Painting;
-  mix: Mix | null;
+  mix: PaintValue | null;
   only?: number | undefined;
   soaks?: boolean;
   style: StyleProp<ViewStyle>;

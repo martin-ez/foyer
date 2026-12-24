@@ -1,4 +1,5 @@
-import { type Coat, type Composition, compose, type Mix, type Painting } from "./composition";
+import type { PaintValue } from "@foyer/shared/documents";
+import { type Coat, type Composition, compose, type Painting } from "./composition";
 import {
   coatFragment,
   coatVertex,
@@ -108,7 +109,7 @@ export class Painter {
 
   /** Paints on the canvas, from its bottom left corner. Paint that hasn't all `soaked` in yet, from
    *  0 to 1, is still wet and on its way to its edges. */
-  paint(painting: Painting, mix: Mix, size: PaintedSize, soaked = 1): void {
+  paint(painting: Painting, mix: PaintValue, size: PaintedSize, soaked = 1): void {
     const { width, height, scale } = size;
     this.check();
     this.#makeRoom(width, height);
@@ -120,7 +121,12 @@ export class Painter {
   /** The pixels of one row of a place's painting, `share` of the way down it and as wide as a
    *  phone, with their colours multiplied by their alpha. They come once the GPU has painted them,
    *  while the page goes on. */
-  async rowOf(painting: Painting, mix: Mix, share: number, density: number): Promise<Uint8Array> {
+  async rowOf(
+    painting: Painting,
+    mix: PaintValue,
+    share: number,
+    density: number,
+  ): Promise<Uint8Array> {
     const gl = this.#gl;
     const { width, height } = watercolour.band;
     const row = Math.min(height - 1, Math.floor(share * height));
@@ -184,7 +190,7 @@ export class Painter {
   #lay(
     { coats, reach, rough }: Composition,
     { dab }: Painting,
-    mix: Mix,
+    mix: PaintValue,
     { width, height, scale, density }: PaintedSize,
     soaked: number,
   ): void {
@@ -215,7 +221,7 @@ export class Painter {
 
   #settle(
     { dab, dark }: Painting,
-    mix: Mix,
+    mix: PaintValue,
     { width, height, density }: PaintedSize,
     soaked: number,
   ): void {

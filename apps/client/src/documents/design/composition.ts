@@ -14,10 +14,6 @@ export type Painting = {
   look?: Look;
 };
 
-/** How a watercolour is mixed: the household's paint, with how much of it settles in the paper, how
- *  dark its edges dry and how often water pushes it back, each from 0 to 1. */
-export type Mix = PaintValue & { grain: number; rims: number; blooms: number };
-
 /** What a coat of paint covers. All of it is in units of a place's paint, which is one unit tall. */
 export type Shape =
   | { kind: "hill"; bottom: number; lean: number; tall: number; often: number; phase: number }
@@ -61,7 +57,7 @@ type Brush = {
   random: Random;
   seed: string;
   width: number;
-  mix: Mix;
+  mix: PaintValue;
   ink: (shareOfRange?: number, random?: Random) => Ink;
   add: (coat: {
     shape: Shape;
@@ -80,7 +76,7 @@ const furthest = 99;
 
 /** Decides what's painted on paper `width` units wide. The same painting and mix always give the
  *  same coats, and wider paper shows more of them. */
-export function compose(painting: Painting, mix: Mix, width: number): Composition {
+export function compose(painting: Painting, mix: PaintValue, width: number): Composition {
   const { dab: isDab, colour } = painting;
   const seed = `${painting.seed}~${mix.shuffle}`;
   const random = randomFrom(`${seed}p`);

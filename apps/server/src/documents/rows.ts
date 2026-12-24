@@ -1,6 +1,6 @@
 import { create, fromBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import type { PaintValue } from "@foyer/shared/documents";
+import type { SomePaint } from "@foyer/shared/documents";
 import {
   type BudgetKind,
   DebtStatementSchema,
@@ -144,7 +144,7 @@ const sources: readonly Source[] = [
       case: "household",
       value: create(HouseholdSchema, {
         currency,
-        paint: create(PaintSchema, JSON.parse(paint) as PaintValue),
+        paint: create(PaintSchema, JSON.parse(paint) as SomePaint),
         googleCalendar: google_calendar !== 0,
       }),
     }),

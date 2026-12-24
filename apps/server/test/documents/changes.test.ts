@@ -122,7 +122,8 @@ describe("pushing changes", () => {
 });
 
 describe("mixing the household's paint", () => {
-  const paint = { strength: 0.5, edges: 0, colours: 1, variety: 0.25, shuffle: 7 };
+  const early = { strength: 0.5, edges: 0, colours: 1, variety: 0.25, shuffle: 7 };
+  const paint = { ...early, grain: 0, rims: 0.75, blooms: 1 };
 
   it("shows it to everyone, keeping the mix made last", async () => {
     expect(await alex.make(change("paintSet", { paint }))).toEqual([null]);
@@ -141,7 +142,18 @@ describe("mixing the household's paint", () => {
         change("paintSet", { paint: { ...paint, edges: 1.5 } }),
         change("paintSet", {}),
       ),
-    ).toEqual(["Each part of the paint is from 0 to 1.", "A mix of paint has five numbers."]);
+    ).toEqual(["Each part of the paint is from 0 to 1.", "The change has no mix of paint."]);
+  });
+
+  it("keeps the household's own of what an app from before it doesn't say", async () => {
+    await alex.make(change("paintSet", { paint: { ...early, strength: 0.1 } }));
+    await alex.sync();
+    expect(alex.household?.paint).toMatchObject({ grain: 0.5, rims: 0.5, blooms: 0.5 });
+
+    await alex.make(change("paintSet", { paint: { ...paint, strength: 0.2 } }));
+    await alex.make(change("paintSet", { paint: early }));
+    await alex.sync();
+    expect(alex.household?.paint).toMatchObject(paint);
   });
 });
 

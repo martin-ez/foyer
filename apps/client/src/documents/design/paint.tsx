@@ -5,13 +5,12 @@ import {
   use,
   useCallback,
   useLayoutEffect,
-  useMemo,
   useRef,
   useSyncExternalStore,
 } from "react";
 import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import { type Hue, pigmentOf } from "./colours";
-import type { Mix, Painting } from "./composition";
+import type { Painting } from "./composition";
 import { useDesign } from "./design";
 import { Motion } from "./motion";
 import { track } from "./moved-look";
@@ -21,14 +20,12 @@ import { paces, watercolour } from "./tokens";
 
 const { band, dab, open, ticked } = watercolour;
 const richer = { opacity: track(0, 1) };
-const asApproved = { grain: 0.5, rims: 0.5, blooms: 0.5 };
 
-const MixContext = createContext<Mix | null>(mixOf(defaultPaint));
+const MixContext = createContext<PaintValue | null>(defaultPaint);
 
 /** Mixes the watercolours in it as `paint` says, or leaves them out while it's null. */
 export function PaintMixed({ paint, children }: { paint: PaintValue | null; children: ReactNode }) {
-  const mix = useMemo(() => paint && mixOf(paint), [paint]);
-  return <MixContext value={mix}>{children}</MixContext>;
+  return <MixContext value={paint}>{children}</MixContext>;
 }
 
 /** A function that paints the band of a place or a space before it's shown, so that showing it
@@ -101,10 +98,6 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
 
 function bandOf(seed: string, hue: Hue, dark: boolean): Painting {
   return { seed, colour: pigmentOf(hue), dark };
-}
-
-function mixOf(paint: PaintValue): Mix {
-  return { ...asApproved, ...paint };
 }
 
 const styles = StyleSheet.create({

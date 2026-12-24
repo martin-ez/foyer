@@ -1,15 +1,10 @@
+import type { PaintValue } from "@foyer/shared/documents";
 import { describe, expect, it } from "vitest";
-import {
-  type Coat,
-  compose,
-  lookFor,
-  type Mix,
-  type Painting,
-} from "../../src/documents/design/composition";
+import { type Coat, compose, lookFor, type Painting } from "../../src/documents/design/composition";
 import { watercolour } from "../../src/documents/design/tokens";
 
 const { open, ticked } = watercolour;
-const mix: Mix = {
+const mix: PaintValue = {
   strength: 0.35,
   edges: 0.4,
   colours: 0.4,

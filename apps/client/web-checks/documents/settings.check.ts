@@ -157,6 +157,37 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
 });
 
+test(
+  "grain, rims and blooms change the paint for everyone, and are kept",
+  {
+    tag: oneViewport,
+  },
+  async ({ page, browser }, testInfo) => {
+    await openNewApp(page);
+    const other = await browser.newPage();
+    await signIn(other, housemate);
+    await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+    await goTo(page, "Settings");
+    await page.getByRole("link", { name: "Paint" }).click();
+    await expect(titleOf(page, "Paint")).toBeVisible();
+    for (const name of ["Grain", "Rims", "Blooms"]) {
+      const slider = page.getByRole("slider", { name });
+      await expect(slider).toHaveValue("0.5");
+      await stillTopOf(other);
+      const before = await paintOf(other);
+      await slider.press("End");
+      await expect(slider).toHaveValue("1");
+      await expect.poll(() => paintOf(other)).not.toBe(before);
+    }
+    await stillTopOf(page);
+    await saveScreenshot(page, testInfo, "new-app-paint-grainy");
+
+    await page.reload();
+    await expect(page.getByRole("slider", { name: "Blooms" })).toHaveValue("1");
+    await expect(page.getByRole("slider", { name: "Grain" })).toHaveValue("1");
+  },
+);
+
 test("signing out is at once, and forgets where someone was", {
   tag: oneViewport,
 }, async ({ page }) => {
