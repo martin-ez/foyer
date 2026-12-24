@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator } from "@playwright/test";
 import {
   addMadeUpPages,
@@ -16,7 +15,7 @@ import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
 });

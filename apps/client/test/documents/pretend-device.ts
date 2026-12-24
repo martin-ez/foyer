@@ -43,7 +43,7 @@ export class PretendDevice {
   readonly places: Places;
   readonly household: Household;
   readonly editor: Editor;
-  readonly opened = new OpenedLately(new PretendBrowser("/new").load().openedLately);
+  readonly opened = new OpenedLately(new PretendBrowser("/").load().openedLately);
   readonly #sync: Sync;
   readonly #rows: RowOf[] = [];
   #socket: SocketEvents | null = null;

@@ -2,7 +2,7 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 import { checksBackendAt, expoServerAddress } from "./web-checks/addresses";
 import { browser, viewports } from "./web-checks/browser";
-import { checksHouseholdMembers, checksRestoreToken } from "./web-checks/sign-in";
+import { checksHouseholdMembers } from "./web-checks/sign-in";
 
 const backend = checksBackendAt(8788);
 const webDevServer = expoServerAddress();
@@ -14,7 +14,6 @@ const checksSettings = {
   WEB_APP_DEV_SERVER: webDevServer,
   CLOUDFLARE_ANALYTICS_TOKEN: "",
   CLOUDFLARE_ACCOUNT_ID: "",
-  RESTORE_TOKEN: checksRestoreToken,
 };
 const checksVars = Object.entries(checksSettings)
   .map(([name, value]) => `--var '${name}:${value}'`)

@@ -1,9 +1,8 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { measureOpens } from "../measure";
 
 measureOpens({
   name: "the new app",
-  address: newAppAddress,
+  address: "/",
   watch: watchForPage,
   untilOpen: async (page) => {
     const shown = await page.waitForFunction(whenPageShowed, null, { timeout: 120_000 });

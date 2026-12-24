@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
@@ -111,7 +110,7 @@ test(
   async ({ page, browser }, testInfo) => {
     const context = await browser.newContext(testInfo.project.use);
     const other = await context.newPage();
-    await signIn(other, housemate, newAppAddress);
+    await signIn(other, housemate);
     await expect(titleOf(other, "Today")).toBeVisible();
 
     await openMenu(page);

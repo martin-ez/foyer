@@ -1,5 +1,6 @@
 import type { Session } from "../session/session";
-import { errorFromSignIn } from "../session/sign-in";
+
+const errorParameter = "sign-in-error";
 
 /** Leaves for Google, which returns to `address` once the person is signed in. The page is
  *  replaced, so this never resolves. */
@@ -11,9 +12,15 @@ export function signInHere(address: string): Promise<Session> {
 /** The web app signs in without Google at the local backend's own address. */
 export const signInWithoutGoogle: (() => Promise<Session>) | undefined = undefined;
 
-/** The backend's name for why signing in just failed, if it did, which it gives once. */
+/** The backend's name for why signing in just failed, if it did, which it gives once: reading it
+ *  takes it out of the address. */
 export function whySignInFailed(): string | undefined {
-  return errorFromSignIn();
+  const address = new URL(window.location.href);
+  const error = address.searchParams.get(errorParameter);
+  if (!error) return undefined;
+  address.searchParams.delete(errorParameter);
+  window.history.replaceState(window.history.state, "", address);
+  return error;
 }
 
 /** Ends the session on the backend, which has the browser forget it too. */

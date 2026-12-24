@@ -2,9 +2,9 @@ import { isIsoDate, plainText } from "@foyer/shared/documents";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
+import { settingsFacts } from "../settings/pages";
 import type { Household } from "./household";
 import type { OpenedLately } from "./opened-lately";
-import { ownPageFacts } from "./own-pages";
 
 /** Closes the page someone has open once it's gone, or one it's in, and says who took it away. It
  *  also leaves a space someone else archived, and notes what's opened, until the function it gives
@@ -28,7 +28,7 @@ export function followPages(
     return true;
   };
   const isThere = (id: string) =>
-    !isOwnId(id) || ownPageFacts(id) !== null || view.get().wayTo(id) !== null;
+    !isOwnId(id) || settingsFacts(id) !== null || view.get().wayTo(id) !== null;
   const nameOf = (id: string) => {
     const line = view.get().rows.line.get(id);
     return view.get().item(id)?.title ?? (line && plainText(line.text));

@@ -1,16 +1,14 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, type TestInfo, test } from "@playwright/test";
 import { oneViewport } from "../web-checks/browser";
-import { captureField, captureGone, closeCapture, openCapture } from "../web-checks/capture";
 import {
-  allCardsHeading,
-  openCard,
-  openCardAmongTheCards,
-  showAllCards,
-  upToDateAmongTheCards,
-} from "../web-checks/moving";
+  addMadeUpPages,
+  fieldOf,
+  goTo,
+  stopTyping,
+  titleOf,
+} from "../web-checks/documents/new-app";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
-import { captureTask, closeItem, itemLayer, taskRow, viewTitle } from "../web-checks/tasks";
 import { backIntoSight, countTakeovers, outOfSight, scriptsInPage, takenOver } from "./kept-files";
 import { current, deploy, earlier, scriptsOf } from "./versions";
 
@@ -18,14 +16,15 @@ test.beforeEach(async ({ page }) => {
   await countTakeovers(page);
 });
 
-async function signedInAndDeployedUnder(page: Page) {
+async function opensOnToday(page: Page) {
+  await expect(titleOf(page, "Today")).toBeVisible();
+}
+
+async function signedInOnEarlier(page: Page) {
   await deploy(earlier);
   await signIn(page);
-  await expect(viewTitle(page)).toHaveText("Today");
+  await opensOnToday(page);
   await takenOver(page);
-  await deploy(current);
-  await backIntoSight(page);
-  await takenOver(page, 2);
 }
 
 async function staysOutOfSight(page: Page) {
@@ -44,133 +43,111 @@ async function reloadsOutOfSight(page: Page) {
   expect(await scriptsInPage(page)).toEqual(scriptsOf(current));
 }
 
+async function addLine(page: Page, text: string) {
+  await page.getByRole("button", { name: "Add something" }).click();
+  await expect(page.locator("textarea:focus")).toBeVisible();
+  await page.keyboard.type(text);
+}
+
+async function othersSee(browser: Browser, testInfo: TestInfo, text: string) {
+  const context = await browser.newContext(testInfo.project.use);
+  const other = await context.newPage();
+  await signIn(other);
+  await opensOnToday(other);
+  await goTo(other, "Christmas");
+  await fieldOf(other, text);
+  await context.close();
+}
+
 test("opens from the files it keeps, and from the open after a deploy on the new version", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await deploy(earlier);
-  await signIn(page);
-  await expect(viewTitle(page)).toHaveText("Today");
-  await takenOver(page);
+  await signedInOnEarlier(page);
 
   await deploy(current);
   await page.reload();
-  await expect(viewTitle(page)).toHaveText("Today");
+  await opensOnToday(page);
   expect(await scriptsInPage(page)).toEqual(scriptsOf(earlier));
 
   await takenOver(page);
   await page.reload();
-  await expect(viewTitle(page)).toHaveText("Today");
+  await opensOnToday(page);
   expect(await scriptsInPage(page)).toEqual(scriptsOf(current));
-  await upToDateAmongTheCards(page);
 });
 
-test("keeps opening views on the version it opened on, once a deploy takes over its files", {
+test("stays on the version it opened on while in sight, once a deploy takes over its files", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await deploy(earlier);
-  await signIn(page);
-  await expect(viewTitle(page)).toHaveText("Today");
-  await takenOver(page);
-
+  await signedInOnEarlier(page);
   await deploy(current);
   await backIntoSight(page);
   await takenOver(page, 2);
-  await page.evaluate(() => Object.assign(window, { notReloaded: true }));
 
-  await openCard(page, "Inbox");
+  await goTo(page, "Settings");
 
-  await expect(viewTitle(page)).toHaveText("Inbox");
-  expect(await page.evaluate(() => Reflect.get(window, "notReloaded"))).toBe(true);
-  await upToDateAmongTheCards(page);
+  expect(await scriptsInPage(page)).toEqual(scriptsOf(earlier));
 });
 
-test("reloads into a deploy that took over once out of sight, unless the capture is open", {
+test("reloads into a deploy that took over once out of sight, unless someone is typing", {
   tag: oneViewport,
 }, async ({ page }) => {
-  await signedInAndDeployedUnder(page);
-  await openCapture(page);
-  await captureField(page).fill("Post the parcel");
-  await captureField(page).blur();
+  await signedInOnEarlier(page);
+  await addMadeUpPages(page);
+  await goTo(page, "Christmas");
+  await deploy(current);
+  await addLine(page, "Post the parcel");
+  await backIntoSight(page);
+  await takenOver(page);
 
   await staysOutOfSight(page);
-  await expect(captureField(page)).toHaveValue("Post the parcel");
-  await closeCapture(page);
-  await captureGone(page);
+  await stopTyping(page);
   await reloadsOutOfSight(page);
 
-  await expect(viewTitle(page)).toHaveText("Today");
-  await upToDateAmongTheCards(page);
+  await expect(titleOf(page, "Christmas")).toBeVisible();
+  await fieldOf(page, "Post the parcel");
 });
 
-test("waits to reload into a deploy while changes are unsaved or an item is open", {
-  tag: oneViewport,
-}, async ({ page, context }) => {
-  await signedInAndDeployedUnder(page);
-  await openCard(page, "Inbox");
-  await context.setOffline(true);
-  await captureTask(page, "Post the parcel");
-  await captureGone(page);
-
-  await staysOutOfSight(page);
-  await context.setOffline(false);
-  await upToDateAmongTheCards(page);
-  await taskRow(page, "Post the parcel").click();
-  await expect(itemLayer(page, "Post the parcel")).toBeVisible();
-  await staysOutOfSight(page);
-  await closeItem(page, "Post the parcel");
-  await reloadsOutOfSight(page);
-
-  await expect(viewTitle(page)).toHaveText("Inbox");
-  await expect(taskRow(page, "Post the parcel")).toBeVisible();
-});
-
-test("opens signed in without a connection, and adds to the inbox it kept until it's back", async ({
+test("opens signed in without a connection, and sends what's written there once it's back", async ({
   page,
   context,
+  browser,
 }, testInfo) => {
   await deploy(current);
   await signIn(page);
-  await expect(viewTitle(page)).toHaveText("Today");
+  await opensOnToday(page);
   await takenOver(page);
-  await upToDateAmongTheCards(page);
+  await addMadeUpPages(page);
 
   await context.setOffline(true);
   await page.reload();
-
-  await expect(viewTitle(page)).toHaveText("Today");
+  await opensOnToday(page);
   expect(await scriptsInPage(page)).toEqual(scriptsOf(current));
-  await saveScreenshot(page, testInfo, "offline-open");
-  await captureTask(page, "Post the parcel");
-  await captureGone(page);
-  await showAllCards(page);
-  await expect(page.getByText(/^Offline\. /)).toBeVisible();
-  await openCardAmongTheCards(page, "Inbox");
-  await expect(taskRow(page, "Post the parcel")).toBeVisible();
-  await saveScreenshot(page, testInfo, "offline-capture");
+  await goTo(page, "Christmas");
+  await addLine(page, "Post the parcel");
+  await stopTyping(page);
+  await saveScreenshot(page, testInfo, "offline");
+  await page.reload();
+  await fieldOf(page, "Post the parcel");
 
   await context.setOffline(false);
-  await upToDateAmongTheCards(page);
-  await page.reload();
-  await expect(taskRow(page, "Post the parcel")).toBeVisible();
+  await othersSee(browser, testInfo, "Post the parcel");
 });
 
-test("opens on the backend it couldn't reach without a connection, once the member signed out", {
+test("asks to try again without a connection, once the member signed out", {
   tag: oneViewport,
 }, async ({ page, context }) => {
   await deploy(current);
   await signIn(page);
-  await expect(viewTitle(page)).toHaveText("Today");
+  await opensOnToday(page);
   await takenOver(page);
-  await upToDateAmongTheCards(page);
-  await showAllCards(page);
-  await page.getByRole("button", { name: "Account" }).click();
+  await goTo(page, "Settings");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 
   await context.setOffline(true);
   await page.reload();
 
-  await expect(page.getByText(/^Couldn't reach the backend/)).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Foyer can’t be reached");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(allCardsHeading(page)).toHaveCount(0);
+  await expect(titleOf(page, "Today")).toHaveCount(0);
 });

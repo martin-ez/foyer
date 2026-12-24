@@ -44,9 +44,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm exec biome ci .
-      - name: Check that today's app and the new one don't use each other's code
-        run: pnpm check-apps-apart
-      - name: Check that the apps take their colours, sizes and moves from the design
+      - name: Check that the app takes its colours, sizes and moves from the design
         run: pnpm --filter @foyer/client check-design-values
       - name: Lint the contracts and check their formatting
         run: pnpm --filter @foyer/shared lint-contracts

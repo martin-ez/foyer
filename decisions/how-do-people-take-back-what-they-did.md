@@ -1,7 +1,7 @@
 # How do people take back what they did?
-Decided in #57
+Decided in #57 and #1053
 
-**Applies when:** changing Undo in the new app, or adding something people can do there.
+**Applies when:** changing Undo, or adding something people can do there.
 
 **Answer:**
 - **An Undo button in the toolbar over the keyboard** takes back the last thing someone did, typing included, one at a time. It's for whoever has no keyboard, does what Ctrl Z or ⌘Z does for those who have one, and leaves the keyboard on the screen up.

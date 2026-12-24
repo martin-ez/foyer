@@ -19,7 +19,6 @@ const preview = "https://preview-foyer.home.workers.dev";
 const day = 24 * 60 * 60 * 1000;
 
 const standIns = {
-  curl: `echo '{"usualApp":"USUAL_APP_TODAYS"}'`,
   pnpm: "exit 0",
   security: 'cp "$4" "$6"',
   plutil: `case "$2" in
@@ -34,13 +33,13 @@ const standIns = {
   if [ -f "$HOME/stale-address" ]; then calls="$(cat "$HOME/stale-address")"; fi
   mkdir -p "$app"
   echo profile > "$app/embedded.mobileprovision"
-  echo "$EXPO_PUBLIC_IPAD_APP|$EXPO_PUBLIC_IPAD_TRIAL|$calls" > "$app/main.jsbundle"`,
+  echo "$EXPO_PUBLIC_IPAD_TRIAL|$calls" > "$app/main.jsbundle"`,
   xcrun: `if [ "$2" = list ]; then cp "$HOME/devices.json" "$6"
   else cp "$7/main.jsbundle" "$HOME/on-the-ipad"; fi`,
 };
 
-const today = `||${household}`;
-const trial = `new|1|${preview}`;
+const households = `|${household}`;
+const trial = `1|${preview}`;
 
 let home = "";
 let mine = "";
@@ -120,7 +119,7 @@ beforeEach(() => {
     cpSync(path.join(client, file), path.join(main, "apps", "client", file));
   }
   git(home, "init", "--quiet", "--initial-branch", "main", main);
-  commit(main, "today's app");
+  commit(main, "main");
   git(home, "clone", "--quiet", main, mine);
   git(home, "clone", "--quiet", main, job);
 }, 30_000);
@@ -128,8 +127,8 @@ beforeEach(() => {
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
 describe("a trial on the iPad", { timeout: 60_000 }, () => {
-  it("installs the new app, calling the preview, from the checkout's commit", () => {
-    const tried = commit(mine, "the new app");
+  it("installs Foyer, calling the preview, from the checkout's commit", () => {
+    const tried = commit(mine, "what is tried");
 
     const { exitCode, said } = ipad(["trial"]);
 
@@ -138,17 +137,17 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
     expect(onTheIPad()).toBe(trial);
     expect(installed()).toMatchObject({ commit: tried, changed: false, trial: preview });
     const { said: status } = ipad(["status"]);
-    expect(status).toContain("Installed: the new app at");
+    expect(status).toContain("Installed: Foyer at");
     expect(status).toContain(`Trial: it calls ${preview}.`);
   });
 
   it("calls the preview it's given", () => {
     expect(ipad(["trial", "https://trial.example"]).exitCode).toBe(0);
-    expect(onTheIPad()).toBe("new|1|https://trial.example");
+    expect(onTheIPad()).toBe("1|https://trial.example");
   });
 
   it("is renewed by the job from its own commit, whatever main is by then", () => {
-    const tried = commit(mine, "the new app");
+    const tried = commit(mine, "what is tried");
     ipad(["trial"]);
     commit(path.join(home, "main"), "a later main");
     endSignatureIn(2 * day);
@@ -160,21 +159,21 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
     expect(installed()).toMatchObject({ commit: tried, trial: preview });
   });
 
-  it("goes on while its signature isn't due, though the household uses today's app", () => {
+  it("goes on while its signature isn't due", () => {
     ipad(["trial"]);
 
     expect(ipad(["refresh"], { from: job }).said).toContain("Nothing to renew");
     expect(onTheIPad()).toBe(trial);
   });
 
-  it("ends with the latest main's app of today, which the job renews again", () => {
-    commit(mine, "the new app");
+  it("ends with the latest main for the household, which the job renews again", () => {
+    commit(mine, "what is tried");
     ipad(["trial"]);
     const latest = commit(path.join(home, "main"), "a later main");
 
-    expect(ipad(["today"]).exitCode).toBe(0);
+    expect(ipad(["end-trial"]).exitCode).toBe(0);
 
-    expect(onTheIPad()).toBe(today);
+    expect(onTheIPad()).toBe(households);
     expect(installed()).toMatchObject({ commit: latest });
     expect(installed()).not.toHaveProperty("trial");
     expect(ipad(["status"]).said).not.toContain("Trial:");
@@ -182,29 +181,29 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
     const later = commit(path.join(home, "main"), "an even later main");
     endSignatureIn(2 * day);
     expect(ipad(["refresh"], { from: job }).exitCode).toBe(0);
-    expect(onTheIPad()).toBe(today);
+    expect(onTheIPad()).toBe(households);
     expect(installed()).toMatchObject({ commit: later });
   });
 
-  it("ends with its own commit's app of today when main doesn't build", () => {
-    const tried = commit(mine, "the new app");
+  it("ends with its own commit for the household when main doesn't build", () => {
+    const tried = commit(mine, "what is tried");
     ipad(["trial"]);
     commit(path.join(home, "main"), "a main that doesn't build");
 
-    const { exitCode, said } = ipad(["today"]);
+    const { exitCode, said } = ipad(["end-trial"]);
 
     expect(said).toContain("main doesn't build");
     expect(exitCode).toBe(0);
-    expect(onTheIPad()).toBe(today);
+    expect(onTheIPad()).toBe(households);
     expect(installed()).toMatchObject({ commit: tried });
     expect(installed()).not.toHaveProperty("trial");
   });
 
-  it("goes on when the iPad is away as today's app is put back", () => {
+  it("goes on when the iPad is away as it would end", () => {
     ipad(["trial"]);
     pairIPad("unavailable");
 
-    const { exitCode, said } = ipad(["today"]);
+    const { exitCode, said } = ipad(["end-trial"]);
 
     expect(exitCode).toBe(3);
     expect(said).toContain("isn't reachable");
@@ -240,7 +239,7 @@ describe("a trial on the iPad", { timeout: 60_000 }, () => {
     expect(onTheIPad()).toBe("nothing");
   });
 
-  it.each(["trial", "today"])("needs the job to be scheduled for %s", (command) => {
+  it.each(["trial", "end-trial"])("needs the job to be scheduled for %s", (command) => {
     rmSync(job, { recursive: true });
 
     const { exitCode, said } = ipad([command]);

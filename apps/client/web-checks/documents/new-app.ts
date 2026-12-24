@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { widths } from "../../src/documents/design/tokens";
 import { member, signIn } from "../sign-in";
@@ -12,7 +11,7 @@ const timeToConnectAgain = 40_000;
  *  page's connection, to cut and bring back. */
 export async function openNewApp(page: Page): Promise<PageConnection> {
   const connection = await connectionOf(page);
-  await signIn(page, member, newAppAddress);
+  await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await addMadeUpPages(page);
   const waiting = () => page.evaluate(() => globalThis.foyerDocuments?.sync.state.waiting.count);
@@ -50,7 +49,7 @@ export async function openAddress(page: Page, id: string) {
     localStorage.clear();
     sessionStorage.clear();
   });
-  await page.goto(`${newAppAddress}/${id}`);
+  await page.goto(`/${id}`);
 }
 
 /** A page's connection to the household. */

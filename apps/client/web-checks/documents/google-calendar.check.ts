@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page, test } from "@playwright/test";
 import { oneViewport } from "../browser";
 import { saveScreenshot } from "../screenshot";
@@ -93,7 +92,7 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-google-description");
 
-  await page.goto(`${newAppAddress}/settings`);
+  await page.goto("/settings");
   await theSwitch.click();
   await expect(theSwitch).not.toBeChecked();
   await expect(others).toHaveCount(0);
@@ -132,7 +131,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
     await addEvent(google, "Office closed", iso, dayAfter(iso, 3));
     await addEvent(google, "Call with Lisbon", `${iso}T13:30:00Z`, `${iso}T14:30:00Z`);
   });
-  await page.goto(`${newAppAddress}/other-calendars`);
+  await page.goto("/other-calendars");
   await switchOf(page, "Ana’s work").click();
   await expect(switchOf(page, "Ana’s work")).toBeChecked();
 
@@ -187,10 +186,10 @@ test("the page of other calendars says why it can't show them, and puts back wha
   await signIn(page, member, "/auth/dev/allow-google-calendar");
   const theSwitch = switchOf(page, "Google Calendar");
   await expect(theSwitch).not.toBeChecked({ timeout: bundleBuildTimeout });
-  await page.goto(`${newAppAddress}/other-calendars`);
+  await page.goto("/other-calendars");
   await expect(page.getByText("Google Calendar is off. Turn it on in Settings.")).toBeVisible();
 
-  await page.goto(`${newAppAddress}/settings`);
+  await page.goto("/settings");
   await theSwitch.press("Enter");
   await page.getByRole("link", { name: /without reading other calendars$/ }).click();
   await othersRow(page).click();
