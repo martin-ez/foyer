@@ -173,6 +173,13 @@ export class Undo<Place extends { id: string }> {
     this.canTakeBack.set(others.length > 0);
   }
 
+  /** Whether words someone typed there can still come back. */
+  hasWordsFor(id: string): boolean {
+    return this.#entries.some(({ parts }) =>
+      parts.some((part) => "typed" in part && part.typed.at.id === id),
+    );
+  }
+
   #puttingBack(part: Part<Place>): (() => boolean) | null {
     if ("typed" in part) {
       const { typed } = part;
