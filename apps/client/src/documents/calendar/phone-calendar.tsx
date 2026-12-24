@@ -37,7 +37,7 @@ export function PhoneCalendar() {
         isWhole
         isStill={isWeek}
         underTitle={underTitle}
-        over={<BesideTitle today={today} />}
+        over={<StaysByTitle today={today} />}
         buttons={
           <TurnButtons {...(isWeek ? daysWords : monthWords)} onTurn={turn} onToday={goToday} />
         }
@@ -59,9 +59,7 @@ export function PhoneCalendar() {
 
 const daysWords = { before: "The days before", after: "The days after" };
 
-/** What the calendar shows, for someone to choose. It stays by the title while what's under it
- *  turns. */
-function BesideTitle({ today }: { today: string }) {
+function StaysByTitle({ today }: { today: string }) {
   const fading = useFading();
   const design = useDesign();
   const styles = useStyles();

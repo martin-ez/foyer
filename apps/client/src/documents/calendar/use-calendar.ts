@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useAround, useTurning } from "../design/turning";
+import { type Turning, useAround, useTurning } from "../design/turning";
 import { useFrame } from "../frame/frame-context";
 import { useStore } from "../frame/store";
 import { lastOf } from "../frame/trail";
@@ -19,11 +19,31 @@ import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { useCalendarShows } from "./shows-what";
 import { useCarrying } from "./use-carrying";
-import type { ScrolledHours } from "./week";
+import type { ScrolledHours, WeekProps } from "./week";
 import { daysInWeek, fewDays, shownDays } from "./week-layout";
 
-/** What the calendar shows, how it turns to what's before and after that, and what someone does on
- *  it. */
+/** What the calendar shows, a sheet for each week or month, and what someone does on them. */
+export type Calendar = {
+  isWeek: boolean;
+  /** The first day of the sheet that shows, which it goes by, and of all those drawn. */
+  at: string;
+  sheets: string[];
+  /** The day whose month names a sheet. */
+  middleOf: (sheet: string) => string;
+  turning: Turning;
+  /** Turns to the sheet after, or to the one before for -1, and stops what someone types. */
+  turn: (by: number) => void;
+  /** Goes to today, or null while it shows. */
+  goToday: (() => void) | null;
+  /** What every sheet takes, and what only a week's does. */
+  ofSheet: Pick<WeekProps, "paper" | "carrying" | "openEvent" | "onOpenEvent">;
+  ofWeek: Pick<WeekProps, "count" | "showsBefore" | "onShowBefore" | "scrolled">;
+  /** The event from another Google calendar whose card is open, by its place. */
+  openEvent: string | null;
+  closeEvent: () => void;
+};
+
+/** Follows what the calendar shows, and turns it to what's before and after. */
 export function useCalendar({
   isFew,
   weekTurnsBy = daysInWeek,
@@ -35,7 +55,7 @@ export function useCalendar({
   weekTurnsBy?: number;
   /** Whether it fills a phone, where something held at the screen's edge goes on past it. */
   isPhone?: boolean;
-}) {
+}): Calendar {
   const { today } = useClock();
   const { places } = useFrame();
   const editor = useEditor();
@@ -102,16 +122,12 @@ export function useCalendar({
   }, []);
   return {
     isWeek,
-    /** The first day of the week or the month that shows, and of those drawn around it. */
     at,
     sheets: useAround(at, turned),
-    /** The day whose month names what starts on a day. */
     middleOf: (sheet: string) => (isWeek ? addDays(sheet, Math.floor(count / 2)) : sheet),
     turning,
     turn,
-    /** Goes to today, or null while it shows. */
     goToday: hasToday(at) ? null : goToday,
-    /** What's on every sheet, and only on those of a week. */
     ofSheet: { paper, carrying, openEvent, onOpenEvent: toggleEvent },
     ofWeek: { count, showsBefore, onShowBefore: showBefore, scrolled },
     openEvent,

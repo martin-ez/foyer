@@ -47,6 +47,11 @@ test(
     await page.getByRole("button", { name: "Today", exact: true }).click();
     await expectDays(page, [yesterday, today, tomorrow]);
 
+    await page.getByRole("button", { name: "The days before" }).click();
+    await expectDays(page, [-4, -3, -2].map(dayFromNow));
+    await page.getByRole("button", { name: "The days after" }).click();
+    await expectDays(page, [yesterday, today, tomorrow]);
+
     await rowOf(page, tomorrow.long).click({ position: { x: 14, y: 14 } });
     await expect(titleOf(page, tomorrow.title)).toBeVisible();
     await untilNothingMoves(page);

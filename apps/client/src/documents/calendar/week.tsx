@@ -26,6 +26,23 @@ import { WeekHeadings } from "./week-headings";
  *  and what brings each of the weeks drawn there, so that turning keeps the hour. */
 export type ScrolledHours = { at: number | null; readonly weeks: Set<() => void> };
 
+/** What a week of the calendar takes. */
+export type WeekProps = {
+  /** The first day it shows, and how many. */
+  first: string;
+  count: number;
+  paper: Paper;
+  isShown: boolean;
+  isTight: boolean;
+  /** Whether it shows every hour, and what asks for that. */
+  showsBefore: boolean;
+  onShowBefore: () => void;
+  carrying: Carrying;
+  scrolled: ScrolledHours;
+  openEvent: string | null;
+  onOpenEvent: (place: string) => void;
+};
+
 /** A week of the calendar, or some of its days: what each day has above its hours, and what's at
  *  them, which scrolls under that. */
 export const Week = memo(function Week({
@@ -40,21 +57,7 @@ export const Week = memo(function Week({
   scrolled,
   openEvent,
   onOpenEvent,
-}: {
-  /** The first day it shows, and how many. */
-  first: string;
-  count: number;
-  paper: Paper;
-  isShown: boolean;
-  isTight: boolean;
-  /** Whether it shows every hour, and what asks for that. */
-  showsBefore: boolean;
-  onShowBefore: () => void;
-  carrying: Carrying;
-  scrolled: ScrolledHours;
-  openEvent: string | null;
-  onOpenEvent: (place: string) => void;
-}) {
+}: WeekProps) {
   const clock = useClock();
   const { sizes } = useDesign();
   const parts = use(PagePartsContext);
