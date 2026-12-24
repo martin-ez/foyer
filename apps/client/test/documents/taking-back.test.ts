@@ -1,9 +1,10 @@
 import { change, newId } from "@foyer/shared/documents";
+import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../src/documents/frame/messages";
 import { Paper } from "../../src/documents/writing/paper";
-import { PretendDevice } from "./pretend-device";
+import { PretendDevice, today } from "./pretend-device";
 
 const pause = 2_000;
 
@@ -469,5 +470,57 @@ describe("taking back a space's colour and who sees it", () => {
 
     expect(device.found(id)).toBeUndefined();
     expect(canTakeBack()).toBe(false);
+  });
+});
+
+describe("taking back a date or how often something comes", () => {
+  const [monthly, weekly] = ["FREQ=MONTHLY", "FREQ=WEEKLY"];
+  let task: string;
+
+  beforeEach(() => {
+    task = newId();
+    const place = { parentId: device.home, position: "a5", task: true };
+    const value = { itemId: task, title: "Rake", ...place, when: { starts: today } };
+    device.make(change({ case: "itemCreate", value }), comes(monthly));
+  });
+
+  const now = () => {
+    const { when, repeat } = device.found(task) ?? {};
+    return [when?.starts, repeat];
+  };
+  const comes = (repeat: string) =>
+    change({
+      case: "itemSetRepeat",
+      value: { itemId: task, repeat, repeatFrom: RepeatFrom.SCHEDULE },
+    });
+  const goesTo = (starts: string) =>
+    change({ case: "itemSetWhen", value: { itemId: task, when: { starts } } });
+
+  it("puts back how often it came, and then its date", () => {
+    device.editor.make(goesTo("2026-12-30"));
+    device.editor.make(comes(weekly));
+
+    device.editor.takeBack();
+    expect(now()).toEqual(["2026-12-30", monthly]);
+    device.editor.takeBack();
+    expect(now()).toEqual([today, monthly]);
+  });
+
+  it("leaves both, and says so, once someone else changed the date", () => {
+    device.editor.make(comes(weekly));
+    device.make(goesTo("2026-12-30"));
+
+    device.editor.takeBack();
+    expect(now()).toEqual(["2026-12-30", weekly]);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it("leaves both, and says so, once someone else changed how often it comes", () => {
+    device.editor.make(goesTo("2026-12-30"));
+    device.make(comes(weekly));
+
+    device.editor.takeBack();
+    expect(now()).toEqual(["2026-12-30", weekly]);
+    expect(messages.shown.get()?.words).toContain("changed since");
   });
 });
