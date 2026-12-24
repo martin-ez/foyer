@@ -1,5 +1,5 @@
 import { addDays } from "@foyer/shared/documents";
-import { memo, use, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -10,10 +10,11 @@ import {
 import { stylesFrom, useDesign } from "../design/design";
 import { scrollerOf } from "../design/moved-view";
 import { scrollsDown } from "../design/views";
+import { useColumn } from "../frame/column";
 import { RoomForCover } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
 import { useClock } from "../household/clock";
-import { useView } from "../household/household-context";
+import { useViewInSight } from "../household/view-in-sight";
 import { CaretInSight } from "../writing/caret-in-sight";
 import type { Paper } from "../writing/paper";
 import type { Carrying } from "./carrying";
@@ -58,11 +59,15 @@ export const Week = memo(function Week({
   const { sizes } = useDesign();
   const parts = use(PagePartsContext);
   const styles = useStyles();
-  const facts = useView(({ asPlanned }) =>
-    daysFacts(
-      asPlanned,
-      clock,
-      Array.from({ length: count }, (_, by) => addDays(first, by)),
+  const facts = useViewInSight(
+    useCallback(
+      ({ asPlanned }) =>
+        daysFacts(
+          asPlanned,
+          clock,
+          Array.from({ length: count }, (_, by) => addDays(first, by)),
+        ),
+      [clock, first, count],
     ),
   );
   const firstHour = showsBefore ? 0 : Math.min(...facts.days.map((day) => day.firstHour));
@@ -80,6 +85,15 @@ export const Week = memo(function Week({
       scrolled.weeks.delete(goThere);
     };
   }, [scrolled, firstHour, hourTall]);
+  const fillsScreen = useColumn() === null;
+  useLayoutEffect(() => {
+    if (!fillsScreen) return;
+    const ofPage = parts.scroll;
+    parts.scroll = scroller.current;
+    return () => {
+      parts.scroll = ofPage;
+    };
+  }, [parts, fillsScreen]);
   const scroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!isShown) return;
     const { y } = nativeEvent.contentOffset;
