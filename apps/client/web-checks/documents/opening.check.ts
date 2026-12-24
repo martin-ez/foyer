@@ -43,6 +43,26 @@ test("the new app looks as its boards do in the dark", async ({ page }, testInfo
   await saveScreenshot(page, testInfo, "new-app-today-dark");
 });
 
+test("the page is light or dark as Foyer is before any of its code has loaded", async ({
+  page,
+}) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await signIn(page, member, newAppAddress);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  const dark = await background();
+  await openWithoutCode(page);
+  expect(await background()).toBe(dark);
+
+  await openWithCode(page);
+  await goTo(page, "Settings");
+  await page.getByRole("group", { name: "Look" }).getByRole("button", { name: "Light" }).click();
+  await expect.poll(background).not.toBe(dark);
+  const light = await background();
+  await openWithoutCode(page);
+  expect(await background()).toBe(light);
+});
+
 test(
   "a page keeps clear of what the phone draws at its screen's edges, told only after it opened",
   {
@@ -90,6 +110,9 @@ test("the colour at the top of the page goes on into the phone's status bar", {
   await page.goBack();
   await expect(titleOf(page, "Today")).toBeVisible();
   await expectTopToGoOn(page);
+
+  await openWithoutCode(page);
+  await expectTopToGoOn(page);
 });
 
 test("what opens over a page gives the phone's status bar its colour too, until it closes", {
@@ -115,6 +138,18 @@ test("what opens over a page gives the phone's status bar its colour too, until 
   await expect(openedPicture(page)).toHaveCount(0);
   await expectTopToGoOn(page);
 });
+
+const scripts = (url: URL) => url.pathname.endsWith(".bundle");
+
+async function openWithoutCode(page: Page) {
+  await page.route(scripts, (route) => route.abort());
+  await page.reload();
+}
+
+async function openWithCode(page: Page) {
+  await page.unroute(scripts);
+  await page.reload();
+}
 
 async function expectTopToGoOn(
   page: Page,
