@@ -18,6 +18,7 @@ import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { dayWords } from "../../household/date-words";
+import { upperFirst } from "../../household/repeat-words";
 import { useEditor } from "../../writing/editor-context";
 import { FieldTab } from "../../writing/panels/field-tab";
 import { MonthPicker } from "../../writing/panels/month-picker";
@@ -142,10 +143,6 @@ function Choice({
       ) : null}
     </Pressable>
   );
-}
-
-function upperFirst(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({

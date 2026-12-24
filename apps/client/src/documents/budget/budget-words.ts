@@ -3,11 +3,13 @@ import {
   type BudgetOften,
   minorDigits,
   oftenOf,
+  parseRepeat,
   roundAmountWords,
 } from "@foyer/shared/documents";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { dayInSentence, longDayWords, repeatWords } from "../household/date-words";
+import { dayInSentence, listed, longDayWords } from "../household/date-words";
+import { everyWords, upperFirst, weekdayNames } from "../household/repeat-words";
 
 /** An amount as the Budget shows it, and beside it what the plan has when a draft changes it. */
 export type Two = { now: string; was: string | null };
@@ -53,7 +55,7 @@ const words: Record<BudgetOften, { every: string; short: string }> = {
 /** How often a budget item comes, as its sentence says it, such as "every 2 weeks". */
 export function oftenWords(repeat: string): string {
   const often = oftenOf(repeat);
-  return often ? words[often].every : repeatWords(repeat);
+  return often ? words[often].every : otherWords(repeat);
 }
 
 /** When a bill is due, now and from then on, to follow its name: "is due Fri 1 Jan, then every
@@ -65,7 +67,7 @@ export function dueWords({ when, repeat }: Pick<Item, "when" | "repeat">, today:
 /** How often a budget item comes, in as few words as a tool has room for, such as "2 weeks". */
 export function shortOftenWords(repeat: string): string {
   const often = oftenOf(repeat);
-  return often ? words[often].short : upperFirst(repeatWords(repeat).replace(/^every /, ""));
+  return often ? words[often].short : upperFirst(otherWords(repeat).replace(/^every /, ""));
 }
 
 /** How often a budget item's amount comes, after the amount, with what that makes in a month when it
@@ -111,6 +113,9 @@ export function changesWords(changes: number): string {
   return `${changes} ${changes === 1 ? "change" : "changes"}`;
 }
 
-function upperFirst(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
+function otherWords(repeat: string): string {
+  const rule = parseRepeat(repeat);
+  if (!rule) return "";
+  const isOnDays = rule.frequency === "weekly" && rule.interval === 1 && rule.days.length > 0;
+  return isOnDays ? `every ${listed(rule.days.map((day) => weekdayNames[day]))}` : everyWords(rule);
 }
