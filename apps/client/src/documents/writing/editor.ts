@@ -41,6 +41,7 @@ import {
   timeOf,
   titleAndAmount,
   turnRow,
+  turnsIntoText,
   typedStart,
   type WhenValue,
   type Written,
@@ -538,7 +539,7 @@ export class Editor {
     if (kind === "task" && row.is === "item") return this.makeTask(true);
     const rows = this.#rowsIn(on.parentId);
     const turned = turnRow({ id: on.parentId, rows }, row, kind, this.#holds(on.id));
-    if (turned && this.#make(...turned.changes)) this.#goOnAs(turned.id);
+    if (turned) this.#goOnWith(on, turned);
   }
 
   /** Makes the changes `how` gives to what someone is on, once what they typed is saved, and goes on
@@ -550,17 +551,8 @@ export class Editor {
     const on = this.on.get();
     const made = on && how(this.#view, on.id);
     if (!on || !made) return false;
-    const { id, changes } = "changes" in made ? made : { id: on.id, changes: made };
-    const writing = this.#writing;
-    this.#becomes = id === on.id ? null : id;
-    const isMade = changes.length > 0 && this.#make(...changes);
-    if (isMade) {
-      if (id !== on.id) this.#household.act(() => writing?.leave());
-      if (this.#made.has(on.id)) this.#made.add(id);
-      this.#goOnAs(id);
-    }
-    this.#becomes = null;
-    return isMade;
+    const written = "changes" in made ? made : { id: on.id, changes: made };
+    return written.changes.length > 0 && this.#goOnWith(on, written);
   }
 
   /** Shows changes to what someone is on while they're still typing them in a panel, such as an
@@ -1329,6 +1321,19 @@ export class Editor {
     return caret === typed && text !== on.text ? start : null;
   }
 
+  #goOnWith(on: On, { id, changes }: { id: string; changes: readonly ChangeValue[] }) {
+    const writing = this.#writing;
+    this.#becomes = id === on.id ? null : id;
+    const isMade = this.#make(...changes);
+    if (isMade) {
+      if (id !== on.id) this.#household.act(() => writing?.leave());
+      if (this.#made.has(on.id)) this.#made.add(id);
+      this.#goOnAs(id);
+    }
+    this.#becomes = null;
+    return isMade;
+  }
+
   #goOnAs(id: string) {
     const on = this.on.get();
     if (!on) return;
@@ -1469,16 +1474,20 @@ export class Editor {
     const row = this.row(on);
     const isText = row?.is === "line" && row.line.kind === LineKind.TEXT;
     const { rules = null, onlyWords = false, day = null } = on?.paper ?? {};
-    const isNewTask = row?.is === "item" && this.#row?.id === row.id && day === null;
-    const isAsked = on && !rules && (isText || isNewTask) && !on.panel;
+    const isTask = row?.is === "item" && row.item.task && day === null;
+    const isAsked = on && !rules && (isText || isTask) && !on.panel;
     const word = isAsked ? slashWord(on.text) : null;
     if (word === null) this.#slashLeft = false;
-    const isShown = word !== null && !this.#slashLeft;
-    const choices = isShown ? slashChoices(word, isNewTask, onlyWords) : [];
+    const isShown = word !== null && !this.#slashLeft && (isText || this.#becomesLine(row));
+    const choices = isShown ? slashChoices(word, isTask, onlyWords) : [];
     if (choices.length === 0) return this.slash.set(null);
     const before = this.slash.get();
     const lit = before && before.choices.length === choices.length ? before.lit : 0;
     this.slash.set({ choices, lit });
+  }
+
+  #becomesLine(row: DocumentRow | null): boolean {
+    return row?.is === "item" && turnsIntoText({ ...row.item, task: false }, this.#holds(row.id));
   }
 
   #return(on: On) {
