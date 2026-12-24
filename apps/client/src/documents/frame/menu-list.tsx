@@ -11,29 +11,26 @@ import { ArchivedSpaces } from "./menu-archived";
 import { MenuPicture, MenuRow } from "./menu-row";
 import { MenuSpaces } from "./menu-spaces";
 
-/** What's in the menu: search, the places everyone has, the household's spaces, and settings, with
- *  what a wide screen says there while it's `offline`. `onLeave` is called before any of it leads
- *  somewhere. */
+/** What's in the menu: search, the places everyone has, the spaces the household shares, those only
+ *  this person sees, and settings, with what a wide screen says there while it's `offline`.
+ *  `onLeave` is called before any of it leads somewhere. */
 export function MenuList({
   contents,
   seen = true,
   onLeave = () => {},
-  brief = false,
   offline = null,
 }: {
   contents: MenuContents;
   /** Whether any of it is in sight. */
   seen?: boolean;
   onLeave?: () => void;
-  /** Whether a lock says which spaces only this person sees, without any words. */
-  brief?: boolean;
   offline?: { isOpen: boolean; onPress: () => void } | null;
 }) {
   const { library, openSearch } = useFrame();
-  const { leftToday, inInbox, spaces, archived, settingsNeeds } = contents;
+  const { leftToday, inInbox, hasBudget, shared, mine, archived, settingsNeeds } = contents;
   const styles = useStyles();
   const place = usePlaces(onLeave);
-  usePaintReady(spaces.map(({ id }) => id));
+  usePaintReady(contents);
   return (
     <>
       <Words kind="wordmark" style={styles.wordmark}>
@@ -60,10 +57,14 @@ export function MenuList({
         count={inInbox}
         {...place("inbox")}
       />
-      <Words kind="detail" role="heading" aria-level={2} style={styles.spaces}>
-        Spaces
-      </Words>
-      <MenuSpaces spaces={spaces} brief={brief} place={place} />
+      {hasBudget ? (
+        <MenuRow icon={<MenuPicture icon="budget" />} name="Budget" {...place("budget")} />
+      ) : null}
+      {shared.length > 0 ? <Heading says="Shared spaces" /> : null}
+      {shared.length > 0 ? <MenuSpaces spaces={shared} place={place} /> : null}
+      {mine.length > 0 ? <Heading says="Private spaces" /> : null}
+      {mine.length > 0 ? <MenuSpaces spaces={mine} place={place} /> : null}
+      {shared.length + mine.length === 0 ? <Heading says="Spaces" /> : null}
       <MenuRow
         icon={<MenuPicture icon="add" size={20} line="icon" tone="label" />}
         name="New space"
@@ -91,6 +92,15 @@ export function MenuList({
         {...place("settings")}
       />
     </>
+  );
+}
+
+function Heading({ says }: { says: string }) {
+  const styles = useStyles();
+  return (
+    <Words kind="detail" role="heading" aria-level={2} style={styles.heading}>
+      {says}
+    </Words>
   );
 }
 
@@ -127,11 +137,17 @@ export function usePlaces(
   });
 }
 
-/** Paints the places and the `spaces` of the menu ahead of time, so that each opens at once. */
-export function usePaintReady(spaces: string[]) {
+/** Paints the places and the spaces of the menu ahead of time, so that each opens at once. */
+export function usePaintReady({ hasBudget, shared, mine }: MenuContents) {
   const { library } = useFrame();
   const preparePaint = usePreparePaint();
-  const painted = JSON.stringify(["calendar", "inbox", ...spaces, "settings"]);
+  const painted = JSON.stringify([
+    "calendar",
+    "inbox",
+    ...(hasBudget ? ["budget"] : []),
+    ...[...shared, ...mine].map(({ id }) => id),
+    "settings",
+  ]);
   useEffect(() => {
     const drops = (JSON.parse(painted) as string[]).map((id) =>
       whenStill(() => {
@@ -149,7 +165,7 @@ const dotRing = lines.strong;
 
 const useStyles = stylesFrom(({ colours, grow, sizes, spacing }) => ({
   wordmark: { paddingHorizontal: spacing.mark, paddingBottom: spacing.heading },
-  spaces: {
+  heading: {
     paddingTop: spacing.page,
     paddingHorizontal: spacing.mark,
     paddingBottom: spacing.close,

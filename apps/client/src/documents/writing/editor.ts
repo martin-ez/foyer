@@ -53,6 +53,7 @@ import { whenStill } from "../design/stillness";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { Store } from "../frame/store";
+import { archivedWords } from "../household/archiving";
 import { calendarAt } from "../household/calendar-at";
 import { clock } from "../household/clock";
 import { movedWords, whenWords } from "../household/date-words";
@@ -207,6 +208,7 @@ export class Editor {
       }),
       this.#household.view.follow(() => this.#viewChanged()),
       this.#household.writers.follow(() => this.#viewChanged()),
+      this.#household.bringBackBy((spaceId) => this.setSpaceArchived(spaceId, false)),
       this.#places.place.follow(() => this.#pageChanged()),
       this.#places.inUse.follow(() => this.#pageUsed()),
     ];
@@ -777,6 +779,12 @@ export class Editor {
     this.#undo.make(change({ case: "spaceSetShowDone", value: { spaceId, showDone } }));
   }
 
+  /** Archives a space, or brings it back. Null when it can't be, which it says, or it already is. */
+  setSpaceArchived(spaceId: string, archived: boolean): Done | null {
+    if (this.#view.item(spaceId)?.space?.archived === archived) return null;
+    return this.#undo.make(change({ case: "spaceSetArchived", value: { spaceId, archived } }));
+  }
+
   /** Closes the panel, and goes back to typing if that's what it was opened from. */
   closePanel() {
     const on = this.on.get();
@@ -1126,7 +1134,23 @@ export class Editor {
         return false;
       }
     }
-    return this.#makeOrKeep(...changes);
+    const archives = changes.find((each) => each.case === "spaceSetArchived");
+    if (archives) this.#stopIn(archives.value.spaceId);
+    const made = this.#makeOrKeep(...changes);
+    if (made && archives) this.#sayIfArchived(archives.value.spaceId);
+    return made;
+  }
+
+  #stopIn(spaceId: string) {
+    const { item, line } = this.#view.rows;
+    const { id = "" } = this.on.get() ?? {};
+    if ((item.get(id) ?? line.get(id))?.spaceId === spaceId) this.stop();
+  }
+
+  #sayIfArchived(spaceId: string) {
+    if (!this.#household.isArchived(spaceId)) return messages.drop();
+    const bringBack = () => this.setSpaceArchived(spaceId, false);
+    messages.say(archivedWords(this.#household, spaceId), { title: "Bring back", go: bringBack });
   }
 
   #leaveEmptyRowIn(itemId: string) {
@@ -1330,6 +1354,7 @@ export class Editor {
     const { item, line } = this.#view.rows;
     const hasGone = !item.has(id) && !line.has(id);
     if (!hasGone || isTitle || paper.rules || paper.day !== null || !item.has(parentId)) return;
+    if (this.#household.isArchived(parentId)) return;
     const rows = this.#rowsIn(parentId);
     const isThere = (row: DocumentRow) => rows.some((other) => other.id === row.id);
     const at = before.findIndex((row) => row.id === id);

@@ -156,10 +156,16 @@ describe("taking back what someone did", () => {
 });
 
 describe("taking back a change to a space", () => {
-  type Values = { colour?: string; shared?: boolean; showDone?: boolean; title?: string };
-  const space = (values: Values = {}) => {
-    const { title = "Garden", colour = "sage", shared = false, showDone = true } = values;
-    const facts = create(SpaceSchema, { kind: SpaceKind.ORDINARY, colour, shared, showDone });
+  type Values = {
+    colour?: string;
+    shared?: boolean;
+    showDone?: boolean;
+    archived?: boolean;
+    title?: string;
+  };
+  const space = ({ title = "Garden", ...values }: Values = {}) => {
+    const defaults = { kind: SpaceKind.ORDINARY, colour: "sage", showDone: true };
+    const facts = create(SpaceSchema, { ...defaults, ...values });
     return item({ parentId: "", position: "", title, space: facts });
   };
 
@@ -203,6 +209,20 @@ describe("taking back a change to a space", () => {
     expect(changes).toHaveLength(1);
     expect(isAsLeft(things([space({ showDone: false, colour: "plum" })]))).toBe(true);
     expect(isAsLeft(things([space()]))).toBe(false);
+  });
+
+  it.each([true, false])("puts back whether it's archived, after archived: %s", (archived) => {
+    const { changes, isAsLeft } = back(
+      things([space({ archived: !archived })]),
+      things([space({ archived })]),
+      change({ case: "spaceSetArchived", value: { spaceId: id, archived } }),
+    );
+    expect(changes).toMatchObject([
+      { case: "spaceSetArchived", value: { spaceId: id, archived: !archived } },
+    ]);
+    expect(changes).toHaveLength(1);
+    expect(isAsLeft(things([space({ archived, colour: "plum" })]))).toBe(true);
+    expect(isAsLeft(things([space({ archived: !archived })]))).toBe(false);
   });
 });
 

@@ -48,6 +48,7 @@ export class PretendDevice {
   readonly #rows: RowOf[] = [];
   #socket: SocketEvents | null = null;
   #cursor = 1;
+  #hasPulled = false;
   #stops: (() => void)[] = [];
 
   constructor(address: string, currency = "USD") {
@@ -93,6 +94,7 @@ export class PretendDevice {
 
   /** Connects to the household. */
   connect() {
+    this.#hasPulled = false;
     this.#socket?.opened();
     this.receive({ case: "welcome", value: { memberId: this.alex, generation: "one" } });
   }
@@ -108,11 +110,15 @@ export class PretendDevice {
     this.#socket?.received(toBinary(HouseholdMessageSchema, sent));
   }
 
-  /** Has the household send the rows the device pulls as it connects. */
+  /** Has the household send rows: first those the device pulls as it connects, and from then on, what
+   *  others change. */
   send(...rows: RowOf[]) {
+    const after = BigInt(this.#cursor);
     const sent = rows.map((row) => ({ seq: BigInt(++this.#cursor), row }));
-    const cursor = BigInt(this.#cursor);
-    this.receive({ case: "pullReply", value: { rows: sent, cursor, done: true } });
+    const changed = { rows: sent, cursor: BigInt(this.#cursor), done: true };
+    if (this.#hasPulled) this.receive({ case: "updates", value: { after, changed } });
+    else this.receive({ case: "pullReply", value: changed });
+    this.#hasPulled = true;
   }
 
   /** Stops everything. */

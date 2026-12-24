@@ -14,7 +14,7 @@ import { useHolding } from "../moving/holding-context";
 import { useRowParts } from "../writing/row-pieces";
 import { budgetOf, type SumFacts, sumOfKind } from "./budget-now";
 import { factsOfKind } from "./kinds";
-import { Money } from "./money";
+import { MoneyAndShare } from "./money";
 
 /** The heading of a kind on the Budget's first page, with what it comes to in a month and its share
  *  of what goes out. A tap on it opens the kind. It draws another sum just after the rows do, so that
@@ -52,7 +52,6 @@ const OpensKind = memo(function OpensKind({
   const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
   const open = () => openPage(id, "row");
-  const ofAll = sum.share && ` · ${sum.share}`;
   return (
     <Pressable
       ref={opens}
@@ -63,18 +62,22 @@ const OpensKind = memo(function OpensKind({
       {...opensWithEnter(open)}
       style={styles.heading}
     >
-      <KindSquare hue={hue} size={14} />
-      <View ref={title} style={styles.name}>
-        <Words kind="heading">{name}</Words>
+      <View style={styles.square}>
+        <KindSquare hue={hue} size={14} />
       </View>
-      <View style={styles.sum}>
-        <Money
-          two={sum}
-          kind="besideHeading"
-          after={`${sum.was === null ? " a month" : ""}${ofAll}`}
-        />
+      <View style={styles.words}>
+        <View ref={title} style={styles.name}>
+          <Words kind="heading">{name}</Words>
+        </View>
+        <View style={styles.sum}>
+          <MoneyAndShare
+            sum={sum}
+            kind="besideHeading"
+            after={sum.was === null ? " a month" : ""}
+          />
+          <Picture icon="next" size={14} line="leading" tone="faint" />
+        </View>
       </View>
-      <Picture icon="next" size={14} line="leading" tone="faint" />
     </Pressable>
   );
 });
@@ -94,15 +97,30 @@ function usePaleWhileHolding(heading: RefObject<HostInstance | null>, isShown: b
 
 const pale = 0.8;
 
-const useStyles = stylesFrom(({ grow, spacing }) => ({
+const useStyles = stylesFrom(({ grow, spacing, text }) => ({
   heading: {
     flexDirection: "row",
-    alignItems: "center",
     gap: spacing.beside,
     paddingTop: grow(24),
     paddingBottom: spacing.close,
     paddingHorizontal: spacing.page,
   },
-  name: { transformOrigin: "0 0" },
-  sum: { flex: 1, minWidth: 0 },
+  square: { height: text.heading.lineHeight, justifyContent: "center" },
+  words: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: spacing.beside,
+  },
+  name: { maxWidth: "100%", transformOrigin: "0 0" },
+  sum: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: grow(2),
+  },
 }));
