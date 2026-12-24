@@ -67,7 +67,7 @@ export class PageCopies {
   ): HTMLElement {
     const shown = this.#free.shift() as HTMLElement;
     if (!view) return shown;
-    for (const each of [view, ...without]) drawApart(each);
+    for (const each of [view, ...without]) drawAsItsOwnView(each);
     if (this.#copies.length === 0) setTimeout(() => copyViews([...this.#copies]));
     const [into, of] = [tagOf(shown), tagOf(view)];
     this.#copies.push({ into, of, ...copy, without: without.map(tagOf) });
@@ -75,7 +75,6 @@ export class PageCopies {
   }
 }
 
-/** Has React Native draw `view` as a view of its own, which one that only lays others out isn't. */
-function drawApart(view: HTMLElement) {
+function drawAsItsOwnView(view: HTMLElement) {
   (view as unknown as HostInstance).setNativeProps({ collapsable: false });
 }

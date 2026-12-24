@@ -17,11 +17,10 @@ export type MoveStart = {
 /** A photo someone picked, which the iPad keeps under `key` until it's made a picture. */
 export type PickedPhoto = { key: string; name: string };
 
-/** The most a picture's file may be: pixels on its longest side, and bytes. */
 type PictureLimit = { readonly side: number; readonly bytes: number };
 
-/** How a photo is made a picture: the most its two files may be, the JPEG qualities to try, best
- *  first, and the colour behind one that's see-through. */
+/** How a photo is made a picture: the most pixels on a side and bytes its two files may have, the
+ *  JPEG qualities to try, best first, and the colour behind one that's see-through. */
 export type PictureOptions = {
   picture: PictureLimit;
   thumbnail: PictureLimit;
