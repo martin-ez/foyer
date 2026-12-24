@@ -1,5 +1,5 @@
 import type { Hue } from "./colours";
-import type { ItemIcon } from "./icons";
+import type { ItemIcon } from "./item-icons";
 
 /** What stands in front of an item: a task's ring, a document's page, a leaf with the day of
  *  something that has one, the picture someone chose, or for what's in the Budget, a square of

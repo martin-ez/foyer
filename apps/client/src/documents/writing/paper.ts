@@ -1,7 +1,7 @@
 import type { ChangeValue, DocumentRow, Written } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { Hue } from "../design/colours";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 import { Store } from "../frame/store";
 import { clock } from "../household/clock";
 import { isDoneBy, lastDoneIn } from "../household/done-tasks";

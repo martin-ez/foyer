@@ -7,6 +7,7 @@ import {
   bundleBuildTimeout,
   fieldOf,
   goTo,
+  openAddressOf,
   openNewApp,
   rowOf,
   stopTyping,
@@ -439,12 +440,47 @@ test("an item's page is written in from its title down, and its mark gives it an
   await expect(titleOf(page, "Dinner menu for six")).toBeAttached();
 
   await page.getByRole("button", { name: "Change its icon" }).click();
-  await page.getByRole("radio", { name: "Wine" }).click();
+  await page.getByRole("radio", { name: "Wine" }).first().click();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-item-written");
   await page.goBack();
   await expect(rowOf(page, "Dinner menu for six")).toBeVisible();
 });
+
+test(
+  "an icon is found by typing, clear of a phone's keyboard",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await openAddressOf(page, "Beds for next year");
+    await expect(titleOf(page, "Beds for next year")).toBeVisible();
+    await untilNothingMoves(page);
+    await page.getByRole("button", { name: "Change its icon" }).tap();
+    const panel = page.getByRole("dialog", { name: "Icon" });
+    const field = panel.getByRole("textbox", { name: "Find an icon" });
+    const keyboardTop = (page.viewportSize()?.height ?? 0) - keyboardHeight;
+    await field.tap();
+    await expect.poll(() => bottomOf(field)).toBeLessThan(keyboardTop);
+    await showTouchKeyboard(page, keyboardHeight);
+    await page.keyboard.type("zebra");
+    await expect(panel.getByText("No icon for that")).toBeVisible();
+    await field.fill("seed");
+    const sprout = panel.getByRole("radio", { name: "Sprout" });
+    await expect(sprout).toBeVisible();
+    expect(await bottomOf(sprout)).toBeLessThan(keyboardTop);
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "new-app-icon-found");
+
+    await page.keyboard.press("Enter");
+    await expect(field).not.toBeFocused();
+    await sprout.tap();
+    await expect(panel).toBeHidden();
+    await showTouchKeyboard(page, 0);
+    await page.getByRole("button", { name: "Change its icon" }).tap();
+    await expect(sprout.first()).toBeChecked();
+  },
+);
 
 test("two people write in one document at once, and see each other's words and caret", async ({
   page,

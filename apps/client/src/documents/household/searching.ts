@@ -1,6 +1,7 @@
 import { plainText } from "@foyer/shared/documents";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { fold } from "../fold";
 import type { Found, Stretch } from "../frame/library";
 import { piecesOf, shownIn } from "../writing/words";
 import { descriptionOver } from "./from-google";
@@ -84,10 +85,6 @@ function foldedOf(row: Item | Line, words: string): string {
   const now = { words, folded: fold(words) };
   folded.set(row, now);
   return now.folded;
-}
-
-function fold(words: string): string {
-  return words.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 type Place = { at: number; rank: number };
