@@ -6,6 +6,7 @@ import {
   type StyleProp,
   StyleSheet,
   View,
+  type ViewProps,
   type ViewStyle,
 } from "react-native";
 import { Card } from "../design/card";
@@ -31,7 +32,7 @@ type CardProps = {
   children: ReactNode;
 };
 
-type Open = { card: ReactNode; page: string | null; design: Design };
+type Open = { card: ReactNode; page: string | null; design: Design; onClose: () => void };
 
 const open = new Store<Open | null>(null);
 
@@ -42,7 +43,8 @@ export function PageCard(props: CardProps) {
   const design = useDesign();
   const { id } = lastOf(use(PageTrailContext));
   const page = useColumn() ? id : null;
-  useLayoutEffect(() => open.set({ card: <OpenCard {...props} />, page, design }));
+  const { onClose } = props;
+  useLayoutEffect(() => open.set({ card: <OpenCard {...props} />, page, design, onClose }));
   useLayoutEffect(() => () => open.set(null), []);
   return null;
 }
@@ -54,6 +56,16 @@ export function PageCards({ onPages }: { onPages: boolean }) {
   const drawn = <OwnDesign design={design}>{card}</OwnDesign>;
   return page === null ? drawn : <OverPage id={page}>{drawn}</OverPage>;
 }
+
+/** Props for what stands beside the columns, which close a card over a column as someone presses
+ *  there, and leave the press to what's under it. */
+export const closesColumnCard: ViewProps = {
+  onStartShouldSetResponderCapture: () => {
+    const card = open.get();
+    if (card && card.page !== null) card.onClose();
+    return false;
+  },
+};
 
 const overBar = 4;
 const shown = { opacity: track(0, 1) };
