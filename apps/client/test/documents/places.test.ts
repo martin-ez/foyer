@@ -40,17 +40,17 @@ afterEach(() => {
 
 describe("Places", () => {
   it("says in the address what's open", async () => {
-    const { browser, places } = opened("/new");
-    expect(browser.address).toBe("/new/today");
+    const { browser, places } = opened("/");
+    expect(browser.address).toBe("/today");
 
     places.open("goose", "row");
     await settled();
 
-    expect(browser.address).toBe("/new/goose");
+    expect(browser.address).toBe("/goose");
   });
 
   it("goes back a page at a time with the browser's Back, and forward again", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.open("goose", "row");
     places.open("tin", "row");
     await settled();
@@ -64,7 +64,7 @@ describe("Places", () => {
   });
 
   it("goes back in the browser's history when someone goes back in Foyer", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.open("goose", "row");
     await settled();
 
@@ -72,13 +72,13 @@ describe("Places", () => {
     await settled();
 
     expect(at()).toEqual(["today"]);
-    expect(browser.address).toBe("/new/today");
+    expect(browser.address).toBe("/today");
     expect(browser.index).toBe(0);
     expect(places.back()).toBe(false);
   });
 
   it("turns a page into another in its place, in the browser's history too", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.open("2026-12-21", "row");
     await settled();
 
@@ -87,13 +87,13 @@ describe("Places", () => {
     await settled();
 
     expect(at()).toEqual(["today", "2026-12-23"]);
-    expect(browser.address).toBe("/new/2026-12-23");
+    expect(browser.address).toBe("/2026-12-23");
     browser.go(-1);
     expect(at()).toEqual(["today"]);
   });
 
   it("goes up to any page above", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.open("goose", "row");
     places.open("tin", "row");
     await settled();
@@ -106,7 +106,7 @@ describe("Places", () => {
   });
 
   it("closes what's open before it leaves the page, with either Back", async () => {
-    const { browser, open, places, at } = opened("/new");
+    const { browser, open, places, at } = opened("/");
     places.open("goose", "row");
     await settled();
     const closed: string[] = [];
@@ -135,14 +135,14 @@ describe("Places", () => {
   });
 
   it("opens a place from the menu in the menu's own entry, and Back returns", async () => {
-    const { browser, open, places, at } = opened("/new");
+    const { browser, open, places, at } = opened("/");
     const gone = open.add({ kind: "layer", close: () => gone() });
     await settled();
 
     places.goTo([{ id: "inbox", way: "place" }]);
     await settled();
 
-    expect(browser.address).toBe("/new/inbox");
+    expect(browser.address).toBe("/inbox");
     expect(browser.index).toBe(1);
     browser.go(-1);
     expect(at()).toEqual(["today"]);
@@ -150,7 +150,7 @@ describe("Places", () => {
   });
 
   it("keeps up when someone goes on before the browser has gone back", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.open("goose", "row");
     await settled();
 
@@ -160,12 +160,12 @@ describe("Places", () => {
     await settled();
 
     expect(at()).toEqual(["today", "tin"]);
-    expect(browser.entries.map(({ address }) => address)).toEqual(["/new/today", "/new/tin"]);
+    expect(browser.entries.map(({ address }) => address)).toEqual(["/today", "/tin"]);
   });
 
   it("goes on from here when the browser never goes back", async () => {
-    const browser = new PretendBrowser("/new");
-    const { places, at } = opened("/new", browser);
+    const browser = new PretendBrowser("/");
+    const { places, at } = opened("/", browser);
     places.open("goose", "row");
     await settled();
     browser.go = () => {};
@@ -174,11 +174,11 @@ describe("Places", () => {
     await vi.advanceTimersByTimeAsync(2000);
 
     expect(at()).toEqual(["today"]);
-    expect(browser.address).toBe("/new/today");
+    expect(browser.address).toBe("/today");
   });
 
   it("says when the browser has already shown the move", async () => {
-    const { browser, places } = opened("/new");
+    const { browser, places } = opened("/");
     places.open("goose", "row");
     await settled();
 
@@ -188,7 +188,7 @@ describe("Places", () => {
   });
 
   it("opens a page from any page on the way, closing what was open after it", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.open("goose", "row");
     places.open("tin", "row");
     await settled();
@@ -202,7 +202,7 @@ describe("Places", () => {
   });
 
   it("closes a page with all that was opened from it", async () => {
-    const { places, at } = opened("/new");
+    const { places, at } = opened("/");
     places.open("goose", "row");
     places.open("tin", "row");
 
@@ -212,7 +212,7 @@ describe("Places", () => {
   });
 
   it("turns a page that others were opened from, and closes them", async () => {
-    const { places, at } = opened("/new");
+    const { places, at } = opened("/");
     places.open("2026-12-21", "row");
     places.open("goose", "listed");
 
@@ -222,27 +222,23 @@ describe("Places", () => {
   });
 
   it("opens an address on the way to where the page lives, with each page to go back to", () => {
-    const { browser, at } = opened("/new/tin");
+    const { browser, at } = opened("/tin");
 
     expect(at()).toEqual(["xmas", "goose", "tin"]);
-    expect(browser.entries.map(({ address }) => address)).toEqual([
-      "/new/xmas",
-      "/new/goose",
-      "/new/tin",
-    ]);
+    expect(browser.entries.map(({ address }) => address)).toEqual(["/xmas", "/goose", "/tin"]);
   });
 
   it("says when its address names a page there isn't", () => {
-    expect(opened("/new/gone").places.openedAtNothing).toBe(true);
-    expect(opened("/new").places.openedAtNothing).toBe(false);
+    expect(opened("/gone").places.openedAtNothing).toBe(true);
+    expect(opened("/").places.openedAtNothing).toBe(false);
   });
 
   it("keeps the way someone came when the tab reloads", async () => {
-    const { browser, places } = opened("/new");
+    const { browser, places } = opened("/");
     places.open("goose", "row");
     await settled();
 
-    const again = opened("/new", browser);
+    const again = opened("/", browser);
 
     expect(again.at()).toEqual(["today", "goose"]);
     browser.go(-1);
@@ -250,23 +246,23 @@ describe("Places", () => {
   });
 
   it("opens a new tab where someone was within the hour, and on Today after that", async () => {
-    const { browser, places } = opened("/new");
+    const { browser, places } = opened("/");
     places.open("goose", "row");
     await settled();
-    const later = new PretendBrowser("/new");
+    const later = new PretendBrowser("/");
     later.device = browser.device;
 
     vi.advanceTimersByTime(50 * minutes);
-    expect(opened("/new", later).at()).toEqual(["today", "goose"]);
+    expect(opened("/", later).at()).toEqual(["today", "goose"]);
 
-    const muchLater = new PretendBrowser("/new");
+    const muchLater = new PretendBrowser("/");
     muchLater.device = browser.device;
     vi.advanceTimersByTime(20 * minutes);
-    expect(opened("/new", muchLater).at()).toEqual(["today"]);
+    expect(opened("/", muchLater).at()).toEqual(["today"]);
   });
 
   it("goes to Today when someone comes back to the tab after an hour", async () => {
-    const { browser, places, at } = opened("/new");
+    const { browser, places, at } = opened("/");
     places.goTo([{ id: "inbox", way: "place" }]);
     await settled();
 
@@ -279,7 +275,7 @@ describe("Places", () => {
 
 describe("Places on a screen that shows two pages side by side", () => {
   function openedWide() {
-    const wide = opened("/new");
+    const wide = opened("/");
     wide.places.fits(2);
     return wide;
   }

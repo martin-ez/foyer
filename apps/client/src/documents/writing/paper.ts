@@ -1,6 +1,9 @@
 import type { ChangeValue, DocumentRow, Written } from "@foyer/shared/documents";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { Hue } from "../design/colours";
 import { Store } from "../frame/store";
+import { clock } from "../household/clock";
+import { isDoneBy, lastDoneIn } from "../household/done-tasks";
 import type { HouseholdView } from "../household/view";
 
 /** A row as a page shows it, with what's inside it when it's unfolded. */
@@ -51,6 +54,9 @@ export class Paper {
   readonly toolsOver: string;
   /** When it opened, in milliseconds since 1970. */
   readonly since = Date.now();
+  /** When what's done was last put away on the page of a space that hides its done tasks, in
+   *  milliseconds since 1970. What's done later stays in sight until the next time. */
+  readonly putAwayAt = new Store(this.since);
   /** The items whose rows show under them. */
   readonly unfolded = new Store<ReadonlySet<string>>(new Set());
   /** The rows typed or moved here since the page opened, by their ids. */
@@ -100,17 +106,46 @@ export class Paper {
     this.typed.add(id);
   }
 
+  /** Whether it's the page of a space that hides its done tasks. */
+  hidesDone(view: HouseholdView): boolean {
+    const { space } = view.item(this.id) ?? {};
+    return space?.kind === SpaceKind.ORDINARY && !space.showDone;
+  }
+
+  /** Whether the page leaves out something because it's done and was put away. */
+  leavesOut(view: HouseholdView, id: string): boolean {
+    const item = this.hidesDone(view) ? view.item(id) : undefined;
+    return item !== undefined && isDoneBy(view, item, clock.get(), this.putAwayAt.get());
+  }
+
+  /** The rows of the page's own document, or of an item on it, without those the page leaves out. */
+  rowsIn(view: HouseholdView, parentId = this.id): readonly DocumentRow[] {
+    const rows = view.rowsIn(parentId);
+    return this.hidesDone(view) ? rows.filter(({ id }) => !this.leavesOut(view, id)) : rows;
+  }
+
+  /** When something on the page was last done that isn't put away yet, in milliseconds since 1970,
+   *  or null when nothing was. */
+  lastDone(view: HouseholdView): number | null {
+    const last = lastDoneIn(view, this.id, clock.get());
+    return last > this.putAwayAt.get() ? last : null;
+  }
+
+  /** Puts away what's done, for a space that hides its done tasks. */
+  putAway(view: HouseholdView) {
+    this.putAwayAt.set(this.lastDone(view) ?? this.putAwayAt.get());
+  }
+
   /** The rows as the page shows them. Under an unfolded item are the items in it, and the lines
    *  someone typed there since the page opened. */
   rows(view: HouseholdView): ShownRow[] {
     const unfolded = this.unfolded.get();
-    return view.rowsIn(this.id).map((row) => ({
+    return this.rowsIn(view).map((row) => ({
       row,
       parentId: this.id,
       inside:
         row.is === "item" && unfolded.has(row.id)
-          ? view
-              .rowsIn(row.id)
+          ? this.rowsIn(view, row.id)
               .filter((each) => each.is === "item" || this.typed.has(each.id))
               .map((each) => ({ row: each, parentId: row.id, inside: [] }))
           : [],

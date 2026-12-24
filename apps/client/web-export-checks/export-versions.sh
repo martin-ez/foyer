@@ -10,6 +10,4 @@ expo export --platform web --output-dir "$versions/current"
 node scripts/write-service-worker.mjs "$versions/current"
 expo export --platform web --no-minify --output-dir "$versions/earlier"
 node scripts/write-service-worker.mjs "$versions/earlier"
-cp -R "$versions/current" "$versions/missing-inbox"
-rm "$versions"/missing-inbox/_expo/static/js/web/inbox-*.js
 cp -R "$versions/current" "$versions/served"

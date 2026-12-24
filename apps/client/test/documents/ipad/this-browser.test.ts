@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const iPadOS = vi.hoisted(() => ({ changed: (_: string) => {} }));
@@ -28,9 +27,9 @@ async function openedApp() {
 beforeEach(() => kept.clear());
 
 describe("the way someone took through the iPad's app", () => {
-  it("starts at the new app's own address", async () => {
+  it("starts at no page's address", async () => {
     const browser = await openedApp();
-    expect(browser.pathname()).toBe(newAppAddress);
+    expect(browser.pathname()).toBe("/");
     expect(browser.at()).toBeNull();
   });
 
@@ -38,32 +37,32 @@ describe("the way someone took through the iPad's app", () => {
     const browser = await openedApp();
     const popped = vi.fn();
     browser.whenPopped(popped);
-    browser.replace(0, "/new");
-    browser.push(1, "/new/garden");
-    browser.push(2, "/new/garden/seeds");
+    browser.replace(0, "/");
+    browser.push(1, "/garden");
+    browser.push(2, "/garden/seeds");
 
     browser.go(-2);
     await vi.waitFor(() => expect(popped).toHaveBeenCalledOnce());
-    expect([browser.at(), browser.pathname()]).toEqual([0, "/new"]);
+    expect([browser.at(), browser.pathname()]).toEqual([0, "/"]);
 
     browser.go(1);
     await vi.waitFor(() => expect(popped).toHaveBeenCalledTimes(2));
-    expect([browser.at(), browser.pathname()]).toEqual([1, "/new/garden"]);
+    expect([browser.at(), browser.pathname()]).toEqual([1, "/garden"]);
   });
 
   it("forgets what was ahead once someone goes elsewhere", async () => {
     const browser = await openedApp();
     const popped = vi.fn();
     browser.whenPopped(popped);
-    browser.replace(0, "/new");
-    browser.push(1, "/new/garden");
+    browser.replace(0, "/");
+    browser.push(1, "/garden");
     browser.go(-1);
     await vi.waitFor(() => expect(popped).toHaveBeenCalledOnce());
-    browser.push(1, "/new/home");
+    browser.push(1, "/home");
 
     browser.go(1);
     await vi.waitFor(() => expect(popped).toHaveBeenCalledTimes(2));
-    expect(browser.pathname()).toBe("/new/home");
+    expect(browser.pathname()).toBe("/home");
   });
 
   it("says when someone leaves the app and comes back", async () => {

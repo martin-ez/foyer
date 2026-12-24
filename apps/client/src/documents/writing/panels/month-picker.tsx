@@ -43,9 +43,8 @@ export function MonthPicker({
     if (chosen) setMonth(`${chosen.slice(0, 7)}-01`);
   }
   const drawn = useAround(month, addMonths);
-  const { view, shift, swipes, turn } = useTurning(month, (by) => setMonth(addMonths(month, by)), {
-    byWheel: true,
-  });
+  const turned = (by: number) => setMonth(addMonths(month, by));
+  const { follow, shift, swipes, turn } = useTurning(month, turned, { byWheel: true });
   const pick = useLatest(onPick);
   return (
     <View
@@ -90,7 +89,7 @@ export function MonthPicker({
           }}
         />
       ) : (
-        <View ref={view} {...swipes} style={[styles.window, clipped, scrollsDown]}>
+        <View ref={follow} {...swipes} style={[styles.window, clipped, scrollsDown]}>
           <MovedView motion={shift.motion} look={shift.look}>
             {drawn.map((each) => (
               <View

@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
@@ -112,7 +111,7 @@ test(
   async ({ page, browser }, testInfo) => {
     const context = await browser.newContext(testInfo.project.use);
     const other = await context.newPage();
-    await signIn(other, housemate, newAppAddress);
+    await signIn(other, housemate);
     await expect(titleOf(other, "Today")).toBeVisible();
 
     await openMenu(page);
@@ -244,3 +243,18 @@ async function sharedSpacesInMenu(page: Page): Promise<string[]> {
   const rows = await menuOf(page).getByRole("button").allInnerTexts();
   return rows.map((row) => row.split("\n")[0] ?? "").filter((name) => names.includes(name));
 }
+
+test("a space hides its done tasks from its toolbar, and shows them again", async ({ page }) => {
+  const done = page.getByRole("button", { name: "Untick Take back the library books" });
+  await goTo(page, "Home");
+  await page.getByRole("button", { name: "Tick Take back the library books" }).click();
+  await titleOf(page, "Home").click({ position: { x: 40, y: 20 } });
+  await expect(done).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide its done tasks" }).click();
+  await expect(done).toBeHidden();
+  await expect(page.getByRole("button", { name: "Tick Take the bins out" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Show its done tasks" }).click();
+  await expect(done).toBeVisible();
+});

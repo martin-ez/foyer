@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect } from "@playwright/test";
 import { holdingFingerOn } from "../../web-checks/documents/fingers";
 import { addMadeUpPages, goTo, titleOf } from "../../web-checks/documents/new-app";
@@ -7,7 +6,7 @@ import { signIn } from "../../web-checks/sign-in";
 import { sizeOf, test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
   await goTo(page, "Garden");

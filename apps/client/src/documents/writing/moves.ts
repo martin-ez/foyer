@@ -68,10 +68,11 @@ export class Moves {
     const isInside = parentId !== paper.id;
     const isElsewhere = (isInside || from !== paper) && this.#row(rows[0])?.parentId !== parentId;
     const words = `${this.#namesOf(rows)} ${isElsewhere ? this.#nowIn(rows, parentId) : "moved"}`;
+    const shown = { id: parentId, rows: paper.rowsIn(this.#view, parentId) };
+    if (moveRows(shown, rows, after).length === 0) return false;
+    if (isInside) this.#showInside(paper, parentId, rows);
     const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
-    const changes = moveRows(document, rows, after);
-    if (isInside && changes.length > 0) this.#showInside(paper, parentId, rows);
-    return this.#do(changes, words);
+    return this.#do(moveRows(document, this.#withLeftOut(from, rows), after), words);
   }
 
   /** Whether rows can go to the page of an item or a space: never inside themselves, and nothing
@@ -84,13 +85,14 @@ export class Moves {
     return true;
   }
 
-  /** Puts rows at the end of the page of an item or a space. */
-  putAtEnd(ids: readonly string[], id: string): boolean {
-    if (this.#view.item(id)?.space) return this.send(ids, id);
+  /** Puts rows of the page `from` at the end of the page of an item or a space. */
+  putAtEnd(from: Paper, ids: readonly string[], id: string): boolean {
+    if (this.#view.item(id)?.space) return this.send(ids, id, { from });
     const rows = this.#outermost(ids);
     const isElsewhere = this.#row(rows[0])?.parentId !== id;
     const words = `${this.#namesOf(rows)} ${isElsewhere ? this.#nowIn(rows, id) : "moved"}`;
-    return this.#do(moveRowsToEnd({ id, rows: this.#view.rowsIn(id) }, rows), words);
+    const document = { id, rows: this.#view.rowsIn(id) };
+    return this.#do(moveRowsToEnd(document, this.#withLeftOut(from, rows)), words);
   }
 
   /** Whether rows can go on today: items can, but for those of the Budget, and lines can't. */
@@ -189,12 +191,12 @@ export class Moves {
 
   /** Whether an item is above the first of these rows, for them to go inside. */
   canPutInside(paper: Paper, ids: readonly string[]): boolean {
-    return !paper.rules && paper.day === null && this.#putInside(ids) !== null;
+    return !paper.rules && paper.day === null && this.#putInside(paper, ids) !== null;
   }
 
   /** Puts rows inside the item above the first of them, which unfolds. */
   putInside(paper: Paper, ids: readonly string[]): boolean {
-    const put = this.#putInside(ids);
+    const put = this.#putInside(paper, ids);
     if (!put) return false;
     const into = named(this.#view.item(put.parentId)?.title || "No name");
     const words = `${this.#namesOf(put.rows)} ${are(put.rows)} inside ${into}`;
@@ -213,15 +215,21 @@ export class Moves {
     return this.#do(takeOut(outer, parentId, rows), words);
   }
 
-  /** Sends rows to the end of a space, and says so when that changes who sees them. Calls `undone`
-   *  once someone undoes it. */
-  send(ids: readonly string[], spaceId: string, undone?: () => void): boolean {
+  /** Sends rows to the end of a space, and says so when that changes who sees them. Done tasks that
+   *  the page `from` leaves out go along with their heading. Calls `undone` once someone undoes
+   *  it. */
+  send(
+    ids: readonly string[],
+    spaceId: string,
+    { from, undone }: { from?: Paper; undone?: () => void } = {},
+  ): boolean {
     const view = this.#view;
     const rows = this.#outermost(ids).filter((id) => this.#row(id)?.parentId !== spaceId);
     const words = `${this.#namesOf(rows)} ${this.#nowIn(rows, spaceId)}`;
     const space = { id: spaceId, rows: view.rowsIn(spaceId) };
     const only = rows.length === 1 ? view.item(rows[0] ?? "") : undefined;
-    const changes = only ? moveToSpace(only, space) : moveRowsToEnd(space, rows);
+    const all = from ? this.#withLeftOut(from, rows) : rows;
+    const changes = only ? moveToSpace(only, space) : moveRowsToEnd(space, all);
     return this.#do(changes, words, undone);
   }
 
@@ -267,12 +275,12 @@ export class Moves {
     });
   }
 
-  /** The rows that move when someone takes hold of one: itself, or a heading with its lines. None
-   *  when it can't move. */
-  heldWith({ rules, day }: Paper, id: string): string[] {
-    if (rules) return rules.movesAlong(this.#view, id);
-    if (day !== null) return this.canPutOnToday([id]) ? [id] : [];
-    return movesAlong(this.#view.rowsIn(this.#row(id)?.parentId ?? ""), id);
+  /** The rows that move when someone takes hold of one: itself, or a heading with its lines, of
+   *  those the page shows. None when it can't move. */
+  heldWith(paper: Paper, id: string): string[] {
+    if (paper.rules) return paper.rules.movesAlong(this.#view, id);
+    if (paper.day !== null) return this.canPutOnToday([id]) ? [id] : [];
+    return movesAlong(paper.rowsIn(this.#view, this.#row(id)?.parentId ?? ""), id);
   }
 
   /** What a row says, as plain words. */
@@ -321,6 +329,16 @@ export class Moves {
       .map(({ id }) => id);
   }
 
+  #withLeftOut(paper: Paper, ids: readonly string[]): string[] {
+    const view = this.#view;
+    const along = ids.flatMap((id) => {
+      if (!this.isHeading(id)) return [id];
+      const all = movesAlong(view.rowsIn(this.#row(id)?.parentId ?? ""), id);
+      return all.filter((each) => ids.includes(each) || paper.leavesOut(view, each));
+    });
+    return [...new Set(along)];
+  }
+
   #stepped(paper: Paper, ids: readonly string[], way: "up" | "down") {
     if (paper.rules) {
       const { ids: rows, changes } = paper.rules.step(this.#view, ids, way) ?? noneMoved;
@@ -331,14 +349,16 @@ export class Moves {
     const parentId = this.#row(ids[0])?.parentId ?? "";
     const rows = this.#rowsBeside(parentId, along);
     const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
-    return { changes: stepRows(document, rows, way), rows };
+    const shown = paper.rowsIn(this.#view, parentId);
+    return { changes: stepRows(document, this.#withLeftOut(paper, rows), way, shown), rows };
   }
 
-  #putInside(ids: readonly string[]) {
+  #putInside(paper: Paper, ids: readonly string[]) {
     const parentId = this.#row(ids[0])?.parentId ?? "";
     const rows = this.#rowsBeside(parentId, ids);
     if (rows.some((id) => this.isHeading(id))) return null;
-    const put = putInside(this.#view.rowsIn(parentId), rows, (id) => this.#view.rowsIn(id));
+    const shown = paper.rowsIn(this.#view, parentId);
+    const put = putInside(shown, rows, (id) => this.#view.rowsIn(id));
     return put && { ...put, rows };
   }
 

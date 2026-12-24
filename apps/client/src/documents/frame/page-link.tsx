@@ -7,7 +7,6 @@ import { underlined } from "../design/typed";
 import { addressOf } from "./address";
 import { useFrame } from "./frame-context";
 import { useIsOpened } from "./parts";
-import { thisBrowser } from "./this-browser";
 
 /** Words in longer text that open the page `id`, which slides over the one they're on, or only look
  *  as if they do while someone types there and nothing `opens`. They're underlined in the colour of
@@ -35,7 +34,7 @@ export function PageLink({
   const tint = isOpened && { backgroundColor: clicked };
   if (!opens) return <Text style={[styles.link, line, tint]}>{children}</Text>;
   const link = {
-    href: addressOf(id, thisBrowser.pathname()),
+    href: addressOf(id),
     onPointerDown: () => prepare(id, "link"),
   };
   return (

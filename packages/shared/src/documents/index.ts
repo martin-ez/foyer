@@ -37,7 +37,6 @@ export {
   turnIntoItem,
   turnsIntoText,
 } from "./actions";
-export { isNewAppAddress, newAppAddress } from "./address";
 export {
   asBudgetKind,
   type BudgetItemValue,

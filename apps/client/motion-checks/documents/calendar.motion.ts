@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import { calendarHoldTakes } from "../../src/documents/frame/finger";
 import {
@@ -15,7 +14,7 @@ import { test } from "../measure";
 
 test.beforeEach(async ({ page }) => {
   test.skip(hasColumns(page), "Only a phone has a month that opens a day's hours");
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
   await openMenu(page);
@@ -40,6 +39,36 @@ test("turns the month", async ({ page, measure }) => {
       await finger.up();
     },
     arrived: () => expect(titleOf(page, monthName(1))).toBeVisible(),
+  });
+});
+
+test("goes from the month to three days, and turns them", async ({ page, measure }) => {
+  const show = (what: string) => page.getByRole("button", { name: what, exact: true });
+  const toToday = show("Today");
+  const headingOf = (days: number) =>
+    page.getByRole("link", { name: new RegExp(`^${dayTitle(days)} `) });
+  const finger = await fingerOn(page);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+
+  await measure("goes from the new app's month to three days", {
+    prepare: async () => {
+      await show("Month").tap();
+      await expect(page.getByRole("button", { name: "The month after" })).toBeVisible();
+    },
+    act: () => show("Week").tap(),
+    arrived: () => expect(page.getByRole("button", { name: "The days after" })).toBeVisible(),
+  });
+  await measure("turns the new app's three days with a swipe", {
+    prepare: async () => {
+      if (await toToday.isVisible()) await toToday.tap();
+      await expect(headingOf(0)).toBeInViewport();
+    },
+    act: async () => {
+      await finger.down(width - 60, height / 2);
+      await finger.slideTo(width / 3, height / 2);
+      await finger.up();
+    },
+    arrived: () => expect(headingOf(3)).toBeInViewport(),
   });
 });
 

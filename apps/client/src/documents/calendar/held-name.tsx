@@ -1,29 +1,29 @@
 import { useLayoutEffect, useRef } from "react";
-import { type HostInstance, View } from "react-native";
+import { type HostInstance, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { Words } from "../design/words";
 import { useRead } from "../household/household-context";
 import type { Point } from "./grip";
+import { placeOfName, widestOn } from "./held-name-place";
 import { heldOnDays, isOverDays } from "./held-on-days";
 
-let shown: HTMLElement | null = null;
-
-const from = { left: -70, underMouse: 12, overFinger: -54 };
+let shown: { element: HTMLElement; width: number; screen: number } | null = null;
 
 /** Puts the name of what's held under the mouse, or over the finger, that's at a point. */
-export function placeHeldName({ x, y }: Point, byMouse: boolean) {
+export function placeHeldName(at: Point, byMouse: boolean) {
   if (!shown) return;
-  const down = y + (byMouse ? from.underMouse : from.overFinger);
-  shown.style.transform = `translate(${Math.max(0, x + from.left)}px, ${down}px)`;
-  shown.style.opacity = "1";
+  const { x, y } = placeOfName(at, byMouse, shown);
+  shown.element.style.transform = `translate(${x}px, ${y}px)`;
+  shown.element.style.opacity = "1";
 }
 
 /** The name of what someone holds over a day itself, where nothing shows at which hour it goes. */
 export function HeldName() {
-  const { colours } = useDesign();
+  const { colours, grow } = useDesign();
   const styles = useStyles();
   const view = useRef<HostInstance>(null);
+  const { width: screen } = useWindowDimensions();
   const held = useRead(heldOnDays, (now) => {
     if (!now?.thing || now.thing.isRow || now.over === "hours" || isOverDays(now)) return null;
     return { name: now.thing.name, hue: now.thing.hue };
@@ -31,18 +31,26 @@ export function HeldName() {
   const isShown = held !== null;
   useLayoutEffect(() => {
     if (!isShown || !view.current) return;
-    shown = elementOf(view.current);
+    const element = elementOf(view.current);
+    shown = { element, width: element.offsetWidth, screen };
     return () => {
       shown = null;
     };
-  }, [isShown]);
+  }, [isShown, screen]);
   if (!held) return null;
   const { block, blockEdge } = colours.hues[held.hue];
   return (
     <View
       ref={view}
       aria-hidden
-      style={[styles.name, { borderColor: blockEdge, backgroundColor: block }]}
+      style={[
+        styles.name,
+        {
+          maxWidth: Math.min(grow(200), widestOn(screen)),
+          borderColor: blockEdge,
+          backgroundColor: block,
+        },
+      ]}
     >
       <Words kind="atHour" numberOfLines={1}>
         {held.name || "No name"}
@@ -56,7 +64,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     position: "absolute",
     left: 0,
     top: 0,
-    maxWidth: grow(200),
     paddingVertical: spacing.close,
     paddingHorizontal: spacing.beside,
     borderWidth: lines.hair,

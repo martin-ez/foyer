@@ -62,42 +62,14 @@ it("runs the flows against the backend and Expo's server its variables name", as
   expect(exitCode).toBe(0);
 });
 
-it("gives the flows of the switch the server of today's app and the restore token", async () => {
-  const [backendPort, expoPort, todaysPort] = [
-    await portAnswering(),
-    await portAnswering(),
-    await portAnswering(),
-  ];
-  const servers = {
-    EXPO_PUBLIC_BACKEND_URL: `http://localhost:${backendPort}`,
-    RCT_METRO_PORT: String(expoPort),
-    TODAYS_METRO_PORT: String(todaysPort),
-  };
-
-  const ran = await runChecks({ ...servers, RESTORE_TOKEN: "local" }, ["ios-checks/switch"]);
-  const withoutToken = await runChecks({ ...servers, RESTORE_TOKEN: "" }, ["ios-checks/switch"]);
-
-  expect(ran.said).toContain(`maestro given TODAYS_EXPO_SERVER=http://localhost:${todaysPort}\n`);
-  expect(ran.said).toContain("maestro given RESTORE_TOKEN=local\n");
-  expect(ran.exitCode).toBe(0);
-  expect(withoutToken.said).toContain("RESTORE_TOKEN isn't set");
-  expect(withoutToken.said).not.toContain("maestro given");
-  expect(withoutToken.exitCode).toBe(1);
-});
-
-it("needs today's app's server only for the flows of the switch", async () => {
-  const env = {
+it("runs all the flows when none is named", async () => {
+  const { exitCode, said } = await runChecks({
     EXPO_PUBLIC_BACKEND_URL: `http://localhost:${await portAnswering()}`,
     RCT_METRO_PORT: String(await portAnswering()),
-    TODAYS_METRO_PORT: String(await portNobodyAnswers()),
-    RESTORE_TOKEN: "local",
-  };
+  });
 
-  expect((await runChecks(env, ["ios-checks/documents"])).exitCode).toBe(0);
-  const { exitCode, said } = await runChecks(env, ["ios-checks/switch"]);
-
-  expect(said).toContain("Expo's development server for today's app doesn't answer at");
-  expect(exitCode).toBe(1);
+  expect(said).toContain("maestro given ios-checks/documents\n");
+  expect(exitCode).toBe(0);
 });
 
 it("stops, saying where, when the backend doesn't answer", async () => {

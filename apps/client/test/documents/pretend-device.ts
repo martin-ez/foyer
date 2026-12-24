@@ -43,7 +43,7 @@ export class PretendDevice {
   readonly places: Places;
   readonly household: Household;
   readonly editor: Editor;
-  readonly opened = new OpenedLately(new PretendBrowser("/new").load().openedLately);
+  readonly opened = new OpenedLately(new PretendBrowser("/").load().openedLately);
   readonly #sync: Sync;
   readonly #rows: RowOf[] = [];
   #socket: SocketEvents | null = null;
@@ -56,7 +56,7 @@ export class PretendDevice {
     const space = (id: string, title: string, kind: SpaceKind, shared = true) =>
       this.#rows.push({
         case: "item",
-        value: { id, spaceId: id, title, space: { kind, shared, colour: "sage" } },
+        value: { id, spaceId: id, title, space: { kind, shared, colour: "sage", showDone: true } },
       });
     this.#rows.push(
       { case: "household", value: { currency } },

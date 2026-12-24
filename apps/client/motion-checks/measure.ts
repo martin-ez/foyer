@@ -40,19 +40,19 @@ export type Viewport = "phone" | "ipad";
  *  frames at 60 Hz, past which a person sees it jump. */
 export const gapBudget = 50;
 
-/** The longest a move of the new app may take to show anything, in milliseconds, as the median of
- *  the times it's made: past it, a tap no longer feels answered. */
+/** The longest a move may take to show anything, in milliseconds, as the median of the times it's
+ *  made: past it, a tap no longer feels answered. */
 export const responseBudget = 200;
 
-/** One measured move, as `motionsFile` keeps it, with the worst gap it may have and what drew it:
- *  the renderer WebGL reports, such as the computer's GPU, or SwiftShader drawing in software. */
+/** One measured move, as `motionsFile` keeps it, with the worst gap and the response it may have,
+ *  and what drew it: the renderer WebGL reports, such as the computer's GPU, or SwiftShader drawing
+ *  in software. */
 export type Measured = {
   project: string;
   cpuSlowdown: number;
   move: string;
   budget: number;
-  /** The response it may have, or null for today's app's moves, whose response has no budget. */
-  responseBudget: number | null;
+  responseBudget: number;
   drawnBy: string;
   motions: Motion[];
 };
@@ -69,7 +69,6 @@ const categories = [
 ];
 const windowPrefix = "motion #";
 const repeats = Number(process.env.MOTION_REPEATS ?? 5);
-const newAppsMoves = path.join(__dirname, "documents");
 
 /** The motion checks' test: `page` is the phone's Chrome when the project says so, and `measure`
  *  makes a move once to warm up, then `repeats` times while Chrome traces it. */
@@ -109,8 +108,7 @@ export const test = base.extend<
       expect(motions, "every move made while tracing is in the trace").toHaveLength(repeats);
       const viewport: Viewport = testInfo.project.name.startsWith("phone") ? "phone" : "ipad";
       const budget = move.budget?.[viewport] ?? gapBudget;
-      const isNewApps = path.dirname(testInfo.file) === newAppsMoves;
-      const answersIn = isNewApps ? (move.responseBudget?.[viewport] ?? responseBudget) : null;
+      const answersIn = move.responseBudget?.[viewport] ?? responseBudget;
       const drawnBy = await page.evaluate(rendererOfWebGl);
       const measured: Measured = {
         project: testInfo.project.name,
@@ -126,14 +124,12 @@ export const test = base.extend<
         body: JSON.stringify(motions, null, 2),
         contentType: "application/json",
       });
-      if (answersIn !== null) {
-        expect
-          .soft(
-            medianOf(motions, ({ response }) => response),
-            `the response of "${name}", in milliseconds, drawn by ${drawnBy}`,
-          )
-          .toBeLessThanOrEqual(answersIn);
-      }
+      expect
+        .soft(
+          medianOf(motions, ({ response }) => response),
+          `the response of "${name}", in milliseconds, drawn by ${drawnBy}`,
+        )
+        .toBeLessThanOrEqual(answersIn);
       expect
         .soft(
           medianOf(motions, ({ longestGap }) => longestGap),
