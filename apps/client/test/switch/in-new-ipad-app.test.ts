@@ -101,6 +101,7 @@ afterEach(() => {
   for (const database of iPad.open.splice(0)) database.close();
   rmSync(iPad.folder, { recursive: true });
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("what the iPad never sent from today's app", () => {
@@ -153,6 +154,16 @@ describe("what the iPad never sent from today's app", () => {
 
   it("isn't listed while the household uses today's app, which still sends it", async () => {
     household = "todays";
+    await changeInTodaysApp(me, named("Our home"));
+
+    const { words } = await openNewApp();
+    await settled();
+
+    expect(words()).toEqual([]);
+  });
+
+  it("isn't listed in a trial, which leaves what the household is still waiting for", async () => {
+    vi.stubEnv("EXPO_PUBLIC_IPAD_TRIAL", "1");
     await changeInTodaysApp(me, named("Our home"));
 
     const { words } = await openNewApp();

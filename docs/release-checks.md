@@ -16,7 +16,7 @@ The checks call one person A, who has the iPad and a phone, and the other B, on 
 ### Before it starts
 
 - **The preview** holds a fresh copy, from the `preview: copy` label or `--copy latest`, as [Previewing a branch](deploying.md#previewing-a-branch) says. The switch below converts it: converting it before too would write every row twice, out of the free plan's 100,000 a day. The previews' `HOUSEHOLD_MEMBERS` lists A's email and B's before it's deployed. Don't preview another branch until the week is over: it replaces everything written in the trial.
-- **The iPad** has the new app, calling the preview. How to install it there comes with #1220.
+- **The iPad** has the new app, calling the preview, as [Installing](installing.md#the-trial-week) says.
 - **Two Google accounts that aren't members:** one that stays off the allowlist, and a spare one to add to it and remove.
 
 Start with the switch, so that the week is spent in the new app at the preview's usual address. Until then, the Shortcut adds to today's app, and a rollback reaches only today's store.
@@ -114,7 +114,7 @@ Last, because it ends the trial. Going back is only ever tried here, not on the 
   - **Passes when** today's app opens on both by itself, as it was at the freeze, and can be changed again.
 - **What was written since:** A and B each open `/since-the-switch.html`.
   - **Passes when** each finds what they remember writing in the week, and nothing of the other's private spaces.
-- **On the iPad:** put today's app back, which also comes with #1220.
+- **On the iPad:** put today's app back, as [Installing](installing.md#the-trial-week) says.
   - **Passes when** it opens the household's own Foyer, with nothing from the trial, on the iPad or on anyone's phone.
 
 ## On the day of the switch

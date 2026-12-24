@@ -8,10 +8,11 @@ import { keptUsualApp } from "./kept-usual-app";
 import { neverSent } from "./never-sent";
 import { usualAppFollower } from "./usual-app-follower";
 
-/** While the new app is open on the iPad and the household uses it, lists what the member changed
- *  in today's app and never sent. After the household goes back, today's app still sends that, so
- *  there's nothing to list until it switches again. */
+/** While the household uses the new app, lists what the member changed in today's app on the iPad
+ *  and never sent. When it uses today's, that app still sends it, so there's nothing to list, nor in
+ *  a trial, since ticking one off would delete it for real. */
 export function followInNewIPadApp(): void {
+  if (process.env.EXPO_PUBLIC_IPAD_TRIAL) return;
   const ask = usualAppFollower({
     open: null,
     ask: askUsualApp,

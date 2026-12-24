@@ -34,7 +34,7 @@ const tools = {
     const opens = process.env.EXPO_PUBLIC_IPAD_APP === "new" ? "new" : "todays";
     if ((mac.prepared === "new") !== (opens === "new")) process.exit(65);
     const build = { opens, commit: mac.head, backend: process.env.EXPO_PUBLIC_BACKEND_URL };
-    writeFileSync(built(app, "main.json"), JSON.stringify(build));
+    writeFileSync(built(app, "main.jsbundle"), JSON.stringify(build));
     writeFileSync(built(app, "embedded.mobileprovision"), "");
     return "";
   },
@@ -63,7 +63,7 @@ const tools = {
       return "";
     }
     const app = args.find((arg) => arg.endsWith(".app")) ?? "";
-    mac.onIPad = JSON.parse(readFileSync(built(app, "main.json"), "utf8"));
+    mac.onIPad = JSON.parse(readFileSync(built(app, "main.jsbundle"), "utf8"));
     return "";
   },
 };

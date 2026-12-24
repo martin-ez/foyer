@@ -19,6 +19,7 @@ const rulesOfBoth = [
 ];
 
 const signingIn = [
+  "apps/client/src/session/kept-as",
   "apps/client/src/session/session",
   "apps/client/src/session/session-token",
   "apps/client/src/session/sign-in",

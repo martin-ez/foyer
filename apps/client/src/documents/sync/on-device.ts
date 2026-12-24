@@ -1,4 +1,5 @@
 import { deleteDatabaseAsync, openDatabaseAsync } from "expo-sqlite";
+import { keptAs } from "../../session/kept-as";
 import { readSessionToken } from "../../session/session-token";
 import { backendTransport, backendUrl } from "../backend";
 import type { OpenSocket, Socket } from "./connection";
@@ -16,7 +17,7 @@ type SocketWithHeaders = new (
 
 /** What the iPad keeps for a member between launches, in a SQLite database of their own. */
 export function deviceStorage(memberId: string): Storage {
-  const name = `foyer-documents-${memberId}.db`;
+  const name = keptAs(`foyer-documents-${memberId}.db`);
   return sqliteStorage({
     name,
     open: () => openDatabaseAsync(name),

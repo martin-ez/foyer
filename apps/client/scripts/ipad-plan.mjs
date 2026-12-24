@@ -1,6 +1,6 @@
 // What `scripts/ipad.mjs` decides, apart from what it runs: which app goes on the iPad and from
-// which commit, when the iPad's signature is due for renewal, which iPad to install on, why a build
-// failed, and the launchd job that renews it.
+// which commit, when its signature is due for renewal, which iPad to install on, which backend a
+// trial calls, why a build failed, and the launchd job that renews it.
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
@@ -23,7 +23,8 @@ export const exitCodes = { failed: 1, away: 3, signing: 4, build: 5 };
  */
 
 /**
- * What these scripts installed on the iPad last, with the last commit they installed each app from.
+ * What these scripts installed on the iPad last, with the last commit they installed each app from,
+ * outside a trial, and the preview that a trial calls.
  * @typedef {{
  *   app: App,
  *   commit: string,
@@ -31,6 +32,7 @@ export const exitCodes = { failed: 1, away: 3, signing: 4, build: 5 };
  *   installedAt: string,
  *   expires: string,
  *   lastCommits: Partial<Record<App, string>>,
+ *   trial?: string,
  * }} Installed
  */
 
@@ -50,40 +52,44 @@ export function appInStatus(answer) {
 }
 
 /**
- * Reads the file where these scripts write what they installed. One from before there were two apps
- * is about today's.
+ * Reads the file where these scripts write what they installed. One that doesn't name the app is
+ * about the new one in a trial, and otherwise about today's.
  * @param {string} file
  * @returns {Installed}
  */
 export function readInstalledFile(file) {
-  const { app = "todays", lastCommits, ...installed } = JSON.parse(file);
-  const { commit, changed } = installed;
-  return { app, lastCommits: lastCommits ?? (changed ? {} : { [app]: commit }), ...installed };
+  const { app: named, lastCommits, ...installed } = JSON.parse(file);
+  const { commit, changed, trial } = installed;
+  const app = named ?? (trial ? "new" : "todays");
+  const worked = changed || trial ? {} : { [app]: commit };
+  return { app, lastCommits: lastCommits ?? worked, ...installed };
 }
 
 /**
- * What's installed after an app went on the iPad over `before`. A build of uncommitted changes can't
- * be made again, so it doesn't count as the last commit of its app.
+ * What's installed after an app went on the iPad over `before`. Neither a trial nor a build of
+ * uncommitted changes, which can't be made again, counts as the last commit of its app.
  * @param {Omit<Installed, "lastCommits">} build
  * @param {Installed | undefined} before
  * @returns {Installed}
  */
 export function installedOver(build, before) {
-  const committed = build.changed ? {} : { [build.app]: build.commit };
+  const committed = build.changed || build.trial ? {} : { [build.app]: build.commit };
   return { ...build, lastCommits: { ...before?.lastCommits, ...committed } };
 }
 
 /**
  * The commits to install `app` from, each only when the one before doesn't build: `main`, then the
- * last one that worked. Going back to today's app starts from the build the iPad had.
+ * last one that worked. Going back to today's app starts from the build the iPad had, except after
+ * a trial, whose own commit is there when no other is.
  * @param {App} app
  * @param {Installed | undefined} installed
  * @param {string} main
  */
 export function commitsToInstall(app, installed, main) {
-  const last = installed?.lastCommits[app];
+  const last = installed?.lastCommits[app] ?? (installed?.trial && installed.commit);
   if (last === undefined || last === main) return [main];
-  return app === "todays" && installed?.app === "new" ? [last, main] : [main, last];
+  const goesBack = app === "todays" && installed?.app === "new" && !installed.trial;
+  return goesBack ? [last, main] : [main, last];
 }
 
 /**
@@ -158,6 +164,57 @@ export function pickIPad(devices, wanted) {
 function choices(ipads) {
   if (ipads.length === 0) return "";
   return ` The paired iPads: ${ipads.map((ipad) => `${ipad.name} (${ipad.udid})`).join(", ")}.`;
+}
+
+/**
+ * The preview a trial calls: the one `named`, or else the one beside the household's address on
+ * `workers.dev`. Never the household itself, which would take what's tried for real.
+ * @param {string} household
+ * @param {string | undefined} named
+ * @returns {{ preview: string } | { problem: string }}
+ */
+export function previewFor(household, named) {
+  const { host, origin } = new URL(household);
+  if (!named && !/^foyer\.[^.]+\.workers\.dev$/.test(host)) {
+    return { problem: "Name the preview's address: `ipad trial https://…`." };
+  }
+  const address = named ?? `https://preview-${host}`;
+  if (!URL.canParse(address) || new URL(address).protocol !== "https:") {
+    return { problem: `${address} isn't an address that starts with https://.` };
+  }
+  const preview = new URL(address).origin;
+  if (preview === origin) {
+    return { problem: `${preview} is the household's own address, and a trial never calls it.` };
+  }
+  return { preview };
+}
+
+/**
+ * The settings `app` is built with: calling the household, or in a trial, which only the new app
+ * has, calling that preview and keeping what it keeps apart.
+ * @param {string} household
+ * @param {App} app
+ * @param {string} [trial]
+ * @returns {{ EXPO_PUBLIC_BACKEND_URL: string, EXPO_PUBLIC_IPAD_APP: string, EXPO_PUBLIC_IPAD_TRIAL: string }}
+ */
+export function buildSettings(household, app, trial) {
+  return {
+    EXPO_PUBLIC_BACKEND_URL: trial ?? household,
+    EXPO_PUBLIC_IPAD_APP: app === "new" ? "new" : "",
+    EXPO_PUBLIC_IPAD_TRIAL: trial ? "1" : "",
+  };
+}
+
+/**
+ * Whether the app's bundle calls the backend it was built for: the preview alone in a trial, and
+ * otherwise the household.
+ * @param {Buffer} bundle
+ * @param {string} household
+ * @param {string | undefined} trial
+ */
+export function callsItsBackend(bundle, household, trial) {
+  if (!trial) return bundle.includes(household);
+  return bundle.includes(trial) && !bundle.includes(new URL(household).origin);
 }
 
 const signingFailures = [

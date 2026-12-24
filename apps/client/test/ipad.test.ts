@@ -221,7 +221,7 @@ describe("ipad", () => {
 
       const { said } = home.inJob(["refresh"], settings);
 
-      expect(said).toContain("Building main failed, so this installs the last build, 1234567.");
+      expect(said).toContain("main doesn't build, so this installs 1234567.");
       expect(home.mac().onIPad).toMatchObject({ opens: "todays", commit });
     });
   });
