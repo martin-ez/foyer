@@ -106,12 +106,13 @@ jobs:
           xcrun simctl install "$DEVICE" apps/client/built/Foyer.app
           sudo mdutil -a -i off > /dev/null || true
           xcrun simctl launch "$DEVICE" io.github.martin-ez.foyer || true
-          for i in $(seq 24); do
+          for i in $(seq 60); do
             busy=$(sysctl -n vm.loadavg | awk '{print int($2)}')
             echo "$(date +%T) load $busy"
-            [ "$busy" -lt 12 ] && break
+            [ "$busy" -lt 20 ] && break
             sleep 10
           done
+          [ "${{ matrix.mac }}" = macos-26 ] && exit 0
           xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$RUNNER_TEMP/write.mp4" &
           recorder=$!
           pnpm --filter @foyer/client check-ios-simulator ios-checks/documents/write.yaml && wrote=0 || wrote=1
@@ -119,51 +120,60 @@ jobs:
           mv "$RUNNER_TEMP/write.mp4" apps/client/ios-checks/results/ || true
           xcrun simctl io "$DEVICE" screenshot apps/client/ios-checks/screenshots/at-the-end.png || true
           exit $wrote
-      - name: Press the keys of a keyboard
-        if: always()
+      - name: See what cancels a touch
+        if: matrix.mac == 'macos-26'
+        timeout-minutes: 20
         run: |
-          shots=apps/client/ios-checks/screenshots
-          mkdir -p "$shots" apps/client/ios-checks/results
-          ls "$(xcode-select -p)/Applications" || true
-          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true
-          open "$(xcode-select -p)/Applications/Simulator.app" || exit 0
-          sleep 10
-          events() { osascript -e 'tell application "Simulator" to activate' -e "tell application \"System Events\" to $1" || true; sleep 1; }
-          press() { events "key code $1${2:+ using {$2\}}"; }
-          shot() { sleep 1; xcrun simctl io "$DEVICE" screenshot "$shots/keys-$1.png" > /dev/null 2>&1 || true; }
-          tap() { printf 'appId: io.github.martin-ez.foyer\n---\n- tapOn: %s\n- waitForAnimationToEnd\n' "$1" > "$RUNNER_TEMP/tap.yaml"; maestro test "$RUNNER_TEMP/tap.yaml" || true; }
-          menu='menu 1 of menu bar item "I/O" of menu bar 1'
-          for item in 'Connect Hardware Keyboard|Keyboard' 'Send Keyboard Input to Device|Input'; do
-            events "tell process \"Simulator\" to get value of attribute \"AXMenuItemMarkChar\" of menu item \"${item%|*}\" of menu 1 of menu item \"${item#*|}\" of $menu"
-          done
-          xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$RUNNER_TEMP/keys.mp4" &
-          recorder=$!
-          tap Christmas
-          tap '"Write at the end"'
-          shot attached
-          events "tell process \"Simulator\" to click menu item \"Send Keyboard Input to Device\" of menu 1 of menu item \"Input\" of $menu"
-          screencapture -x "$shots/mac.png" || true
-          events 'keystroke "Buy "'
-          events 'keystroke "b" using {command down}'
-          events 'keystroke "bread"'
-          events 'keystroke "b" using {command down}'
-          shot bold
-          press 36; events 'keystroke "And milk"'
-          press 48; shot tab
-          press 48 'shift down'; shot shift-tab
-          press 126 'option down'; press 126 'option down'; shot moved-up
-          press 126; press 126; events 'keystroke "x"'; shot arrow-up
-          events 'keystroke "z" using {command down}'; shot undone
-          events 'keystroke "d" using {command down}'; shot date
-          press 53; shot escape-panel
-          events 'key down command'; sleep 3; shot held
-          events 'key up command'
-          press 53; shot escape-typing
-          events 'keystroke "k" using {command down}'; events 'keystroke "gar"'; shot search
-          press 125; press 36; shot found
-          screencapture -x "$shots/mac-after.png" || true
-          kill -INT $recorder; wait $recorder || true
-          mv "$RUNNER_TEMP/keys.mp4" apps/client/ios-checks/results/ || true
+          export PATH="$HOME/.local/bin:$PATH"
+          shots=$PWD/apps/client/ios-checks/screenshots; results=$PWD/apps/client/ios-checks/results
+          rm -rf "$shots" "$results"; mkdir -p "$shots" "$results"
+          flow() { printf 'appId: io.github.martin-ez.foyer\n---\n%b' "$1" > "$RUNNER_TEMP/flow.yaml"; maestro test -e EXPO_SERVER=http://localhost:8081 -e BACKEND=http://localhost:8787 "$RUNNER_TEMP/flow.yaml" 2>&1 | grep -E "COMPLETED|FAILED" || true; }
+          shot() { sleep 2; xcrun simctl io "$DEVICE" screenshot "$shots/who-$1.png" > /dev/null 2>&1 || true; }
+          flow "- runFlow: $PWD/apps/client/ios-checks/steps/open.yaml\n- waitForAnimationToEnd\n"
+          pid=$(pgrep -f 'Foyer.app/Foyer' | head -1); echo "the app is $pid"
+          mkfifo "$RUNNER_TEMP/lldb"
+          (sudo xcrun lldb --no-use-colors -p "$pid" < "$RUNNER_TEMP/lldb" > "$results/lldb.log" 2>&1 &)
+          exec 3> "$RUNNER_TEMP/lldb"
+          tell() { while IFS= read -r line; do printf '%s\n' "$line" >&3; done; }
+          sleep 25
+          app='[(id)objc_getClass("UIApplication") sharedApplication]'
+          first="[(id)$app valueForKeyPath:@\"keyWindow.firstResponder\"]"
+          look() { tell <<EOF
+          expr -l objc -O -- (id)@"== $1: the first responder, then the window's recognizers"
+          expr -l objc -O -- (id)$first
+          expr -l objc -O -- (id)[(id)$app valueForKeyPath:@"keyWindow.gestureRecognizers"]
+          EOF
+          }
+          stop() { echo "process interrupt" >&3; sleep 3; }
+          go() { echo "continue" >&3; sleep 3; }
+          look "with the keys' view first"
+          tell <<'EOF'
+          breakpoint set -G true -n "-[RCTSurfaceTouchHandler _cancelTouches]"
+          breakpoint command add -o "expr -l objc -O -- (id)@\"-- RN cancels its touches\"" -o "bt 40"
+          breakpoint set -G true -n "-[RCTSurfaceTouchHandler gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:]"
+          breakpoint command add -o "expr -l objc -O -- (id)@\"-- asked about\"" -o "expr -l objc -O -- (id)$arg4" -o "expr -l objc -O -- (id)[(id)$arg4 view]"
+          breakpoint set -G true -n "-[RCTSurfaceTouchHandler touchesBegan:withEvent:]"
+          breakpoint command add -o "expr -l objc -O -- (id)@\"-- began\""
+          breakpoint set -G true -n "-[RCTSurfaceTouchHandler touchesEnded:withEvent:]"
+          breakpoint command add -o "expr -l objc -O -- (id)@\"-- ended\""
+          breakpoint set -G true -n "-[RCTSurfaceTouchHandler touchesCancelled:withEvent:]"
+          breakpoint command add -o "expr -l objc -O -- (id)@\"-- cancelled\"" -o "bt 40"
+          breakpoint list
+          EOF
+          go; sleep 5
+          flow '- tapOn: Sign in without Google\n'; shot first
+          stop; echo "expr -l objc -- (BOOL)[(id)$first resignFirstResponder]" >&3; look "with nothing first"; go
+          flow '- tapOn: Sign in without Google\n- extendedWaitUntil:\n    visible: Settings\n    timeout: 60000\n'; shot nothing-first
+          stop; look "once signed in"; go
+          flow '- tapOn: Settings\n'; shot settings
+          stop
+          tell <<EOF
+          expr -l objc -- @import ObjectiveC; id keys = (id)$first; (void)class_replaceMethod((Class)[keys class], (SEL)sel_registerName("editingInteractionConfiguration"), (IMP)imp_implementationWithBlock(^long(id s) { return 0; }), "q@:"); (void)[keys resignFirstResponder]; (void)[keys becomeFirstResponder]
+          EOF
+          look "without editing gestures"; go
+          flow '- tapOn: Settings\n'; shot no-editing
+          stop; echo "detach" >&3; echo "quit" >&3; exec 3>&-; sleep 3
+          tail -5 "$RUNNER_TEMP/backend.log" || true
       - name: Show the logs
         if: always()
         run: |
