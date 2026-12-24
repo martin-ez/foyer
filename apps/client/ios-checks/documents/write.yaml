@@ -42,11 +42,14 @@ name: Someone writes in the new app with the iPad's keyboard
 - takeScreenshot: write-written-ipad
 - tapOn: .*Dinner menu.*
 - waitForAnimationToEnd
-- tapOn: Title
+- tapOn:
+    label: Tap the end of the title
+    text: Title
+    point: 95%, 50%
 - eraseText: 20
 - inputText: What we eat
 - tapOn: Stop typing
-- assertVisible: .*What we eat.*
+- assertVisible: What we eat
 - waitForAnimationToEnd
 - takeScreenshot: write-title-ipad
 - tapOn:
@@ -76,8 +79,11 @@ name: Someone writes in the new app with the iPad's keyboard
 - waitForAnimationToEnd
 - assertNotVisible: Search everything
 - takeScreenshot: write-found-ipad
-- tapOn: Title
+- tapOn:
+    label: Tap the end of the title
+    text: Title
+    point: 95%, 50%
 - eraseText: 20
 - inputText: Dinner menu
 - tapOn: Stop typing
-- assertVisible: .*Dinner menu.*
+- assertVisible: Dinner menu
