@@ -3,7 +3,7 @@ import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue, Pen } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { MarkedWords } from "../design/marked-words";

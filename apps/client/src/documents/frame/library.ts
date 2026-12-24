@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { Hue } from "../design/colours";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 import type { Connection } from "./connection";
 import type { Trail } from "./trail";
 

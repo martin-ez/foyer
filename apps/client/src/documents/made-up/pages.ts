@@ -1,6 +1,6 @@
 import type { RepeatRule } from "@foyer/shared/documents";
 import type { Hue } from "../design/colours";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 
 /** A made-up space. `mine` says nobody else sees it. */
 export type Space = { id: string; name: string; hue: Hue; icon: ItemIcon; mine?: boolean };
