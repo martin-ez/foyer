@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
+import { dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   goTo,
@@ -34,6 +35,24 @@ test("the new app opens on Today once someone signs in", async ({ page }, testIn
   await expect(page).toHaveURL("/today");
   await expect(page).toHaveTitle("Today · Foyer");
   await saveScreenshot(page, testInfo, "new-app-today");
+});
+
+test("an old link to the calendar opens Today, and the calendar stays open once reloaded", async ({
+  page,
+}) => {
+  await openNewApp(page);
+  await page.goto("/calendar");
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await expect(page).toHaveURL("/today");
+
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Calendar" }).click();
+  await expect(page).toHaveURL("/calendar");
+  await page.reload();
+  await expect(titleOf(page, dayFromNow(0).month)).toBeVisible();
+  await expect(page).toHaveURL("/calendar");
+  await page.goBack();
+  await expect(titleOf(page, "Today")).toBeVisible();
 });
 
 test("the new app looks as its boards do in the dark", async ({ page }, testInfo) => {
