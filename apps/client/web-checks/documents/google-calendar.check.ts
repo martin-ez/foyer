@@ -135,7 +135,9 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await switchOf(page, "Ana’s work").click();
   await expect(switchOf(page, "Ana’s work")).toBeChecked();
 
-  await goTo(page, "Calendar");
+  await openAddress(page, "today");
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Calendar" }).click();
   await expect(page.getByRole("link", { name: longDay })).toBeVisible();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "new-app-month-other-calendars");
