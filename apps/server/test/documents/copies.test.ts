@@ -474,10 +474,11 @@ describe("loading a copy", () => {
   });
 
   it("runs the storage changes newer than the copy's", async () => {
+    const beforeGoogleCalendarCameOn = 6;
     await copyAt(firstCopyAt, firstCopy);
     const manifest = await manifestOf(firstCopy);
     const [household] = await linesOf(`${firstCopy}/household/1.jsonl`);
-    const older = { ...manifest, migration: (manifest?.migration ?? 0) - 2 };
+    const older = { ...manifest, migration: beforeGoogleCalendarCameOn };
     await backups.put(`${firstCopy}/manifest.json`, JSON.stringify(older));
     await backups.put(
       `${firstCopy}/household/1.jsonl`,

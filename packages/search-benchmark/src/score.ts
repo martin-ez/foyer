@@ -40,7 +40,7 @@ export function outcomesOf(benchmark: Benchmark, half: Search["half"], answer: A
     .map((search) => {
       const results = [...new Set(answer(search.typed))];
       const wanted = itemsOf(search.wanted);
-      const worthShowing = wanted.union(itemsOf(search.related));
+      const worthShowing = itemsOf([...search.wanted, ...search.related]);
       const at = results.findIndex((id) => wanted.has(id));
       return {
         search,

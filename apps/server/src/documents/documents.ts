@@ -45,6 +45,10 @@ import {
 } from "./pictures";
 import { erase } from "./places";
 import { latestSeq, pullRows } from "./rows";
+import { SearchIndex } from "./search/indexing";
+import { Models } from "./search/models";
+import { type SearchFor, type SearchFound, searchFor } from "./search/searching";
+import { countUnits } from "./search/units";
 import { type Account, SignIns } from "./sign-ins";
 import { join, takeCurrency } from "./spaces";
 
@@ -77,6 +81,8 @@ export class Documents extends DurableObject<Env> {
   readonly #signIns: SignIns;
   readonly #backups: Backups;
   readonly #loader: CopyLoader;
+  readonly #models: Models;
+  readonly #searchIndex: SearchIndex;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
@@ -101,6 +107,8 @@ export class Documents extends DurableObject<Env> {
       todaysCalendars: () => bindings.HOUSEHOLD.getByName(ctx.id.name ?? "").spaceCalendars(),
       holdsCopy: holdsCopy(bindings),
     });
+    this.#models = new Models((units) => countUnits(this.#sql, units, Date.now()));
+    this.#searchIndex = new SearchIndex(ctx.storage, this.#models);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -337,6 +345,13 @@ export class Documents extends DurableObject<Env> {
     return toBinary(InkSchema, inkOf(this.#sql, memberId, itemId));
   }
 
+  /** Finds what a member is looking for among what they can see. */
+  async search(memberId: string, asked: SearchFor): Promise<SearchFound[]> {
+    this.#check(memberId);
+    const parts = { sql: this.#sql, index: this.#searchIndex, models: this.#models };
+    return searchFor(parts, memberId, asked);
+  }
+
   /** Keeps a picture's files for a member. */
   async keepPicture(memberId: string, upload: PictureUpload): Promise<Uploaded> {
     this.#check(memberId);
@@ -449,8 +464,8 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Erases what was deleted long enough ago, once a day while there's anything to erase later,
-   *  keeps members' Google calendars in step, and copies the store to R2 when a copy is due. Does
-   *  nothing while a copy is being loaded. */
+   *  keeps members' Google calendars in step, copies the store to R2 when a copy is due, and indexes
+   *  what search needs. Does nothing while a copy is being loaded. */
   override async alarm(): Promise<void> {
     if (this.#loader.isLoading) return;
     const { kv } = this.ctx.storage;
@@ -464,6 +479,7 @@ export class Documents extends DurableObject<Env> {
     }
     await this.#google.run();
     await this.#backups.work();
+    await this.#searchIndex.run();
     await this.#wakeInTime();
   }
 
@@ -533,7 +549,12 @@ export class Documents extends DurableObject<Env> {
 
   async #wakeInTime(): Promise<void> {
     if (this.#loader.isLoading) return;
-    const times = [this.#nextErasure(), this.#google.nextAt(), this.#backups.nextAt()];
+    const times = [
+      this.#nextErasure(),
+      this.#google.nextAt(),
+      this.#backups.nextAt(),
+      this.#searchIndex.nextAt(),
+    ];
     const next = times.filter((at) => at !== null);
     if (next.length === 0) return;
     const at = Math.max(Math.min(...next), Date.now());
@@ -567,6 +588,7 @@ export class Documents extends DurableObject<Env> {
     });
     migrate(this.ctx.storage);
     this.#backups.startAgain();
+    this.#searchIndex.startAgain();
     this.#renewGeneration();
   }
 

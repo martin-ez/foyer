@@ -38,6 +38,13 @@ async function setBackToTheSwitch(): Promise<void> {
   await runInDurableObject(theStore(), (_, { storage: { kv, sql } }) => {
     sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeBeforeGoogleForAll);
     sql.exec("UPDATE household SET google_calendar = 0");
+    const madeSince = sql
+      .exec<{ type: string; name: string }>(
+        `SELECT type, name FROM sqlite_master WHERE sql IS NOT NULL AND type != 'index'
+           AND name LIKE 'search_%' OR name = 'lines_with_pictures' ORDER BY type DESC`,
+      )
+      .toArray();
+    for (const { type, name } of madeSince) sql.exec(`DROP ${type} ${name}`);
     kv.put("switched", { at: switchedAt });
   });
   await evictDurableObject(theStore());

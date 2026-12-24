@@ -26,7 +26,7 @@ export default defineConfig({
   use: { ...browser, baseURL: exportChecksBackend, screenshot: "only-on-failure" },
   projects: viewports,
   webServer: {
-    command: `rm -rf ${storage} && pnpm exec wrangler dev --port ${new URL(exportChecksBackend).port} --persist-to ${storage} --assets '${servedFolder}' ${vars}`,
+    command: `rm -rf ${storage} && pnpm exec wrangler dev --local --port ${new URL(exportChecksBackend).port} --persist-to ${storage} --assets '${servedFolder}' ${vars}`,
     cwd: path.join(__dirname, "../server"),
     url: exportChecksBackend,
     reuseExistingServer: false,

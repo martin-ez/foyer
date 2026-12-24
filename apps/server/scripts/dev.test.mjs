@@ -54,6 +54,7 @@ it("gives Wrangler the optional secrets that .dev.vars sets, before the caller's
   });
   expect(given).toEqual([
     "dev",
+    "--local",
     "--var",
     "CLOUDFLARE_ANALYTICS_TOKEN:analytics-token",
     "--var",
@@ -71,12 +72,13 @@ it("leaves out the optional secrets that are empty, and the lines Wrangler reads
   const given = await argumentsGivenToWrangler({
     devVars: ["GOOGLE_CLIENT_SECRET=google-secret", "DEV_SIGN_IN=1", "RESTORE_TOKEN="],
   });
-  expect(given).toEqual(["dev"]);
+  expect(given).toEqual(["dev", "--local"]);
 });
 
 it("starts Wrangler without a .dev.vars", async () => {
   expect(await argumentsGivenToWrangler({ args: ["--port", "8788"] })).toEqual([
     "dev",
+    "--local",
     "--port",
     "8788",
   ]);

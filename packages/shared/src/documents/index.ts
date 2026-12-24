@@ -192,6 +192,16 @@ export {
   withDayTurned,
 } from "./repeating";
 export {
+  type Asked,
+  askedIn,
+  bestFirst,
+  type FoundBy,
+  foldWords,
+  inDocument,
+  placeOfWords,
+  type WordsPlace,
+} from "./searching";
+export {
   afterTick,
   beforeTick,
   type ChangedDate,

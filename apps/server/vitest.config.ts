@@ -1,3 +1,4 @@
+import { env } from "node:process";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
@@ -26,6 +27,12 @@ if (unset.length > 0) {
   );
 }
 
+declare module "vitest" {
+  interface ProvidedContext {
+    searchRecorder: string;
+  }
+}
+
 /** Runs the backend's tests in the Workers runtime, and its scripts' tests in Node. Wrangler still
  *  loads .dev.vars and says so, but every setting the backend reads is set here and overrides it, so
  *  the tests never use its values. */
@@ -36,13 +43,18 @@ export default defineConfig({
         plugins: [
           cloudflareTest({
             wrangler: { configPath: wranglerConfigPath },
+            remoteBindings: false,
             miniflare: {
               assets: { directory: "./test/web-app" },
               bindings: settingsInPlaceOfDevVars,
             },
           }),
         ],
-        test: { name: "backend", include: ["test/**/*.test.ts"] },
+        test: {
+          name: "backend",
+          include: ["test/**/*.test.ts"],
+          provide: { searchRecorder: env.SEARCH_RECORDER ?? "" },
+        },
       },
       { test: { name: "scripts", include: ["scripts/**/*.test.mjs"] } },
     ],

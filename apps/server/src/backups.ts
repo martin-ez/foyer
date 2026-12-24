@@ -67,7 +67,13 @@ const stateKey = "backups";
 const noCopies = { problem: "This backend makes no copies." };
 const rowidColumn = "rowid_in_copy";
 
-const leftOutOfCopies: ReadonlySet<string> = new Set(["google_revocations", "other_events"]);
+const leftOutOfCopies: ReadonlySet<string> = new Set([
+  "google_revocations",
+  "other_events",
+  "search_pieces",
+  "search_units",
+  "search_waiting",
+]);
 
 /** Whether this is a preview that was deployed to hold a copy of the household's data. */
 export function holdsCopy(bindings: Env): boolean {
