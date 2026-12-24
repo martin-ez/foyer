@@ -24,51 +24,35 @@ struct CopyLine: Record {
 /// Shows a copy of another view, which stays as it was when it was taken, for that view to move in
 /// parts, or away from where it is.
 final class CopyView: ExpoView {
-  private let shown = CALayer()
-  private let line = CALayer()
+  private var shown: UIView?
+  private let line = UIView()
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     isUserInteractionEnabled = false
-    layer.addSublayer(shown)
-    layer.addSublayer(line)
   }
 
+  /// Takes the copy as the view is once all that changed on the screen shows, which waits for that.
   func show(_ copy: ViewCopy) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    defer { CATransaction.commit() }
-    shown.contents = nil
-    line.isHidden = true
+    shown?.removeFromSuperview()
+    line.removeFromSuperview()
     guard let view = copy.of.flatMap(view) else { return }
     let part = CGRect(
-      x: copy.left, y: copy.from, width: view.bounds.width, height: copy.to - copy.from)
+      x: 0, y: copy.from - copy.top, width: view.bounds.width, height: copy.to - copy.from)
     guard part.width > 0, part.height > 0 else { return }
-    shown.frame = part
-    shown.contents = image(of: view, copy, part).cgImage
-    guard let edge = copy.line else { return }
-    line.isHidden = false
-    line.backgroundColor = edge.colour.cgColor
-    line.frame = CGRect(
-      x: part.minX, y: edge.isFirst ? part.minY : part.maxY - 1, width: part.width, height: 1)
-  }
-
-  private func image(of view: UIView, _ copy: ViewCopy, _ part: CGRect) -> UIImage {
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = traitCollection.displayScale
-    format.preferredRange = .standard
-    let left = copy.without.compactMap { self.view($0)?.layer }.filter { !$0.isHidden }
-    let (layer, opacity) = (view.layer, view.layer.opacity)
-    layer.opacity = 1
+    let left = copy.without.compactMap(self.view).filter { !$0.isHidden }
     for each in left { each.isHidden = true }
-    defer {
-      layer.opacity = opacity
-      for each in left { each.isHidden = false }
-    }
-    return UIGraphicsImageRenderer(size: part.size, format: format).image { context in
-      context.cgContext.translateBy(x: 0, y: copy.top - copy.from)
-      layer.render(in: context.cgContext)
-    }
+    shown = view.resizableSnapshotView(
+      from: part, afterScreenUpdates: true, withCapInsets: .zero)
+    for each in left { each.isHidden = false }
+    guard let shown else { return }
+    shown.frame.origin = CGPoint(x: copy.left, y: copy.from)
+    addSubview(shown)
+    guard let edge = copy.line else { return }
+    line.backgroundColor = edge.colour
+    line.frame = CGRect(
+      x: copy.left, y: edge.isFirst ? copy.from : copy.to - 1, width: part.width, height: 1)
+    addSubview(line)
   }
 
   private func view(_ tag: Int) -> UIView? {
