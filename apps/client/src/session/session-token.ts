@@ -1,9 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { type Member, MemberSchema } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import * as SecureStore from "expo-secure-store";
+import { keptAs } from "./kept-as";
 
-const key = "session-token";
-const memberKey = "signed-in-member";
+const key = keptAs("session-token");
+const memberKey = keptAs("signed-in-member");
 let kept: string | null | undefined;
 
 /** The session token the iPad app keeps in the Keychain, or null when nobody is signed in. */

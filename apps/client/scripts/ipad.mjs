@@ -7,12 +7,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  buildSettings,
+  callsItsBackend,
   checkEvery,
   exitCodes,
   isDue,
   jobPath,
   launchAgent,
   pickIPad,
+  previewFor,
   renewBefore,
   shouldWarn,
   signingAdvice,
@@ -49,7 +52,7 @@ class Failure extends Error {
 }
 
 /** @type {Record<string, (options: string[]) => void>} */
-const commands = { install, refresh, schedule, unschedule, status };
+const commands = { install, refresh, schedule, unschedule, status, trial, today };
 const [name = "", ...options] = process.argv.slice(2);
 const command = commands[name];
 if (!command) {
@@ -65,9 +68,14 @@ try {
   process.exit(error.exitCode);
 }
 
-/** Builds this checkout's release build, signs it afresh and installs it on the iPad. */
-function install() {
+/**
+ * Builds this checkout's release build, signs it afresh and installs it on the iPad.
+ * @param {string[]} options
+ */
+function install(options) {
   const config = readConfig();
+  const preview = options[0] === "--trial" ? pickPreview(config, options[1]) : undefined;
+  const settings = buildSettings(config.backend, preview);
   const ipad = findIPad(config.ipad);
   rotateBuildLog();
   const commit = run("git", ["rev-parse", "HEAD"]).trim();
@@ -77,9 +85,16 @@ function install() {
     "Generating the iPad app's project",
     "pnpm",
     ["exec", "expo", "prebuild", "--platform", "ios", "--clean"],
-    { cwd: client, env: { CI: "1", EXPO_NO_GIT_STATUS: "1", EXPO_NO_TELEMETRY: "1" } },
+    { cwd: client, env: { ...settings, CI: "1", EXPO_NO_GIT_STATUS: "1", EXPO_NO_TELEMETRY: "1" } },
   );
-  const app = buildWithNewSignature(config, ipad);
+  const app = buildWithNewSignature(config, ipad, settings);
+  if (
+    !callsItsBackend(fs.readFileSync(path.join(app.path, "main.jsbundle")), config.backend, preview)
+  ) {
+    throw new Failure(
+      `The app that was built doesn't call ${preview ?? config.backend} alone, so it wasn't installed.`,
+    );
+  }
   step(`Installing it on ${ipad.name}`, "xcrun", [
     ...["devicectl", "device", "install", "app", "--device", ipad.id, app.path],
     ...["--timeout", "600"],
@@ -89,6 +104,7 @@ function install() {
     changed,
     installedAt: new Date().toISOString(),
     expires: app.expires,
+    ...(preview ? { trial: preview } : {}),
   };
   fs.mkdirSync(support, { recursive: true });
   fs.writeFileSync(installedFile, `${JSON.stringify(installed, null, 2)}\n`);
@@ -96,8 +112,33 @@ function install() {
 }
 
 /**
+ * Installs the new app over today's, from this checkout's commit, calling the preview at `named` or
+ * the one beside the household's address. The scheduled job then renews that same commit.
+ * @param {string[]} options
+ */
+function trial([named]) {
+  const config = readConfig();
+  const preview = pickPreview(config, named);
+  if (run("git", ["status", "--porcelain"]).trim() !== "") {
+    throw new Failure("Commit your changes first: the job renews the trial from its commit.");
+  }
+  inJobCheckout(config, () => {
+    run("git", ["fetch", "--quiet", root, "HEAD"], jobCheckout);
+    installCommit(config, run("git", ["rev-parse", "HEAD"]).trim(), preview);
+  });
+  say("The job renews the trial until `pnpm --filter @foyer/client ipad today` puts today's back.");
+}
+
+/** Ends the trial: installs the latest `main`'s app of today again, which the job goes on renewing. */
+function today() {
+  const config = readConfig();
+  inJobCheckout(config, () => installMain(config, readInstalled()));
+}
+
+/**
  * What the scheduled job runs: when the signature is due for renewal, or with `--now`, installs
- * the latest `main` again, or the last build that worked when `main` doesn't build.
+ * the latest `main` again, or the last build that worked when `main` doesn't build. During a trial,
+ * installs the trial's commit again.
  * @param {string[]} options
  */
 function refresh(options) {
@@ -125,16 +166,25 @@ function refresh(options) {
   }
 }
 
-/** @param {{ commit: string, changed: boolean } | undefined} installed */
+/** @param {ReturnType<typeof readInstalled>} installed */
 function renew(installed) {
   const config = readConfig();
   findIPad(config.ipad);
   rotateBuildLog();
+  if (installed?.trial) installCommit(config, installed.commit, installed.trial);
+  else installMain(config, installed);
+}
+
+/**
+ * @param {Config} config
+ * @param {ReturnType<typeof readInstalled>} installed
+ */
+function installMain(config, installed) {
   say("Fetching main…");
-  run("git", ["fetch", "--quiet", "origin", "main"]);
-  const main = run("git", ["rev-parse", "FETCH_HEAD"]).trim();
+  run("git", ["fetch", "--quiet", "origin", "main"], jobCheckout);
+  const main = run("git", ["rev-parse", "FETCH_HEAD"], jobCheckout).trim();
   try {
-    installCommit(main);
+    installCommit(config, main);
   } catch (error) {
     const lastCommitted = installed?.changed ? undefined : installed?.commit;
     if (!(error instanceof Failure) || error.exitCode !== exitCodes.build) throw error;
@@ -142,26 +192,62 @@ function renew(installed) {
     say(
       `main doesn't build, so this installs the last build that did, ${lastCommitted.slice(0, 7)}.`,
     );
-    installCommit(lastCommitted);
+    installCommit(config, lastCommitted);
   }
 }
 
-/** @param {string} commit */
-function installCommit(commit) {
-  run("git", ["checkout", "--quiet", "--force", "--detach", commit]);
-  step(`Installing the dependencies of ${commit.slice(0, 7)}`, "pnpm", [
-    "install",
-    "--frozen-lockfile",
-  ]);
-  const exitCode = runScriptOf(root, ["install"]);
+/**
+ * @param {Config} config
+ * @param {string} commit
+ * @param {string} [preview]
+ */
+function installCommit(config, commit, preview) {
+  run("git", ["checkout", "--quiet", "--force", "--detach", commit], jobCheckout);
+  step(
+    `Installing the dependencies of ${commit.slice(0, 7)}`,
+    "pnpm",
+    ["install", "--frozen-lockfile"],
+    { cwd: jobCheckout },
+  );
+  const args = preview ? ["install", "--trial", preview] : ["install"];
+  const exitCode = runScriptOf(jobCheckout, args, { ...process.env, ...configEnv(config) });
   if (exitCode !== 0) throw new Failure(`Installing ${commit.slice(0, 7)} failed.`, exitCode);
+}
+
+/**
+ * @param {Config} config
+ * @param {() => void} work
+ */
+function inJobCheckout(config, work) {
+  needJobCheckout();
+  const unlock = lock();
+  try {
+    findIPad(config.ipad);
+    rotateBuildLog();
+    work();
+  } finally {
+    unlock();
+  }
+}
+
+function needJobCheckout() {
+  if (fs.existsSync(jobCheckout)) return;
+  throw new Failure("Nothing is scheduled: run `pnpm --filter @foyer/client ipad schedule`.");
+}
+
+/**
+ * @param {Config} config
+ * @param {string | undefined} named
+ */
+function pickPreview(config, named) {
+  const picked = previewFor(config.backend, named);
+  if ("problem" in picked) throw new Failure(`${picked.problem} ${seeDocs}`);
+  return picked.preview;
 }
 
 /** @param {string[]} options */
 function refreshInJobCheckout(options) {
-  if (!fs.existsSync(jobCheckout)) {
-    throw new Failure("Nothing is scheduled: run `pnpm --filter @foyer/client ipad schedule`.");
-  }
+  needJobCheckout();
   const config = readConfig();
   const env = { ...process.env, ...configEnv(config) };
   process.exitCode = runScriptOf(jobCheckout, ["refresh", ...options], env);
@@ -240,6 +326,7 @@ function status() {
   if (installed) {
     const expires = Date.parse(installed.expires);
     say(`Installed: ${describe(installed)}, on ${when(installed.installedAt)}.`);
+    if (installed.trial) say(`Trial: it's the new app, calling ${installed.trial}.`);
     say(
       expires < Date.now()
         ? `Signed until: ${when(installed.expires)}, so the app no longer opens.`
@@ -251,6 +338,9 @@ function status() {
   say(`What the job did: ${jobLog}. The last build's output: ${buildLog}.`);
 }
 
+/** @typedef {{ team: string, backend: string, ipad: string | undefined }} Config */
+
+/** @returns {Config} */
 function readConfig() {
   const local = path.join(client, ".env.local");
   if (fs.existsSync(local)) process.loadEnvFile(local);
@@ -265,7 +355,7 @@ function readConfig() {
   return { team, backend, ipad: process.env.IPAD || undefined };
 }
 
-/** @param {ReturnType<typeof readConfig>} config @returns {Record<string, string>} */
+/** @param {Config} config @returns {Record<string, string>} */
 function configEnv(config) {
   return {
     APPLE_TEAM_ID: config.team,
@@ -292,10 +382,11 @@ function findIPad(wanted) {
 }
 
 /**
- * @param {ReturnType<typeof readConfig>} config
+ * @param {Config} config
  * @param {import("./ipad-plan.mjs").IPad} ipad
+ * @param {ReturnType<typeof buildSettings>} settings
  */
-function buildWithNewSignature(config, ipad) {
+function buildWithNewSignature(config, ipad, settings) {
   const checkout = createHash("sha256").update(root).digest("hex").slice(0, 12);
   const derivedData = path.join(support, "builds", checkout);
   const app = path.join(
@@ -311,7 +402,7 @@ function buildWithNewSignature(config, ipad) {
   for (const destination of [forRegisteredIPads, registeringThisIPad]) {
     const aside = moveCachedProfilesAside(appId);
     try {
-      xcodebuild(config, derivedData, destination);
+      xcodebuild(config, derivedData, destination, settings);
     } catch (error) {
       aside.restore();
       const unsigned = error instanceof Failure && error.exitCode === exitCodes.signing;
@@ -328,11 +419,12 @@ function buildWithNewSignature(config, ipad) {
 }
 
 /**
- * @param {ReturnType<typeof readConfig>} config
+ * @param {Config} config
  * @param {string} derivedData
  * @param {string} destination
+ * @param {ReturnType<typeof buildSettings>} settings
  */
-function xcodebuild(config, derivedData, destination) {
+function xcodebuild(config, derivedData, destination, settings) {
   const scheme = appConfig.name;
   const start = fs.existsSync(buildLog) ? fs.statSync(buildLog).size : 0;
   try {
@@ -345,7 +437,7 @@ function xcodebuild(config, derivedData, destination) {
         ...["-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration"],
         ...[`DEVELOPMENT_TEAM=${config.team}`, "build"],
       ],
-      { cwd: path.join(client, "ios"), env: { EXPO_PUBLIC_BACKEND_URL: config.backend } },
+      { cwd: path.join(client, "ios"), env: settings },
     );
   } catch (error) {
     if (!(error instanceof Failure)) throw error;
@@ -432,7 +524,7 @@ function isRunning(pid) {
   }
 }
 
-/** @returns {{ commit: string, changed: boolean, installedAt: string, expires: string } | undefined} */
+/** @returns {{ commit: string, changed: boolean, installedAt: string, expires: string, trial?: string } | undefined} */
 function readInstalled() {
   try {
     return JSON.parse(fs.readFileSync(installedFile, "utf8"));

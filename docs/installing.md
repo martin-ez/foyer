@@ -39,6 +39,7 @@ The other commands, each run as `pnpm --filter @foyer/client ipad <command>`:
 - **`refresh --now`** installs the latest `main` at once, through the job's checkout.
 - **`install`** builds your checkout, as it is, and installs it at once, such as for the [release checks](release-checks.md). The job carries on from its signature.
 - **`unschedule`** stops the job. The app keeps opening until its signature ends.
+- **`trial`** and **`today`** install the new app for [the trial week](#the-trial-week), and put today's back.
 
 The job says what it did in `~/Library/Logs/Foyer/ipad.log`, and the output of the last build is in `ipad-build.log` beside it.
 
@@ -52,6 +53,28 @@ Two things lose it:
 - **Installing it any other way** than these commands or Xcode: re-signing apps such as SideStore or AltStore change the app's identity, so the iPad gets a second, empty app.
 
 A development build installed on the iPad, as [Development](development.md) explains, is the same app: the job replaces it with a release build at its next renewal. Run `unschedule` while you need one there, and `schedule` once you're done.
+
+### The trial week
+
+For the trial week, the [new app](../decisions/how-is-foyer-being-rebuilt-around-documents.md) is installed over today's, calling the preview, which holds a copy of the household. Until today's app is put back, use today's Foyer in the iPad's browser.
+
+The trial's app keeps its sign-in, its copy and its unsent changes apart, where neither today's app nor the new app after the switch looks for them. So nothing from the trial reaches the household. What today's app keeps stays on the iPad, and is there again afterwards.
+
+To start:
+
+1. **Deploy the preview,** as [Previewing a branch](deploying.md#previewing-a-branch) explains.
+2. **Open today's Foyer on the iPad** and wait until the account menu says "Up to date". Anything not sent yet stays on the iPad, but only reaches the household once today's app is back.
+3. **On the Mac, check out the commit the preview was deployed from,** with nothing uncommitted, and with the job [scheduled](#keeping-it-installed).
+4. **Install it,** with the iPad unlocked: `pnpm --filter @foyer/client ipad trial`. It calls `https://preview-foyer.<subdomain>.workers.dev`, beside the household's address. For another preview, add its address at the end.
+5. **Open Foyer on the iPad and sign in** with Google, as one of the preview's `HOUSEHOLD_MEMBERS`.
+
+During the week, the job renews the trial's app from the same commit, not from `main`. `ipad status` says that a trial is on, and which address it calls. To start over with a fresh copy, sign out on the iPad first, then take the steps again.
+
+To put today's app back:
+
+1. **Sign out of the trial's Foyer,** in its Settings. That deletes its copy from the iPad, with anything it never sent.
+2. **Install today's app,** with the iPad unlocked: `pnpm --filter @foyer/client ipad today`. It installs the latest `main`, which the job renews from then on.
+3. **Open it.** It's still signed in, since a session lasts 90 days without use, and it sends what was waiting.
 
 ## Phones
 

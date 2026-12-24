@@ -1,5 +1,6 @@
 // What `scripts/ipad.mjs` decides, apart from what it runs: when the iPad's signature is due for
-// renewal, which iPad to install on, why a build failed, and the launchd job that renews it.
+// renewal, which iPad to install on, which backend a trial calls, why a build failed, and the launchd
+// job that renews it.
 
 const hour = 60 * 60 * 1000;
 const day = 24 * hour;
@@ -88,6 +89,56 @@ export function pickIPad(devices, wanted) {
 function choices(ipads) {
   if (ipads.length === 0) return "";
   return ` The paired iPads: ${ipads.map((ipad) => `${ipad.name} (${ipad.udid})`).join(", ")}.`;
+}
+
+/**
+ * The preview a trial calls: the one `named`, or else the one beside the household's address on
+ * `workers.dev`. Never the household itself, which would take what's tried for real.
+ * @param {string} household
+ * @param {string | undefined} named
+ * @returns {{ preview: string } | { problem: string }}
+ */
+export function previewFor(household, named) {
+  const { host, origin } = new URL(household);
+  if (!named && !/^foyer\.[^.]+\.workers\.dev$/.test(host)) {
+    return { problem: "Name the preview's address: `ipad trial https://…`." };
+  }
+  const address = named ?? `https://preview-${host}`;
+  if (!URL.canParse(address) || new URL(address).protocol !== "https:") {
+    return { problem: `${address} isn't an address that starts with https://.` };
+  }
+  const preview = new URL(address).origin;
+  if (preview === origin) {
+    return { problem: `${preview} is the household's own address, and a trial never calls it.` };
+  }
+  return { preview };
+}
+
+/**
+ * The settings the app is built with: today's app calling the household, or, with `trial`, the new
+ * one calling that preview and keeping what it keeps apart.
+ * @param {string} household
+ * @param {string | undefined} trial
+ * @returns {{ EXPO_PUBLIC_BACKEND_URL: string, EXPO_PUBLIC_IPAD_APP: string, EXPO_PUBLIC_IPAD_TRIAL: string }}
+ */
+export function buildSettings(household, trial) {
+  return {
+    EXPO_PUBLIC_BACKEND_URL: trial ?? household,
+    EXPO_PUBLIC_IPAD_APP: trial ? "new" : "",
+    EXPO_PUBLIC_IPAD_TRIAL: trial ? "1" : "",
+  };
+}
+
+/**
+ * Whether the app's bundle calls the backend it was built for: the preview alone in a trial, and
+ * otherwise the household.
+ * @param {Buffer} bundle
+ * @param {string} household
+ * @param {string | undefined} trial
+ */
+export function callsItsBackend(bundle, household, trial) {
+  if (!trial) return bundle.includes(household);
+  return bundle.includes(trial) && !bundle.includes(new URL(household).origin);
 }
 
 const signingFailures = [

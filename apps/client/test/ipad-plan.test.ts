@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildSettings,
+  callsItsBackend,
   checkEvery,
   isDue,
   jobPath,
   launchAgent,
   pickIPad,
+  previewFor,
   renewBefore,
   shouldWarn,
   signingAdvice,
@@ -208,3 +211,71 @@ function readJob(xml: string): Record<string, unknown> {
   const top = xml.slice(xml.indexOf("<dict>") + "<dict>".length, xml.lastIndexOf("</dict>"));
   return Object.fromEntries(entries(top));
 }
+
+const household = "https://foyer.home.workers.dev";
+const preview = "https://preview-foyer.home.workers.dev";
+
+describe("previewFor", () => {
+  it("finds the preview beside the household's address", () => {
+    expect(previewFor(household, undefined)).toEqual({ preview });
+    expect(previewFor(`${household}/`, undefined)).toEqual({ preview });
+  });
+
+  it("takes the preview that's named, without what follows its address", () => {
+    expect(previewFor(household, "https://trial.example/new")).toEqual({
+      preview: "https://trial.example",
+    });
+  });
+
+  it("asks for a name when the household's address doesn't say where its preview is", () => {
+    expect(previewFor("https://foyer.example", undefined)).toEqual({
+      problem: expect.stringContaining("Name the preview's address"),
+    });
+  });
+
+  it.each([household, `${household}/`, "https://FOYER.home.workers.dev/new"])(
+    "never takes the household itself, named as %s",
+    (named) => {
+      expect(previewFor(household, named)).toEqual({
+        problem: expect.stringContaining("the household's own address"),
+      });
+    },
+  );
+
+  it.each(["http://trial.example", "trial.example", ""])("refuses %j", (named) => {
+    expect(previewFor("https://foyer.example", named)).toHaveProperty("problem");
+  });
+});
+
+describe("buildSettings", () => {
+  it("builds today's app for the household", () => {
+    expect(buildSettings(household, undefined)).toEqual({
+      EXPO_PUBLIC_BACKEND_URL: household,
+      EXPO_PUBLIC_IPAD_APP: "",
+      EXPO_PUBLIC_IPAD_TRIAL: "",
+    });
+  });
+
+  it("builds the new app for a trial, which keeps its things apart", () => {
+    expect(buildSettings(household, preview)).toEqual({
+      EXPO_PUBLIC_BACKEND_URL: preview,
+      EXPO_PUBLIC_IPAD_APP: "new",
+      EXPO_PUBLIC_IPAD_TRIAL: "1",
+    });
+  });
+});
+
+describe("callsItsBackend", () => {
+  const bundleCalling = (...addresses: string[]) => Buffer.from(`\0${addresses.join("\0")}\0`);
+
+  it("takes a build for the household that calls it", () => {
+    expect(callsItsBackend(bundleCalling(household), household, undefined)).toBe(true);
+    expect(callsItsBackend(bundleCalling(preview), household, undefined)).toBe(false);
+  });
+
+  it("takes a trial that calls its preview alone", () => {
+    expect(callsItsBackend(bundleCalling(preview), household, preview)).toBe(true);
+    expect(callsItsBackend(bundleCalling(household), household, preview)).toBe(false);
+    expect(callsItsBackend(bundleCalling(preview, household), household, preview)).toBe(false);
+  });
+});
