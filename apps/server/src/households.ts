@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { householdCookieName, readCookie } from "./cookies";
-import type { Household } from "./household";
+import type { Documents } from "./documents/documents";
 import { isLocalAddress, isLocalBackend } from "./local";
 
 /** The name of the one household a deployment holds. */
@@ -22,11 +22,19 @@ export function householdNameOf(headers: Headers, url: URL): string {
 }
 
 /** The household a request is for, as `householdNameOf` names it. */
-export function householdOf(headers: Headers, url: URL): DurableObjectStub<Household> {
-  return householdNamed(householdNameOf(headers, url));
+export function householdOf({
+  headers,
+  url,
+}: Pick<Request, "headers" | "url">): DurableObjectStub<Documents> {
+  return householdNamed(householdNameOf(headers, new URL(url)));
 }
 
 /** The household with a name. */
-export function householdNamed(name: string): DurableObjectStub<Household> {
-  return env.HOUSEHOLD.getByName(name);
+export function householdNamed(name: string): DurableObjectStub<Documents> {
+  return env.DOCUMENTS.getByName(name);
+}
+
+/** The one household a deployment holds. */
+export function theHousehold(): DurableObjectStub<Documents> {
+  return householdNamed(theHouseholdName);
 }

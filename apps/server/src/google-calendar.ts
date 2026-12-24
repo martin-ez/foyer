@@ -206,27 +206,6 @@ export async function createCalendar(
   return typeof id === "string" ? { ok: id } : { failed: "Google's new calendar has no id" };
 }
 
-/** Whether a calendar that Foyer created still exists. */
-export async function findCalendar(
-  accessToken: string,
-  calendarId: string,
-): Promise<CalendarAnswer<null>> {
-  const address = `${calendarsEndpoint}/${encodeURIComponent(calendarId)}`;
-  const answer = await callCalendars(accessToken, address, "GET");
-  return "ok" in answer ? { ok: null } : answer;
-}
-
-/** Renames a calendar that Foyer created. */
-export async function renameCalendar(
-  accessToken: string,
-  calendarId: string,
-  name: string,
-): Promise<CalendarAnswer<null>> {
-  const address = `${calendarsEndpoint}/${encodeURIComponent(calendarId)}`;
-  const answer = await callCalendars(accessToken, address, "PATCH", { summary: name });
-  return "ok" in answer ? { ok: null } : answer;
-}
-
 /** Deletes a calendar that Foyer created, with everything in it. */
 export async function deleteCalendar(
   accessToken: string,
@@ -474,19 +453,6 @@ export async function patchEvent(
 ): Promise<CalendarAnswer<GoogleEvent>> {
   const address = eventAddress(calendarId, eventId);
   const answer = await callCalendars(accessToken, address, "PATCH", fields, { "If-Match": etag });
-  return "ok" in answer ? { ok: answer.ok as GoogleEvent } : answer;
-}
-
-/** Moves an event to another calendar in the same account, keeping its id. */
-export async function moveEvent(
-  accessToken: string,
-  calendarId: string,
-  eventId: string,
-  destination: string,
-): Promise<CalendarAnswer<GoogleEvent>> {
-  const query = new URLSearchParams({ destination });
-  const address = `${eventAddress(calendarId, eventId)}/move?${query}`;
-  const answer = await callCalendars(accessToken, address, "POST");
   return "ok" in answer ? { ok: answer.ok as GoogleEvent } : answer;
 }
 

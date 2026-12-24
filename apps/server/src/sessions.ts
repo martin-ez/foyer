@@ -83,31 +83,12 @@ export class Sessions {
    *  without use, or once its member's email leaves the allowlist. Using a session moves its last
    *  use forward at most once a day, and `renewed` says when this use did. */
   async withToken(token: string): Promise<LiveSession | null> {
-    return this.#live("token_hash", await hashSecret(token));
-  }
-
-  /** The session with an id, as `withToken` gives it. */
-  withId(id: string): LiveSession | null {
-    return this.#live("id", id);
-  }
-
-  /** Ends the session a token belongs to, if it hasn't ended already. */
-  async end(token: string): Promise<void> {
-    this.#sql.exec("DELETE FROM sessions WHERE token_hash = ?", await hashSecret(token));
-  }
-
-  /** Ends every session of a member. */
-  endAllOf(memberId: string): void {
-    this.#sql.exec("DELETE FROM sessions WHERE member_id = ?", memberId);
-  }
-
-  #live(by: "id" | "token_hash", value: string): LiveSession | null {
     const [session] = this.#sql
       .exec<{ id: string; last_used_at: number; member_id: string; name: string; email: string }>(
         `SELECT sessions.id, sessions.last_used_at, people.id AS member_id, people.name, people.email
          FROM sessions JOIN ${this.#people} AS people ON people.id = sessions.member_id
-         WHERE sessions.${by} = ?`,
-        value,
+         WHERE sessions.token_hash = ?`,
+        await hashSecret(token),
       )
       .toArray();
     if (!session) return null;
@@ -118,7 +99,7 @@ export class Sessions {
       return null;
     }
     if (!isOnAllowlist(session.email, this.#householdId)) {
-      this.#sql.exec("DELETE FROM sessions WHERE member_id = ?", session.member_id);
+      this.endAllOf(session.member_id);
       return null;
     }
     const renewed = session.last_used_at <= now - day;
@@ -130,5 +111,19 @@ export class Sessions {
       member: { id: session.member_id, name: session.name },
       renewed,
     };
+  }
+
+  /** Ends the session a token belongs to, and gives its id, or null when it had ended already. */
+  async end(token: string): Promise<string | null> {
+    const tokenHash = await hashSecret(token);
+    const [ended] = this.#sql
+      .exec<{ id: string }>("DELETE FROM sessions WHERE token_hash = ? RETURNING id", tokenHash)
+      .toArray();
+    return ended?.id ?? null;
+  }
+
+  /** Ends every session of a member. */
+  endAllOf(memberId: string): void {
+    this.#sql.exec("DELETE FROM sessions WHERE member_id = ?", memberId);
   }
 }

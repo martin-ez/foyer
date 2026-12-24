@@ -49,22 +49,19 @@ function analyticsAnswer(answer: () => Response) {
   });
 }
 
+const stored = (namespaceId: string, storedBytes: number, datetime: string) => ({
+  max: { storedBytes },
+  dimensions: { namespaceId, datetime },
+});
+
 const account = {
-  workers: [{ sum: { requests: 31_200 }, dimensions: { isPreview: 0 } }],
-  objects: [
-    { sum: { requests: 900 }, dimensions: { isPreview: 0, namespaceId: "household" } },
-    { sum: { requests: 100 }, dimensions: { isPreview: 1, namespaceId: "preview" } },
-  ],
-  previewObjects: [],
-  rows: [
-    { sum: { rowsRead: 640_000, rowsWritten: 9000 }, dimensions: { namespaceId: "household" } },
-    { sum: { rowsRead: 0, rowsWritten: 400 }, dimensions: { namespaceId: "preview" } },
-  ],
+  workers: [{ sum: { requests: 31_200 } }],
+  objects: [{ sum: { requests: 1000 } }],
+  rows: [{ sum: { rowsRead: 640_000, rowsWritten: 9400 } }],
   storage: [
-    {
-      max: { storedBytes: 620_000_000 },
-      dimensions: { namespaceId: "household", datetime: "2026-12-22T08:30:12Z" },
-    },
+    stored("household", 620_000_000, "2026-12-22T08:30:12Z"),
+    stored("preview", 30_000_000, "2026-12-22T08:30:12Z"),
+    stored("household", 600_000_000, "2026-12-22T08:00:00Z"),
   ],
 };
 
@@ -85,13 +82,45 @@ describe("the free plan's usage in the new app", () => {
     expect(numbers(usage.requests)).toEqual([31_200n, 100_000n]);
     expect(numbers(usage.saves)).toEqual([9400n, 100_000n]);
     expect(numbers(usage.reads)).toEqual([640_000n, 5_000_000n]);
-    expect(numbers(usage.storage)).toEqual([620_000_000n, 5_000_000_000n]);
+    expect(numbers(usage.storage)).toEqual([650_000_000n, 5_000_000_000n]);
     expect(usage.readAt && timestampMs(usage.readAt)).toBe(now);
     expect(usage.limitsLiftAt && timestampMs(usage.limitsLiftAt)).toBe(Date.UTC(2026, 11, 23));
   });
 
-  it("gives only the household's own counts when Cloudflare doesn't answer", async () => {
-    analyticsAnswer(() => new Response(null, { status: 403 }));
+  it("counts the requests to stores when they're closer to their limit", async () => {
+    const objects = [{ sum: { requests: 40_000 } }];
+    analyticsAnswer(() =>
+      Response.json({ data: { viewer: { accounts: [{ ...account, objects }] } } }),
+    );
+
+    const usage = await getUsage((await signIn("member@example.com")).token);
+
+    expect(numbers(usage.requests)).toEqual([40_000n, 100_000n]);
+  });
+
+  it("leaves out only the numbers Cloudflare couldn't read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const data = { viewer: { accounts: [{ ...account, rows: null }] } };
+    analyticsAnswer(() => Response.json({ data, errors: [{ message: "rows aren't available" }] }));
+
+    const usage = await getUsage((await signIn("member@example.com")).token);
+
+    expect([usage.saves, usage.reads]).toEqual([undefined, undefined]);
+    expect(numbers(usage.requests)).toEqual([31_200n, 100_000n]);
+    expect(numbers(usage.storage)).toEqual([650_000_000n, 5_000_000_000n]);
+  });
+
+  it.each([
+    ["refuses", () => new Response(null, { status: 403 })],
+    [
+      "can't be reached",
+      () => {
+        throw new TypeError("Network connection lost");
+      },
+    ],
+  ])("gives only the household's own counts when Cloudflare %s", async (_, answer) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    analyticsAnswer(answer);
 
     const usage = await getUsage((await signIn("member@example.com")).token);
 

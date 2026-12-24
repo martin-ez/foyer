@@ -12,14 +12,8 @@ export const dailyCaptureLimit = 100;
  *  a day, or null when it never was. */
 export type CaptureKey = { createdAt: number; lastUsedAt: number | null };
 
-/** What became of a capture. A problem is a sentence for whoever made it, and a store that can't
- *  take captures for a while says why in `later`. */
-export type Captured =
-  | "captured"
-  | "unauthenticated"
-  | "limited"
-  | { problem: string }
-  | { later: string };
+/** What became of a capture. A problem is a sentence for whoever made it. */
+export type Captured = "captured" | "unauthenticated" | "limited" | { problem: string };
 
 /** The keys that add tasks to members' Inboxes from outside the app, in a store's `capture_keys`
  *  table. */

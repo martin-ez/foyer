@@ -54,7 +54,7 @@ People sign in with Google, through a Google OAuth client the Worker holds in tw
 
 ## Google Calendar
 
-Each member connects their own Google account in Settings, and the household then keeps one calendar called Foyer in it, as [the decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says. A household can turn it on once the last step of [the switch](switching.md#on-the-day) has. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`, access to the calendars Foyer creates, and for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read the person's other calendars. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
+Each member connects their own Google account in Settings, and the household then keeps one calendar called Foyer in it, as [the decision](../decisions/how-does-the-new-app-keep-google-calendar-in-step.md) says. Connecting uses the same OAuth client and the same callback address as signing in, so it needs no new secret or redirect URI. It asks for `https://www.googleapis.com/auth/calendar.app.created`, access to the calendars Foyer creates, and for `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly`, to read the person's other calendars. In the Google Cloud project behind `GOOGLE_CLIENT_ID`:
 
 1. Enable the Google Calendar API, under APIs & Services.
 2. Add the `.../auth/calendar.app.created`, `.../auth/calendar.calendarlist.readonly` and `.../auth/calendar.events.readonly` scopes to the consent screen's data access.
@@ -82,27 +82,27 @@ The household can be rolled back to any moment in the last 30 days, as [the deci
 1. In the Cloudflare dashboard, open R2 Object Storage and turn R2 on. It may ask for a payment method, though R2 stays free up to 10 GB of storage a month.
 2. Create a bucket named `foyer-backups`, in the dashboard or with `pnpm --filter @foyer/server exec wrangler r2 bucket create foyer-backups`. Leave it private: nothing in it is ever served.
 
-Today's app and the new one each have a store. Today's is always copied, to the top of the bucket. The new one is copied only once the household [has switched](switching.md) to it, from the next night on, to the bucket's `documents/` folder. Each keeps its own last 4 copies.
+The copies are in the bucket's `documents/` folder, which is part of their names, such as `documents/2027-01-10`. The last 4 are kept. The store of the app Foyer was before still copies itself every week too, to the top of the bucket, until it's removed (#1054). Nothing loads those copies any more.
 
-[A copy can also be made at any time](switching.md#on-the-day), of the store the household uses. Its name has a number when that day has a copy already, such as `2027-01-10-2`.
+To copy the household now, such as before something risky, set `FOYER_BACKEND_URL` and `RESTORE_TOKEN` as for [restoring](#restoring), and run `pnpm --filter @foyer/server copy`. It says the copy's name once it's done, with a number when that day has a copy already, such as `documents/2027-01-10-2`.
 
 The preview makes no copies, and only reads the household's, to [load one](#previewing-a-branch). The local backend and the backend's tests have buckets of their own, which Wrangler keeps on the computer.
 
 ### Restoring
 
-Only the owner restores, from the command line, never from the app. A restore is all or nothing: everything after that moment is lost for everyone, and open apps download the household again. The store restored is always the one the household uses: today's until the switch to the new app, and the new app's from then on. The script says which before it restores anything.
+Only the owner restores, from the command line, never from the app. A restore is all or nothing: everything after that moment is lost for everyone, and open apps download the household again.
 
 1. Set a `RESTORE_TOKEN` secret on the household's Worker, a long random value such as one from `openssl rand -base64 32`, in its settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put RESTORE_TOKEN`. Without it, the Worker refuses every restore. Delete it again afterwards if you like.
 2. Set `FOYER_BACKEND_URL` to the household's address, `https://foyer.<subdomain>.workers.dev`, and `RESTORE_TOKEN` to the same value, in your shell.
 3. Run one of:
-   - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it. The new app's store can only go back to a moment since the switch.
-   - `pnpm --filter @foyer/server restore --copy 2026-12-06` to load the weekly copy that started that day, in UTC, or `--copy latest` for the newest. The new app's copies have their folder in their names, such as `--copy documents/2027-01-17`. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, in Settings. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
+   - `pnpm --filter @foyer/server restore --at 2026-12-08T21:30:00Z` to roll back to that moment, in the last 30 days. A time without `Z` or an offset is your computer's local time. It prints how to undo the rollback, by rolling back to just before it. The household moved here from the app Foyer was before on 24 December 2026, and can't go back to before then.
+   - `pnpm --filter @foyer/server restore --copy documents/2027-01-10` to load the copy that started that day, in UTC, or `--copy latest` for the newest. Copies older than 30 days, or a deleted household, can only come back this way. The copy holds no Google tokens, so every member connects Google again afterwards, in Settings. Foyer then finds its calendars and events in Google where they were. The copies are listed in the bucket in the Cloudflare dashboard, and the script lists them when it's asked for one that isn't there.
 
 Once members connect Google again, what was done since the restored moment to events in Foyer's calendars comes back from Google, deletions included (#1130).
 
-If the new app is restored to before the switch's last step, which turned on Google Calendar, take [that step](switching.md#on-the-day) again. Each person then gets a second calendar called Foyer, and deletes the older one by hand.
+If someone turned on Google Calendar after the restored moment, they turn it on again in Settings. They then get a second calendar called Foyer, and delete the older one by hand.
 
-To bring back a household that was deleted after it switched to the new app, first switch the empty one: sign in, then take the [steps from the freeze to the switch](switching.md#on-the-day). Then load the copy, which replaces everything, and sign in again.
+To bring back a household that was deleted, load a copy, which replaces everything, and open Foyer again: everyone is signed in as they were when it was made.
 
 To try loading a copy into the local household, set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`. The local household copies itself every week too, but it can't roll back to a moment: the local Workers runtime doesn't support it.
 
@@ -112,8 +112,8 @@ The script asks before restoring; `--yes` skips the question. While a copy loads
 
 There are two ways to deploy a branch to the preview, at `https://preview-foyer.<subdomain>.workers.dev`:
 
-- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest weekly copy, which the app doesn't show until it's converted. The `preview: converted copy` label [converts it](#converting-to-the-new-app) too, into the new app's store.
-- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy 2026-12-06`, it also loads that weekly copy, and with `--convert` too, it converts it. These are only ever today's store's copies, also after the switch (#1131).
+- **From its pull request:** add the `preview` label. The Preview workflow deploys the branch, comments with the address and removes the label, so adding it again deploys again. The `preview: copy` label also loads the household's latest copy.
+- **From your computer:** run `pnpm --filter @foyer/server preview`, which deploys the current checkout. With `--copy latest`, or `--copy documents/2027-01-10`, it also loads that copy.
 
 Both delete the preview first, so it starts with empty data unless a copy is loaded. There is one preview at a time, and previewing another branch replaces it. The preview has its own Durable Objects, so it never touches the household's data. A browser that opened the preview before keeps that version's files, so its first open after a new preview still shows the branch before: open it again for the new one.
 
@@ -139,22 +139,6 @@ It has to be a user token. In the Cloudflare dashboard, under My Profile and the
 - **Account Settings: Read, User Details: Read and Memberships: Read,** for Wrangler to find the account and who the token belongs to.
 
 No token lets a cloud session deploy the preview itself, so agents use the pull request's [labels](#previewing-a-branch) for that.
-
-## Converting to the new app
-
-The [new app](../decisions/how-is-foyer-being-rebuilt-around-documents.md) has a store of its own, beside today's. Converting fills it with everything today's store holds, in place of what it held before, then checks one against the other. It only reads today's store, and Google Calendar for the rules of repeating events, so it can run again and again.
-
-To try it on the household's data without touching the household, preview a branch with the `preview: converted copy` label, as [above](#previewing-a-branch). A copy holds no Google tokens, so there every repeating event stays as separate events, and the report names each. Converting writes every row again, which counts towards the free plan's 100,000 rows written a day, and it stores every picture a second time, which counts towards the plan's storage. The preview shares both with the household.
-
-To convert any other household, such as the local one:
-
-1. Set `RESTORE_TOKEN` and `FOYER_BACKEND_URL`, as for [restoring](#restoring).
-2. Run `pnpm --filter @foyer/server convert`. It prints whether each check passed, and fails if any didn't. What was on calendar pages goes in the first shared space, or in the one that `--calendar-pages "Home"` names. The script asks before converting; `--yes` skips the question.
-3. Sign in, and open `/conversion.html` on the same address for the report. It says why each check failed, what became of everything, and what to look at before the switch, such as the untitled notes that hold only drawings, with a button to save each as a picture. Each member's report has the words only of what they can see.
-
-While a conversion runs, the new app can't sync. If something changes in today's Foyer meanwhile, the script stops and says to convert again, and the new app stays out of reach until a conversion finishes.
-
-[Switching to the new app](switching.md) has the steps for moving a household to it. Once it has switched, the backend refuses to convert, which would replace everything written since.
 
 ## Which backend an app build calls
 

@@ -1,7 +1,7 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { theHousehold } from "../src/household";
+import { theHousehold } from "../src/households";
 import {
   backendUrl,
   cookieSetBy,
@@ -150,7 +150,7 @@ describe("signing in with Google", () => {
 
     const signedInAs = await runInDurableObject(theHousehold(), (household) =>
       withEnv({ ...env, HOUSEHOLD_MEMBERS: '["new.address@example.com"]' }, async () => {
-        const joined = await household.join({
+        const joined = await household.joinWith({
           subject: member.sub,
           email: "new.address@example.com",
           name: "Renamed",

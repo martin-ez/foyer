@@ -2,7 +2,6 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { env, exports, withEnv } from "cloudflare:workers";
 import { Code, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { newId } from "@foyer/shared/documents";
 import {
   ConnectingApp,
   GoogleCalendarService,
@@ -12,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Documents } from "../../src/documents/documents";
 import { fakeGoogle } from "../../src/fake-google";
 import worker from "../../src/index";
-import { change, type Device, itemCreate, join, makeSpace, theStore } from "./device";
+import { type Device, join, theStore } from "./device";
 import { allScopes, passTime, readGoogle, work, workNext } from "./google";
 import { closeApps, OpenApp, request, type SignedIn, signIn } from "./open-app";
 
@@ -24,7 +23,6 @@ beforeEach(async () => {
   fakeGoogle.reset();
   ana = await signIn("member@example.com");
   device = await join("Ana", ana.memberId);
-  await theStore().allowGoogleCalendar(true);
 });
 
 afterEach(async () => {
@@ -176,23 +174,6 @@ describe("a preview that holds a copy of the household's data", () => {
     expect(await state()).toBeUndefined();
     expect(fakeGoogle.calendars.size).toBe(0);
   });
-
-  it("takes no access from today's app when the switch turns Google Calendar on", async () => {
-    await theStore().allowGoogleCalendar(false);
-    const connection = {
-      member_id: ana.memberId,
-      refresh_token: "given in today's app",
-      scopes: allScopes,
-      time_zone: "Europe/Madrid",
-      connected: 1,
-    };
-
-    await onThePreview((store) =>
-      store.turnOnGoogle({ connections: [connection], otherCalendars: [] }),
-    );
-
-    expect(await theStore().googleStanding()).toMatchObject({ on: true, people: 0 });
-  });
 });
 
 describe("the Google Calendar service", () => {
@@ -211,14 +192,6 @@ describe("the Google Calendar service", () => {
   it("is refused without a session", async () => {
     for (const call of calls(null)) {
       await expect(call()).rejects.toMatchObject({ code: Code.Unauthenticated });
-    }
-  });
-
-  it("is refused while the household can't turn on Google Calendar", async () => {
-    await theStore().allowGoogleCalendar(false);
-
-    for (const call of calls(ana.token)) {
-      await expect(call()).rejects.toMatchObject({ code: Code.FailedPrecondition });
     }
   });
 
@@ -356,62 +329,6 @@ describe("a calendar Google refuses to make", () => {
   });
 });
 
-describe("someone who leaves the household", () => {
-  it("keeps their calendar as it was, and Foyer no longer has access to it", async () => {
-    ana = await signIn("flatmate@example.com");
-    device = await join("Flo", ana.memberId);
-    await connect(ConnectingApp.WEB);
-    const spaceId = await makeSpace(device, "Home");
-    const itemId = newId();
-    const when = { starts: "2054-12-23T20:30", ends: "", timeZone: "" };
-    await device.make(itemCreate(itemId, spaceId, { title: "Dinner", when }));
-    await work();
-    const [calendar] = [...fakeGoogle.calendars.values()];
-    const titles = () => [...(calendar?.events.values() ?? [])].map(({ summary }) => summary);
-    expect(titles()).toEqual(["Dinner"]);
-
-    await env.HOUSEHOLD.getByName("household").removeFromAllowlistLocally("flatmate@example.com");
-    await readGoogle();
-    await device.make(change("itemSetTitle", { itemId, title: "Supper" }));
-    await work();
-
-    expect(titles()).toEqual(["Dinner"]);
-    expect(fakeGoogle.hasAccess(calendar?.subject ?? "")).toBe(false);
-  });
-});
-
-describe("the local address that lets the household turn on Google Calendar", () => {
-  const visit = (origin: string, token: string | null, query = "") =>
-    exports.default.fetch(
-      new Request(`${origin}/auth/dev/allow-google-calendar${query}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        redirect: "manual",
-      }),
-    );
-
-  it("answers someone signed in on this computer", async () => {
-    const local = "http://localhost:8787";
-    const allowed = () => theStore().allowsGoogleCalendar();
-
-    expect((await visit(local, null, "?allowed=no")).status).toBe(401);
-    expect(await allowed()).toBe(true);
-
-    const { status, headers } = await visit(local, ana.token, "?allowed=no");
-    expect([status, headers.get("Location")]).toEqual([302, `${local}/new/settings`]);
-    expect(await allowed()).toBe(false);
-    await visit(local, ana.token);
-    expect(await allowed()).toBe(true);
-  });
-
-  it("does nothing anywhere else", async () => {
-    await theStore().allowGoogleCalendar(false);
-
-    await visit("https://foyer.test", ana.token);
-
-    expect(await theStore().allowsGoogleCalendar()).toBe(false);
-  });
-});
-
 describe("the local address that connects a member to the fake Google", () => {
   const visit = (email: string, origin = "http://localhost:8787", method = "POST") =>
     exports.default.fetch(
@@ -421,14 +338,11 @@ describe("the local address that connects a member to the fake Google", () => {
       ),
     );
 
-  it("connects them as Google's own page would, and lets the household use Google", async () => {
-    await theStore().allowGoogleCalendar(false);
-
+  it("connects them as Google's own page would", async () => {
     const { status } = await visit("member@example.com");
 
     expect(status).toBe(204);
     expect(await state()).toBe(GoogleConnectionState.CONNECTED);
-    expect(await theStore().allowsGoogleCalendar()).toBe(true);
   });
 
   it("does nothing anywhere else, for anyone else, or unless it's a POST", async () => {

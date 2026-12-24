@@ -1,5 +1,4 @@
 import { env } from "cloudflare:workers";
-import { finishConnecting, isConnecting } from "./connecting";
 import {
   cookie,
   householdCookie,
@@ -14,16 +13,16 @@ import {
   googleClient,
   googleSignInAddress,
 } from "./google";
-import { type Member, theHousehold } from "./household";
 import {
   householdNamed,
   householdNameOf,
-  householdOf,
   isHouseholdName,
+  theHousehold,
   theHouseholdName,
 } from "./households";
 import { isLocalAddress } from "./local";
 import { newSecret, sha256, toBase64Url } from "./secrets";
+import type { Member } from "./sessions";
 
 type App = "web" | "ipad";
 
@@ -61,8 +60,6 @@ export async function handleSignIn(request: Request): Promise<Response> {
       return signInWithoutGoogle(request, url);
     case "/auth/dev/google":
       return inLocalHousehold(request, url, (name) => fakeConsentPage(url, name));
-    case "/auth/dev/strokes":
-      return inLocalHousehold(request, url, (name) => strokesToRecord(url, name));
     default:
       return new Response(null, { status: 404 });
   }
@@ -84,7 +81,6 @@ async function startGoogleSignIn(url: URL): Promise<Response> {
 }
 
 async function finishGoogleSignIn(request: Request, url: URL): Promise<Response> {
-  if (isConnecting(url)) return finishConnecting(url, householdOf(request.headers, url));
   const { state, codeVerifier, opener } = startedSignIn(request, url);
   const done = cookie(startedSignInCookieName, "", { path: callbackPath, maxAge: 0, url });
 
@@ -104,7 +100,7 @@ async function finishGoogleSignIn(request: Request, url: URL): Promise<Response>
       redirectUri: callbackAddress(url),
     });
     const languages = request.headers.get("Accept-Language");
-    const member = account.emailVerified ? await theHousehold().join(account, languages) : null;
+    const member = account.emailVerified ? await theHousehold().joinWith(account, languages) : null;
     return await signIn(url, opener, member, { cookies: [done] });
   } catch (error) {
     console.error(`Signing in with Google failed: ${error}`);
@@ -124,12 +120,6 @@ async function signInWithoutGoogle(request: Request, url: URL): Promise<Response
   const languages = request.headers.get("Accept-Language");
   const member = await householdNamed(household).joinWithoutGoogle(email, languages);
   return signIn(url, opener, member, { household });
-}
-
-async function strokesToRecord(url: URL, household: string): Promise<Response> {
-  const found = await householdNamed(household).strokesToRecord(url.searchParams.get("page"));
-  if (!found) return new Response("There's no ink on that page.", { status: 404 });
-  return Response.json(found, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function removeFromAllowlist(request: Request, url: URL): Promise<Response> {
