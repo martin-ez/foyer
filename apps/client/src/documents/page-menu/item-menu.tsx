@@ -1,5 +1,5 @@
 import type { Hue } from "../design/colours";
-import type { ItemIcon } from "../design/icons";
+import type { ItemIcon } from "../design/item-icons";
 import { SpaceMark } from "../design/marks";
 import { Picture } from "../design/picture";
 import { useFrame } from "../frame/frame-context";
@@ -7,7 +7,7 @@ import { deletePage } from "../household/deleting";
 import { useHousehold } from "../household/household-context";
 import type { At, Panel } from "../writing/editor";
 import { useEditor } from "../writing/editor-context";
-import { MenuChoice, PageMenu } from "./page-menu";
+import { MenuChoice, MenuList, PageMenu } from "./page-menu";
 
 /** The menu of the item whose title is `at`, with its icon, unless it's a task, the space it's in,
  *  and what deletes it. */
@@ -31,7 +31,7 @@ export function ItemMenu({
           editor.openFor(at, panel);
         };
         return (
-          <>
+          <MenuList>
             {task ? null : (
               <MenuChoice
                 mark={<Picture icon="smile" size={20} line="strong" />}
@@ -55,7 +55,7 @@ export function ItemMenu({
                 deletePage(editor, household, places, at.id);
               }}
             />
-          </>
+          </MenuList>
         );
       }}
     </PageMenu>

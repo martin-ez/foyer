@@ -117,7 +117,8 @@ function OverKeyboard({
   const styles = useStyles();
   const roomForList =
     useHeightOverKeyboard() - edges.top - sizes.bar - sizes.typedLine - sizes.toolbar;
-  const height = useHeightUnderToolbar(on.panel);
+  const [isSearching, setSearching] = useState(false);
+  const height = useHeightUnderToolbar(on.panel) + useRoomToSearch(isSearching);
   const before = useRef(height);
   if (!leaves) before.current = height;
   const under = before.current;
@@ -147,7 +148,7 @@ function OverKeyboard({
       >
         {on.panel ? (
           <PanelPlace key={on.panel} panel={on.panel} style={styles.panel}>
-            <PanelOf on={on} facts={facts} />
+            <PanelOf on={on} facts={facts} onSearching={setSearching} />
           </PanelPlace>
         ) : null}
       </View>
@@ -183,7 +184,14 @@ function AtFoot({ on, facts }: { on: On; facts: Facts }) {
           </Card>
         ) : null}
         {on.panel ? (
-          <Card style={[styles.panelCard, clipped, { backgroundColor: panel }]}>
+          <Card
+            style={[
+              styles.panelCard,
+              on.panel === "icon" && styles.tallCard,
+              clipped,
+              { backgroundColor: panel },
+            ]}
+          >
             <PanelPlace key={on.panel} panel={on.panel} style={styles.panelInCard}>
               <PanelOf on={on} facts={facts} />
             </PanelPlace>
@@ -195,7 +203,15 @@ function AtFoot({ on, facts }: { on: On; facts: Facts }) {
   );
 }
 
-function PanelOf({ on, facts }: { on: On; facts: Facts }) {
+function PanelOf({
+  on,
+  facts,
+  onSearching = () => {},
+}: {
+  on: On;
+  facts: Facts;
+  onSearching?: (isSearching: boolean) => void;
+}) {
   const { id, hue } = facts.space;
   switch (on.panel) {
     case "type":
@@ -205,7 +221,15 @@ function PanelOf({ on, facts }: { on: On; facts: Facts }) {
     case "space":
       return <SpacePanel spaceId={id} />;
     case "icon":
-      return <IconPanel icon={facts.icon} plain={facts.plain} hue={hue} />;
+      return (
+        <IconPanel
+          title={facts.title}
+          icon={facts.icon}
+          plain={facts.plain}
+          hue={hue}
+          onSearching={onSearching}
+        />
+      );
     case null:
       return null;
     default:
@@ -250,21 +274,40 @@ function PanelPlace({
       tabIndex={-1}
       style={[styles.quiet, style]}
     >
-      <ScrollView
-        style={styles.scrolled}
-        contentContainerStyle={[styles.inPanel, { paddingBottom: edges.bottom }]}
-      >
-        {children}
-      </ScrollView>
+      {panel === "icon" ? (
+        children
+      ) : (
+        <ScrollView
+          style={styles.scrolled}
+          contentContainerStyle={[styles.inPanel, { paddingBottom: edges.bottom }]}
+        >
+          {children}
+        </ScrollView>
+      )}
     </View>
   );
 }
 
-function useHeightUnderToolbar(panel: Panel | null): number {
+function useRoomToSearch(isSearching: boolean): number {
+  const { edges, grow, sizes } = useDesign();
+  const isAtDesk = useAtDesk();
+  const keyboard = useKeyboardHeight();
+  const window = useHeightOverKeyboard() + keyboard;
+  const panel = useHeightOfPanel();
+  if (!isSearching || (isAtDesk && keyboard === 0)) return 0;
+  const above = window - panel - edges.top - sizes.bar - sizes.typedLine - sizes.toolbar;
+  return Math.max(0, Math.min(grow(260), above));
+}
+
+function useHeightOfPanel(): number {
   const { sizes, edges } = useDesign();
+  return Math.max(lastKeyboardHeight(), sizes.panel + edges.bottom);
+}
+
+function useHeightUnderToolbar(panel: Panel | null): number {
   const keyboard = useKeyboardHeight();
   const [kept, setKept] = useState(0);
-  const tall = Math.max(lastKeyboardHeight(), sizes.panel + edges.bottom);
+  const tall = useHeightOfPanel();
   useEffect(() => {
     if (panel) {
       setKept(lastKeyboardHeight() > 0 ? tall : 0);
@@ -308,6 +351,7 @@ function useFactsOf(on: On | null) {
       isPicture: line?.kind === LineKind.PICTURE,
       date: when && shortWhenWords(when, clock),
       when: when && { starts: when.starts, ends: when.ends, timeZone: when.timeZone },
+      title: item?.title ?? "",
       icon: item ? iconOf(item) : null,
       plain: plainItem
         ? itemFacts(view, plainItem, { clock, since: 0 }).mark
@@ -343,6 +387,7 @@ const useStyles = stylesFrom(({ beside, colours, grow, lines, radii }) => ({
   },
   listCard: { width: beside.card, maxWidth: "100%", borderRadius: radii.listCard },
   panelCard: { flexShrink: 1, minHeight: 0, width: beside.card, maxWidth: "100%" },
+  tallCard: { height: grow(440) },
   quiet: { outlineWidth: 0 },
   panel: { flex: 1 },
   panelInCard: { flexShrink: 1, minHeight: 0 },
