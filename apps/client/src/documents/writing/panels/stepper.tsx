@@ -28,6 +28,7 @@ export function Stepper({
   const { text } = useDesign();
   const styles = useStyles();
   const [typing, setTyping] = useState<string | null>(null);
+  const [isHeld, setIsHeld] = useState(false);
   const from = useRef(value);
   const at = useRef(value);
   const runs = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -43,11 +44,13 @@ export function Stepper({
     };
     step();
     runs.current = setInterval(step, running.each);
+    setIsHeld(true);
   };
   const stop = () => {
     if (runs.current === undefined) return;
     clearInterval(runs.current);
     runs.current = undefined;
+    setIsHeld(false);
     onRun(null);
     if (at.current !== from.current) onPick(at.current);
   };
@@ -64,7 +67,7 @@ export function Stepper({
       <Pressable
         role="button"
         aria-label={`${says} ${counts}`}
-        aria-disabled={!goes}
+        disabled={!goes && !isHeld}
         {...keepsCaret}
         delayLongPress={running.after}
         onPress={() => goes && onPick(value + by)}

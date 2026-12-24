@@ -166,9 +166,9 @@ const Month = memo(function Month({
                 role={"gridcell" as Role}
                 aria-label={longDayWords(day)}
                 aria-selected={isEnd || isIn}
-                aria-disabled={isTooEarly}
+                disabled={isTooEarly}
                 {...keepsCaret}
-                onPress={isTooEarly ? undefined : () => onPick(day)}
+                onPress={() => onPick(day)}
                 style={[styles.day, weeks.length > 5 && styles.closeDay]}
               >
                 {isIn && first !== last ? (

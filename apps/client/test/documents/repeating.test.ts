@@ -14,7 +14,7 @@ let page: Paper;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new/today").open();
+  device = await new PretendDevice("/").open();
   page = new Paper(device.home, device.home);
 });
 afterEach(async () => {

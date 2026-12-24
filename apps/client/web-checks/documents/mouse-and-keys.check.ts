@@ -175,6 +175,31 @@ test("a number key sends the line being sorted to that space", { tag: onlyWide }
   await expect(page.getByText(`is in ${name}`)).toBeVisible();
 });
 
+test.describe("with a mouse and no touch", () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  test("how many weeks something repeats every can be typed, up to 99", {
+    tag: onlyWide,
+  }, async ({ page }) => {
+    await clickIn(page, seeds);
+    await page.getByRole("button", { name: "Give it a date" }).click();
+    const panel = page.getByRole("dialog", { name: "Date" });
+    await panel.getByRole("tab", { name: "Repeats: Never" }).click();
+    await panel.getByRole("button", { name: "Custom" }).click();
+    const weeks = panel.getByRole("textbox", { name: "How many weeks" });
+
+    await weeks.fill("6");
+    await weeks.press("Enter");
+    await expect(panel.getByRole("tab", { name: "Repeats: 6 weeks" })).toBeVisible();
+    await weeks.fill("250");
+    await weeks.press("Enter");
+    await expect(panel.getByRole("tab", { name: "Repeats: 99 weeks" })).toBeVisible();
+    await weeks.fill("often");
+    await weeks.press("Enter");
+    await expect(weeks).toHaveValue("99");
+  });
+});
+
 async function openMonthOfDate(page: Page) {
   await clickIn(page, seeds);
   await page.getByRole("button", { name: "Give it a date" }).click();
