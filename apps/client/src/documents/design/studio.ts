@@ -8,7 +8,7 @@ import { track } from "./moved-look";
 import { Painter } from "./painter";
 import { PictureShelf } from "./picture-shelf";
 import { movesAreInstant } from "./reduced-motion";
-import { Sharpness } from "./sharpness";
+import { type PaintingTime, Sharpness } from "./sharpness";
 import { holdMoving } from "./stillness";
 import { edges, paces, watercolour } from "./tokens";
 import { whenUntouched } from "./untouched";
@@ -32,7 +32,10 @@ const mostBytesKept = 24 * 1024 * 1024;
 const mostTopsKnown = 200;
 const mostDense = 3;
 const mostTries = 4;
-const mostMilliseconds = { whileMoving: 10, otherwise: 40 };
+const mostMilliseconds = {
+  whileMoving: { page: 10, gpu: 33 },
+  otherwise: { page: 40, gpu: 120 },
+};
 const nowhere: Size = { width: 0, height: 0, density: 1 };
 const appearing = { opacity: track(0, 1) };
 
@@ -220,7 +223,12 @@ function forget(canvas: HTMLCanvasElement): void {
   stopSoaking(canvas);
 }
 
-function put(canvas: HTMLCanvasElement, wanted: Wanted, ready: Painter | null, most: number): void {
+function put(
+  canvas: HTMLCanvasElement,
+  wanted: Wanted,
+  ready: Painter | null,
+  most: PaintingTime,
+): void {
   asked.delete(canvas);
   if (ready) shares.set(canvas, paintTo(canvas, wanted, ready, most));
   else washPlainly(canvas, wanted);
@@ -292,7 +300,7 @@ function paintFrame(now: number, ready: Painter | null): void {
 function paintFirstAndAlike(
   canvases: readonly HTMLCanvasElement[],
   ready: Painter | null,
-  most: number,
+  most: PaintingTime,
 ): void {
   let only: string | null = null;
   for (const canvas of canvases) {
@@ -341,7 +349,7 @@ function stopSoaking(canvas: HTMLCanvasElement): void {
   if (soaks?.before) soaks.before.width = 0;
 }
 
-function sharpnessOf({ width, height }: Size, most: number): number {
+function sharpnessOf({ width, height }: Size, most: PaintingTime): number {
   return sharpness.within(most, width * height);
 }
 
@@ -349,7 +357,7 @@ function paintTo(
   canvas: HTMLCanvasElement,
   wanted: Wanted,
   ready: Painter,
-  most: number,
+  most: PaintingTime,
   soaked = 1,
   below: HTMLCanvasElement | null = null,
 ): number {
@@ -378,7 +386,7 @@ function paintTo(
   const took = performance.now() - since;
   ready.drawn().then((further) => {
     if (isFirst) return;
-    sharpness.learn(width * height, took + further);
+    sharpness.learn(width * height, { page: took, gpu: further });
     if ([...hung.keys()].some(isUnsharp)) finishOnceStill();
   });
   return share;
