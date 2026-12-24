@@ -11,6 +11,7 @@ catalog:
   '@connectrpc/connect': ^2.3.0
   '@connectrpc/connect-web': ^2.3.0
   '@playwright/test': 1.63.0
+  '@types/node': ^26.6.6
   typescript: ^7.0.2
   vitest: ^4.1.12
   wrangler: ^4.160.1

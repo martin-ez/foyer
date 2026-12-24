@@ -1,5 +1,6 @@
 import { syncPath } from "@foyer/shared/documents";
 import { handleCall, isCall } from "./calls";
+import { commandLinePath, serveCommandLine } from "./command-line";
 import { copyPath, handleCopy } from "./copy";
 import { handleDocumentsCall } from "./documents/calls";
 import { handleGoogleCalendar } from "./documents/google/connecting";
@@ -22,6 +23,7 @@ export default {
     if (pathname === syncPath) return handleDocumentsSync(request);
     if (pathname === restorePath) return handleRestore(request);
     if (pathname === copyPath) return handleCopy(request);
+    if (pathname === commandLinePath) return serveCommandLine(request);
     return (
       (await handleDocumentsCall(request)) ??
       (await handlePictureFiles(request)) ??
