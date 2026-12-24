@@ -1,6 +1,7 @@
 import { type Client, Code, ConnectError, type Interceptor } from "@connectrpc/connect";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import type { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
+import { signInProblem } from "../documents/sign-in-problem";
 
 /** Who is signed in on this device, as far as the app knows. A `problem` explains what went wrong
  *  in a sentence for the person. */
@@ -64,41 +65,18 @@ export async function finishSignIn(
 ): Promise<Session> {
   const returned = new URL(returnedTo).searchParams;
   const error = returned.get("error");
-  if (error) return { status: "signed-out", problem: describeSignInError(error) };
+  if (error) return { status: "signed-out", problem: signInProblem(error) };
   const code = returned.get("code");
   if (!code) return { status: "signed-out" };
 
   try {
     const { token, member } = await sessions.finishSignIn({ code });
-    if (!member) return { status: "signed-out", problem: describeSignInError("failed") };
+    if (!member) return { status: "signed-out", problem: signInProblem("failed") };
     await keepToken(token);
     return { status: "signed-in", member };
   } catch {
-    return { status: "signed-out", problem: describeSignInError("failed") };
+    return { status: "signed-out", problem: signInProblem("failed") };
   }
-}
-
-/** Signs out: ends the session on the backend, then forgets what this device keeps for it, such as
- *  its token. */
-export async function signOut(
-  sessions: Sessions,
-  forgetOnDevice: () => Promise<void>,
-): Promise<Session> {
-  try {
-    await sessions.signOut({});
-  } catch (error) {
-    const reason = ConnectError.from(error);
-    return { status: "unreachable", problem: `Couldn't reach the backend: ${reason.message}` };
-  }
-  await forgetOnDevice();
-  return { status: "signed-out" };
-}
-
-/** Tells the person why sign-in returned without signing them in. */
-export function describeSignInError(error: string): string {
-  return error === "not-in-household"
-    ? "That Google account isn't part of this household."
-    : "Signing in didn't work. Try again.";
 }
 
 /** Sends the session token this device keeps, if any, as a bearer token on every call. */

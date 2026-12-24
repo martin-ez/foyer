@@ -15,7 +15,7 @@ let list: Paper;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new").open();
+  device = await new PretendDevice("/").open();
   holding = new Holding(device.editor, device.household);
   list = new Paper("today", "today", { day: today });
 });

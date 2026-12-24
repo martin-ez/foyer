@@ -18,7 +18,7 @@ let stop: () => void;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new").open();
+  device = await new PretendDevice("/").open();
   stop = followPages(device.household, device.places, device.opened);
 });
 afterEach(async () => {

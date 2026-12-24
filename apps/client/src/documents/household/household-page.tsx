@@ -15,8 +15,6 @@ import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
 import { SortAll } from "../moving/sort-all";
-import { NotSentPage } from "../not-sent/not-sent-page";
-import { notSentId } from "../not-sent/page";
 import { LimitsPage } from "../settings/limits-page";
 import { OtherCalendarsPage } from "../settings/other-calendars-page";
 import { settingsIds } from "../settings/pages";
@@ -49,7 +47,6 @@ export function HouseholdPage({ id }: { id: string }) {
   if (id === settingsIds.otherCalendars) return <OtherCalendarsPage />;
   if (id === settingsIds.shortcut) return <ShortcutPage />;
   if (id === settingsIds.limits) return <LimitsPage />;
-  if (id === notSentId) return <NotSentPage />;
   if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;
   const itemId = id === "inbox" ? inboxId : id;
   return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;

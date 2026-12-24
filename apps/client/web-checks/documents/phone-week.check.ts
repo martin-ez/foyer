@@ -5,8 +5,9 @@ import { type DayWords, dayFromNow } from "./days";
 import {
   bundleBuildTimeout,
   fingerOn,
+  menuOf,
   middleOf,
-  openAddress,
+  openMenu,
   openNewApp,
   rowOf,
   titleOf,
@@ -25,7 +26,8 @@ const [yesterday, today, tomorrow, after, third] = [-1, 0, 1, 2, 3].map(dayFromN
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
   await openNewApp(page);
-  await openAddress(page, "calendar");
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Calendar" }).click();
   await expect(titleOf(page, today.month)).toBeVisible();
 });
 

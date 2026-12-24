@@ -96,7 +96,7 @@ test(
     await untilNothingMoves(page);
     await above.getByRole("button", { name: "Back to Christmas" }).click();
     await expect(titleOf(page, "Christmas")).toBeVisible();
-    await expect(page).toHaveURL(/\/new\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/[0-9a-f-]{36}$/);
   },
 );
 

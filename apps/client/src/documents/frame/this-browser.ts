@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import type { Browser } from "./browser";
 import type { Entry } from "./browser-history";
 import { keptIn } from "./kept";
@@ -6,7 +5,7 @@ import { followSight } from "./sight";
 
 type Shown = { address: string; at: number | null };
 
-let entries: Shown[] = [{ address: newAppAddress, at: null }];
+let entries: Shown[] = [{ address: "/", at: null }];
 let index = 0;
 let keptEntries: Entry[] | null = null;
 let tellPopped = (_: boolean) => {};

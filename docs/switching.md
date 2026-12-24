@@ -1,13 +1,15 @@
 # Switching to the new app
 
-How the household moves from today's app to the [new one](../decisions/how-is-foyer-being-rebuilt-around-documents.md), all on one day, and how it goes back. Each step is safe to stop at, and to run again. Today's store is kept as it was, frozen, for two weeks. Then today's app is removed (#1053), and there's no going back.
+How a household moves from the app Foyer was before, "today's app" here, to the [new one](../decisions/how-is-foyer-being-rebuilt-around-documents.md), all on one day. Each step is safe to stop at, and to run again.
+
+Today's app is gone from the web and the iPad: the new one opens at Foyer's usual address whether or not a household has switched, and there's no going back. The steps below are as they were for the day of the switch, when both apps were there. Their commands still work, such as to switch a preview or the local household, but where they speak of opening today's Foyer, it no longer does.
 
 Only the owner switches, from the command line:
 
 1. Set `RESTORE_TOKEN` and `FOYER_BACKEND_URL`, as for [restoring](deploying.md#restoring).
-2. Run `pnpm --filter @foyer/server switch-app status`, which changes nothing. It says which app opens, whether today's Foyer is frozen, how many devices have it open, and why the household can't switch yet. After the switch, it says how far Google Calendar is.
+2. Run `pnpm --filter @foyer/server switch-app status`, which changes nothing. It says whether the household has switched, whether today's Foyer is frozen, how many devices have it open, and why the household can't switch yet. After the switch, it says how far Google Calendar is.
 
-The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-back`, in place of `status`. Each asks before it changes anything; `--yes` skips the question.
+The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-back`, in place of `status`. Each asks before it changes anything; `--yes` skips the question. Never take `go-back`, as [below](#going-back).
 
 ## The day before
 
@@ -25,44 +27,27 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
    - A device that has today's Foyer open changes over by itself, once nobody is typing and nothing is open over the view. One that's closed does at its next open.
    - Everyone stays signed in, and the Shortcut goes on working with the same key and address. Its captures go to the new app's Inbox.
    - Links to `/new/…` lead to the usual address.
-7. **Look around** on each device. If something a device did was never sent, Today has a row at its top that says so, such as "3 changes weren't sent before the switch". It lists them in words. Do again what still matters, and tick each off.
-8. **The iPad's app** still opens today's Foyer, only to read, until the new one is installed over it. With the iPad awake and on the Wi-Fi, run `pnpm --filter @foyer/client ipad refresh --now` on the Mac, which asks the household which app it uses. If the iPad still has the trial's app, [put today's back](installing.md#the-trial-week) first. Otherwise the Mac's job installs it within 6 hours, as [Installing](installing.md#which-app-it-installs) says. The new app opens still signed in, downloads the household, and lists what the iPad never sent, as in step 7.
+7. **Look around** on each device. What a device did in today's Foyer and never sent is gone.
+8. **The iPad's app:** with the iPad awake and on the Wi-Fi, run `pnpm --filter @foyer/client ipad refresh --now` on the Mac. It opens still signed in, and downloads the household.
 9. **Turn on Google Calendar,** last: `switch-app google`. Nobody has to connect again, unless Google had stopped letting Foyer in.
    - Everyone connected in today's Foyer gets a new calendar called Foyer in their Google account, with a copy of each event with a time that they see, past ones too, and of tasks with a time from that day on. The other calendars they chose to see show again.
    - Run `switch-app status` until it no longer says that something is still to make or write, which takes a few minutes. If it says that someone has to connect again, they do it in Settings.
-   - **From then on, change events in the calendar called Foyer.** The old calendars stay as they were, and Foyer doesn't read them any more, so each event shows twice in Google. Everyone hides the old ones there, by unticking them. Don't delete them until the two weeks are over: going back uses them.
+   - **From then on, change events in the calendar called Foyer.** The old calendars stay as they were, and Foyer doesn't read them any more, so each event shows twice in Google. Everyone hides the old ones there, by unticking them, or deletes them.
    - **What isn't copied:** all-day events, which only show in Foyer from now on, and what was only in Google: guests, places, reminders and the formatting of descriptions. The old calendars keep them all.
 
 The new app's store is copied every week from then on, starting the next night, as [Deploying](deploying.md#backups) explains. `switch-app copy` now copies that one, for a copy before then.
 
-Then run [the day's checks](release-checks.md#on-the-day-of-the-switch), and write the date for removing today's app, two weeks later, in #1052. Run [the others](release-checks.md#in-the-two-weeks-after) while going back is still possible. A device that never opens in those weeks loses what it didn't send.
-
-During those weeks:
+Then run [the release checks](release-checks.md). From then on:
 
 - **Never convert again.** It would replace everything written since the switch, so the backend refuses.
-- **Restoring** only reaches the new app's store, and never undoes the switch. To restore today's, go back first.
-- **Leave Google Calendar on** in the new app's Settings, unless you mean to end Foyer's access to that account. Today's Foyer would lose it too, and that person would connect again after going back.
+- **Restoring** only reaches the new app's store, and never undoes the switch.
 
 ## Going back
 
-`switch-app go-back`, any time in the two weeks. Today's Foyer opens at the usual address again, as it was when it was frozen, and can be changed again:
-
-- **Devices** change over by themselves, once what they wrote in the new app is sent.
-- **The iPad** goes on opening the new app until today's is installed over it, and doesn't say that the household went back. Run `pnpm --filter @foyer/client ipad refresh --now` on the Mac at once, or its job does it within 6 hours. Write nothing on the iPad until then: it would stay in the new app's store, which today's app doesn't read. Today's app then opens with what it kept, and catches up.
-- **What was written since the switch** isn't copied back. Each member opens `/since-the-switch.html` for a list of what they can see that was added, changed, ticked or deleted since, and adds what still matters by hand.
-- **Signing in:** anyone who signed in since the switch signs in once more. Everyone else stays signed in, and a member who joined since joins again.
-- **Changes from before the switch that a device never sent** are sent now, but for those ticked off. A device that has to sign in again loses them.
-- **Google Calendar** goes on with the old calendars, both ways:
-  - The calendars called Foyer are deleted, with any guests, places or reminders added in them. What was changed in them since the switch is read first, and is in the same list. If Google can't be reached, going back doesn't wait: they're deleted later, and `switch-app status` says how many are left.
-  - An old calendar that was deleted meanwhile is made again, with its events, but not its repeating ones: Foyer can't write those back.
-  - Someone who first connected in the new app connects again in today's.
-  - After loading a copy into the new app, have everyone connect Google again before going back. Otherwise the calendars called Foyer aren't read or deleted, and each person deletes theirs by hand.
-- **A copy that's being loaded** into the new app has to be finished first: run the restore script again until it's done.
-
-The new store keeps what it has until the next conversion replaces it, and still opens at `/new`. To switch again, start from the freeze.
+There's no going back, since today's app is gone. The backend still takes `switch-app go-back`, but never run it: it deletes everyone's calendar called Foyer from Google, and signing in, captures and weekly copies use today's store again, which no app shows.
 
 ## Trying it first
 
-On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar in today's app there; the new app refuses to. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies.
+On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. The app refuses to connect Google Calendar there. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies.
 
 On your computer, with the local household: set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`.

@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
@@ -206,7 +205,7 @@ test("two people write in one document at once, and see each other's words and c
 }, testInfo) => {
   const context = await browser.newContext(testInfo.project.use);
   const other = await context.newPage();
-  await signIn(other, housemate, newAppAddress);
+  await signIn(other, housemate);
   await expect(titleOf(other, "Today")).toBeVisible();
   await goTo(page, "Garden");
   await goTo(other, "Garden");

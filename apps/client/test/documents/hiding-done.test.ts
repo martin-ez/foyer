@@ -19,7 +19,7 @@ let made = 0;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new").open();
+  device = await new PretendDevice("/").open();
   holding = new Holding(device.editor, device.household);
   home = device.home;
   made = 0;

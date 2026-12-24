@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import { calendarHoldTakes, holdTakes } from "../../src/documents/frame/finger";
 import { dayFromNow, weekFromNow } from "../../web-checks/documents/days";
@@ -23,7 +22,7 @@ const [nextWeek] = weekFromNow(1);
 
 test.beforeEach(async ({ page }) => {
   test.skip(!hasColumns(page), "Only a wide screen has the week");
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
 });

@@ -1,4 +1,3 @@
-import { newAppAddress } from "@foyer/shared/documents";
 import { expect, type Page } from "@playwright/test";
 import { holdTakes } from "../../src/documents/frame/finger";
 import { holdingFingerOn, type Place } from "../../web-checks/documents/fingers";
@@ -10,7 +9,7 @@ const seeds = "Order seeds for spring";
 const pots = "Bring the lemon pots inside";
 
 test.beforeEach(async ({ page }) => {
-  await signIn(page, undefined, newAppAddress);
+  await signIn(page);
   await expect(titleOf(page, "Today")).toBeVisible();
   await addMadeUpPages(page);
   await goTo(page, "Garden");
