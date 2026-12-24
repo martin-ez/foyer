@@ -27,7 +27,6 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type DayPlace, type HeldRow, rowOver, whenHeldOn } from "../calendar/held-on-days";
 import { messages, named } from "../frame/messages";
-import { ask } from "../frame/questions";
 import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
 import type { Household } from "../household/household";
@@ -248,8 +247,7 @@ export class Moves {
     if (!this.canSend(ids)) messages.say("What’s in the Budget stays in the Budget");
   }
 
-  /** Deletes rows. Asks first when any of them has ink, which this app can't show. Calls `deleted`
-   *  once they are, and `undone` once someone undoes it. */
+  /** Deletes rows. Calls `deleted` once they are, and `undone` once someone undoes it. */
   delete(
     ids: readonly string[],
     { deleted, undone }: { deleted?: () => void; undone?: () => void } = {},
@@ -262,17 +260,8 @@ export class Moves {
       : rows.length === 1
         ? `${names} is deleted`
         : `${names} deleted`;
-    const go = () => {
-      const changes = rows.map((id) => change({ case: "delete", value: { id } }));
-      if (this.#do(changes, words, undone)) deleted?.();
-    };
-    if (!rows.some((id) => this.#view.hasInk(id))) return go();
-    ask({
-      title: `Delete ${names}?`,
-      words: `${rows.length === 1 ? "It has" : "They have"} handwriting in ${rows.length === 1 ? "it" : "them"}, which goes too.`,
-      stay: rows.length === 1 ? "Keep it" : "Keep them",
-      go: { title: rows.length === 1 ? "Delete it" : "Delete them", onPress: go },
-    });
+    const changes = rows.map((id) => change({ case: "delete", value: { id } }));
+    if (this.#do(changes, words, undone)) deleted?.();
   }
 
   /** The rows that move when someone takes hold of one: itself, or a heading with its lines, of

@@ -31,7 +31,6 @@ export class HouseholdView implements DatedHousehold {
   readonly #inside: ReadonlyMap<string, { items: Item[]; lines: Line[] }>;
   readonly #ticks: ReadonlyMap<string, readonly Tick[]>;
   readonly #changed: ReadonlyMap<string, readonly ChangedDate[]>;
-  readonly #withInk: ReadonlySet<string>;
   readonly #mentions: Map<string, readonly string[]>;
   #budget: Item | undefined;
 
@@ -48,7 +47,6 @@ export class HouseholdView implements DatedHousehold {
     this.#changed =
       same?.occurrence === rows.occurrence && before ? before.#changed : byItem(rows.occurrence);
     this.#mentions = same?.line === rows.line && before ? before.#mentions : new Map();
-    this.#withInk = new Set([...rows.drawing.values()].map(({ itemId }) => itemId));
   }
 
   /** Every item the member sees, the spaces among them. */
@@ -134,11 +132,6 @@ export class HouseholdView implements DatedHousehold {
           : byPosition(one, other),
       )
       .map(({ space }) => space);
-  }
-
-  /** Whether an item has ink stored on it. */
-  hasInk(itemId: string): boolean {
-    return this.#withInk.has(itemId);
   }
 
   /** The ticks a task has. */

@@ -101,8 +101,7 @@ export function setShared(act: Act, change: SpaceSetShared): void {
   const holds = finds(
     act.sql,
     `SELECT 1 FROM items WHERE parent_id = ?1 AND deleted_at IS NULL
-     UNION ALL SELECT 1 FROM lines WHERE parent_id = ?1 AND deleted_at IS NULL
-     UNION ALL SELECT 1 FROM drawings WHERE space_id = ?1`,
+     UNION ALL SELECT 1 FROM lines WHERE parent_id = ?1 AND deleted_at IS NULL`,
     space.id,
   );
   if (!change.shared && holds)

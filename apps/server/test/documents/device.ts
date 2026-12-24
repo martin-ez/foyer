@@ -19,12 +19,9 @@ import type {
   OtherEvent,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import type { Household, Member } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
-import type { Drawing } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import {
-  type Ink,
-  InkSchema,
   type PullReply,
   PullReplySchema,
   PullSchema,
@@ -82,7 +79,6 @@ export class Device {
   readonly drafts = new Map<string, BudgetDraft>();
   readonly draftChanges = new Map<string, BudgetDraftChange>();
   readonly versions = new Map<string, BudgetVersion>();
-  readonly drawings = new Map<string, Drawing>();
   readonly members = new Map<string, Member>();
   readonly googleConnections = new Map<string, GoogleConnection>();
   readonly otherCalendars = new Map<string, OtherCalendar>();
@@ -131,11 +127,6 @@ export class Device {
     return fromBinary(PullReplySchema, await this.store.pull(this.memberId, pull));
   }
 
-  /** The ink stored in an item's document. */
-  async ink(itemId: string): Promise<Ink> {
-    return fromBinary(InkSchema, await this.store.ink(this.memberId, itemId));
-  }
-
   /** The id of the member's Inbox, of the Budget, or of a space by its name. */
   space(named: SpaceKind.INBOX | SpaceKind.BUDGET | string): string {
     const found = [...this.items.values()].find(({ title, space }) =>
@@ -174,7 +165,6 @@ export class Device {
       drafts: sorted(this.drafts),
       draftChanges: sorted(this.draftChanges),
       versions: sorted(this.versions),
-      drawings: sorted(this.drawings),
       googleConnections: sorted(this.googleConnections),
       otherCalendars: sorted(this.otherCalendars),
       otherEvents: sorted(this.otherEvents),
@@ -236,9 +226,6 @@ export class Device {
       case "budgetVersion":
         this.versions.set(row.value.id, row.value);
         return;
-      case "drawing":
-        this.drawings.set(row.value.id, row.value);
-        return;
       case "googleConnection":
         this.googleConnections.set(row.value.memberId, row.value);
         return;
@@ -274,12 +261,9 @@ export class Device {
     if (this.items.get(id)?.space) {
       for (const item of this.items.values()) if (item.spaceId === id) lost.add(item.id);
       for (const line of this.lines.values()) if (line.spaceId === id) this.lines.delete(line.id);
-      for (const drawing of this.drawings.values()) {
-        if (drawing.spaceId === id) this.drawings.delete(drawing.id);
-      }
     }
     for (const lostId of lost) this.items.delete(lostId);
-    for (const each of [this.ticks, this.occurrences, this.statements, this.drawings]) {
+    for (const each of [this.ticks, this.occurrences, this.statements]) {
       for (const [key, { itemId }] of each) if (lost.has(itemId)) each.delete(key);
     }
   }
