@@ -1,6 +1,12 @@
+import { useLayoutEffect } from "react";
 import type { Design } from "./design";
+import { afterMoves } from "./stillness";
+import { widths } from "./tokens";
 
 const sheet = document.createElement("style");
+const tops: { colour: string }[] = [];
+let paper = "";
+let isAsked = false;
 
 const groove = `
   height: var(--groove); border-radius: var(--groove);
@@ -29,13 +35,14 @@ const sliders = `
   input[type="range"]::-moz-range-thumb { ${knob} }
 `;
 
-/** Gives the page around Foyer's own views the look of the design: the desk's colour behind them,
- *  the browser's own parts in the light or the dark, sliders among them, a ring around what the
- *  keyboard is on, and a tint over words someone selects. */
+/** Gives the page around Foyer's own views the look of the design: the colour of what's at the
+ *  window's edges, the browser's own parts in the light or the dark, sliders among them, a ring
+ *  around what the keyboard is on, and a tint over words someone selects. */
 export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "dark" | "lines">) {
   sheet.textContent = `
     :root { color-scheme: ${dark ? "dark" : "light"}; }
-    html, body { background-color: ${colours.desk}; }
+    html, body { background-color: ${colours.paper}; }
+    @media (min-width: ${widths.two}px) { html, body { background-color: ${colours.desk}; } }
     * { -webkit-tap-highlight-color: transparent; }
     ::selection { background-color: color-mix(in srgb, ${colours.focus} 26%, transparent); }
     :focus { outline: none; }
@@ -51,7 +58,38 @@ export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "d
     }
   `;
   if (!sheet.isConnected) document.head.append(sheet);
-  themeColour().content = colours.paper;
+  paper = colours.paper;
+  colourTop();
+}
+
+/** Says the colour of what's at the top of the window, once nothing moves, for a phone to give its
+ *  status bar. While several views do, the last one counts. For null it's the paper's. */
+export function useTopColour(colour: string | null) {
+  useLayoutEffect(() => {
+    if (colour === null) return;
+    const top = { colour };
+    tops.push(top);
+    colourTopOnceStill();
+    return () => {
+      tops.splice(tops.indexOf(top), 1);
+      colourTopOnceStill();
+    };
+  }, [colour]);
+}
+
+function colourTopOnceStill() {
+  if (isAsked) return;
+  isAsked = true;
+  requestAnimationFrame(() =>
+    afterMoves(() => {
+      isAsked = false;
+      colourTop();
+    }),
+  );
+}
+
+function colourTop() {
+  themeColour().content = tops.at(-1)?.colour ?? paper;
 }
 
 function themeColour(): HTMLMetaElement {

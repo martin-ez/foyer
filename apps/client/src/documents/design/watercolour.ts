@@ -26,6 +26,21 @@ export type Painting = {
 /** A transparent picture, four bytes a pixel, a pixel for every two points each way. */
 export type Picture = { width: number; height: number; data: Uint8ClampedArray };
 
+/** The colour a picture over `paper` has on average along one row, `share` of the way down it. */
+export function colourAlong({ width, height, data }: Picture, share: number, paper: string) {
+  const under = channelsOf(paper);
+  const row = Math.min(height - 1, Math.floor(share * height)) * width * 4;
+  const channel = (at: 0 | 1 | 2) => {
+    let sum = 0;
+    for (let pixel = row; pixel < row + width * 4; pixel += 4) {
+      const covers = (data[pixel + 3] ?? 0) / 255;
+      sum += (data[pixel + at] ?? 0) * covers + under[at] * 255 * (1 - covers);
+    }
+    return Math.round(sum / width);
+  };
+  return `#${[channel(0), channel(1), channel(2)].map((each) => each.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** A way of painting, such as in washes or in drops. */
 export type Look = keyof typeof looks;
 

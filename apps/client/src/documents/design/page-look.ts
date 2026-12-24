@@ -6,3 +6,6 @@ import type { Design } from "./design";
 export function lookOfPage({ dark }: Pick<Design, "colours" | "dark" | "lines">) {
   setStatusBarStyle(dark ? "light" : "dark");
 }
+
+/** Does nothing on the iPad, whose status bar lies over Foyer's own views. */
+export function useTopColour(_colour: string | null) {}

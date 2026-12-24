@@ -18,6 +18,7 @@ import type { Icon } from "../design/icons";
 import { useKeyboardHeight } from "../design/keyboard";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
+import { useTopColour } from "../design/page-look";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
 import { clipped, opensWithEnter } from "../design/views";
@@ -55,6 +56,7 @@ export function Search({
   const [showsAll, setShowsAll] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   useOpenThing("layer", true, onClose);
+  useTopColour(isWide ? null : colours.paper);
   const field = useRef<TextInputInstance>(null);
   useLayoutEffect(() => {
     if (field.current) typeIn(field.current);

@@ -2,15 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=a30fa2bf" />
     <style id="expo-reset">
       html,
       body {
         height: 100%;
-        background-color: #ece6da;
+        background-color: #fbf8f1;
+      }
+      @media (min-width: 700px) {
+        html,
+        body {
+          background-color: #ece6da;
+        }
       }
       body {
         overflow: hidden;

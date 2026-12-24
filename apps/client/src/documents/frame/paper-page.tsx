@@ -26,6 +26,7 @@ import { useCovered, useCoveredByMessage } from "./covered";
 import { PagePartsContext, useFading, usePart } from "./parts";
 import { Store } from "./store";
 import { TickButton } from "./tick-button";
+import { TopOfPage } from "./top-of-page";
 
 /** The page of a place or a space, or one of Settings' own: its name in large letters under its
  *  watercolour, whose shapes `seed` decides, with what's beside the name, such as the day, and
@@ -285,6 +286,7 @@ export function Page({
       }}
       style={StyleSheet.absoluteFill}
     >
+      {paint ? <TopOfPage {...paint} /> : null}
       <ScrollView
         ref={scroll}
         onScroll={scrolled}

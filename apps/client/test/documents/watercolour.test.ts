@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { watercolour } from "../../src/documents/design/tokens";
-import { type Painting, type Picture, paint } from "../../src/documents/design/watercolour";
+import {
+  colourAlong,
+  type Painting,
+  type Picture,
+  paint,
+} from "../../src/documents/design/watercolour";
 
 const { band, dab, open, ticked } = watercolour;
 const mix = { strength: 0.35, wet: 0.4, range: 0.4, variety: 1, shuffle: 0 };
@@ -35,6 +40,30 @@ describe("paint", () => {
     const chosen = paint(xmas, calm);
     expect(paint({ ...xmas, look: "wash" }, calm)).toEqual(chosen);
     expect(paint({ ...xmas, look: "blooms" }, calm)).not.toEqual(chosen);
+  });
+});
+
+describe("colourAlong", () => {
+  const clear = [0, 0, 0, 0];
+  const red = [255, 0, 0, 255];
+  const halfBlack = [0, 0, 0, 128];
+  const picture = {
+    width: 2,
+    height: 4,
+    data: new Uint8ClampedArray([clear, clear, red, red, red, clear, halfBlack, halfBlack].flat()),
+  };
+
+  it("is the paper's where nothing is painted", () => {
+    expect(colourAlong(picture, 0, "#FBF8F1")).toBe("#fbf8f1");
+  });
+
+  it("is the average of the row that far down", () => {
+    expect(colourAlong(picture, 0.25, "#FFFFFF")).toBe("#ff0000");
+    expect(colourAlong(picture, 0.5, "#FFFFFF")).toBe("#ff8080");
+  });
+
+  it("lets the paper through thin paint, down to the last row", () => {
+    expect(colourAlong(picture, 1, "#FFFFFF")).toBe("#7f7f7f");
   });
 });
 

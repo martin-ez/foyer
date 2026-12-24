@@ -13,6 +13,7 @@ import { Grain, grain } from "../design/grain";
 import { Motion } from "../design/motion";
 import { track } from "../design/moved-look";
 import { MovedView } from "../design/moved-view";
+import { useTopColour } from "../design/page-look";
 import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
@@ -42,7 +43,7 @@ import { WideMenu } from "./wide-menu";
  *  screen, the pages side by side with the menu beside them, and what opens over either. Back,
  *  Escape and a swipe from the left edge of a phone close what's open one thing at a time. */
 export function Frame({ library, places }: { library: Library; places: Places }) {
-  const { beside, sizes } = useDesign();
+  const { beside, colours, sizes } = useDesign();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const fit = fitOf(width);
@@ -53,6 +54,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const searched = useRef({ words: "", at: 0 });
   const menu = useMenu(sizes.menu);
   const { close: closeMenu } = menu;
+  useTopColour(isWide || menu.shown ? colours.desk : null);
   useLayoutEffect(() => {
     if (isWide) closeMenu();
   }, [isWide, closeMenu]);

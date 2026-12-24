@@ -1,9 +1,21 @@
 import { newAppAddress } from "@foyer/shared/documents";
-import { expect, test } from "@playwright/test";
-import { oneViewport } from "../browser";
+import { expect, type Page, test } from "@playwright/test";
+import { oneViewport, onlyPhone } from "../browser";
 import { saveScreenshot } from "../screenshot";
 import { member, signIn } from "../sign-in";
-import { bundleBuildTimeout, openAddress, openAddressOf, openNewApp, titleOf } from "./new-app";
+import {
+  bundleBuildTimeout,
+  goTo,
+  menuOf,
+  openAddress,
+  openAddressOf,
+  openMenu,
+  openNewApp,
+  rowOf,
+  stopTyping,
+  titleOf,
+} from "./new-app";
+import { addPictures, openedPicture, picturesOn } from "./photos";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 30_000);
@@ -30,6 +42,111 @@ test("the new app looks as its boards do in the dark", async ({ page }, testInfo
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await saveScreenshot(page, testInfo, "new-app-today-dark");
 });
+
+test(
+  "a page keeps clear of what the phone draws at its screen's edges, told only after it opened",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await openNewApp(page);
+    const { height = 0 } = page.viewportSize() ?? {};
+    const statusBar = 59;
+    const homeIndicator = 34;
+
+    const browser = await page.context().newCDPSession(page);
+    await browser.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: statusBar, bottom: homeIndicator },
+    });
+
+    const menu = page.getByRole("button", { name: "Open the menu" });
+    await expect.poll(async () => (await menu.boundingBox())?.y).toBeGreaterThanOrEqual(statusBar);
+    const add = await page.getByRole("button", { name: "Add something" }).boundingBox();
+    expect((add?.y ?? height) + (add?.height ?? 0)).toBeLessThanOrEqual(height - homeIndicator);
+    await saveScreenshot(page, testInfo, "new-app-clear-of-screen-edges");
+  },
+);
+
+test("the colour at the top of the page goes on into the phone's status bar", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await openNewApp(page);
+  await expectTopToGoOn(page);
+
+  for (const place of ["Inbox", "Garden", "Calendar"]) {
+    await openMenu(page);
+    await expectTopToGoOn(page, { to: 200 });
+    await menuOf(page).getByRole("button", { name: place }).click();
+    await expectTopToGoOn(page);
+  }
+  await goTo(page, "Today");
+  await rowOf(page, "Pay the plumber").click();
+  await expect(titleOf(page, "Pay the plumber")).toBeVisible();
+  const besideItsPaint = { from: 250 };
+  await expectTopToGoOn(page, besideItsPaint);
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expectTopToGoOn(page, besideItsPaint);
+  await page.goBack();
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await expectTopToGoOn(page);
+});
+
+test("what opens over a page gives the phone's status bar its colour too, until it closes", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await openNewApp(page);
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "Search" }).click();
+  const search = page.getByRole("dialog", { name: "Search" });
+  await expect(search.getByRole("textbox")).toBeFocused();
+  await expectTopToGoOn(page);
+  await search.getByRole("button", { name: "Close" }).click();
+  await expect(search).toBeHidden();
+  await expectTopToGoOn(page);
+
+  await goTo(page, "Garden");
+  await addPictures(page, "#7d9a63");
+  await stopTyping(page);
+  await picturesOn(page).click();
+  await expect(openedPicture(page)).toBeFocused();
+  await expectTopToGoOn(page);
+  await page.keyboard.press("Escape");
+  await expect(openedPicture(page)).toHaveCount(0);
+  await expectTopToGoOn(page);
+});
+
+async function expectTopToGoOn(
+  page: Page,
+  { from = 0, to = page.viewportSize()?.width ?? 0 }: { from?: number; to?: number } = {},
+) {
+  const clip = { x: from, y: 0, width: to - from, height: 1 };
+  const apart = async () => {
+    const top = await page.screenshot({ clip, scale: "css" });
+    return page.evaluate(furthestFromStatusBar, top.toString("base64"));
+  };
+  await expect.poll(apart).toBeLessThan(6);
+}
+
+async function furthestFromStatusBar(topOfPage: string): Promise<number> {
+  const picture = new Image();
+  picture.src = `data:image/png;base64,${topOfPage}`;
+  await picture.decode();
+  const canvas = new OffscreenCanvas(picture.width + 1, 1);
+  const context = canvas.getContext("2d");
+  const statusBar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!context || !statusBar) return Number.POSITIVE_INFINITY;
+  context.fillStyle = statusBar.content;
+  context.fillRect(picture.width, 0, 1, 1);
+  context.drawImage(picture, 0, 0);
+  const { data } = context.getImageData(0, 0, canvas.width, 1);
+  const apart = [0, 1, 2].map((channel) => {
+    const row = Array.from(data).filter((_, index) => index % 4 === channel);
+    const said = row.pop() ?? 0;
+    return Math.abs(row.reduce((sum, value) => sum + value, 0) / row.length - said);
+  });
+  return Math.max(...apart);
+}
 
 test("the new app's button signs in with Google and comes back to the new app", {
   tag: oneViewport,
