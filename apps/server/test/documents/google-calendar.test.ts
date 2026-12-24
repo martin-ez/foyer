@@ -1,4 +1,4 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { newId } from "@foyer/shared/documents";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { type Item, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -70,6 +70,18 @@ async function add(
   const id = newId();
   await make(device, itemCreate(id, parentId, { title, ...values }));
   return id;
+}
+
+async function rowsReadWhile(doing: () => Promise<void>): Promise<number> {
+  const queries = await runInDurableObject(theStore(), (_, { storage }) =>
+    vi.spyOn(storage.sql, "exec"),
+  );
+  await doing();
+  return runInDurableObject(theStore(), () => {
+    const cursors = queries.mock.results.map(({ value }) => value as SqlStorageCursor<never>);
+    queries.mockRestore();
+    return cursors.reduce((sum, { rowsRead }) => sum + rowsRead, 0);
+  });
 }
 
 async function called(device: Device, title: string): Promise<Item> {
@@ -1118,6 +1130,28 @@ describe("other calendars", () => {
     await ana.sync();
 
     expect([...ana.otherEvents.values()].map(({ title }) => title)).toEqual(["Busy"]);
+  });
+
+  it("isn't read again for each change sent to its member", async () => {
+    const eventCount = 200;
+    for (let added = 0; added < eventCount; added += 1) {
+      fakeGoogle.addEvent(work_, {
+        summary: "Standup",
+        start: { date: "2054-12-24" },
+        end: { date: "2054-12-25" },
+      });
+    }
+    await theStore().showOtherCalendar(ana.memberId, work_);
+    await work();
+    await ana.sync();
+    expect(ana.otherEvents.size).toBeGreaterThan(eventCount);
+
+    const title = "Buy milk";
+    await add(home, title, {}, ben);
+    const rowsRead = await rowsReadWhile(() => ana.sync());
+
+    expect([...ana.items.values()].map((item) => item.title)).toContain(title);
+    expect(rowsRead).toBeLessThan(eventCount);
   });
 
   it("goes once it's gone from the member's account", async () => {

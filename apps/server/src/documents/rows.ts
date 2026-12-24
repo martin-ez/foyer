@@ -479,7 +479,7 @@ const sources: readonly Source[] = [
     time_zone: string;
   }>({
     table: "other_events",
-    from: "other_events JOIN other_calendars ON other_calendars.id = other_events.calendar_id",
+    from: "other_events CROSS JOIN other_calendars ON other_calendars.id = other_events.calendar_id",
     columns: `other_events.id, other_events.calendar_id, other_events.title, other_events.starts,
       other_events.ends, other_events.time_zone`,
     seen: "other_calendars.member_id = ?1",
