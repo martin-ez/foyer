@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { householdCookieName, readCookie } from "./cookies";
-import type { Documents } from "./documents/documents";
+import type { Documents } from "./documents";
 import { isLocalAddress, isLocalBackend } from "./local";
 
 /** The name of the one household a deployment holds. */

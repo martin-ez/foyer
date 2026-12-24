@@ -1,0 +1,51 @@
+import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { pictureAt } from "@foyer/shared";
+import type { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
+import { householdOf } from "./households";
+import { householdOfCall, sessionIn, signedInMember } from "./signed-in";
+
+const full =
+  "Pictures already take all the room the household keeps for them. Deleted ones give their room back after 30 days.";
+
+/** Keeps the pictures members upload. */
+export const pictureService: ServiceImpl<typeof PictureService> = {
+  async upload({ pictureId, picture, thumbnail }, context) {
+    const member = await signedInMember(context);
+    const uploaded = await householdOfCall(context).keepPicture(member.id, {
+      pictureId,
+      picture,
+      thumbnail,
+    });
+    if (uploaded === "full") throw new ConnectError(full, Code.ResourceExhausted);
+    if (uploaded !== "uploaded") throw new ConnectError(uploaded.refused, Code.InvalidArgument);
+    return {};
+  },
+};
+
+/** Answers a request for one of the pictures' files, or gives null for any other. A file
+ *  goes only to a member who sees a line that shows it, as a JPEG they keep for good. Anyone else
+ *  gets the same 404 as for one that doesn't exist. */
+export async function handlePictureFiles(request: Request): Promise<Response | null> {
+  const { pathname } = new URL(request.url);
+  const asked = pictureAt(pathname);
+  if (!asked) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  const session = await sessionIn(request);
+  if (!session) return notThere(401);
+  const bytes = await householdOf(request).picture(session.member.id, asked.pictureId, asked.file);
+  if (!bytes) return notThere(404);
+  const headers = new Headers({
+    "Content-Type": "image/jpeg",
+    "Content-Length": String(bytes.length),
+    "Cache-Control": "private, max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff",
+  });
+  if (session.cookie) headers.append("Set-Cookie", session.cookie);
+  return new Response(request.method === "HEAD" ? null : bytes, { headers });
+}
+
+function notThere(status: number): Response {
+  return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+}

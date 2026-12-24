@@ -2,13 +2,13 @@ import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { newId, titleLimit } from "@foyer/shared/documents";
+import { newId, titleLimit } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/households";
 import { backendUrl, captureClient, requestBackend } from "./backend";
-import { Device, itemCreate } from "./documents/device";
-import { closeApps, OpenApp, signIn } from "./documents/open-app";
+import { Device, itemCreate } from "./device";
+import { closeApps, OpenApp, signIn } from "./open-app";
 
 const alex = "member@example.com";
 const sam = "housemate@example.com";

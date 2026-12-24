@@ -12,7 +12,7 @@ import {
   googleAccountFor,
   googleClient,
   googleSignInAddress,
-} from "./google";
+} from "./google-client";
 import {
   householdNamed,
   householdNameOf,

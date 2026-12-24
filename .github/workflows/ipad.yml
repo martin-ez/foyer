@@ -124,7 +124,7 @@ jobs:
             pnpm --filter @foyer/server dev >> "$RUNNER_TEMP/backend.log" 2>&1 &
             until curl -sf -o /dev/null "http://localhost:8787/auth/dev?email=you@example.com&app=ipad"; do sleep 1; done
           }
-          flows=(ios-checks/documents)
+          flows=(ios-checks)
           for try in 1 2; do
             if [ "$try" = 2 ]; then start_the_household_afresh; fi
             passed=true

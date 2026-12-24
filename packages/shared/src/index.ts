@@ -1,19 +1,218 @@
+export {
+  type ChangeValue,
+  change,
+  type DocumentRow,
+  documentRows,
+  type ItemHolds,
+  newRow,
+  placeAfter,
+  titleAndRest,
+  turnIntoItem,
+  turnsIntoText,
+} from "./actions";
+export { budgetKindName, budgetKinds, budgetRule } from "./budget";
+export {
+  atStart,
+  changeAmount,
+  changeDue,
+  changeOften,
+  changeOwed,
+  changePaidByHand,
+  headingToItem,
+  itemToHeading,
+  type KindRows,
+  leaveBudgetItem,
+  moveBack,
+  moveToKind,
+  newBudgetHeading,
+  newBudgetItem,
+} from "./budget-actions";
+export {
+  asBudgetKind,
+  type BudgetItemValue,
+  budgetItemProblem,
+  budgetItemValue,
+  everyBudgetKind,
+  isDated,
+  isPayable,
+  monthlyAmount,
+  showsOnDays,
+} from "./budget-item";
+export {
+  type BudgetPart,
+  type BudgetReading,
+  type BudgetSection,
+  billsInOrder,
+  budgetStrip,
+  nextDue,
+  type PlanValue,
+  partsOf,
+  placeInBudget,
+  readBudget,
+  workOutDebt,
+} from "./budget-plan";
+export {
+  connectionCodeFrom,
+  connectionCodeLetters,
+  connectionNameLimit,
+  connectionNameProblem,
+} from "./connection";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "./dates";
+export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
+export {
+  type Clock,
+  comingUp,
+  type DatedHousehold,
+  type DatedItem,
+  type DayHolds,
+  datesBetween,
+  holdsOn,
+  onToday,
+} from "./days";
+export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "./debt";
+export {
+  changesBackTo,
+  draftNameLimit,
+  draftNameProblem,
+  dueFrom,
+  latestStatements,
+} from "./draft";
+export {
+  type DraftMark,
+  draftedValue,
+  impliedByKind,
+  inDraft,
+  type LaidDraft,
+  layDraft,
+  openDrafts,
+  undoInDraft,
+} from "./drafting";
+export {
+  defaultMemberColour,
+  defaultPaint,
+  type MemberColour,
+  memberColours,
+  mixPaint,
+  type PaintValue,
+  paintProblem,
+} from "./household";
 export { isId, newId } from "./id";
 export {
-  firstOccurrence,
+  dayOf,
+  hasTime,
+  iconProblem,
+  isTimeZone,
+  lastDayOf,
+  limitTitle,
+  movedTo,
+  timeOf,
+  titleLimit,
+  titleProblem,
+  type WhenValue,
+  whenProblem,
+} from "./item";
+export {
   formatRepeat,
+  moveDates,
+  parseRepeat,
+  repeatCountLimit,
+  repeatFromGoogle,
+  repeatOn,
+} from "./item-repeat";
+export { jpegSize } from "./jpeg";
+export { linkAlone, linkChoices, mentionsOf } from "./links";
+export {
+  amountTyped,
+  amountWords,
+  minorDigits,
+  readAmount,
+  roundAmountWords,
+  titleAndAmount,
+} from "./money";
+export { isHeading, moveRows, moveRowsToEnd, movesAlong, stepOf, stepRows } from "./moving";
+export {
+  type BudgetOften,
+  budgetOftens,
+  budgetRepeat,
+  oftenOf,
+  repeatOnceDue,
+} from "./often";
+export {
+  byPosition,
+  isPosition,
+  orderBetween,
+  positionAtEnd,
+  positionsInOrder,
+} from "./order";
+export {
+  type PictureFile,
+  pictureFilesProblem,
+  pictureLimits,
+  pictureStorageLimit,
+} from "./picture";
+export {
+  addAt,
+  addOver,
+  addTaskOn,
+  inTimeZone,
+  moveDate,
+  moveToSpace,
+  putOn,
+  putOnPage,
+} from "./planning";
+export {
+  datesBefore,
+  datesOf,
+  firstOccurrence,
   type MonthlyOn,
   nextDate,
   occurrenceAfter,
-  parseRepeat,
-  type RepeatFrom,
   type RepeatRule,
   type SeriesRule,
   type Weekday,
   weekdayOn,
   weekdays,
 } from "./repeat";
+export {
+  countedFrom,
+  countedIn,
+  datesPassed,
+  endingBy,
+  isSameRule,
+  onceRepeating,
+  type RepeatEnd,
+  type Repeating,
+  readyRules,
+  repeatingOf,
+  waysInMonth,
+  withDayTurned,
+} from "./repeating";
+export {
+  type Asked,
+  askedIn,
+  bestFirst,
+  type FoundBy,
+  foldWords,
+  inDocument,
+  placeOfWords,
+  type WordsPlace,
+} from "./searching";
+export {
+  afterTick,
+  beforeTick,
+  type ChangedDate,
+  currentOccurrence,
+  type OccurrenceValue,
+  occurrenceOf,
+  occurrencesAfter,
+  occurrencesBetween,
+  repeatProblem,
+  repeatsFromTick,
+  repeatsOn,
+  type SeriesHistory,
+  type SeriesItem,
+} from "./series";
+export { changeLaterOnes, makeTask, moveAll, ownItem } from "./series-actions";
 export {
   defaultSpaceColour,
   isSpaceColour,
@@ -27,7 +226,65 @@ export {
   spaceNameLimit,
   spaceNameProblem,
 } from "./space-name";
+export {
+  buildsOn,
+  deviceParameter,
+  holdLifetime,
+  idsChangedBy,
+  limitsLiftAt,
+  needsConnection,
+  pictureAt,
+  picturePath,
+  syncCloseCodes,
+  syncPath,
+  typingsPerSecond,
+} from "./sync";
+export {
+  itemMark,
+  itemsLinkedIn,
+  joinTexts,
+  linkedItem,
+  plainText,
+  readText,
+  type TextRun,
+  textLimit,
+  textOf,
+  textProblem,
+  webAddress,
+  webMark,
+  writeText,
+} from "./text";
 export { dayIn, isTimeOfDay, minutesIntoDay, minutesOf, timeOfDay } from "./time";
+export { shownIn } from "./time-zone";
+export { type Things, takesBack, type Undoing } from "./undoing";
+export { takesBackInDraft } from "./undoing-drafts";
+export {
+  endingOn,
+  lasting,
+  lengthOf,
+  startingAt,
+  startingOn,
+  usualLength,
+  withoutTime,
+} from "./when";
+export {
+  addPicture,
+  addRow,
+  addTask,
+  type DocumentRows,
+  holdsWords,
+  joinToAbove,
+  leaveRow,
+  openLine,
+  type PictureValue,
+  putInside,
+  type RowKind,
+  stopTask,
+  takeOut,
+  turnRow,
+  typedStart,
+  type Written,
+} from "./writing";
 
 /** The product name, as the backend's status gives it. */
 export const appName = "Foyer";

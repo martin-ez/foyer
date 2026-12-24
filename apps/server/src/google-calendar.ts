@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { answerAsFakeGoogle } from "./fake-google";
-import { type GoogleClient, googleClient, readIdToken } from "./google";
+import { type GoogleClient, googleClient, readIdToken } from "./google-client";
 
 /** The permission Foyer asks for to make and use calendars: only those it creates itself. */
 export const calendarScope = "https://www.googleapis.com/auth/calendar.app.created";

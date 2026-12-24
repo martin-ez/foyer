@@ -1,6 +1,6 @@
 # Motion checks
 
-Playwright measurements of how smoothly the web app moves, one `*.motion.ts` file in `documents/` for each part of the app, run by `pnpm --filter @foyer/client check-motion`. It exports the web app as deploys do, since the development build is several times slower, and measures it in a phone's viewport with the page's main thread slowed 4×, about a phone's speed, and in an iPad's at this computer's. [Development](../../../docs/development.md#checking-the-app) explains its backend.
+Playwright measurements of how smoothly the web app moves, one `*.motion.ts` file for each part of the app, run by `pnpm --filter @foyer/client check-motion`. It exports the web app as deploys do, since the development build is several times slower, and measures it in a phone's viewport with the page's main thread slowed 4×, about a phone's speed, and in an iPad's at this computer's. [Development](../../../docs/development.md#checking-the-app) explains its backend.
 
 CI doesn't run them, and their numbers depend on the computer: compare a change against `main` on the same computer, one run after the other, with nothing else busy.
 
@@ -54,4 +54,4 @@ It opens a tab of its own in the phone's Chrome, at its own speed, and closes it
 
 `measure(name, { prepare, act, arrived })`, from the `test` in `measure.ts`, measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `arrived` expects where the move ends, so a move that went nowhere fails rather than measuring nothing. When the move starts with a hold, `hold` is how long the app waits before it takes hold: import it from the app, such as `holdTakes` from `frame/finger.ts`, rather than the longer time the check's finger rests.
 
-Each check signs in to a household of its own and fills it with made-up pages, with `signIn` and `addMadeUpPages` from the web checks. Its moves share that household, so one that changes it, such as ticking a task, puts it back in `prepare`. The web checks' other helpers, such as those in `documents/app.ts` and `documents/fingers.ts`, find and touch things here too.
+Each check signs in to a household of its own and fills it with made-up pages, with `signIn` and `addMadeUpPages` from the web checks. Its moves share that household, so one that changes it, such as ticking a task, puts it back in `prepare`. The web checks' other helpers, such as those in `app.ts` and `fingers.ts`, find and touch things here too.

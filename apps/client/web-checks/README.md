@@ -6,7 +6,7 @@ Playwright checks of the whole web app, one `*.check.ts` file each, run by `pnpm
 
 CI doesn't run the web checks, and no change needs them to pass: they're a tool, worth their few minutes only where they check what nothing else does. Run one when your change could break the flow it covers in a way the unit tests can't see: what another device sees after a change, working offline, gestures such as drags, swipes and pinches, moving between views, or what differs between the iPad's viewport and the phone's. Logic a unit test can cover needs a unit test instead, and how a view looks needs a look at the view against its boards.
 
-The checks are in `documents/`. Each file is named after the part of the app it checks, such as `writing`, `pictures` or `calendar`, and each check's name says what it does, such as "an item opens from its row, and Back returns to the same line and place". Search the checks for the words of the flow you changed, such as `grep -n "drag" apps/client/web-checks/documents/*.check.ts`, and run only what you find, by file name or with `--grep "<name>"`. Don't run them all unless the change could break any of them: that takes about 10 minutes, as long as a command may run in a cloud session's foreground.
+Each file is named after the part of the app it checks, such as `writing`, `pictures` or `calendar`, and each check's name says what it does, such as "an item opens from its row, and Back returns to the same line and place". Search the checks for the words of the flow you changed, such as `grep -n "drag" apps/client/web-checks/*.check.ts`, and run only what you find, by file name or with `--grep "<name>"`. Don't run them all unless the change could break any of them: that takes about 10 minutes, as long as a command may run in a cloud session's foreground.
 
 ## When a check fails
 
@@ -19,13 +19,13 @@ A run that's stopped can leave its backend running on port 8788, and the next ru
 Add one only for a flow that's easy to break unnoticed and hard to confirm any other way, such as a change reaching another device. Every check is code to keep up to date as the views change, so most changes add none.
 
 - **Viewports:** a check whose behaviour doesn't depend on the screen, such as how a change syncs or what a form refuses, takes the tag `oneViewport` from `browser.ts` and runs in the iPad's only. One of layout, gestures or anything the phone does differently runs in both. A check of what only one of them does, such as columns or a swipe from a phone's edge, takes `onlyWide` or `onlyPhone`.
-- **Opening the app:** `openApp` from `documents/app.ts` signs in, opens Today and fills the check's own household with made-up pages, as **Settings > Add made-up pages** does. It gives the page's connection, with `goOffline` and `comeBack`.
+- **Opening the app:** `openApp` from `app.ts` signs in, opens Today and fills the check's own household with made-up pages, as **Settings > Add made-up pages** does. It gives the page's connection, with `goOffline` and `comeBack`.
 - **Signing in** without the made-up pages, or as a second person: use `signIn` from `sign-in.ts`, as one of the members listed there, the only ones the checks' backend at `http://localhost:8788` lets in. It signs in to a household of the check's own, named by `checksHousehold()` after the check's id. A check that needs two people signs both in to the same household.
 - **A check expects only what it made.** Its household starts empty, but for the members' Inboxes and the Budget, and nothing else changes it. A check that depends on a date, such as a week some weeks ahead, works whichever month that week falls in.
 - **Another device** is a page in a browser context of its own, signed in to the same household. If what it shows after a change times out, look at the check's trace, kept with `--trace retain-on-failure`: a long delay is a bug to file, not a timing to wait out.
 - **Waiting for a change to be saved:** wait on what shows it, with Playwright's own `expect`, or with `expect.poll` and short, even `intervals`, such as `[100]`. Its usual intervals grow to a second, so each wait can lose up to that long.
 - **Something moving,** such as an item's name on its way to its page: record until it has arrived and ask for one position on the way, not a number of frames: a busy machine draws fewer.
-- **After a move:** expect what the move brings, such as the new page's title, then wait with `untilNothingMoves` from `documents/app.ts` before measuring or touching anything. Scroll to a row before recording a move that starts from it, since a tap scrolls to it first.
+- **After a move:** expect what the move brings, such as the new page's title, then wait with `untilNothingMoves` from `app.ts` before measuring or touching anything. Scroll to a row before recording a move that starts from it, since a tap scrolls to it first.
 - **Finding things:** by role and text, as a person would, such as `getByRole("button", { name: "Sign out" })`, never by the page's structure or styles, which change as views follow the design.
 - **Screenshots:** save what a check shows with `saveScreenshot` from `screenshot.ts`, into `screenshots/`.
 - Code that runs only on the iPad, such as a file with a `.web.ts` sibling, never runs in these checks.
@@ -40,7 +40,7 @@ The helpers are beside the checks: `app.ts` (opening the app, moving around, wri
 
 ## Hooks in development builds
 
-`window.foyerDocuments.sync` is the device's sync itself (`src/documents/sync/sync.ts`): its `state` says what the app shows, and `make` and `write` do what a person would. `window.foyerDocuments.signOut()` signs out. Production builds have neither.
+`window.foyerDocuments.sync` is the device's sync itself (`src/sync/sync.ts`): its `state` says what the app shows, and `make` and `write` do what a person would. `window.foyerDocuments.signOut()` signs out. Production builds have neither.
 
 ## Export checks
 

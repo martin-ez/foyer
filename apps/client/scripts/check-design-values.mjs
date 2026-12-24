@@ -1,11 +1,11 @@
 // `pnpm --filter @foyer/client check-design-values [folder]`, which `pnpm check` runs, fails when
 // code in src/, or the folder given, writes a colour, font, type size, spacing, corner, line width,
-// or a move's duration, curve or spring of its own outside documents/design/, in place of tokens.
+// or a move's duration, curve or spring of its own outside design/, in place of tokens.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const source = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, "..", "src"));
-const designFolder = path.join(source, "documents", "design");
+const designFolder = path.join(source, "design");
 
 const rules = [
   { name: "a colour", pattern: /#[0-9a-fA-F]{3,8}\b|["'`](rgba?|hsla?)\(/ },
@@ -54,7 +54,7 @@ for (const file of sourceFiles(source)) {
 if (found.length > 0) {
   console.error(found.join("\n"));
   console.error(
-    `\n${found.length} value(s) belong in documents/design/: use its tokens and styles, adding a token there first if the design needs a new one.`,
+    `\n${found.length} value(s) belong in design/: use its tokens and styles, adding a token there first if the design needs a new one.`,
   );
   process.exit(1);
 }

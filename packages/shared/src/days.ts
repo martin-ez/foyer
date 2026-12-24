@@ -1,0 +1,235 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
+import { showsOnDays } from "./budget-item";
+import type { Item, Tick } from "./gen/foyer/documents/v1/item_pb";
+import { SpaceKind } from "./gen/foyer/documents/v1/space_pb";
+import { dayOf, lastDayOf, movedTo, timeOf, type WhenValue } from "./item";
+import {
+  currentOccurrence,
+  type OccurrenceValue,
+  occurrencesBetween,
+  type SeriesHistory,
+} from "./series";
+import { minutesIntoDay } from "./time";
+import { shownIn } from "./time-zone";
+
+/** The day it is somewhere, and its time zone, an IANA name such as "Europe/Madrid". */
+export type Clock = { today: string; timeZone: string };
+
+/** What decides which days a household's items are on, as one member sees them. */
+export type DatedHousehold = {
+  items: Iterable<Item>;
+  /** The spaces people made, in the member's order, without the archived ones. */
+  spaces: readonly Item[];
+  item: (id: string) => Item | undefined;
+  historyOf: (itemId: string) => SeriesHistory;
+  ticksOf: (itemId: string) => readonly Tick[];
+  /** The occurrence a tick on a task is for now: its own, or of what it's inside. */
+  occurrenceOf: (item: Item, clock: Clock) => string;
+};
+
+/** One date an item is on. */
+export type DatedItem = OccurrenceValue & {
+  item: Item;
+  /** When it is, as the clock shows it, with the first day it's on and the last. */
+  shown: WhenValue;
+  first: string;
+  last: string;
+  /** The occurrence a tick on it is for, and the tick it has. */
+  ticksFor: string;
+  tick: Tick | null;
+  /** Whether it's a later date of something that repeats than the one it's on now. */
+  isToCome: boolean;
+  /** Where a calendar has it: at an hour, across several days, among the tasks of a day, or by its
+   *  name on that day. */
+  place: "hour" | "days" | "task" | "name";
+};
+
+/** What a day of the calendar holds: what has an hour, what's named above the hours, and the tasks
+ *  with only that day. */
+export type DayHolds<Dated = DatedItem> = { hours: Dated[]; names: Dated[]; tasks: Dated[] };
+
+/** Every date something is on from a day to another, in the order they start, with those a repeating
+ *  task was ticked for. Things without a time go by their space. */
+export function datesBetween(
+  household: DatedHousehold,
+  clock: Clock,
+  from: string,
+  to: string,
+): DatedItem[] {
+  const rank = spaceRank(household);
+  return datedItems(household)
+    .flatMap((item) => datesOf(household, clock, item, from, to))
+    .sort(
+      (one, other) =>
+        compare(one.first, other.first) ||
+        compare(timeOf(one.shown.starts), timeOf(other.shown.starts)) ||
+        rank(one.item) - rank(other.item) ||
+        compare(one.item.id, other.item.id),
+    );
+}
+
+/** What a day holds of `dates`, such as those `datesBetween` gives. */
+export function holdsOn<Dated extends Pick<DatedItem, "first" | "last" | "place">>(
+  dates: readonly Dated[],
+  day: string,
+): DayHolds<Dated> {
+  const on = dates.filter(({ first, last }) => first <= day && day <= last);
+  const placed = (place: DatedItem["place"]) => on.filter((date) => date.place === place);
+  return {
+    hours: placed("hour"),
+    names: [...placed("name"), ...placed("days")],
+    tasks: placed("task"),
+  };
+}
+
+/** What's on Today, in order: late tasks, the oldest first, then what starts today at a time, then
+ *  the other tasks and what isn't one, both by space. A task ticked today stays in its place, and
+ *  one that repeats is there once, however many of its dates went by. */
+export function onToday(household: DatedHousehold, clock: Clock): DatedItem[] {
+  const rank = spaceRank(household);
+  const { today } = clock;
+  const part = (date: DatedItem) =>
+    date.last < today
+      ? 0
+      : date.first === today && timeOf(date.shown.starts) !== ""
+        ? 1
+        : date.item.task
+          ? 2
+          : 3;
+  return datedItems(household)
+    .flatMap((item) => todayOf(household, clock, item))
+    .sort((one, other) => {
+      const [mine, its] = [part(one), part(other)];
+      const byTime = compare(one.shown.starts, other.shown.starts);
+      const bySpace = rank(one.item) - rank(other.item);
+      return (
+        mine - its || (mine < 2 ? byTime : bySpace || byTime) || compare(one.item.id, other.item.id)
+      );
+    });
+}
+
+/** What's coming up of what was made on the calendar for a space, the next first. Something that
+ *  repeats is there once, on its next date. What's past isn't, unless it's a task still to do. */
+export function comingUp(household: DatedHousehold, clock: Clock, spaceId: string): DatedItem[] {
+  const next: DatedItem[] = [];
+  for (const item of household.items) {
+    if (item.parentId !== spaceId || item.position !== "" || !item.when) continue;
+    const current = currentOf(household, clock, item);
+    if (!current) continue;
+    const date = dateOf(household, clock, item, current, current);
+    if (date.tick === null && (item.task || date.last >= clock.today)) next.push(date);
+  }
+  return next.sort(
+    (one, other) =>
+      compare(one.shown.starts, other.shown.starts) || compare(one.item.id, other.item.id),
+  );
+}
+
+function datedItems(household: DatedHousehold): Item[] {
+  return [...household.items].filter((item) => {
+    if (!item.when || item.space || !showsOnDays(item)) return false;
+    return household.item(item.spaceId)?.space?.archived === false;
+  });
+}
+
+function datesOf(
+  household: DatedHousehold,
+  clock: Clock,
+  item: Item,
+  from: string,
+  to: string,
+): DatedItem[] {
+  const history = household.historyOf(item.id);
+  const { timeZone } = clock;
+  const found = occurrencesBetween(item, history, { from, to, timeZone });
+  const known = new Set(found.map(({ occurrence }) => occurrence));
+  const ticked = tickedDates(household, item).filter(({ occurrence }) => !known.has(occurrence));
+  if (found.length + ticked.length === 0) return [];
+  const current = currentOf(household, clock, item);
+  return [...found, ...ticked]
+    .map((value) => dateOf(household, clock, item, value, current))
+    .filter(({ first, last }) => first <= to && last >= from);
+}
+
+function todayOf(household: DatedHousehold, clock: Clock, item: Item): DatedItem[] {
+  const { today, timeZone } = clock;
+  const isToday = ({ doneAt }: Tick) => {
+    const at = doneAt ? minutesIntoDay(timestampMs(doneAt), today, timeZone) : 0;
+    return at >= 0 && at < wholeDay;
+  };
+  const stays = ({ tick }: DatedItem) => tick === null || isToday(tick);
+  const on = datesOf(household, clock, item, today, today).filter(stays);
+  if (!item.task) return on;
+  const current = currentOf(household, clock, item);
+  const past = [...(current ? [current] : []), ...tickedDates(household, item)]
+    .map((value) => dateOf(household, clock, item, value, current))
+    .filter((date) => date.last < today && stays(date));
+  const late = past.find(({ tick }) => tick === null) ?? past.at(-1);
+  if (!late) return on;
+  return late.tick ? [late, ...on.filter(({ tick }) => tick !== null)] : [late];
+}
+
+function dateOf(
+  household: DatedHousehold,
+  clock: Clock,
+  item: Item,
+  { occurrence, when }: OccurrenceValue,
+  current: OccurrenceValue | null,
+): DatedItem {
+  const shown = shownIn(when, clock.timeZone);
+  const [first, last] = [dayOf(shown.starts), lastDayOf(shown)];
+  const ticksFor = !item.task || occurrence ? occurrence : household.occurrenceOf(item, clock);
+  const ticks = item.task ? household.ticksOf(item.id) : [];
+  return {
+    item,
+    occurrence,
+    when,
+    shown,
+    first,
+    last,
+    ticksFor,
+    tick: ticks.find((tick) => tick.occurrence === ticksFor) ?? null,
+    isToCome: current !== null && occurrence > current.occurrence,
+    place:
+      first !== last ? "days" : timeOf(shown.starts) !== "" ? "hour" : item.task ? "task" : "name",
+  };
+}
+
+function currentOf(
+  household: DatedHousehold,
+  { today, timeZone }: Clock,
+  item: Item,
+): OccurrenceValue | null {
+  return currentOccurrence(item, household.historyOf(item.id), today, timeZone);
+}
+
+function tickedDates(household: DatedHousehold, item: Item): OccurrenceValue[] {
+  const { when, repeat, task } = item;
+  if (!when || !task || repeat === "") return [];
+  const moved = new Map(
+    [...(household.historyOf(item.id).changed ?? [])].map((date) => [date.occurrence, date.when]),
+  );
+  return household
+    .ticksOf(item.id)
+    .filter(({ occurrence }) => occurrence !== "")
+    .map(({ occurrence }) => ({
+      occurrence,
+      when: moved.get(occurrence) ?? movedTo(when, occurrence),
+    }));
+}
+
+function spaceRank(household: DatedHousehold): (item: Item) => number {
+  const ranks = new Map(household.spaces.map(({ id }, index) => [id, index]));
+  return ({ spaceId }) => {
+    const rank = ranks.get(spaceId);
+    if (rank !== undefined) return rank;
+    const isInbox = household.item(spaceId)?.space?.kind === SpaceKind.INBOX;
+    return ranks.size + (isInbox ? 1 : 0);
+  };
+}
+
+const wholeDay = 24 * 60;
+
+function compare(one: string, other: string): number {
+  return one < other ? -1 : one > other ? 1 : 0;
+}

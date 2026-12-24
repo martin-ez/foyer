@@ -39,7 +39,7 @@
             "paths": {
               "react-native": {
                 "importNames": ["Button"],
-                "message": "Use the buttons in apps/client/src/documents/design/button.tsx, which follow the design."
+                "message": "Use the buttons in apps/client/src/design/button.tsx, which follow the design."
               }
             }
           }

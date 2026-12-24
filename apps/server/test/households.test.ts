@@ -2,7 +2,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { Code, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { deviceParameter, newId, syncPath } from "@foyer/shared/documents";
+import { deviceParameter, newId, syncPath } from "@foyer/shared";
 import {
   ConnectingApp,
   GoogleCalendarService,
@@ -22,8 +22,8 @@ import {
   sessionClient,
   sessionCookieSetBy,
 } from "./backend";
-import { Device } from "./documents/device";
-import { signIn } from "./documents/open-app";
+import { Device } from "./device";
+import { signIn } from "./open-app";
 
 afterEach(async () => {
   fakeGoogle.reset();

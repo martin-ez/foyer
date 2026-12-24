@@ -42,7 +42,7 @@ It does this three times, each from a new sign-in, and the table at the end give
 
 An open that doesn't get there within two minutes fails, with the page's errors. Each open is kept as a line of `results/opens.jsonl`, with the version it opened. `OPEN_REPEATS=5` makes each open five times. Arguments go to `playwright test`, such as `--grep "weak signal"`.
 
-`documents/opening.open.ts` says what the app is opened with and when its page shows. `measure.ts` makes and times the opens, and `versions.ts` says which versions a run opens.
+`opening.open.ts` says what the app is opened with and when its page shows. `measure.ts` makes and times the opens, and `versions.ts` says which versions a run opens.
 
 ## What it doesn't see
 

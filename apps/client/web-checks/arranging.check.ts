@@ -1,0 +1,130 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  bundleBuildTimeout,
+  goTo,
+  hasColumns,
+  menuOf,
+  openApp,
+  rowOf,
+  stopTyping,
+  tapIn,
+  titleOf,
+  untilNothingMoves,
+} from "./app";
+import { holdingFingerOn, type Place } from "./fingers";
+import { saveScreenshot } from "./screenshot";
+
+const seeds = "Order seeds for spring";
+const pots = "Bring the lemon pots inside";
+const beds = "Beds for next year";
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  await openApp(page);
+  await goTo(page, "Garden");
+});
+
+test("a held line goes where it's dragged, and Undo brings it back", async ({ page }, testInfo) => {
+  const finger = await holdingFingerOn(page);
+  const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
+  await finger.hold(from);
+  await finger.drag({ x: from.x, y: to.y - 30 }, 320);
+  await saveScreenshot(page, testInfo, "row-held");
+  await finger.lift();
+  await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
+});
+
+test("a held line dragged to a space, in the menu or along the bottom of a phone, goes there", async ({
+  page,
+}) => {
+  const finger = await holdingFingerOn(page);
+  await finger.hold(await middleOf(page, seeds));
+  const home = hasColumns(page)
+    ? menuOf(page).getByRole("button", { name: "Home" })
+    : page.getByRole("group", { name: "Move to a space" }).getByText("Home");
+  await expect(home).toBeVisible();
+  const box = await home.boundingBox();
+  await finger.drag({ x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + 4 }, 480);
+  await finger.lift();
+  await expect(page.getByRole("status")).toContainText(`“${seeds}” is in Home`);
+  await expect(rowOf(page, seeds)).toHaveCount(0);
+  await goTo(page, "Home");
+  await expect(rowOf(page, seeds)).toBeAttached();
+});
+
+test("lines held and let go are chosen, and are deleted together", async ({ page }, testInfo) => {
+  const finger = await holdingFingerOn(page);
+  await finger.hold(await middleOf(page, seeds));
+  await finger.lift();
+  const tools = page.getByRole("toolbar", { name: "Chosen lines" });
+  await expect(tools.getByText("1 selected")).toBeVisible();
+  const other = await middleOf(page, beds);
+  await page.touchscreen.tap(other.x, other.y);
+  await expect(tools.getByText("2 selected")).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "chosen");
+
+  await tools.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("status")).toContainText("2 lines deleted");
+  expect(await itemsInOrder(page)).toEqual([pots]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
+});
+
+test("Ctrl Z takes back what was typed, then the line moved before it", async ({ page }) => {
+  const finger = await holdingFingerOn(page);
+  const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
+  await finger.hold(from);
+  await finger.drag({ x: from.x, y: to.y - 30 }, 320);
+  await finger.lift();
+  await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
+
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" Nor the roses.");
+  await page.keyboard.press("Control+z");
+  await expect(page.locator("textarea:focus")).toHaveValue(/except the pots\.$/);
+  await stopTyping(page);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
+});
+
+test("an item is linked by its name, and says where it's mentioned", async ({ page }, testInfo) => {
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" See @boiler");
+  const list = page.getByRole("listbox", { name: "What to link" });
+  await expect(list.getByRole("option", { name: /Boiler service/ })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "linking");
+  await page.keyboard.press("Enter");
+  await stopTyping(page);
+
+  await page.getByRole("link", { name: "Boiler service" }).click();
+  await expect(titleOf(page, "Boiler service")).toBeVisible();
+  const mentions = page.getByRole("group", { name: "Mentioned in" });
+  await expect(mentions.getByRole("link", { name: "Garden" })).toBeAttached();
+  await page.goBack();
+  await expect(titleOf(page, "Garden")).toBeVisible();
+});
+
+async function middleOf(page: Page, name: string): Promise<Place> {
+  const box = await rowOf(page, name).boundingBox();
+  if (!box) throw new Error(`“${name}” isn't on the page.`);
+  return { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
+}
+
+function itemsInOrder(page: Page): Promise<string[]> {
+  const rows = page.getByRole("link", { name: new RegExp(`^(${[seeds, pots, beds].join("|")})`) });
+  return rows.evaluateAll(
+    (all, names) => {
+      const top = (row: Element) => row.getBoundingClientRect().top;
+      return all
+        .toSorted((a, b) => top(a) - top(b))
+        .map((row) => names.find((name) => row.ariaLabel?.startsWith(name)) ?? "");
+    },
+    [seeds, pots, beds],
+  );
+}

@@ -1,7 +1,7 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { type AuthService, LoginState } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
-import { connectionNameOf } from "../documents/connection-service";
+import { connectionNameOf } from "../connection-service";
 import { householdOfCall } from "../signed-in";
 import { actWithKey } from "./acting";
 

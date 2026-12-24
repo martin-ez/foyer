@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { titleOf } from "../web-checks/documents/app";
+import { titleOf } from "../web-checks/app";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
 import { current, deploy } from "./versions";

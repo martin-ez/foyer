@@ -5,7 +5,7 @@ import {
   debtRateProblem,
   readBudget,
   workOutDebt as workOutItem,
-} from "@foyer/shared/documents";
+} from "@foyer/shared";
 import {
   BudgetKind,
   type DebtStatement,
