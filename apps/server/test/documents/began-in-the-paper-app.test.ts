@@ -1,4 +1,4 @@
-import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../../src/fake-google";
 import { captureClient, sessionClient } from "../backend";
@@ -6,6 +6,7 @@ import { restore } from "../copies";
 import { Device, theStore } from "./device";
 import { Account, work } from "./google";
 import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
+import { startAgainFrom } from "./stored-ink";
 
 const minute = 60_000;
 const switchedAt = Date.UTC(2054, 11, 18, 17, 30);
@@ -32,21 +33,15 @@ afterEach(async () => {
 const bearer = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 
 const lastStorageChangeBeforeGoogleForAll = 6;
+const tablesMadeSince = ["connections", "connection_requests", "connection_usage"];
 
 async function setBackToTheSwitch(): Promise<void> {
   await runInDurableObject(theStore(), (_, { storage: { kv, sql } }) => {
-    sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeBeforeGoogleForAll);
+    for (const table of tablesMadeSince) sql.exec(`DROP TABLE ${table}`);
     sql.exec("UPDATE household SET google_calendar = 0");
-    const madeSince = sql
-      .exec<{ type: string; name: string }>(
-        `SELECT type, name FROM sqlite_master WHERE sql IS NOT NULL AND type != 'index'
-           AND name LIKE 'search_%' OR name = 'lines_with_pictures' ORDER BY type DESC`,
-      )
-      .toArray();
-    for (const { type, name } of madeSince) sql.exec(`DROP ${type} ${name}`);
     kv.put("switched", { at: switchedAt });
   });
-  await evictDurableObject(theStore());
+  await startAgainFrom(lastStorageChangeBeforeGoogleForAll);
 }
 
 describe("a household that began in the paper app", () => {
@@ -81,7 +76,7 @@ describe("a household that began in the paper app", () => {
   });
 });
 
-describe("a household that starts in the new app", () => {
+describe("a household that never had the paper app", () => {
   it("signs in, captures with a key and can turn on Google Calendar from the first day", async () => {
     await reset();
     const ana = await signIn("member@example.com");

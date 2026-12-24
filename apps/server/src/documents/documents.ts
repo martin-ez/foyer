@@ -9,11 +9,7 @@ import {
   PushSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
-import {
-  InkSchema,
-  PullReplySchema,
-  PullSchema,
-} from "@foyer/shared/gen/foyer/documents/v1/row_pb";
+import { PullReplySchema, PullSchema } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import {
   type DeviceMessage,
   DeviceMessageSchema,
@@ -28,10 +24,18 @@ import type { LiveSession, Member } from "../sessions";
 import { finds } from "./act";
 import { captureTask } from "./capture";
 import { applyChanges } from "./changes";
+import type {
+  Acted,
+  Acting,
+  Asking,
+  Connection,
+  LoggedIn,
+  MadeKey,
+  ShareUsed,
+} from "./connections";
 import type { AccessGiven, Connected } from "./google/access";
 import { Google } from "./google/google";
 import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
-import { inkOf } from "./ink";
 import { isDailyLimit } from "./limits";
 import { Live, send } from "./live";
 import { migrate, migrations } from "./migrations";
@@ -311,12 +315,91 @@ export class Documents extends DurableObject<Env> {
     return captured;
   }
 
+  /** Has a program with a checked name wait for a member to approve its code. Null when too many
+   *  wait already. */
+  async askToConnect(name: string): Promise<Asking | null> {
+    this.#refuseWhileRestoring();
+    const asking = await this.#signIns.connections.ask(name);
+    await this.#wakeInTime();
+    return asking;
+  }
+
+  /** What became of the code that was shown with a key, or null once neither works. */
+  async loggedIn(key: string): Promise<LoggedIn | null> {
+    this.#refuseWhileRestoring();
+    return this.#signIns.connections.loggedIn(key);
+  }
+
+  /** What the program that shows a code is called, and the code as it shows it, or null when the
+   *  code doesn't work any more. */
+  lookUpCode(code: string): { name: string; code: string } | null {
+    this.#refuseWhileRestoring();
+    return this.#signIns.connections.lookUp(code);
+  }
+
+  /** Connects the program that shows a code as a member, whose days are those of a checked time
+   *  zone. False when the code doesn't work any more. */
+  async approveCode(memberId: string, code: string, timeZone: string): Promise<boolean> {
+    this.#check(memberId);
+    const approved = this.#signIns.connections.approve(code, memberId, timeZone);
+    await this.#wakeInTime();
+    return approved;
+  }
+
+  /** Turns down the program that shows a code. False when the code doesn't work any more. */
+  declineCode(code: string): boolean {
+    this.#refuseWhileRestoring();
+    return this.#signIns.connections.decline(code);
+  }
+
+  /** Makes a connection with a checked name and time zone for a member, and gives its key. */
+  async makeConnection(memberId: string, name: string, timeZone: string): Promise<MadeKey> {
+    this.#check(memberId);
+    const made = await this.#signIns.connections.make(memberId, name, timeZone);
+    await this.#wakeInTime();
+    return made;
+  }
+
+  /** A member's connections: those that work, last used first, then those they removed. */
+  connectionsOf(memberId: string): Connection[] {
+    this.#check(memberId);
+    return this.#signIns.connections.of(memberId);
+  }
+
+  /** Removes one of a member's connections, whose key stops working. */
+  async removeConnection(memberId: string, connectionId: string): Promise<void> {
+    this.#check(memberId);
+    this.#signIns.connections.remove(memberId, connectionId);
+    await this.#wakeInTime();
+  }
+
+  /** Has a connection that a member removed work again. False when it's erased. */
+  restoreConnection(memberId: string, connectionId: string): boolean {
+    this.#check(memberId);
+    return this.#signIns.connections.restore(memberId, connectionId);
+  }
+
+  /** Who a connection's key acts for, and as which connection. */
+  connectionStatus(key: string): Promise<Acted<Omit<Acting, "storage">>> {
+    return this.#act(key, ({ member, connection }) => ({ member, connection }));
+  }
+
+  /** Removes the connection a key belongs to. Gives its name. */
+  removeOwnConnection(key: string): Promise<Acted<{ name: string }>> {
+    return this.#act(key, ({ storage, member, connection }) => {
+      this.#signIns.connections.remove(member.id, connection.id, storage.sql);
+      return { name: connection.name };
+    });
+  }
+
   /** What the household counts itself towards its limits: the live updates devices have sent today,
-   *  by UTC, and the bytes its pictures take. */
-  ownUse(): { liveUpdates: number; pictures: number } {
+   *  by UTC, the bytes its pictures take, and what its connections used today of their share. */
+  ownUse(): { liveUpdates: number; pictures: number; connections: ShareUsed } {
+    const now = Date.now();
     return {
-      liveUpdates: this.#live.updatesToday(Date.now()),
+      liveUpdates: this.#live.updatesToday(now),
       pictures: picturesSize(this.#sql),
+      connections: this.#signIns.connections.usedToday(now),
     };
   }
 
@@ -336,12 +419,6 @@ export class Documents extends DurableObject<Env> {
     const { cursor, spaceId } = fromBinary(PullSchema, pull);
     const reply = pullRows(this.#sql, memberId, { cursor: Number(cursor), spaceId });
     return toBinary(PullReplySchema, reply);
-  }
-
-  /** The ink stored in an item's document, as an encoded `Ink`: none for one the member can't see. */
-  ink(memberId: string, itemId: string): Uint8Array {
-    this.#check(memberId);
-    return toBinary(InkSchema, inkOf(this.#sql, memberId, itemId));
   }
 
   /** Finds what a member is looking for among what they can see. */
@@ -428,8 +505,9 @@ export class Documents extends DurableObject<Env> {
     this.ctx.abort("Restarting to roll back.");
   }
 
-  /** Gives the store a new generation, after it's restored, and closes every connection, so devices
-   *  connect again and download everything. Returns the new generation. */
+  /** Gives the store a new generation, after it's restored, and closes every device's connection, so
+   *  they connect again and download everything. Programs that act as members have to be connected
+   *  again too. Returns the new generation. */
   async startNewGeneration(): Promise<string> {
     const generation = this.#renewGeneration();
     await this.#wakeInTime();
@@ -462,9 +540,9 @@ export class Documents extends DurableObject<Env> {
     return this.#backups.asked();
   }
 
-  /** Erases what was deleted long enough ago, once a day while there's anything to erase later,
-   *  keeps members' Google calendars in step, copies the store to R2 when a copy is due, and indexes
-   *  what search needs. Does nothing while a copy is being loaded. */
+  /** Erases what was deleted long enough ago, once a day while there's anything to erase later, and
+   *  the connections and codes that ended, keeps members' Google calendars in step, copies the store
+   *  to R2 when it's due, and indexes for search. Does nothing while a copy is being loaded. */
   override async alarm(): Promise<void> {
     if (this.#loader.isLoading) return;
     const { kv } = this.ctx.storage;
@@ -476,10 +554,18 @@ export class Documents extends DurableObject<Env> {
         kv.delete(eraseAt);
       });
     }
+    this.#signIns.connections.erase(now);
     await this.#google.run();
     await this.#backups.work();
     await this.#searchIndex.run();
     await this.#wakeInTime();
+  }
+
+  async #act<Answer>(key: string, call: (as: Acting) => Answer): Promise<Acted<Answer>> {
+    this.#refuseWhileRestoring();
+    const acted = await this.#signIns.connections.act(key, call);
+    await this.#wakeInTime();
+    return acted;
   }
 
   async #answer(
@@ -550,6 +636,7 @@ export class Documents extends DurableObject<Env> {
     if (this.#loader.isLoading) return;
     const times = [
       this.#nextErasure(),
+      this.#signIns.connections.nextAt(),
       this.#google.nextAt(),
       this.#backups.nextAt(),
       this.#searchIndex.nextAt(),
@@ -594,6 +681,7 @@ export class Documents extends DurableObject<Env> {
   #renewGeneration(): string {
     const generation = newId();
     this.#sql.exec("UPDATE household SET generation = ?", generation);
+    this.#signIns.connections.endAll();
     this.#live.closeAll(1012, "The household was restored.", Date.now());
     return generation;
   }

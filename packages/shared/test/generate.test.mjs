@@ -45,13 +45,13 @@ function generate() {
   });
 }
 
-function generatedPage() {
-  return path.join(copy, "src/gen/foyer/page/v1/page_pb.ts");
+function generatedMember() {
+  return path.join(copy, "src/gen/foyer/member/v1/member_pb.ts");
 }
 
 function generateAndMark() {
   expect(generate().status).toBe(0);
-  appendFileSync(generatedPage(), marker);
+  appendFileSync(generatedMember(), marker);
 }
 
 function setGeneratorVersion(version) {
@@ -65,7 +65,7 @@ test("writes the contracts' TypeScript when there's none", runsBuf, () => {
   const run = generate();
 
   expect(run.status).toBe(0);
-  expect(readFileSync(generatedPage(), "utf8")).toContain("export const PageSchema");
+  expect(readFileSync(generatedMember(), "utf8")).toContain("export const MemberSchema");
 });
 
 test("leaves the TypeScript untouched when nothing it's made from changed", runsBuf, () => {
@@ -75,18 +75,18 @@ test("leaves the TypeScript untouched when nothing it's made from changed", runs
 
   expect(run.status).toBe(0);
   expect(run.stdout).toContain("up to date");
-  expect(readFileSync(generatedPage(), "utf8")).toContain(marker);
+  expect(readFileSync(generatedMember(), "utf8")).toContain(marker);
 });
 
 test("writes the TypeScript again when a contract changes", runsBuf, () => {
   generateAndMark();
-  appendFileSync(path.join(copy, "proto/foyer/page/v1/page.proto"), "\nmessage Probe {}\n");
+  appendFileSync(path.join(copy, "proto/foyer/member/v1/member.proto"), "\nmessage Probe {}\n");
 
   expect(generate().status).toBe(0);
 
-  const page = readFileSync(generatedPage(), "utf8");
-  expect(page).toContain("export const ProbeSchema");
-  expect(page).not.toContain(marker);
+  const member = readFileSync(generatedMember(), "utf8");
+  expect(member).toContain("export const ProbeSchema");
+  expect(member).not.toContain(marker);
 });
 
 test("writes the TypeScript again when Buf's configuration changes", runsBuf, () => {
@@ -95,7 +95,7 @@ test("writes the TypeScript again when Buf's configuration changes", runsBuf, ()
 
   expect(generate().status).toBe(0);
 
-  expect(readFileSync(generatedPage(), "utf8")).not.toContain(marker);
+  expect(readFileSync(generatedMember(), "utf8")).not.toContain(marker);
 });
 
 test("writes the TypeScript again when the generator's version changes", runsBuf, () => {
@@ -104,14 +104,14 @@ test("writes the TypeScript again when the generator's version changes", runsBuf
 
   expect(generate().status).toBe(0);
 
-  expect(readFileSync(generatedPage(), "utf8")).not.toContain(marker);
+  expect(readFileSync(generatedMember(), "utf8")).not.toContain(marker);
 });
 
 test("fails with Buf's error when a contract doesn't parse", runsBuf, () => {
-  appendFileSync(path.join(copy, "proto/foyer/page/v1/page.proto"), "\nmessage Broken {\n");
+  appendFileSync(path.join(copy, "proto/foyer/member/v1/member.proto"), "\nmessage Broken {\n");
 
   const run = generate();
 
   expect(run.status).not.toBe(0);
-  expect(run.stderr).toContain("page.proto");
+  expect(run.stderr).toContain("member.proto");
 });

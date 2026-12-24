@@ -8,7 +8,7 @@ import {
   openMenu,
   titleOf,
   wayBackFrom,
-} from "../../web-checks/documents/new-app";
+} from "../../web-checks/documents/app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -28,7 +28,7 @@ test("turns the month", async ({ page, measure }) => {
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const middle = height / 2;
 
-  await measure("turns the new app's month with a swipe", {
+  await measure("turns the month with a swipe", {
     prepare: async () => {
       if (await toToday.isVisible()) await toToday.tap();
       await expect(titleOf(page, monthName(0))).toBeVisible();
@@ -50,7 +50,7 @@ test("goes from the month to three days, and turns them", async ({ page, measure
   const finger = await fingerOn(page);
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
 
-  await measure("goes from the new app's month to three days", {
+  await measure("goes from the month to three days", {
     prepare: async () => {
       await show("Month").tap();
       await expect(page.getByRole("button", { name: "The month after" })).toBeVisible();
@@ -58,7 +58,7 @@ test("goes from the month to three days, and turns them", async ({ page, measure
     act: () => show("Week").tap(),
     arrived: () => expect(page.getByRole("button", { name: "The days after" })).toBeVisible(),
   });
-  await measure("turns the new app's three days with a swipe", {
+  await measure("turns the three days with a swipe", {
     prepare: async () => {
       if (await toToday.isVisible()) await toToday.tap();
       await expect(headingOf(0)).toBeInViewport();
@@ -77,7 +77,7 @@ test("opens a day from the month, and turns it", async ({ page, measure }) => {
   const isOnMonth = () => titleOf(page, today).isHidden();
   const open = () => page.getByRole("link", { name: new RegExp(`^${today} `) }).tap();
 
-  await measure("opens a day from the new app's month", {
+  await measure("opens a day from the month", {
     responseBudget: { phone: 260 },
     prepare: async () => {
       if (!(await isOnMonth())) await page.goBack();
@@ -87,7 +87,7 @@ test("opens a day from the month, and turns it", async ({ page, measure }) => {
     act: open,
     arrived: () => expect(titleOf(page, today)).toBeVisible(),
   });
-  await measure("goes back to the new app's month from a day", {
+  await measure("goes back to the month from a day", {
     prepare: async () => {
       if (await isOnMonth()) await open();
       await expect(titleOf(page, today)).toBeVisible();
@@ -99,7 +99,7 @@ test("opens a day from the month, and turns it", async ({ page, measure }) => {
     },
   });
   if (await isOnMonth()) await open();
-  await measure("turns the new app's day", {
+  await measure("turns the day", {
     prepare: async () => {
       if (await titleOf(page, tomorrow).isVisible()) await turn(page, "before");
       await expect(titleOf(page, today)).toBeVisible();
@@ -116,7 +116,7 @@ test("holds something over a day's hours", async ({ page, measure }) => {
   const sofa = page.getByRole("link", { name: /^Sofa delivery/ });
   const undo = page.getByRole("button", { name: "Undo" });
 
-  await measure("moves something over the hours of the new app's day", {
+  await measure("moves something over the hours of the day", {
     hold: calendarHoldTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();

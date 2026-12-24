@@ -9,11 +9,11 @@ import {
   menuOf,
   openAddress,
   openAddressOf,
+  openApp,
   openMenu,
-  openNewApp,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
 
 const account = `dev:${member}`;
 
@@ -23,17 +23,17 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   test.setTimeout(bundleBuildTimeout + 60_000);
   const theSwitch = switchOf(page, "Google Calendar");
   const others = othersRow(page);
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   await expect(theSwitch).not.toBeChecked();
   await theSwitch.scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "new-app-google-off");
+  await saveScreenshot(page, testInfo, "google-off");
 
   await theSwitch.click();
   await page.getByRole("link", { name: "Continue with another account" }).click();
   await expect(page.getByRole("alert")).toHaveText(/another Google account/);
   await expect(theSwitch).not.toBeChecked();
-  await saveScreenshot(page, testInfo, "new-app-google-other-account");
+  await saveScreenshot(page, testInfo, "google-other-account");
 
   await theSwitch.click();
   await continueAtGoogle(page);
@@ -51,12 +51,12 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await switchOf(page, "Football").click();
   await expect(switchOf(page, "Football")).toBeChecked();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-other-calendars");
+  await saveScreenshot(page, testInfo, "other-calendars");
   await page.goBack();
   await expect(others).toContainText("1 of 3 shown");
   await untilNothingMoves(page);
   await theSwitch.scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "new-app-google-on");
+  await saveScreenshot(page, testInfo, "google-on");
 
   await inGoogle(page, async (google) => {
     await google
@@ -73,12 +73,12 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await expect(page.getByText("Google has stopped letting Foyer in")).toBeVisible();
   await expect(others).toHaveCount(0);
   await theSwitch.scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "new-app-google-stopped");
+  await saveScreenshot(page, testInfo, "google-stopped");
   await openMenu(page);
   const gear = menuOf(page).getByRole("button", { name: /^Settings.*needs connecting again/ });
   await expect(gear).toBeVisible();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-menu-google-stopped");
+  await saveScreenshot(page, testInfo, "menu-google-stopped");
   await gear.click();
   await page.getByRole("button", { name: "Connect again" }).click();
   await continueAtGoogle(page);
@@ -87,7 +87,7 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await openAddressOf(page, "Carol rehearsal");
   await expect(page.getByRole("note")).toContainText("Bring the blue folder.");
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-google-description");
+  await saveScreenshot(page, testInfo, "google-description");
 
   await page.goto("/settings");
   await theSwitch.click();
@@ -108,7 +108,7 @@ test("Google Calendar turns on and off, with a person's other calendars and Goog
   await expect(others).toContainText("0 of 3 shown");
   await untilNothingMoves(page);
   await theSwitch.scrollIntoViewIfNeeded();
-  await saveScreenshot(page, testInfo, "new-app-google-refused");
+  await saveScreenshot(page, testInfo, "google-refused");
   await openMenu(page);
   await expect(menuOf(page).getByRole("button", { name: "Settings", exact: true })).toBeVisible();
 });
@@ -118,7 +118,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
 }, testInfo) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
   const { iso, title, longDay } = tomorrow();
-  await openNewApp(page);
+  await openApp(page);
   await goTo(page, "Settings");
   await switchOf(page, "Google Calendar").click();
   await continueAtGoogle(page);
@@ -138,17 +138,17 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await openMonth(page);
   await expect(theDay).toHaveAccessibleName(/1 event$/);
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-month-without-other-calendars");
+  await saveScreenshot(page, testInfo, "month-without-other-calendars");
 
   await page.goto("/other-calendars");
   await inMonth.click();
   await expect(inMonth).toBeChecked();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-other-calendars-in-month");
+  await saveScreenshot(page, testInfo, "other-calendars-in-month");
   await openMonth(page);
   await expect(theDay).toHaveAccessibleName(/2 events$/);
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-month-other-calendars");
+  await saveScreenshot(page, testInfo, "month-other-calendars");
   await openAddress(page, iso);
   await expect(titleOf(page, title)).toBeVisible();
   const call = page
@@ -158,7 +158,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
   await expect(closed).toBeVisible();
   await call.scrollIntoViewIfNeeded();
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-day-other-calendars");
+  await saveScreenshot(page, testInfo, "day-other-calendars");
 
   const spoken = (await call.getAttribute("aria-label")) ?? "";
   const { x = 0, y = 0 } = (await call.boundingBox()) ?? {};
@@ -179,7 +179,7 @@ test("the calendar shows events from other Google calendars, only to read", asyn
     `https://calendar.google.com/calendar/r/day/${year}/${month}/${day}`,
   );
   await untilNothingMoves(page);
-  await saveScreenshot(page, testInfo, "new-app-other-event");
+  await saveScreenshot(page, testInfo, "other-event");
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toBeHidden();
 

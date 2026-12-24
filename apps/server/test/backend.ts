@@ -2,7 +2,6 @@ import { env, exports, withEnv } from "cloudflare:workers";
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { CaptureService } from "@foyer/shared/gen/foyer/capture/v1/capture_pb";
-import { ImageService } from "@foyer/shared/gen/foyer/image/v1/image_pb";
 import { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { vi } from "vitest";
 import worker from "../src/index";
@@ -48,15 +47,9 @@ export function captureClient(at: CalledAt = {}) {
   return createClient(CaptureService, backendTransport(at));
 }
 
-/** Calls the backend's image service, in binary as the apps do. */
-export function imageClient(at: CalledAt = {}) {
-  return createClient(ImageService, backendTransport(at, true));
-}
-
-function backendTransport({ baseUrl = backendUrl, settings }: CalledAt = {}, binary = false) {
+function backendTransport({ baseUrl = backendUrl, settings }: CalledAt) {
   return createConnectTransport({
     baseUrl,
-    useBinaryFormat: binary,
     fetch: (input, init) =>
       settings
         ? requestBackendWith(settings, input.toString(), {

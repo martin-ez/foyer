@@ -1,47 +1,78 @@
-import { runInDurableObject } from "cloudflare:test";
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { newId } from "@foyer/shared/documents";
-import { StrokeInput, StrokeTool } from "@foyer/shared/gen/foyer/documents/v1/ink_pb";
 import { theStore } from "./device";
 
-/** Stores a drawing of one stroke that a member drew, in an item's document or on the Calendar. */
-export async function drawAs(memberId: string, spaceId: string, itemId = "") {
+/** The last storage change of a store that still kept the paper app's ink. */
+export const lastStorageChangeWithInk = 9;
+
+/** Where a drawing was: in an item's document, or only in a space, as a calendar page's was. */
+export type DrawnOn = { spaceId: string; itemId?: string };
+
+/** A drawing as the store kept it, with its one stroke. */
+export function drawnOn({ spaceId, itemId }: DrawnOn) {
   const drawing = {
     id: newId(),
-    itemId,
-    spaceId,
+    item_id: itemId ?? null,
+    space_id: spaceId,
     width: 700,
     height: 400,
     guides: "dots",
-    date: itemId === "" ? "2026-12-22" : "",
+    date: itemId ? "" : "2026-12-22",
     under: "Bins",
+    seq: 1,
   };
-  const drawnAt = Date.UTC(2026, 11, 1);
   const stroke = {
     id: newId(),
-    drawingId: drawing.id,
-    drawnBy: memberId,
-    drawnAt: timestampFromMs(drawnAt),
-    input: StrokeInput.PENCIL,
-    tool: StrokeTool.PEN,
+    drawing_id: drawing.id,
+    drawn_by: newId(),
+    drawn_at: Date.UTC(2026, 11, 1),
+    input: 1,
+    tool: 1,
     colour: 0x2a3b4c,
     size: 2,
-    samples: new Uint8Array([1, 2, 3]),
+    samples: new Uint8Array([1, 2, 3]).buffer,
   };
-  await runInDurableObject(theStore(), (_, { storage: { sql } }) => {
-    sql.exec("UPDATE household SET last_seq = last_seq + 1");
-    sql.exec(
-      `INSERT INTO drawings (id, item_id, space_id, width, height, guides, date, under, seq)
-       SELECT ?, nullif(?, ''), ?, ?, ?, ?, ?, ?, last_seq FROM household`,
-      ...[drawing.id, itemId, spaceId, drawing.width, drawing.height],
-      ...[drawing.guides, drawing.date, drawing.under],
-    );
-    sql.exec(
-      `INSERT INTO strokes (id, drawing_id, drawn_by, drawn_at, input, tool, colour, size, samples)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ...[stroke.id, drawing.id, memberId, drawnAt, stroke.input, stroke.tool],
-      ...[stroke.colour, stroke.size, stroke.samples.buffer],
-    );
-  });
   return { drawing, stroke };
+}
+
+/** Starts the store again as it was after an earlier storage change, with ink in these places, so
+ *  that it runs the later ones. */
+export async function startAgainFrom(
+  storageChange: number,
+  places: readonly DrawnOn[] = [],
+): Promise<void> {
+  await runInDurableObject(theStore(), (_, { storage: { sql } }) => {
+    sql.exec("DELETE FROM migrations WHERE number > ?", storageChange);
+    dropWhatSearchKeeps(sql);
+    sql.exec(`
+      CREATE TABLE drawings (
+        id TEXT PRIMARY KEY, item_id TEXT, space_id TEXT NOT NULL, width REAL NOT NULL,
+        height REAL NOT NULL, guides TEXT NOT NULL, date TEXT NOT NULL, under TEXT NOT NULL,
+        seq INTEGER NOT NULL
+      );
+      CREATE TABLE strokes (
+        id TEXT PRIMARY KEY, drawing_id TEXT NOT NULL, drawn_by TEXT NOT NULL,
+        drawn_at INTEGER NOT NULL, input INTEGER NOT NULL, tool INTEGER NOT NULL,
+        colour INTEGER NOT NULL, size REAL NOT NULL, samples BLOB NOT NULL
+      )`);
+    for (const { drawing, stroke } of places.map(drawnOn)) {
+      for (const [table, row] of Object.entries({ drawings: drawing, strokes: stroke })) {
+        const values = Object.values(row);
+        sql.exec(`INSERT INTO ${table} VALUES (${values.map(() => "?").join(", ")})`, ...values);
+      }
+    }
+  });
+  await evictDurableObject(theStore());
+}
+
+function dropWhatSearchKeeps(sql: SqlStorage): void {
+  const kept = sql
+    .exec<{ type: string; name: string }>(
+      `SELECT type, name FROM sqlite_master
+       WHERE type = 'trigger' OR (type = 'table' AND name LIKE 'search_%')
+         OR name = 'lines_with_pictures'
+       ORDER BY type DESC`,
+    )
+    .toArray();
+  for (const { type, name } of kept) sql.exec(`DROP ${type} ${name}`);
 }

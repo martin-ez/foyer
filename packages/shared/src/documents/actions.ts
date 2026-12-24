@@ -84,8 +84,8 @@ export function titleAndRest(
 }
 
 /** What decides whether an item has to stay one, beside its own values: whether it holds any item
- *  or line, was ever ticked, has stored ink, or has a link to it from anywhere. */
-export type ItemHolds = { rows: boolean; ticks: boolean; ink: boolean; links: boolean };
+ *  or line, was ever ticked, or has a link to it from anywhere. */
+export type ItemHolds = { rows: boolean; ticks: boolean; links: boolean };
 
 /** Whether an item turns back into a line of text once a person leaves it: it isn't a task, a space
  *  or a budget item, has no date, icon or description from Google, and holds nothing. A device can't
@@ -96,7 +96,7 @@ export function turnsIntoText(
 ): boolean {
   if (item.task || item.when || item.icon !== "" || item.googleDescription !== "") return false;
   if (item.space || item.budget) return false;
-  return !(holds.rows || holds.ticks || holds.ink || holds.links);
+  return !(holds.rows || holds.ticks || holds.links);
 }
 
 function textInside(parentId: string, text: string): ChangeValue[] {

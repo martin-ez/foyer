@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
 import { calendarHoldTakes, holdTakes } from "../../src/documents/frame/finger";
-import { dayFromNow, weekFromNow } from "../../web-checks/documents/days";
 import {
   addMadeUpPages,
   fingerOn,
@@ -10,7 +9,8 @@ import {
   pageOf,
   rowOf,
   titleOf,
-} from "../../web-checks/documents/new-app";
+} from "../../web-checks/documents/app";
+import { dayFromNow, weekFromNow } from "../../web-checks/documents/days";
 import { headingOf, hourTall, openCalendar, pointAt } from "../../web-checks/documents/week";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
@@ -34,7 +34,7 @@ test("turns the week, and shows the month in its place", async ({ page, measure 
   await openCalendar(page);
   const finger = await fingerOn(page);
 
-  await measure("turns the new app's week with a swipe", {
+  await measure("turns the week with a swipe", {
     prepare: async () => {
       const toToday = pageOf(page, "Calendar").getByRole("button", { name: "Today", exact: true });
       if (await toToday.isVisible()) await toToday.tap();
@@ -47,7 +47,7 @@ test("turns the week, and shows the month in its place", async ({ page, measure 
     },
     arrived: () => expect(rowOf(page, nextWeek?.long ?? "")).toBeInViewport(),
   });
-  await measure("goes from the new app's week to the month", {
+  await measure("goes from the week to the month", {
     prepare: async () => {
       await showWeek.tap();
       await expect(page.getByRole("button", { name: "The week after" })).toBeVisible();
@@ -63,7 +63,7 @@ test("opens a day beside the week", async ({ page, measure }) => {
   const close = page.getByRole("button", { name: `Close ${today.title}` });
   const heading = await headingOf(page, today);
 
-  await measure("opens a day beside the new app's week", {
+  await measure("opens a day beside the week", {
     prepare: async () => {
       if (await day.isVisible()) await close.tap();
       await expect(day).toBeHidden();
@@ -71,7 +71,7 @@ test("opens a day beside the week", async ({ page, measure }) => {
     act: () => page.touchscreen.tap(heading.x, heading.y),
     arrived: () => expect(day).toBeVisible(),
   });
-  await measure("closes a day beside the new app's week", {
+  await measure("closes a day beside the week", {
     prepare: async () => {
       if (await day.isHidden()) {
         const { x, y } = await headingOf(page, today);
@@ -90,7 +90,7 @@ test("holds something over the week and Today's hours", async ({ page, measure }
   const plumber = hours.getByRole("link", { name: "Pay the plumber" });
   const carry = await carrierOf(page);
 
-  await measure("gives a task its time on the new app's Today", {
+  await measure("gives a task its time on Today", {
     hold: holdTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();
@@ -105,7 +105,7 @@ test("holds something over the week and Today's hours", async ({ page, measure }
 
   await openCalendar(page);
   const boiler = page.getByRole("link", { name: /^Boiler service/ });
-  await measure("moves something over the new app's week", {
+  await measure("moves something over the week", {
     hold: calendarHoldTakes,
     prepare: async () => {
       if (await undo.isVisible()) await undo.tap();

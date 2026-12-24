@@ -2,7 +2,6 @@ import { change, newId } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../src/documents/frame/messages";
-import { question } from "../../src/documents/frame/questions";
 import { clock } from "../../src/documents/household/clock";
 import { toSort } from "../../src/documents/household/to-sort";
 import { Sorting } from "../../src/documents/moving/sorting";
@@ -165,18 +164,6 @@ describe("sorting", () => {
 
     expect(waiting()).toEqual(["Jumper", "Nuts", "Lamp"]);
     expect(lit()).toBe("Jumper");
-  });
-
-  it("asks before deleting a line with a drawing, and stays on it meanwhile", () => {
-    const [first] = device.view.rowsIn(device.inbox);
-    const itemId = first?.id ?? "";
-    device.send({ case: "drawing", value: { id: newId(), itemId } });
-    sorting.start(paper);
-    sorting.delete();
-
-    expect(question.get()).not.toBeNull();
-    expect(lit()).toBe("Jumper");
-    question.set(null);
   });
 
   it("skips a line, which stays in the Inbox, and goes back to it with Undo", () => {

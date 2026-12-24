@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  agoWords,
   countWords,
   dateInYear,
   dateWords,
@@ -9,6 +10,7 @@ import {
   dayTitle,
   dayWords,
   endWords,
+  fullDateWords,
   isLate,
   lengthWords,
   longDayWords,
@@ -33,6 +35,14 @@ describe("a day in words", () => {
     ["2027-12-24", "Fri 24 Dec 2027"],
   ])("%s", (day, words) => {
     expect(dayWords(day, clock.today)).toBe(words);
+  });
+
+  it.each([
+    ["2026-12-02", "2 December"],
+    ["2027-01-21", "21 January"],
+    ["2025-12-02", "2 December 2025"],
+  ])("has the whole name of its month: %s", (day, words) => {
+    expect(fullDateWords(day, clock.today)).toBe(words);
   });
 
   it("fits in the middle of a sentence", () => {
@@ -156,5 +166,25 @@ describe("how many there are", () => {
     [3, "3 events"],
   ])("%i", (count, words) => {
     expect(countWords(count, "event")).toBe(words);
+  });
+});
+
+describe("a moment that has passed", () => {
+  const now = new Date(2026, 11, 22, 12, 30).getTime();
+
+  it.each([
+    [new Date(2026, 11, 22, 12, 29, 30), "just now"],
+    [new Date(2026, 11, 22, 12, 31), "just now"],
+    [new Date(2026, 11, 22, 12, 29), "1 minute ago"],
+    [new Date(2026, 11, 22, 11, 31), "59 minutes ago"],
+    [new Date(2026, 11, 22, 11, 30), "1 hour ago"],
+    [new Date(2026, 11, 22, 0, 5), "12 hours ago"],
+    [new Date(2026, 11, 21, 23, 55), "yesterday"],
+    [new Date(2026, 11, 20, 12), "on Sunday"],
+    [new Date(2026, 11, 16, 12), "on Wednesday"],
+    [new Date(2026, 11, 15, 12), "on 15 December"],
+    [new Date(2025, 11, 2, 12), "on 2 December 2025"],
+  ])("%s", (at, words) => {
+    expect(agoWords(at.getTime(), now)).toBe(words);
   });
 });

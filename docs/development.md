@@ -4,7 +4,8 @@ Foyer is a pnpm workspace with apps in `apps/` and shared code in `packages/`:
 
 - `apps/client`: the Expo app, built as a native iPad app and as a web app.
 - `apps/server`: the backend, a Cloudflare Worker with one Durable Object per household.
-- `packages/shared`: code used by both, including the contracts between them. The contracts are Protocol Buffers in `proto/`. The TypeScript for them is generated into `src/gen/` when the dependencies are installed, and git ignores it.
+- `apps/cli`: the command line, `foyer`, which does in Foyer what its member can, as [its decision record](../decisions/how-does-the-command-line-work.md) explains.
+- `packages/shared`: code they share, including the contracts between them. The contracts are Protocol Buffers in `proto/`. The TypeScript for them is generated into `src/gen/` when the dependencies are installed, and git ignores it.
 - `packages/search-benchmark`: a made-up household with searches for it, which measures how well search finds things, as [its README](../packages/search-benchmark/README.md) explains.
 
 Foyer is built around documents, as [its decision record](../decisions/how-is-foyer-being-rebuilt-around-documents.md) explains. The app, its store and its contracts are in folders named `documents`.
@@ -19,6 +20,7 @@ After that:
 
 - `pnpm --filter @foyer/server dev` runs the backend locally, at `http://localhost:8787`. The local backend reads its secrets and settings, such as the emails that may sign in, from `apps/server/.dev.vars`, which git ignores: copy `apps/server/.dev.vars.example` there and fill it in. The optional secrets, such as `RESTORE_TOKEN`, only reach a backend started with this script, since Wrangler on its own ignores them.
 - The local household keeps what it stores in `apps/server/.wrangler/state`, and records which storage changes in `apps/server/src/documents/migrations.ts` it ran by their place in that list. After merging `main` into a branch that added a storage change, the branch's change can move later in the list, behind one `main` added meanwhile, and the local household runs it again. The local backend then answers every request with an error that names the change that failed. To start the local household afresh, stop the backend, delete `apps/server/.wrangler/state`, which loses everything stored locally, and start it again. Deployed households only ever run what `main` has, so this happens only locally.
+- `npm install -g http://localhost:8787/cli.tgz` installs the command line from the local backend, which packs it as it starts: start the backend again, then install it again, to try a change to it. `foyer auth login` then connects it to the local household, on the page it opens. Commands run on the Node your shell finds, which has to be 22 or newer.
 - `pnpm --filter @foyer/client web` runs Expo's development server for the web app. Open the web app at the local backend's address, `http://localhost:8787`, which forwards the app's pages to Expo, so that the web app and the backend share one address as they do when deployed.
 - `pnpm --filter @foyer/client export-web` exports the web app as static files, into `apps/client/dist`, as deploys do, with the service worker that keeps them on each device, as [Deploying](deploying.md#the-web-app) explains. To try the export at the local backend's address, remove `WEB_APP_DEV_SERVER` from `.dev.vars` and run `pnpm --filter @foyer/server exec wrangler dev --local`, which serves the export as the deployed Worker does. The browser then keeps the export's files: once the backend forwards to Expo's development server again, the next open shows the export for a moment, then reloads into the development server's app.
 - `pnpm --filter @foyer/client ios` builds the iPad app and runs it on a simulator. It needs Xcode and CocoaPods, as [The iPad simulator](#the-ipad-simulator) explains. The iPad app calls the local backend unless `EXPO_PUBLIC_BACKEND_URL` names another one.
@@ -69,7 +71,7 @@ The tests check pieces of code on their own. More checks look at the app as a wh
 
   - The checks' backend sets its own settings, so the checks run the same whatever `apps/server/.dev.vars` says, or without one: it lets in the members listed in `apps/client/web-checks/sign-in.ts`, signs them in without Google, and forwards the app's pages to Expo's server at `http://localhost:8081`. The checks sign in as them without Google: most as `you@example.com`, and those that need two people, such as writing in one document at once, also as `housemate@example.com`.
   - Each check signs in to a household of its own, named after the check's id in its viewport, as [Signing in locally](#signing-in-locally) explains, so no check sees what another made, and they pass in any order. Its members, their spaces, their Google calendars and a member taken off the allowlist stay in that household.
-  - The checks save screenshots in `apps/client/web-checks/screenshots/`, such as `new-app-today-ipad.png`.
+  - The checks save screenshots in `apps/client/web-checks/screenshots/`, such as `today-ipad.png`.
   - Arguments after `check-web` go to `playwright test`: `moving` runs only the checks in files whose names hold it, `--grep "Google Calendar"` only the checks whose names match, `--project ipad` only the iPad's viewport, and `--last-failed` only the checks that failed in the last run. Name files before `--project`, which takes every word after it as a viewport: `check-web opening --project ipad`.
   - A failed check keeps a screenshot in `apps/client/web-checks/results/`. With `--trace retain-on-failure`, it also keeps a trace there: each step the check took, what was on the page at each one, and the page's network requests and console. A check that fails only in a full run can't be traced by running it alone, so add the option to full runs. Each run empties the folder first, so read a failure's trace before running the checks again. Read a trace in a terminal with Playwright's `trace` commands, from `apps/client`:
 
@@ -138,7 +140,7 @@ The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods. Witho
 - **Signing in:** in development builds, the sign-in screen also offers "Sign in without Google", as `you@example.com`. It opens the local backend's `/auth/dev?email=…&app=ipad` in the system's sign-in sheet, which returns to the app at `foyer://signed-in`, as signing in with Google does. It works only against a local backend, as [Signing in locally](#signing-in-locally) explains, and release builds don't offer it.
 - **The checks:** `pnpm --filter @foyer/client check-ios-simulator` runs the Maestro flows in `apps/client/ios-checks/documents/` on the booted iPad simulator, against the app installed there, the local backend and Expo's development server. Start all three first, as above: it stops at once if one of them isn't there. Run them on the iPad Pro 11-inch, held upright: the flows that touch points of the screen are laid out for it.
   - Each flow opens the app from Expo's server, with nothing kept from earlier runs. The flows sign in without Google in the household you try the app in, as `you@example.com`, so `HOUSEHOLD_MEMBERS` in `.dev.vars` must list it, as `.dev.vars.example` does. They add the made-up pages to it when it doesn't have them. Each flow takes about 10 seconds once Expo's server has built the app's bundle.
-  - It saves screenshots in `apps/client/ios-checks/screenshots/`, such as `new-app-today-ipad.png`, and Maestro's results in `apps/client/ios-checks/results/`, where a failed flow keeps a screenshot and the elements on the screen at the step that failed. Each run empties both folders first.
+  - It saves screenshots in `apps/client/ios-checks/screenshots/`, such as `today-ipad.png`, and Maestro's results in `apps/client/ios-checks/results/`, where a failed flow keeps a screenshot and the elements on the screen at the step that failed. Each run empties both folders first.
   - Arguments after `check-ios-simulator` go to `maestro test` in place of the folder of flows: `ios-checks/documents/offline.yaml` runs only that flow. With more than one simulator booted, choose one with `--device <udid> ios-checks/documents`.
   - `./scripts/setup.sh` installs Maestro. Its first run on a simulator also installs its driver there, which takes longer.
 
@@ -190,7 +192,7 @@ Share only the screenshots that show what the change does, not every one the che
 git fetch origin screenshots
 git worktree add --detach /tmp/foyer-screenshots FETCH_HEAD
 mkdir -p /tmp/foyer-screenshots/pr-123
-cp apps/client/web-checks/screenshots/new-app-today-*.png /tmp/foyer-screenshots/pr-123/
+cp apps/client/web-checks/screenshots/today-*.png /tmp/foyer-screenshots/pr-123/
 git -C /tmp/foyer-screenshots add pr-123
 git -C /tmp/foyer-screenshots commit -m "Screenshots for pull request 123"
 git -C /tmp/foyer-screenshots push origin HEAD:screenshots
@@ -198,7 +200,7 @@ git -C /tmp/foyer-screenshots rev-parse HEAD
 git worktree remove /tmp/foyer-screenshots
 ```
 
-Then comment on the pull request with the images and what was checked. Link each image by the commit that `rev-parse` printed, such as `https://raw.githubusercontent.com/martin-ez/foyer/<commit>/pr-123/new-app-today-ipad.png`, so the comment keeps showing these images after later screenshots replace them.
+Then comment on the pull request with the images and what was checked. Link each image by the commit that `rev-parse` printed, such as `https://raw.githubusercontent.com/martin-ez/foyer/<commit>/pr-123/today-ipad.png`, so the comment keeps showing these images after later screenshots replace them.
 
 Pictures of the design boards go in the branch's `design/` folder, which the workflow leaves alone. The issues that build the design link them in the same way, by the commit that added them, so a picture replaced later doesn't change an issue that was written against the one before.
 

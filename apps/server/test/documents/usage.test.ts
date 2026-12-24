@@ -67,7 +67,7 @@ const account = {
 
 const numbers = (use: LimitUse | undefined) => use && [use.used, use.limit];
 
-describe("the free plan's usage in the new app", () => {
+describe("the free plan's usage", () => {
   it("is refused without a session", async () => {
     await expect(getUsage(null)).rejects.toMatchObject({ code: Code.Unauthenticated });
   });

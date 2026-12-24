@@ -6,7 +6,7 @@ const change = "this checkout";
 const main = "origin/main";
 
 function opened(version: string, open: Open, milestones: Milestones): Opened {
-  return { app: "the new app", version, network: "good 4G", open, milestones };
+  return { app: "Foyer", version, network: "good 4G", open, milestones };
 }
 
 describe("tableOf", () => {

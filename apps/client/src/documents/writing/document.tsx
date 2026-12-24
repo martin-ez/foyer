@@ -44,7 +44,6 @@ export function Document({ paper }: { paper: Paper }) {
   const rows = last.current;
   const isInbox = useView((view) => view.item(paper.id)?.space?.kind === SpaceKind.INBOX);
   const isAllDone = useView((view) => rows.length === 0 && view.rowsIn(paper.id).length > 0);
-  const hasInk = useView((view) => view.hasInk(paper.id));
   const [count, setCount] = useState(atFirst);
   const wanted = useRead(editor.wanted, (caret) => caret?.id ?? null);
   const sorted = useSorts(paper, parts);
@@ -68,11 +67,6 @@ export function Document({ paper }: { paper: Paper }) {
   const drawn = rows.slice(0, shown);
   return (
     <>
-      {hasInk ? (
-        <Words kind="text" tone="label" style={styles.words}>
-          There’s handwriting here, which this Foyer can’t show yet. It’s kept.
-        </Words>
-      ) : null}
       <RowList paper={paper} parts={parts} rowIds={drawn.map(({ id }) => id)}>
         {drawn.map(({ id, parentId, number, isCleared }) => (
           <Row

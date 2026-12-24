@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { type DayWords, dayFromNow, weekFromNow } from "./days";
 import {
   bundleBuildTimeout,
   drag,
@@ -9,12 +8,13 @@ import {
   fingerOn,
   middleOf,
   openAddress,
-  openNewApp,
+  openApp,
   pageOf,
   rowOf,
   titleOf,
   untilNothingMoves,
-} from "./new-app";
+} from "./app";
+import { type DayWords, dayFromNow, weekFromNow } from "./days";
 import { headingOf, hourTall, openCalendar, pointAt } from "./week";
 
 const upright = { width: 834, height: 1194 };
@@ -29,7 +29,7 @@ const [monday, tuesday, wednesday, thursday, friday] = weekFromNow(1) as [
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 30_000);
-  await openNewApp(page);
+  await openApp(page);
 });
 
 test(
@@ -45,7 +45,7 @@ test(
       page,
       await middleOf(rowOf(page, "Dentist")),
       await pointAt(page, thursday, 11.75),
-      () => saveScreenshot(page, testInfo, "new-app-week-held"),
+      () => saveScreenshot(page, testInfo, "week-held"),
     );
     await expect(says(page)).toContainText("“Dentist” is on");
     await expect(rowOf(page, "Dentist, 11:00 to 12:30")).toBeVisible();
@@ -81,7 +81,7 @@ test(
 
     await show(page, "Month");
     await expect(trip).toBeVisible();
-    await saveScreenshot(page, testInfo, "new-app-wide-month");
+    await saveScreenshot(page, testInfo, "wide-month");
   },
 );
 
@@ -116,7 +116,7 @@ test(
     const plumber = hours.getByRole("link", { name: "Pay the plumber" });
     await expect(hours).toBeVisible();
     await dragByDots(page, "Pay the plumber", await pointAt(page, dayFromNow(0), 13.1), () =>
-      saveScreenshot(page, testInfo, "new-app-given-an-hour"),
+      saveScreenshot(page, testInfo, "given-an-hour"),
     );
     await expect(says(page)).toContainText("“Pay the plumber” is today, 13:00");
     await expect(plumber).toBeVisible();
@@ -148,7 +148,7 @@ test(
     await page.mouse.click(free.x, free.y);
     await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
     await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "new-app-message-over-naming");
+    await saveScreenshot(page, testInfo, "message-over-naming");
 
     const space = page.getByRole("button", { name: "Space: Inbox" });
     await space.click({ trial: true, timeout: 1000 });
@@ -168,7 +168,7 @@ test(
     await untilNothingMoves(page);
     const days = pageOf(page, "Calendar").getByRole("button", { name: /^Add something at/ });
     await expect(days).toHaveCount(3);
-    await saveScreenshot(page, testInfo, "new-app-three-days");
+    await saveScreenshot(page, testInfo, "three-days");
 
     await page.getByRole("button", { name: `Close ${wednesday.title}` }).click();
     await expect(days).toHaveCount(7);

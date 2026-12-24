@@ -1,5 +1,5 @@
 # How is the household's data backed up?
-Decided in #56, #230, #732, #1035, #1051, #1082, #1130, #1053, #1246, #1054 and #1056
+Decided in #56, #230, #732, #1035, #1051, #1082, #1130, #1053, #1246, #1054, #1059 and #1056
 
 **Applies when:** adding or changing what the household holds, adding a storage change, changing the household's alarm, or restoring the household.
 
@@ -21,6 +21,7 @@ Decided in #56, #230, #732, #1035, #1051, #1082, #1130, #1053, #1246, #1054 and 
   - **Rolling back:** `--at <time>` sends `{"at": "<time>"}`. The household rolls back, restarts, and takes a new generation, since the rollback brings back the old one.
   - **Loading a copy:** `--copy <name>`, or `--copy latest` for the newest, sends `{"copy": "<name>"}` until the answer says it is done. The first request empties the database and makes its tables as they were after the copy's last storage change. Each next one loads a chunk, each table after those its rows refer to; a row referring to one the copy lacks, as when it changed during the copy, is left out. The last runs the storage changes newer than the copy's, and gives the household a new generation. Google's tokens are empty, so every member connects Google again, and Foyer finds its calendars and events where they were, by the ids the copy kept. Google tokens that were waiting to be revoked are kept through the load, and still revoked after it.
   - **Google stays right about events** after either restore: once a member's Google Calendar is connected, whatever was deleted, added or changed in Foyer's calendars since that moment comes back from Google. So a restore can't bring back an event that was deleted since.
+  - **Every connected program has to connect again** after either restore, since one that was removed since that moment would work again (`how-do-people-sign-in.md`).
   - While a copy loads, the household refuses sync connections and calls, without ending any session, and its alarm does nothing.
   - **Into a preview:** `pnpm --filter @foyer/server preview --copy latest` deploys the preview with a restore token made for it alone, then loads the copy there (`how-do-changes-reach-the-household.md`). Only people on the allowlist can open what it holds.
 - **Generation:** the `household` table's `generation` is a UUID version 7 made at each restore. A new generation closes every connection, and devices download the household again (`how-do-devices-stay-in-sync.md`).

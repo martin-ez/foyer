@@ -139,7 +139,7 @@ describe("turning a line into an item", () => {
 });
 
 describe("turning an item back into text", () => {
-  const nothing = { rows: false, ticks: false, ink: false, links: false };
+  const nothing = { rows: false, ticks: false, links: false };
 
   it("happens only when nothing is set on it and it holds nothing", () => {
     const empty = item("a", "A");
@@ -154,7 +154,7 @@ describe("turning an item back into text", () => {
     ]) {
       expect(turnsIntoText(create(ItemSchema, values), nothing)).toBe(false);
     }
-    for (const held of ["rows", "ticks", "ink", "links"]) {
+    for (const held of ["rows", "ticks", "links"]) {
       expect(turnsIntoText(empty, { ...nothing, [held]: true })).toBe(false);
     }
   });

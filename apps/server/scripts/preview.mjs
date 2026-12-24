@@ -17,6 +17,7 @@ const { values } = parseArgs({ options: { copy: { type: "string" } } });
 
 checkSecrets();
 run("pnpm", ["--filter", "@foyer/client", "export-web"]);
+run("pnpm", ["--filter", "@foyer/cli", "pack-into", "../client/dist"]);
 deletePreview();
 const restoreToken = values.copy === undefined ? null : randomBytes(32).toString("base64url");
 const address = deploy(restoreToken);

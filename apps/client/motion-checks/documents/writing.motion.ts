@@ -7,7 +7,7 @@ import {
   stopTyping,
   tapIn,
   titleOf,
-} from "../../web-checks/documents/new-app";
+} from "../../web-checks/documents/app";
 import { signIn } from "../../web-checks/sign-in";
 import { test } from "../measure";
 
@@ -26,7 +26,7 @@ test("starts and stops typing in a document", async ({ page, measure }) => {
       ? page.keyboard.press("Escape")
       : page.getByRole("button", { name: "Stop typing" }).tap();
 
-  await measure("adds a line to a document in the new app", {
+  await measure("adds a line to a document", {
     prepare: async () => {
       if (await tools.isVisible()) await stop();
       await expect(tools).toBeHidden();
@@ -34,7 +34,7 @@ test("starts and stops typing in a document", async ({ page, measure }) => {
     act: () => add.tap(),
     arrived: () => expect(tools).toBeVisible(),
   });
-  await measure("stops typing in the new app", {
+  await measure("stops typing", {
     prepare: async () => {
       if (await tools.isHidden()) await add.tap();
       await expect(tools).toBeVisible();
@@ -50,7 +50,7 @@ test("opens the keyboard on a line", async ({ page, measure }) => {
   const line = await fieldOf(page, "Nothing much");
   let [x, y] = [0, 0];
 
-  await measure("opens the keyboard on a line in the new app", {
+  await measure("opens the keyboard on a line", {
     prepare: async () => {
       if (await tools.isVisible()) await stopTyping(page);
       const box = await line.boundingBox();
@@ -70,7 +70,7 @@ test("starts a line in the middle of a document", async ({ page, measure }) => {
   await tapIn(page, "Nothing much");
   let before = 0;
 
-  await measure("starts a line in the middle of a document in the new app", {
+  await measure("starts a line in the middle of a document", {
     prepare: async () => {
       await tapIn(page, "Nothing much");
       await page.keyboard.press("Control+End");
@@ -86,7 +86,7 @@ test("unfolds the tasks inside a task", async ({ page, measure }) => {
   const hide = page.getByRole("button", { name: /^Hide what’s inside / }).first();
   await goTo(page, "Christmas");
 
-  await measure("unfolds the tasks inside a task in the new app", {
+  await measure("unfolds the tasks inside a task", {
     prepare: async () => {
       if (await hide.isVisible()) await hide.tap();
       await expect(show).toBeVisible();
@@ -103,7 +103,7 @@ test("opens the date panel and turns its months", async ({ page, measure }) => {
   const panel = page.getByRole("dialog", { name: "Date" });
   const date = page.getByRole("button", { name: /^Date: / });
 
-  await measure("opens the date panel in the new app", {
+  await measure("opens the date panel", {
     prepare: async () => {
       if (await panel.isVisible()) await date.tap();
       await expect(panel).toBeHidden();
@@ -114,7 +114,7 @@ test("opens the date panel and turns its months", async ({ page, measure }) => {
 
   const month = panel.locator('[role="grid"]:not([inert] *)');
   let before = "";
-  await measure("turns to the next month in the new app", {
+  await measure("turns to the next month", {
     prepare: async () => {
       before = (await month.getAttribute("aria-label")) ?? "";
     },

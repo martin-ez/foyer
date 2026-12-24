@@ -1,4 +1,4 @@
-export { budgetKinds, budgetRule } from "../budget";
+export { budgetKindName, budgetKinds, budgetRule } from "../budget";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "../dates";
 export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "../debt";
 export { isId, newId } from "../id";
@@ -50,7 +50,6 @@ export {
   type BudgetItemValue,
   budgetItemProblem,
   budgetItemValue,
-  budgetKindName,
   everyBudgetKind,
   isDated,
   isPayable,
@@ -86,6 +85,12 @@ export {
   readBudget,
   workOutDebt,
 } from "./budget-plan";
+export {
+  connectionCodeFrom,
+  connectionCodeLetters,
+  connectionNameLimit,
+  connectionNameProblem,
+} from "./connection";
 export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
 export {
   type Clock,
@@ -127,6 +132,7 @@ export {
   dayOf,
   hasTime,
   iconProblem,
+  isTimeZone,
   lastDayOf,
   limitTitle,
   movedTo,

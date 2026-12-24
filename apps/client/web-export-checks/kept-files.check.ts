@@ -1,12 +1,6 @@
 import { type Browser, expect, type Page, type TestInfo, test } from "@playwright/test";
 import { oneViewport } from "../web-checks/browser";
-import {
-  addMadeUpPages,
-  fieldOf,
-  goTo,
-  stopTyping,
-  titleOf,
-} from "../web-checks/documents/new-app";
+import { addMadeUpPages, fieldOf, goTo, stopTyping, titleOf } from "../web-checks/documents/app";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
 import { backIntoSight, countTakeovers, outOfSight, scriptsInPage, takenOver } from "./kept-files";

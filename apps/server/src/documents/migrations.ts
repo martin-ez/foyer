@@ -351,6 +351,66 @@ export const migrations: readonly Migration[] = [
   (_, kv) => {
     for (const [key] of [...kv.list({ prefix: "conversion" })]) kv.delete(key);
   },
+  `CREATE TABLE connections (
+     id TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     key_hash TEXT NOT NULL UNIQUE,
+     time_zone TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER,
+     removed_at INTEGER
+   );
+   CREATE INDEX connections_by_member ON connections (member_id);
+   CREATE TABLE connection_requests (
+     code TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     key_hash TEXT NOT NULL UNIQUE,
+     expires_at INTEGER NOT NULL,
+     declined INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE TABLE connection_usage (
+     day TEXT PRIMARY KEY,
+     requests INTEGER NOT NULL,
+     rows_written INTEGER NOT NULL,
+     rows_read INTEGER NOT NULL
+   )`,
+  (sql) => {
+    const { drawings } = sql
+      .exec<{ drawings: number }>("SELECT count(*) AS drawings FROM drawings")
+      .one();
+    const onlyDrawn = sql
+      .exec<{ id: string }>(
+        `SELECT items.id FROM items JOIN spaces ON spaces.item_id = items.space_id
+         WHERE items.id IN (SELECT item_id FROM drawings) AND items.deleted_at IS NULL
+           AND items.parent_id IS NOT NULL AND spaces.kind != ${SpaceKind.BUDGET}
+           AND items.title = '' AND items.task = 0 AND items.starts = '' AND items.icon = ''
+           AND items.google_description = ''
+           AND NOT EXISTS (SELECT 1 FROM items AS inside
+             WHERE inside.parent_id = items.id AND inside.deleted_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM lines
+             WHERE lines.parent_id = items.id AND lines.deleted_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM ticks WHERE ticks.item_id = items.id)
+           AND NOT EXISTS (SELECT 1 FROM lines
+             WHERE lines.deleted_at IS NULL
+               AND instr(lines.text, '](item:' || items.id || ')') > 0)`,
+      )
+      .toArray()
+      .map(({ id }) => id);
+    sql.exec("UPDATE household SET last_seq = last_seq + 1, generation = ?", newId());
+    sql.exec(
+      `UPDATE items SET deleted_at = ?, deleted_by = created_by, deletion_id = ?,
+         seq = (SELECT last_seq FROM household)
+       WHERE id IN (SELECT value FROM json_each(?))`,
+      Date.now(),
+      newId(),
+      JSON.stringify(onlyDrawn),
+    );
+    sql.exec("DROP TABLE strokes; DROP TABLE drawings");
+    if (drawings > 0) {
+      console.log(`Erased ${drawings} drawings, and ${onlyDrawn.length} notes with nothing else.`);
+    }
+  },
   `CREATE TABLE search_pieces (
      item_id TEXT NOT NULL,
      line_id TEXT NOT NULL,

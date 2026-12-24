@@ -250,7 +250,6 @@ export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
       id,
     ),
     ticks: finds(act.sql, "SELECT 1 FROM ticks WHERE item_id = ?", id),
-    ink: finds(act.sql, "SELECT 1 FROM drawings WHERE item_id = ?", id),
     links: finds(
       act.sql,
       "SELECT 1 FROM lines WHERE deleted_at IS NULL AND instr(text, ?) > 0",

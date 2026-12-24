@@ -80,7 +80,6 @@ describe("joining", () => {
 
     await runInDurableObject(theStore(), async (store) => {
       expect(() => store.pull(id, new Uint8Array())).toThrow(noMember);
-      expect(() => store.ink(id, alex.space(SpaceKind.INBOX))).toThrow(noMember);
       expect(() => store.picture(id, newId(), "picture")).toThrow(noMember);
       await expect(store.push(id, new Uint8Array())).rejects.toThrow(noMember);
       const upload = { pictureId: newId(), picture: new Uint8Array(), thumbnail: new Uint8Array() };

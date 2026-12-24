@@ -8,7 +8,7 @@ Decided in #54, #155, #876, #1032 and #1053
 - **Who can join is an allowlist in a secret, `HOUSEHOLD_MEMBERS`: a JSON list of email addresses.**
   - It is set on the household's Worker, in the previews' base configuration, and locally in `apps/server/.dev.vars`, never in the repository.
   - Changes take effect at once, with no deploy. A missing or malformed list lets nobody in.
-  - Removing an email stops that person signing in and ends their sessions (`how-do-people-sign-in.md`). Their member record and everything they made stay. Foyer's access to their Google account ends, and the Foyer calendar in it stays as it was (`how-does-the-new-app-keep-google-calendar-in-step.md`).
+  - Removing an email stops that person signing in and ends their sessions (`how-do-people-sign-in.md`). Their member record and everything they made stay. Foyer's access to their Google account ends, and the Foyer calendar in it stays as it was (`how-does-foyer-keep-google-calendar-in-step.md`).
 - **A member is a person who has signed in at least once,** created at first sign-in, not from the allowlist. Members are in the household's SQLite storage:
   - `id`: Foyer's own id for the person, by which everything else refers to them.
   - `name`: their first name from Google.
