@@ -1,4 +1,4 @@
-import { defaultPaint, mixPaint, type PaintValue } from "@foyer/shared/documents";
+import { mixPaint, type PaintValue } from "@foyer/shared/documents";
 import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import { Button } from "../design/button";
@@ -8,13 +8,17 @@ import { Slider } from "../design/slider";
 import { Words } from "../design/words";
 import { PlacePage } from "../frame/paper-page";
 import { Store, useStore } from "../frame/store";
-import { useHousehold, useRead, useView } from "../household/household-context";
+import { useHousehold, useRead } from "../household/household-context";
+import { useHouseholdsPaint } from "../household/households-paint";
 
 const sliders = [
   { part: "strength", name: "Strength", ends: ["Pale", "Rich"], least: 0.15, most: 0.8 },
   { part: "edges", name: "Edges", ends: ["Crisp", "Bleeding"], least: 0, most: 1 },
   { part: "colours", name: "Colours", ends: ["One", "Many"], least: 0, most: 1 },
   { part: "variety", name: "Variety", ends: ["Calm", "Lively"], least: 0, most: 1 },
+  { part: "grain", name: "Grain", ends: ["Smooth", "Grainy"], least: 0, most: 1 },
+  { part: "rims", name: "Rims", ends: ["Faint", "Dark"], least: 0, most: 1 },
+  { part: "blooms", name: "Blooms", ends: ["None", "Many"], least: 0, most: 1 },
 ] as const;
 
 type MixBeingTried = Store<PaintValue | null>;
@@ -78,10 +82,6 @@ function Shuffle({ trying }: { trying: MixBeingTried }) {
     trying.set(null);
   };
   return <Button title="Shuffle" onPress={shuffle} />;
-}
-
-function useHouseholdsPaint(): PaintValue {
-  return useView(({ rows }) => rows.household?.paint) ?? defaultPaint;
 }
 
 const useStyles = stylesFrom(({ grow, spacing }) => ({

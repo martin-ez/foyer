@@ -1,14 +1,30 @@
 import { type ChangeValue, change } from "./actions";
 
-/** The household's mix of paint: how strong its watercolours are, how far their edges bleed, how
- *  many colours they hold and how much they differ, each from 0 to 1, and which way everything is
- *  painted. */
+/** The household's mix of paint. Each part is from 0 to 1, but for `shuffle`, which is which way
+ *  everything is painted. */
 export type PaintValue = {
+  /** How strong the colours are. */
   strength: number;
+  /** How far the edges bleed. */
   edges: number;
+  /** How many colours it holds. */
   colours: number;
+  /** How much one thing's paint differs from another's. */
   variety: number;
+  /** How much of it settles in the paper. */
+  grain: number;
+  /** How dark its edges dry. */
+  rims: number;
+  /** How often water pushes it back into a pale patch. */
+  blooms: number;
   shuffle: number;
+};
+
+type AddedLater = "grain" | "rims" | "blooms";
+
+/** A mix of paint as it's sent and stored, which may be from before some of its parts. */
+export type SomePaint = Omit<PaintValue, AddedLater> & {
+  [Part in AddedLater]?: number | undefined;
 };
 
 /** The mix a household starts with. */
@@ -17,18 +33,29 @@ export const defaultPaint: PaintValue = {
   edges: 0.4,
   colours: 0.4,
   variety: 1,
+  grain: 0.5,
+  rims: 0.5,
+  blooms: 0.5,
   shuffle: 0,
 };
 
+/** All the parts of `paint`, where those it's from before are as in `before`, the mix it replaces,
+ *  or else as a household starts with. */
+export function wholePaint(paint: SomePaint, before: SomePaint = defaultPaint): PaintValue {
+  const { strength, edges, colours, variety, shuffle } = paint;
+  const later = (part: AddedLater) => paint[part] ?? before[part] ?? defaultPaint[part];
+  const added = { grain: later("grain"), rims: later("rims"), blooms: later("blooms") };
+  return { strength, edges, colours, variety, ...added, shuffle };
+}
+
 /** Why paint can't be mixed like this, as a sentence, or null if it can. */
-export function paintProblem({ strength, edges, colours, variety }: PaintValue): string | null {
-  const within = [strength, edges, colours, variety].every((value) => value >= 0 && value <= 1);
+export function paintProblem({ shuffle: _, ...parts }: PaintValue): string | null {
+  const within = Object.values(parts).every((value) => value >= 0 && value <= 1);
   return within ? null : "Each part of the paint is from 0 to 1.";
 }
 
 /** Mixes the household's paint another way, for everyone. */
-export function mixPaint({ strength, edges, colours, variety, shuffle }: PaintValue): ChangeValue {
-  const paint = { strength, edges, colours, variety, shuffle };
+export function mixPaint(paint: PaintValue): ChangeValue {
   return change({ case: "paintSet", value: { paint } });
 }
 

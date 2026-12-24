@@ -34,6 +34,13 @@ message Paint {
   double variety = 4;
   // Which way everything is painted, which shuffling changes: any number, 0 at first.
   uint32 shuffle = 5;
+  // How much of it settles in the paper. One set without it, as by an app from before it, keeps the
+  // household's own, and a household without one has 0.5. So do the two after it.
+  optional double grain = 6;
+  // How dark its edges dry.
+  optional double rims = 7;
+  // How often water pushes it back into a pale patch.
+  optional double blooms = 8;
 }
 
 // Changes the household's mix of paint, as one value. The change made last wins.
