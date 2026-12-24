@@ -203,7 +203,7 @@ describe("archiving a space", () => {
     const garden = make("Garden");
     device.places.goTo([{ id: garden, way: "place" }]);
 
-    archiveSpace(device.household, device.places, garden);
+    archiveSpace(device.editor, device.household, device.places, garden);
     expect(names()).not.toContain("Garden");
     expect(openPage()).toBe("today");
     expect(said()).toBe("“Garden” is archived, with everything in it");
@@ -219,9 +219,9 @@ describe("archiving a space", () => {
     const inToday = () => dayFacts(device.view, clock.get(), today).tasks;
     expect(inToday()).toBe(1);
 
-    archiveSpace(device.household, device.places, garden);
+    archiveSpace(device.editor, device.household, device.places, garden);
     expect(inToday()).toBe(0);
-    bringBack(device.household, garden);
+    bringBack(device.editor, garden);
 
     expect(inToday()).toBe(1);
     expect(said()).toBeUndefined();
@@ -230,30 +230,30 @@ describe("archiving a space", () => {
   it("says what leaves Google Calendar only when it's on and something has a time to come", () => {
     const garden = make("Garden");
     add(garden, "Tree surgeon", { starts: "2026-12-29T10:00", timeZone: "Europe/Madrid" });
-    archiveSpace(device.household, device.places, garden);
+    archiveSpace(device.editor, device.household, device.places, garden);
     expect(said()).not.toContain("Google");
-    bringBack(device.household, garden);
+    bringBack(device.editor, garden);
 
     const state = GoogleConnectionState.CONNECTED;
     device.send(
       { case: "household", value: { currency: "USD", googleCalendar: true } },
       { case: "googleConnection", value: { memberId: device.alex, state } },
     );
-    archiveSpace(device.household, device.places, garden);
+    archiveSpace(device.editor, device.household, device.places, garden);
     expect(said()).toContain("leaves Google Calendar");
-    bringBack(device.household, garden);
+    bringBack(device.editor, garden);
 
     const attic = make("Attic");
     add(attic, "Sort the boxes", { starts: "2026-12-29", timeZone: "" });
     add(attic, "Roofer", { starts: "2026-12-01T10:00", timeZone: "Europe/Madrid" });
-    archiveSpace(device.household, device.places, attic);
+    archiveSpace(device.editor, device.household, device.places, attic);
     expect(said()).not.toContain("Google");
   });
 
   it("lets nobody change what's in it, and offers to bring it back", () => {
     const garden = make("Garden");
     const prune = add(garden, "Prune");
-    archiveSpace(device.household, device.places, garden);
+    archiveSpace(device.editor, device.household, device.places, garden);
 
     const value = { itemId: prune, title: "Prune the roses" };
     expect(device.make(change({ case: "itemSetTitle", value }))).toBe(false);
@@ -277,7 +277,7 @@ describe("archiving a space", () => {
 
   it("keeps the page of an archived space open for someone who goes there", () => {
     const garden = make("Garden");
-    archiveSpace(device.household, device.places, garden);
+    archiveSpace(device.editor, device.household, device.places, garden);
 
     device.places.goTo([{ id: garden, way: "place" }]);
 
@@ -313,10 +313,10 @@ describe("the order of the spaces", () => {
     put("Christmas", "Home");
     put("Garden", "Christmas");
     put("Kyoto trip", "Garden");
-    archiveSpace(device.household, device.places, idOf("Christmas"));
+    archiveSpace(device.editor, device.household, device.places, idOf("Christmas"));
     put("Kyoto trip", "Home");
 
-    bringBack(device.household, idOf("Christmas"));
+    bringBack(device.editor, idOf("Christmas"));
 
     expect(names().filter((name) => name !== "Kyoto trip")).toEqual([
       "Home",
