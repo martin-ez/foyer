@@ -59,6 +59,8 @@ export const paces = {
   unfold: { duration: 160, curve: curves.fade },
   /** A month taking its place after a swipe, and a wheel after a turn. */
   turn: { duration: 240, curve: curves.settle },
+  /** What stands on the iPad's keyboard, going up and down with it. */
+  keyboard: { duration: 400, curve: curves.settle },
   /** A picture opening large, and going back. */
   picture: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */

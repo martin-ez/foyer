@@ -21,12 +21,12 @@ final class TypedWords: UITextView, NSTextStorageDelegate {
   }
 
   private(set) var isPasting = false
+  private let storage = NSTextStorage()
   private var attributes: [NSAttributedString.Key: Any]
 
   init(_ letters: Letters) {
     self.letters = letters
     attributes = letters.attributes
-    let storage = NSTextStorage()
     let manager = UndrawnLetters()
     manager.usesFontLeading = false
     storage.addLayoutManager(manager)

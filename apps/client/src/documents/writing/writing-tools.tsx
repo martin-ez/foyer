@@ -16,6 +16,7 @@ import { stylesFrom, useDesign } from "../design/design";
 import { focusOn } from "../design/focus";
 import { lastKeyboardHeight, useKeyboardHeight } from "../design/keyboard";
 import { elementOf } from "../design/moved-view";
+import { OnKeyboard } from "../design/on-keyboard";
 import { clipped } from "../design/views";
 import { fitOf } from "../frame/columns";
 import { useCovers } from "../frame/covered";
@@ -96,7 +97,7 @@ function OverKeyboard({ on, facts }: { on: On; facts: Facts }) {
   const tools = useRef<HostInstance>(null);
   useCovers(tools, under);
   return (
-    <View style={styles.place}>
+    <OnKeyboard under={under} style={styles.place}>
       <View ref={tools} style={under === 0 && { paddingBottom: edges.bottom, ...styles.paper }}>
         {slash || linking ? (
           <View style={styles.listOver}>
@@ -113,7 +114,7 @@ function OverKeyboard({ on, facts }: { on: On; facts: Facts }) {
           </PanelPlace>
         ) : null}
       </View>
-    </View>
+    </OnKeyboard>
   );
 }
 
