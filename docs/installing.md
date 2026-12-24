@@ -95,7 +95,7 @@ Phones use the web app, installed on the home screen:
 
 It then opens from its own icon, without the browser's bars. Sign in from the icon. It keeps its files on the phone and opens from them at once, signed in, even without a connection: the capture then takes tasks offline and sends them once the phone is back online. It picks up each deploy in the background and switches to it the next time it's out of sight, unless something is open or being typed.
 
-A phone keeps the icon it was installed with: an iPhone always does, and Chrome on Android does unless the new one looks almost the same. An iPhone also keeps the look of the status bar. To renew them, once the new version is deployed:
+A phone keeps the icon it was installed with: an iPhone always does, and Chrome on Android does unless the new one looks almost the same. An iPhone also keeps the look of the status bar, and Android the colour under its gesture bar, which Chrome renews by itself, usually within a day of opening Foyer. To renew them at once, after the new version is deployed:
 
 1. **Open Foyer** and wait until it says nothing about being offline or changes still to send. On an iPhone, removing it deletes everything it kept.
 2. **Remove it:** delete it from an iPhone's home screen, or uninstall it on Android.

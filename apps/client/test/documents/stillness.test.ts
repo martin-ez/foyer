@@ -1,11 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { afterMoves, holdMoving, whenStill } from "../../src/documents/design/stillness";
+import { afterMoves, holdMoving, isMoving, whenStill } from "../../src/documents/design/stillness";
 
 beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("isMoving", () => {
+  it("says that something moves until the last move has stopped", () => {
+    expect(isMoving()).toBe(false);
+    const [one, other] = [holdMoving(), holdMoving()];
+    one();
+    one();
+    expect(isMoving()).toBe(true);
+    other();
+    expect(isMoving()).toBe(false);
+  });
 });
 
 describe("whenStill", () => {

@@ -49,7 +49,7 @@ import { CaretInSight } from "../writing/caret-in-sight";
 import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
 import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
-import { BlockOf, EventBlock, HeldBlock, liesOn, whileHeld } from "./block";
+import { BlockOf, EventBlock, HeldBlock, liesOn, useBlockParts, whileHeld } from "./block";
 import {
   type DayFacts,
   dayFacts,
@@ -360,26 +360,31 @@ function Name({
 }) {
   const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
+  const parts = useBlockParts(id, place);
   const open = () => openPage(id, "listed", place);
   return (
-    <Pressable
-      role="link"
-      aria-label={spoken}
-      onPressIn={() => prepare(id, "listed")}
-      onPress={open}
-      {...opensWithEnter(open)}
-      style={styles.name}
-    >
-      <SpaceTab hue={hue} />
-      <Words
-        kind="aboveHours"
-        numberOfLines={1}
-        {...(name && !isToCome && !tickedBy ? {} : { tone: name ? "label" : "faint" })}
-        style={[styles.words, tickedBy !== null && styles.done]}
+    <View ref={parts.row}>
+      <Pressable
+        ref={parts.opens}
+        role="link"
+        aria-label={spoken}
+        onPressIn={() => prepare(id, "listed")}
+        onPress={open}
+        {...opensWithEnter(open)}
+        style={styles.name}
       >
-        {[name || "No name", which].filter(Boolean).join(", ")}
-      </Words>
-    </Pressable>
+        <SpaceTab hue={hue} />
+        <Words
+          ref={parts.name}
+          kind="aboveHours"
+          numberOfLines={1}
+          {...(name && !isToCome && !tickedBy ? {} : { tone: name ? "label" : "faint" })}
+          style={[styles.words, tickedBy !== null && styles.done]}
+        >
+          {[name || "No name", which].filter(Boolean).join(", ")}
+        </Words>
+      </Pressable>
+    </View>
   );
 }
 

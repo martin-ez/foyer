@@ -102,11 +102,10 @@ test("the colour at the top of the page goes on into the phone's status bar", {
   await goTo(page, "Today");
   await rowOf(page, "Pay the plumber").click();
   await expect(titleOf(page, "Pay the plumber")).toBeVisible();
-  const besideItsPaint = { from: 250 };
-  await expectTopToGoOn(page, besideItsPaint);
+  await expectTopToGoOn(page);
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await expectTopToGoOn(page, besideItsPaint);
+  await expectTopToGoOn(page);
   await page.goBack();
   await expect(titleOf(page, "Today")).toBeVisible();
   await expectTopToGoOn(page);
@@ -153,9 +152,9 @@ async function openWithCode(page: Page) {
 
 async function expectTopToGoOn(
   page: Page,
-  { from = 0, to = page.viewportSize()?.width ?? 0 }: { from?: number; to?: number } = {},
+  { to = page.viewportSize()?.width ?? 0 }: { to?: number } = {},
 ) {
-  const clip = { x: from, y: 0, width: to - from, height: 1 };
+  const clip = { x: 0, y: 0, width: to, height: 1 };
   const apart = async () => {
     const top = await page.screenshot({ clip, scale: "css" });
     return page.evaluate(furthestFromStatusBar, top.toString("base64"));
@@ -164,6 +163,7 @@ async function expectTopToGoOn(
 }
 
 async function furthestFromStatusBar(topOfPage: string): Promise<number> {
+  const wideEnoughToHideGrain = 30;
   const picture = new Image();
   picture.src = `data:image/png;base64,${topOfPage}`;
   await picture.decode();
@@ -175,10 +175,15 @@ async function furthestFromStatusBar(topOfPage: string): Promise<number> {
   context.fillRect(picture.width, 0, 1, 1);
   context.drawImage(picture, 0, 0);
   const { data } = context.getImageData(0, 0, canvas.width, 1);
-  const apart = [0, 1, 2].map((channel) => {
+  const apart = [0, 1, 2].flatMap((channel) => {
     const row = Array.from(data).filter((_, index) => index % 4 === channel);
     const said = row.pop() ?? 0;
-    return Math.abs(row.reduce((sum, value) => sum + value, 0) / row.length - said);
+    const stretches = Math.floor(row.length / wideEnoughToHideGrain);
+    return Array.from({ length: stretches }, (_, at) => {
+      const start = at * wideEnoughToHideGrain;
+      const stretch = row.slice(start, start + wideEnoughToHideGrain);
+      return Math.abs(stretch.reduce((sum, value) => sum + value, 0) / stretch.length - said);
+    });
   });
   return Math.max(...apart);
 }
