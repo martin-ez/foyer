@@ -42,5 +42,5 @@ Open the web app at `http://localhost:8787`. To sign in without Google, open `ht
 - [Switching to the new app](docs/switching.md): the steps for the day the household moves to it, and for going back.
 - [Installing](docs/installing.md): putting Foyer on the household's iPad, phones and computers, and keeping the iPad app signed.
 - [Capturing from a Shortcut](docs/capturing-from-a-shortcut.md): adding tasks to your Inbox from an iPhone's Action Button or a widget.
-- [Release checks](docs/release-checks.md): the checks to run by hand on real devices before Foyer goes onto the household's.
+- [Release checks](docs/release-checks.md): the checks to run by hand, on real devices, in the trial week and on the day the household moves to the new app.
 - [Decisions](decisions/): how Foyer is built and why, one question per file.

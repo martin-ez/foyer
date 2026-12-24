@@ -35,7 +35,7 @@ The other steps are `copy`, `freeze`, `unfreeze`, `switch`, `google` and `go-bac
 
 The new app's store is copied every week from then on, starting the next night, as [Deploying](deploying.md#backups) explains. `switch-app copy` now copies that one, for a copy before then.
 
-Then write the date for removing today's app, two weeks later, in #1052. A device that never opens in those weeks loses what it didn't send.
+Then run [the day's checks](release-checks.md#on-the-day-of-the-switch), and write the date for removing today's app, two weeks later, in #1052. A device that never opens in those weeks loses what it didn't send.
 
 During those weeks:
 
@@ -62,6 +62,6 @@ The new store keeps what it has until the next conversion replaces it, and still
 
 ## Trying it first
 
-On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar in today's app there; the new app refuses to. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies.
+On a preview of a branch, with the `preview: copy` label or `--copy latest`, as [Deploying](deploying.md#previewing-a-branch) explains. Never connect Google Calendar in today's app there; the new app refuses to. A copy holds no access to anyone's Google account, so the `google` step connects nobody. Then give the preview a restore token of your own with `pnpm --filter @foyer/server exec wrangler preview secret put RESTORE_TOKEN --name preview`, set `FOYER_BACKEND_URL` to the preview's address, and take the steps from the freeze. The preview makes no copies. [The trial week's checks](release-checks.md#in-the-trial-week) say what to look at there.
 
 On your computer, with the local household: set `RESTORE_TOKEN` in `apps/server/.dev.vars`, start the local backend again, and set `FOYER_BACKEND_URL` to `http://localhost:8787`.
