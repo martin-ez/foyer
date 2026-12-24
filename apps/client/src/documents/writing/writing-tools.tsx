@@ -38,12 +38,10 @@ import { useAtDesk } from "./desk";
 import type { On, Panel } from "./editor";
 import { useEditor } from "./editor-context";
 import { LinkList } from "./link-list";
-import { ColourPanel } from "./panels/colour-panel";
 import { DatePanel } from "./panels/date-panel";
 import { IconPanel } from "./panels/icon-panel";
 import { KindPanel } from "./panels/kind-panel";
 import { SpacePanel } from "./panels/space-panel";
-import { WhoPanel } from "./panels/who-panel";
 import { SlashList } from "./slash-list";
 import { Toolbar } from "./toolbar";
 import { useUndoKey } from "./undo-key";
@@ -87,7 +85,7 @@ function useToolsStand(): Stands {
 
 function InColumn({ on }: { on: On | null }) {
   const facts = useFactsOf(on);
-  if (!on || !facts) return null;
+  if (!on || !facts || facts.isSpace) return null;
   return (
     <OverPage id={on.paper.toolsOver}>
       <AtFoot on={on} facts={facts} />
@@ -201,10 +199,6 @@ function PanelOf({ on: { id: of, panel }, facts }: { on: On; facts: Facts }) {
       return <DatePanel id={of} when={facts.when} hue={hue} />;
     case "space":
       return <SpacePanel spaceId={id} />;
-    case "colour":
-      return <ColourPanel spaceId={id} colour={hue} />;
-    case "who":
-      return <WhoPanel spaceId={id} />;
     case "icon":
       return <IconPanel icon={facts.icon} plain={facts.plain} hue={hue} />;
     case null:
@@ -219,8 +213,6 @@ const names: Record<Panel, string> = {
   date: "Date",
   space: "Space",
   icon: "Icon",
-  colour: "Colour",
-  who: "Who sees it",
   budgetKind: "Kind",
   amount: "Amount",
   often: "How often",
@@ -307,8 +299,6 @@ function useFactsOf(on: On | null) {
       budget,
       kind: line ? (line.kind as RowKind) : null,
       isSpace: item?.space !== undefined,
-      isShared: item?.space?.shared ?? false,
-      hidesDone: item?.space?.showDone === false,
       isPicture: line?.kind === LineKind.PICTURE,
       task: item?.task ?? false,
       date: when && shortWhenWords(when, clock),

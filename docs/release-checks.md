@@ -83,7 +83,7 @@ A and B each on their phone, with the same document of "Release checks" open.
   - **Passes when** Foyer first tells B that A is writing there, and then lets B write.
 - **Around someone who's writing:** while B types in a line, A ticks another and drags a third past B's.
   - **Passes when** B sees both within a few seconds, and goes on typing without losing a letter or the caret.
-- **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the space's name, opens **Who sees it** in the toolbar, and chooses **Everyone**.
+- **Sharing a space:** A makes a space called "Shared later" and writes two lines in it, one of them a task for today. B looks for them in the menu, on Today and in Search. Then A taps the three dots at the top right of the space, opens **Who sees it**, and chooses **Everyone**.
   - **Passes when** B finds nothing of it before, Foyer asks A first and names B, and B then has the space with everything in it, without reloading.
 
 ### 7. Phones offline

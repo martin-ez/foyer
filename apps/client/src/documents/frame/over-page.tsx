@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, use } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { designOnColumn, OwnDesign, useDesign } from "../design/design";
 import type { ColumnBox } from "./columns";
 import { useFrame } from "./frame-context";
@@ -34,13 +34,6 @@ export function OverPage({ id, children }: { id: string; children: ReactNode }) 
       </PageUnderContext>
     </OwnDesign>
   );
-}
-
-/** How wide the page is that a view lies over, or the screen, when it lies over none. */
-export function useWidthUnder(): number {
-  const { width } = useWindowDimensions();
-  const box = use(ColumnsContext)?.get(use(PageUnderContext) ?? "");
-  return box?.width ?? width;
 }
 
 /** Lies over the page of the way someone came that they touched last. */
