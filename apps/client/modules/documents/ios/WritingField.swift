@@ -209,9 +209,8 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    guard isTitle || Self.rowsTakeTouches, self.point(inside: point, with: event) else {
-      return nil
-    }
+    let takesTouches = isTitle || Self.rowsTakeTouches || Self.typing === self
+    guard takesTouches, self.point(inside: point, with: event) else { return nil }
     made()
     return super.hitTest(point, with: event)
   }
