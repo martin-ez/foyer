@@ -1,14 +1,14 @@
 import type { RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { Pressable, type Role, View } from "react-native";
+import { type Role, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Circle, Drawing } from "../design/drawing";
 import { Picture } from "../design/picture";
 import { lines } from "../design/tokens";
-import { keepsCaret } from "../design/views";
 import { Words } from "../design/words";
 import type { Slash } from "./editor";
 import { useEditor } from "./editor-context";
+import { Offered } from "./offered";
 import type { SlashChoice } from "./slash";
 
 /** What an empty line can become, above the toolbar, with the one Return takes in the light. */
@@ -18,30 +18,29 @@ export function SlashList({ slash: { choices, lit } }: { slash: Slash }) {
   return (
     <View role={"listbox" as Role} aria-label="What this line becomes" style={styles.list}>
       {choices.map((choice, index) => (
-        <Pressable
+        <Offered
           key={choice.name}
-          role="option"
-          aria-selected={index === lit}
-          {...keepsCaret}
+          isLit={index === lit}
           onPress={() => editor.take(choice)}
-          style={[styles.choice, index === lit && styles.lit]}
+          style={styles.choice}
         >
           <View style={styles.mark}>
             <KindMark kind={choice.kind} />
           </View>
           <Words kind="choice">{choice.name}</Words>
-        </Pressable>
+        </Offered>
       ))}
     </View>
   );
 }
 
-const marks: Record<Exclude<RowKind, "task">, string> = {
+const marks: Record<Exclude<RowKind, "task"> | "link", string> = {
   [LineKind.TEXT]: "Aa",
   [LineKind.HEADING]: "H",
   [LineKind.SMALL_HEADING]: "h",
   [LineKind.BULLET]: "•",
   [LineKind.NUMBER]: "1.",
+  link: "@",
 };
 
 function KindMark({ kind }: { kind: SlashChoice["kind"] }) {
@@ -55,7 +54,7 @@ function KindMark({ kind }: { kind: SlashChoice["kind"] }) {
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
+const useStyles = stylesFrom(({ grow, spacing }) => ({
   list: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -63,15 +62,6 @@ const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
     paddingVertical: spacing.close,
     paddingHorizontal: grow(8),
   },
-  choice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.beside,
-    width: "50%",
-    height: grow(46),
-    paddingHorizontal: spacing.mark,
-    borderRadius: grow(10),
-  },
-  lit: { backgroundColor: colours.chosen },
+  choice: { gap: spacing.beside, width: "50%" },
   mark: { width: grow(22), alignItems: "center" },
 }));

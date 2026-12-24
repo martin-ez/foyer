@@ -1,12 +1,12 @@
-import { Pressable, type Role, View } from "react-native";
+import { type Role, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { SpaceTab } from "../design/marks";
-import { keepsCaret } from "../design/views";
 import { Words } from "../design/words";
 import { useView } from "../household/household-context";
 import { hueOf, spaceName } from "../household/item-facts";
 import type { Linking } from "./editor";
 import { useEditor } from "./editor-context";
+import { Offered } from "./offered";
 
 /** What someone can link to as they type, above the toolbar, with the one Return takes in the
  *  light. */
@@ -22,38 +22,22 @@ export function LinkList({ linking: { choices, lit } }: { linking: Linking }) {
   return (
     <View role={"listbox" as Role} aria-label="What to link" style={styles.list}>
       {choices.map(({ id, name }, index) => (
-        <Pressable
-          key={id}
-          role="option"
-          aria-selected={index === lit}
-          {...keepsCaret}
-          onPress={() => editor.linkTo(id)}
-          style={[styles.choice, index === lit && styles.lit]}
-        >
+        <Offered key={id} isLit={index === lit} onPress={() => editor.linkTo(id)}>
           <SpaceTab hue={spaces[index]?.hue ?? "inbox"} />
           <Words kind="choice" numberOfLines={1} style={styles.name}>
             {name}
           </Words>
           <Words kind="detail">{spaces[index]?.name}</Words>
-        </Pressable>
+        </Offered>
       ))}
     </View>
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
+const useStyles = stylesFrom(({ grow, spacing }) => ({
   list: {
     paddingVertical: spacing.close,
     paddingHorizontal: grow(8),
   },
-  choice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: grow(11),
-    height: grow(46),
-    paddingHorizontal: spacing.mark,
-    borderRadius: grow(10),
-  },
-  lit: { backgroundColor: colours.chosen },
   name: { flex: 1, minWidth: 0 },
 }));

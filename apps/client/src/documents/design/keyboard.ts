@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { Dimensions, Keyboard, type KeyboardEvent } from "react-native";
+import { Dimensions, Keyboard, type KeyboardEvent, useWindowDimensions } from "react-native";
 
 const leastKeyboard = 120;
 
@@ -18,6 +18,11 @@ export function useKeyboardHeight(): number {
 /** How tall the keyboard on the screen was the last time it was there, or 0 if it never was. */
 export function lastKeyboardHeight(): number {
   return last;
+}
+
+/** How much of the window is over the keyboard on the screen, in points: all of it without one. */
+export function useHeightOverKeyboard(): number {
+  return useWindowDimensions().height - useKeyboardHeight();
 }
 
 /** Whether there's a keyboard on the screen now. */

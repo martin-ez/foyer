@@ -1,4 +1,3 @@
-import type { RowKind } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import {
   type ReactNode,
@@ -21,7 +20,7 @@ import { factsOfKind } from "../budget/kinds";
 import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
 import { focusOn } from "../design/focus";
-import { lastKeyboardHeight, useKeyboardHeight } from "../design/keyboard";
+import { lastKeyboardHeight, useHeightOverKeyboard, useKeyboardHeight } from "../design/keyboard";
 import { elementOf } from "../design/moved-view";
 import { OnKeyboard, useUntilDown } from "../design/on-keyboard";
 import { clipped } from "../design/views";
@@ -37,11 +36,12 @@ import { hueOf, iconOf, itemFacts, spaceName } from "../household/item-facts";
 import { useAtDesk } from "./desk";
 import type { On, Panel } from "./editor";
 import { useEditor } from "./editor-context";
+import { typeOf } from "./line-types";
 import { LinkList } from "./link-list";
 import { DatePanel } from "./panels/date-panel";
 import { IconPanel } from "./panels/icon-panel";
-import { KindPanel } from "./panels/kind-panel";
 import { SpacePanel } from "./panels/space-panel";
+import { TypePanel } from "./panels/type-panel";
 import { SlashList } from "./slash-list";
 import { Toolbar } from "./toolbar";
 import { useUndoKey } from "./undo-key";
@@ -113,8 +113,10 @@ function OverKeyboard({
   const editor = useEditor();
   const slash = useStore(editor.slash);
   const linking = useStore(editor.linking);
-  const { edges, colours } = useDesign();
+  const { edges, colours, sizes } = useDesign();
   const styles = useStyles();
+  const roomForList =
+    useHeightOverKeyboard() - edges.top - sizes.bar - sizes.typedLine - sizes.toolbar;
   const height = useHeightUnderToolbar(on.panel);
   const before = useRef(height);
   if (!leaves) before.current = height;
@@ -126,10 +128,13 @@ function OverKeyboard({
     <OnKeyboard under={under} leaves={leaves} style={styles.place}>
       <View ref={tools} style={under === 0 && { paddingBottom: edges.bottom, ...styles.paper }}>
         {slash || linking ? (
-          <View style={styles.listOver}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={[styles.scrolled, styles.listOver, { maxHeight: roomForList }]}
+          >
             {slash ? <SlashList slash={slash} /> : null}
             {linking ? <LinkList linking={linking} /> : null}
-          </View>
+          </ScrollView>
         ) : null}
         <Toolbar on={on} facts={facts} />
       </View>
@@ -190,13 +195,13 @@ function AtFoot({ on, facts }: { on: On; facts: Facts }) {
   );
 }
 
-function PanelOf({ on: { id: of, panel }, facts }: { on: On; facts: Facts }) {
+function PanelOf({ on, facts }: { on: On; facts: Facts }) {
   const { id, hue } = facts.space;
-  switch (panel) {
-    case "kind":
-      return <KindPanel kind={facts.kind} />;
+  switch (on.panel) {
+    case "type":
+      return <TypePanel on={on} type={facts.type} />;
     case "date":
-      return <DatePanel id={of} when={facts.when} hue={hue} />;
+      return <DatePanel id={on.id} when={facts.when} hue={hue} />;
     case "space":
       return <SpacePanel spaceId={id} />;
     case "icon":
@@ -204,12 +209,12 @@ function PanelOf({ on: { id: of, panel }, facts }: { on: On; facts: Facts }) {
     case null:
       return null;
     default:
-      return facts.budget && <BudgetPanel panel={panel} facts={facts.budget} />;
+      return facts.budget && <BudgetPanel panel={on.panel} facts={facts.budget} />;
   }
 }
 
 const names: Record<Panel, string> = {
-  kind: "Kind of line",
+  type: "Type",
   date: "Date",
   space: "Space",
   icon: "Icon",
@@ -297,10 +302,10 @@ function useFactsOf(on: On | null) {
     const plainItem = item && { ...item, icon: "" };
     return {
       budget,
-      kind: line ? (line.kind as RowKind) : null,
+      type: typeOf(view, on),
+      isItem: item !== undefined,
       isSpace: item?.space !== undefined,
       isPicture: line?.kind === LineKind.PICTURE,
-      task: item?.task ?? false,
       date: when && shortWhenWords(when, clock),
       when: when && { starts: when.starts, ends: when.ends, timeZone: when.timeZone },
       icon: item ? iconOf(item) : null,
