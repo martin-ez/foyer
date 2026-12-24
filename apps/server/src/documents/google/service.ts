@@ -6,6 +6,7 @@ import {
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { holdsCopy } from "../../backups";
 import { householdOfCall, signedInMember } from "../../signed-in";
+import { checkTimeZone } from "../time-zone";
 import { type ConnectingApp, startConnecting } from "./connecting";
 import type { OtherCalendarsProblem } from "./other-calendars";
 
@@ -24,9 +25,7 @@ export const googleCalendarService: ServiceImpl<typeof GoogleCalendarService> = 
     }
     const returnTo = apps[app];
     if (!returnTo) throw new ConnectError("Say which app is connecting.", Code.InvalidArgument);
-    if (!isTimeZone(timeZone)) {
-      throw new ConnectError(`“${timeZone}” isn't a time zone Foyer knows.`, Code.InvalidArgument);
-    }
+    checkTimeZone(timeZone);
     const account = (await store.googleSubjectOf(memberId)) ?? "";
     const from = { memberId, app: returnTo, timeZone };
     const address = await startConnecting(new URL(context.url), account, from);
@@ -93,15 +92,5 @@ function errorFor(problem: OtherCalendarsProblem): ConnectError {
       return new ConnectError("That calendar isn't in your Google account.", Code.NotFound);
     case "failed":
       return new ConnectError("Google didn't answer. Try again in a moment.", Code.Unavailable);
-  }
-}
-
-function isTimeZone(name: string): boolean {
-  if (name.trim() === "") return false;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: name });
-    return true;
-  } catch {
-    return false;
   }
 }

@@ -4,12 +4,11 @@ import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
 import { ExactWords } from "../design/exact-words";
 import { Words } from "../design/words";
-import { messages } from "../frame/messages";
 import { PlacePage } from "../frame/paper-page";
 import { ask } from "../frame/questions";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
-import { copyWords } from "./copying";
+import { copy } from "./copy";
 import { Problem } from "./google-calendar-part";
 import { keyWords, ShortcutKey } from "./shortcut-key";
 import { shortcutAddress, shortcutKeyCalls } from "./shortcut-of-household";
@@ -119,14 +118,6 @@ function askToRemove(key: ShortcutKey) {
     stay: "Keep it",
     go: { title: "Remove it", onPress: () => key.remove() },
   });
-}
-
-async function copy(what: string, words: string) {
-  try {
-    if (await copyWords(words)) messages.say(`The ${what} is copied`);
-  } catch {
-    messages.say(`Copying didn’t work. Select the ${what} and copy it yourself`);
-  }
 }
 
 const useStyles = stylesFrom(({ grow, spacing }) => ({

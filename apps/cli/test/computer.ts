@@ -1,0 +1,68 @@
+import { run } from "../src/run.ts";
+import type { Fetch, Kept, Surroundings } from "../src/surroundings.ts";
+
+/** A made-up computer that the command runs on, which remembers what the command wrote. */
+export class Computer {
+  /** What the command printed as its answer. */
+  printed = "";
+  /** All that the command wrote, in order. */
+  written = "";
+  kept: Kept | null = null;
+  readonly opened: string[] = [];
+  readonly surroundings: Surroundings;
+
+  /** Its browser opens pages unless `hasBrowser` says otherwise. */
+  constructor(options: {
+    installedFrom?: string | null;
+    environment?: Surroundings["environment"];
+    fetch?: Fetch;
+    hasBrowser?: boolean;
+    wait?: (seconds: number) => Promise<void>;
+  }) {
+    const { hasBrowser = true } = options;
+    this.surroundings = {
+      installedFrom: options.installedFrom ?? null,
+      environment: options.environment ?? {},
+      computerName: "Sam's laptop",
+      fetch:
+        options.fetch ??
+        (() => {
+          throw new Error("Nothing should be asked for");
+        }),
+      print: (text) => {
+        this.printed += `${text}\n`;
+        this.written += `${text}\n`;
+      },
+      note: (text) => {
+        this.written += `${text}\n`;
+      },
+      kept: {
+        read: async () => this.kept,
+        write: async (kept) => {
+          this.kept = kept;
+        },
+        forget: async () => {
+          this.kept = null;
+        },
+      },
+      openInBrowser: async (address) => {
+        if (hasBrowser) this.opened.push(address);
+        return hasBrowser;
+      },
+      wait: options.wait ?? (async () => {}),
+      now: Date.now,
+    };
+  }
+
+  /** Runs a command line, such as `foyer auth status`, and gives its exit code and what it wrote. */
+  async run(line: string): Promise<{ code: number; printed: string; written: string }> {
+    this.printed = "";
+    this.written = "";
+    const [, ...typed] = Array.from(
+      line.matchAll(/"([^"]*)"|(\S+)/g),
+      ([, quoted, bare]) => quoted ?? bare ?? "",
+    );
+    const code = await run(typed, this.surroundings);
+    return { code, printed: this.printed, written: this.written };
+  }
+}

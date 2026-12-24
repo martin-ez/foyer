@@ -32,6 +32,7 @@ const aheadOfRealAlarms = Date.UTC(2054, 11, 19, 12);
 const firstCopyAt = Date.UTC(2054, 11, 20, 3);
 const firstCopy = "documents/2054-12-20";
 const secondCopy = "documents/2054-12-27";
+const lastStorageChangeBeforeGoogleForAll = 6;
 
 let alex: SignedIn;
 let home: string;
@@ -477,7 +478,7 @@ describe("loading a copy", () => {
     await copyAt(firstCopyAt, firstCopy);
     const manifest = await manifestOf(firstCopy);
     const [household] = await linesOf(`${firstCopy}/household/1.jsonl`);
-    const older = { ...manifest, migration: (manifest?.migration ?? 0) - 2 };
+    const older = { ...manifest, migration: lastStorageChangeBeforeGoogleForAll };
     await backups.put(`${firstCopy}/manifest.json`, JSON.stringify(older));
     await backups.put(
       `${firstCopy}/household/1.jsonl`,

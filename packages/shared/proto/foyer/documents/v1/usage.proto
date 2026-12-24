@@ -30,6 +30,9 @@ message GetUsageResponse {
   google.protobuf.Timestamp limits_lift_at = 7;
   // Bytes the household's pictures take, against the most they may. They count towards `storage` too.
   LimitUse pictures = 8;
+  // The household's connections' use of their share of the day: requests, rows written or rows read,
+  // whichever is closest to its limit. It counts towards the account's too.
+  LimitUse connections = 9;
 }
 
 // How much of one of the free plan's limits is used.

@@ -3,7 +3,9 @@ import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { OverAll, Tools } from "../moving/tools";
-import { settingsFacts, wayInSettings } from "../settings/pages";
+import type { KnownApps } from "../settings/connected-apps";
+import { connectedApps } from "../settings/connected-apps-of-household";
+import { connectionAt, settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { ToolsAcross } from "../writing/writing-tools";
 import { calendarAt } from "./calendar-at";
@@ -41,7 +43,10 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
   return {
     connection,
     factsOf: (id, below) => factsIn(view.get(), id, below),
-    useFacts: (id, below) => useRead(view, (now) => factsIn(now, id, below)),
+    useFacts: (id, below) => {
+      useRead(connectedApps.known, (known) => connectionName(known, id));
+      return useRead(view, (now) => factsIn(now, id, below));
+    },
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     besideOf,
     useMenu: (open, seen) => {
@@ -69,7 +74,14 @@ export function besideOf(id: string): string | null {
 
 function factsIn(view: HouseholdView, id: string, below?: string): PageFacts | null {
   if (id === hoursOfToday) return { ...places.today, name: "Today, hour by hour" } as PageFacts;
-  return settingsFacts(id) ?? calendarFacts(id, below) ?? factsOf(view, id);
+  const ofSettings = settingsFacts(id, connectionName(connectedApps.known.get(), id));
+  return ofSettings ?? calendarFacts(id, below) ?? factsOf(view, id);
+}
+
+function connectionName({ apps }: KnownApps, pageId: string): string | undefined {
+  const connectionId = connectionAt(pageId);
+  if (connectionId === null) return undefined;
+  return apps?.find(({ id }) => id === connectionId)?.name;
 }
 
 const calendar = { hue: "calendar", seed: "cal", kind: "place" } as const;
