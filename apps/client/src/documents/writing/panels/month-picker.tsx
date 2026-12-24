@@ -16,11 +16,12 @@ export type Beside = { title: string; isSo: boolean; onPress: () => void };
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** A month to pick a day in, whose name is always there. A swipe to the side or a turn of
- *  the wheel turns to the month before or after, and a tap on the name lists the months. `first` and `last` are the days chosen,
- *  and `today` is in red. */
+ *  the wheel turns to the month before or after, and a tap on the name lists the months. `first` and
+ *  `last` are the days chosen, `least` the first that can be, and `today` is in red. */
 export function MonthPicker({
   first,
   last,
+  least = "",
   today,
   hue,
   beside,
@@ -28,6 +29,7 @@ export function MonthPicker({
 }: {
   first: string | null;
   last: string | null;
+  least?: string;
   today: string;
   hue: Hue;
   beside: Beside[];
@@ -105,6 +107,7 @@ export function MonthPicker({
                   month={each}
                   first={first}
                   last={last}
+                  least={least}
                   today={today}
                   hue={hue}
                   onPick={pick}
@@ -122,6 +125,7 @@ const Month = memo(function Month({
   month,
   first,
   last,
+  least,
   today,
   hue,
   onPick,
@@ -129,6 +133,7 @@ const Month = memo(function Month({
   month: string;
   first: string | null;
   last: string | null;
+  least: string;
   today: string;
   hue: Hue;
   onPick: (day: string) => void;
@@ -153,6 +158,7 @@ const Month = memo(function Month({
             // biome-ignore lint/suspicious/noArrayIndexKey: an empty day is only its place.
             if (!day) return <View key={index} style={styles.day} />;
             const isEnd = day === first || day === last;
+            const isTooEarly = day < least;
             const isIn = first !== null && last !== null && day >= first && day <= last;
             return (
               <Pressable
@@ -160,8 +166,9 @@ const Month = memo(function Month({
                 role={"gridcell" as Role}
                 aria-label={longDayWords(day)}
                 aria-selected={isEnd || isIn}
+                aria-disabled={isTooEarly}
                 {...keepsCaret}
-                onPress={() => onPick(day)}
+                onPress={isTooEarly ? undefined : () => onPick(day)}
                 style={[styles.day, weeks.length > 5 && styles.closeDay]}
               >
                 {isIn && first !== last ? (
@@ -177,7 +184,15 @@ const Month = memo(function Month({
                 <View style={[styles.circle, isEnd && styles.chosen]}>
                   <Words
                     kind={isEnd || day === today ? "dayChosen" : "day"}
-                    tone={isEnd ? "onInk" : day === today ? "red" : day < today ? "faint" : "ink"}
+                    tone={
+                      isEnd
+                        ? "onInk"
+                        : day === today
+                          ? "red"
+                          : day < today || isTooEarly
+                            ? "faint"
+                            : "ink"
+                    }
                   >
                     {Number(day.slice(8))}
                   </Words>

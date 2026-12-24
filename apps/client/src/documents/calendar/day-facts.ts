@@ -1,5 +1,5 @@
 import { type DatedItem, datesBetween, holdsOn, timeOf, timeOfDay } from "@foyer/shared/documents";
-import { dayOfWords, repeatWords, timeWords, whenWords } from "../household/date-words";
+import { dayOfWords, timeWords, whenWords } from "../household/date-words";
 import { type DatedFacts, datedFacts, spaceName } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
 import { type Block, blocksOf, firstHourOf } from "./day-layout";
@@ -145,10 +145,12 @@ function onDay(
   date: DatedItem,
   says: string,
 ): OnDay {
-  const { title, repeat, spaceId } = date.item;
-  const spoken = [title || "No name", says, repeatWords(repeat), spaceName(view, spaceId)];
+  const { title, spaceId } = date.item;
+  const facts = datedFacts(view, date, { clock, day });
+  const { often = "" } = facts.details;
+  const spoken = [title || "No name", says, often, spaceName(view, spaceId)];
   return {
-    ...datedFacts(view, date, { clock, day }),
+    ...facts,
     spoken: spoken.filter(Boolean).join(", "),
   };
 }

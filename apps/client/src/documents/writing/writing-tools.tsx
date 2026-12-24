@@ -192,13 +192,13 @@ function AtFoot({ on, facts }: { on: On; facts: Facts }) {
   );
 }
 
-function PanelOf({ on: { panel }, facts }: { on: On; facts: Facts }) {
+function PanelOf({ on: { id: of, panel }, facts }: { on: On; facts: Facts }) {
   const { id, hue } = facts.space;
   switch (panel) {
     case "kind":
       return <KindPanel kind={facts.kind} />;
     case "date":
-      return <DatePanel when={facts.when} repeat={facts.repeat} hue={hue} />;
+      return <DatePanel id={of} when={facts.when} hue={hue} />;
     case "space":
       return <SpacePanel spaceId={id} />;
     case "colour":
@@ -313,7 +313,6 @@ function useFactsOf(on: On | null) {
       task: item?.task ?? false,
       date: when && shortWhenWords(when, clock),
       when: when && { starts: when.starts, ends: when.ends, timeZone: when.timeZone },
-      repeat: item?.repeat ?? "",
       icon: item ? iconOf(item) : null,
       plain: plainItem
         ? itemFacts(view, plainItem, { clock, since: 0 }).mark
@@ -352,6 +351,6 @@ const useStyles = stylesFrom(({ beside, colours, grow, lines, radii }) => ({
   quiet: { outlineWidth: 0 },
   panel: { flex: 1 },
   panelInCard: { flexShrink: 1, minHeight: 0 },
-  scrolled: { flexGrow: 0, flexShrink: 1 },
-  inPanel: { width: "100%", maxWidth: grow(520), alignSelf: "center" },
+  scrolled: { flexGrow: 1, flexShrink: 1 },
+  inPanel: { flexGrow: 1, width: "100%", maxWidth: grow(520), alignSelf: "center" },
 }));

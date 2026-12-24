@@ -9,6 +9,7 @@ import {
   isId,
   lasting,
   lengthOf,
+  parseRepeat,
   startingAt,
   startingOn,
   type WhenValue,
@@ -126,16 +127,20 @@ describe("changing when a bill of the Budget is", () => {
 });
 
 describe("changing how a row repeats", () => {
+  const { SCHEDULE, TICK, UNSPECIFIED } = RepeatFrom;
+  const by = (repeat: string, fromTick = false) => {
+    const rule = parseRepeat(repeat);
+    if (!rule) throw new Error(`Foyer can't read ${repeat}`);
+    return { rule, fromTick };
+  };
+
   it("counts from its date, or from today without one", () => {
-    const dated = weekly({ repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED });
+    const dated = weekly({ repeat: "", repeatFrom: UNSPECIFIED });
     const current = { occurrence: "", when: at("2026-12-01") };
-    expect(plain(changeRepeat(dated, "monthly", current, today))).toEqual([
-      [
-        "itemSetRepeat",
-        { itemId: "a", repeat: "FREQ=MONTHLY;BYMONTHDAY=1", repeatFrom: RepeatFrom.SCHEDULE },
-      ],
+    expect(plain(changeRepeat(dated, by("FREQ=MONTHLY;BYMONTHDAY=1"), current, today))).toEqual([
+      ["itemSetRepeat", { itemId: "a", repeat: "FREQ=MONTHLY;BYMONTHDAY=1", repeatFrom: SCHEDULE }],
     ]);
-    expect(changeRepeat(textRow("Bins"), "weekly", null, today)).toMatchObject([
+    expect(changeRepeat(textRow("Bins"), by("FREQ=WEEKLY;BYDAY=TU"), null, today)).toMatchObject([
       { case: "lineTurnIntoItem" },
       { case: "itemSetWhen", value: { when: { starts: today } } },
       { case: "itemSetRepeat", value: { repeat: "FREQ=WEEKLY;BYDAY=TU" } },
@@ -144,22 +149,33 @@ describe("changing how a row repeats", () => {
 
   it("goes on from the date it's on now, and stops there", () => {
     const current = { occurrence: today, when: at("2026-12-23") };
-    expect(changeRepeat(weekly(), "yearly", current, today)).toMatchObject([
+    const yearly = by("FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=23");
+    expect(changeRepeat(weekly(), yearly, current, today)).toMatchObject([
       { case: "itemSetWhen", value: { when: { starts: "2026-12-23" } } },
       { case: "itemSetRepeat", value: { repeat: "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=23" } },
     ]);
     expect(changeRepeat(weekly(), null, current, today)).toMatchObject([
-      { case: "itemSetRepeat", value: { repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED } },
+      { case: "itemSetRepeat", value: { repeat: "", repeatFrom: UNSPECIFIED } },
       { case: "itemSetWhen", value: { when: { starts: "2026-12-23" } } },
     ]);
     expect(changeRepeat(itemRow({}), null, null, today)).toEqual([]);
   });
 
-  it("keeps counting from the tick for a task that did", () => {
-    const watering = weekly({ task: true, repeatFrom: RepeatFrom.TICK });
-    expect(changeRepeat(watering, "daily", null, today).at(-1)).toMatchObject({
-      value: { repeat: "FREQ=DAILY", repeatFrom: RepeatFrom.TICK },
-    });
+  it("counts a task from the day it's ticked when asked, and from its dates again", () => {
+    const watering = weekly({ task: true });
+    const current = { occurrence: "2026-12-01", when: at("2026-12-01") };
+    expect(changeRepeat(watering, by("FREQ=DAILY;INTERVAL=3", true), current, today)).toMatchObject(
+      [{ case: "itemSetRepeat", value: { repeat: "FREQ=DAILY;INTERVAL=3", repeatFrom: TICK } }],
+    );
+    const ticked = weekly({ task: true, repeat: "FREQ=WEEKLY", repeatFrom: TICK });
+    expect(changeRepeat(ticked, by("FREQ=WEEKLY;BYDAY=TU"), current, today)).toMatchObject([
+      { case: "itemSetRepeat", value: { repeat: "FREQ=WEEKLY;BYDAY=TU", repeatFrom: SCHEDULE } },
+    ]);
+  });
+
+  it("changes nothing when it repeats like that already", () => {
+    const current = { occurrence: "2026-12-01", when: at("2026-12-01") };
+    expect(changeRepeat(weekly(), by("FREQ=WEEKLY;BYDAY=TU"), current, today)).toEqual([]);
   });
 });
 

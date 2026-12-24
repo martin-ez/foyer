@@ -82,6 +82,11 @@ export function repeatOn(
   }
 }
 
+/** A rule with so many dates fewer to come, when it counts them. */
+export function withoutDates(rule: SeriesRule, dates: number): SeriesRule {
+  return rule.count === undefined ? rule : { ...rule, count: rule.count - dates };
+}
+
 /** A rule and the date it starts on, once every date it falls on moves as `from`, one of them, moves
  *  to `to`: Tuesdays become Wednesdays, and the 21st of each month the 23rd. */
 export function moveDates(

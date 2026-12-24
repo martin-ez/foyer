@@ -27,11 +27,12 @@ import {
   moveToSpace,
   newId,
   newRow,
+  occurrencesBetween,
   openLine,
   placeAfter,
   plainText,
   putOnPage,
-  type RepeatRule,
+  type Repeating,
   type RowKind,
   type SpaceColour,
   spaceNameLimit,
@@ -47,7 +48,7 @@ import {
   type Written,
   shownIn as whenShownIn,
 } from "@foyer/shared/documents";
-import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { type Item, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { ItemIcon } from "../design/icons";
@@ -145,7 +146,7 @@ export type Linking = {
 
 type Draft = { id: string; changes: ChangeValue[] };
 
-type Redated = { id: string; when: WhenValue | null };
+type Redated = { id: string } & Pick<Item, "when" | "repeat" | "repeatFrom">;
 
 /** What someone writes on the pages, one row at a time, and what each key and tool does to it. A new
  *  row stays on this device until there's something in it, and so does a line that was opened. */
@@ -608,14 +609,8 @@ export class Editor {
     const item = row.is === "item" ? row.item : null;
     const { timeZone, today } = clock.get();
     const current = item ? this.#view.currentOf(item, { today, timeZone }) : null;
-    if (on.paper.day !== null && this.#redated?.id !== on.id) {
-      this.#redated = { id: on.id, when: item?.when ?? null };
-    }
-    if (!this.#make(...changeWhen(row, when, current))) return;
-    this.#goOnAs(on.id);
-    if (this.#madeAtHours.has(on.id) && !(when && isNamedOn(on.paper, when, timeZone))) {
-      return this.stop();
-    }
+    if (!this.#redate(on, item, changeWhen(row, when, current))) return;
+    if (this.#stopsOffItsHour(on, when)) return;
     if (!item || !when || !current || !changesOneDate(item)) return;
     const { changed = [] } = this.#view.historyOf(item.id);
     const words = whenWords(when, { today, timeZone });
@@ -625,14 +620,16 @@ export class Editor {
     });
   }
 
-  /** Makes what someone is on repeat this often, or stop repeating. */
-  setRepeat(often: RepeatRule["frequency"] | null) {
+  /** Makes what someone is on repeat some other way, or stop repeating. It goes to the first date of
+   *  how it repeats now when the one it's on isn't one of them. */
+  setRepeat(repeating: Repeating | null) {
     const on = this.on.get();
     const row = this.#rowOrTitle();
     if (!on || !row) return;
-    const { today } = clock.get();
-    const current = row.is === "item" ? this.#view.currentOf(row.item, clock.get()) : null;
-    if (this.#make(...changeRepeat(row, often, current, today))) this.#goOnAs(on.id);
+    const item = row.is === "item" ? row.item : null;
+    const current = item ? this.#view.currentOf(item, clock.get()) : null;
+    if (!this.#redate(on, item, changeRepeat(row, repeating, current, clock.get().today))) return;
+    this.#stopsOffItsHour(on, this.item()?.when ?? null);
   }
 
   /** Picks the icon of what someone is on, or none. */
@@ -1756,6 +1753,24 @@ export class Editor {
     this.#follow(...changes);
   }
 
+  #redate(on: On, item: Item | null, changes: readonly ChangeValue[]): boolean {
+    const moves = changes.some((each) => each.case === "itemSetWhen");
+    if (moves && on.paper.day !== null && this.#redated?.id !== on.id) {
+      const { when, repeat = "", repeatFrom = RepeatFrom.UNSPECIFIED } = item ?? {};
+      this.#redated = { id: on.id, when, repeat, repeatFrom };
+    }
+    if (!this.#make(...changes)) return false;
+    this.#goOnAs(on.id);
+    return true;
+  }
+
+  #stopsOffItsHour(on: On, when: WhenValue | null): boolean {
+    if (!this.#madeAtHours.has(on.id)) return false;
+    if (when && isNamedOn(on.paper, when, clock.get().timeZone)) return false;
+    this.stop();
+    return true;
+  }
+
   #leaveDay(id: string, { day, around }: Paper) {
     const redated = this.#redated;
     this.#redated = null;
@@ -1768,16 +1783,25 @@ export class Editor {
     }
     if (redated?.id !== id) return;
     const { today, timeZone } = clock.get();
-    const when = item.when && whenShownIn(item.when, timeZone);
-    if (when && around !== null) return;
-    if (when && day !== null && dayOf(when.starts) <= day && day <= lastDayOf(when)) return;
+    if (item.when && around !== null) return;
+    const onDay = day === null ? null : { from: day, to: day, timeZone };
+    if (onDay && occurrencesBetween(item, this.#view.historyOf(id), onDay).length > 0) return;
+    const when = this.#view.currentOf(item, { today, timeZone })?.when;
     const name = named(item.title || "No name");
     const words = when
       ? movedWords(when, { today, timeZone })
       : `is in ${spaceName(this.#view, item.spaceId)}, without a date`;
     messages.say(`${name} ${words}`, () => {
-      const before = redated.when ? { when: redated.when } : {};
-      this.#make(change({ case: "itemSetWhen", value: { itemId: id, ...before } }));
+      const { when: before, repeat, repeatFrom } = redated;
+      const back = [
+        change({ case: "itemSetWhen", value: { itemId: id, ...(before ? { when: before } : {}) } }),
+      ];
+      if (this.#view.item(id)?.repeat !== repeat) {
+        const again = change({ case: "itemSetRepeat", value: { itemId: id, repeat, repeatFrom } });
+        if (repeat === "") back.unshift(again);
+        else back.push(again);
+      }
+      this.#make(...back);
     });
   }
 

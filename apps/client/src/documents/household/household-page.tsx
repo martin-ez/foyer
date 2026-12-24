@@ -26,11 +26,12 @@ import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { useClock } from "./clock";
-import { repeatWords, whenWords } from "./date-words";
+import { whenWords } from "./date-words";
 import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, itemFacts, spaceName } from "./item-facts";
 import { hoursOfToday } from "./library";
+import { repeatWords } from "./repeat-words";
 import { TodayPage } from "./today-page";
 
 /** The page `id` of the household: a place everyone has, a day of the calendar, one of the Budget's
@@ -124,7 +125,7 @@ function OneItem({ paper }: { paper: Paper }) {
     if (!item) return null;
     const facts = itemFacts(view, item, { clock, since: paper.since });
     const dates = facts.when && whenWords(facts.when, clock, true);
-    const words = [dates ?? "", repeatWords(item.repeat)].filter(Boolean);
+    const words = [dates ?? "", repeatWords(item, clock.today)].filter(Boolean);
     const { spaceId, parentId } = item;
     const space = { id: spaceId, name: spaceName(view, spaceId), hue: hueOf(view, spaceId) };
     return { ...facts, words, parentId, space, isInbox: spaceId === view.inbox?.id };

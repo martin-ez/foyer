@@ -2,43 +2,41 @@ import {
   dayOf,
   endingOn,
   lastDayOf,
-  parseRepeat,
-  type RepeatRule,
+  repeatingOf,
   shownIn,
   startingOn,
   timeOf,
   type WhenValue,
 } from "@foyer/shared/documents";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { useRef, useState } from "react";
+import { type HostInstance, View } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
-import { keepsCaret } from "../../design/views";
-import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
-import { longDayWords, repeatWord, shortDayWords, timeWords } from "../../household/date-words";
+import { shortDayWords, timeWords } from "../../household/date-words";
+import { useView } from "../../household/household-context";
+import { shortRepeatWords } from "../../household/repeat-words";
 import { useEditor } from "../editor-context";
 import { FieldTab } from "./field-tab";
 import { MonthPicker } from "./month-picker";
+import { Repeats } from "./repeats";
 import { TimePicker } from "./time-picker";
 
 type Field = "date" | "time" | "lastDay" | "repeat";
 
-/** When something is: its date, time, last day and repeats, each with its value at the top, and
- *  below them what changes the one that's open. */
-export function DatePanel({
-  when,
-  repeat,
-  hue,
-}: {
-  when: WhenValue | null;
-  repeat: string;
-  hue: Hue;
-}) {
+/** When the item or the line `id` is: its date, time, last day and repeats, each with its value at
+ *  the top, and below them what changes the one that's open. */
+export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue | null; hue: Hue }) {
   const editor = useEditor();
   const { today, timeZone } = useClock();
   const styles = useStyles();
   const [open, setOpen] = useState<Field>("date");
+  const panel = useRef<HostInstance>(null);
+  const closesList = useRef<(() => void) | null>(null);
+  const repeating = useView((view) => {
+    const item = view.item(of);
+    return item ? repeatingOf(item) : null;
+  });
   const shown = when && { ...when, ...shownIn(when, timeZone) };
   const first = shown && dayOf(shown.starts);
   const last = shown && lastDayOf(shown);
@@ -61,114 +59,75 @@ export function DatePanel({
       value: !last ? "None" : isOverDays ? shortDayWords(last, today) : "Same day",
       isSet: isOverDays,
     },
-    { id: "repeat", name: "Repeats", value: repeatWord(repeat), isSet: repeat !== "" },
+    {
+      id: "repeat",
+      name: "Repeats",
+      value: shortRepeatWords(repeating),
+      isSet: repeating !== null,
+    },
   ];
   return (
-    <View style={styles.panel}>
-      <View role="tablist" style={styles.fields}>
-        {fields.map(({ id, name, value, isSet }) => (
-          <FieldTab
-            key={id}
-            name={name}
-            value={value}
-            isSet={isSet}
-            isOpen={open === id}
+    <View
+      ref={panel}
+      tabIndex={-1}
+      onStartShouldSetResponder={() => closesList.current !== null}
+      onResponderRelease={() => closesList.current?.()}
+      style={styles.panel}
+    >
+      <View style={styles.open}>
+        <View role="tablist" style={styles.fields}>
+          {fields.map(({ id, name, value, isSet }) => (
+            <FieldTab
+              key={id}
+              name={name}
+              value={value}
+              isSet={isSet}
+              isOpen={open === id}
+              hue={hue}
+              onPress={() => setOpen(id)}
+            />
+          ))}
+        </View>
+        {open === "date" ? (
+          <MonthPicker
+            first={first}
+            last={last}
+            today={today}
             hue={hue}
-            onPress={() => setOpen(id)}
+            beside={[
+              {
+                title: "Today",
+                isSo: first === today,
+                onPress: () => change(startingOn(shown, today)),
+              },
+              { title: "No date", isSo: !first, onPress: () => editor.setWhen(null) },
+            ]}
+            onPick={(day) => change(startingOn(shown, day))}
           />
-        ))}
+        ) : null}
+        {open === "time" ? <TimePicker when={base} today={today} onChange={change} /> : null}
+        {open === "lastDay" ? (
+          <MonthPicker
+            first={first}
+            last={last}
+            today={today}
+            hue={hue}
+            beside={[
+              { title: "Same day", isSo: !isOverDays, onPress: () => change(endingOn(base, null)) },
+            ]}
+            onPick={(day) => change(endingOn(base, day))}
+          />
+        ) : null}
+        {open === "repeat" ? (
+          <Repeats key={of} id={of} hue={hue} panel={panel} closesList={closesList} />
+        ) : null}
       </View>
-      {open === "date" ? (
-        <MonthPicker
-          first={first}
-          last={last}
-          today={today}
-          hue={hue}
-          beside={[
-            {
-              title: "Today",
-              isSo: first === today,
-              onPress: () => change(startingOn(shown, today)),
-            },
-            { title: "No date", isSo: !first, onPress: () => editor.setWhen(null) },
-          ]}
-          onPick={(day) => change(startingOn(shown, day))}
-        />
-      ) : null}
-      {open === "time" ? <TimePicker when={base} today={today} onChange={change} /> : null}
-      {open === "lastDay" ? (
-        <MonthPicker
-          first={first}
-          last={last}
-          today={today}
-          hue={hue}
-          beside={[
-            { title: "Same day", isSo: !isOverDays, onPress: () => change(endingOn(base, null)) },
-          ]}
-          onPick={(day) => change(endingOn(base, day))}
-        />
-      ) : null}
-      {open === "repeat" ? <Repeats repeat={repeat} day={first ?? today} /> : null}
     </View>
   );
 }
 
-function Repeats({ repeat, day }: { repeat: string; day: string }) {
-  const editor = useEditor();
-  const styles = useStyles();
-  const often = repeat === "" ? null : (parseRepeat(repeat)?.frequency ?? null);
-  const [weekday = ""] = longDayWords(day).split(" ");
-  const choices: { often: RepeatRule["frequency"] | null; words: string }[] = [
-    { often: null, words: "Never" },
-    { often: "daily", words: "Every day" },
-    { often: "weekly", words: `Every ${weekday}` },
-    { often: "monthly", words: `Every month on the ${ordinal(Number(day.slice(8)))}` },
-    { often: "yearly", words: "Every year" },
-  ];
-  return (
-    <View role="radiogroup" aria-label="Repeats" style={styles.repeats}>
-      {choices.map((choice) => {
-        const isChosen = choice.often === often;
-        return (
-          <Pressable
-            key={choice.words}
-            role="radio"
-            aria-checked={isChosen}
-            {...keepsCaret}
-            onPress={() => isChosen || editor.setRepeat(choice.often)}
-            style={[styles.repeat, isChosen && styles.chosen]}
-          >
-            <Words kind="choice" tone={isChosen ? "onInk" : "ink"}>
-              {choice.words}
-            </Words>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function ordinal(day: number): string {
-  const isTeen = day > 10 && day < 14;
-  const ending = isTeen ? "th" : (["th", "st", "nd", "rd"][day % 10] ?? "th");
-  return `${day}${ending}`;
-}
-
-const useStyles = stylesFrom(({ colours, grow, spacing }) => ({
-  panel: { paddingVertical: spacing.beside, paddingHorizontal: spacing.mark },
+const useStyles = stylesFrom(({ spacing }) => ({
+  panel: { flexGrow: 1, outlineWidth: 0 },
+  open: { paddingVertical: spacing.beside, paddingHorizontal: spacing.mark },
   fields: { flexDirection: "row", gap: spacing.close, paddingBottom: spacing.close },
-  repeats: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: grow(8),
-    paddingTop: spacing.close,
-  },
-  repeat: {
-    height: grow(42),
-    justifyContent: "center",
-    paddingHorizontal: spacing.heading,
-    borderRadius: grow(21),
-    backgroundColor: colours.card,
-  },
-  chosen: { backgroundColor: colours.ink },
 }));

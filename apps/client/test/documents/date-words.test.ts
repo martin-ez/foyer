@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   countWords,
+  dateInYear,
+  dateWords,
   dayInSentence,
   dayInWeek,
   dayOfWords,
@@ -12,10 +14,7 @@ import {
   longDayWords,
   monthName,
   monthWords,
-  movedAllWords,
   movedWords,
-  repeatWord,
-  repeatWords,
   shortWhenWords,
   timeWords,
   whenWords,
@@ -44,6 +43,13 @@ describe("a day in words", () => {
 
   it("says a day among others near it", () => {
     expect(dayInWeek("2026-12-25")).toBe("Fri 25");
+  });
+
+  it("says a date alone, with its year when it's far, or whenever it's another", () => {
+    expect(dateWords("2027-03-21", clock.today)).toBe("21 Mar");
+    expect(dateWords("2027-12-24", clock.today)).toBe("24 Dec 2027");
+    expect(dateInYear("2026-12-26", clock.today)).toBe("26 Dec");
+    expect(dateInYear("2027-03-21", clock.today)).toBe("21 Mar 2027");
   });
 
   it("says a whole day, and a month", () => {
@@ -113,21 +119,6 @@ describe("times and lengths", () => {
   });
 });
 
-describe("how something repeats, in words", () => {
-  it.each([
-    ["", "", "Never"],
-    ["FREQ=DAILY", "every day", "Daily"],
-    ["FREQ=WEEKLY;BYDAY=MO", "every Monday", "Mondays"],
-    ["FREQ=WEEKLY;BYDAY=MO,TH", "every Monday and Thursday", "Weekly"],
-    ["FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "every 2 weeks", "2 weeks"],
-    ["FREQ=MONTHLY;BYMONTHDAY=5", "every month", "Monthly"],
-    ["FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=21", "every year", "Yearly"],
-  ])("%s", (repeat, words, word) => {
-    expect(repeatWords(repeat)).toBe(words);
-    expect(repeatWord(repeat)).toBe(word);
-  });
-});
-
 describe("which day of something it is", () => {
   const cabin = at("2027-01-02T09:00", "2027-01-05T18:00", "Europe/Madrid");
 
@@ -155,16 +146,6 @@ describe("where something went", () => {
       "is now Sat 26 to Mon 28 Dec",
     );
     expect(endWords(at("2026-12-26"), clock, true)).toBe("is now only on Sat 26 Dec");
-  });
-
-  it("says how it goes on once every date moved", () => {
-    const thursday = at("2026-12-24T10:00", "", "Europe/Madrid");
-    expect(movedAllWords(thursday, "FREQ=WEEKLY;BYDAY=TH", clock)).toBe(
-      "is now every Thursday, 10:00",
-    );
-    expect(movedAllWords(thursday, "FREQ=MONTHLY", clock)).toBe(
-      "is now every month, from Thu 24 Dec, 10:00",
-    );
   });
 });
 

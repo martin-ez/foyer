@@ -177,6 +177,54 @@ test("a date is given and changed in its panel, by swiping to another month and 
   await expect(titleOf(page, "Garden")).toBeVisible();
 });
 
+test("how often something repeats is put together in the panel, and said in words with its next dates", async ({
+  page,
+}, testInfo) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await page.getByRole("button", { name: "Give it a date" }).click();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  await panel.getByRole("tab", { name: "Repeats: Never" }).click();
+  await panel.getByRole("radio", { name: "Every weekday" }).click();
+  await expect(panel.getByRole("tab", { name: "Repeats: Weekdays" })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Custom" }).click();
+  await panel.getByRole("button", { name: "More weeks" }).click();
+  await expect(panel.getByText("Every 2 weeks on weekdays")).toBeVisible();
+  await expect(panel.getByText(/^Then \w{3} \d+ \w{3}, \w{3} \d+ \w{3}, /)).toBeVisible();
+  await panel.getByRole("button", { name: "Unit: weeks" }).click();
+  const list = panel.getByRole("listbox", { name: "Unit" });
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "new-app-custom-repeat");
+  await panel
+    .getByRole("button", { name: "Close the choices" })
+    .click({ position: { x: 5, y: 5 } });
+  await expect(list).toBeHidden();
+  await expect(panel.getByText("Every 2 weeks on weekdays")).toBeVisible();
+
+  await panel.getByRole("button", { name: "Unit: weeks" }).click();
+  await list.getByRole("option", { name: "Days" }).click();
+  await panel.getByRole("button", { name: "Ends: never" }).click();
+  await panel.getByRole("option", { name: "On a date" }).click();
+  const [day] = await panel.getByRole("gridcell", { selected: true }).all();
+  await expect(day ?? panel).toBeVisible();
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(panel.getByRole("button", { name: /^Last date: / })).toBeVisible();
+  await panel.getByRole("button", { name: "Ends: on" }).click();
+  await panel.getByRole("option", { name: "After a number of times" }).click();
+  await panel.getByRole("button", { name: "Fewer times" }).click();
+  const more = panel.getByRole("button", { name: "More days" });
+  await more.click({ delay: 1_000 });
+  await expect(panel.getByRole("tab", { name: /^Repeats: \d+ days$/ })).not.toHaveAccessibleName(
+    "Repeats: 3 days",
+  );
+
+  await page.goBack();
+  await expect(panel.getByRole("radio", { name: /^Every \d+ days, 9 times$/ })).toBeChecked();
+  await page.goBack();
+  await expect(panel).toBeHidden();
+});
+
 test("an item's page is written in from its title down, and its mark gives it an icon", async ({
   page,
 }, testInfo) => {
