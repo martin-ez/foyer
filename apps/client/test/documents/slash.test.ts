@@ -48,7 +48,7 @@ describe("the list a / opens", () => {
   let paper: Paper;
 
   beforeEach(async () => {
-    device = await new PretendDevice("/new").open();
+    device = await new PretendDevice("/").open();
     device.places.goTo([{ id: "inbox", way: "place" }]);
     paper = new Paper(device.inbox, "inbox");
     device.editor.shown(paper);

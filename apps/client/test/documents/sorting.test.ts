@@ -16,7 +16,7 @@ let stop: () => void;
 
 beforeEach(async () => {
   vi.useFakeTimers({ now: Date.UTC(2026, 11, 22, 9) });
-  device = await new PretendDevice("/new/inbox").open();
+  device = await new PretendDevice("/inbox").open();
   sorting = new Sorting(device.editor, device.household, device.places);
   paper = new Paper(device.inbox, "inbox");
   stop = sorting.follow();

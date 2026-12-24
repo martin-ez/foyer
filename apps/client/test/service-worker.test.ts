@@ -81,7 +81,7 @@ class Network {
 
 function typeOf(file: string): string {
   if (file.endsWith(".html")) return "text/html";
-  if (file.endsWith(".wasm")) return "application/wasm";
+  if (file.endsWith(".png")) return "image/png";
   return "text/javascript";
 }
 
@@ -159,10 +159,10 @@ async function installed(worker: Worker): Promise<Worker> {
 
 const first = {
   "index.html": "<html>first</html>",
-  "canvaskit.wasm": "canvaskit",
+  "icons/icon-192.png": "icon",
   "_expo/static/js/web/__common-aaaa.js": "common, first",
   "_expo/static/js/web/inbox-aaaa.js": "inbox, first",
-  "assets/assets/fonts/NotoColorEmoji.ffff.ttf": "emoji",
+  "_expo/static/js/web/__common-aaaa.js.map": "its map",
 };
 
 const second = {
@@ -180,14 +180,14 @@ const third = {
 delete (third as Record<string, string>)["_expo/static/js/web/inbox-bbbb.js"];
 
 describe("the web app's service worker", () => {
-  it("downloads every file of its version but the emoji font when installed", async () => {
+  it("downloads every file of its version that the app asks for when installed", async () => {
     await deploy(first).install();
 
     expect(network.asked.sort()).toEqual([
       "/",
       "/_expo/static/js/web/__common-aaaa.js",
       "/_expo/static/js/web/inbox-aaaa.js",
-      "/canvaskit.wasm",
+      "/icons/icon-192.png",
     ]);
   });
 
@@ -220,19 +220,19 @@ describe("the web app's service worker", () => {
     const worker = await installed(deploy(first));
     network.online = false;
 
-    const canvasKit = await worker.answer("/canvaskit.wasm");
+    const icon = await worker.answer("/icons/icon-192.png");
 
-    expect(await canvasKit?.text()).toBe("canvaskit");
-    expect(canvasKit?.headers.get("Content-Type")).toBe("application/wasm");
+    expect(await icon?.text()).toBe("icon");
+    expect(icon?.headers.get("Content-Type")).toBe("image/png");
   });
 
   it("asks the network for a file it doesn't keep", async () => {
     const worker = await installed(deploy(first));
 
-    const emoji = await worker.answer("/assets/assets/fonts/NotoColorEmoji.ffff.ttf");
+    const map = await worker.answer("/_expo/static/js/web/__common-aaaa.js.map");
 
-    expect(await emoji?.text()).toBe("emoji");
-    expect(network.asked).toEqual(["/assets/assets/fonts/NotoColorEmoji.ffff.ttf"]);
+    expect(await map?.text()).toBe("its map");
+    expect(network.asked).toEqual(["/_expo/static/js/web/__common-aaaa.js.map"]);
   });
 
   it.each([
@@ -283,22 +283,22 @@ describe("the web app's service worker", () => {
 
   it("doesn't install when a file the network gives isn't its version's", async () => {
     const worker = deploy(first);
-    network.files = { ...first, "canvaskit.wasm": "another deploy's canvaskit" };
+    network.files = { ...first, "icons/icon-192.png": "another deploy's icon" };
 
-    await expect(worker.install()).rejects.toThrow("/canvaskit.wasm");
+    await expect(worker.install()).rejects.toThrow("/icons/icon-192.png");
   });
 
   it("doesn't install while a file of its version is missing, and downloads only what's left when it tries again", async () => {
     const worker = deploy(first);
     network.files = Object.fromEntries(
-      Object.entries(first).filter(([file]) => file !== "canvaskit.wasm"),
+      Object.entries(first).filter(([file]) => file !== "icons/icon-192.png"),
     );
-    await expect(worker.install()).rejects.toThrow("/canvaskit.wasm answered 404");
+    await expect(worker.install()).rejects.toThrow("/icons/icon-192.png answered 404");
     network.files = first;
     network.asked.length = 0;
 
     await worker.install();
 
-    expect(network.asked).toEqual(["/canvaskit.wasm"]);
+    expect(network.asked).toEqual(["/icons/icon-192.png"]);
   });
 });

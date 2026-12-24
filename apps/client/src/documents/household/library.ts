@@ -3,6 +3,7 @@ import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { OverAll, Tools } from "../moving/tools";
+import { settingsFacts, wayInSettings } from "../settings/pages";
 import { useSettingsNeeds } from "../settings/settings-needs";
 import { ToolsAcross } from "../writing/writing-tools";
 import { calendarAt } from "./calendar-at";
@@ -16,7 +17,6 @@ import { HouseholdPage } from "./household-page";
 import { hueOf, spaceName } from "./item-facts";
 import { menuContentsIn } from "./menu-contents";
 import type { OpenedLately } from "./opened-lately";
-import { ownPageFacts, wayToOwnPage } from "./own-pages";
 import { PageMark } from "./page-mark";
 import { searchIn } from "./searching";
 import { orderSpace } from "./space-order";
@@ -42,7 +42,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     connection,
     factsOf: (id, below) => factsIn(view.get(), id, below),
     useFacts: (id, below) => useRead(view, (now) => factsIn(now, id, below)),
-    wayTo: (id) => wayToOwnPage(id) ?? wayTo(view.get(), id),
+    wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     besideOf,
     useMenu: (open, seen) => {
       const settingsNeeds = useSettingsNeeds(household, open);
@@ -69,7 +69,7 @@ export function besideOf(id: string): string | null {
 
 function factsIn(view: HouseholdView, id: string, below?: string): PageFacts | null {
   if (id === hoursOfToday) return { ...places.today, name: "Today, hour by hour" } as PageFacts;
-  return ownPageFacts(id) ?? calendarFacts(id, below) ?? factsOf(view, id);
+  return settingsFacts(id) ?? calendarFacts(id, below) ?? factsOf(view, id);
 }
 
 const calendar = { hue: "calendar", seed: "cal", kind: "place" } as const;

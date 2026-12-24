@@ -50,7 +50,7 @@ export class OpenEditor {
     clock.set({ today, timeZone: "Europe/Madrid" });
     this.household = new Household(app.sync, () => {});
     this.household.follow();
-    this.places = new Places(browserAt(`/new/${pageId}`), new OpenThings(), (id) => wayTo(id));
+    this.places = new Places(browserAt(`/${pageId}`), new OpenThings(), (id) => wayTo(id));
     this.editor = new Editor(this.household, app.sync, this.places, jpgsArePictures);
     this.editor.follow();
     this.editor.pictures.follow();

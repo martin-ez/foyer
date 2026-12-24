@@ -17,7 +17,7 @@ export { today } from "./pretend-device";
 /** Alex's device, open on a household's Budget. */
 export class PretendBudget extends PretendDevice {
   constructor(currency = "USD") {
-    super("/new/budget", currency);
+    super("/budget", currency);
   }
 
   /** Adds a budget item at the end of its kind, and gives its id. */

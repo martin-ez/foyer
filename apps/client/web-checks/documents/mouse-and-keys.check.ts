@@ -1,7 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
 import { onlyWide } from "../browser";
 import { saveScreenshot } from "../screenshot";
-import { bundleBuildTimeout, goTo, openNewApp, pageOf, rowOf, titleOf, valuesOf } from "./new-app";
+import { dayFromNow } from "./days";
+import {
+  bundleBuildTimeout,
+  fingerOn,
+  goTo,
+  openNewApp,
+  pageOf,
+  rowOf,
+  titleOf,
+  untilNothingMoves,
+  valuesOf,
+} from "./new-app";
+import { openCalendar } from "./week";
 
 const seeds = "Order seeds for spring";
 const pots = "Bring the lemon pots inside";
@@ -67,6 +79,76 @@ test(
   },
 );
 
+test("a trackpad's swipe turns the date's month either way, and the browser stays on the page", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const { month, name } = await openMonthOfDate(page);
+  await month.hover();
+
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(-120, 0))).toBe(false);
+  await expect(month).not.toHaveAccessibleName(name);
+  await untilNothingMoves(page);
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(120, 0))).toBe(false);
+  await expect(month).toHaveAccessibleName(name);
+});
+
+test("a trackpad's pinch over the date's month is the browser's, and turns nothing", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const { month, name } = await openMonthOfDate(page);
+  await month.hover();
+
+  await page.keyboard.down("Control");
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(0, 120))).toBe(true);
+  await page.keyboard.up("Control");
+  await untilNothingMoves(page);
+  await expect(month).toHaveAccessibleName(name);
+});
+
+test("the date's month still turns by a swipe, and not by a short drag, after its list of months", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const { panel, month, name } = await openMonthOfDate(page);
+  const months = panel.getByRole("button", { name: /pick another month$/ });
+  await months.click();
+  await expect(month).toBeHidden();
+  await months.click();
+  await expect(month).toBeVisible();
+
+  const { x = 0, y = 0, width = 0 } = (await month.boundingBox()) ?? {};
+  const middle = { x: x + width / 2, y: y + 100 };
+  const finger = await fingerOn(page);
+  await finger.down(middle.x, middle.y);
+  await finger.slideTo(middle.x + 20, middle.y);
+  await finger.up();
+  await untilNothingMoves(page);
+  await expect(month).toHaveAccessibleName(name);
+
+  await month.hover();
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(-120, 0))).toBe(false);
+  await expect(month).not.toHaveAccessibleName(name);
+});
+
+test("a trackpad's swipe turns the week either way, and the browser still scrolls its hours", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await openCalendar(page);
+  const hours = page.getByRole("button", { name: /^Add something at an hour/ });
+  const today = page.getByRole("button", {
+    name: `Add something at an hour of ${dayFromNow(0).long}`,
+  });
+  await hours.nth(2).hover();
+
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(0, 120))).toBe(true);
+  await expect(today).toBeVisible();
+
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(-120, 0))).toBe(false);
+  await expect(today).toBeHidden();
+  await untilNothingMoves(page);
+  expect(await isLeftToBrowser(page, () => page.mouse.wheel(120, 0))).toBe(false);
+  await expect(today).toBeVisible();
+});
+
 test("a click on a line's dots chooses it, and one on its arrow opens it", {
   tag: onlyWide,
 }, async ({ page }) => {
@@ -92,6 +174,29 @@ test("a number key sends the line being sorted to that space", { tag: onlyWide }
   await page.keyboard.press("2");
   await expect(page.getByText(`is in ${name}`)).toBeVisible();
 });
+
+async function openMonthOfDate(page: Page) {
+  await clickIn(page, seeds);
+  await page.getByRole("button", { name: "Give it a date" }).click();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  const month = panel.locator('[role="grid"]:not([inert] *)');
+  await expect(month).toBeVisible();
+  await untilNothingMoves(page);
+  return { panel, month, name: (await month.getAttribute("aria-label")) ?? "" };
+}
+
+async function isLeftToBrowser(page: Page, act: () => Promise<void>): Promise<boolean> {
+  const heard = page.evaluate(
+    () =>
+      new Promise<boolean>((tell) => {
+        const hear = (event: WheelEvent) => tell(!event.defaultPrevented);
+        window.addEventListener("wheel", hear, { once: true });
+      }),
+  );
+  await page.evaluate(() => {});
+  await act();
+  return heard;
+}
 
 async function clickIn(page: Page, name: string) {
   await rowOf(page, name).click({ position: { x: 60, y: 12 } });

@@ -59,7 +59,6 @@ async function openApp({ trial }: { trial: boolean }) {
   return {
     async use(token: string) {
       await tokens.keepSessionToken(token);
-      await tokens.keepSignedInMember(alex);
       await keptSignIn.signedIn(alex);
       const storage = deviceStorage(alex.id);
       storage.startCopy(token);
@@ -76,7 +75,6 @@ async function openApp({ trial }: { trial: boolean }) {
       await storage.close();
       return {
         token: await tokens.readSessionToken(),
-        todaysMember: (await tokens.readSignedInMember())?.name,
         member: (await keptSignIn.member())?.name,
         copy: copy?.generation,
         unsent: changes.map(({ changeId }) => changeId),
@@ -85,16 +83,9 @@ async function openApp({ trial }: { trial: boolean }) {
   };
 }
 
-const nothing = {
-  token: null,
-  todaysMember: undefined,
-  member: undefined,
-  copy: undefined,
-  unsent: [],
-};
+const nothing = { token: null, member: undefined, copy: undefined, unsent: [] };
 const everythingOf = (token: string) => ({
   token,
-  todaysMember: "Alex",
   member: "Alex",
   copy: token,
   unsent: ["tick milk"],
@@ -118,7 +109,7 @@ afterEach(() => {
   rmSync(folder, { recursive: true });
 });
 
-describe("a trial of the new app on the iPad", () => {
+describe("a trial on the iPad", () => {
   it("leaves nothing that an app calling the household finds", async () => {
     await (await openApp({ trial: true })).use("trial");
 
