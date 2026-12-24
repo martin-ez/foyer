@@ -84,7 +84,8 @@ function isMoment(value: string): boolean {
   return value.length === 10 || (value.charAt(10) === "T" && isTimeOfDay(timeOf(value)));
 }
 
-function isTimeZone(name: string): boolean {
+/** Whether a name is an IANA time zone's, such as "Europe/Madrid". */
+export function isTimeZone(name: string): boolean {
   if (!/^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*$/.test(name)) return false;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: name });

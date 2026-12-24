@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/member/v1/member.proto";
+import "google/protobuf/timestamp.proto";
+
+// Connects a program, such as the Foyer command line, to Foyer as one of its members. A connected
+// program sends its key with every call, as `Authorization: Bearer <key>`, and can do whatever that
+// member can. The two calls that log in need no key.
+//
+// A call fails as unauthenticated without a key that works, and as resource exhausted once
+// connections have used up their share of the day, with a `Retry-After` header.
+service AuthService {
+  // Asks to connect a program, and returns the code that a member approves in a browser.
+  rpc StartLogin(StartLoginRequest) returns (StartLoginResponse);
+  // Says what became of the code. Fails as not found once the code no longer works.
+  rpc FinishLogin(FinishLoginRequest) returns (FinishLoginResponse);
+  // Says who the connection acts for.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  // Removes the connection, whose key stops working.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+}
+
+message StartLoginRequest {
+  // What the member will know the connection by, such as the computer's name. It's trimmed, and must
+  // then not be blank, longer than 60 Unicode code points or hold control characters.
+  string name = 1;
+}
+
+message StartLoginResponse {
+  // The connection's key, which works once a member approves the code. It's only ever in this answer:
+  // the household keeps its hash.
+  string key = 1;
+  // The code the member checks, or types on another device, such as "KTRW-PLXN".
+  string code = 2;
+  // The page where a member types the code.
+  string address = 3;
+  // The same page with the code already in it.
+  string address_with_code = 4;
+  // When the code stops working.
+  google.protobuf.Timestamp expires_at = 5;
+  // How many seconds to wait before each FinishLogin.
+  int32 seconds_between_tries = 6;
+}
+
+message FinishLoginRequest {
+  // The key from StartLogin.
+  string key = 1;
+}
+
+message FinishLoginResponse {
+  LoginState state = 1;
+  // Who the connection acts for, once it's connected.
+  foyer.member.v1.Member member = 2;
+}
+
+// What became of the code of a program that asked to connect.
+enum LoginState {
+  LOGIN_STATE_UNSPECIFIED = 0;
+  // Nobody has answered yet: ask again.
+  LOGIN_STATE_WAITING = 1;
+  // A member approved it, and the key works.
+  LOGIN_STATE_CONNECTED = 2;
+  // A member chose not to connect it.
+  LOGIN_STATE_DECLINED = 3;
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  // Who the connection acts for.
+  foyer.member.v1.Member member = 1;
+  // What the member knows the connection by.
+  string connection_name = 2;
+  // The IANA time zone whose days are the connection's, such as "Europe/Madrid": the one of the
+  // browser that approved it.
+  string time_zone = 3;
+  // When it was connected.
+  google.protobuf.Timestamp connected_at = 4;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {
+  // What the member knew the connection by.
+  string connection_name = 1;
+}
