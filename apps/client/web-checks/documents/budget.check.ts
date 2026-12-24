@@ -88,6 +88,19 @@ test("a draft that's kept says in the list who made it and how much it changes",
   await expect(kept).toBeVisible();
 });
 
+test("a draft's name pasted over two lines goes on one, and Enter keeps it", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await draftsButton(page).click();
+  await page.getByRole("button", { name: "Try some changes" }).click();
+  const name = page.getByRole("textbox", { name: "The draft’s name" });
+  await name.fill("If Marta\nworks less");
+  await name.press("Enter");
+  await expect(name).not.toBeFocused();
+  await expect(name).toHaveValue("If Marta works less");
+  await expect(page.getByRole("region", { name: "If Marta works less" })).toBeVisible();
+});
+
 test(
   "in the largest text, sums, a draft's name and the list of drafts fit on a phone",
   {
