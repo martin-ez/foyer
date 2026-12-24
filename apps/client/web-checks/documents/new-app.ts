@@ -124,6 +124,13 @@ export async function tapIn(page: Page, words: string) {
   await expect(page.locator("textarea:focus")).toHaveValue(new RegExp(`^${words}`));
 }
 
+/** Turns what someone is on into another type, such as "Task", with the tool that says what it is. */
+export async function turnInto(page: Page, type: string) {
+  await page.getByRole("button", { name: /^Type: / }).click();
+  await page.getByRole("radio", { name: type, exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Type" })).toBeHidden();
+}
+
 /** The field of the line or the title that starts with `words` now. */
 export async function fieldOf(page: Page, words: string): Promise<Locator> {
   const fields = page.getByRole("textbox");

@@ -27,14 +27,14 @@ describe("slashChoices", () => {
     slashChoices(typed, isTask).map(({ name }) => name);
 
   it("offers everything the line isn't yet", () => {
-    const others = ["Picture", "Heading", "Small heading", "Bullets", "Numbers"];
+    const others = ["Picture", "Heading", "Small heading", "Bullets", "Numbers", "Link"];
     expect(names("")).toEqual(["Task", ...others]);
     expect(names("", true)).toEqual(["Text", ...others]);
   });
 
   it("offers only kinds of words where only words go", () => {
     const kinds = slashChoices("", false, true).map(({ name }) => name);
-    expect(kinds).toEqual(["Heading", "Small heading", "Bullets", "Numbers"]);
+    expect(kinds).toEqual(["Heading", "Small heading", "Bullets", "Numbers", "Link"]);
   });
 
   it("narrows to those with a word that starts with what's typed", () => {
@@ -56,7 +56,15 @@ describe("the list a / opens", () => {
   afterEach(() => device.close());
 
   const offered = () => device.editor.slash.get()?.choices.map(({ name }) => name) ?? null;
-  const insteadOfTask = ["Text", "Picture", "Heading", "Small heading", "Bullets", "Numbers"];
+  const insteadOfTask = [
+    "Text",
+    "Picture",
+    "Heading",
+    "Small heading",
+    "Bullets",
+    "Numbers",
+    "Link",
+  ];
   const rows = () =>
     device.view
       .rowsIn(device.inbox)

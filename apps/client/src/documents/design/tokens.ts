@@ -203,6 +203,10 @@ const kinds = {
   /** A tool that's not set, and one that is, whose word is its value. */
   tool: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   toolSet: { face: gabarito, size: 15, line: 22, weight: 700, colour: "ink" },
+  /** The letter on the tool that says what a line is: a heading's, a small one's, and a bullet. */
+  toolHeading: { face: gabarito, size: 18, line: 22, weight: 700, colour: "ink" },
+  toolSmallHeading: { face: gabarito, size: 14, line: 22, weight: 700, colour: "ink" },
+  toolBullet: { face: gabarito, size: 20, line: 22, weight: 700, colour: "ink" },
   /** What someone can choose that's explained under it, and the explanation. */
   explained: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
   explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "strong" },
@@ -398,6 +402,8 @@ export const sizes = {
   toolbar: 46,
   footToolbar: 48,
   tool: 36,
+  /** What a list over the toolbar leaves of the page, for the line someone types. */
+  typedLine: 54,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
   /** A colour a space can have, and a choice that's explained. */
@@ -530,7 +536,7 @@ export const lines = {
   menuIcon: 1.7,
   /** Pictures on buttons that need to stand out, such as the way back. */
   strong: 2,
-  /** The arrow at the end of a row that leads to a page. */
+  /** What leads to a page: the arrow at the end of a row, and the mark of a line that's a link. */
   leading: 2.2,
   /** Pictures between words, which are small. */
   small: 3,

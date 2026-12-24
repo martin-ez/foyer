@@ -229,7 +229,7 @@ describe("taking back what was done", () => {
       device.editor.press("Enter", false);
     }
     function pick(kind: LineKind.HEADING | LineKind.BULLET) {
-      device.editor.openPanel("kind");
+      device.editor.openPanel("type");
       device.editor.turn(kind);
       device.editor.closePanel();
     }
