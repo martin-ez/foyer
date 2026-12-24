@@ -5,7 +5,6 @@ import { saveScreenshot } from "../screenshot";
 import { housemate, member, signIn } from "../sign-in";
 import {
   bundleBuildTimeout,
-  edgesOf,
   goTo,
   menuOf,
   openMenu,
@@ -14,6 +13,7 @@ import {
   untilNothingMoves,
   wayBackFrom,
 } from "./new-app";
+import { apartFrom, stillTopOf, untilPainted, visible } from "./painted";
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -247,59 +247,9 @@ test("a household that has nothing yet says what goes in each place", async ({
 });
 
 async function paintOf(page: Page) {
-  await page.waitForFunction(() => {
-    const blank = document.createElement("canvas").toDataURL();
-    const canvases = [...document.querySelectorAll("canvas")];
-    return canvases.length > 0 && canvases.every((canvas) => canvas.toDataURL() !== blank);
-  });
+  await untilPainted(page);
   return page.evaluate(() =>
     [...document.querySelectorAll("canvas")].map((canvas) => canvas.toDataURL()).join(),
-  );
-}
-
-async function topOf(page: Page) {
-  const { left, right } = await edgesOf(page);
-  const clip = { x: left, y: 0, width: right - left, height: 80 };
-  return (await page.screenshot({ clip })).toString("base64");
-}
-
-async function stillTopOf(page: Page) {
-  let top = await topOf(page);
-  await expect
-    .poll(
-      async () => {
-        const before = top;
-        top = await topOf(page);
-        return top === before;
-      },
-      { intervals: [600] },
-    )
-    .toBe(true);
-  return top;
-}
-
-const visible = 10;
-
-async function apartFrom(page: Page, before: string): Promise<number> {
-  return page.evaluate(
-    async (tops) => {
-      const [width, height] = [48, 4];
-      const looks = await Promise.all(
-        tops.map(async (top) => {
-          const picture = new Image();
-          picture.src = `data:image/png;base64,${top}`;
-          await picture.decode();
-          const context = new OffscreenCanvas(width, height).getContext("2d");
-          if (!context) return [];
-          context.imageSmoothingQuality = "high";
-          context.drawImage(picture, 0, 0, width, height);
-          return [...context.getImageData(0, 0, width, height).data];
-        }),
-      );
-      const [was = [], is = []] = looks;
-      return Math.max(...is.map((channel, at) => Math.abs(channel - (was[at] ?? 0))));
-    },
-    [before, await topOf(page)],
   );
 }
 

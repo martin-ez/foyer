@@ -73,8 +73,6 @@ type Brush = {
     soft?: number;
     random?: Random;
   }) => void;
-  /** Goes from the left to past the right end in steps of `apart`, each with a chance of its own,
-   *  so that a wider painting goes on from a narrower one. */
   along: (name: string, apart: number, make: (random: Random, step: number) => void) => void;
 };
 
