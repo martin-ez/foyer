@@ -1,9 +1,8 @@
 import { pictureFilesProblem, pictureLimits } from "@foyer/shared/documents";
 import { coloursIn } from "../design/colours";
-import type { Photos } from "./photos";
+import { type Photos, qualities } from "./photos";
 
 const type = "image/jpeg";
-const qualities = [0.85, 0.75, 0.6, 0.45, 0.3];
 
 let asking: HTMLInputElement | null = null;
 
@@ -23,7 +22,7 @@ export const devicePhotos: Photos = {
       input.addEventListener("cancel", answer);
       input.click();
     }),
-  prepare: async (file) => {
+  prepare: async (file: File) => {
     const options = { imageOrientation: "from-image" } as const;
     const bitmap = await createImageBitmap(file, options).catch(() => null);
     if (!bitmap) return null;

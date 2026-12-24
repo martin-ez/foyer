@@ -1,4 +1,5 @@
 import { dayOf, lastDayOf, shownIn } from "@foyer/shared/documents";
+import { tapFinger } from "../design/haptics";
 import { clock } from "../household/clock";
 import { placeAt, scrollHours } from "./day-grounds";
 import { Grip, type Point } from "./grip";
@@ -89,7 +90,10 @@ export class Carrying implements Holds {
         if (held.over === "hours") scrollHours(at, from);
         const place = placeAt(at, true);
         const next = place && carriedTo(taken, place);
-        if (next && !isSame(next, held)) heldOnDays.set(next);
+        if (next && !isSame(next, held)) {
+          heldOnDays.set(next);
+          tapFinger();
+        }
         placeHeldName(at, event.pointerType === "mouse");
       },
       letGo: (dropped) => {

@@ -43,6 +43,9 @@ The new app's flows are in `documents/`, apart from today's as the two apps are,
 - **Offline:** `steps/take-offline.js`, as [above](#offline). The menu's "Offline" shows while the app is.
 - **Ending the session,** as signing out on every device would: `documents/steps/end-sessions.js`.
 - **Google Calendar:** `documents/steps/connect-google.js` connects the member to the fake Google without its page, and `documents/steps/add-in-google.js` adds the event `TITLE`, today at 12:00, to their calendar there. Foyer reads it within a minute.
+- **Holding and dragging:** a `swipe` that takes 50 ms or more for each point it covers rests long enough on what it starts on to lift it, then drags it, such as 5000 ms for a row's place. Give its points as whole numbers. A quicker swipe scrolls, or goes back.
+- **The iPad's photo picker** is an app of its own, so Maestro finds nothing in it, and taps before it has drawn its photos do nothing: tap its points, and again until the photo is on the page, as `moving.yaml` does. Every simulator comes with photos.
+- **Part of what's found:** give `tapOn` a `point` beside its `text` when something else lies over the middle, as an all-day bar does over its day's heading.
 
 ## The switch's flows
 

@@ -13,6 +13,7 @@ import { useDesign } from "../design/design";
 import { focusOn, hasFocusIn } from "../design/focus";
 import { elementOf } from "../design/moved-view";
 import { movesAreInstant } from "../design/reduced-motion";
+import { keepStill } from "../design/still-screen";
 import {
   type BesideStage,
   bandOn,
@@ -29,6 +30,7 @@ import type { LeftJoin } from "./joins";
 import { Layer, type LayerProps } from "./layer";
 import { openingStage } from "./opening-stage";
 import { ColumnsContext } from "./over-page";
+import { CopyViews } from "./page-copies";
 import { emptyParts, type PageParts, rowOf } from "./parts";
 import type { Place } from "./places";
 import { linkStage, type Stage } from "./stage";
@@ -105,13 +107,10 @@ export function Pages({
     return kept;
   }, []);
 
-  const land = useCallback(() => {
-    running.current?.stage.finish();
-    running.current = null;
-    runningBeside.current?.finish();
-    runningBeside.current = null;
-    setDrawn((before) => (before.other ? { ...before, other: null } : before));
-  }, []);
+  const land = useCallback(
+    () => setDrawn((before) => (before.other ? { ...before, other: null } : before)),
+    [],
+  );
 
   const change = useCallback(
     ({ trail, instant }: Place) => {
@@ -175,7 +174,15 @@ export function Pages({
 
   useLayoutEffect(() => {
     const { trail, other, left = [] } = drawn;
-    if (!other || running.current || runningBeside.current) return;
+    if (!other) {
+      if (running.current && cover.current) keepStill(elementOf(cover.current));
+      running.current?.stage.finish();
+      running.current = null;
+      runningBeside.current?.finish();
+      runningBeside.current = null;
+      return;
+    }
+    if (running.current || runningBeside.current) return;
     if (isWide) {
       const columns = movingColumns(columnsOf(other), columnsOf(trail), partsOf);
       const stage = besideStage({
@@ -191,6 +198,7 @@ export function Pages({
     }
     const pulled = pulling.current;
     const move = pulled ? moveBetween(trail, other) : moveBetween(other, trail);
+    if (move && cover.current) keepStill(elementOf(cover.current));
     const stage = move && stageFor(move);
     if (!move || !stage) return;
     running.current = { stage, move };
@@ -295,7 +303,9 @@ export function Pages({
             />
           ) : null;
         })}
-        <View ref={cover} aria-hidden style={styles.cover} />
+        <View ref={cover} aria-hidden style={styles.cover}>
+          <CopyViews />
+        </View>
         {children}
       </ColumnsContext>
     </FrameContext>

@@ -7,14 +7,12 @@ import {
   useState,
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
+import { leftEdge } from "./left-edge";
 import { Motion } from "./motion";
 import type { MovedLook } from "./moved-look";
 import { elementOf } from "./moved-view";
 import { paces } from "./tokens";
 import { takesFinger } from "./views";
-
-/** The part of the screen's left edge where a swipe is the frame's, for the way back or the menu. */
-export const leftEdge = 28;
 
 const takesHold = 10;
 const flick = { points: 24, speed: 0.3 };
