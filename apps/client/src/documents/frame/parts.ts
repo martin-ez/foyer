@@ -51,6 +51,8 @@ export type PageParts = {
   rows: Map<string, RowParts>;
   /** The page that's open beside this one from it, and how it was opened. */
   opened: Store<Step | null>;
+  /** Whether any of the page is in sight, or all of it is under another. */
+  inSight: Store<boolean>;
 };
 
 /** A page none of whose parts are on the screen yet. */
@@ -73,6 +75,7 @@ export function emptyParts(): PageParts {
     fading: new Set(),
     rows: new Map(),
     opened: new Store<Step | null>(null),
+    inSight: new Store(true),
   };
 }
 

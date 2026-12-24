@@ -43,6 +43,7 @@ export const Layer = memo(
     const { hue, name } = library.useFacts(id) ?? { hue: "inbox" as const, name: "" };
     const level = Math.min(levelAt(trail, index), deepest);
     useLayoutEffect(() => parts.opened.set(opened), [parts, opened]);
+    useLayoutEffect(() => parts.inSight.set(seen), [parts, seen]);
     const width = box?.width ?? 0;
     const column = useMemo(() => {
       if (width === 0) return null;

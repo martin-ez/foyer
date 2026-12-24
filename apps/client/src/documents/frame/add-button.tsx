@@ -1,14 +1,15 @@
+import { useSyncExternalStore } from "react";
 import { Pressable } from "react-native";
 import { stylesFrom } from "../design/design";
 import { Picture } from "../design/picture";
 import { inertWhen, unseen } from "../design/views";
 import { fingerHolds } from "./finger";
-import { useStore } from "./store";
 
 /** The button that adds something, which stays where it is as pages move under it. It's out of the
- *  way while a finger holds something. */
+ *  way while a finger holds a row. */
 export function AddButton({ shown, onPress }: { shown: boolean; onPress: () => void }) {
-  const isShown = !useStore(fingerHolds) && shown;
+  const isInTheWay = useSyncExternalStore(fingerHolds.follow, () => fingerHolds.get() === "row");
+  const isShown = shown && !isInTheWay;
   const styles = useStyles();
   return (
     <Pressable

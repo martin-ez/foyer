@@ -1,6 +1,6 @@
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
-import { calendarHoldTakes, staysWithin } from "../frame/finger";
+import { calendarHoldTakes, fingerHolds, staysWithin } from "../frame/finger";
 import { followKeysFirst } from "../frame/page-keys";
 import { followPointers } from "../frame/page-pointers";
 import { takeFinger } from "../frame/taken-finger";
@@ -56,7 +56,9 @@ export class Grip {
       still = () => {
         isStill();
         giveBack();
+        fingerHolds.set(null);
       };
+      fingerHolds.set("date");
       const follow = () => {
         gripped.follow(at);
         frame = requestAnimationFrame(follow);

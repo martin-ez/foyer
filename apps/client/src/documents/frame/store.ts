@@ -25,16 +25,28 @@ export class Store<Value> {
   };
 
   /** Calls `changed` once nothing has moved for a moment after a change, however many came before
-   *  that, until what it gives is called. */
-  followOnceStill = (changed: () => void): (() => void) => {
-    let drop = () => {};
-    const stop = this.follow(() => {
-      drop();
-      drop = whenStill(changed);
-    });
+   *  that, until what it gives is called. While what follows is `inSight`, it's called after each
+   *  change, and as soon as it comes into sight, for those before. */
+  followOnceStill = (changed: () => void, inSight?: Store<boolean>): (() => void) => {
+    let drop: (() => void) | null = null;
+    const tell = () => {
+      drop?.();
+      drop = null;
+      changed();
+    };
+    const stops = [
+      this.follow(() => {
+        if (inSight?.get()) return tell();
+        drop?.();
+        drop = whenStill(tell);
+      }),
+      inSight?.follow(() => {
+        if (drop && inSight.get()) tell();
+      }),
+    ];
     return () => {
-      stop();
-      drop();
+      for (const stop of stops) stop?.();
+      drop?.();
     };
   };
 }

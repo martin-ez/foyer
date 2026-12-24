@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, use, useRef } from "react";
+import { type ReactNode, type RefObject, use, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
@@ -116,7 +116,8 @@ export function Sheets({
 
 function SheetParts({ isShown, children }: { isShown: boolean; children: ReactNode }) {
   const ofPage = use(PagePartsContext);
-  const own = useRef(emptyParts()).current;
+  const { inSight } = ofPage;
+  const own = useMemo(() => ({ ...emptyParts(), inSight }), [inSight]);
   return <PagePartsContext value={isShown ? ofPage : own}>{children}</PagePartsContext>;
 }
 
