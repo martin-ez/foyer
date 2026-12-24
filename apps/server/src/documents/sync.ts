@@ -1,15 +1,8 @@
-import { env } from "cloudflare:workers";
 import { deviceParameter, isId, syncCloseCodes } from "@foyer/shared/documents";
-import { householdNameOf, sessionIn, takesCookiesFrom } from "../signed-in";
-import { connectionHeaders, type Documents } from "./documents";
+import { householdOf } from "../households";
+import { sessionIn, takesCookiesFrom } from "../signed-in";
+import { connectionHeaders } from "./documents";
 import { isDailyLimit } from "./limits";
-
-/** The new store of the household a request is for. */
-export function documentsOf(
-  request: Pick<Request, "headers" | "url">,
-): DurableObjectStub<Documents> {
-  return env.DOCUMENTS.getByName(householdNameOf(request.headers, new URL(request.url)));
-}
 
 /** Opens a device's sync connection once its request carries a live session, taking the web app's
  *  cookie only from the backend's own site. Without a session, or while a daily limit is reached,
@@ -26,12 +19,11 @@ export async function handleDocumentsSync(request: Request): Promise<Response> {
   try {
     const session = await sessionIn(request);
     if (!session) return closedAtOnce(syncCloseCodes.signedOut, "Nobody is signed in.");
-    const opened = await documentsOf(request).fetch(
+    const opened = await householdOf(request).fetch(
       new Request(url, {
         headers: {
           Upgrade: "websocket",
           [connectionHeaders.memberId]: session.member.id,
-          [connectionHeaders.memberName]: encodeURIComponent(session.member.name),
           [connectionHeaders.sessionId]: session.sessionId,
           [connectionHeaders.deviceId]: deviceId,
           "Accept-Language": request.headers.get("Accept-Language") ?? "",

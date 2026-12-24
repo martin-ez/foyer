@@ -6,10 +6,9 @@ import {
   connectingAddress,
   otherCalendarsScopes,
 } from "../../google-calendar";
+import { householdNameOf, householdOf } from "../../households";
 import { isLocalAddress, isLocalBackend } from "../../local";
 import { newSecret, sha256, toBase64Url } from "../../secrets";
-import { householdNameOf, householdOfCall, sessionIn } from "../../signed-in";
-import { documentsOf } from "../sync";
 import type { Connected } from "./access";
 
 /** The app a person connects Google Calendar from, which they return to. */
@@ -19,7 +18,6 @@ const statePrefix = "foyer-calendar.";
 const allScopes = ["openid", calendarScope, ...otherCalendarsScopes].join(" ");
 const lifetime = 10 * 60 * 1000;
 const keyLabel = "Foyer: connecting a Foyer calendar";
-const allowingPath = "/auth/dev/allow-google-calendar";
 const connectingPath = "/auth/dev/connect-google-calendar";
 
 type Connecting = { memberId: string; app: ConnectingApp; timeZone: string; expiresAt: number };
@@ -48,16 +46,12 @@ export async function startConnecting(
 }
 
 /** Answers Google's return to the backend after it asked for access to a Foyer calendar, and on a
- *  local backend, the addresses that let the household turn on Google Calendar without switching,
- *  and that connect a member to the fake Google. Gives null for any other request. */
+ *  local backend, the address that connects a member to the fake Google. Gives null for any other
+ *  request. */
 export async function handleGoogleCalendar(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
-  const isLocal = isLocalBackend() && isLocalAddress(url);
-  if (url.pathname === connectingPath && isLocal) return connectLocally(request, url);
-  if (url.pathname === allowingPath && isLocal) {
-    if (!(await sessionIn(request))) return new Response("Nobody is signed in.", { status: 401 });
-    await documentsOf(request).allowGoogleCalendar(url.searchParams.get("allowed") !== "no");
-    return backTo(`${url.origin}/new/settings`);
+  if (url.pathname === connectingPath && isLocalBackend() && isLocalAddress(url)) {
+    return connectLocally(request, url);
   }
   const returned = url.searchParams.get("state")?.startsWith(statePrefix) ?? false;
   if (url.pathname !== googleCallbackPath || !returned) return null;
@@ -68,14 +62,11 @@ export async function handleGoogleCalendar(request: Request): Promise<Response |
 
 async function connectLocally(request: Request, url: URL): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405 });
-  const household = householdOfCall({ requestHeader: request.headers, url: request.url });
+  const household = householdOf(request);
   const member = await household.joinWithoutGoogle(url.searchParams.get("email") ?? "");
   if (!member) return new Response("Nobody in the household has that email.", { status: 400 });
   const subject = (await household.googleSubjectOf(member.id)) ?? "";
-  const store = documentsOf(request);
-  await store.join({ id: member.id, name: member.name });
-  await store.allowGoogleCalendar(true);
-  const connected = await store.connectGoogle(member.id, {
+  const connected = await household.connectGoogle(member.id, {
     subject,
     code: fakeGoogle.codeFor(subject, allScopes, householdNameOf(request.headers, url)),
     codeVerifier: newSecret(),
@@ -98,10 +89,10 @@ async function finishConnecting(request: Request, url: URL): Promise<Response> {
   const { app, memberId, timeZone } = connecting;
   if (url.searchParams.get("error") === "access_denied") return returnToApp(url, app, "connected");
   const code = url.searchParams.get("code");
-  const household = householdOfCall({ requestHeader: request.headers, url: request.url });
+  const household = householdOf(request);
   const subject = await household.googleSubjectOf(memberId);
   if (!code || !subject) return returnToApp(url, app, "failed");
-  const connected = await documentsOf(request).connectGoogle(memberId, {
+  const connected = await household.connectGoogle(memberId, {
     subject,
     code,
     codeVerifier: await verifierFor(key, payload),
@@ -131,11 +122,7 @@ function returnToApp(url: URL, app: ConnectingApp, became: Connected): Response 
   if (became !== "connected") {
     address.searchParams.set(app === "ipad" ? "error" : "google-calendar-error", became);
   }
-  return backTo(address.toString());
-}
-
-function backTo(address: string): Response {
-  const headers = { Location: address, "Cache-Control": "no-store" };
+  const headers = { Location: address.toString(), "Cache-Control": "no-store" };
   return new Response(null, { status: 302, headers });
 }
 

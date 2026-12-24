@@ -1,7 +1,7 @@
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { removedSessionCookie } from "./cookies";
-import { theHousehold } from "./household";
+import { theHousehold } from "./households";
 import { householdOfCall, sessionTokenOf, signedInMember } from "./signed-in";
 
 /** Finishes the iPad app's sign-in, says who is signed in, and signs people out. */

@@ -102,8 +102,8 @@ export class CopyLoader {
       const finished = await finishedCopies(bucket, folder);
       const listed =
         finished.length > 0
-          ? `The finished copies of the store it uses are ${finished.join(", ")}.`
-          : "There are no finished copies of the store it uses.";
+          ? `Its finished copies are ${finished.join(", ")}.`
+          : "It has no finished copies.";
       return { problem: `The household can't load a copy named “${name}”. ${listed}` };
     }
     if (manifest.migration > migrations) {

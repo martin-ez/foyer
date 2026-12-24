@@ -2,7 +2,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { theHousehold } from "../src/household";
+import { theHousehold } from "../src/households";
 import {
   backendUrl,
   cookieSetBy,

@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
-import type { GoogleAccount } from "./household";
+import type { Account } from "./documents/sign-ins";
 
 /** The Google OAuth client that people sign in with. */
 export type GoogleClient = { id: string; secret: string };
 
 /** A Google account that signed in, and whether Google has verified its email. */
-export type SignedInGoogleAccount = GoogleAccount & { emailVerified: boolean };
+export type SignedInGoogleAccount = Account & { emailVerified: boolean };
 
 /** Where Google returns to the backend, both after signing in and after connecting Google
  *  Calendar. */

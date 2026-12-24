@@ -5,7 +5,7 @@ import { dailyCaptureLimit } from "./capture-keys";
 import { householdOfCall, signedInMember } from "./signed-in";
 
 const keyNotValid =
-  "This capture key doesn't work. Make a new one in Foyer, under Shortcut in Settings, or Shortcuts in the account menu.";
+  "This capture key doesn't work. Make a new one in Foyer, under Shortcut in Settings.";
 const keyLimited = `This key has made ${dailyCaptureLimit} captures today. Replace it if you didn't make them.`;
 
 /** Adds tasks to a member's Inbox from outside the app, with a capture key, and lets signed-in
@@ -17,7 +17,6 @@ export const captureService: ServiceImpl<typeof CaptureService> = {
     if (captured === "unauthenticated") throw new ConnectError(keyNotValid, Code.Unauthenticated);
     if (captured === "limited") throw new ConnectError(keyLimited, Code.ResourceExhausted);
     if (captured === "captured") return {};
-    if ("later" in captured) throw new ConnectError(captured.later, Code.Unavailable);
     throw new ConnectError(captured.problem, Code.InvalidArgument);
   },
 

@@ -60,14 +60,8 @@ export class FakeGoogle {
   readonly calendars = new Map<string, FakeCalendar>();
   /** While true, every request fails, as when Google can't be reached. */
   down = false;
-  /** While true, Google refuses every event it's asked to create or change as invalid. */
-  refusingEvents = false;
   /** While true, Google fails to answer for an account's list of calendars. */
   failingToList = false;
-  /** While true, Google refreshes access without saying whose it is. */
-  refreshingWithoutAccount = false;
-  /** How many revocations Google has answered since the last reset. */
-  revocationsAnswered = 0;
   readonly #justDeleted = new Map<string, { calendar: FakeCalendar; until: number }>();
   readonly #grants = new Map<string, Holder>();
   readonly #revoked = new Set<string>();
@@ -233,24 +227,6 @@ export class FakeGoogle {
     this.#justDeleted.set(calendarId, { calendar, until: Date.now() + answersOnceDeletedFor });
   }
 
-  /** Moves an event, or a whole series with its changed occurrences, to another calendar, keeping
-   *  its id, as if someone moved it in Google Calendar, where a calendar shared with them can be in
-   *  another account. */
-  moveEvent(calendarId: string, eventId: string, destinationId: string): FakeEvent {
-    const event = this.#held(calendarId, eventId);
-    const destination = this.#calendar(destinationId);
-    let moved: FakeEvent | undefined;
-    for (const each of this.#withOccurrences(calendarId, event)) {
-      const copy: FakeEvent = { ...each, start: { ...each.start }, end: { ...each.end } };
-      destination.events.set(each.id, copy);
-      this.#touch(destinationId, copy);
-      each.status = "cancelled";
-      this.#touch(calendarId, each);
-      if (each === event) moved = copy;
-    }
-    return moved ?? event;
-  }
-
   /** Stops accepting a calendar's sync tokens given so far, as Google sometimes does, so the next
    *  read must read every event again. */
   dropSyncTokens(calendarId: string): void {
@@ -266,10 +242,7 @@ export class FakeGoogle {
     this.#revoked.clear();
     this.#refusedCalendars.clear();
     this.down = false;
-    this.refusingEvents = false;
     this.failingToList = false;
-    this.refreshingWithoutAccount = false;
-    this.revocationsAnswered = 0;
   }
 
   #calendar(calendarId: string): FakeCalendar {
@@ -419,16 +392,13 @@ export class FakeGoogle {
         access_token: token("access", held, held.grant),
         expires_in: accessLifetimeSeconds,
         token_type: "Bearer",
-        ...(!this.refreshingWithoutAccount && {
-          id_token: idToken(held.subject, form.get("client_id") ?? ""),
-        }),
+        id_token: idToken(held.subject, form.get("client_id") ?? ""),
       });
     }
     return Response.json({ error: "unsupported_grant_type" }, { status: 400 });
   }
 
   #revoke(form: URLSearchParams): Response {
-    this.revocationsAnswered += 1;
     const read = readToken(form.get("token") ?? "");
     if (!read || this.#revoked.has(read.grant)) {
       return Response.json({ error: "invalid_token" }, { status: 400 });
@@ -465,7 +435,7 @@ export class FakeGoogle {
       return Response.json(calendarAnswer(id, calendar));
     }
     const calendar = this.calendars.get(calendarId);
-    if (!calendar) return this.#answerOnceDeleted(request, url, calendarId, collection, eventId);
+    if (!calendar) return this.#answerOnceDeleted(request, url, calendarId, eventId);
     if (calendar.subject !== held.subject) return notFound();
     if (!calendar.madeByFoyer) {
       if (calendar.household !== held.household) return notFound();
@@ -479,11 +449,6 @@ export class FakeGoogle {
       return this.#eventsCall(request, url, { calendarId, calendar, eventId, action, body });
     }
     if (collection !== undefined) return notFound();
-    if (request.method === "PATCH") {
-      if (typeof body.summary === "string") calendar.name = body.summary;
-      return Response.json(calendarAnswer(calendarId, calendar));
-    }
-    if (request.method === "GET") return Response.json(calendarAnswer(calendarId, calendar));
     if (request.method === "DELETE") {
       this.deleteCalendar(calendarId);
       return new Response(null, { status: 204 });
@@ -495,13 +460,11 @@ export class FakeGoogle {
     request: Request,
     url: URL,
     calendarId: string,
-    collection: string | undefined,
     eventId: string | undefined,
   ): Response {
     const deleted = this.#justDeleted.get(calendarId);
     if (!deleted || deleted.until <= Date.now() || request.method !== "GET") return notFound();
     const { calendar } = deleted;
-    if (collection === undefined) return Response.json(calendarAnswer(calendarId, calendar));
     if (eventId === undefined) return this.#listEvents(calendar, url);
     const event = calendar.events.get(eventId);
     return event ? Response.json(eventAnswer(event)) : notFound();
@@ -550,14 +513,6 @@ export class FakeGoogle {
       if (!event.recurrence) return notFound();
       if (event.status === "cancelled") return new Response(null, { status: 410 });
       return this.#listInstances(calendarId, calendar, eventId, url);
-    }
-    if (action === "move" && request.method === "POST") {
-      if (event.status === "cancelled") return notFound();
-      if (event.recurringEventId) return invalid("Cannot change the organizer of an instance.");
-      const destinationId = url.searchParams.get("destination") ?? "";
-      const destination = this.calendars.get(destinationId);
-      if (!destination || destination.subject !== calendar.subject) return notFound();
-      return Response.json(eventAnswer(this.moveEvent(calendarId, eventId, destinationId)));
     }
     if (action !== undefined) return notFound();
     if (request.method === "GET") return Response.json(eventAnswer(event));
@@ -721,7 +676,6 @@ export class FakeGoogle {
   }
 
   #eventProblem(event: Record<string, unknown>): string | null {
-    if (this.refusingEvents) return "Invalid event.";
     const start = event.start as FakeEventTime | undefined;
     const end = event.end as FakeEventTime | undefined;
     if (!start || !end) return "Missing time.";

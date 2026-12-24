@@ -168,6 +168,13 @@ export class Live {
     }
   }
 
+  /** Closes a member's connections. */
+  closeAllOf(memberId: string, code: number, reason: string, now: number): void {
+    for (const device of this.#devices()) {
+      if (device.connection.memberId === memberId) this.#end(device, code, reason, now);
+    }
+  }
+
   /** Closes every connection. */
   closeAll(code: number, reason: string, now: number): void {
     for (const { socket } of this.#devices()) this.close(socket, code, reason, now);

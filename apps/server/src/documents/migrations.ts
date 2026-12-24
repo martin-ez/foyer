@@ -1,11 +1,12 @@
 import { defaultPaint, newId } from "@foyer/shared/documents";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 
-/** A change to the store's tables: SQL statements, or a function for one that SQL alone can't make.
- *  A function must make the same change whenever it runs. */
-export type Migration = string | ((sql: SqlStorage) => void);
+/** A change to what the store holds: SQL statements, or a function for one that SQL alone can't make,
+ *  such as to what's kept beside the tables. A function must make the same change whenever it
+ *  runs. */
+export type Migration = string | ((sql: SqlStorage, kv: SyncKvStorage) => void);
 
-/** Changes to the store's tables, numbered by their place from 1. Add new ones at the end, and
+/** Changes to what the store holds, numbered by their place from 1. Add new ones at the end, and
  *  never change, reorder or remove one that has been merged. */
 export const migrations: readonly Migration[] = [
   (sql) => {
@@ -344,13 +345,18 @@ export const migrations: readonly Migration[] = [
      captures_day TEXT,
      captures INTEGER NOT NULL DEFAULT 0
    )`,
+  `UPDATE household SET google_calendar = 1, seq = last_seq + 1, last_seq = last_seq + 1
+   WHERE google_calendar = 0`,
+  (_, kv) => {
+    for (const [key] of [...kv.list({ prefix: "conversion" })]) kv.delete(key);
+  },
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,
  *  or all of them, each in its own transaction. One that fails is undone and stops the rest, with an
  *  error that names it by its number. */
 export function migrate(storage: DurableObjectStorage, upTo = migrations.length): void {
-  const { sql } = storage;
+  const { sql, kv } = storage;
   sql.exec(
     "CREATE TABLE IF NOT EXISTS migrations (number INTEGER PRIMARY KEY, ran_at INTEGER NOT NULL)",
   );
@@ -362,7 +368,7 @@ export function migrate(storage: DurableObjectStorage, upTo = migrations.length)
     try {
       storage.transactionSync(() => {
         if (typeof migration === "string") sql.exec(migration);
-        else migration(sql);
+        else migration(sql, kv);
         sql.exec("INSERT INTO migrations (number, ran_at) VALUES (?, ?)", number, Date.now());
       });
     } catch (error) {

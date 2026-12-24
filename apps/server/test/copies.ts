@@ -55,14 +55,22 @@ export async function rowsOf(name: string, table: string): Promise<Record<string
   return rows;
 }
 
+type AskedWith = { token?: string; method?: string; secret?: string; text?: string };
+
 /** Asks the backend to restore something, as the owner's script does. */
-export function restore(
-  body: unknown,
-  init: { token?: string; method?: string; secret?: string; text?: string } = {},
-): Promise<Response> {
+export function restore(body: unknown, init?: AskedWith): Promise<Response> {
+  return askAsOwner("/restore", body, init);
+}
+
+/** Asks the backend for a copy now, or what became of the last one, as the owner's script does. */
+export function askForCopy(body: unknown, init?: AskedWith): Promise<Response> {
+  return askAsOwner("/copy", body, init);
+}
+
+function askAsOwner(path: string, body: unknown, init: AskedWith = {}): Promise<Response> {
   const { token = restoreToken, method = "POST", secret = restoreToken } = init;
   const settings: Partial<Cloudflare.Env> & { RESTORE_TOKEN: string } = { RESTORE_TOKEN: secret };
-  return requestBackendWith(settings, `${backendUrl}/restore`, {
+  return requestBackendWith(settings, `${backendUrl}${path}`, {
     method,
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: method === "POST" ? (init.text ?? JSON.stringify(body)) : undefined,

@@ -36,7 +36,6 @@ beforeEach(async () => {
   ben = await join("Ben");
   home = await makeSpace(ana, "Home");
   private_ = await makeSpace(ana, "Presents", false);
-  await theStore().allowGoogleCalendar(true);
   anas = new Account(ana);
   bens = new Account(ben);
 });
@@ -160,13 +159,6 @@ describe("turning on Google Calendar", () => {
     expect(await anas.connect({ scope: "openid" })).toBe("no-access");
     await ana.sync();
     expect(ana.googleConnections.size).toBe(0);
-  });
-
-  it("isn't possible until the household is allowed to", async () => {
-    await theStore().allowGoogleCalendar(false);
-
-    expect(await anas.connect()).toBe("failed");
-    expect(fakeGoogle.calendars.size).toBe(0);
   });
 });
 

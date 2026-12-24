@@ -10,7 +10,6 @@ import {
   refreshAccess,
   revokeAccess,
 } from "../../google-calendar";
-import type { MovedGoogle } from "../../switch/new-store";
 import { finds, first, insert } from "../act";
 import { nextSeq } from "../spaces";
 
@@ -114,44 +113,14 @@ export function turnOff(
   sql.exec("DELETE FROM other_calendars WHERE member_id = ?", memberId);
 }
 
-/** Turns Google Calendar off for everyone, as when the household's items are about to be replaced. */
-export function turnOffForAll(sql: SqlStorage): void {
-  const members = sql
-    .exec<{ member_id: string }>("SELECT member_id FROM google_connections")
-    .toArray();
-  for (const { member_id } of members) turnOff(sql, member_id);
-}
-
 /** Holds each member's access to their Google account, and calls Google with it, counting the calls. */
 export class Access {
   readonly #storage: DurableObjectStorage;
   readonly #sql: SqlStorage;
-  readonly #todaysAppUses: (memberId: string) => Promise<boolean>;
 
-  /** `todaysAppUses` says whether today's app goes on using the access a member gave, so that it
-   *  mustn't be ended. */
-  constructor(
-    storage: DurableObjectStorage,
-    todaysAppUses: (memberId: string) => Promise<boolean>,
-  ) {
+  constructor(storage: DurableObjectStorage) {
     this.#storage = storage;
     this.#sql = storage.sql;
-    this.#todaysAppUses = todaysAppUses;
-  }
-
-  /** Takes the access members gave in today's app, and the other calendars they show there, as if
-   *  each turned Google Calendar on now. */
-  take({ connections, otherCalendars }: MovedGoogle): void {
-    const seq = nextSeq(this.#sql);
-    for (const { connected, ...connection } of connections) {
-      const { CONNECTED, NEEDS_CONNECTING_AGAIN } = GoogleConnectionState;
-      const state = connected === 1 ? CONNECTED : NEEDS_CONNECTING_AGAIN;
-      const row = { ...connection, state, connected_at: Date.now(), seq };
-      insert(this.#sql, "google_connections", row);
-    }
-    for (const calendar of otherCalendars) {
-      insert(this.#sql, "other_calendars", { ...calendar, seq });
-    }
   }
 
   /** Exchanges what Google sent back for access to a member's calendars, and keeps it. One who
@@ -310,7 +279,7 @@ export class Access {
         refresh_token,
       );
     }
-    if (this.scopesOf(member_id) || (await this.#todaysAppUses(member_id))) return { ok: null };
+    if (this.scopesOf(member_id)) return { ok: null };
     return spend(budget, () => revokeAccess(refresh_token));
   }
 

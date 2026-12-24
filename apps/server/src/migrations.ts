@@ -881,34 +881,6 @@ export const householdMigrations: readonly Migration[] = [
   )`,
 ];
 
-/** Work on the household's data that needs today's code rather than the code of the migration
- *  that queued it, by adding its name to the household_jobs table. It runs after every migration,
- *  and must have no effect on storage that has nothing for it to do. */
-export type HouseholdJob = (storage: DurableObjectStorage) => void;
-
-/** Runs, each in its own transaction, the jobs that migrations queued, and forgets them. A job
- *  that fails is undone and stays queued, to run again next time. Queued jobs this code doesn't
- *  know are left for code that does. */
-export function runJobs(
-  storage: DurableObjectStorage,
-  jobs: Readonly<Record<string, HouseholdJob>>,
-): void {
-  const { sql } = storage;
-  const queued = sql.exec<{ name: string }>("SELECT name FROM household_jobs").toArray();
-  for (const { name } of queued) {
-    const job = jobs[name];
-    if (!job) continue;
-    try {
-      storage.transactionSync(() => {
-        job(storage);
-        sql.exec("DELETE FROM household_jobs WHERE name = ?", name);
-      });
-    } catch (error) {
-      console.error(`The household's job “${name}” failed: ${error}`);
-    }
-  }
-}
-
 /** Runs, in order, each migration the storage hasn't run yet, in its own transaction. A migration
  *  that fails is undone and stops the rest, with an error that names it by its number. Storage
  *  that ran newer migrations is left as it is. */

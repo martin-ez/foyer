@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import { create } from "@bufbuild/protobuf";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { deviceParameter, newId, syncPath } from "@foyer/shared/documents";
@@ -10,7 +10,7 @@ import { memoryStorage, type Storage } from "../../../client/src/documents/sync/
 import { type PictureFiles, Sync, type SyncState } from "../../../client/src/documents/sync/sync";
 import { uploadsOver } from "../../../client/src/documents/sync/upload";
 import type { Writing } from "../../../client/src/documents/sync/writing";
-import { type ChangeInit, change } from "./device";
+import { type ChangeInit, change, theStore } from "./device";
 
 const backend = "https://foyer.test";
 
@@ -19,10 +19,9 @@ export type SignedIn = { memberId: string; token: string };
 
 /** Signs a member in without Google. The email must be on the tests' allowlist. */
 export async function signIn(email: string): Promise<SignedIn> {
-  const household = env.HOUSEHOLD.getByName("household");
-  const member = await household.joinWithoutGoogle(email);
+  const member = await theStore().joinWithoutGoogle(email);
   if (!member) throw new Error(`${email} isn't on the tests' allowlist`);
-  return { memberId: member.id, token: await household.startSession(member.id) };
+  return { memberId: member.id, token: await theStore().startSession(member.id) };
 }
 
 /** Makes a request to the backend with a session's token, or with none. */

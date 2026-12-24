@@ -1,8 +1,8 @@
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { pictureAt } from "@foyer/shared/documents";
 import type { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
-import { sessionIn, signedInMember } from "../signed-in";
-import { documentsOf } from "./sync";
+import { householdOf } from "../households";
+import { householdOfCall, sessionIn, signedInMember } from "../signed-in";
 
 const full =
   "Pictures already take all the room the household keeps for them. Delete some to make room.";
@@ -11,9 +11,11 @@ const full =
 export const pictureService: ServiceImpl<typeof PictureService> = {
   async upload({ pictureId, picture, thumbnail }, context) {
     const member = await signedInMember(context);
-    const store = documentsOf({ headers: context.requestHeader, url: context.url });
-    await store.join({ id: member.id, name: member.name });
-    const uploaded = await store.keepPicture(member.id, { pictureId, picture, thumbnail });
+    const uploaded = await householdOfCall(context).keepPicture(member.id, {
+      pictureId,
+      picture,
+      thumbnail,
+    });
     if (uploaded === "full") throw new ConnectError(full, Code.ResourceExhausted);
     if (uploaded !== "uploaded") throw new ConnectError(uploaded.refused, Code.InvalidArgument);
     return {};
@@ -32,9 +34,7 @@ export async function handlePictureFiles(request: Request): Promise<Response | n
   }
   const session = await sessionIn(request);
   if (!session) return notThere(401);
-  const store = documentsOf(request);
-  await store.join({ id: session.member.id, name: session.member.name });
-  const bytes = await store.picture(session.member.id, asked.pictureId, asked.file);
+  const bytes = await householdOf(request).picture(session.member.id, asked.pictureId, asked.file);
   if (!bytes) return notThere(404);
   const headers = new Headers({
     "Content-Type": "image/jpeg",
