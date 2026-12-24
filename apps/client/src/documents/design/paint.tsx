@@ -12,6 +12,7 @@ import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import { type Hue, pigmentOf } from "./colours";
 import type { Painting } from "./composition";
 import { useDesign } from "./design";
+import { MeetsAbove } from "./meets-above";
 import { Motion } from "./motion";
 import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
@@ -48,12 +49,15 @@ export function PlacePaint({ seed, hue, only }: { seed: string; hue: Hue; only?:
   const mix = use(MixContext);
   const place = { left: 0, right: 0, top: edges.paint, height: grow(band.height) };
   return (
-    <PaintedView
-      painting={bandOf(seed, hue, dark)}
-      mix={mix}
-      only={only}
-      style={[styles.paint, place]}
-    />
+    <>
+      <PaintedView
+        painting={bandOf(seed, hue, dark)}
+        mix={mix}
+        only={only}
+        style={[styles.paint, place]}
+      />
+      {edges.isPlainAbove && <MeetsItsTop seed={seed} hue={hue} />}
+    </>
   );
 }
 
@@ -70,15 +74,20 @@ export function useTopOfPaint(seed: string, hue: Hue): string | null {
 
 /** The watercolour behind the way to sign in, which reaches down almost half of the screen. */
 export function OpeningPaint() {
-  const { dark } = useDesign();
+  const { colours, dark } = useDesign();
   const mix = use(MixContext);
   const painting: Painting = { ...bandOf("foyer", "today", dark), look: "blooms" };
-  return <PaintedView painting={painting} mix={mix} style={[styles.paint, styles.halfway]} />;
+  return (
+    <>
+      <PaintedView painting={painting} mix={mix} style={[styles.paint, styles.halfway]} />
+      <MeetsAbove colour={colours.paper} />
+    </>
+  );
 }
 
 /** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. */
 export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boolean }) {
-  const { dark, edges, grow } = useDesign();
+  const { colours, dark, edges, grow } = useDesign();
   const mix = use(MixContext);
   const rich = useRef<Motion>(null);
   rich.current ??= new Motion(done ? 1 : 0);
@@ -92,8 +101,14 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
       <MovedView motion={rich.current} look={richer} style={styles.over}>
         <PaintedView painting={{ ...of, dab: ticked }} mix={mix} soaks={done} style={style} />
       </MovedView>
+      <MeetsAbove colour={colours.paper} />
     </>
   );
+}
+
+function MeetsItsTop({ seed, hue }: { seed: string; hue: Hue }) {
+  const { colours } = useDesign();
+  return <MeetsAbove colour={useTopOfPaint(seed, hue) ?? colours.paper} />;
 }
 
 function bandOf(seed: string, hue: Hue, dark: boolean): Painting {

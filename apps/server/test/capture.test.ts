@@ -3,23 +3,21 @@ import { env, withEnv } from "cloudflare:workers";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { itemTitleLimit } from "@foyer/shared";
-import { ItemKind } from "@foyer/shared/gen/foyer/item/v1/item_pb";
-import { SpaceKind } from "@foyer/shared/gen/foyer/space/v1/space_pb";
-import type { Row } from "@foyer/shared/gen/foyer/sync/v1/sync_pb";
+import { newId } from "@foyer/shared/documents";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { theHousehold } from "../src/household";
+import { theHousehold } from "../src/households";
 import { backendUrl, captureClient, requestBackend } from "./backend";
-import { Device, idOf, itemCreate, signIn } from "./sync-device";
+import { Device, itemCreate } from "./documents/device";
+import { closeApps, OpenApp, signIn } from "./documents/open-app";
 
 const alex = "member@example.com";
 const sam = "housemate@example.com";
 const day = 24 * 60 * 60 * 1000;
 const captureAddress = `${backendUrl}/foyer.capture.v1.CaptureService/Capture`;
 
-const devices: Device[] = [];
-
 afterEach(async () => {
-  for (const device of devices.splice(0)) device.close();
+  await closeApps();
   vi.useRealTimers();
   await reset();
 });
@@ -28,23 +26,20 @@ function bearer(token: string) {
   return { headers: { Authorization: `Bearer ${token}` } };
 }
 
-async function connect(token: string): Promise<Device> {
-  const device = await Device.connect(token);
-  devices.push(device);
-  await device.welcome();
-  return device;
-}
-
 async function memberWithKey(email: string) {
   const { memberId, token } = await signIn(email);
-  const device = await connect(token);
-  const rows = (await device.catchUp()).flatMap(({ rows }) => rows);
-  const inbox = rows.flatMap(({ row }) =>
-    row.case === "space" && row.value.kind === SpaceKind.INBOX ? [row.value.id] : [],
-  )[0];
+  const device = new Device(memberId);
+  await device.sync();
   const { key } = await captureClient().makeKey({}, bearer(token));
-  return { memberId, token, device, inbox: inbox ?? "", key };
+  return { memberId, token, device, inbox: device.space(SpaceKind.INBOX), key };
 }
+
+async function tasksOf(device: Device) {
+  await device.sync();
+  return [...device.items.values()].filter(({ space }) => !space);
+}
+
+const titlesOf = async (device: Device) => (await tasksOf(device)).map(({ title }) => title);
 
 function capture(key: string, title: string) {
   return captureClient().capture({ title }, bearer(key));
@@ -58,12 +53,6 @@ async function codeOf(call: Promise<unknown>): Promise<{ code?: Code; message?: 
     const { code, rawMessage } = ConnectError.from(error);
     return { code, message: rawMessage };
   }
-}
-
-function ofCase<Case extends NonNullable<Row["row"]["case"]>>(rows: Row[], kind: Case) {
-  return rows.flatMap(({ row }) =>
-    row.case === kind ? [row.value as Extract<Row["row"], { case: Case }>["value"]] : [],
-  );
 }
 
 const limited = {
@@ -83,65 +72,52 @@ function clockAt(at: number) {
 }
 
 describe("capturing with a key", () => {
-  it("adds a task to the member's Inbox, which their devices receive at once", async () => {
-    const { memberId, device, inbox, key, token } = await memberWithKey(alex);
-    const other = await connect(token);
+  it("adds a task to the member's Inbox, which their open devices show at once", async () => {
+    const { memberId, token, inbox, key } = await memberWithKey(alex);
+    const apps = await Promise.all([1, 2].map(() => OpenApp.open({ memberId, token })));
 
     await capture(key, "  Call the plumber  ");
 
-    for (const each of [device, other]) {
-      const rows = await each.updates();
-      expect(ofCase(rows, "item")).toEqual([
-        expect.objectContaining({
-          kind: ItemKind.TASK,
-          spaceId: inbox,
-          title: "Call the plumber",
-          createdBy: memberId,
-        }),
-      ]);
-      expect(rows.map(({ row }) => row.case)).toEqual(["item"]);
+    for (const app of apps) {
+      await app.shows(({ rows }) =>
+        expect([...rows.item.values()]).toContainEqual(
+          expect.objectContaining({ title: "Call the plumber", parentId: inbox, task: true }),
+        ),
+      );
     }
   });
 
   it("makes the task at the household's time", async () => {
     const { device, key } = await memberWithKey(alex);
-    const before = Date.now();
+    clockAt(Date.UTC(2026, 11, 24, 9));
 
     await capture(key, "Call the plumber");
 
-    const [item] = ofCase(await device.updates(), "item");
-    const at = item?.createdAt;
-    expect(at && timestampMs(at)).toBeGreaterThanOrEqual(before);
-    expect(at && timestampMs(at)).toBeLessThanOrEqual(Date.now());
+    const [task] = await tasksOf(device);
+    expect(task?.createdAt && timestampMs(task.createdAt)).toBe(Date.UTC(2026, 11, 24, 9));
   });
 
   it("sends the task to no other member", async () => {
     const { key } = await memberWithKey(alex);
-    const samDevice = await connect((await signIn(sam)).token);
-    await samDevice.catchUp();
+    const sams = await memberWithKey(sam);
 
     await capture(key, "Call the plumber");
 
-    expect(await samDevice.updates()).toEqual([]);
+    expect(await tasksOf(sams.device)).toEqual([]);
   });
 
-  it("puts the task at the end of the Inbox's list, without a sticker", async () => {
+  it("puts the task at the end of the Inbox", async () => {
     const { device, inbox, key } = await memberWithKey(alex);
-    const first = itemCreate({ spaceId: inbox, title: "Buy milk" });
-    const second = itemCreate({ spaceId: inbox, title: "Water the plants" });
-    await device.push(first, second);
-    const made = ofCase(await device.updates(), "item");
+    const [milk, plants] = [newId(), newId()];
+    await device.make(
+      itemCreate(milk, inbox, { title: "Buy milk" }),
+      itemCreate(plants, inbox, { title: "Water the plants" }),
+    );
 
     await capture(key, "Call the plumber");
 
-    const rows = await device.updates();
-    const [captured] = ofCase(rows, "item");
-    const positions = [...made, captured].map((item) => item?.position ?? "");
-    expect(made.map(({ id }) => id)).toEqual([idOf(first), idOf(second)]);
-    expect(positions.every((position) => position !== "")).toBe(true);
-    expect([...positions].sort()).toEqual(positions);
-    expect(new Set(positions).size).toBe(3);
-    expect(ofCase(rows, "sticker")).toEqual([]);
+    const captured = (await tasksOf(device)).find(({ title }) => title === "Call the plumber");
+    expect(device.rowsOf(inbox)).toEqual([milk, plants, captured?.id]);
   });
 
   it("makes two tasks when the same capture is sent twice", async () => {
@@ -150,9 +126,7 @@ describe("capturing with a key", () => {
     await capture(key, "Call the plumber");
     await capture(key, "Call the plumber");
 
-    const items = ofCase(await device.updates(), "item");
-    expect(items.map(({ title }) => title)).toEqual(["Call the plumber", "Call the plumber"]);
-    expect(new Set(items.map(({ id }) => id)).size).toBe(2);
+    expect(await titlesOf(device)).toEqual(["Call the plumber", "Call the plumber"]);
   });
 
   it("answers a plain POST of JSON, as a Shortcut sends it, with an empty object", async () => {
@@ -166,14 +140,13 @@ describe("capturing with a key", () => {
 
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({});
-    expect(ofCase(await device.updates(), "item")).toHaveLength(1);
+    expect(await titlesOf(device)).toEqual(["Call the plumber"]);
   });
 
-  it("answers a key that doesn't work with where to make another, in today's app and the new one", async () => {
+  it("answers a key that doesn't work with where to make another", async () => {
     const { message } = await codeOf(capture("not-a-key", "Call the plumber"));
 
     expect(message).toContain("Shortcut in Settings");
-    expect(message).toContain("Shortcuts in the account menu");
   });
 
   it("answers a refused title with a sentence a Shortcut can show", async () => {
@@ -205,7 +178,7 @@ describe("refusing a capture", () => {
       code: Code.InvalidArgument,
       message: `A title can't be longer than ${itemTitleLimit} characters.`,
     });
-    expect(await device.updates()).toEqual([]);
+    expect(await tasksOf(device)).toEqual([]);
   });
 
   it("takes a title of exactly the longest length", async () => {
@@ -223,7 +196,7 @@ describe("refusing a capture", () => {
     const refused = await codeOf(captureClient().capture({ title: "Call the plumber" }, options));
 
     expect(refused.code).toBe(Code.Unauthenticated);
-    expect(await device.updates()).toEqual([]);
+    expect(await tasksOf(device)).toEqual([]);
   });
 
   it("refuses a wrong key before looking at the title", async () => {
@@ -266,7 +239,7 @@ describe("refusing a capture", () => {
     );
 
     expect(whileRemoved).toBe("unauthenticated");
-    expect(await device.updates()).toEqual([]);
+    expect(await tasksOf(device)).toEqual([]);
     expect(await codeOf(capture(key, "Call the plumber"))).toEqual({});
   });
 
@@ -274,13 +247,11 @@ describe("refusing a capture", () => {
     const alexs = await memberWithKey(alex);
     const sams = await memberWithKey(sam);
 
-    await alexs.device.updates();
-
     await capture(sams.key, "Feed the cat");
 
-    expect(await alexs.device.updates()).toEqual([]);
-    expect(ofCase(await sams.device.updates(), "item")).toEqual([
-      expect.objectContaining({ spaceId: sams.inbox, title: "Feed the cat" }),
+    expect(await tasksOf(alexs.device)).toEqual([]);
+    expect(await tasksOf(sams.device)).toEqual([
+      expect.objectContaining({ parentId: sams.inbox, title: "Feed the cat" }),
     ]);
   });
 });
@@ -393,7 +364,7 @@ describe("limiting a key's captures", { timeout: aDayOfCapturesOnABusyMachine },
 
     expect(answer.status).toBe(429);
     expect(await answer.json()).toEqual({ code: "resource_exhausted", message: limited.message });
-    const titles = ofCase(await device.updates(), "item").map(({ title }) => title);
+    const titles = await titlesOf(device);
     expect(titles).toHaveLength(100);
     expect(titles).not.toContain("Call the plumber");
   });

@@ -42,8 +42,9 @@ export function madeUpChanges(
       return item ? [itemOf(item, idOf(item.id), place, clock), ...pageOf(item.id)] : [];
     });
   };
-  const spacesMade = spaces.map(({ id, name, hue, mine }) => [
+  const spacesMade = spaces.map(({ id, name, hue, icon, mine }) => [
     change({ case: "spaceCreate", value: { spaceId: idOf(id), name, colour: hue } }),
+    change({ case: "itemSetIcon", value: { itemId: idOf(id), icon } }),
     ...(mine
       ? []
       : [change({ case: "spaceSetShared", value: { spaceId: idOf(id), shared: true } })]),

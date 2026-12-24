@@ -179,6 +179,18 @@ describe("the colour of a space", () => {
   });
 });
 
+describe("the icon of a space", () => {
+  it("changes to the one that's picked, and back to none", () => {
+    const garden = make("Garden");
+
+    device.editor.setSpaceIcon(garden, "flower-2");
+    expect(device.found(garden)?.icon).toBe("flower-2");
+
+    device.editor.setSpaceIcon(garden, null);
+    expect(device.found(garden)?.icon).toBe("");
+  });
+});
+
 describe("who sees a space", () => {
   it("can be everyone, and only its owner again while it's empty", () => {
     const garden = make("Garden");
@@ -346,6 +358,25 @@ describe("the menu's spaces", () => {
 
     expect(hasBudget).toBe(true);
     expect([...shared, ...mine].map(({ id }) => id)).toEqual([device.home]);
+  });
+
+  it("have the icon someone picked, archived or not, and none that this app doesn't know", () => {
+    const [garden, attic] = [make("Garden"), make("Attic")];
+    const setIcon = (itemId: string, icon: string) =>
+      device.make(change({ case: "itemSetIcon", value: { itemId, icon } }));
+    setIcon(garden, "flower-2");
+    setIcon(attic, "tent");
+    device.editor.setSpaceArchived(attic, true);
+
+    expect(menuContentsIn(device.view)).toMatchObject({
+      shared: [{ name: "Home", icon: null }],
+      mine: [{ name: "Garden", icon: "flower-2" }],
+      archived: [{ name: "Attic", icon: "tent" }],
+    });
+
+    setIcon(garden, "from-a-later-app");
+
+    expect(menuContentsIn(device.view).mine).toMatchObject([{ name: "Garden", icon: null }]);
   });
 
   it("go to the shared ones once they're shared", () => {

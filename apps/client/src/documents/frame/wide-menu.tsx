@@ -3,7 +3,7 @@ import { type HostInstance, Pressable, ScrollView, StyleSheet, View } from "reac
 import { designInSidebar, OwnDesign, stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { useFocusWhile } from "../design/focus";
-import { SpaceTab } from "../design/marks";
+import { SpaceMark } from "../design/marks";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
@@ -135,9 +135,9 @@ function SpacePictures({
   if (spaces.length === 0) return null;
   return (
     <View role="group" aria-label={ofAll} style={styles.group}>
-      {spaces.map(({ id, name, hue }) => (
+      {spaces.map(({ id, name, hue, icon }) => (
         <PictureOf key={id} name={name} {...place(id)}>
-          <SpaceTab hue={hue} size="strip" />
+          <SpaceMark icon={icon} hue={hue} size="strip" />
         </PictureOf>
       ))}
     </View>

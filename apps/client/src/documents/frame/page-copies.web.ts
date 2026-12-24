@@ -15,13 +15,16 @@ export function CopyViews(): null {
  *  while the page itself stays as it is. */
 export class PageCopies {
   readonly #cover: HTMLElement;
+  readonly #top: number;
 
   constructor(cover: HTMLElement) {
     this.#cover = cover;
+    this.#top = cover.getBoundingClientRect().top;
   }
 
-  /** A `part` of a page as it's scrolled, with a line of `edgeColour` where the rest of it goes on. */
-  ofPage({ page, scroll }: PageParts, part: Part, edgeColour: string): HTMLElement {
+  /** A `part` of a page as it's scrolled, with a line of `edgeColour` where the rest of it goes on.
+   *  The rows that are out of it only take up their room, since drawing them all takes long. */
+  ofPage({ page, scroll, rows }: PageParts, part: Part, edgeColour: string): HTMLElement {
     const window = this.#window(part);
     const edge = document.createElement("div");
     edge.style.cssText = "position: absolute; left: 0; right: 0; height: 1px; z-index: 1";
@@ -29,7 +32,10 @@ export class PageCopies {
     edge.style.background = edgeColour;
     window.append(edge);
     if (!page) return window;
-    const copy = copyOf(page, [], part);
+    const copy = copyOf(page, [], (canvas) => !this.#isOutOf(part, canvas));
+    for (const { row } of rows.values()) {
+      if (row && this.#isOutOf(part, row)) leaveOnlyRoom(sameIn(copy, page, row), row);
+    }
     const { offsetWidth: width, offsetHeight: height } = page;
     lay(copy, { top: -part.from, left: 0, width, height });
     copy.style.visibility = "visible";
@@ -47,7 +53,7 @@ export class PageCopies {
     without: readonly (HTMLElement | null)[],
   ): HTMLElement {
     const window = this.#window(part);
-    const copy = copyOf(row, without, part);
+    const copy = copyOf(row, without);
     lay(copy, { ...box, top: box.top - part.from });
     window.append(copy);
     return window;
@@ -67,6 +73,12 @@ export class PageCopies {
   remove(): void {
     for (const canvas of this.#cover.querySelectorAll("canvas")) canvas.width = 0;
     this.#cover.replaceChildren();
+  }
+
+  #isOutOf({ from, to }: Part, element: HTMLElement): boolean {
+    const { top, bottom } = element.getBoundingClientRect();
+    const start = this.#top;
+    return bottom - start <= from || top - start >= to;
   }
 
   #window({ from, to }: Part): HTMLElement {
@@ -90,17 +102,23 @@ function lay(element: HTMLElement, { top, left, width, height }: Box) {
   });
 }
 
+function leaveOnlyRoom(copy: Element | undefined, { offsetHeight }: HTMLElement) {
+  if (!(copy instanceof HTMLElement)) return;
+  copy.style.height = `${offsetHeight}px`;
+  copy.replaceChildren();
+}
+
 function copyOf(
   element: HTMLElement,
   without: readonly (HTMLElement | null)[],
-  part?: Part,
+  isInside: (canvas: HTMLElement) => boolean = () => true,
 ): HTMLElement {
   const copy = element.cloneNode(true) as HTMLElement;
   const paints = copy.querySelectorAll("canvas");
   element.querySelectorAll("canvas").forEach((from, index) => {
     const paint = paints[index];
     if (!paint || !from.width || !from.height) return;
-    if (showsIn(from, element, part)) paint.getContext("2d")?.drawImage(from, 0, 0);
+    if (isInside(from) && isShowing(from, element)) paint.getContext("2d")?.drawImage(from, 0, 0);
     else paint.width = 0;
   });
   for (const part of without) {
@@ -110,9 +128,7 @@ function copyOf(
   return copy;
 }
 
-function showsIn(canvas: HTMLElement, element: HTMLElement, part?: Part): boolean {
-  const { top, bottom } = canvas.getBoundingClientRect();
-  if (part && (bottom <= part.from || top >= part.to)) return false;
+function isShowing(canvas: HTMLElement, element: HTMLElement): boolean {
   for (let at = canvas; at !== element && at.parentElement; at = at.parentElement) {
     if (getComputedStyle(at).opacity === "0") return false;
   }

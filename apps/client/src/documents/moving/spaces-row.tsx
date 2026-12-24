@@ -2,14 +2,15 @@ import type { ReactNode, Ref } from "react";
 import { type HostInstance, Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
-import { SpaceTab } from "../design/marks";
+import type { ItemIcon } from "../design/icons";
+import { SpaceMark } from "../design/marks";
 import { useMotionTo } from "../design/motion";
 import { track } from "../design/moved-look";
 import { elementOf, MovedView } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { Words } from "../design/words";
 import { useRead, useView } from "../household/household-context";
-import { hueOf, spaceName } from "../household/item-facts";
+import { hueOf, iconOfSpace, spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
 import type { Paper, SendingPlace } from "../writing/paper";
 import { Bar } from "./along-bottom";
@@ -35,8 +36,8 @@ export function SpacesRow({ paper, onChoose }: { paper: Paper; onChoose: (id: st
       hue={hue}
     >
       <SpaceTiles>
-        {tiles.map(({ id, name, hue: its }) => (
-          <Tile key={id} id={id} name={name} hue={its} onPress={() => onChoose(id)} />
+        {tiles.map((place) => (
+          <Tile key={place.id} {...place} onPress={() => onChoose(place.id)} />
         ))}
       </SpaceTiles>
     </Bar>
@@ -51,10 +52,11 @@ function spacesOf(view: HouseholdView): SendingPlace[] {
 
 /** A space as a place to send something to. */
 export function placeOfSpace(view: HouseholdView, id: string): SendingPlace {
-  return { id, name: spaceName(view, id) || "No name", hue: hueOf(view, id) };
+  const name = spaceName(view, id) || "No name";
+  return { id, name, hue: hueOf(view, id), icon: iconOfSpace(view, id) };
 }
 
-function Tile({ id, name, hue, onPress }: SendingPlace & { onPress: () => void }) {
+function Tile({ id, name, hue, icon = null, onPress }: SendingPlace & { onPress: () => void }) {
   const { views, over } = useHolding();
   const isUnder = useRead(over, (now) => now !== null && "spaceId" in now && now.spaceId === id);
   return (
@@ -65,6 +67,7 @@ function Tile({ id, name, hue, onPress }: SendingPlace & { onPress: () => void }
       }}
       name={name}
       hue={hue}
+      icon={icon}
       isUnder={isUnder}
       onPress={onPress}
     />
@@ -81,6 +84,7 @@ export function SpaceTiles({ children }: { children: ReactNode }) {
 export function SpaceTile({
   name,
   hue,
+  icon = null,
   isUnder = false,
   says = name,
   onPress,
@@ -88,6 +92,7 @@ export function SpaceTile({
 }: {
   name: string;
   hue: Hue;
+  icon?: ItemIcon | null;
   isUnder?: boolean;
   /** What screen readers say in place of its name. */
   says?: string;
@@ -98,7 +103,7 @@ export function SpaceTile({
   return (
     <Pressable ref={ref} role="button" aria-label={says} onPress={onPress} style={styles.tile}>
       <Lit on={isUnder}>
-        <SpaceTab hue={hue} size="large" />
+        <SpaceMark icon={icon} hue={hue} size="large" />
         <Words
           kind="underMark"
           tone={isUnder ? "onInk" : "ink"}

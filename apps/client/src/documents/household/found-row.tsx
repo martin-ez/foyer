@@ -6,7 +6,7 @@ import type { Found } from "../frame/library";
 import { useEditor } from "../writing/editor-context";
 import { useClock } from "./clock";
 import { useHousehold, useView } from "./household-context";
-import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { hueOf, iconOfSpace, itemFacts, spaceName } from "./item-facts";
 
 type FoundProps = { found: Found; onOpen: () => void };
 
@@ -59,12 +59,12 @@ function FoundItem({ found: { id, inName, line }, onOpen }: FoundProps) {
 const longAgo = Number.POSITIVE_INFINITY;
 
 function FoundSpace({ found: { id, inName, line }, onOpen }: FoundProps) {
-  const { name, hue, says } = useView((view) => {
+  const { says, ...space } = useView((view) => {
     const { shared, archived } = view.item(id)?.space ?? {};
     const says = archived ? "Archived" : shared ? "Shared" : "Only you";
-    return { name: spaceName(view, id), hue: hueOf(view, id), says };
+    return { name: spaceName(view, id), hue: hueOf(view, id), icon: iconOfSpace(view, id), says };
   });
-  return <SpaceRow name={name} hue={hue} says={says} marked={inName} said={line} onOpen={onOpen} />;
+  return <SpaceRow {...space} says={says} marked={inName} said={line} onOpen={onOpen} />;
 }
 
 function FoundHeading({ found: { id, inName }, onOpen }: FoundProps) {

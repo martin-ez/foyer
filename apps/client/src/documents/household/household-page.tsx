@@ -31,7 +31,7 @@ import { useClock } from "./clock";
 import { whenWords } from "./date-words";
 import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
-import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { hueOf, iconOfSpace, itemFacts, spaceName } from "./item-facts";
 import { hoursOfToday } from "./library";
 import { repeatWords } from "./repeat-words";
 import { TodayPage } from "./today-page";
@@ -134,7 +134,12 @@ function OneItem({ paper }: { paper: Paper }) {
     const dates = facts.when && whenWords(facts.when, clock, true);
     const words = [dates ?? "", repeatWords(item, clock.today)].filter(Boolean);
     const { spaceId, parentId } = item;
-    const space = { id: spaceId, name: spaceName(view, spaceId), hue: hueOf(view, spaceId) };
+    const space = {
+      id: spaceId,
+      name: spaceName(view, spaceId),
+      hue: hueOf(view, spaceId),
+      icon: iconOfSpace(view, spaceId),
+    };
     return { ...facts, words, parentId, space, isInbox: spaceId === view.inbox?.id };
   });
   const last = useRef(found);

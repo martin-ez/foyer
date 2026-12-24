@@ -23,9 +23,11 @@ afterEach(async () => {
   await reset();
 });
 
-function callLocally(path: string): Promise<Response> {
-  const address = `http://localhost:8787/auth/dev/${path}`;
-  return exports.default.fetch(new Request(address, { method: "POST" }));
+const thisComputer = "http://localhost:8787";
+const elsewhere = "https://foyer.test";
+
+function callLocally(path: string, origin = thisComputer, method = "POST"): Promise<Response> {
+  return exports.default.fetch(new Request(`${origin}/auth/dev/${path}`, { method }));
 }
 
 const takeOffline = (seconds: number) =>
@@ -58,6 +60,26 @@ describe("taking a member offline locally", () => {
     await bens.shows(() => expect(bens.words(home)).toEqual(["Milk"]));
     expect(whileOffline).toEqual([]);
   });
+
+  it.each([
+    ["without an email", "take-offline?email=&seconds=30", 400],
+    ["without seconds", `take-offline?email=${anasEmail}&seconds=`, 400],
+    ["for less than no time", `take-offline?email=${anasEmail}&seconds=-1`, 400],
+  ])("is refused %s", async (_, path, status) => {
+    expect((await callLocally(path)).status).toBe(status);
+    expect((await connecting()).status).toBe(101);
+  });
+});
+
+describe.each(["take-offline?seconds=60&", "end-sessions?"])("the local address %s", (path) => {
+  it("isn't there on a deployed backend, and only takes a POST", async () => {
+    const deployed = await callLocally(`${path}email=${anasEmail}`, elsewhere);
+    const asked = await callLocally(`${path}email=${anasEmail}`, thisComputer, "GET");
+
+    expect([deployed.status, asked.status]).toEqual([404, 405]);
+    expect((await connecting()).status).toBe(101);
+    expect([anas.state.connection, anas.ended]).toEqual(["open", false]);
+  });
 });
 
 describe("ending a member's sessions locally", () => {
@@ -66,5 +88,17 @@ describe("ending a member's sessions locally", () => {
 
     await expect.poll(() => anas.ended).toBe(true);
     expect([bens.state.connection, bens.ended]).toEqual(["open", false]);
+  });
+
+  it("lets them sign in again", async () => {
+    await callLocally(`end-sessions?email=${anasEmail}`);
+
+    const again = await OpenApp.open(await signIn(anasEmail));
+
+    expect(again.state.connection).toBe("open");
+  });
+
+  it("is refused without an email", async () => {
+    expect((await callLocally("end-sessions?email=")).status).toBe(400);
   });
 });

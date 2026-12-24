@@ -92,7 +92,11 @@ export class Device {
   household: Household | undefined;
   #cursor = 0n;
 
-  constructor(readonly memberId: string) {}
+  /** A device of a member of the household the tests use, or of another. */
+  constructor(
+    readonly memberId: string,
+    readonly store = theStore(),
+  ) {}
 
   /** Sends changes to make in order, each on its own, and gives why each was refused, or null. */
   async make(...changes: ChangeInit[]): Promise<(string | null)[]> {
@@ -124,12 +128,12 @@ export class Device {
   /** One reply to a pull. */
   async pull(cursor: bigint, spaceId = ""): Promise<PullReply> {
     const pull = toBinary(PullSchema, create(PullSchema, { cursor, spaceId }));
-    return fromBinary(PullReplySchema, await theStore().pull(this.memberId, pull));
+    return fromBinary(PullReplySchema, await this.store.pull(this.memberId, pull));
   }
 
   /** The ink stored in an item's document. */
   async ink(itemId: string): Promise<Ink> {
-    return fromBinary(InkSchema, await theStore().ink(this.memberId, itemId));
+    return fromBinary(InkSchema, await this.store.ink(this.memberId, itemId));
   }
 
   /** The id of the member's Inbox, of the Budget, or of a space by its name. */
@@ -182,7 +186,7 @@ export class Device {
       create(ChangeSchema, { changeId: newId(), at: timestampFromMs(Date.now()), ...change }),
     );
     const push = toBinary(PushSchema, create(PushSchema, { changes: made }));
-    const { results } = fromBinary(PushReplySchema, await theStore().push(this.memberId, push));
+    const { results } = fromBinary(PushReplySchema, await this.store.push(this.memberId, push));
     return results.map(({ result }) => (result.case === "refused" ? result.value : null));
   }
 

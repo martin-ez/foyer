@@ -3,7 +3,7 @@ import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Circle, Drawing, Letters, Path, Rect } from "./drawing";
-import { itemIcons } from "./icons";
+import { type ItemIcon, itemIcons } from "./icons";
 import type { Mark } from "./mark";
 import { type Motion, useMotionTo } from "./motion";
 import { track } from "./moved-look";
@@ -97,6 +97,14 @@ export function BlockRing({
   );
 }
 
+/** What an item that isn't a task is, `colour` all over: a page, or an event once it has a date. */
+export function ItemOutline({ is, colour }: { is: "page" | "event"; colour: string }) {
+  const { grow } = useDesign();
+  const scale = grow(1);
+  if (is === "page") return <Page colour={colour} scale={scale} />;
+  return <Leaf colour={colour} scale={scale * smallLeaf} />;
+}
+
 /** Shows whether what's inside an item is in sight under it, turning over as that changes. */
 export function UnfoldMark({ unfolded }: { unfolded: boolean }) {
   const turned = useMotionTo(unfolded ? 1 : 0, paces.unfold);
@@ -122,9 +130,42 @@ export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
   );
 }
 
+/** What stands for a space wherever it has a row or a button of its own: the icon someone picked for
+ *  it, in its colour, or its tab without one. As large as in a row, as on the strip of a wide screen's
+ *  menu, or as where something is sent to a space. */
+export function SpaceMark({
+  icon,
+  hue,
+  size = "tall",
+}: {
+  icon: ItemIcon | null;
+  hue: Hue;
+  size?: keyof typeof spaceIcons;
+}) {
+  const { colours, grow } = useDesign();
+  if (!icon) return <SpaceTab hue={hue} size={size} />;
+  const width = grow(spaceIcons[size]);
+  return (
+    <Drawing width={width} height={width} box={[24, 24]}>
+      <Path d={itemIcons[icon]} stroke={colours.hues[hue].mark} strokeWidth={lines.strong} />
+    </Drawing>
+  );
+}
+
+const spaceIcons = { strip: 22, tall: 20, large: 24 };
+
 /** The tab of a space, in its colour, as large as where it's used: beside a detail, in the menu, on a
- *  tool, where something is sent to a space, or where its colour is picked. */
-export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeof tabs }) {
+ *  tool, where something is sent to a space, or where its colour is picked. Light when it's
+ *  `onInk`. */
+export function SpaceTab({
+  hue,
+  size = "small",
+  onInk = false,
+}: {
+  hue: Hue;
+  size?: keyof typeof tabs;
+  onInk?: boolean;
+}) {
   const { colours } = useDesign();
   const { grow } = useDesign();
   const { width, height, round } = tabs[size];
@@ -138,7 +179,7 @@ export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeo
         borderBottomLeftRadius: left,
         borderTopRightRadius: right,
         borderBottomRightRadius: right,
-        backgroundColor: colours.hues[hue].own,
+        backgroundColor: onInk ? colours.onInk : colours.hues[hue].own,
       }}
     />
   );
@@ -179,6 +220,7 @@ export const KindSquare = memo(function KindSquare({
 
 const turnsOver = { turn: track(0, 180) };
 const largePictures = 1.2;
+const smallLeaf = 0.86;
 const tickBox = { width: 28, height: 24 };
 const tickOutline = "M6.2 13.1 C7.6 14.2 9 16.3 10.1 18.2 C12.6 12.3 17.2 6 23.4 1.9";
 
@@ -216,7 +258,7 @@ function Tick({ colour, size, ticking }: { colour: string; size: number; ticking
   );
 }
 
-function Page({ colour, inside, scale }: { colour: string; inside: string; scale: number }) {
+function Page({ colour, inside, scale }: { colour: string; inside?: string; scale: number }) {
   return (
     <Drawing width={15 * scale} height={18 * scale} box={[15, 18]}>
       <Path
@@ -236,9 +278,9 @@ function Leaf({
   inside,
   scale,
 }: {
-  day: number;
+  day?: number;
   colour: string;
-  inside: string;
+  inside?: string;
   scale: number;
 }) {
   return (
@@ -255,17 +297,19 @@ function Leaf({
       />
       <Path d="M1 7V5.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V7z" fill={colour} />
       <Path d="M6 1v2.5M14 1v2.5" stroke={colour} strokeWidth={lines.leafRings} />
-      <Letters
-        x="10"
-        y="16.8"
-        textAnchor="middle"
-        fontFamily={families.gabarito}
-        fontSize="10.5"
-        fontWeight="700"
-        fill={colour}
-      >
-        {day}
-      </Letters>
+      {day === undefined ? null : (
+        <Letters
+          x="10"
+          y="16.8"
+          textAnchor="middle"
+          fontFamily={families.gabarito}
+          fontSize="10.5"
+          fontWeight="700"
+          fill={colour}
+        >
+          {day}
+        </Letters>
+      )}
     </Drawing>
   );
 }

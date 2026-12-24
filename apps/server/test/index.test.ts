@@ -2,9 +2,8 @@ import { exports } from "cloudflare:workers";
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { appName } from "@foyer/shared";
-import { StatusService } from "@foyer/shared/gen/foyer/status/v1/status_pb";
+import { StatusService, UsualApp } from "@foyer/shared/gen/foyer/status/v1/status_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { theHousehold } from "../src/household";
 import { requestBackend, requestBackendWith } from "./backend";
 
 const backendUrl = "https://foyer.test";
@@ -55,6 +54,12 @@ describe("the status call", () => {
     expect(status).toMatchObject({ app: appName, storage: "ok" });
   });
 
+  it("answers that the new app is the usual one, which a browser with the paper app asks", async () => {
+    const status = await statusClient(false).getStatus({});
+
+    expect(status.usualApp).toBe(UsualApp.NEW);
+  });
+
   it.each(["https://example.com", "http://localhost:8081"])(
     "can't be made from a web page on another site, at %s",
     async (origin) => {
@@ -79,10 +84,6 @@ it("answers calls to a service that doesn't exist as not found", async () => {
   );
 
   expect(response.status).toBe(404);
-});
-
-it("answers the household's storage check", async () => {
-  expect(await theHousehold().ping()).toBe("ok");
 });
 
 describe("the web app's pages", () => {

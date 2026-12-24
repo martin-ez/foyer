@@ -26,12 +26,13 @@ import { useClickOnItem } from "./clicks";
 import { usesMouse } from "./desk";
 import type { At } from "./editor";
 import { useEditor, useOn, useTyped } from "./editor-context";
+import { typeName } from "./line-types";
 import { LineWords, useLineWords, useNamesIn } from "./line-words";
 import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
 import { useRowParts } from "./row-pieces";
 import { RowPlace } from "./row-place";
-import { kindName, slashWord } from "./slash";
+import { slashWord } from "./slash";
 import { TypingField } from "./typing-field";
 import { piecesOf } from "./words";
 import { WrittenWords } from "./written-words";
@@ -321,7 +322,7 @@ function LineOf({
             parts={parts}
             kind={kind}
             hint={hint}
-            label={kindName(line.kind as RowKind)}
+            label={typeName(line.kind as RowKind)}
           />
         </View>
       </View>

@@ -171,12 +171,6 @@ export class Backups {
     this.#storage.kv.put(stateKey, { ...state, copying } satisfies CopyState);
   }
 
-  /** Forgets any copy that's being made and when the next is due, so that the next one is the first
-   *  again, as when the household starts to use the store. */
-  forget(): void {
-    this.#storage.kv.delete(stateKey);
-  }
-
   /** Starts a copy now, whenever the next one is due, unless one asked for is still being made. It's
    *  named by the day, and numbered from 2 when that day has a finished copy already. */
   async startNow(): Promise<AskedCopy> {

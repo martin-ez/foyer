@@ -43,6 +43,8 @@ export const paces = {
   message: { duration: 200, curve: curves.settle },
   /** The title taking its place in the bar. */
   bar: { duration: 200, curve: curves.fade },
+  /** A phone's status bar taking the colour of the page that comes under it. */
+  top: { duration: 300, curve: curves.fade },
   /** A tick being drawn. */
   tick: { duration: 220, curve: curves.fade },
   /** The parts of the Budget's strip taking their new sizes. */
@@ -209,6 +211,10 @@ const kinds = {
   /** A tool that's not set, and one that is, whose word is its value. */
   tool: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   toolSet: { face: gabarito, size: 15, line: 22, weight: 700, colour: "ink" },
+  /** The letter on the tool that says what a line is: a heading's, a small one's, and a bullet. */
+  toolHeading: { face: gabarito, size: 18, line: 22, weight: 700, colour: "ink" },
+  toolSmallHeading: { face: gabarito, size: 14, line: 22, weight: 700, colour: "ink" },
+  toolBullet: { face: gabarito, size: 20, line: 22, weight: 700, colour: "ink" },
   /** What someone can choose that's explained under it, and the explanation. */
   explained: { face: gabarito, size: 16, line: 21, weight: 500, colour: "ink" },
   explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "label" },
@@ -407,6 +413,8 @@ export const sizes = {
   toolbar: 46,
   footToolbar: 48,
   tool: 36,
+  /** What a list over the toolbar leaves of the page, for the line someone types. */
+  typedLine: 54,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
   /** A colour a space can have, and a choice that's explained. */
@@ -533,7 +541,7 @@ export const lines = {
   menuIcon: 1.7,
   /** Pictures on buttons that need to stand out, such as the way back. */
   strong: 2,
-  /** The arrow at the end of a row that leads to a page. */
+  /** What leads to a page: the arrow at the end of a row, and the mark of a line that's a link. */
   leading: 2.2,
   /** The three dots that open what's rarely done to a page. */
   dots: 2.8,
@@ -584,6 +592,8 @@ export const watercolour = {
   band: { width: 390, height: 190 },
   dab: { width: 210, height: 130 },
   under: 47,
+  /** How far down a page the colour that the device draws above it reaches, ever paler. */
+  meets: 32,
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0 },
   ticked: { boost: 0.75, core: 0.13 },

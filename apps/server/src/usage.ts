@@ -12,41 +12,31 @@ export const freePlanLimits = {
   storage: 5_000_000_000,
 };
 
-/** One of the account's numbers, with the part of it that came from the preview. */
-export type AccountCount = { used: number; fromPreview: number };
-
 /** The account's use of the free plan, as Cloudflare's analytics give it: requests, saves and
  *  reads today, by UTC, and storage in total. A number the analytics didn't give is left out. */
 export type AccountUsage = {
-  requests?: AccountCount;
-  saves?: AccountCount;
-  reads?: AccountCount;
-  storage?: AccountCount;
+  requests?: number;
+  saves?: number;
+  reads?: number;
+  storage?: number;
 };
 
 /** Where the Worker asks Cloudflare's GraphQL Analytics API. */
 export const analyticsUrl = "https://api.cloudflare.com/client/v4/graphql";
 
 const oneDay = 24 * 60 * 60 * 1000;
-const longestAnalyticsSpan = 31 * oneDay;
 
-const query = `query FreePlanUsage($account: String!, $today: Time!, $storageSince: Time!, $previewSince: Time!) {
+const query = `query FreePlanUsage($account: String!, $today: Time!, $storageSince: Time!) {
   viewer {
     accounts(filter: { accountTag: $account }) {
       workers: workersInvocationsAdaptive(limit: 10, filter: { datetime_geq: $today }) {
         sum { requests }
-        dimensions { isPreview }
       }
       objects: durableObjectsInvocationsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $today }) {
         sum { requests }
-        dimensions { isPreview namespaceId }
-      }
-      previewObjects: durableObjectsInvocationsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $previewSince, isPreview: 1 }) {
-        dimensions { namespaceId }
       }
       rows: durableObjectsPeriodicGroups(limit: 10000, filter: { datetime_geq: $today }) {
         sum { rowsRead rowsWritten }
-        dimensions { namespaceId }
       }
       storage: durableObjectsSqlStorageGroups(limit: 10000, filter: { datetime_geq: $storageSince }, orderBy: [datetime_DESC]) {
         max { storedBytes }
@@ -74,7 +64,6 @@ export async function readAccountUsage(now: number): Promise<AccountUsage> {
     account,
     today: today.toISOString(),
     storageSince: new Date(now - oneDay).toISOString(),
-    previewSince: new Date(now - longestAnalyticsSpan).toISOString(),
   };
   let answer: unknown;
   try {
@@ -106,27 +95,14 @@ function usageFrom(datasets: unknown): AccountUsage {
   const rows = rowsOf(datasets, "rows");
   const storage = rowsOf(datasets, "storage");
 
-  const previewNamespaces = new Set<unknown>(
-    [
-      ...(objects ?? []).filter((row) => row.dimensions?.isPreview === 1),
-      ...(rowsOf(datasets, "previewObjects") ?? []),
-    ]
-      .map((row) => row.dimensions?.namespaceId)
-      .filter((namespace) => typeof namespace === "string" && namespace !== ""),
-  );
-  const fromPreview = (row: Row) =>
-    row.dimensions?.isPreview === 1 || previewNamespaces.has(row.dimensions?.namespaceId);
-
-  const workerRequests = workers && countOf(workers, "sum", "requests", fromPreview);
-  const objectRequests = objects && countOf(objects, "sum", "requests", fromPreview);
   return {
-    ...(workerRequests &&
-      objectRequests && {
-        requests: objectRequests.used > workerRequests.used ? objectRequests : workerRequests,
+    ...(workers &&
+      objects && {
+        requests: Math.max(sumOf(workers, "sum", "requests"), sumOf(objects, "sum", "requests")),
       }),
-    ...(rows && { saves: countOf(rows, "sum", "rowsWritten", fromPreview) }),
-    ...(rows && { reads: countOf(rows, "sum", "rowsRead", fromPreview) }),
-    ...(storage && { storage: countOf(latestOfEach(storage), "max", "storedBytes", fromPreview) }),
+    ...(rows && { saves: sumOf(rows, "sum", "rowsWritten") }),
+    ...(rows && { reads: sumOf(rows, "sum", "rowsRead") }),
+    ...(storage && { storage: sumOf(latestOfEach(storage), "max", "storedBytes") }),
   };
 }
 
@@ -140,21 +116,11 @@ function latestOfEach(measurements: Row[]): Row[] {
   });
 }
 
-function countOf(
-  rows: Row[],
-  group: "sum" | "max",
-  name: string,
-  fromPreview: (row: Row) => boolean,
-): AccountCount {
-  let used = 0;
-  let preview = 0;
-  for (const row of rows) {
+function sumOf(rows: Row[], group: "sum" | "max", name: string): number {
+  return rows.reduce((sum, row) => {
     const value = row[group]?.[name];
-    const count = typeof value === "number" && Number.isFinite(value) ? value : 0;
-    used += count;
-    if (fromPreview(row)) preview += count;
-  }
-  return { used, fromPreview: preview };
+    return sum + (typeof value === "number" && Number.isFinite(value) ? value : 0);
+  }, 0);
 }
 
 function rowsOf(datasets: unknown, alias: string): Row[] | null {

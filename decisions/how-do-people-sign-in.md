@@ -1,5 +1,5 @@
 # How do people sign in, and how long do they stay signed in?
-Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051 and #1053
+Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051, #1053 and #1246
 
 **Applies when:** signing people in or out, checking who makes a call or opens the sync connection, storing anything about sessions, or asking Google for anything about a person.
 
@@ -22,7 +22,7 @@ Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051 and #1053
   - `GetSession {}` returns `{member}` for the signed-in person, or an unauthenticated error. The app calls it on start, once it has opened as the member it keeps, if any.
   - `SignOut {}` ends the current session.
   - `member` is `foyer.member.v1.Member {id, name}`.
-- **At the switch,** the new store took over everyone's sign-ins, in `sign_ins` (`member_id`, `email`, `google_subject`), and sessions, in a `sessions` table of its own, so everyone stayed signed in. Neither is ever sent to a device. The paper app's store keeps its own until it's removed, and one signed out since the switch ends in both.
+- **Who can sign in as whom** is in the household too, in `sign_ins` (`member_id`, `email`, `google_subject`), and never sent to a device. The household that switched from the paper app brought its sign-ins and sessions with it, so everyone stayed signed in.
 - **When a session ends,** found by `GetSession` or by the household closing the sync connection, the app signs out. What each device keeps then, and how it opens offline, is in `what-do-devices-keep-offline.md`.
 - **Locally, people can sign in without Google.** When `apps/server/.dev.vars` sets `DEV_SIGN_IN=1`, `/auth/dev?email=…` signs in as an email on the allowlist. The Worker allows it only on `localhost`, and deployments never turn it on. The iPad app's development builds offer it on the simulator, which reaches the Mac's `localhost`; a real iPad doesn't.
   - **A household for each web check:** `/auth/dev?email=…&household=<name>` signs in to the household of that name, which it makes if it's new, instead of the one household, `household`. The name is letters, digits and hyphens; anything else is refused. The web checks pass their check's id, so each starts in an empty household of its own, and a check that needs two people signs both in to the same one.

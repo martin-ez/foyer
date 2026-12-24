@@ -69,6 +69,7 @@ import { holdsOf, nameProblem } from "../sync/rows";
 import type { PictureFiles, Sync } from "../sync/sync";
 import type { Writing } from "../sync/writing";
 import { WritingInDraft } from "../sync/writing-in-draft";
+import { type LineType, typeOf } from "./line-types";
 import { Moves } from "./moves";
 import { changedSpace, makeSpace, type NewSpace, startSpace } from "./new-space";
 import type { ListRules, Paper } from "./paper";
@@ -91,7 +92,7 @@ import {
 
 /** What a tool opens in the keyboard's place. Those from `budgetKind` on are the Budget's. */
 export type Panel =
-  | "kind"
+  | "type"
   | "date"
   | "space"
   | "icon"
@@ -138,12 +139,16 @@ export type Linking = {
   choices: { id: string; name: string }[];
   from: number;
   to: number;
+  /** Whether the line becomes the link, and typing stops there. */
+  takesLine: boolean;
   lit: number;
 };
 
 type Draft = { id: string; changes: ChangeValue[] };
 
 type Redated = { id: string } & Pick<Item, "when" | "repeat" | "repeatFrom">;
+
+type LineToLink = { id: string; since: number };
 
 /** What someone writes on the pages, one row at a time, and what each key and tool does to it. A new
  *  row stays on this device until there's something in it, and so does a line that was opened. */
@@ -179,6 +184,8 @@ export class Editor {
   #slashLeft = false;
   #linkLeftAt: number | null = null;
   #wordsToLink: { from: number; to: number } | null = null;
+  #lineToLink: LineToLink | null = null;
+  #beforeSlash = 0;
   #typesOn = false;
   #typing: readonly ChangeValue[] = [];
   #becomes: string | null = null;
@@ -368,6 +375,7 @@ export class Editor {
       });
       return;
     }
+    if (slashWord(on.text) === null) this.#beforeSlash = this.#undo.last;
     this.#say(edited.text, edited.caret);
     const now = this.on.get();
     if (now && shownIn(this.piecesOn(now)) !== value) {
@@ -410,6 +418,7 @@ export class Editor {
       if (key === "Escape") {
         this.#linkLeftAt = linking.from;
         this.#wordsToLink = null;
+        this.#lineToLink = null;
         this.linking.set(null);
         return true;
       }
@@ -428,8 +437,14 @@ export class Editor {
   }
 
   /** Turns the line someone is on into what they chose from the list `/` opens, or lets them pick
-   *  pictures to go in its place. */
+   *  pictures to go in its place, or what to link. */
   take({ kind }: SlashChoice) {
+    if (kind === "link") {
+      return this.#undo.together(() => {
+        this.#say("", 0);
+        this.#linkLine(this.#beforeSlash);
+      });
+    }
     this.#undo.together(() => {
       this.#say("", 0);
       this.turn(kind === LineKind.PICTURE ? LineKind.TEXT : kind);
@@ -486,23 +501,14 @@ export class Editor {
     this.goTo(at, this.#lengthAt(at));
   }
 
-  /** Starts linking something where the caret is, as typing `@` does, or finds what's called as the
-   *  chosen words are, to link it in their place. */
+  /** Finds what's called as the chosen words are, to link it in their place. */
   link() {
     const on = this.on.get();
-    if (!on || on.paper.rules || this.row(on)?.is !== "line") return;
-    const words = shownIn(this.piecesOn(on));
-    if (on.from !== on.to) {
-      const chosen = words.slice(on.from, on.to);
-      this.#wordsToLink = { from: on.from, to: on.to };
-      this.#lookForLinks();
-      if (!this.linking.get()) messages.say(`Nothing is called ${named(chosen.trim())}`);
-      return;
-    }
-    const [before, after] = [words.slice(0, on.to), words.slice(on.to)];
-    const typed = /\S$/.test(before) ? " @" : "@";
-    this.#type(on, before + typed + after, before.length + typed.length);
-    this.#keepCaret();
+    if (!on || on.from === on.to || on.paper.rules || this.row(on)?.is !== "line") return;
+    const chosen = shownIn(this.piecesOn(on)).slice(on.from, on.to);
+    this.#wordsToLink = { from: on.from, to: on.to };
+    this.#lookForLinks();
+    if (!this.linking.get()) messages.say(`Nothing is called ${named(chosen.trim())}`);
   }
 
   /** Links an item where someone asked to. */
@@ -511,6 +517,12 @@ export class Editor {
     if (!on || !linking) return;
     const { text, caret } = withLink(this.piecesOn(on), linking, itemId, this.nameOf);
     if (Array.from(text).length > textLimit) return;
+    const line = this.#lineToLink;
+    if (linking.takesLine && line) {
+      this.#undo.together(() => this.#say(text.trimEnd(), caret - 1));
+      this.#undo.joinSince(line.since, line.id);
+      return this.stop();
+    }
     this.#undo.together(() => this.#say(text, caret));
     this.#keepCaret();
     this.#lookForLists();
@@ -524,6 +536,21 @@ export class Editor {
     this.on.set(null);
     this.wanted.set(null);
     this.#closeLists();
+  }
+
+  /** Turns what someone is on into the type they chose, and closes the panel they chose it in. A link
+   *  to something goes in place of the whole line, once they pick it from what's called as the line
+   *  is, and turns into its name when they choose text. */
+  turnInto(type: LineType) {
+    const on = this.on.get();
+    if (!on) return;
+    if (type === "link") return this.#linkLine(this.#undo.last);
+    if (type === "task" || type === "page" || type === "event") this.makeTask(type === "task");
+    else if (type === LineKind.TEXT && typeOf(this.#view, on) === "link") {
+      const name = shownIn(this.piecesOn(on)).trim();
+      this.#say(name, name.length);
+    } else this.turn(type);
+    this.closePanel();
   }
 
   /** Turns what someone is on into another kind, keeping its words. */
@@ -709,7 +736,7 @@ export class Editor {
     if (!on) return;
     if (on.panel === panel) return this.closePanel();
     this.#settle();
-    if (this.#row?.id === on.id && panel !== "kind") this.#commit("");
+    if (this.#row?.id === on.id && panel !== "type") this.#commit("");
     if (panel === "date" && !this.item()) {
       this.setWhen({ starts: clock.get().today, ends: "", timeZone: "" });
     }
@@ -753,6 +780,13 @@ export class Editor {
   setSpaceColour(spaceId: string, colour: SpaceColour) {
     if (this.#view.item(spaceId)?.space?.colour === colour) return;
     this.#undo.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
+  }
+
+  /** Gives a space an icon, or none, for everyone who sees it. */
+  setSpaceIcon(spaceId: string, icon: ItemIcon | null) {
+    const picked = icon ?? "";
+    if (this.#view.item(spaceId)?.icon === picked) return;
+    this.#undo.make(changeIcon(spaceId, picked));
   }
 
   /** Shares a space with everyone, or while it holds nothing, makes it private again. */
@@ -1227,6 +1261,7 @@ export class Editor {
         ...this.#now({ ...at, text, from, to, typing: true, panel: null }),
         from,
       });
+      this.#household.act(() => this.#writing?.save());
       this.#keepCaret();
       return true;
     }
@@ -1434,6 +1469,35 @@ export class Editor {
     this.slash.set(null);
     this.linking.set(null);
     this.#wordsToLink = null;
+    this.#lineToLink = null;
+  }
+
+  #linkLine(since: number) {
+    const on = this.on.get();
+    if (!on || on.paper.rules) return;
+    const words = withoutAt(shownIn(this.piecesOn(on)).trim());
+    if (words !== "" && this.#called(words, on).length === 0) {
+      this.closePanel();
+      return messages.say(`Nothing is called ${named(words)}`);
+    }
+    this.#undo.together(() => {
+      this.turn(LineKind.TEXT);
+      this.closePanel();
+      if (words === "" && this.row()?.is === "line") this.#say("@", 1);
+    });
+    const now = this.on.get();
+    if (!now || this.row(now)?.is !== "line") return;
+    const end = this.#shownLength(now.id);
+    this.on.set({ ...now, from: end, to: end });
+    this.#lineToLink = { id: now.id, since };
+    this.#keepCaret();
+    this.#lookForLists();
+  }
+
+  #called(words: string, on: On): Item[] {
+    const page = this.#view.item(on.parentId);
+    const others = [...this.#view.rows.item.values()].filter(({ id }) => id !== on.id);
+    return page ? linkChoices(others, words, page, mostToLink) : [];
   }
 
   #lookForLinks() {
@@ -1441,26 +1505,39 @@ export class Editor {
     const mayLink = this.row(on)?.is === "line" && !on?.panel && !on?.paper.rules;
     const asked = on && mayLink ? this.#askedToLink(on) : null;
     if (!on || !asked) return this.linking.set(null);
-    const page = this.#view.item(on.parentId);
-    const items = this.#view.rows.item.values();
-    const choices = page ? linkChoices(items, asked.typed, page, mostToLink) : [];
-    if (choices.length === 0) return this.linking.set(null);
-    const [before, { from, to }] = [this.linking.get(), asked];
+    const choices = this.#called(asked.typed, on);
+    if (choices.length === 0) {
+      if (!on.text.startsWith("@")) this.#lineToLink = null;
+      return this.linking.set(null);
+    }
+    const [before, { from, to, takesLine }] = [this.linking.get(), asked];
     const found = choices.map(({ id, title }) => ({ id, name: title }));
     const isSame = before?.choices.map(({ id }) => id).join() === found.map(({ id }) => id).join();
-    this.linking.set({ choices: found, from, to, lit: isSame && before ? before.lit : 0 });
+    const lit = isSame && before ? before.lit : 0;
+    this.linking.set({ choices: found, from, to, takesLine, lit });
   }
 
-  #askedToLink(on: On): { typed: string; from: number; to: number } | null {
+  #askedToLink(on: On): { typed: string; from: number; to: number; takesLine: boolean } | null {
     const pieces = this.piecesOn(on);
+    const line = this.#askedForLine(on, pieces);
+    if (line !== null) {
+      return { typed: line, from: 0, to: shownIn(pieces).length, takesLine: true };
+    }
     const words = this.#wordsToLink;
     if (words && words.from === on.from && words.to === on.to) {
-      return { typed: shownIn(pieces).slice(on.from, on.to), ...words };
+      return { typed: shownIn(pieces).slice(on.from, on.to), ...words, takesLine: false };
     }
     this.#wordsToLink = null;
     const typed = on.from === on.to ? linkTyped(pieces, on.to) : null;
     if (typed?.from !== this.#linkLeftAt) this.#linkLeftAt = null;
-    return typed && this.#linkLeftAt === null ? { ...typed, to: on.to } : null;
+    return typed && this.#linkLeftAt === null ? { ...typed, to: on.to, takesLine: false } : null;
+  }
+
+  #askedForLine(on: On, pieces: readonly Piece[]): string | null {
+    const words = shownIn(pieces).trim();
+    const goesOn = this.#lineToLink?.id === on.id && on.from === on.to && words !== "";
+    if (!goesOn) this.#lineToLink = null;
+    return goesOn ? withoutAt(words) : null;
   }
 
   #lookForSlash() {
@@ -1911,6 +1988,10 @@ export class Editor {
 const mostToLink = 3;
 
 const plain = { bold: false, italic: false, marks: [] };
+
+function withoutAt(words: string): string {
+  return words.replace(/^@/, "");
+}
 
 function isNamedOn({ day, around }: Paper, when: WhenValue, timeZone: string): boolean {
   const shown = whenShownIn(when, timeZone);

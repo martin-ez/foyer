@@ -37,7 +37,7 @@ function deployedWith(...args) {
 describe("the preview script", () => {
   it("tells a preview that it holds a copy when it loads one", () => {
     expect(deployedWith("--copy", "latest")).toContain("--var HOLDS_COPY:1");
-    expect(deployedWith("--copy", "2026-12-06", "--convert")).toContain("--var HOLDS_COPY:1");
+    expect(deployedWith("--copy", "documents/2027-01-10")).toContain("--var HOLDS_COPY:1");
   });
 
   it("doesn't tell one that starts empty", () => {

@@ -1,8 +1,12 @@
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
-import { afterEach, describe, expect, it } from "vitest";
-import { theHousehold } from "../src/household";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { copyInterval } from "../src/backups";
 import { householdMigrations, migrate, migrateHousehold } from "../src/migrations";
+import { backups, emptyBucket, keys, manifestOf, rowsOf } from "./copies";
+import { closeApps, OpenApp, signIn } from "./documents/open-app";
+
+const papersStore = () => env.HOUSEHOLD.getByName("household");
 
 type Member = {
   id: string;
@@ -46,7 +50,7 @@ function hasTable(storage: DurableObjectStorage, name: string): boolean {
 }
 
 function failedHouseholdMigration(settings: Env): Promise<string> {
-  return runInDurableObject(theHousehold(), (_, { storage }) => {
+  return runInDurableObject(papersStore(), (_, { storage }) => {
     storage.sql.exec("DELETE FROM migrations");
     try {
       withEnv(settings, () => migrateHousehold(storage));
@@ -59,24 +63,9 @@ function failedHouseholdMigration(settings: Env): Promise<string> {
 
 afterEach(() => reset());
 
-describe("the household", () => {
-  it("is the Durable Object named household, wherever the Worker runs", () => {
-    expect(theHousehold().id.equals(env.HOUSEHOLD.idFromName("household"))).toBe(true);
-  });
-
-  it("starts with no members, and stores what a member is", async () => {
-    const stored = await runInDurableObject(theHousehold(), (_, state) => {
-      const before = members(state.storage);
-      addMember(state.storage, alex);
-      return { before, after: members(state.storage) };
-    });
-
-    expect(stored.before).toEqual([]);
-    expect(stored.after).toEqual([alex]);
-  });
-
+describe("the paper app's store", () => {
   it("holds one member for each Google account", async () => {
-    const adding = runInDurableObject(theHousehold(), (_, state) => {
+    const adding = runInDurableObject(papersStore(), (_, state) => {
       addMember(state.storage, alex);
       addMember(state.storage, { ...alex, id: "019a8f4e-5c00-7000-8000-000000000002" });
     });
@@ -85,15 +74,58 @@ describe("the household", () => {
   });
 
   it("keeps its members when it starts again", async () => {
-    const household = theHousehold();
+    const household = papersStore();
     await runInDurableObject(household, (_, state) => addMember(state.storage, alex));
 
     await evictDurableObject(household);
 
-    expect(await household.ping()).toBe("ok");
     expect(await runInDurableObject(household, (_, state) => members(state.storage))).toEqual([
       alex,
     ]);
+  });
+});
+
+describe("the paper app's weekly copies", () => {
+  const aheadOfRealAlarms = Date.UTC(2054, 11, 20, 2);
+  const firstCopyAt = Date.UTC(2054, 11, 20, 3);
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: aheadOfRealAlarms }));
+
+  afterEach(async () => {
+    await closeApps();
+    vi.useRealTimers();
+    await emptyBucket();
+  });
+
+  const nextAlarm = () => runInDurableObject(papersStore(), (_, { storage }) => storage.getAlarm());
+
+  async function runUntil(time: number): Promise<void> {
+    vi.setSystemTime(time);
+    for (;;) {
+      await runInDurableObject(papersStore(), (household) => household.alarm());
+      if (((await nextAlarm()) ?? 0) > time) return;
+    }
+  }
+
+  it("go on, apart from the copies of the store in use", async () => {
+    await runInDurableObject(papersStore(), (_, { storage }) => addMember(storage, alex));
+    await backups.put("documents/2054-12-13/manifest.json", "{}");
+
+    await runUntil(aheadOfRealAlarms);
+    const beforeTheHour = await keys("2054");
+    await runUntil(firstCopyAt);
+    await runUntil(firstCopyAt + copyInterval);
+
+    expect(beforeTheHour).toEqual([]);
+    expect(await rowsOf("2054-12-20", "members")).toMatchObject([{ name: "Alex" }]);
+    expect(await manifestOf("2054-12-27")).not.toBeNull();
+    expect(await keys("documents/")).toEqual(["documents/2054-12-13/manifest.json"]);
+  });
+
+  it("aren't made for a household that never had the paper app", async () => {
+    await OpenApp.open(await signIn("member@example.com"));
+
+    expect(await nextAlarm()).toBeNull();
   });
 });
 
@@ -101,7 +133,7 @@ describe("storage migrations", () => {
   it("run the ones added later, once each", async () => {
     const later = [...householdMigrations, "CREATE TABLE later (value TEXT)"];
 
-    const result = await runInDurableObject(theHousehold(), (_, state) => {
+    const result = await runInDurableObject(papersStore(), (_, state) => {
       migrate(state.storage, later);
       state.storage.sql.exec("INSERT INTO later (value) VALUES ('kept')");
       migrate(state.storage, later);
@@ -112,7 +144,7 @@ describe("storage migrations", () => {
   });
 
   it("undo a migration that fails, and don't run the ones after it", async () => {
-    const result = await runInDurableObject(theHousehold(), (_, { storage }) => {
+    const result = await runInDurableObject(papersStore(), (_, { storage }) => {
       let failed = false;
       try {
         migrate(storage, [
@@ -137,7 +169,7 @@ describe("storage migrations", () => {
   });
 
   it("run the ones written as functions, and undo one that fails", async () => {
-    const result = await runInDurableObject(theHousehold(), (_, { storage }) => {
+    const result = await runInDurableObject(papersStore(), (_, { storage }) => {
       let failed = false;
       try {
         migrate(storage, [
@@ -166,7 +198,7 @@ describe("storage migrations", () => {
     const branchChange = "CREATE TABLE branch_change (value TEXT)";
     const mainChange = "CREATE TABLE main_change (value TEXT)";
 
-    const migrating = runInDurableObject(theHousehold(), (_, { storage }) => {
+    const migrating = runInDurableObject(papersStore(), (_, { storage }) => {
       migrate(storage, [...householdMigrations, branchChange]);
       migrate(storage, [...householdMigrations, mainChange, branchChange]);
     });
@@ -197,7 +229,7 @@ describe("storage migrations", () => {
   });
 
   it("leave storage that ran newer migrations as it is", async () => {
-    const stillHasMembers = await runInDurableObject(theHousehold(), (_, state) => {
+    const stillHasMembers = await runInDurableObject(papersStore(), (_, state) => {
       migrate(state.storage, []);
       return hasTable(state.storage, "members");
     });
