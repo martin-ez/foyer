@@ -163,4 +163,4 @@ While a conversion runs, the new app can't sync. If something changes in today's
 
 ## Which backend an app build calls
 
-The web app calls the backend at the address it's served from. The iPad app calls the backend that `EXPO_PUBLIC_BACKEND_URL` names when the app is built, and the local backend when it's unset. To build the iPad app for the household, set it to the household's address, for example in `apps/client/.env.local`, which git ignores, as [Installing](installing.md) explains. A development build can point at the preview the same way.
+The web app calls the backend at the address it's served from. The iPad app calls the backend that `EXPO_PUBLIC_BACKEND_URL` names when the app is built, and the local backend when it's unset. To build the iPad app for the household, set it to the household's address, for example in `apps/client/.env.local`, which git ignores, as [Installing](installing.md) explains. A development build can point at the preview the same way. On the household's iPad, install the preview's app with [`ipad trial`](installing.md#the-trial-week) instead, which keeps what's done there apart from the household's.
