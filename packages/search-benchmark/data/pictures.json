@@ -15,6 +15,13 @@
     "shows": "A homemade birthday cake with rough green icing, plastic dinosaurs on top and four lit candles, on a kitchen counter."
   },
   {
+    "id": "n-pic03",
+    "on": "n010",
+    "file": "n-pic03.jpg",
+    "kind": "photo",
+    "shows": "A small yellow raincoat and a tiny backpack hanging on low pegs in a school corridor."
+  },
+  {
     "id": "n-pic04",
     "on": "n011",
     "file": "n-pic04.jpg",
@@ -66,6 +73,13 @@
     "words": "Girls school shoe black 2 G  €52.00  Boys runner navy 10 F  €34.00  Total €86.00  22/08/26  Exchange within 28 days with receipt, unworn"
   },
   {
+    "id": "n-pic10",
+    "on": "n039",
+    "file": "n-pic10.jpg",
+    "kind": "photo",
+    "shows": "A reddened, swollen knee with a bag of something frozen on it, seen from the person's own place on a couch."
+  },
+  {
     "id": "n-pic11",
     "on": "n040",
     "file": "n-pic11.jpg",
@@ -80,6 +94,13 @@
     "kind": "photo",
     "shows": "A concrete pillar in a multi-storey car park painted with a level and a big yellow letter.",
     "words": "LEVEL 3  C"
+  },
+  {
+    "id": "n-pic13",
+    "on": "n049",
+    "file": "n-pic13.jpg",
+    "kind": "photo",
+    "shows": "An older woman's hand resting on a wooden walking stick beside a pot of red geraniums."
   },
   {
     "id": "n-pic14",
@@ -104,6 +125,27 @@
     "shows": "Lettuce seedlings in a wooden raised bed, some eaten down to stumps, with silvery trails on the soil."
   },
   {
+    "id": "n-pic17",
+    "on": "n067",
+    "file": "n-pic17.jpg",
+    "kind": "photo",
+    "shows": "A bucket and a basket full of ripe purple plums on the grass under a tree."
+  },
+  {
+    "id": "n-pic18",
+    "on": "n067",
+    "file": "n-pic18.jpg",
+    "kind": "photo",
+    "shows": "A row of glass jars of dark red jam cooling on a checked tea towel on a kitchen counter."
+  },
+  {
+    "id": "n-pic19",
+    "on": "n071",
+    "file": "n-pic19.jpg",
+    "kind": "photo",
+    "shows": "A weathered wooden garden bench against a stone wall, with a hose and a watering can."
+  },
+  {
     "id": "n-pic20",
     "on": "n080",
     "file": "n-pic20.jpg",
@@ -114,6 +156,13 @@
       "by": "cogdogblog",
       "licence": "CC BY 2.0"
     }
+  },
+  {
+    "id": "n-pic21",
+    "on": "n085",
+    "file": "n-pic21.jpg",
+    "kind": "photo",
+    "shows": "An empty room with bare floorboards, a marble fireplace and a tall bay window in the afternoon light."
   },
   {
     "id": "n-pic22",
@@ -155,6 +204,20 @@
     "shows": "A café toilet with a round mirror, a wall of dark green tiles and a brass tap."
   },
   {
+    "id": "n-pic27",
+    "on": "n106",
+    "file": "n-pic27.jpg",
+    "kind": "photo",
+    "shows": "An old shower head crusted with limescale, dripping."
+  },
+  {
+    "id": "n-pic28",
+    "on": "n116",
+    "file": "n-pic28.jpg",
+    "kind": "photo",
+    "shows": "A board game with wooden pieces and cards spread over a kitchen table, with wine glasses and a bowl of crisps."
+  },
+  {
     "id": "n-pic29",
     "on": "n119",
     "file": "n-pic29.jpg",
@@ -168,6 +231,20 @@
     "kind": "document",
     "shows": "A stained index card with a recipe in old-fashioned handwriting.",
     "words": "Xmas Cake. 8oz butter, 8oz brown sugar, 5 eggs, 10oz flour, 2lb fruit, glass of whiskey (large). Gas 2, 3½ hrs. Feed every Sunday. Do not open the door!"
+  },
+  {
+    "id": "n-pic31",
+    "on": "n135",
+    "file": "n-pic31.jpg",
+    "kind": "photo",
+    "shows": "An open cardboard box of fairy lights, tinsel and glass baubles on attic floorboards."
+  },
+  {
+    "id": "n-pic32",
+    "on": "n138",
+    "file": "n-pic32.jpg",
+    "kind": "photo",
+    "shows": "Crescent-shaped spots of light on a stone patio, cast through the leaves of a tree during a partial solar eclipse."
   },
   {
     "id": "t-pic01",
@@ -207,6 +284,20 @@
     "kind": "photo",
     "shows": "An open tin of green wall paint with drips down the side and its colour on the label, beside rollers and trays.",
     "words": "Soft Fern 14. Washable matt. 2.5 L"
+  },
+  {
+    "id": "t-pic06",
+    "on": "t018",
+    "file": "t-pic06.jpg",
+    "kind": "photo",
+    "shows": "A child's bedroom with one wall painted pale green, a stepladder and paint tins."
+  },
+  {
+    "id": "t-pic07",
+    "on": "t023",
+    "file": "t-pic07.jpg",
+    "kind": "photo",
+    "shows": "Split logs piled under a lean-to against a stone wall."
   },
   {
     "id": "t-pic08",
@@ -256,6 +347,13 @@
     "words": "mesa. ventana. cama 190. puerta. 40 cm para pasar"
   },
   {
+    "id": "t-pic14",
+    "on": "t046",
+    "file": "t-pic14.jpg",
+    "kind": "photo",
+    "shows": "A wide pan of rice, green beans and chicken cooking over a gas ring outdoors."
+  },
+  {
     "id": "t-pic15",
     "on": "t048",
     "file": "t-pic15.jpg",
@@ -292,12 +390,26 @@
     "words": "T1 = duty unpaid. T2 = EU goods. Guarantee → office of destination. Exam 10 Dec. Read ch. 6"
   },
   {
+    "id": "t-pic19",
+    "on": "t100",
+    "file": "t-pic19.jpg",
+    "kind": "photo",
+    "shows": "A grey cat lying across the keyboard of an open laptop on a desk."
+  },
+  {
     "id": "t-pic20",
     "on": "t115",
     "file": "t-pic20.jpg",
     "kind": "photo",
     "shows": "Close-up of the side of a worn car tyre with its size moulded in the rubber.",
     "words": "205/55 R16 91V"
+  },
+  {
+    "id": "t-pic21",
+    "on": "t116",
+    "file": "t-pic21.jpg",
+    "kind": "photo",
+    "shows": "A car's dashboard in the dark with an orange warning light lit."
   },
   {
     "id": "t-pic22",
@@ -330,6 +442,13 @@
     "shows": "A wide sandy beach on a sunny day with a child's red bucket and yellow spade, flip-flops and a towel near the water."
   },
   {
+    "id": "t-pic26",
+    "on": "t127",
+    "file": "t-pic26.jpg",
+    "kind": "photo",
+    "shows": "Raindrops on a window pane with blurred green hills behind."
+  },
+  {
     "id": "t-pic27",
     "on": "t130",
     "file": "t-pic27.jpg",
@@ -338,12 +457,33 @@
     "words": "28"
   },
   {
+    "id": "t-pic28",
+    "on": "t131",
+    "file": "t-pic28.jpg",
+    "kind": "photo",
+    "shows": "Two custard tarts dusted with cinnamon on a plate beside two takeaway coffees on a cafe table."
+  },
+  {
+    "id": "t-pic29",
+    "on": "t147",
+    "file": "t-pic29.jpg",
+    "kind": "photo",
+    "shows": "A traditional Japanese room with tatami mats, sliding paper doors and futons laid out on the floor."
+  },
+  {
     "id": "t-pic30",
     "on": "t149",
     "file": "t-pic30.jpg",
     "kind": "document",
     "shows": "A phone screenshot of a flight search with one result and its price.",
     "words": "Dublin to Tokyo Haneda. 25 Mar - 8 Apr. 1 stop, Helsinki. 17 h 20 min. €982 per adult. Only 5 seats left"
+  },
+  {
+    "id": "t-pic31",
+    "on": "t160",
+    "file": "t-pic31.jpg",
+    "kind": "photo",
+    "shows": "A board game half played on a wooden table, with coloured pieces, cards, dice and two mugs."
   },
   {
     "id": "t-pic32",

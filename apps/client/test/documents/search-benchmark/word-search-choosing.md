@@ -3,8 +3,8 @@
 | same words | 11 of 15 | 10 of 15 | 0.3 |
 | other words | 0 of 26 | 0 of 26 | 0.0 |
 | picture | 1 of 21 | 1 of 21 | 0.0 |
-| only something near | 13 of 14 |  | 0.1 |
-| nothing | 7 of 8 |  | 0.5 |
+| only something near | 14 of 15 |  | 0.1 |
+| nothing | 6 of 7 |  | 0.6 |
 | **all** | 32 of 84 | 11 of 62 | 0.1 |
 
 What didn’t go well:

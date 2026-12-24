@@ -72,7 +72,7 @@
     ],
     "half": "choosing",
     "wanted": ["t-pic05"],
-    "related": ["t019"]
+    "related": ["t-pic06", "t019"]
   },
   {
     "id": "s006",
@@ -147,7 +147,7 @@
     ],
     "half": "reporting",
     "wanted": [],
-    "related": []
+    "related": ["n-pic31"]
   },
   {
     "id": "s011",
@@ -161,7 +161,7 @@
     ],
     "half": "reporting",
     "wanted": ["t021"],
-    "related": ["t022"]
+    "related": ["t022", "t-pic07"]
   },
   {
     "id": "s012",
@@ -218,7 +218,7 @@
     ],
     "half": "choosing",
     "wanted": ["n068"],
-    "related": []
+    "related": ["n-pic18"]
   },
   {
     "id": "s015",
@@ -648,7 +648,7 @@
     ],
     "half": "reporting",
     "wanted": ["n084"],
-    "related": ["n-pic22", "n087"]
+    "related": ["n-pic22", "n-pic21", "n087"]
   },
   {
     "id": "s040",
@@ -790,7 +790,7 @@
     ],
     "half": "choosing",
     "wanted": [],
-    "related": ["t128", "t126"]
+    "related": ["t128", "t126", "t-pic26"]
   },
   {
     "id": "s048",
@@ -804,7 +804,7 @@
     ],
     "half": "reporting",
     "wanted": [],
-    "related": ["t129"]
+    "related": ["t129", "t-pic28"]
   },
   {
     "id": "s049",
@@ -818,7 +818,7 @@
     ],
     "half": "choosing",
     "wanted": [],
-    "related": []
+    "related": ["n-pic03"]
   },
   {
     "id": "s050",
@@ -1269,7 +1269,7 @@
     ],
     "half": "reporting",
     "wanted": ["t-pic05"],
-    "related": ["t019"]
+    "related": ["t019", "t-pic06"]
   },
   {
     "id": "s079",
@@ -1288,7 +1288,7 @@
     ],
     "half": "reporting",
     "wanted": ["t021"],
-    "related": ["t022"]
+    "related": ["t022", "t-pic07"]
   },
   {
     "id": "s080",
@@ -1363,7 +1363,7 @@
     ],
     "half": "reporting",
     "wanted": ["n068"],
-    "related": []
+    "related": ["n-pic18"]
   },
   {
     "id": "s085",
@@ -1377,7 +1377,7 @@
     ],
     "half": "choosing",
     "wanted": ["t045"],
-    "related": ["t072"]
+    "related": ["t-pic14", "t072"]
   },
   {
     "id": "s086",
@@ -1601,7 +1601,7 @@
     ],
     "half": "choosing",
     "wanted": ["n038"],
-    "related": []
+    "related": ["n-pic10"]
   },
   {
     "id": "s102",
@@ -1671,7 +1671,7 @@
     ],
     "half": "reporting",
     "wanted": [],
-    "related": ["n-pic15"]
+    "related": ["n-pic15", "t-pic19"]
   },
   {
     "id": "s107",
@@ -1788,7 +1788,7 @@
     ],
     "half": "reporting",
     "wanted": [],
-    "related": ["t129", "t-pic27"]
+    "related": ["t129", "t-pic27", "t-pic28"]
   },
   {
     "id": "s115",
@@ -2041,7 +2041,7 @@
     ],
     "half": "reporting",
     "wanted": ["n068"],
-    "related": []
+    "related": ["n-pic18"]
   },
   {
     "id": "s132",
