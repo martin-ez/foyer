@@ -4,7 +4,7 @@ import { newId } from "../id";
 import { datesBefore, type SeriesRule } from "../repeat";
 import { type ChangeValue, change, type DocumentRow, placeAfter } from "./actions";
 import { dayOf, movedTo, type WhenValue } from "./item";
-import { formatRepeat, moveDates, parseRepeat } from "./repeat";
+import { formatRepeat, moveDates, parseRepeat, withoutDates } from "./repeat";
 import { type ChangedDate, currentOccurrence, repeatsFromTick, repeatsOn } from "./series";
 
 /** Moves every date of something that repeats as one of them moves to `when`: its days, its times and
@@ -106,10 +106,6 @@ export function makeTask(
     changes.push(change({ case: "itemSetRepeat", value: { itemId, repeat, repeatFrom } }));
   }
   return changes;
-}
-
-function withoutDates(rule: SeriesRule, dates: number): SeriesRule {
-  return rule.count === undefined ? rule : { ...rule, count: rule.count - dates };
 }
 
 function beside(

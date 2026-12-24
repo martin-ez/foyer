@@ -1,5 +1,6 @@
 import { reset } from "cloudflare:test";
-import { newId, onToday } from "@foyer/shared/documents";
+import { newId, onToday, parseRepeat, repeatOn } from "@foyer/shared/documents";
+import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { question } from "../../../client/src/documents/frame/questions";
@@ -424,7 +425,7 @@ describe("the toolbar", () => {
     const page = await pageWith("Put the bins out");
     page.tap("Put");
     page.editor.openPanel("date");
-    page.editor.setRepeat("weekly");
+    page.editor.setRepeat({ rule: repeatOn("weekly", "2026-12-22"), fromTick: false });
     expect(page.editor.item()?.repeat).toContain("FREQ=WEEKLY");
     page.editor.setRepeat(null);
     expect(page.editor.item()).toMatchObject({ repeat: "", when: { starts: "2026-12-22" } });
@@ -501,7 +502,7 @@ describe("dates", () => {
     const page = await pageWith("[ ] Bins");
     page.tap("Bins");
     page.editor.setWhen(onDay("2026-12-22"));
-    page.editor.setRepeat("weekly");
+    page.editor.setRepeat({ rule: repeatOn("weekly", "2026-12-22"), fromTick: false });
     const starts = () => page.editor.item()?.when?.starts;
     page.editor.setWhen(onDay("2026-12-24"));
     expect(page.said).toBe("“Bins” is now Thu 24 Dec, just this once");
@@ -510,6 +511,50 @@ describe("dates", () => {
     expect(starts()).toBe("2026-12-24");
     await phone.sent();
     expect(phone.refused).toEqual([]);
+  });
+
+  it.each([
+    ["FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;UNTIL=20270322", false],
+    ["FREQ=MONTHLY;BYDAY=4TU;COUNT=10", false],
+    ["FREQ=DAILY;INTERVAL=3", true],
+  ])(
+    "repeat by a rule someone put together, which the others get: %s",
+    async (repeat, fromTick) => {
+      const page = await pageWith("[ ] Bins");
+      page.tap("Bins");
+      const rule = parseRepeat(repeat);
+      if (rule) page.editor.setRepeat({ rule, fromTick });
+      await laptop.shows(({ rows }) =>
+        expect([...rows.item.values()]).toContainEqual(
+          expect.objectContaining({
+            title: "Bins",
+            repeat,
+            repeatFrom: fromTick ? RepeatFrom.TICK : RepeatFrom.SCHEDULE,
+          }),
+        ),
+      );
+    },
+  );
+
+  it("go back to a day's page with how often they repeat", async () => {
+    const page = OpenEditor.onDay(phone, "2026-12-22");
+    page.add();
+    page.type("Bins");
+    page.editor.setRepeat({ rule: repeatOn("weekly", "2026-12-22"), fromTick: false });
+    const { id = "" } = page.editor.item() ?? {};
+    page.editor.stop();
+    const { paper } = page;
+    page.editor.goTo({ paper, id, parentId: paper.id, isTitle: false }, 4);
+    page.editor.setWhen(null);
+    page.editor.stop();
+    expect(page.said).toBe("“Bins” is in Inbox, without a date");
+    page.takeOffer();
+    await phone.sent();
+    expect(phone.refused).toEqual([]);
+    expect(phone.state.rows.item.get(id)).toMatchObject({
+      repeat: "FREQ=WEEKLY;BYDAY=TU",
+      when: { starts: "2026-12-22" },
+    });
   });
 
   it("are asked for with a key, but not for a space", async () => {

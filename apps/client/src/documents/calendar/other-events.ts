@@ -56,6 +56,16 @@ export function otherEventsBetween(
   );
 }
 
+/** Those events as a month shows them: none, unless the member has it show them. */
+export function otherEventsInMonth(
+  view: HouseholdView,
+  clock: Clock,
+  from: string,
+  to: string,
+): DatedEvent[] {
+  return view.showsOthersInMonth ? otherEventsBetween(view, clock, from, to) : [];
+}
+
 /** What the card of an event says, by its id, or null once it's gone. */
 export function eventCardOf(view: HouseholdView, clock: Clock, id: string): EventFacts | null {
   const when = view.rows.otherEvent.get(id)?.when;

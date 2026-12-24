@@ -1,10 +1,9 @@
 import { type Item, RepeatFrom } from "../gen/foyer/documents/v1/item_pb";
 import { newId } from "../id";
-import type { RepeatRule } from "../repeat";
 import { type ChangeValue, change, type DocumentRow, turnIntoItem } from "./actions";
 import { changeDue } from "./budget-actions";
 import { dayOf, movedTo, type WhenValue } from "./item";
-import { formatRepeat, repeatOn } from "./repeat";
+import { onceRepeating, type Repeating } from "./repeating";
 import { type OccurrenceValue, repeatsFromTick } from "./series";
 
 /** Changes when a row of a document is, or takes its date away for null. A line of text becomes an
@@ -40,23 +39,27 @@ export function changesOneDate(item: Item): boolean {
   return item.repeat !== "" && !item.budget && !repeatsFromTick(item);
 }
 
-/** Makes a row repeat this often from the date it's on now, or from today without one, or stops it
- *  for null, which leaves it on the date it's on now. A line of text becomes an item. */
+/** Makes a row repeat, or repeat some other way, as `onceRepeating` says, or stops it for null, which
+ *  leaves it on the date it's on now. A line of text becomes an item. */
 export function changeRepeat(
   row: DocumentRow,
-  often: RepeatRule["frequency"] | null,
+  repeating: Repeating | null,
   current: OccurrenceValue | null,
   today: string,
 ): ChangeValue[] {
   const known = row.is === "item" ? row.item : null;
-  if (!often && !known?.repeat) return [];
   const changes = row.is === "line" ? turnIntoItem(row.line, false) : [];
-  const when = current?.when ?? known?.when ?? { starts: today, ends: "", timeZone: "" };
-  const moves = known?.when && isSame(known.when, when) ? [] : [setsWhen(row.id, when)];
-  if (!often) return [...changes, setsRepeat(row.id, "", RepeatFrom.UNSPECIFIED), ...moves];
-  const from = known?.repeatFrom || RepeatFrom.SCHEDULE;
-  const repeat = formatRepeat(repeatOn(often, dayOf(when.starts)));
-  return [...changes, ...moves, setsRepeat(row.id, repeat, from)];
+  const moves = (when: WhenValue) => {
+    return known?.when && isSame(known.when, when) ? [] : [setsWhen(row.id, when)];
+  };
+  if (!repeating) {
+    if (!known?.repeat) return [];
+    const stays = current?.when ?? known.when;
+    return [setsRepeat(row.id, "", RepeatFrom.UNSPECIFIED), ...(stays ? moves(stays) : [])];
+  }
+  const { when, repeat, repeatFrom } = onceRepeating(known, repeating, current, today);
+  const isSo = known?.repeat === repeat && known.repeatFrom === repeatFrom;
+  return [...changes, ...moves(when), ...(isSo ? [] : [setsRepeat(row.id, repeat, repeatFrom)])];
 }
 
 /** Ticks a task for an occurrence, as `occurrenceOf` gives it, or unticks it. */

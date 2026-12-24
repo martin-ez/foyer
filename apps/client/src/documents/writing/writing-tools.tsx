@@ -201,7 +201,7 @@ function PanelOf({ on, facts }: { on: On; facts: Facts }) {
     case "type":
       return <TypePanel on={on} type={facts.type} />;
     case "date":
-      return <DatePanel when={facts.when} repeat={facts.repeat} hue={hue} />;
+      return <DatePanel id={on.id} when={facts.when} hue={hue} />;
     case "space":
       return <SpacePanel spaceId={id} />;
     case "icon":
@@ -308,7 +308,6 @@ function useFactsOf(on: On | null) {
       isPicture: line?.kind === LineKind.PICTURE,
       date: when && shortWhenWords(when, clock),
       when: when && { starts: when.starts, ends: when.ends, timeZone: when.timeZone },
-      repeat: item?.repeat ?? "",
       icon: item ? iconOf(item) : null,
       plain: plainItem
         ? itemFacts(view, plainItem, { clock, since: 0 }).mark
@@ -347,6 +346,6 @@ const useStyles = stylesFrom(({ beside, colours, grow, lines, radii }) => ({
   quiet: { outlineWidth: 0 },
   panel: { flex: 1 },
   panelInCard: { flexShrink: 1, minHeight: 0 },
-  scrolled: { flexGrow: 0, flexShrink: 1 },
-  inPanel: { width: "100%", maxWidth: grow(520), alignSelf: "center" },
+  scrolled: { flexGrow: 1, flexShrink: 1 },
+  inPanel: { flexGrow: 1, width: "100%", maxWidth: grow(520), alignSelf: "center" },
 }));

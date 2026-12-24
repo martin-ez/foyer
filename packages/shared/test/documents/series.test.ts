@@ -4,6 +4,7 @@ import {
   type ChangedDate,
   currentOccurrence,
   occurrenceOf,
+  occurrencesAfter,
   occurrencesBetween,
   repeatProblem,
   repeatsFromTick,
@@ -318,6 +319,36 @@ describe("the date something is on now", () => {
         madrid,
       ),
     ).toEqual({ occurrence: "2026-12-01", when: at("2026-12-03") });
+  });
+});
+
+describe("the dates after the one something is on", () => {
+  const none = { changed: [], ticked: [] };
+  const days = (item: SeriesItem, history: SeriesHistory, after: string) =>
+    occurrencesAfter(item, history, after, 3).map(({ when }) => when.starts);
+
+  it("are its next ones by its rule, as many as asked for, at its times", () => {
+    const lesson = event(at("2026-12-21T10:00"), "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH");
+    expect(days(lesson, none, "2026-12-21")).toEqual([
+      "2026-12-24T10:00",
+      "2027-01-04T10:00",
+      "2027-01-07T10:00",
+    ]);
+  });
+
+  it("are those that are left before it ends, and none when it doesn't repeat", () => {
+    const twice = event(at("2026-12-21"), "FREQ=DAILY;COUNT=3");
+    expect(days(twice, none, "2026-12-22")).toEqual(["2026-12-23"]);
+    expect(days(event(at("2026-12-21")), none, "2026-12-21")).toEqual([]);
+  });
+
+  it("leave out what was skipped or ticked, and show a moved one where it went", () => {
+    const bins = task(at("2026-12-21"), "FREQ=DAILY");
+    const history = {
+      changed: [skipped("2026-12-22"), moved("2026-12-24", at("2026-12-30"))],
+      ticked: ["2026-12-23"],
+    };
+    expect(days(bins, history, "2026-12-21")).toEqual(["2026-12-25", "2026-12-26", "2026-12-30"]);
   });
 });
 
