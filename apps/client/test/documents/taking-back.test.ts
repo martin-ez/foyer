@@ -1,6 +1,7 @@
 import { change, newId } from "@foyer/shared/documents";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { holdMoving } from "../../src/documents/design/stillness";
 import { messages } from "../../src/documents/frame/messages";
 import { Paper } from "../../src/documents/writing/paper";
 import { PretendDevice } from "./pretend-device";
@@ -226,6 +227,57 @@ describe("taking back what was done", () => {
     expect(device.editor.slash.get()).toBeNull();
     device.editor.takeBack();
     expect(typing()).toBe("Oil");
+  });
+});
+
+describe("taking back what was done while something moves", () => {
+  let rake: string;
+  let stopMoving: () => void;
+
+  beforeEach(() => {
+    rake = newId();
+    const place = { parentId: device.home, position: "a5" };
+    device.editor.make(
+      change({ case: "itemCreate", value: { itemId: rake, title: "Rake", ...place } }),
+    );
+    stopMoving = holdMoving();
+  });
+  afterEach(() => stopMoving());
+
+  const icon = () => device.found(rake)?.icon;
+  const setIcon = (value: string) =>
+    device.editor.make(change({ case: "itemSetIcon", value: { itemId: rake, icon: value } }));
+
+  function martaSets(values: { icon?: string; title?: string }) {
+    const item = device.found(rake);
+    if (!item) throw new Error("There's no rake.");
+    device.send({ case: "item", value: { ...item, ...values } });
+  }
+
+  it("keeps what someone else changed on the same item", () => {
+    martaSets({ icon: "leaf" });
+    expect(icon()).toBe("");
+    device.editor.make(change({ case: "itemSetTask", value: { itemId: rake, task: true } }));
+    device.editor.takeBack();
+
+    expect(device.found(rake)?.task).toBe(false);
+    expect(icon()).toBe("leaf");
+  });
+
+  it("puts back what someone else had just set, not what was shown", () => {
+    martaSets({ icon: "leaf" });
+    setIcon("house");
+    device.editor.takeBack();
+
+    expect(icon()).toBe("leaf");
+  });
+
+  it("leaves something that someone else has renamed since, and says so", () => {
+    martaSets({ title: "Rake the leaves" });
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["task Rake the leaves"]);
+    expect(messages.shown.get()?.words).toContain("changed since");
   });
 });
 

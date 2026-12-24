@@ -74,6 +74,12 @@ export class Household {
     };
   }
 
+  /** Shows what came from elsewhere now, even while something moves. */
+  showArrived() {
+    this.#dropWait();
+    this.#show();
+  }
+
   /** Runs something the person does, whose changes show at once. */
   act<Result>(work: () => Result): Result {
     this.#acts += 1;
