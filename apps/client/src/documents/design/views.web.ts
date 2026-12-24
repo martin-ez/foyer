@@ -1,4 +1,4 @@
-import type { ViewProps, ViewStyle } from "react-native";
+import { StyleSheet, type ViewProps, type ViewStyle } from "react-native";
 
 /** Clips what's in a view to it. Unlike "hidden", nothing can scroll a view with it, not even the
  *  browser bringing something inside it into sight. */
@@ -75,5 +75,7 @@ export const keepsCaret = {
 
 /** Lets taps through words to what's under them, but those on a link, when they have some. */
 export function tappedThrough(_: boolean): ViewStyle {
-  return { pointerEvents: "none" };
+  return styles.through;
 }
+
+const styles = StyleSheet.create({ through: { pointerEvents: "none" } });
