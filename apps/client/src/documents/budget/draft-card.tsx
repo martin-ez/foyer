@@ -6,6 +6,7 @@ import { Dotted } from "../design/dotted";
 import { typeIn } from "../design/focus";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
+import { useKeysIn } from "../frame/page-keys";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
 import { budgetOf, outOf } from "./budget-now";
@@ -77,6 +78,10 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
     if (typed !== null) rename(household, typed);
     setTyped(null);
   };
+  const keys = useKeysIn(field, ({ key }) => {
+    if (key === "Escape") field.current?.blur();
+    return key === "Escape";
+  });
   const { fontFamily, fontSize, fontWeight } = text.draftName;
   return (
     <TextInput
@@ -85,9 +90,7 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
       value={typed ?? name}
       onChangeText={setTyped}
       onBlur={keep}
-      onKeyPress={({ nativeEvent: { key } }) => {
-        if (key === "Escape") field.current?.blur();
-      }}
+      {...keys}
       style={{
         flex: 1,
         minWidth: 0,

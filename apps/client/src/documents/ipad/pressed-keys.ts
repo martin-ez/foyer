@@ -4,11 +4,15 @@ import { Store } from "../frame/store";
 /** Whether a keyboard of its own is attached to the iPad. */
 export const hasKeyboard = new Store(false);
 
-const followers = new Set<(key: PageKey) => void>();
+type Follower = (key: PageKey) => void;
 
-/** Hears the keys that nothing else on the page did anything with, until what it gives is called. */
-export function followPressed(pressed: (key: PageKey) => void): () => void {
-  const follower = (key: PageKey) => pressed(key);
+const inFields = new Set<Follower>();
+const onPage = new Set<Follower>();
+
+/** Hears the keys pressed, before the page does when `inField`, until what it gives is called. */
+export function followPressed(pressed: Follower, inField = false): () => void {
+  const followers = inField ? inFields : onPage;
+  const follower: Follower = (key) => pressed(key);
   followers.add(follower);
   return () => followers.delete(follower);
 }
@@ -26,5 +30,5 @@ export function pressOnPage(key: Key): void {
       isDone = true;
     },
   };
-  for (const follower of [...followers]) follower(pressed);
+  for (const follower of [...inFields, ...onPage]) follower(pressed);
 }

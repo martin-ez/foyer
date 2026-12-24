@@ -44,3 +44,37 @@ name: Someone writes in the new app with the iPad's keyboard
 - assertVisible: .*Things to borrow.*
 - waitForAnimationToEnd
 - takeScreenshot: write-written-ipad
+- tapOn: Open Dinner menu
+- waitForAnimationToEnd
+- tapOn: Title
+- eraseText: 20
+- inputText: What we eat
+- tapOn: Stop typing
+- assertVisible: .*What we eat.*
+- waitForAnimationToEnd
+- takeScreenshot: write-title-ipad
+- tapOn: Today
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    label: Tap today's hours at half past one
+    point: 78%, 33%
+- waitForAnimationToEnd
+- inputText: Fetch the tree
+- takeScreenshot: write-hour-ipad
+- tapOn: Stop typing
+- assertVisible: .*Fetch the tree.*
+- assertVisible: .*13:30.*
+- tapOn: Search
+- inputText: What we e
+- extendedWaitUntil:
+    visible: .*What we eat.*
+    timeout: 5000
+- waitForAnimationToEnd
+- takeScreenshot: write-search-ipad
+- pressKey: Enter
+- waitForAnimationToEnd
+- assertNotVisible: Search everything
+- takeScreenshot: write-found-ipad

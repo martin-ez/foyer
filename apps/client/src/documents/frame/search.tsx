@@ -135,7 +135,7 @@ export function Search({
               autoComplete="off"
               value={words}
               onChangeText={type}
-              {...useKeysIn(press)}
+              {...useKeysIn(field, press)}
               style={[text.menuRow, styles.input]}
             />
           </View>
