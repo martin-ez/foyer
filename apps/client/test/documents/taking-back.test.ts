@@ -284,7 +284,7 @@ describe("taking back what was done while something moves", () => {
   });
 });
 
-describe("taking back a space's colour and who sees it", () => {
+describe("taking back how a space is set", () => {
   let garden: string;
   let page: Paper;
 
@@ -368,6 +368,17 @@ describe("taking back a space's colour and who sees it", () => {
     device.editor.setSpaceShared(garden, false);
     device.editor.takeBack();
     expect(spaceOf(garden)?.shared).toBe(true);
+  });
+
+  it("shows a space's done tasks again, or hides them again", () => {
+    device.editor.setSpaceShowDone(garden, false);
+    device.editor.takeBack();
+    expect(spaceOf(garden)?.showDone).toBe(true);
+
+    device.editor.setSpaceShowDone(garden, false);
+    device.editor.setSpaceShowDone(garden, true);
+    device.editor.takeBack();
+    expect(spaceOf(garden)?.showDone).toBe(false);
   });
 
   it("keeps a space that holds something shared, says why, and goes on to what came before", () => {

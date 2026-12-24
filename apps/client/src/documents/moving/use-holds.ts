@@ -26,7 +26,6 @@ export function useHolds(paper: Paper, parts: PageParts, on = true) {
   const top = edges.top + sizes.bar;
   useEffect(() => {
     if (!on) return;
-    const rowsIn = (id: string) => household.view.get().rowsIn(id);
     const page: PageRows = {
       paper,
       parts,
@@ -38,7 +37,8 @@ export function useHolds(paper: Paper, parts: PageParts, on = true) {
       },
       lastIn: (itemId) => {
         const isHeld = (id: string) => holding.held.get()?.ids.includes(id);
-        return rowsIn(itemId).findLast(({ id }) => !isHeld(id))?.id ?? null;
+        const rows = paper.rowsIn(household.view.get(), itemId);
+        return rows.findLast(({ id }) => !isHeld(id))?.id ?? null;
       },
     };
     const stops = [

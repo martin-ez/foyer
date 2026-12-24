@@ -669,7 +669,7 @@ export class Editor {
     const row = this.row(on);
     if (!on || !row || on.paper.rules || on.paper.day !== null)
       return { inside: false, out: false };
-    const rows = this.#rowsIn(on.parentId);
+    const rows = on.paper.rowsIn(this.#view, on.parentId);
     const above = rows[rows.findIndex(({ id }) => id === on.id) - 1];
     return { inside: above?.is === "item", out: on.parentId !== on.paper.id };
   }
@@ -773,6 +773,12 @@ export class Editor {
     this.#undo.make(change({ case: "spaceSetShared", value: { spaceId, shared } }));
   }
 
+  /** Shows a space's done tasks on its page, or hides them, for everyone who sees it. */
+  setSpaceShowDone(spaceId: string, showDone: boolean) {
+    for (const paper of this.#papers) if (paper.id === spaceId) paper.putAway(this.#view);
+    this.#undo.make(change({ case: "spaceSetShowDone", value: { spaceId, showDone } }));
+  }
+
   /** Archives a space, or brings it back. Null when it can't be, which it says, or it already is. */
   setSpaceArchived(spaceId: string, archived: boolean): Done | null {
     if (this.#view.item(spaceId)?.space?.archived === archived) return null;
@@ -824,18 +830,14 @@ export class Editor {
     if (this.#household.isArchived(paper.id)) return this.sayWhyNot(paper.id);
     if (paper.day !== null) return this.#addForDay(paper, paper.day);
     if (paper.rules) return this.#addBy(paper, ({ atEnd }) => atEnd(this.#view));
-    const rows = this.#rowsIn(paper.id);
-    const last = rows.at(-1);
+    const last = paper.rowsIn(this.#view).at(-1);
     if (last && last.id === this.on.get()?.id && this.#shownLength(last.id) === 0) {
       return this.#keepCaret();
     }
     this.#leave(last?.id ?? null);
     const isInbox = this.#view.item(paper.id)?.space?.kind === SpaceKind.INBOX;
-    this.#startRow(
-      paper,
-      paper.id,
-      addRow({ id: paper.id, rows: this.#rowsIn(paper.id) }, isInbox),
-    );
+    const document = { id: paper.id, rows: this.#rowsIn(paper.id) };
+    this.#startRow(paper, paper.id, addRow(document, isInbox, paper.rowsIn(this.#view)));
   }
 
   /** Opens the page of a row, or of what someone is on. A line of text opens too, with its first
@@ -1522,15 +1524,15 @@ export class Editor {
   #returnInTitle(on: On) {
     const isSpace = this.item(on)?.space !== undefined;
     const rest = isSpace ? "" : on.text.slice(on.to).trimStart();
-    const rows = this.#rowsIn(on.paper.id);
-    const [first] = rows;
+    const [first] = on.paper.rowsIn(this.#view);
     if (rest === "" && first?.is === "line" && holdsWords(first.line) && first.line.text === "") {
       return this.goTo({ paper: on.paper, id: first.id, parentId: on.paper.id, isTitle: false }, 0);
     }
     this.#undo.together(() => {
       if (rest !== "") this.#say(on.text.slice(0, on.from).trimEnd(), on.from);
       this.#save();
-      this.#passOn(on, newRow(on.paper.id, rows, null, textOf(rest)), rest !== "");
+      const added = newRow(on.paper.id, this.#rowsIn(on.paper.id), null, textOf(rest));
+      this.#passOn(on, added, rest !== "");
     });
   }
 
@@ -1630,7 +1632,7 @@ export class Editor {
     }
     const length = this.#lengthAt(at);
     this.#save();
-    const joined = joinToAbove(this.#rowsIn(on.parentId), on.id);
+    const joined = joinToAbove(paper.rowsIn(this.#view, on.parentId), on.id);
     if (!joined) return true;
     this.#household.act(() => this.#writing?.leave());
     this.#writing = null;
@@ -1719,7 +1721,7 @@ export class Editor {
       return;
     }
     if (on.paper.day !== null) return this.#leaveDay(on.id, on.paper);
-    const rows = this.#rowsIn(on.parentId);
+    const rows = on.paper.rowsIn(this.#view, on.parentId);
     const last = rows.at(-1);
     const id = draft && on.text === "" ? (last && this.#made.has(last.id) ? last.id : null) : on.id;
     if (id === null || (!wrote && !draft) || !rows.some((row) => row.id === id)) return;
@@ -1801,7 +1803,8 @@ export class Editor {
       if (on.typing) this.#keepCaret();
       return;
     }
-    if (!item.has(on.id) && !line.has(on.id)) {
+    const hasGone = !item.has(on.id) && !line.has(on.id);
+    if (hasGone || (!on.isTitle && on.paper.leavesOut(this.#view, on.id))) {
       this.#writing = null;
       this.#household.act(() => writing?.leave());
       this.on.set(null);

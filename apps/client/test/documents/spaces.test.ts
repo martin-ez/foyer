@@ -121,15 +121,16 @@ describe("making a space", () => {
     expect(device.found(id)?.title).toBe("Home 2");
   });
 
-  it("takes the colour and who sees it that were chosen before its name", () => {
+  it("takes the colour, who sees it and whether done tasks show from before its name", () => {
     const { id } = start();
 
     device.editor.setSpaceColour(id, "moss");
     device.editor.setSpaceShared(id, true);
+    device.editor.setSpaceShowDone(id, false);
     device.type("Allotment");
     device.editor.stop();
 
-    expect(spaceOf(id)).toMatchObject({ colour: "moss", shared: true });
+    expect(spaceOf(id)).toMatchObject({ colour: "moss", shared: true, showDone: false });
   });
 
   it("stays private when the connection is lost before it has a name", () => {

@@ -247,6 +247,15 @@ describe("adding a row", () => {
     expect(added(line("a", { kind: PICTURE, text: "" })).changes).toHaveLength(1);
   });
 
+  it("copies the last row that's shown, and goes right after it", () => {
+    const rows = rowsOf(line("a", { kind: BULLET }), task("b", { title: "" }));
+    const { id, changes } = addRow({ id: home, rows }, false, rows.slice(0, 1));
+    expect(id).not.toBe("b");
+    expect(changes).toMatchObject([{ case: "lineCreate", value: { kind: BULLET } }]);
+    const position = positionIn(changes[0]);
+    expect(position > "A" && position < "B").toBe(true);
+  });
+
   it("starts an empty Inbox with a task", () => {
     expect(addRow({ id: home, rows: [] }, true).changes).toMatchObject([
       { case: "itemCreate", value: { parentId: home, task: true } },

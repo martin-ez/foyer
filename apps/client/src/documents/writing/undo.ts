@@ -94,8 +94,7 @@ export class Undo<Place extends { id: string }> {
   }
 
   /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
-   *  go with it when it's taken back. Nothing follows from a space's colour, who sees it, or
-   *  archiving it. */
+   *  go with it when it's taken back. Nothing follows from how a space is set, such as its colour. */
   follow(...changes: ChangeValue[]): boolean {
     const undoing = this.#changed(changes);
     const last = this.#together ?? this.#entries.findLast(({ ids }) => ids.size > 0);
@@ -263,7 +262,7 @@ export class Undo<Place extends { id: string }> {
   }
 }
 
-const changesOfSpace = ["spaceSetColour", "spaceSetShared", "spaceSetArchived"];
+const changesOfSpace = ["spaceSetColour", "spaceSetShared", "spaceSetShowDone", "spaceSetArchived"];
 
 function idsToTidy(change: ChangeValue): string[] {
   return changesOfSpace.includes(change.case ?? "") ? [] : idsChangedBy(change);

@@ -128,6 +128,16 @@ describe("moving rows a step", () => {
     expect(stepped(ids, way)).toBe(order);
   });
 
+  it.each<[string, "up" | "down", string]>([
+    ["d", "up", "dabcef"],
+    ["e", "up", "aebcdf"],
+    ["a", "down", "bcdaef"],
+    ["cd", "up", "cdabef"],
+  ])("moves %s %s past those that aren't shown, and past the next that is", (ids, way, order) => {
+    const shown = rowsOf(..."adef");
+    expect(orderAfter(document.rows, stepRows(document, [...ids], way, shown))).toBe(order);
+  });
+
   it("changes nothing at the start or the end", () => {
     expect(stepRows(document, ["a", "c"], "up")).toEqual([]);
     expect(stepRows(document, ["f"], "down")).toEqual([]);
