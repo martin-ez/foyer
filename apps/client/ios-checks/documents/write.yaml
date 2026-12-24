@@ -18,7 +18,7 @@ name: Someone writes in the new app with the iPad's keyboard
     visible: .*Dinner menu.*
     timeout: 10000
 - waitForAnimationToEnd
-- tapOn: .*Mince pies.*
+- tapOn: .*Six of us on Christmas Eve.*
 - waitForAnimationToEnd
 - takeScreenshot: write-in-words-ipad
 - tapOn: Stop typing
@@ -36,11 +36,11 @@ name: Someone writes in the new app with the iPad's keyboard
 - waitForAnimationToEnd
 - takeScreenshot: write-slash-ipad
 - tapOn: Heading
-- inputText: The day itself
+- inputText: Things to borrow
 - waitForAnimationToEnd
 - takeScreenshot: write-heading-ipad
 - tapOn: Stop typing
 - assertVisible: .*Choose a tree at the market.*
-- assertVisible: .*The day itself.*
+- assertVisible: .*Things to borrow.*
 - waitForAnimationToEnd
 - takeScreenshot: write-written-ipad
