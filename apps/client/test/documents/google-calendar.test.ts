@@ -25,8 +25,7 @@ class PretendGoogle {
   ]);
   fails: Error | null = null;
   isOn = true;
-  /** What it was told of the month, in order. */
-  readonly inMonth: boolean[] = [];
+  readonly toldOfMonth: boolean[] = [];
   leftFor: string | null = null;
   #held: Promise<void> | null = null;
   #letGo = () => {};
@@ -63,7 +62,7 @@ class PretendGoogle {
           }),
         setOthersInMonth: (shown) =>
           this.#answer(() => {
-            this.inMonth.push(shown);
+            this.toldOfMonth.push(shown);
           }),
       },
       (address) => {
@@ -249,7 +248,7 @@ describe("showing the other calendars in the month", () => {
     expect(calendar.inMonth.get()).toBe(true);
     google.letAnswersGo();
     expect(await showing).toBe(true);
-    expect(google.inMonth).toEqual([true]);
+    expect(google.toldOfMonth).toEqual([true]);
 
     expect(calendar.inMonth.get()).toBe(true);
     calendar.monthSettled();
@@ -262,14 +261,14 @@ describe("showing the other calendars in the month", () => {
     expect(calendar.inMonth.get()).toBeNull();
     google.fails = null;
     expect(await calendar.showInMonth(true)).toBe(true);
-    expect(google.inMonth).toEqual([true]);
+    expect(google.toldOfMonth).toEqual([true]);
   });
 
   it.each([[[true, false]], [[true, false, true]], [[false, true, false]]])(
     "ends as someone last left it, however fast they change their mind: %j",
     async (all) => {
       await Promise.all(all.map((shown) => calendar.showInMonth(shown)));
-      expect(google.inMonth.at(-1)).toBe(all.at(-1));
+      expect(google.toldOfMonth.at(-1)).toBe(all.at(-1));
       expect(calendar.inMonth.get()).toBe(all.at(-1));
     },
   );
@@ -281,7 +280,7 @@ describe("showing the other calendars in the month", () => {
     google.letAnswersGo();
     await showing;
     expect(calendar.inMonth.get()).toBeNull();
-    expect(google.inMonth).toEqual([true]);
+    expect(google.toldOfMonth).toEqual([true]);
   });
 });
 
