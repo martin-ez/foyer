@@ -52,11 +52,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git branch main HEAD^1
-          if git cat-file -e main:packages/shared/buf.yaml 2>/dev/null; then
-            pnpm --filter @foyer/shared check-breaking
-          else
-            echo "main has no contracts yet, so there is nothing to break."
-          fi
+          pnpm --filter @foyer/shared check-breaking
       - run: pnpm test
       - name: Export the web app, as deploys do
         run: pnpm --filter @foyer/client export-web
