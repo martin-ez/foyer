@@ -17,8 +17,8 @@ import { PagePartsContext } from "../frame/parts";
 import { useHousehold } from "../household/household-context";
 import type { At } from "./editor";
 import { useEditor, useOn, useWanted } from "./editor-context";
-import { lineBeside } from "./line-beside";
-import { isUndo } from "./undo-key";
+import { useTitleAmongLines } from "./line-beside";
+import { pressedIn } from "./pressed";
 
 const ours = "data-writes";
 
@@ -63,6 +63,7 @@ export function TypingField({
   const { text, colours } = useDesign();
   const field = useRef<HTMLTextAreaElement>(null);
   const parts = use(PagePartsContext);
+  useTitleAmongLines(parts, at);
   const wanted = useWanted(at);
   const on = useOn(at);
   const hasPanel = on?.panel != null;
@@ -99,49 +100,11 @@ export function TypingField({
   }, [editor]);
 
   const pressed = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    const { key, metaKey, ctrlKey, altKey, shiftKey, repeat, nativeEvent } = event;
-    if (nativeEvent.isComposing) return;
-    const element = event.currentTarget;
-    editor.choose(at.id, element.selectionStart, element.selectionEnd);
-    const isDone = () => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    if (isUndo(nativeEvent)) {
-      isDone();
-      return editor.takeBack();
-    }
-    const asked = { d: "date", enter: "page" }[key.toLowerCase()];
-    if ((metaKey || ctrlKey) && !altKey && !shiftKey && asked) {
-      isDone();
-      return asked === "date" ? editor.giveDate() : editor.goInto();
-    }
-    if (metaKey || ctrlKey) {
-      const style = { b: "bold", i: "italic" }[key.toLowerCase()];
-      if (style !== "bold" && style !== "italic") return;
-      event.preventDefault();
-      editor.setStyle(style);
-      return;
-    }
-    if (!at.isTitle && key === "Tab" && !altKey) {
-      isDone();
-      return shiftKey ? editor.takeOut() : editor.putInside();
-    }
-    if (!at.isTitle && altKey && !shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
-      isDone();
-      return editor.step(key === "ArrowUp" ? "up" : "down");
-    }
-    if (altKey || (shiftKey && key !== "Enter")) return;
-    if (editor.press(key, repeat)) return isDone();
-    const way = { ArrowUp: "up", ArrowDown: "down" }[key];
-    if (way !== "up" && way !== "down") return;
-    if (element.selectionStart !== element.selectionEnd) return;
-    const caret = element.selectionStart;
-    const from = { id: at.isTitle ? null : at.id, caret };
-    const next = lineBeside(parts, from, way, (id) => editor.canWriteRow(id));
-    if (!next) return;
-    isDone();
-    editor.goToRow(at.paper, next.id, next.caret);
+    if (event.nativeEvent.isComposing) return;
+    const { selectionStart: from, selectionEnd: to } = event.currentTarget;
+    if (!pressedIn(editor, parts, at, event, { from, to })) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
   const pasted = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const { files, types } = event.clipboardData;

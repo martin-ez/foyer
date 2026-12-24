@@ -37,6 +37,7 @@ import { Words } from "../design/words";
 import { covered } from "../frame/covered";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
+import { pressedAt } from "../frame/press-point";
 import { TurnButtons, TurningPage } from "../frame/turning-page";
 import { firstOf, showCalendarAt } from "../household/calendar-at";
 import { clock, useClock } from "../household/clock";
@@ -437,12 +438,12 @@ const Hours = memo(function Hours({
       : null,
   );
   const shown = Array.from({ length: hoursInDay - firstHour }, (_, index) => firstHour + index);
-  const add = ({ nativeEvent }: GestureResponderEvent) => {
+  const add = (event: GestureResponderEvent) => {
     if (wasTyping.current || !grid.current) return;
-    const { clientY } = nativeEvent as unknown as MouseEvent;
+    const pressed = pressedAt(event);
     const { top } = elementOf(grid.current).getBoundingClientRect();
-    const isPlace = clientY > top;
-    const minutes = isPlace ? ((clientY - top) / tall + firstHour) * 60 : usualStart;
+    const isPlace = pressed > top;
+    const minutes = isPlace ? ((pressed - top) / tall + firstHour) * 60 : usualStart;
     editor.startAt(paper, startAt(minutes), usualLength);
   };
   return (

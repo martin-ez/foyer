@@ -1,6 +1,6 @@
 import { requireNativeModule, requireNativeView } from "expo";
-import type { ComponentType } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+import type { ComponentType, ReactNode, Ref } from "react";
+import type { StyleProp, ViewProps, ViewStyle } from "react-native";
 
 /** A move of the view `view`, by its tag: where it lies and how it's scaled and turned in each
  *  frame, five numbers a frame, and how much it shows, for `duration` milliseconds. */
@@ -14,10 +14,23 @@ export type MoveStart = {
   fromCorner: boolean;
 };
 
+/** How words are set, as React Native sets those of the app: `spacing` is how much further apart its
+ *  letters are than usual. */
+export type Letters = {
+  family: string;
+  size: number;
+  weight: number;
+  line: number;
+  spacing: number;
+};
+
 const native = requireNativeModule<{
   move(starts: MoveStart[], stops: string[]): void;
   sendPointers(view: number): void;
   widthOfWords(words: string, family: string, size: number, weight: number): number;
+  placeInWords(words: string, letters: Letters, width: number, x: number, y: number): number;
+  caretInWords(words: string, letters: Letters, width: number, place: number): number[];
+  letRowsTakeTouches(take: boolean): void;
   keepPicture(key: string, width: number, height: number, pixels: Uint8Array): void;
   forgetPicture(key: string): void;
 }>("FoyerDocuments");
@@ -39,6 +52,33 @@ export function widthOfWords(words: string, family: string, size: number, weight
   return native.widthOfWords(words, family, size, weight);
 }
 
+/** How many characters of `words` come before a point, when they're drawn `width` wide. */
+export function placeInWords(
+  words: string,
+  letters: Letters,
+  width: number,
+  { x, y }: { x: number; y: number },
+): number {
+  return native.placeInWords(words, letters, width, x, y);
+}
+
+/** Where the caret is before the character at `place` of `words`, when they're drawn `width` wide,
+ *  and how tall its line is. */
+export function caretInWords(
+  words: string,
+  letters: Letters,
+  width: number,
+  place: number,
+): { x: number; y: number; height: number } {
+  const [x = 0, y = 0, height = 0] = native.caretInWords(words, letters, width, place);
+  return { x, y, height };
+}
+
+/** Lets the fields of rows take touches, as those of titles always do, or no longer. */
+export function letRowsTakeTouches(take: boolean): void {
+  native.letRowsTakeTouches(take);
+}
+
 /** Keeps a picture under `key` for `PictureView` to show, from its pixels: red, green, blue and how
  *  much each shows. */
 export function keepPicture(key: string, width: number, height: number, pixels: Uint8Array): void {
@@ -55,3 +95,84 @@ export const PictureView: ComponentType<{
   picture: string | null;
   style?: StyleProp<ViewStyle>;
 }> = requireNativeView("FoyerDocuments");
+
+/** A key someone pressed, by the names a browser gives it and those held with it. */
+export type PressedKey = {
+  key: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  repeat: boolean;
+};
+
+/** Calls on a `WritingField`. */
+export type WritingFieldHandle = {
+  /** Lets go of the caret. */
+  leave(): Promise<void>;
+};
+
+type Chosen = { from: number; to: number };
+
+/** The field over words that are drawn under it in `letters`. It tells of all that's done in it, in
+ *  order, each with its `count`, and takes in what's said of its words once that has `seen` as many. */
+export const WritingField: ComponentType<
+  ViewProps & {
+    ref?: Ref<WritingFieldHandle>;
+    words: string;
+    /** How many of the things that were done in it `words` counts in. */
+    seen: number;
+    /** Where the caret goes when `words` aren't what was typed: from where and to where, or nothing. */
+    caret: readonly number[];
+    /** The caret it has to take, as which time it's asked, from where and to where, or nothing. */
+    asked: readonly number[];
+    letters: Letters;
+    /** The colour of the caret and of what's chosen. */
+    colour: string;
+    label: string;
+    /** Whether it takes touches while no one types, as a title's does. */
+    isTitle: boolean;
+    /** The keys that go to the app wherever the caret is. */
+    listKeys: readonly string[];
+    /** Says what someone typed: the words now, those before, and where the caret is. */
+    onTyped?: (event: {
+      nativeEvent: { words: string; before: string; caret: number; count: number };
+    }) => void;
+    /** Says what someone chose in `words`, which are those it has. */
+    onChosen?: (event: { nativeEvent: Chosen & { words: string } }) => void;
+    /** Says someone put the caret in it. */
+    onEntered?: (event: { nativeEvent: Chosen }) => void;
+    /** Says it took the caret it was `asked` to. */
+    onTook?: (event: { nativeEvent: { asked: number } }) => void;
+    /** Says the caret left it, and no other field took it. */
+    onLeft?: () => void;
+    /** Says a key was pressed that's for the app. What's typed after it waits until it was seen. */
+    onKey?: (event: {
+      nativeEvent: PressedKey & Chosen & { words: string; count: number };
+    }) => void;
+    style?: StyleProp<ViewStyle>;
+  }
+> = requireNativeView("FoyerDocuments", "WritingField");
+
+/** Keys that do something, which iPadOS lists by their `title` while someone holds ⌘. They can be
+ *  pressed always, on the page but in no field that isn't a `WritingField`, or only in the words of
+ *  one or of a row's. */
+export type Shortcut = {
+  key: string;
+  alt?: boolean;
+  meta?: boolean;
+  shift?: boolean;
+  title?: string;
+  when: "always" | "page" | "words" | "row";
+};
+
+/** Hears a keyboard for the views in it: `shortcuts`, and every key while no field has the caret.
+ *  The keys pressed in a `WritingField` go to that. */
+export const KeysView: ComponentType<{
+  shortcuts: readonly Shortcut[];
+  onKey?: (event: { nativeEvent: PressedKey }) => void;
+  /** Says whether a keyboard of its own is attached to the iPad. */
+  onAttached?: (event: { nativeEvent: { attached: boolean } }) => void;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}> = requireNativeView("FoyerDocuments", "KeysView");

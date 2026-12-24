@@ -1,0 +1,46 @@
+appId: io.github.martin-ez.foyer
+name: Someone writes in the new app with the iPad's keyboard
+---
+- runFlow: ../steps/open.yaml
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 180000
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Add made-up pages
+- tapOn: Add made-up pages
+- extendedWaitUntil:
+    visible: The made-up pages are in the menu
+    timeout: 30000
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: .*Mince pies.*
+- waitForAnimationToEnd
+- takeScreenshot: write-in-words-ipad
+- tapOn: Stop typing
+- scrollUntilVisible:
+    element: Write at the end
+- tapOn: Write at the end
+- waitForAnimationToEnd
+- takeScreenshot: write-new-line-ipad
+- inputText: Choose a tree at the market
+- pressKey: Enter
+- inputText: And carry it home on the sledge if there’s snow, or ask for the van if there isn’t any
+- takeScreenshot: write-wrapped-ipad
+- pressKey: Enter
+- inputText: /
+- waitForAnimationToEnd
+- takeScreenshot: write-slash-ipad
+- tapOn: Heading
+- inputText: The day itself
+- waitForAnimationToEnd
+- takeScreenshot: write-heading-ipad
+- tapOn: Stop typing
+- assertVisible: .*Choose a tree at the market.*
+- assertVisible: .*The day itself.*
+- waitForAnimationToEnd
+- takeScreenshot: write-written-ipad

@@ -1,16 +1,29 @@
+import { useLayoutEffect } from "react";
 import type { PageParts } from "../frame/parts";
 import { boxAt, placeIn } from "./caret-place";
+import type { At } from "./editor";
+
+/** Counts the title of a page among the lines ↑ and ↓ go between, while it has a field. */
+export function useTitleAmongLines({ title }: PageParts, { isTitle }: At) {
+  useLayoutEffect(() => {
+    if (!isTitle) return;
+    title.isWritten = true;
+    return () => {
+      title.isWritten = false;
+    };
+  }, [title, isTitle]);
+}
 
 /** Where ↑ or ↓ takes the caret from the words of a row or a title: into the nearest line above or
  *  below that someone can write in, right under where it was. It's null while there are still words
  *  of the same line that way. */
 export function lineBeside(
-  { rows, title, heading }: PageParts,
+  { rows, title }: PageParts,
   from: { id: string | null; caret: number },
   way: "up" | "down",
   canWrite: (id: string) => boolean,
 ): { id: string | null; caret: number } | null {
-  const titled = heading?.querySelector("textarea") ? title.name : null;
+  const titled = title.isWritten ? title.name : null;
   const lines = [...rows.values()]
     .flatMap(({ id, name }) => (name && canWrite(id) ? [{ id, name }] : []))
     .toSorted((one, other) => topOf(one.name) - topOf(other.name));

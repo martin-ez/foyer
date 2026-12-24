@@ -2,8 +2,9 @@ import { dayOf, lastDayOf, shownIn } from "@foyer/shared/documents";
 import { useEffect, useEffectEvent } from "react";
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
+import type { PageKey } from "../frame/key";
+import { followKeys } from "../frame/page-keys";
 import { useStore } from "../frame/store";
-import { wholePage } from "../frame/whole-page";
 import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
 import { useView } from "../household/household-context";
@@ -88,13 +89,11 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
 function useNumberKeys(pressed: (number: number) => void) {
   const press = useEffectEvent(pressed);
   useEffect(() => {
-    const down = ({ key, metaKey, ctrlKey, altKey, repeat, defaultPrevented }: KeyboardEvent) => {
+    const down = ({ key, metaKey, ctrlKey, altKey, repeat, defaultPrevented }: PageKey) => {
       if (metaKey || ctrlKey || altKey || repeat || defaultPrevented) return;
       if (/^[1-9]$/.test(key)) press(Number(key));
     };
-    const page = wholePage();
-    page?.addEventListener("keydown", down);
-    return () => page?.removeEventListener("keydown", down);
+    return followKeys(down);
   }, []);
 }
 

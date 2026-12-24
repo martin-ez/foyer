@@ -1,4 +1,5 @@
 import type { ViewProps, ViewStyle } from "react-native";
+import { keepsTyping } from "../ipad/taps";
 
 /** Clips what's in a view to it. */
 export const clipped: ViewStyle = { overflow: "hidden" };
@@ -53,5 +54,11 @@ export function takesFinger(holds: () => boolean): ViewProps {
   return { onMoveShouldSetResponderCapture: holds };
 }
 
-/** Keeps the caret where it is when a finger presses a view, which iPadOS does by itself. */
-export const keepsCaret: ViewProps = {};
+/** Keeps the caret where it is when a finger presses a view, as a tool does that works on the words
+ *  someone is typing. */
+export const keepsCaret: ViewProps = keepsTyping;
+
+/** Lets taps through words to what's under them, but those on a link, when they have some. */
+export function tappedThrough(hasLinks: boolean): ViewStyle {
+  return hasLinks ? {} : { pointerEvents: "none" };
+}

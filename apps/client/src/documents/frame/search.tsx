@@ -27,6 +27,7 @@ import { useFrame } from "./frame-context";
 import type { Found } from "./library";
 import { named } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
+import { useKeysIn } from "./page-keys";
 import { useStore } from "./store";
 
 const shown = { opacity: track(0, 1) };
@@ -134,9 +135,7 @@ export function Search({
               autoComplete="off"
               value={words}
               onChangeText={type}
-              onKeyPress={(event) => {
-                if (press(event.nativeEvent)) event.preventDefault();
-              }}
+              {...useKeysIn(press)}
               style={[text.menuRow, styles.input]}
             />
           </View>

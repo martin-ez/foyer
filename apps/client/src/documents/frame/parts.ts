@@ -42,7 +42,8 @@ export type PageParts = {
   scroll: HTMLElement | null;
   /** The bar along the top. */
   bar: HTMLElement | null;
-  title: MarkAndName;
+  /** The page's title, and whether it has a field to write in. */
+  title: MarkAndName & { isWritten: boolean };
   /** The page's title as a heading, which takes the focus as the page opens. */
   heading: HTMLElement | null;
   /** What fades in once the page opens: everything but its title. */
@@ -67,7 +68,7 @@ export function emptyParts(): PageParts {
     left: null,
     scroll: null,
     bar: null,
-    title: { mark: null, name: null },
+    title: { mark: null, name: null, isWritten: false },
     heading: null,
     fading: new Set(),
     rows: new Map(),

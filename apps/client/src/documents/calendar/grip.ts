@@ -27,6 +27,12 @@ export class Grip {
   #stop: (() => void) | null = null;
   #holds = false;
   #isSpent = false;
+  #onlyStopped = false;
+
+  /** Whether the last press only ended what someone was doing, as what `guard` is given says. */
+  get onlyStopped(): boolean {
+    return this.#onlyStopped;
+  }
 
   /** Follows a finger or a mouse that came down on something, until it lets go. What it holds is
    *  carried over `window`. */
@@ -100,7 +106,8 @@ export class Grip {
       if (this.#holds) event.preventDefault();
     };
     const touched = (event: PointerEvent) => {
-      this.#isSpent = stops(event);
+      this.#onlyStopped = stops(event);
+      this.#isSpent = this.#onlyStopped;
     };
     const stopsPress = (event: Event) => {
       if (!this.#isSpent) return;

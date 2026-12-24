@@ -20,6 +20,7 @@ import { fitOf, wideLayout } from "./columns";
 import { covered, coveredWhole } from "./covered";
 import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts } from "./frame-context";
+import type { Key, PageKey } from "./key";
 import type { Library } from "./library";
 import { Menu } from "./menu";
 import { MessageView } from "./message-view";
@@ -27,6 +28,7 @@ import { messages } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
 import { OverPageInUse } from "./over-page";
 import { PageCards } from "./page-card";
+import { followKeys } from "./page-keys";
 import { Pages, type PagesHandle } from "./pages";
 import type { Places } from "./places";
 import { QuestionView } from "./question-view";
@@ -35,7 +37,7 @@ import { Search } from "./search";
 import { useStore } from "./store";
 import { type Swiped, useSwipes } from "./swipes";
 import { lastOf } from "./trail";
-import { nameTab, wholePage } from "./whole-page";
+import { nameTab } from "./whole-page";
 import { WideMenu } from "./wide-menu";
 
 /** Everything of Foyer: the page someone is on with the menu under it on a phone, or on a wider
@@ -65,7 +67,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   }, [name]);
   useEffect(() => {
     if (places.openedAtNothing) messages.say("There’s nothing at that address");
-    const pressed = (event: KeyboardEvent) => {
+    const pressed = (event: PageKey) => {
       if (event.defaultPrevented) return;
       const isEscape = event.key === "Escape";
       const searches = asksToSearch(event) && question.get() === null;
@@ -75,9 +77,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
       openThings.closeAll();
       setSearching(true);
     };
-    const page = wholePage();
-    page?.addEventListener("keydown", pressed);
-    return () => page?.removeEventListener("keydown", pressed);
+    return followKeys(pressed);
   }, [places]);
 
   const shared = useMemo(
@@ -178,7 +178,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
 
 const wordsKept = 60_000;
 
-function asksToSearch({ key, ctrlKey, metaKey, altKey, shiftKey }: KeyboardEvent): boolean {
+function asksToSearch({ key, ctrlKey, metaKey, altKey, shiftKey }: Key): boolean {
   return key.toLowerCase() === "k" && (ctrlKey || metaKey) && !altKey && !shiftKey;
 }
 
