@@ -22,6 +22,15 @@ open_foyer_links_without_asking() {
   done
 }
 
+ipados_of_the_simulator() {
+  device=booted
+  while [ $# -gt 1 ]; do
+    if [ "$1" = --device ]; then device="$2"; fi
+    shift
+  done
+  xcrun simctl getenv "$device" SIMULATOR_RUNTIME_VERSION
+}
+
 xcrun simctl list devices booted | grep -q "iPad" || fail "No iPad simulator is booted."
 curl -s -o /dev/null --max-time 5 "$backend" ||
   fail "The local backend doesn't answer at $backend."
@@ -32,10 +41,11 @@ open_foyer_links_without_asking
 
 rm -rf ios-checks/results ios-checks/screenshots
 [ $# -gt 0 ] || set -- ios-checks/documents
+ipados=$(ipados_of_the_simulator "$@")
 status=0
 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
   maestro test --test-output-dir ios-checks/results \
-  -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" "$@" || status=$?
+  -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" -e IPADOS="$ipados" "$@" || status=$?
 mkdir -p ios-checks/screenshots
 find ios-checks/results -path "*/takeScreenshot/*.png" -exec cp {} ios-checks/screenshots/ \;
 exit "$status"

@@ -53,7 +53,7 @@ jobs:
         id: built
         env:
           GH_TOKEN: ${{ github.token }}
-          NAME: ipad-app-${{ hashFiles('pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/modules/**/ios/**', 'apps/client/modules/**/expo-module.config.json') }}
+          NAME: ipad-app-${{ hashFiles('.github/workflows/ipad.yml', 'pnpm-lock.yaml', 'apps/client/app.json', 'apps/client/modules/**/ios/**', 'apps/client/modules/**/expo-module.config.json') }}
         run: |
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           id=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$NAME" --jq '
@@ -117,8 +117,16 @@ jobs:
         run: |
           echo "ipados=$(xcrun simctl getenv "$DEVICE" SIMULATOR_RUNTIME_VERSION)" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/kept/screenshots"
+          start_the_household_afresh() {
+            pkill -f scripts/dev.mjs || true
+            while curl -s -o /dev/null http://localhost:8787; do sleep 1; done
+            rm -rf apps/server/.wrangler/state
+            pnpm --filter @foyer/server dev >> "$RUNNER_TEMP/backend.log" 2>&1 &
+            until curl -sf -o /dev/null "http://localhost:8787/auth/dev?email=you@example.com&app=ipad"; do sleep 1; done
+          }
           flows=(ios-checks/documents)
           for try in 1 2; do
+            if [ "$try" = 2 ]; then start_the_household_afresh; fi
             passed=true
             pnpm --filter @foyer/client check-ios-simulator \
               --format junit --output "$RUNNER_TEMP/kept/try-$try.xml" "${flows[@]}" || passed=false

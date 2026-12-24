@@ -34,7 +34,9 @@ name: In the new app, rows and events move by holding them, and a photo is added
     duration: 12000
 - assertVisible: “Beds for next year” is in Home
 - takeScreenshot: new-app-moved-to-a-space-ipad
-- tapOn: Undo
+- tapOn:
+    label: Undo it, by its point, since finding it can outlast its message
+    point: 560,1166
 - assertVisible: Beds for next year
 - waitForAnimationToEnd
 - tapOn: Calendar
@@ -59,7 +61,9 @@ name: In the new app, rows and events move by holding them, and a photo is added
     duration: 6000
 - assertVisible: “Sofa delivery” is on .*, 13:30
 - takeScreenshot: new-app-moved-by-the-hour-ipad
-- tapOn: Undo
+- tapOn:
+    label: Undo it, by its point again
+    point: 774,1166
 - assertVisible: Sofa delivery, 15:30 to 17:00, .*
 - waitForAnimationToEnd
 - tapOn: Garden
@@ -67,31 +71,18 @@ name: In the new app, rows and events move by holding them, and a photo is added
 - tapOn: Add something
 - tapOn: Add a picture
 - waitForAnimationToEnd
-- takeScreenshot: picker-open
-- extendedWaitUntil:
-    visible: Nothing is called this
-    timeout: 1000
-    optional: true
-- tapOn:
-    point: 140,250
-- waitForAnimationToEnd
-- takeScreenshot: picker-photo-tapped
-- tapOn:
-    point: 735,75
-- waitForAnimationToEnd
-- takeScreenshot: picker-added
 - repeat:
-    label: Add the first photo of the iPad's picker, trying again while the picker loads
+    label: Add the first photo of the iPad's picker, which covers less of the screen before iPadOS 27, trying again while it loads
     times: 4
     while:
       notVisible: Open the picture
     commands:
       - tapOn:
           label: Choose the photo
-          point: 83,186
+          point: "${IPADOS < 27 ? '364,543' : '83,186'}"
       - tapOn:
           label: Add it
-          point: 801,65
+          point: "${IPADOS < 27 ? '741,317' : '801,65'}"
       - extendedWaitUntil:
           visible: Open the picture
           timeout: 6000

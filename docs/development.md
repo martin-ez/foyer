@@ -143,9 +143,9 @@ The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods. Witho
 
 ### On GitHub's Macs
 
-Add the `check: ipad` label to a pull request to try it in the iPad app on one of GitHub's Macs, which are free for public repositories. Do it for a change to what only the iPad runs, when there's no Mac at hand. The iPad app workflow merges the branch into `main`, builds the app, runs every flow in `apps/client/ios-checks/documents/` on the simulator, and once more those that fail, since a Mac just started is slow. Then it comments with how each flow went and removes the label, so adding it again tries again. A label added again while a run is still going replaces that run.
+Add the `check: ipad` label to a pull request to try it in the iPad app on one of GitHub's Macs, which are free for public repositories. Do it for a change to what only the iPad runs, when there's no Mac at hand. The iPad app workflow merges the branch into `main`, builds the app, runs every flow in `apps/client/ios-checks/documents/` on the simulator, and once more those that fail, in a household started afresh, since a Mac just started is slow. Then it comments with how each flow went and removes the label, so adding it again tries again. A label added again while a run is still going replaces that run.
 
-- **The built app** saves the next runs from building it, which takes longest. It's kept for 90 days, and shared between pull requests, until the dependencies, `app.json` or the native modules change.
+- **The built app** saves the next runs from building it, which takes longest. It's kept for 90 days, and shared between pull requests, until the dependencies, `app.json`, the native modules or the workflow change.
 - **When GitHub has no Mac free,** it gives up after 15 minutes, and the comment says so. Add the label again.
 - **The pictures and logs** are in a file the comment links to, kept for two weeks: every screenshot the flows took, in `screenshots/`, and for each try Maestro's results, with a screenshot of the step that failed. A cloud session downloads it with the number that ends the link:
 

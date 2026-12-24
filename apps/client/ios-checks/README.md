@@ -8,12 +8,15 @@ Maestro flows, one `.yaml` file each in `documents/`, run by `pnpm --filter @foy
 - **Opening the app again** with what it keeps: `documents/steps/open-again.yaml`.
 - **Addresses:** a flow that opens the app itself opens it from `${EXPO_SERVER}`, and a script that calls the local backend calls it at `${BACKEND}`: `run.sh` gives both, since another checkout can hold their usual ports.
 - **Finding things:** by their text or accessibility label, as with the web checks. Save what a flow shows with `takeScreenshot`, named like the web checks' screenshots, such as `new-app-today-ipad`.
+- **Waiting:** every wait counts from the last tap or launch, not from when it starts, and `assertVisible` has 17 seconds. So when something slow comes first, wait for what follows it with `extendedWaitUntil` and as long a `timeout`, as `offline.yaml` does once it opens the app again.
+- **A message** goes after 5 seconds, which finding its "Undo" can outlast on a slow Mac: tap it by its point, as `moving.yaml` does.
+- **Together:** the flows share one household, so what one leaves behind, such as an event on Today, is there for the next. Put back what you change.
 - **Points on the screen,** such as where a flow drags a row, are those of the iPad Pro 11-inch held upright, and the flow says so. Read a thing's place from the elements' bounds with `maestro hierarchy` when a layout moves it.
 - **Part of what's found:** give `tapOn` a `point` beside its `text` when something else lies over the middle, as an all-day bar does over its day's heading.
 - **Holding and dragging:** a `swipe` that takes 50 ms or more for each point it covers rests long enough on what it starts on to lift it, then drags it, such as 5000 ms for a row's place. Give its points as whole numbers. A quicker swipe scrolls, or goes back.
 - **Typing:** a tap on a line's words puts the caret in them. A tap on an item's row opens its page, but puts the caret in its name while someone types on the page: open it then by its arrow, "Open" and its name. Every field has the label of its row's kind, such as "Heading", so tap a kind in the "/" list by all it says, "H, Heading".
 - **A keyboard's keys:** Maestro can't hold ⌘, ⌥ or ⇧. Press those keys by hand, with the simulator's **I/O > Input > Send Keyboard Input to Device** on, so that it doesn't take them itself. Run the flows first: once such keys reach a simulator, it no longer shows the keyboard on its screen, until it's erased.
-- **The iPad's photo picker** is an app of its own, so Maestro finds nothing in it, and taps before it has drawn its photos do nothing: tap its points, and again until the photo is on the page, as `moving.yaml` does. Every simulator comes with photos.
+- **The iPad's photo picker** is an app of its own, so Maestro finds nothing in it, and taps before it has drawn its photos do nothing: tap its points, and again until the photo is on the page, as `moving.yaml` does. Every simulator comes with photos. The picker's points depend on the iPadOS, whose version `run.sh` gives as `${IPADOS}`, such as `26.5`.
 
 ## Offline, sessions and Google
 
