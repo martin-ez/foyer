@@ -127,6 +127,18 @@ test("a panel takes the keyboard's place, and gives it back", async ({ page }, t
   expect(await topOf(tools)).toBe(before);
 });
 
+test("the button that adds makes room for the toolbar while someone types, then comes back", async ({
+  page,
+}) => {
+  await goTo(page, "Garden");
+  const add = page.getByRole("button", { name: "Add something" });
+  await tapIn(page, "Nothing much");
+  await untilNothingMoves(page);
+  await expect(add).toBeHidden();
+  await stopTyping(page);
+  await expect(add).toBeVisible();
+});
+
 test("Undo in the toolbar takes back one thing at a time, and the keyboard stays", async ({
   page,
 }) => {
