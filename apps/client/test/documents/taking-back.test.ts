@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { holdMoving } from "../../src/documents/design/stillness";
 import { messages } from "../../src/documents/frame/messages";
 import { archiveSpace, bringBack } from "../../src/documents/household/archiving";
+import { deletePage } from "../../src/documents/household/deleting";
 import { followPages } from "../../src/documents/household/follow-pages";
 import { Paper } from "../../src/documents/writing/paper";
 import { PretendDevice, today } from "./pretend-device";
@@ -540,8 +541,25 @@ describe("taking back how a space is set", () => {
     expect(canTakeBack()).toBe(false);
   });
 
-  it("has nothing to take back when the colour it has is picked again", () => {
+  it("puts the icon back, and then a row emptied before it", () => {
+    writeLine("Oil");
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.type(id, "", 0);
+    vi.advanceTimersByTime(pause);
+    device.editor.stop();
+    device.editor.setSpaceIcon(garden, "tent");
+
+    device.editor.takeBack();
+    expect(device.found(garden)?.icon).toBe("");
+    device.editor.takeBack();
+    device.editor.stop();
+
+    expect(device.view.rowsIn(garden)).toMatchObject([{ line: { text: "Oil" } }]);
+  });
+
+  it("has nothing to take back when the colour or the icon it has is picked again", () => {
     device.editor.setSpaceColour(garden, "teal");
+    device.editor.setSpaceIcon(garden, null);
 
     expect(canTakeBack()).toBe(false);
   });
@@ -945,5 +963,56 @@ describe("taking back archiving a space, and bringing one back", () => {
     device.editor.takeBack();
 
     expect(isArchived()).toBe(false);
+  });
+});
+
+describe("deleting an item from its own page", () => {
+  const shed = newId();
+  const roof = newId();
+  let stop: () => void;
+
+  beforeEach(() => {
+    stop = followPages(device.household, device.places, device.opened);
+    const inHome = { parentId: device.home, position: "a5" };
+    const inShed = { parentId: shed, position: "a5" };
+    device.make(change({ case: "itemCreate", value: { itemId: shed, title: "Shed", ...inHome } }));
+    device.make(change({ case: "itemCreate", value: { itemId: roof, title: "Roof", ...inShed } }));
+    device.places.open(shed, "row");
+    device.places.open(roof, "row");
+  });
+  afterEach(() => stop());
+
+  const openPages = () => device.places.place.get().trail.map(({ id }) => id);
+  const deleteIt = (id: string) => deletePage(device.editor, device.household, device.places, id);
+
+  it("goes back to the page above, and Undo in the message opens it again", () => {
+    deleteIt(roof);
+    expect(openPages()).toEqual([device.home, shed]);
+    expect(device.found(roof)).toBeUndefined();
+    expect(messages.shown.get()?.words).toBe("“Roof” is deleted");
+
+    messages.take();
+
+    expect(openPages()).toEqual([device.home, shed, roof]);
+    expect(device.found(roof)?.title).toBe("Roof");
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("closes what was open inside it too, and Undo opens both again", () => {
+    deleteIt(shed);
+    expect(openPages()).toEqual([device.home]);
+
+    messages.take();
+
+    expect(openPages()).toEqual([device.home, shed, roof]);
+  });
+
+  it("goes back from another place to where the item was, once Undo brings it back", () => {
+    deleteIt(roof);
+    device.places.goTo([{ id: "today", way: "place" }]);
+
+    messages.take();
+
+    expect(openPages()).toEqual([device.home, shed, roof]);
   });
 });

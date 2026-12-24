@@ -17,7 +17,8 @@ import type { Hue } from "../design/colours";
 import { type ItemIcon, itemIcons } from "../design/icons";
 import type { Mark } from "../design/mark";
 import type { Details } from "../frame/details";
-import { dayOfWords, isLate, repeatWords, timeWords, whenWords } from "./date-words";
+import { dayOfWords, isLate, timeWords, whenWords } from "./date-words";
+import { repeatWords } from "./repeat-words";
 import type { Clock, HouseholdView } from "./view";
 
 /** A list an item is in: one that mixes spaces, or the page where it lives. */
@@ -65,6 +66,7 @@ export function itemFacts(
       when: when ? whenWords(when, clock) : "",
       late: when !== null && isLateTask(item, when, tick, clock),
       list,
+      today: clock.today,
     }),
   };
 }
@@ -96,6 +98,7 @@ export function datedFacts(
       when: words,
       late: isLateTask(item, when, tick, clock),
       list: "mixed",
+      today: clock.today,
     }),
   };
 }
@@ -127,9 +130,15 @@ export function hueOf(view: HouseholdView, spaceId: string): Hue {
   return isSpaceColour(colour) ? colour : "inbox";
 }
 
-/** The icon someone picked for an item, or null for none, or one this app doesn't know. */
+/** The icon someone picked for an item or a space, or null for none, or one this app doesn't know. */
 export function iconOf({ icon }: Pick<Item, "icon">): ItemIcon | null {
   return icon in itemIcons ? (icon as ItemIcon) : null;
+}
+
+/** The icon someone picked for a space, or null for one that shows its tab. */
+export function iconOfSpace(view: HouseholdView, spaceId: string): ItemIcon | null {
+  const space = view.item(spaceId);
+  return space ? iconOf(space) : null;
 }
 
 /** What a link to an item says. A device can't tell an item that was deleted from one its member
@@ -192,9 +201,9 @@ function isLateTask(item: Item, when: WhenValue, tick: Tick | null, clock: Clock
 function detailsOf(
   view: HouseholdView,
   item: Item,
-  { when, late, list }: { when: string; late: boolean; list: List },
+  { when, late, list, today }: { when: string; late: boolean; list: List; today: string },
 ): Details {
-  const often = item.budget ? oftenWords(item.repeat) : repeatWords(item.repeat);
+  const often = item.budget ? oftenWords(item.repeat) : repeatWords(item, today);
   const space = { name: spaceName(view, item.spaceId), hue: hueOf(view, item.spaceId) };
   return {
     ...(when ? { when } : {}),

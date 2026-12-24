@@ -166,8 +166,7 @@ export function Pages({
         up,
         far: deeper.length > shallower.length + 1,
       };
-      const isElsewhere = opened?.way === "link" || opened?.way === "listed";
-      return isElsewhere ? linkStage(setting) : openingStage(setting);
+      return opened?.way === "link" ? linkStage(setting) : openingStage(setting);
     },
     [partsOf, colours],
   );

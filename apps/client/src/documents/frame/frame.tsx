@@ -1,12 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Grain, grain } from "../design/grain";
@@ -18,7 +10,7 @@ import { paces } from "../design/tokens";
 import { clipped, inertWhen } from "../design/views";
 import { AddButton } from "./add-button";
 import { fitOf, wideLayout } from "./columns";
-import { covered, coveredWhole } from "./covered";
+import { coveredWhole } from "./covered";
 import { fingerHolds } from "./finger";
 import { FrameContext, type FrameParts } from "./frame-context";
 import type { Key, PageKey } from "./key";
@@ -28,7 +20,7 @@ import { MessageView } from "./message-view";
 import { messages } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
 import { OverPageInUse } from "./over-page";
-import { PageCards } from "./page-card";
+import { closesColumnCard, PageCards } from "./page-card";
 import { followKeys } from "./page-keys";
 import { Pages, type PagesHandle } from "./pages";
 import type { Places } from "./places";
@@ -110,14 +102,13 @@ export function Frame({ library, places }: { library: Library; places: Places })
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
   const [root] = trail;
   const adds = root.id !== "settings";
-  const isWriting = useSyncExternalStore(covered.follow, () => covered.get() > 0);
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
         <Grain />
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           {isWide ? (
-            <View style={styles.beside}>
+            <View {...closesColumnCard} style={styles.beside}>
               <WideMenu shows={wideLayout(trail, width, beside).menu} />
             </View>
           ) : (
@@ -136,7 +127,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
               <Pages ref={pages}>
                 <OverPageInUse>
                   <AddButton
-                    shown={adds && !menu.inSight && !isWriting}
+                    shown={adds && !menu.inSight}
                     onPress={() => library.add(places.inUse.get())}
                   />
                 </OverPageInUse>

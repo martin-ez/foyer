@@ -13,6 +13,7 @@ import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { type Canvas, letGo, PictureCanvas, type Ready, readyToShow, show } from "./canvas";
 import { coloursIn, type Hue, pigmentOf } from "./colours";
 import { useDesign } from "./design";
+import { MeetsAbove } from "./meets-above";
 import { Motion } from "./motion";
 import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
@@ -55,8 +56,14 @@ export function usePreparePaint(): (seed: string, hue: Hue) => void {
 /** The watercolour along the top of a place or a space. `seed` decides its shapes, so the same
  *  place always looks the same. */
 export function PlacePaint({ seed, hue }: { seed: string; hue: Hue }) {
-  const { dark } = useDesign();
-  return <PaintedView painting={bandOf(seed, hue, dark)} />;
+  const { colours, dark } = useDesign();
+  const top = useTopOfPaint(seed, hue);
+  return (
+    <>
+      <PaintedView painting={bandOf(seed, hue, dark)} />
+      <MeetsAbove colour={top ?? colours.paper} />
+    </>
+  );
 }
 
 /** The colour the watercolour of a place or a space has at the top of a screen whose device draws
@@ -75,14 +82,19 @@ export function useTopOfPaint(seed: string, hue: Hue): string | null {
 
 /** The watercolour behind the way to sign in, which reaches down almost half of the screen. */
 export function OpeningPaint() {
-  const { dark } = useDesign();
+  const { colours, dark } = useDesign();
   const painting: Painting = { ...bandOf("foyer", "today", dark), look: "blooms" };
-  return <PaintedView painting={painting} style={styles.halfway} />;
+  return (
+    <>
+      <PaintedView painting={painting} style={styles.halfway} />
+      <MeetsAbove colour={colours.paper} />
+    </>
+  );
 }
 
 /** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. */
 export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boolean }) {
-  const { dark } = useDesign();
+  const { colours, dark } = useDesign();
   const rich = useRef<Motion>(null);
   rich.current ??= new Motion(done ? 1 : 0);
   useLayoutEffect(() => rich.current?.to(done ? 1 : 0, paces.richer), [done]);
@@ -93,6 +105,7 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
       <MovedView motion={rich.current} look={richer} style={styles.over}>
         <PaintedView painting={{ ...of, dab: ticked }} />
       </MovedView>
+      <MeetsAbove colour={colours.paper} />
     </>
   );
 }

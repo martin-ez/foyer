@@ -53,7 +53,7 @@ export function opensWithEnter(_: () => void): ViewProps {
   return {};
 }
 
-/** Turns with a key what has the role of a switch, which iPadOS does by itself. */
+/** Turns with a key what has the role of a switch or a radio, which iPadOS does by itself. */
 export function turnsWithSpace(_: () => void): ViewProps {
   return {};
 }

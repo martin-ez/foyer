@@ -43,6 +43,8 @@ export const paces = {
   message: { duration: 200, curve: curves.settle },
   /** The title taking its place in the bar. */
   bar: { duration: 200, curve: curves.fade },
+  /** A phone's status bar taking the colour of the page that comes under it. */
+  top: { duration: 300, curve: curves.fade },
   /** A tick being drawn. */
   tick: { duration: 220, curve: curves.fade },
   /** The parts of the Budget's strip taking their new sizes. */
@@ -66,6 +68,10 @@ export const paces = {
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
 } satisfies Record<string, Pace>;
+
+/** How long a button is held before it runs on by itself, and how long each step takes from then on,
+ *  in milliseconds. */
+export const running = { after: 400, each: 90 } as const;
 
 /** One part of a longer move: how long after the move starts it does, and its pace. */
 export type Part = { after: number; pace: Pace };
@@ -204,13 +210,13 @@ const kinds = {
   tool: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   toolSet: { face: gabarito, size: 15, line: 22, weight: 700, colour: "ink" },
   /** What someone can choose that's explained under it, and the explanation. */
-  explained: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
-  explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "strong" },
-  /** The name of a colour under it. */
-  colourName: { face: gabarito, size: 14, line: 18, weight: 500, colour: "ink" },
-  /** What a panel asks before it does something, and what would happen then. */
-  asked: { face: gabarito, size: 19, line: 25, weight: 600, colour: "ink" },
-  happens: { face: shantell, size: 16, line: 24, weight: 450, colour: "strong" },
+  explained: { face: gabarito, size: 16, line: 21, weight: 500, colour: "ink" },
+  explanation: { face: gabarito, size: 13, line: 18, weight: 400, colour: "label" },
+  /** What a card shows, beside the way back to what it showed first. */
+  cardTitle: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  /** What a card asks before it does something, and what would happen then. */
+  asked: { face: gabarito, size: 17, line: 23, weight: 600, colour: "ink" },
+  happens: { face: shantell, size: 15, line: 22, weight: 450, colour: "strong" },
   /** What a field of a panel is, what it says, and what it says once it's set. */
   fieldName: { face: gabarito, size: 12, line: 16, weight: 400, colour: "label" },
   field: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
@@ -218,6 +224,9 @@ const kinds = {
   /** What someone can pick in a panel, and the name of the month it shows. */
   choice: { face: gabarito, size: 16, line: 22, weight: 500, colour: "ink" },
   month: { face: gabarito, size: 16, line: 22, weight: 600, colour: "ink" },
+  /** What someone puts together in a panel, said in words, and a number that goes up and down. */
+  putTogether: { face: gabarito, size: 16, line: 21, weight: 700, colour: "ink" },
+  stepped: { face: gabarito, size: 17, line: 22, weight: 700, colour: "ink" },
   /** What a panel offers beside, such as "Today". */
   beside: { face: gabarito, size: 14, line: 20, weight: 600, colour: "ink" },
   /** What a part of a panel is about, such as when something starts. */
@@ -251,7 +260,7 @@ const kinds = {
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
   /** The initial of someone who's writing. */
   writerInitial: { face: gabarito, size: 12, line: 22, weight: 700, colour: "onInk" },
-  /** Under a large mark that's pressed, such as a space to send something to. */
+  /** Under a large mark that's pressed, such as a colour or a space to send something to. */
   underMark: { face: gabarito, size: 13, line: 16, weight: 500, colour: "ink" },
   /** How many rows are chosen. */
   chosenCount: { face: gabarito, size: 15, line: 22, weight: 500, colour: "ink" },
@@ -401,8 +410,8 @@ export const sizes = {
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
   /** A colour a space can have, and a choice that's explained. */
-  colour: 100,
-  explained: 72,
+  colour: 72,
+  explained: 58,
   /** A space to send something to, and what can be done with the rows someone chose. */
   spaceTile: 74,
   tile: 56,
@@ -413,10 +422,6 @@ export const sizes = {
 
 /** How wide a window is, in points, once it shows documents side by side: two of them, and three. */
 export const widths = { two: 700, three: 1280 } as const;
-
-/** The least width of a page, or of a phone's screen, that has room for the words of all the tools
- *  of a space. */
-export const spaceToolsWidth = 480;
 
 /** The sizes and the space a column of a wide screen has in place of those of a page that fills a
  *  phone. */
@@ -504,8 +509,6 @@ export const radii = {
   openedPicture: 10,
   /** Tools, and what can be picked in a panel. */
   tool: 12,
-  /** A colour, or a choice that's explained. */
-  choice: 14,
   /** The strip of the Budget, its parts, and the bars of its rows. */
   strip: 12,
   part: 7,
@@ -532,6 +535,8 @@ export const lines = {
   strong: 2,
   /** The arrow at the end of a row that leads to a page. */
   leading: 2.2,
+  /** The three dots that open what's rarely done to a page. */
+  dots: 2.8,
   /** Pictures between words, which are small. */
   small: 3,
   /** A mark that's a picture, such as an event's own icon. */
@@ -579,6 +584,8 @@ export const watercolour = {
   band: { width: 390, height: 190 },
   dab: { width: 210, height: 130 },
   under: 47,
+  /** How far down a page the colour that the device draws above it reaches, ever paler. */
+  meets: 32,
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0 },
   ticked: { boost: 0.75, core: 0.13 },

@@ -3,7 +3,7 @@ import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Circle, Drawing, Letters, Path, Rect } from "./drawing";
-import { itemIcons } from "./icons";
+import { type ItemIcon, itemIcons } from "./icons";
 import type { Mark } from "./mark";
 import { type Motion, useMotionTo } from "./motion";
 import { track } from "./moved-look";
@@ -122,9 +122,42 @@ export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
   );
 }
 
+/** What stands for a space wherever it has a row or a button of its own: the icon someone picked for
+ *  it, in its colour, or its tab without one. As large as in a row, as on the strip of a wide screen's
+ *  menu, or as where something is sent to a space. */
+export function SpaceMark({
+  icon,
+  hue,
+  size = "tall",
+}: {
+  icon: ItemIcon | null;
+  hue: Hue;
+  size?: keyof typeof spaceIcons;
+}) {
+  const { colours, grow } = useDesign();
+  if (!icon) return <SpaceTab hue={hue} size={size} />;
+  const width = grow(spaceIcons[size]);
+  return (
+    <Drawing width={width} height={width} box={[24, 24]}>
+      <Path d={itemIcons[icon]} stroke={colours.hues[hue].mark} strokeWidth={lines.strong} />
+    </Drawing>
+  );
+}
+
+const spaceIcons = { strip: 22, tall: 20, large: 24 };
+
 /** The tab of a space, in its colour, as large as where it's used: beside a detail, in the menu, on a
- *  tool, where something is sent to a space, or where its colour is picked. */
-export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeof tabs }) {
+ *  tool, where something is sent to a space, or where its colour is picked. Light when it's
+ *  `onInk`. */
+export function SpaceTab({
+  hue,
+  size = "small",
+  onInk = false,
+}: {
+  hue: Hue;
+  size?: keyof typeof tabs;
+  onInk?: boolean;
+}) {
   const { colours } = useDesign();
   const { grow } = useDesign();
   const { width, height, round } = tabs[size];
@@ -138,7 +171,7 @@ export function SpaceTab({ hue, size = "small" }: { hue: Hue; size?: keyof typeo
         borderBottomLeftRadius: left,
         borderTopRightRadius: right,
         borderBottomRightRadius: right,
-        backgroundColor: colours.hues[hue].own,
+        backgroundColor: onInk ? colours.onInk : colours.hues[hue].own,
       }}
     />
   );
@@ -150,7 +183,7 @@ const tabs = {
   tall: { width: 12, height: 18, round: 1.5 },
   tool: { width: 10, height: 15, round: 1.5 },
   large: { width: 17, height: 25, round: 2 },
-  swatch: { width: 24, height: 36, round: 3 },
+  swatch: { width: 18, height: 27, round: 1.5 },
 };
 
 /** The small arrow of what people change outside Foyer, in the colour `tone` names. */

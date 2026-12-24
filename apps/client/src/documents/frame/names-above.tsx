@@ -14,8 +14,9 @@ import { namedAbove } from "./trail";
 type Above = { id: string; index: number; name: string };
 
 /** The names of the pages above the one someone is on, as plain words that go back to each. When
- *  they don't fit, the ones after the first fold into a "…" that lists them. */
-export function NamesAbove() {
+ *  they don't fit, the ones after the first fold into a "…" that lists them. There's less room in a
+ *  bar that `hasEnd`. */
+export function NamesAbove({ hasEnd }: { hasEnd: boolean }) {
   const { places, library } = useFrame();
   const trail = use(PageTrailContext);
   const design = useDesign();
@@ -23,12 +24,12 @@ export function NamesAbove() {
   const { width } = useWindowDimensions();
   const online = useStore(library.connection.online);
   const [listing, setListing] = useState(false);
-  const { grow } = design;
+  const { grow, sizes } = design;
   const named = namedAbove(trail).map((step): Above => {
     return { ...step, name: library.factsOf(step.id, trail[step.index + 1]?.id)?.name ?? "" };
   });
   const { first, folded, last } = fitNames(named, {
-    room: width - grow(online ? 78 : 178),
+    room: width - grow(online ? 78 : 178) - (hasEnd ? sizes.touch : 0),
     gap: grow(23),
     fold: grow(24),
     widthOf: ({ name }) => {

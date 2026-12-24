@@ -35,11 +35,14 @@ export function designFor(dark: boolean, { textScale: scale, top, bottom }: Devi
     sizes: grown(sizes, grow),
     radii: grown(radii, grow),
     lines: { ...grown(lines, grow), hair: lines.hair },
-    /** How much of the page's top and bottom to keep clear, and where its paint starts. */
+    /** How much of the page's top and bottom to keep clear, where its paint starts, and whether
+     *  the device leaves no page under what it draws at the top, so that the paint has to meet a
+     *  plain colour there. */
     edges: {
       top: Math.max(top, edges.top),
       bottom: Math.max(bottom, edges.bottom),
       paint: Math.min(0, Math.max(top, edges.top) - watercolour.under),
+      isPlainAbove: top === 0,
     },
     /** The columns of a wide screen, and how much of its top and bottom stays clear around them, in
      *  whole points, so the lines around two columns meet. */
@@ -75,7 +78,7 @@ export function designOnColumn(design: Design, hue: Hue, level: number): Design 
     text: textIn(colours, scale, "column"),
     sizes: { ...design.sizes, ...grown(columnSizes, grow) },
     spacing: { ...design.spacing, ...grown(columnSpacing, grow) },
-    edges: { top: 0, bottom: design.beside.add, paint: 0 },
+    edges: { top: 0, bottom: design.beside.add, paint: 0, isPlainAbove: false },
   };
   made.set(paper, onColumn);
   return onColumn;

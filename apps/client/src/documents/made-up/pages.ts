@@ -3,7 +3,7 @@ import type { Hue } from "../design/colours";
 import type { ItemIcon } from "../design/icons";
 
 /** A made-up space. `mine` says nobody else sees it. */
-export type Space = { id: string; name: string; hue: Hue; mine?: boolean };
+export type Space = { id: string; name: string; hue: Hue; icon: ItemIcon; mine?: boolean };
 
 /** A made-up item. `day` is a day of December 2026, on whose 21st the pages are written, and
  *  `lasts` how long it takes, in minutes. One that takes several days lasts until its `lastDay`, and
@@ -31,10 +31,10 @@ export type Line =
 export const today = 21;
 
 export const spaces: Space[] = [
-  { id: "home", name: "Home", hue: "terracotta" },
-  { id: "xmas", name: "Christmas", hue: "berry" },
-  { id: "garden", name: "Garden", hue: "sage" },
-  { id: "kyoto", name: "Kyoto trip", hue: "teal", mine: true },
+  { id: "home", name: "Home", hue: "terracotta", icon: "house" },
+  { id: "xmas", name: "Christmas", hue: "berry", icon: "tree-pine" },
+  { id: "garden", name: "Garden", hue: "sage", icon: "flower-2" },
+  { id: "kyoto", name: "Kyoto trip", hue: "teal", icon: "plane", mine: true },
 ];
 
 export const items: Item[] = [

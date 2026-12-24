@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
-import { ItemMark, SpaceTab } from "../design/marks";
+import { ItemMark, SpaceMark } from "../design/marks";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
@@ -11,7 +11,7 @@ import { useIsOpened } from "../frame/parts";
 import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
-import { itemFacts, spaceName } from "../household/item-facts";
+import { iconOf, itemFacts, spaceName } from "../household/item-facts";
 import { useEditor } from "./editor-context";
 
 /** Something that lives elsewhere, as a row: its own mark, its name underlined in its space's
@@ -44,6 +44,7 @@ export function LinkedItem({
       ...itemFacts(view, found, { clock, since }),
       name: isSpace ? space : found.title,
       isSpace,
+      icon: iconOf(found),
       space,
     };
   });
@@ -58,7 +59,7 @@ export function LinkedItem({
       <View style={styles.item}>
         {item.isSpace ? (
           <View style={styles.tab}>
-            <SpaceTab hue={item.hue} size="tall" />
+            <SpaceMark icon={item.icon} hue={item.hue} />
           </View>
         ) : (
           <ItemMark mark={item.mark} hue={item.hue} ticking={ticking.motion} {...ticked} />

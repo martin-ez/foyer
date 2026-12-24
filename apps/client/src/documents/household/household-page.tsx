@@ -15,6 +15,8 @@ import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
 import { SortAll } from "../moving/sort-all";
+import { ItemMenu } from "../page-menu/item-menu";
+import { SpaceMenu } from "../page-menu/space-menu";
 import { LimitsPage } from "../settings/limits-page";
 import { OtherCalendarsPage } from "../settings/other-calendars-page";
 import { settingsIds } from "../settings/pages";
@@ -26,11 +28,12 @@ import { useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { useClock } from "./clock";
-import { repeatWords, whenWords } from "./date-words";
+import { whenWords } from "./date-words";
 import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
-import { hueOf, itemFacts, spaceName } from "./item-facts";
+import { hueOf, iconOfSpace, itemFacts, spaceName } from "./item-facts";
 import { hoursOfToday } from "./library";
+import { repeatWords } from "./repeat-words";
 import { TodayPage } from "./today-page";
 
 /** The page `id` of the household: a place everyone has, a day of the calendar, one of the Budget's
@@ -84,22 +87,27 @@ function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
 
 function SpacePage({ paper }: { paper: Paper }) {
   const { id } = paper;
+  const editor = useEditor();
   const household = useHousehold();
   const space = useView((view) => {
     const isInbox = id === view.inbox?.id;
-    const name = isInbox ? spaceName(view, id) : (view.item(id)?.title ?? "");
-    return { name, hue: hueOf(view, id), isInbox };
+    const item = view.item(id);
+    const name = isInbox ? spaceName(view, id) : (item?.title ?? "");
+    return { name, hue: hueOf(view, id), isInbox, isArchived: item?.space?.archived === true };
   });
   const at = { paper, id, parentId: "", isTitle: true };
   const typed = useTyped(id);
   const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
   const name = typed ?? writer?.typed?.text ?? space.name;
+  const waitsForName = editor.isNewSpace(id) && name.trim() === "";
+  const hasMenu = !space.isInbox && !space.isArchived && !waitsForName;
   return (
     <PlacePage
       seed={paper.pageId}
       name={name}
       hue={space.hue}
       nameless="Name this space"
+      end={hasMenu ? <SpaceMenu spaceId={id} /> : undefined}
       field={
         space.isInbox ? undefined : (
           <TypingField at={at} shown={name} kind="placeTitle" label="Name of this space" />
@@ -124,9 +132,14 @@ function OneItem({ paper }: { paper: Paper }) {
     if (!item) return null;
     const facts = itemFacts(view, item, { clock, since: paper.since });
     const dates = facts.when && whenWords(facts.when, clock, true);
-    const words = [dates ?? "", repeatWords(item.repeat)].filter(Boolean);
+    const words = [dates ?? "", repeatWords(item, clock.today)].filter(Boolean);
     const { spaceId, parentId } = item;
-    const space = { id: spaceId, name: spaceName(view, spaceId), hue: hueOf(view, spaceId) };
+    const space = {
+      id: spaceId,
+      name: spaceName(view, spaceId),
+      hue: hueOf(view, spaceId),
+      icon: iconOfSpace(view, spaceId),
+    };
     return { ...facts, words, parentId, space, isInbox: spaceId === view.inbox?.id };
   });
   const last = useRef(found);
@@ -152,6 +165,7 @@ function OneItem({ paper }: { paper: Paper }) {
         canWrite ? <TypingField at={at} shown={name} kind="itemTitle" label="Title" /> : undefined
       }
       onMark={() => editor.openFor(at, "icon")}
+      end={<ItemMenu at={at} task={task} space={space} />}
       {...(item.tickedBy === null ? {} : { tickedBy: household.penOf(item.tickedBy) })}
       {...(task ? { onTick: () => editor.tick(id, occurrence, item.tickedBy === null) } : {})}
       facts={

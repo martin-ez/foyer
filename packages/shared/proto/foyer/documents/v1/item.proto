@@ -40,7 +40,8 @@ message Item {
   // ISO 8601 date. Both are empty for everything else.
   string series_id = 10;
   string occurrence = 11;
-  // The name of the icon someone picked for it, such as "bicycle", or empty when nobody has.
+  // The name of the icon someone picked for it, such as "bicycle", or empty when nobody has. A space
+  // someone made can have one, shown in place of its tab. An Inbox and the Budget never do.
   string icon = 12;
   // The member who made it, and when, by their device's clock. Empty and unset for the Budget.
   string created_by = 13;
@@ -180,7 +181,8 @@ message OccurrenceSet {
   bool skipped = 4;
 }
 
-// Picks an item's icon, or with an empty one, goes back to none. The change made last wins.
+// Picks the icon of an item, or of a space, for everyone who sees it, or with an empty one, goes back
+// to none. The change made last wins. Refused for an Inbox and the Budget.
 message ItemSetIcon {
   string item_id = 1;
   // Lowercase letters, digits and hyphens, at most 40.
