@@ -50,6 +50,7 @@ export async function handleSignIn(request: Request): Promise<Response> {
   }
   if (url.pathname === "/auth/dev/remove-from-allowlist") return removeFromAllowlist(request, url);
   if (url.pathname === "/auth/dev/take-offline") return takeOffline(request, url);
+  if (url.pathname === "/auth/dev/end-sessions") return endSessions(request, url);
   if (request.method !== "GET") return new Response(null, { status: 405 });
   switch (url.pathname) {
     case "/auth/google":
@@ -149,6 +150,16 @@ async function takeOffline(request: Request, url: URL): Promise<Response> {
   }
   return inLocalHousehold(request, url, async (household) => {
     await householdNamed(household).takeOfflineLocally(email, seconds);
+    return new Response(null, { status: 204 });
+  });
+}
+
+async function endSessions(request: Request, url: URL): Promise<Response> {
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const email = url.searchParams.get("email") ?? "";
+  if (!email) return new Response("Give an email.", { status: 400 });
+  return inLocalHousehold(request, url, async (household) => {
+    await householdNamed(household).endSessionsLocally(email);
     return new Response(null, { status: 204 });
   });
 }

@@ -27,6 +27,11 @@ function takeOffline(email: string, seconds: string, url = localBackendUrl, meth
   return requestBackend(`${url}/auth/dev/take-offline?${query}`, { method });
 }
 
+function endSessions(email: string, url = localBackendUrl, method = "POST") {
+  const query = `email=${encodeURIComponent(email)}`;
+  return requestBackend(`${url}/auth/dev/end-sessions?${query}`, { method });
+}
+
 function connecting(token: string): Promise<Response> {
   return openConnection({ Authorization: `Bearer ${token}` });
 }
@@ -93,5 +98,41 @@ describe("taking a member offline locally", () => {
     expect(deployed.status).toBe(404);
     expect(asked.status).toBe(405);
     expect(await device.welcome()).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("ending a member's sessions locally", () => {
+  it("signs them out on every device, and nobody else", async () => {
+    const alexs = await signIn(alex);
+    const todays = await connect(alexs.token);
+    const sams = await connect((await signIn(sam)).token);
+
+    const ended = await endSessions(alex);
+
+    expect(ended.status).toBe(204);
+    expect((await todays.closed).code).toBe(signedOutCloseCode);
+    const again = await Device.connect(alexs.token);
+    expect((await again.closed).code).toBe(signedOutCloseCode);
+    expect(await sams.pull(0)).toBeDefined();
+  });
+
+  it("lets them sign in again", async () => {
+    await signIn(alex);
+    await endSessions(alex);
+
+    const device = await connect((await signIn(alex)).token);
+
+    expect(await device.pull(0)).toBeDefined();
+  });
+
+  it("isn't there on a deployed backend, and takes only a POST with an email", async () => {
+    const { token } = await signIn(alex);
+
+    const deployed = await endSessions(alex, backendUrl);
+    const asked = await endSessions(alex, localBackendUrl, "GET");
+    const without = await endSessions("");
+
+    expect([deployed.status, asked.status, without.status]).toEqual([404, 405, 400]);
+    expect(await (await connect(token)).pull(0)).toBeDefined();
   });
 });
