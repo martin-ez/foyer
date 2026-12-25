@@ -1,5 +1,5 @@
 # How do people sign in, and how long do they stay signed in?
-Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051, #1053, #1059 and #1246
+Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051, #1053, #1059, #1061 and #1246
 
 **Applies when:** signing people in or out, letting a program act as someone, checking who makes a call or opens the sync connection, storing anything about sessions or connections, or asking Google for anything about a person.
 
@@ -30,7 +30,7 @@ Decided in #8, #12, #25, #89, #291, #401, #748, #1034, #1051, #1053, #1059 and #
   - **The key** is `foyer_` and 32 random bytes, and goes with every call as `Authorization: Bearer`, so a cloud environment can add it without the agent seeing it. Only its SHA-256 hash is kept.
   - **It stops working** when its member removes the connection, after 90 days without use, at once when their email leaves the allowlist, and at a restore, which ends every connection.
   - **It can't** make, list, remove or bring back connections, or touch the Shortcut's key: those calls take only a member's session.
-  - **Removing a connection** happens at once, and can be undone. Its row stays for 30 days, marked as removed, so that what it did can still be taken back, which #1061 builds.
+  - **Removing a connection** happens at once, and can be undone. Its row stays for 30 days, marked as removed, so that what it did can still be taken back (`how-does-the-command-line-work.md`).
   - **Its days** are those of the time zone of the browser that approved it, so "today" is the member's own on a server elsewhere.
   - **All connections together get a share of each day,** by UTC: 5,000 requests, 20,000 rows written and 1 million rows read. Past any of them, calls are refused until the day ends, and people's own aren't. They're first guesses, kept together in `connectionsShare`, in `apps/server/src/connections.ts`.
   - **Three tables,** never sent to a device: `connections` (`id`, `member_id`, `name`, `key_hash`, `time_zone`, `created_at`, `last_used_at` to within a minute, `removed_at`), `connection_requests` for the codes that wait (`code`, `name`, `key_hash`, `expires_at`, `declined`), and `connection_usage`, with what they used today.

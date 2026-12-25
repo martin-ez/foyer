@@ -7,12 +7,7 @@ import "foyer/api/v1/document.proto";
 
 // Finds, opens and changes items: tasks, pages, events, bills and spaces. Its calls take a
 // connection's key and fail as AuthService says. What the member can't see is as if it didn't exist.
-//
-// A call that changes something is one action, for all the items it names or for none. It carries an
-// id the caller made for it, a UUID version 7, or empty for one Foyer makes: sent again with the same
-// id, it isn't done again, and gives the answer as things are now. HistoryService takes it back. It
-// fails as not found for an id the member sees no item with, as an invalid argument for a value that
-// can't be, and as a failed precondition, which says why, for a change Foyer refuses.
+// Those that change something are actions, as Action says.
 service ItemService {
   // Finds what has the words, or is close to them in meaning, in one list ranked as the app ranks
   // it, best first, with what's archived last.
@@ -96,7 +91,7 @@ message Dating {
 }
 
 message ItemServiceAddRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   // One line of plain text. A date in it is never read.
   string title = 2;
@@ -122,7 +117,7 @@ message ItemServiceAddResponse {
 }
 
 message ItemServiceSetRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   // The items to change, or only one with a title.
   repeated string ids = 2;
@@ -154,7 +149,7 @@ message ItemServiceSetResponse {
 }
 
 message SkipRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
   // A day they're on.
@@ -167,7 +162,7 @@ message SkipResponse {
 }
 
 message TickRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
   // For tasks that repeat, a day they're on, or empty for the date they're on now.
@@ -181,7 +176,7 @@ message TickResponse {
 }
 
 message UntickRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
   // For tasks that repeat, the day that was ticked, or empty for the last one that was.
@@ -195,7 +190,7 @@ message UntickResponse {
 }
 
 message ItemServiceMoveRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   // The items, which go one after another in this order.
   repeated string ids = 2;
@@ -215,7 +210,7 @@ message ItemServiceMoveResponse {
 }
 
 message ItemServiceDeleteRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
 }

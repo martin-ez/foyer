@@ -6,7 +6,7 @@ import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 
 // Works with the lines of documents. Its calls take a connection's key and fail as AuthService says.
-// Those that change something are actions, as ItemService says.
+// Those that change something are actions, as Action says.
 service LineService {
   // Returns the picture a line shows. Fails as not found when there's no such line, or the member
   // can't see it, and as a failed precondition for a line that isn't a picture, or one whose file is
@@ -39,7 +39,7 @@ message GetPictureResponse {
 }
 
 message LineServiceAddRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   // The document to write in, as ItemServiceAddRequest.in says. It can be left out with `beside`.
   string in = 2;
@@ -65,7 +65,7 @@ message LineServiceAddResponse {
 }
 
 message LineServiceSetRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   // The lines to change, or only one with a text.
   repeated string ids = 2;
@@ -84,7 +84,7 @@ message LineServiceSetResponse {
 }
 
 message ConvertRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
   // Whether to make them tasks, rather than pages.
@@ -97,7 +97,7 @@ message ConvertResponse {
 }
 
 message LineServiceMoveRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   // The lines, which go one after another in this order.
   repeated string ids = 2;
@@ -122,7 +122,7 @@ message LineServiceMoveResponse {
 }
 
 message LineServiceDeleteRequest {
-  // As ItemService says.
+  // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
 }

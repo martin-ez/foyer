@@ -48,8 +48,7 @@ const doneBefore: Record<string, string[]> = {
 
 const anyId = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/g;
 
-/** Text with each id that was made just now replaced by the one that help has in its place. */
-function withIdsOf(answer: string, text: string, known: ReadonlySet<string>): string {
+function withNewIdsAsInHelp(answer: string, text: string, known: ReadonlySet<string>): string {
   const inHelp = answer.match(anyId) ?? [];
   const made = new Map<string, string>();
   for (const [at, id] of (text.match(anyId) ?? []).entries()) {
@@ -60,9 +59,10 @@ function withIdsOf(answer: string, text: string, known: ReadonlySet<string>): st
   return text.replaceAll(anyId, (id) => made.get(id) ?? id);
 }
 
-/** Runs the commands that a command's examples come after, a minute apart, and gives each action's
- *  id beside the one the examples have for it. */
-async function runBefore(path: string, made: Computer): Promise<[real: string, inHelp: string][]> {
+async function actionIdsOfCommandsBefore(
+  path: string,
+  made: Computer,
+): Promise<[real: string, inHelp: string][]> {
   const before = doneBefore[path] ?? [];
   for (const line of before) {
     vi.setSystemTime(Date.now() + 60_000);
@@ -93,7 +93,7 @@ describe("the examples in the command's help", () => {
   it.each(examples)("$run answers what it says", async ({ path, run, answer }) => {
     const made = computer();
     if (path !== "auth login") expect((await made.run("foyer auth login")).code).toBe(0);
-    const given = [...household.given, ...(await runBefore(path, made))];
+    const given = [...household.given, ...(await actionIdsOfCommandsBefore(path, made))];
     const asReal = given.reduce((line, [real, inHelp]) => line.replaceAll(inHelp, real), run);
 
     const { code, written } = await made.run(asReal);
@@ -103,7 +103,7 @@ describe("the examples in the command's help", () => {
       codeIn(written) ? written.replaceAll(codeIn(written), codeIn(answer)) : written,
     );
     const known = new Set([...Object.values(ids), ...given.map(([, inHelp]) => inHelp)]);
-    expect(withIdsOf(answer, asInHelp, known)).toBe(`${answer}\n`);
+    expect(withNewIdsAsInHelp(answer, asInHelp, known)).toBe(`${answer}\n`);
     expect(code).toBe(0);
   });
 });

@@ -37,8 +37,7 @@ const storedActions = () =>
     sql.exec("SELECT id FROM connection_actions").toArray(),
   );
 
-/** Undoes the last thing the program did, and gives why it stays, or null. */
-async function undoLast(): Promise<string | null> {
+async function whyLastStaysOnUndo(): Promise<string | null> {
   const { history } = household.program;
   const [last] = (await history.list({ limit: 1 })).actions;
   return (await refusalOf(history.undo({ actionId: last?.id ?? "" })))?.message ?? null;
@@ -210,7 +209,7 @@ describe("undoing an action", () => {
       pass(1000);
       expect((await act()).action, `action ${index}`).toBeDefined();
       pass(1000);
-      expect(await undoLast(), `undoing action ${index}`).toBeNull();
+      expect(await whyLastStaysOnUndo(), `undoing action ${index}`).toBeNull();
       expect(await seen(), `after action ${index}`).toEqual(before);
     }
   });
@@ -220,7 +219,7 @@ describe("undoing an action", () => {
     const app = await OpenApp.open(alex);
     await program.items.add({ title: "Milk", in: home });
     await app.shows(() => expect(app.words(home)).toEqual(["Milk"]));
-    expect(await undoLast()).toBeNull();
+    expect(await whyLastStaysOnUndo()).toBeNull();
     await app.shows(() => expect(app.words(home)).toEqual([]));
   });
 
@@ -249,7 +248,7 @@ describe("an action that someone changed since", () => {
     const { alexes, sams, home } = household;
     const { bread } = await party();
     await make(alexes, change("lineSetText", { lineId: bread, text: "Rye bread" }));
-    expect(await undoLast()).toBe("It has changed since, so it stays.");
+    expect(await whyLastStaysOnUndo()).toBe("It has changed since, so it stays.");
     expect(await wordsIn(sams, home)).toEqual(["Milk", "Rye bread"]);
   });
 
@@ -257,18 +256,18 @@ describe("an action that someone changed since", () => {
     const { program, alexes, sams, home } = household;
     const { milk, bread } = await party();
     await make(alexes, change("itemTick", { tickId: newId(), itemId: milk }));
-    expect(await undoLast()).toBe("It has changed since, so it stays.");
+    expect(await whyLastStaysOnUndo()).toBe("It has changed since, so it stays.");
 
     await program.items.add({ title: "Dinner", in: home, page: true });
     await alexes.sync();
     const dinner = [...alexes.items.values()].find(({ title }) => title === "Dinner")?.id ?? "";
     await make(alexes, lineCreate(newId(), dinner, "At eight"));
-    expect(await undoLast()).toBe("It has changed since, so it stays.");
+    expect(await whyLastStaysOnUndo()).toBe("It has changed since, so it stays.");
     expect(await wordsIn(sams, dinner)).toEqual(["At eight"]);
 
     await program.lines.set({ ids: [bread], text: "Rye", was: "Bread" });
     await make(alexes, change("delete", { id: bread }));
-    expect(await undoLast()).toBe("member has deleted it since, so it stays.");
+    expect(await whyLastStaysOnUndo()).toBe("member has deleted it since, so it stays.");
   });
 
   it("says in Settings whether it stays for good", async () => {
@@ -288,7 +287,7 @@ describe("an action that someone changed since", () => {
     const { milk } = await party();
     await program.items.set({ ids: [milk], dating: { date: "2054-12-24" } });
     await make(alexes, change("itemSetTitle", { itemId: milk, title: "Oat milk" }));
-    expect(await undoLast()).toBeNull();
+    expect(await whyLastStaysOnUndo()).toBeNull();
     await sams.sync();
     expect(sams.items.get(milk)?.title).toBe("Oat milk");
     expect(sams.items.get(milk)?.when).toBeUndefined();
@@ -305,7 +304,7 @@ describe("an action that someone changed since", () => {
       code: Code.FailedPrecondition,
       message: `It has changed since with a later action: Renamed “Milk” to “Oats” (${later.action?.id}). Undo that one first.`,
     });
-    expect(await undoLast()).toBeNull();
+    expect(await whyLastStaysOnUndo()).toBeNull();
     await program.history.undo({ actionId: first?.id ?? "" });
   });
 
@@ -321,7 +320,7 @@ describe("an action that someone changed since", () => {
       alexes,
       change("occurrenceSet", { itemId: bins, occurrence, when: { starts: "2054-12-30" } }),
     );
-    expect(await undoLast()).toBe("It has changed since, so it stays.");
+    expect(await whyLastStaysOnUndo()).toBe("It has changed since, so it stays.");
 
     const { bread } = await party();
     pass(1000);
@@ -363,6 +362,6 @@ describe("an action that someone changed since", () => {
     );
     await program.items.move({ ids: [scarf], in: home });
     await make(alexes, change("delete", { id: box }));
-    expect(await undoLast()).toBe("What it was in is deleted. Bring that back first.");
+    expect(await whyLastStaysOnUndo()).toBe("What it was in is deleted. Bring that back first.");
   });
 });

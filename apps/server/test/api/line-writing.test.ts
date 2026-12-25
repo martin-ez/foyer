@@ -25,8 +25,7 @@ afterEach(async () => {
   await reset();
 });
 
-/** Writes lines of text in the party, and gives their ids. */
-async function linesOf(...texts: string[]): Promise<string[]> {
+async function idsOfLinesWritten(...texts: string[]): Promise<string[]> {
   const ids = texts.map(() => newId());
   await make(household.sams, ...ids.map((id, index) => lineCreate(id, party, texts[index] ?? "")));
   return ids;
@@ -65,7 +64,7 @@ describe("writing in a document", () => {
 
   it("shows it whole to someone writing in the same document, whose line stays theirs", async () => {
     const { program, alex } = household;
-    const [guests = ""] = await linesOf("Guests");
+    const [guests = ""] = await idsOfLinesWritten("Guests");
     const app = await OpenApp.open(alex);
     const writing = app.write(guests);
     writing.type("Guests: Ana", 11);
@@ -118,7 +117,7 @@ describe("writing in a document", () => {
 describe("changing a line", () => {
   it("changes its words when they're still what was read, or says what they are now", async () => {
     const { program, sams } = household;
-    const [guests = ""] = await linesOf(`Guests of the [](item:${party})`);
+    const [guests = ""] = await idsOfLinesWritten(`Guests of the [](item:${party})`);
     const read = `Guests of the [Party](item:${party})`;
 
     const { lines, action } = await program.lines.set({
@@ -137,7 +136,7 @@ describe("changing a line", () => {
 
   it("refuses words while anyone is writing there, its own member too, and says who", async () => {
     const { program, alex, sam, home } = household;
-    const [guests = "", food = ""] = await linesOf("Guests", "Food");
+    const [guests = "", food = ""] = await idsOfLinesWritten("Guests", "Food");
     const [alexs, samsOwn] = [await OpenApp.open(alex), await OpenApp.open(sam)];
     alexs.write(guests).type("Guests: Ana", 11);
     samsOwn.write(food).type("Food: goose", 11);
@@ -159,7 +158,7 @@ describe("changing a line", () => {
 
   it("changes what kind several are", async () => {
     const { program } = household;
-    const ids = await linesOf("Bread", "Butter");
+    const ids = await idsOfLinesWritten("Bread", "Butter");
     const changed = await program.lines.set({ ids, kind: LineKind.BULLET });
     expect(changed.action?.what).toBe("Changed 2 lines in Party");
     expect(changed.lines.map(({ kind }) => kind)).toEqual([LineKind.BULLET, LineKind.BULLET]);
@@ -168,7 +167,7 @@ describe("changing a line", () => {
 
   it("refuses what makes no sense, pictures, and links it would lose", async () => {
     const { program, alexes, sams } = household;
-    const [guests = "", food = ""] = await linesOf("Guests", "Food");
+    const [guests = "", food = ""] = await idsOfLinesWritten("Guests", "Food");
     const [secret, link, picture] = [newId(), newId(), newId()];
     await make(
       alexes,
@@ -201,7 +200,7 @@ describe("changing a line", () => {
 describe("converting, moving and deleting lines", () => {
   it("turns lines into tasks, or into a page with the rest inside", async () => {
     const { program, sams } = household;
-    const [bread = "", butter = "", leak = ""] = await linesOf(
+    const [bread = "", butter = "", leak = ""] = await idsOfLinesWritten(
       "Bread",
       "Butter",
       "The leak is back. The plumber comes on Monday.",
@@ -246,7 +245,7 @@ describe("converting, moving and deleting lines", () => {
 
   it("deletes lines, all or none", async () => {
     const { program, sams } = household;
-    const ids = await linesOf("Bread", "Butter");
+    const ids = await idsOfLinesWritten("Bread", "Butter");
     const refusal = await refusalOf(program.lines.delete({ ids: [...ids, newId()] }));
     expect(refusal?.code).toBe(Code.NotFound);
     expect(await wordsIn(sams, party)).toEqual(["Bread", "Butter"]);

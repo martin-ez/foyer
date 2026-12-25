@@ -4,9 +4,9 @@ import { Computer } from "./computer.ts";
 
 type Asked = { method: string; request: Record<string, unknown> };
 
-/** A computer whose Foyer answers each request with the next of these, or with the last one again.
- *  Null stands for a connection that drops. */
-function computerAnswered(...answers: (object | null)[]) {
+const connectionDrops = null;
+
+function computerAnsweredInTurn(...answers: (object | typeof connectionDrops)[]) {
   const asked: Asked[] = [];
   const waited: number[] = [];
   const computer = new Computer({
@@ -29,7 +29,7 @@ const action = { id: "a1", at: "2026-12-02T09:30:00Z", what: "Ticked “Milk”"
 
 describe("a command that changes something", () => {
   it("is one action with an id of its own", async () => {
-    const { computer, asked } = computerAnswered({ action });
+    const { computer, asked } = computerAnsweredInTurn({ action });
     await computer.run("foyer item tick 1 2");
     await computer.run("foyer item tick 1 2");
     const [one, other] = asked.map(({ request }) => String(request.actionId));
@@ -38,8 +38,8 @@ describe("a command that changes something", () => {
   });
 
   it("is sent again as the same action when the connection drops", async () => {
-    const { computer, asked, waited } = computerAnswered(
-      null,
+    const { computer, asked, waited } = computerAnsweredInTurn(
+      connectionDrops,
       { code: "unavailable", message: "Foyer is starting again." },
       { action },
     );
@@ -52,10 +52,10 @@ describe("a command that changes something", () => {
   });
 
   it.each([
-    [null, "Foyer can't be reached at https://foyer.example. Check the connection."],
+    [connectionDrops, "Foyer can't be reached at https://foyer.example. Check the connection."],
     [{ code: "unavailable", message: "Foyer is starting again." }, "Foyer is starting again."],
   ])("says that it may have been done when it's never answered: %j", async (answer, why) => {
-    const { computer, asked } = computerAnswered(answer);
+    const { computer, asked } = computerAnsweredInTurn(answer);
     const { code, written } = await computer.run("foyer item delete 1");
     expect(code).toBe(6);
     expect(written).toBe(
@@ -65,13 +65,16 @@ describe("a command that changes something", () => {
   });
 
   it("isn't sent again when it's refused", async () => {
-    const { computer, asked } = computerAnswered({ code: "failed_precondition", message: "No." });
+    const { computer, asked } = computerAnsweredInTurn({
+      code: "failed_precondition",
+      message: "No.",
+    });
     expect((await computer.run("foyer item set 1 --task")).code).toBe(4);
     expect(asked).toHaveLength(1);
   });
 
   it("says when it changed nothing", async () => {
-    const { computer } = computerAnswered({ items: [{ id: "1", title: "Milk" }] });
+    const { computer } = computerAnsweredInTurn({ items: [{ id: "1", title: "Milk" }] });
     const { printed } = await computer.run("foyer item tick 1");
     expect(printed).toContain("Nothing changed, since it was like that already.");
   });
@@ -87,7 +90,7 @@ describe("a command that changes something", () => {
     ["foyer history undo 1", "not_found", 4, "foyer history list"],
     ["foyer history undo 1", "failed_precondition", 4, "foyer help undo"],
   ])("gives why %s fails with %s, and what to run next", async (line, code, exitCode, next) => {
-    const { computer } = computerAnswered({ code, message: "Because of this." });
+    const { computer } = computerAnsweredInTurn({ code, message: "Because of this." });
     const { written, ...ran } = await computer.run(line);
     expect({ code: ran.code, written }).toEqual({
       code: exitCode,
@@ -114,7 +117,7 @@ describe("what a command asks for", () => {
     ["foyer line set 1 --kind small-heading", { ids: ["1"], kind: "LINE_KIND_SMALL_HEADING" }],
     ['foyer line set 1 --text "- A" --was=--B', { ids: ["1"], text: "- A", was: "--B" }],
   ])("is what was typed: %s", async (line, request) => {
-    const { computer, requests } = computerAnswered({});
+    const { computer, requests } = computerAnsweredInTurn({});
     expect((await computer.run(line)).code).toBe(0);
     expect(requests()).toEqual([request]);
   });
@@ -124,20 +127,20 @@ describe("what a command asks for", () => {
     ["foyer line add - Bread --in 1", "- Bread"],
     ['foyer line add --in 1 "-5 degrees outside"', "-5 degrees outside"],
   ])("takes text that starts with a dash: %s", async (line, markdown) => {
-    const { computer, requests } = computerAnswered({});
+    const { computer, requests } = computerAnsweredInTurn({});
     expect((await computer.run(line)).code).toBe(0);
     expect(requests()).toEqual([{ in: "1", markdown }]);
   });
 
   it.each(["plan.md", "-"])("reads a whole text from %s", async (file) => {
-    const { computer, requests } = computerAnswered({});
+    const { computer, requests } = computerAnsweredInTurn({});
     computer.files.set(file, "# Plan\n- [ ] Bread\n");
     await computer.run(`foyer line add --file ${file} --in 1`);
     expect(requests()).toEqual([{ in: "1", markdown: "# Plan\n- [ ] Bread\n" }]);
   });
 
   it("says why a file couldn't be read, and asks for nothing", async () => {
-    const { computer, asked } = computerAnswered({});
+    const { computer, asked } = computerAnsweredInTurn({});
     const { code, written } = await computer.run("foyer line add --file plan.md");
     expect(code).toBe(4);
     expect(written).toContain("plan.md couldn't be read: no such file");
@@ -153,7 +156,7 @@ describe("who sees what was added or moved", () => {
     ["foyer line add Milk", { rows: [{ line: { id: "1", text: "Milk" } }] }, false],
     ["foyer line move 1 --in Home", { rows: [], shared: true }, true],
   ])("is said after %s", async (line, answer, isShared) => {
-    const { computer } = computerAnswered({ action, ...answer });
+    const { computer } = computerAnsweredInTurn({ action, ...answer });
     const { printed } = await computer.run(line);
     expect(printed).toContain(
       isShared ? "Seen by everyone in the household." : "Seen only by you.",
@@ -165,7 +168,7 @@ describe("foyer history undo", () => {
   const actions = [{ ...action, id: "a3", undone: true }, { ...action, id: "a2" }, action];
 
   it("takes back the last action that isn't undone, or the one named", async () => {
-    const { computer, asked } = computerAnswered({ actions }, null, { action });
+    const { computer, asked } = computerAnsweredInTurn({ actions }, connectionDrops, { action });
     expect((await computer.run("foyer history undo")).printed).toBe("Undone: Ticked “Milk”.\n");
     await computer.run("foyer history undo a1");
     expect(asked).toEqual([
@@ -184,7 +187,7 @@ describe("foyer history undo", () => {
       "foyer history list --limit 500",
     ],
   ])("says when there's none left: %j", async (answer, why, next) => {
-    const { computer, asked } = computerAnswered(answer);
+    const { computer, asked } = computerAnsweredInTurn(answer);
     const { code, written } = await computer.run("foyer history undo");
     expect(code).toBe(4);
     expect(written).toContain(why);
@@ -193,7 +196,7 @@ describe("foyer history undo", () => {
   });
 
   it("lists nothing for a connection that did nothing", async () => {
-    const { computer } = computerAnswered({});
+    const { computer } = computerAnsweredInTurn({});
     expect((await computer.run("foyer history list")).printed).toBe(
       "This connection did nothing in the last 30 days.\n",
     );
