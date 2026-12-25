@@ -30,6 +30,9 @@ export class Household {
   readonly ready = new Store(false);
   /** Whether a page this device doesn't know isn't there, as far as it can tell. */
   readonly complete = new Store(false);
+  /** Goes up each time the pages show something that came from elsewhere, and not from what the
+   *  person does here. */
+  readonly arrived = new Store(0);
   /** Signs out, which loses what waits to be sent. */
   readonly signOut: () => void;
   /** The draft of the Budget laid over the plan, or null for the plan as it is. */
@@ -39,6 +42,7 @@ export class Household {
   #typed: { changes: readonly ChangeValue[]; at: number } | null = null;
   #bringBack: ((spaceId: string) => void) | null = null;
   #acts = 0;
+  #hasNews = false;
   #dropWait = () => {};
   #shown: { rows: Rows; typed: unknown; draftId: string | null; today: string } | null = null;
 
@@ -61,8 +65,9 @@ export class Household {
     const stops = [
       this.#sync.subscribe(() => {
         this.#dropWait();
-        if (this.#acts > 0) this.#show();
-        else this.#dropWait = afterMoves(() => this.#show());
+        if (this.#acts > 0) return this.#show();
+        this.#hasNews = true;
+        this.#dropWait = afterMoves(() => this.#show());
       }),
       clock.follow(() => this.#show()),
     ];
@@ -228,6 +233,8 @@ export class Household {
     const [draftId, { today }] = [this.draft.get(), clock.get()];
     const before = this.#shown;
     const isSame = before?.rows === rows && before.typed === typed && before.draftId === draftId;
+    if (this.#hasNews) this.arrived.set(this.arrived.get() + 1);
+    this.#hasNews = false;
     if (!isSame || before.today !== today) {
       this.#shown = { rows, typed, draftId, today };
       this.view.set(this.#viewOf(rows, draftId, today));
