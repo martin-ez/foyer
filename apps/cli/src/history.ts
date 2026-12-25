@@ -118,7 +118,7 @@ export const history: Root = {
   does: "Lists what this connection did, and takes it back.",
   about: `Everything a command changes is kept for 30 days as one action, however many things it changed, so that it can be taken back. Only you see the list, here and in Foyer's Settings under Connected apps.
 
-It holds what this connection did, and not what anyone did in the app or with another connection. foyer help undo says when something can't be taken back.`,
+It holds what this connection did, and not what anyone did in the app or with another connection. Connecting Google Calendar and choosing which of its calendars show aren't in it. foyer help undo says when something can't be taken back.`,
   commands: [list, undo],
 };
 

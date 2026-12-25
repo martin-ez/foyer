@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@bufbuild/protobuf": "catalog:",
     "@foyer/shared": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",

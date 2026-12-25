@@ -6,7 +6,10 @@ function computerAnswered(answer: object, status = 200) {
   const computer = new Computer({
     installedFrom: "https://foyer.example",
     fetch: async (url, { body }) => {
-      asked.push({ method: url.split("foyer.api.v1.")[1] ?? "", request: JSON.parse(body) });
+      asked.push({
+        method: url.split("foyer.api.v1.")[1] ?? "",
+        request: JSON.parse(String(body)),
+      });
       return Response.json(answer, { status });
     },
   });
@@ -202,7 +205,7 @@ it("says that a debt without statements owes nobody knows what", async () => {
 it("says that Google Calendar is off, and nothing of the calendars it would show", async () => {
   const { computer } = computerAnswered({ state: "GOOGLE_STATE_OFF" });
   expect((await computer.run("foyer calendar google status")).printed).toBe(
-    "Google Calendar isn't connected. You can turn it on in Foyer's Settings.\n",
+    "Google Calendar isn't connected. Connect it with foyer calendar google connect.\n",
   );
 });
 

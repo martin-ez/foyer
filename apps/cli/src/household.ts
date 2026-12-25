@@ -1,5 +1,4 @@
 import type {
-  GetPaintResponseJson,
   GetUsageResponseJson,
   HouseholdServiceGetResponseJson,
   LimitJson,
@@ -9,6 +8,7 @@ import { call } from "./api.ts";
 import type { Command, Root } from "./command.ts";
 import { momentWords } from "./describe-dates.ts";
 import { besideId, detailed } from "./describe-items.ts";
+import { paintCommands } from "./paint.ts";
 import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const show: Command = {
@@ -145,66 +145,14 @@ What's counted by day starts again on Thu 2026-12-03, 00:00 UTC.`,
   },
 };
 
-const paintShow: Command = {
-  name: "paint show",
-  does: "Shows how everyone's watercolours are mixed.",
-  options: [],
-  examples: [
-    {
-      run: "foyer household paint show",
-      answer: `Strength  35%, how strong the colours are
-Edges     40%, how far they bleed
-Colours   40%, how many it mixes, from one
-Variety   100%, how much one thing's paint differs from another's
-Grain     50%, how much of it settles in the paper
-Rims      50%, how dark its edges dry
-Blooms    50%, how often water pushes it back into a pale patch
-Shuffle   0, which way everything is painted`,
-    },
-    {
-      run: "foyer household paint show --json",
-      answer: `{
-  "paint": {
-    "strength": 0.35,
-    "edges": 0.4,
-    "colours": 0.4,
-    "variety": 1,
-    "grain": 0.5,
-    "rims": 0.5,
-    "blooms": 0.5
-  }
-}`,
-    },
-  ],
-  refusals: [notConnected, shareUsedUp],
-  related: ["household show"],
-  async run(_, on) {
-    const json = await call<GetPaintResponseJson>(on, "HouseholdService/GetPaint", {});
-    const { strength = 0, edges = 0, colours = 0, variety = 0 } = json.paint ?? {};
-    const { grain = 0, rims = 0, blooms = 0, shuffle = 0 } = json.paint ?? {};
-    const percent = (share: number | string) => `${Math.round(Number(share) * 100)}%`;
-    return {
-      json,
-      text: `Strength  ${percent(strength)}, how strong the colours are
-Edges     ${percent(edges)}, how far they bleed
-Colours   ${percent(colours)}, how many it mixes, from one
-Variety   ${percent(variety)}, how much one thing's paint differs from another's
-Grain     ${percent(grain)}, how much of it settles in the paper
-Rims      ${percent(rims)}, how dark its edges dry
-Blooms    ${percent(blooms)}, how often water pushes it back into a pale patch
-Shuffle   ${shuffle}, which way everything is painted`,
-    };
-  },
-};
-
 /** What everyone in the household shares. */
 export const household: Root = {
   name: "household",
   does: "Says who is in the household, and what everyone shares.",
-  about: `Everyone in the household sees the same shared spaces, Budget and paint. What's private to one of them isn't anywhere in the answers to another.
+  about: `Everyone in the household sees the same shared spaces, Budget and paint. What's private to one of them isn't anywhere in the answers to another. Changing the paint changes how Foyer looks for everyone, so do it only when you're asked to.
 
 Foyer runs on a free plan. When a day's limit is used up, everyone's Foyer stops saving or loading until the next day, so the programs connected to it have a small share of each day: foyer help limits.`,
-  commands: [show, usage, paintShow],
+  commands: [show, usage, ...paintCommands],
 };
 
 const limitNames: Record<LimitJson, string> = {

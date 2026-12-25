@@ -34,13 +34,26 @@ export const changedSinceRead: Refusal = {
 /** That something is in an archived space, where nothing can change. */
 export const archivedSpace: Refusal = {
   when: "It's in an archived space",
-  whatToDo: "Leave it. Only people restore a space, in the app.",
+  whatToDo: "Leave it, or bring the space back with foyer space restore if you were asked to.",
 };
 
-/** That something is where a program can't change it. */
+/** That something is where a command can't change it. */
 export const cannotChange: Refusal = {
-  when: "It's in an archived space, or in the Budget's plan",
-  whatToDo: "Leave it. Only people restore spaces and change the plan, in the app.",
+  when: "It's in an archived space, or part of the Budget",
+  whatToDo:
+    "Bring the space back with foyer space restore if you were asked to. What's in the Budget changes with foyer budget set, move and delete.",
+};
+
+/** That no space the member sees has the name or the id a command was given. */
+export const noSpace: Refusal = {
+  when: "No space has that name or id, or only someone else sees it",
+  whatToDo: "See yours with foyer space list, and the archived ones with --archived.",
+};
+
+/** That no open draft has the id a command was given. */
+export const noDraft: Refusal = {
+  when: "No open draft has that id",
+  whatToDo: "See the open ones with foyer budget draft list. One that became the plan is closed.",
 };
 
 /** That a date or a time isn't written as one, or that what it changes has none. */

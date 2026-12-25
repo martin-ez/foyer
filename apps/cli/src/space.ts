@@ -6,8 +6,9 @@ import type {
 } from "@foyer/shared/gen/foyer/api/v1/space_pb";
 import { call } from "./api.ts";
 import type { Command, Root } from "./command.ts";
-import { besideId, detailed, documentWords } from "./describe-items.ts";
-import { notConnected, shareUsedUp } from "./refusals.ts";
+import { documentWords } from "./describe-items.ts";
+import { noSpace, notConnected, shareUsedUp } from "./refusals.ts";
+import { spaceChanges, spaceWords } from "./space-changes.ts";
 
 const list: Command = {
   name: "list",
@@ -27,14 +28,12 @@ const list: Command = {
     },
   ],
   refusals: [notConnected, shareUsedUp],
-  related: ["space show", "budget show"],
+  related: ["space show", "space add", "budget show"],
   async run({ archived }, on) {
     const asked = { archived: archived === true } satisfies SpaceServiceListRequestJson;
     const json = await call<SpaceServiceListResponseJson>(on, "SpaceService/List", asked);
-    const spaces = (json.spaces ?? []).map(({ id, title, shared }) =>
-      besideId(id, detailed(`▸ ${title}`, shared ? "everyone sees it" : "only you see it")),
-    );
-    return { json, text: spaces.join("\n") || "No space is archived." };
+    const listed = (json.spaces ?? []).map((each) => spaceWords({ ...each, archived: false }));
+    return { json, text: listed.join("\n") || "No space is archived." };
   },
 };
 
@@ -53,6 +52,7 @@ const show: Command = {
       answer: `# Home
 Id: 01a221a3-e980-7b1e-9a52-6f0c3d8e1b70
 Seen by: everyone in the household
+Colour: moss
 
 01a221a3-e983-7d28-a4b1-58e37c0f9d12  - [ ] Take the bins out · Tue 2026-12-08 · repeats every Tuesday
 01a221a3-e985-7a90-9e27-3b6df8c1504a  - [ ] Return the library books · Mon 2026-11-30 · late
@@ -72,15 +72,12 @@ Seen by: only you
     },
   ],
   refusals: [
-    {
-      when: "No space has that name or id, or only someone else sees it",
-      whatToDo: "See yours with foyer space list.",
-    },
+    noSpace,
     { when: "It's the Budget", whatToDo: "Open it with foyer budget show." },
     notConnected,
     shareUsedUp,
   ],
-  related: ["space list", "item show", "budget show"],
+  related: ["space list", "space set", "item show", "budget show"],
   async run({ space, done }, on) {
     const asked = {
       space: String(space),
@@ -97,9 +94,11 @@ Seen by: only you
 /** The places at the top that hold everything else. */
 export const space: Root = {
   name: "space",
-  does: "Lists and opens spaces, which hold everything else.",
-  about: `Everything in Foyer is in a space. Each is shared with everyone in the household or seen only by whoever made it, and so is all that's in it.
+  does: "Opens, makes and changes spaces, which hold everything else.",
+  about: `Everything in Foyer is in a space. Each is shared with everyone in the household or seen only by whoever made it, and so is all that's in it. A new one is yours alone. foyer help sharing says how to share it, and what can't be taken back.
 
-Your Inbox, which only you see, is where what you capture lands. The Budget is a space too, and opens with foyer budget show. An archived space can still be read.`,
-  commands: [list, show],
+Your Inbox, which only you see, is where what you capture lands. The Budget is a space too, and opens with foyer budget show. Both are always there, so neither can be renamed, moved, shared or archived.
+
+A space that nobody needs any more is archived, not deleted. It can still be read, but nothing in it changes until it's restored. Meanwhile what was coming up in it leaves Google Calendar, and what people added there, such as guests and places, doesn't come back with it.`,
+  commands: [list, show, ...spaceChanges],
 };

@@ -1,11 +1,14 @@
 import { execFile, execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { buffer } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { fromBinary } from "@bufbuild/protobuf";
+import { UploadPictureRequestSchema } from "@foyer/shared/gen/foyer/api/v1/line_pb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tarEnd, tarEntry } from "../src/tar.ts";
 
@@ -14,14 +17,15 @@ const packer = fileURLToPath(new URL("../scripts/pack.mjs", import.meta.url));
 let folder: string;
 let household: Server;
 let address: string;
-let asked: { url: string | undefined; authorization: string | undefined }[];
+let asked: { url: string | undefined; authorization: string | undefined; body: Buffer }[];
 
 beforeAll(async () => {
   asked = [];
-  household = createServer((request, response) => {
-    asked.push({ url: request.url, authorization: request.headers.authorization });
-    response.setHeader("Content-Type", "application/json");
-    response.end(answers[request.url?.split("/").pop() ?? ""] ?? "{}");
+  household = createServer(async (request, response) => {
+    const { url, headers } = request;
+    asked.push({ url, authorization: headers.authorization, body: await buffer(request) });
+    response.setHeader("Content-Type", headers["content-type"] ?? "");
+    response.end(answers[url?.split("/").pop() ?? ""] ?? "{}");
   });
   await new Promise<void>((resolve) => household.listen(0, "127.0.0.1", resolve));
   address = `http://127.0.0.1:${(household.address() as AddressInfo).port}`;
@@ -61,6 +65,11 @@ const answers: Record<string, string> = {
   }),
   FinishLogin: '{"state":"LOGIN_STATE_CONNECTED","member":{"id":"1","name":"Sam"}}',
   GetPicture: JSON.stringify({ line: { id: "1" }, jpeg: btoa("jpeg") }),
+  UploadPicture: "",
+  AddPicture: JSON.stringify({
+    action: { id: "a1", what: "Added a picture to Home" },
+    line: { id: "l1", kind: "LINE_KIND_PICTURE", picture: { width: 40, height: 30 } },
+  }),
   GetStatus:
     '{"member":{"name":"Sam"},"timeZone":"Europe/Madrid","connectedAt":"2026-12-02T09:30:00Z"}',
 };
@@ -101,7 +110,7 @@ describe("the command that npm installs", () => {
     expect(statSync(kept).mode & 0o777).toBe(0o600);
 
     expect((await foyer(["auth", "status"])).code).toBe(0);
-    expect(asked.at(-1)).toEqual({
+    expect(asked.at(-1)).toMatchObject({
       url: "/foyer.api.v1.AuthService/GetStatus",
       authorization: "Bearer foyer_a-key",
     });
@@ -119,6 +128,97 @@ describe("the command that npm installs", () => {
     expect((await download()).code).toBe(0);
     expect(readFileSync(file, "utf8")).toBe("jpeg");
     expect((await download()).code).toBe(4);
+  });
+
+  describe("adding a picture", () => {
+    const start = [0xff, 0xd8];
+    const segment = (marker: number, bytes: number[]) => {
+      return [0xff, marker, 0, bytes.length + 2, ...bytes];
+    };
+    const inBytes = (text: string) => [...Buffer.from(text, "latin1")];
+    const turnedOnItsSide = segment(
+      0xe1,
+      inBytes(`Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0`),
+    );
+    const whatColoursMean = segment(0xe2, inBytes("ICC_PROFILE\0sRGB"));
+    const comment = segment(0xfe, inBytes("Taken at home"));
+    const frame = segment(0xc0, [8, 0, 30, 0, 40, 0]);
+    const scan = [0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9];
+    const upright = Buffer.from([...start, ...whatColoursMean, ...frame, ...scan]);
+    const fromCamera = Buffer.from([
+      ...start,
+      ...turnedOnItsSide,
+      ...whatColoursMean,
+      ...comment,
+      ...frame,
+      ...scan,
+    ]);
+
+    function computerWith(tools: Record<string, string>): string {
+      const bin = mkdtempSync(path.join(folder, "bin-"));
+      symlinkSync(process.execPath, path.join(bin, "node"));
+      for (const [name, code] of Object.entries(tools)) {
+        const program = `#!${process.execPath}\nconst fs = require("node:fs");\n${code}`;
+        writeFileSync(path.join(bin, name), program, { mode: 0o755 });
+      }
+      return bin;
+    }
+
+    async function add(bin: string, picture: Uint8Array) {
+      asked.length = 0;
+      const file = path.join(bin, "picture.jpg");
+      writeFileSync(file, picture);
+      const ran = await foyer(["line", "add", "--picture", file], { PATH: bin });
+      const uploaded = asked.find(({ url }) => url?.endsWith("/UploadPicture"));
+      return {
+        ...ran,
+        uploaded: uploaded && fromBinary(UploadPictureRequestSchema, uploaded.body),
+      };
+    }
+
+    it("makes it ready with ImageMagick", async () => {
+      const magick = `
+        const given = process.argv.slice(2);
+        const size = given[given.indexOf("-resize") + 1].split("x")[0];
+        fs.writeSync(1, Buffer.concat([fs.readFileSync(0), Buffer.from(size)]));`;
+      const { code, printed, uploaded } = await add(computerWith({ magick }), upright);
+
+      expect(code).toBe(0);
+      expect(printed).toContain("Added a picture to Home.");
+      const picture = Buffer.concat([upright, Buffer.from("1920")]);
+      expect(Buffer.from(uploaded?.picture ?? [])).toEqual(picture);
+      const thumbnail = Buffer.concat([picture, Buffer.from("512")]);
+      expect(Buffer.from(uploaded?.thumbnail ?? [])).toEqual(thumbnail);
+    });
+
+    it("makes it ready with a Mac's own tool, upright and without what the camera noted", async () => {
+      const bin = computerWith({
+        sips: `
+          const given = process.argv.slice(2);
+          fs.appendFileSync(__dirname + "/done", given.join(" ") + "\\n");
+          const from = given.find((each, at) => /^\\//.test(each) && given[at - 1] !== "--out");
+          const to = given.includes("--out") ? given[given.indexOf("--out") + 1] : from;
+          fs.writeFileSync(to, fs.readFileSync(from));`,
+      });
+      const { code, uploaded } = await add(bin, fromCamera);
+
+      expect(code).toBe(0);
+      expect(Buffer.from(uploaded?.picture ?? [])).toEqual(upright);
+      expect(readFileSync(path.join(bin, "done"), "utf8")).toMatch(/^-r 90 /m);
+    });
+
+    it("says what to install without either, and what isn't a picture", async () => {
+      const without = await add(computerWith({}), upright);
+      expect(without).toMatchObject({ code: 4, uploaded: undefined });
+      expect(without.noted).toContain("Install ImageMagick");
+      const text = await add(computerWith({}), Buffer.from("Not a picture"));
+      expect(text).toMatchObject({ code: 4, uploaded: undefined });
+      expect(text.noted).toContain("isn't a picture that Foyer takes");
+      const cannot = `process.stderr.write("no decoder\\n"); process.exitCode = 1;`;
+      const failed = await add(computerWith({ magick: cannot }), upright);
+      expect(failed).toMatchObject({ code: 4, uploaded: undefined });
+      expect(failed.noted).toContain("The picture couldn't be read: no decoder");
+    });
   });
 
   it("goes to the Foyer in FOYER_ADDRESS, and fails when nothing answers there", async () => {
