@@ -1,12 +1,5 @@
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import {
   type HostInstance,
   ScrollView,
@@ -19,9 +12,8 @@ import { BudgetPanel, onBudget } from "../budget/budget-tools";
 import { factsOfKind } from "../budget/kinds";
 import { Card } from "../design/card";
 import { stylesFrom, useDesign } from "../design/design";
-import { focusOn } from "../design/focus";
+import { useFocusWhile } from "../design/focus";
 import { lastKeyboardHeight, useHeightOverKeyboard, useKeyboardHeight } from "../design/keyboard";
-import { elementOf } from "../design/moved-view";
 import { OnKeyboard, useUntilDown } from "../design/on-keyboard";
 import { clipped } from "../design/views";
 import { fitOf } from "../frame/columns";
@@ -147,7 +139,12 @@ function OverKeyboard({
         }}
       >
         {on.panel ? (
-          <PanelPlace key={on.panel} panel={on.panel} style={styles.panel}>
+          <PanelPlace
+            key={`${on.id} ${on.panel}`}
+            panel={on.panel}
+            leaving={leaves !== null}
+            style={styles.panel}
+          >
             <PanelOf on={on} facts={facts} onSearching={setSearching} />
           </PanelPlace>
         ) : null}
@@ -192,7 +189,7 @@ function AtFoot({ on, facts }: { on: On; facts: Facts }) {
               { backgroundColor: panel },
             ]}
           >
-            <PanelPlace key={on.panel} panel={on.panel} style={styles.panelInCard}>
+            <PanelPlace key={`${on.id} ${on.panel}`} panel={on.panel} style={styles.panelInCard}>
               <PanelOf on={on} facts={facts} />
             </PanelPlace>
           </Card>
@@ -253,19 +250,21 @@ const names: Record<Panel, string> = {
 
 function PanelPlace({
   panel,
+  leaving = false,
   style,
   children,
 }: {
   panel: Panel;
+  leaving?: boolean;
   style: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
+  const editor = useEditor();
   const { edges } = useDesign();
   const styles = useStyles();
   const place = useRef<HostInstance>(null);
-  useLayoutEffect(() => {
-    if (place.current) focusOn(elementOf(place.current));
-  }, []);
+  const [fromTyping] = useState(() => editor.goesBackToTyping());
+  useFocusWhile(place, !leaving, !fromTyping);
   return (
     <View
       ref={place}

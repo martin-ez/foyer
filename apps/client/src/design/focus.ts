@@ -2,8 +2,8 @@ import { type RefObject, useEffect } from "react";
 import { AccessibilityInfo, type HostInstance, type TextInputInstance } from "react-native";
 
 /** Has a screen reader go to `view` while `on`, as something that opens over the page does. It goes
- *  back by itself once that closes. */
-export function useFocusWhile(view: RefObject<HostInstance | null>, on = true) {
+ *  back by itself once that closes, whatever `givesBack` says. */
+export function useFocusWhile(view: RefObject<HostInstance | null>, on = true, _givesBack = true) {
   useEffect(() => {
     if (on && view.current) AccessibilityInfo.sendAccessibilityEvent(view.current, "focus");
   }, [view, on]);

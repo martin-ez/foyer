@@ -3,6 +3,7 @@ import {
   bundleBuildTimeout,
   fingerOn,
   goTo,
+  openAddressOf,
   openApp,
   pageOf,
   rowOf,
@@ -55,6 +56,44 @@ test("the keyboard goes from line to line, and moves, opens, dates and finds thi
   await expect(search.getByText("Order the goose").first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(titleOf(page, "Order the goose")).toBeVisible();
+});
+
+test("closing a panel gives the keyboard back to what opened it", async ({ page }) => {
+  await openAddressOf(page, seeds);
+  const addDate = page.getByRole("button", { name: "Add a date" });
+  const date = page.getByRole("dialog", { name: "Date" });
+  const space = page.getByRole("dialog", { name: "Space" });
+
+  await addDate.press("Enter");
+  await expect(date).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(date).toBeHidden();
+  await expect(addDate).toBeFocused();
+
+  await addDate.press("Enter");
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  await tools.getByRole("button", { name: "Space: Garden" }).press("Enter");
+  await expect(space).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(addDate).toBeFocused();
+
+  const menu = page.getByRole("button", { name: "More for this page" });
+  await menu.press("Enter");
+  await page.getByRole("button", { name: "Space: Garden" }).press("Enter");
+  await expect(space).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+});
+
+test("Enter is done with an amount, and gives the keyboard back to it", async ({ page }) => {
+  await goTo(page, "Budget");
+  const amount = page.getByRole("button", { name: /^Amount of Phone/ });
+  const panel = page.getByRole("dialog", { name: "Amount" });
+  await amount.press("Enter");
+  await expect(panel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(amount).toBeFocused();
 });
 
 test(
