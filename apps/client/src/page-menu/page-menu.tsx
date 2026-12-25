@@ -1,12 +1,10 @@
 import { type ReactNode, useRef, useState } from "react";
-import { type HostInstance, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { type HostInstance, Pressable, ScrollView, View } from "react-native";
 import { PictureButton } from "../design/button";
-import { stylesFrom, useDesign } from "../design/design";
+import { stylesFrom } from "../design/design";
 import { useFocusWhile } from "../design/focus";
-import { useHeightOverKeyboard } from "../design/keyboard";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
-import { useColumn } from "../frame/column";
 import { messages } from "../frame/messages";
 import { openThings } from "../frame/open-things";
 import { PageCard } from "../frame/page-card";
@@ -23,15 +21,7 @@ export function PageMenu({
   children: (close: () => void) => ReactNode;
 }) {
   const [isOpen, setOpen] = useState(false);
-  const column = useColumn();
-  const window = useWindowDimensions();
-  const overKeyboard = useHeightOverKeyboard();
-  const { beside, edges, sizes } = useDesign();
   const styles = useStyles();
-  const room = column
-    ? Math.min(column.height, overKeyboard - beside.top)
-    : Math.min(window.height, overKeyboard);
-  const tallest = room - edges.top - sizes.bar - edges.bottom;
   const close = () => setOpen(false);
   const open = () => {
     openThings.closeAll();
@@ -44,8 +34,8 @@ export function PageMenu({
         <Picture icon="more" size={22} line="dots" />
       </PictureButton>
       {isOpen ? (
-        <PageCard role="group" label={label} style={styles.card} onClose={close}>
-          <View style={{ maxHeight: tallest }}>{children(close)}</View>
+        <PageCard role="group" label={label} scrollsItself style={styles.card} onClose={close}>
+          {children(close)}
         </PageCard>
       ) : null}
     </>
