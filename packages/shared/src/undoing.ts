@@ -125,8 +125,12 @@ export function takesBack(
     };
     return [change({ case: "debtSetStatement", value })];
   });
+  const isItemAgain = ({ case: does }: ChangeValue) => does === "lineTurnIntoItem";
+  const itemsAgain = turned.filter(isItemAgain);
+  const others = turned.filter((each) => !isItemAgain(each));
+  const things = [...itemsAgain, ...brought, ...made.reverse(), ...others];
   return {
-    changes: [...brought, ...made.reverse(), ...turned, ...occurrences, ...ticks, ...statements],
+    changes: [...things, ...occurrences, ...ticks, ...statements],
     isAsLeft: (now, idNow = (id) => id) => left.every((isLeft) => isLeft(now, idNow)),
     isAsBefore: (now) => undone.every((isUndone) => isUndone(now)),
     newIds,

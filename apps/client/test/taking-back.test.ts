@@ -2005,6 +2005,160 @@ describe("the message about something that's taken back", () => {
   });
 });
 
+describe("taking back something done in several parts", () => {
+  const [milk, eggs] = [newId(), newId()];
+  const said = () => messages.shown.get()?.words;
+  const send = (id: string, text: string, position: string) => {
+    const place = { spaceId: device.home, parentId: device.home, position };
+    device.send({ case: "line", value: { id, ...place, kind: LineKind.TEXT, text } });
+  };
+  const changeBySomeoneElse = (lineId: string, text: string) =>
+    device.make(change({ case: "lineSetText", value: { lineId, text } }));
+  const part = () => {
+    device.editor.goTo({ paper, id: milk, parentId: device.home, isTitle: false }, 4, 5);
+    device.editor.press("Enter", false);
+    vi.advanceTimersByTime(pause);
+  };
+  const isWriting = (memberId: string, lineId: string) =>
+    device.receive({ case: "holds", value: { lines: [{ lineId, memberId, freeIn: 60_000 }] } });
+
+  beforeEach(() => send(milk, "Milk Bread", "a1"));
+
+  it("puts a parted line back together", () => {
+    part();
+    expect(names()).toEqual(["Milk", "Bread"]);
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Milk Bread"]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("changes nothing, and says so, once someone else changed one of the parts", () => {
+    part();
+    changeBySomeoneElse(milk, "Oat milk");
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Oat milk", "Bread"]);
+    expect(said()).toContain("changed since");
+    expect(typing()).toBe("Bread");
+  });
+
+  it("changes nothing, and says who, while someone else writes in one of the parts", () => {
+    part();
+    isWriting(device.marta, milk);
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Milk", "Bread"]);
+    expect(said()).toBe("Marta is writing here");
+  });
+
+  it("changes nothing, and says so, once one of the parts can't change without a connection", () => {
+    part();
+    device.drop();
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Milk", "Bread"]);
+    expect(said()).toContain("offline");
+  });
+
+  it("goes on to what came before it once it couldn't", () => {
+    send(eggs, "Eggs", "a2");
+    device.tap(paper, eggs);
+    device.type(" and flour");
+    vi.advanceTimersByTime(pause);
+    part();
+    changeBySomeoneElse(milk, "Oat milk");
+    device.editor.takeBack();
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Oat milk", "Bread", "Eggs"]);
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it.each([true, false])("takes away all the lines they pasted, while typing: %s", (types) => {
+    device.editor.add(paper);
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.type(id, "Eggs\nFlour\nSalt", 16);
+    vi.advanceTimersByTime(pause);
+    expect(names()).toEqual(["Milk Bread", "Eggs", "Flour", "Salt"]);
+    if (!types) device.editor.stop();
+
+    device.editor.takeBack();
+    device.editor.stop();
+
+    expect(names()).toEqual(["Milk Bread"]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("leaves all the lines they pasted once someone else changed one", () => {
+    device.editor.add(paper);
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.type(id, "Eggs\nFlour\nSalt", 16);
+    vi.advanceTimersByTime(pause);
+    device.editor.stop();
+    const flour = device.view.rowsIn(device.home)[2]?.id ?? "";
+    changeBySomeoneElse(flour, "Rye flour");
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Milk Bread", "Eggs", "Rye flour", "Salt"]);
+    expect(said()).toContain("changed since");
+  });
+
+  it("brings back a line made and erased without a connection", () => {
+    device.drop();
+    write("Rake");
+    const { id = "" } = device.editor.on.get() ?? {};
+    device.editor.type(id, "", 0);
+    device.editor.stop();
+    expect(names()).toEqual(["Milk Bread"]);
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["Milk Bread", "Rake"]);
+    expect(said()).toBeUndefined();
+  });
+});
+
+describe("taking back a row they made", () => {
+  const start = (words = "Swim") => {
+    device.editor.add(paper);
+    device.editor.makeTask(true);
+    device.type(words);
+    vi.advanceTimersByTime(pause);
+    device.editor.stop();
+  };
+
+  it("leaves nothing more to take back of it once it's gone", () => {
+    start();
+    expect(names()).toEqual(["task Swim"]);
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual([]);
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("goes on to what they did before it", () => {
+    write("Rake");
+    device.editor.stop();
+    start();
+    device.editor.takeBack();
+    expect(names()).toEqual(["Rake"]);
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual([]);
+    expect(messages.shown.get()).toBeNull();
+    expect(canTakeBack()).toBe(false);
+  });
+});
+
 describe("the last thing done to a row", () => {
   it("can be taken back on its own, whatever was done to others since", () => {
     write("Rake", "Oil");

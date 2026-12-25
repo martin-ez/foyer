@@ -201,11 +201,14 @@ export class Editor {
     this.#sync = sync;
     this.#places = places;
     this.#undo = new Undo(household, {
-      areAsLeft: (typed) => this.#isAsTyped(typed),
+      areAsLeft: (typed, now) => this.#isAsTyped(typed, now),
       putBack: (typed) => this.#putBack(typed),
+      puttingBack: (typed, now) => this.#puttingBack(typed, now),
       make: (...changes) => this.#makeOrKeep(...changes),
       makeBack: (...changes) => this.#makeBack(...changes),
-      leaveEmptyRowIn: (ids) => ids.some((id) => this.#leaveEmptyRowIn(id)),
+      canMakeBack: (changes, now) => this.#canMakeBack(changes, now),
+      emptyRowIn: (ids) => this.#emptyRowIn(ids),
+      leaveEmptyRowIn: (ids) => this.#leaveEmptyRowIn(ids),
     });
     this.#undo.canTakeBack.follow(() => this.#lookForDone());
     this.moves = new Moves(household, this, this.nameOf);
@@ -221,6 +224,8 @@ export class Editor {
       }),
       this.#household.view.follow(() => this.#viewChanged()),
       this.#household.writers.follow(() => this.#viewChanged()),
+      this.#household.staysOpen.follow(() => this.#leaveIfClosed()),
+      this.#household.connection.online.follow(() => this.#leaveIfClosed()),
       this.#household.bringBackBy((spaceId) => this.setSpaceArchived(spaceId, false)),
       this.#places.place.follow(() => this.#pageChanged()),
       this.#places.inUse.follow(() => this.#pageUsed()),
@@ -1008,7 +1013,8 @@ export class Editor {
     if (!item || this.#isOpen(id) || this.on.get()?.id === id) return;
     const rows = this.#rowsIn(item.parentId);
     if (!rows.some((row) => row.id === id)) return;
-    this.#follow(...leaveRow(rows, id, new Set(), this.#holds(id)));
+    const { changes } = this.#openedLines.lineOf(id, this.#view.rows) ?? {};
+    this.#follow(...(changes ?? leaveRow(rows, id, new Set(), this.#holds(id))));
   }
 
   #emptyNewRow(): boolean {
@@ -1070,9 +1076,8 @@ export class Editor {
     return this.#places.place.get().trail.some((step) => step.id === id);
   }
 
-  #storedAt({ id }: At): string {
-    const { item, line } = this.#view.rows;
-    return item.get(id)?.title ?? line.get(id)?.text ?? "";
+  #storedAt({ id }: At, { rows } = this.#view): string {
+    return rows.item.get(id)?.title ?? rows.line.get(id)?.text ?? "";
   }
 
   #storedPlace(on: On, at: number): number {
@@ -1186,6 +1191,9 @@ export class Editor {
     if (opened && all) this.#opened = null;
     const made = make([...(opened && all ? opened.changes : []), ...changes]);
     if (opened && all && !made) this.#opened = opened;
+    if (opened && all && made && this.#writing?.id === opened.id) {
+      this.#writing = this.#write(opened.id);
+    }
     const on = this.on.get();
     if (made && on) this.#changedPages.add(on.paper.id);
     this.#showDrafts();
@@ -1199,17 +1207,24 @@ export class Editor {
     return this.#household.make(...changes);
   }
 
-  #makeBack(...changes: ChangeValue[]): boolean {
+  #canMakeBack(changes: readonly ChangeValue[], now: HouseholdView): boolean {
     const shares = changes.find((each) => each.case === "spaceSetShared");
     if (shares) {
       const { spaceId } = shares.value;
-      this.#leaveEmptyRowIn(spaceId);
-      if (this.#holds(spaceId).rows) {
-        const name = named(spaceName(this.#view, spaceId));
+      const empty = this.#emptyRowIn([spaceId]);
+      if (holdsOf(now.rows, spaceId, new Set(empty === null ? [] : [empty])).rows) {
+        const name = named(spaceName(now, spaceId));
         messages.say(`${name} has something in it, so Undo can’t change who sees it`);
         return false;
       }
     }
+    return this.#household.canMake(changes, now);
+  }
+
+  #makeBack(...changes: ChangeValue[]): boolean {
+    if (!this.#canMakeBack(changes, this.#view)) return false;
+    const shares = changes.find((each) => each.case === "spaceSetShared");
+    if (shares) this.#leaveEmptyRowIn([shares.value.spaceId]);
     const archives = changes.find((each) => each.case === "spaceSetArchived");
     if (archives) this.#stopIn(archives.value.spaceId);
     const made = this.#makeOrKeep(...changes);
@@ -1231,10 +1246,14 @@ export class Editor {
     messages.sayAbout(spaceId, words, { title: "Bring back", go: bringBack });
   }
 
-  #leaveEmptyRowIn(itemId: string): boolean {
+  #emptyRowIn(ids: readonly string[]): string | null {
     const on = this.on.get();
     const isNewRow = on && (this.#isDraft(on.id) || this.#made.has(on.id));
-    if (!isNewRow || on.parentId !== itemId || on.text !== "") return false;
+    return isNewRow && ids.includes(on.parentId) && on.text === "" ? on.id : null;
+  }
+
+  #leaveEmptyRowIn(ids: readonly string[]): boolean {
+    if (this.#emptyRowIn(ids) === null) return false;
     this.stop();
     return true;
   }
@@ -1297,20 +1316,47 @@ export class Editor {
     this.#closeLists();
   }
 
-  #isAsTyped({ at, after, hasNoMore }: Typed<At>): boolean {
+  #isAsTyped({ at, after, hasNoMore }: Typed<At>, now: HouseholdView): boolean {
     const on = this.on.get();
-    const says = on?.id === at.id ? on.text : this.#storedAt(at);
-    if (hasNoMore && !hasNoMore(this.#view.rows)) return false;
-    return this.#view.rows.item.has(at.id) ? says.trim() === after.trim() : says === after;
+    const stored = this.#storedAt(at, now);
+    const isAsNow = stored === this.#storedAt(at);
+    const says = on?.id === at.id && isAsNow ? on.text : stored;
+    if (hasNoMore && !hasNoMore(now.rows)) return false;
+    return now.rows.item.has(at.id) ? says.trim() === after.trim() : says === after;
   }
 
-  #putBack({ at: typedAt, before, from, to }: Typed<At>): boolean {
+  #goesOnIn({ id, paper }: At): boolean {
+    return this.on.get()?.id === id || (this.#typesOn && this.#papers.has(paper));
+  }
+
+  #puttingBack({ at, before }: Typed<At>, now: HouseholdView): ChangeValue | null {
+    const goesOn = this.#goesOnIn(at);
+    const isWritten = this.on.get()?.id === at.id && this.#isWriting(at.id);
+    if (!isWritten && !this.canWrite(at.id)) {
+      this.sayWhyNot(at.id);
+      return null;
+    }
+    const problem = goesOn ? null : nameProblem(now.rows, at.id, before ?? "");
+    if (problem !== null) {
+      messages.say(problem);
+      return null;
+    }
+    if (before === null && !goesOn) return change({ case: "delete", value: { id: at.id } });
+    const text = before ?? "";
+    return now.item(at.id)
+      ? change({ case: "itemSetTitle", value: { itemId: at.id, title: text } })
+      : change({ case: "lineSetText", value: { lineId: at.id, text } });
+  }
+
+  #putBack(typed: Typed<At>): boolean {
+    const { at: typedAt, before, from, to } = typed;
     const now = this.on.get();
     const isShown = this.#papers.has(typedAt.paper);
-    const isOnIt = now?.id === typedAt.id;
     const at =
-      isOnIt && !isShown ? { ...typedAt, paper: now.paper, isTitle: now.isTitle } : typedAt;
-    if (isOnIt || (this.#typesOn && isShown)) {
+      now?.id === typedAt.id && !isShown
+        ? { ...typedAt, paper: now.paper, isTitle: now.isTitle }
+        : typedAt;
+    if (this.#goesOnIn(typedAt)) {
       const { item, line } = this.#view.rows;
       const { parentId } = item.get(at.id) ?? line.get(at.id) ?? at;
       if (!this.enter({ ...at, parentId }, from, to)) return false;
@@ -1325,22 +1371,9 @@ export class Editor {
       this.#keepCaret();
       return true;
     }
-    if (!this.canWrite(at.id)) {
-      this.sayWhyNot(at.id);
-      return false;
-    }
-    const problem = nameProblem(this.#view.rows, at.id, before ?? "");
-    if (problem !== null) {
-      messages.say(problem);
-      return false;
-    }
-    if (before === null) {
-      return this.#household.make(change({ case: "delete", value: { id: at.id } }));
-    }
-    const isItem = this.#view.item(at.id) !== undefined;
-    const puts = isItem
-      ? change({ case: "itemSetTitle", value: { itemId: at.id, title: before } })
-      : change({ case: "lineSetText", value: { lineId: at.id, text: before } });
+    const puts = this.#puttingBack(typed, this.#view);
+    if (!puts) return false;
+    if (puts.case === "delete") return this.#household.make(puts);
     return this.#withOpened([puts], (all) => this.#household.make(...all));
   }
 
@@ -1920,8 +1953,15 @@ export class Editor {
     const last = rows.at(-1);
     const id = draft && on.text === "" ? (last && this.#made.has(last.id) ? last.id : null) : on.id;
     if (id === null || (!wrote && !draft) || !rows.some((row) => row.id === id)) return;
+    if (this.#opened?.id === id) return;
     const isOpen = this.#isOpen(id);
     if (isOpen) this.#changedPages.add(id);
+    const was = this.#openedLines.lineOf(id, this.#view.rows);
+    if (was) {
+      const isNext = next !== null && was.changes.some((each) => buildsOn(each, new Set([next])));
+      if (!isOpen && !isNext) this.#follow(...was.changes);
+      return;
+    }
     const changes = leaveRow(rows, id, this.#made, this.#holds(id)).filter(
       (change) =>
         (next === null || !buildsOn(change, new Set([next]))) &&
@@ -2051,6 +2091,12 @@ export class Editor {
     else if (!writing && !this.#isDraft(on.id)) this.#takeWords(this.#storedAt(on));
   }
 
+  #leaveIfClosed() {
+    const on = this.on.get();
+    const writes = on?.typing || this.#writing !== null;
+    if (on && writes && !this.canWrite(on.id)) this.stop();
+  }
+
   #takeWords(text: string) {
     const on = this.on.get();
     if (!on || on.text === text) return;
@@ -2086,6 +2132,7 @@ export class Editor {
       if (this.#opened !== opened || this.#isOpen(opened.id)) return;
       this.#opened = null;
       this.#showDrafts();
+      if (this.on.get()?.id === opened.id) this.#goOnAs(opened.id);
     });
   }
 }

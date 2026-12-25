@@ -124,6 +124,19 @@ describe("taking back what someone did", () => {
     ]);
   });
 
+  it("makes text the item it was before it brings back what was in it", () => {
+    const inside = line({ id: other, parentId: id });
+    const deleted = change({ case: "delete", value: { id: other } });
+    const turned = change({ case: "itemTurnIntoText", value: { itemId: id } });
+
+    const { changes } = back(things([item(), inside]), things([line()]), deleted, turned);
+
+    expect(changes).toMatchObject([
+      { case: "lineTurnIntoItem", value: { lineId: id, title: "Goose" } },
+      { case: "restore", value: { id: other } },
+    ]);
+  });
+
   it("puts back a date with how it repeated, and an icon", () => {
     const { changes } = back(
       things([item({ when, repeat: "FREQ=WEEKLY", icon: "wine" })]),

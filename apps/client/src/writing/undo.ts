@@ -15,9 +15,11 @@ import type { Household } from "../household/household";
 import type { HouseholdView } from "../household/view";
 import type { PictureFiles } from "../sync/sync";
 
+type Placed = { id: string; parentId: string };
+
 /** Words someone typed in a row or a title: what it said before, or null when that made the row, what
  *  it says now, and what was chosen in it before, which is where the caret goes back to. */
-export type Typed<Place extends { id: string }> = {
+export type Typed<Place extends Placed> = {
   at: Place;
   before: string | null;
   after: string;
@@ -29,17 +31,24 @@ export type Typed<Place extends { id: string }> = {
 };
 
 /** Where words are typed and changes are made, for taking them back. */
-export type Pages<Place extends { id: string }> = {
-  /** Whether a row or a title still says what was typed there. */
-  areAsLeft(typed: Typed<Place>): boolean;
+export type Pages<Place extends Placed> = {
+  /** Whether a row or a title says in `now` what was typed there. */
+  areAsLeft(typed: Typed<Place>, now: HouseholdView): boolean;
   /** Puts back what was typed over. False when it can't be written in, which it says. */
   putBack(typed: Typed<Place>): boolean;
+  /** The change that `putBack` would make to what `now` shows. Null when it can't be made, which it
+   *  says. */
+  puttingBack(typed: Typed<Place>, now: HouseholdView): ChangeValue | null;
   /** Makes changes. False when they can't be made, which it says. */
   make(...changes: ChangeValue[]): boolean;
   /** Makes the changes that take something back. False when they can't be made, which it says. */
   makeBack(...changes: ChangeValue[]): boolean;
-  /** Leaves the row without words that someone is in, inside one of these. False when they're in
-   *  none. */
+  /** Whether `makeBack` would make changes to what `now` shows. False when it wouldn't, which it
+   *  says. */
+  canMakeBack(changes: readonly ChangeValue[], now: HouseholdView): boolean;
+  /** The row without words that someone is in, inside one of these, or null. */
+  emptyRowIn(ids: readonly string[]): string | null;
+  /** Leaves the row that `emptyRowIn` gives. False when it gives none. */
   leaveEmptyRowIn(ids: readonly string[]): boolean;
 };
 
@@ -48,13 +57,15 @@ export type Done = { readonly id: number };
 
 type Back = Pick<Undoing, "changes" | "newIds">;
 
-type ChangesBack = (now: HouseholdView) => Back | null;
+type IdNow = (id: string) => string;
 
-type Part<Place extends { id: string }> =
+type ChangesBack = (now: HouseholdView, idNow: IdNow) => Back | null;
+
+type Part<Place extends Placed> =
   | { typed: Typed<Place> }
   | { undoing: ChangesBack; ids: readonly string[] };
 
-type Entry<Place extends { id: string }> = Done & {
+type Entry<Place extends Placed> = Done & {
   parts: Part<Place>[];
   ids: Set<string>;
   typedAt: number;
@@ -68,7 +79,7 @@ const typingPause = 1_000;
 
 /** What someone did on the pages since the app opened, to take back one thing at a time, the last one
  *  first. Only what they did is taken back, and nothing that someone else has changed since. */
-export class Undo<Place extends { id: string }> {
+export class Undo<Place extends Placed> {
   /** Whether there's anything to take back. */
   readonly canTakeBack = new Store(false);
   readonly #household: Household;
@@ -102,14 +113,17 @@ export class Undo<Place extends { id: string }> {
     return last;
   }
 
-  /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
-   *  go with it when it's taken back, unless they're undone by then. Nothing follows from how a
-   *  space is set, such as its colour. */
+  /** Makes changes that follow from the last thing someone did, such as tidying what they left or the
+   *  page they wrote it on, and go with it when it's taken back, unless they're undone by then.
+   *  Nothing follows from how a space is set, such as its colour. */
   follow(...changes: ChangeValue[]): boolean {
     const undoing = this.#changed(changes, { follows: true });
     const last = this.#together ?? this.#entries.findLast(({ ids }) => ids.size > 0);
     const ids = changes.flatMap(idsChangedBy);
-    if (undoing && last && ids.some((id) => last.ids.has(id))) last.parts.push({ undoing, ids });
+    const isAbout = (id: string) =>
+      last?.ids.has(id) ||
+      last?.parts.some((part) => "typed" in part && part.typed.at.parentId === id);
+    if (undoing && last && ids.some(isAbout)) last.parts.push({ undoing, ids });
     return undoing !== null;
   }
 
@@ -176,8 +190,9 @@ export class Undo<Place extends { id: string }> {
     this.#join(joined);
   }
 
-  /** Takes back one thing someone did, or the last one, and closes the message about it. False when
-   *  there's nothing left of it to take back. When it can't be, it says why. */
+  /** Takes back one thing someone did, or the last one, and closes the message about it: all of it, or
+   *  when some of it can't be, nothing, and says why. False when there's nothing left of it to take
+   *  back. */
   takeBack(done?: Done): boolean {
     this.#household.showArrived();
     const at = done
@@ -186,14 +201,14 @@ export class Undo<Place extends { id: string }> {
     const entry = this.#drop(at);
     if (!entry) return false;
     messages.dropAbout(entry);
+    if (entry.parts.length > 1 && !this.#canTakeBackAll(entry)) return true;
     const unmade = new Set<string>();
     for (const part of [...entry.parts].reverse()) {
-      const isOfUnmade = "undoing" in part && part.ids.some((id) => unmade.has(id));
-      if (isOfUnmade) continue;
+      if (isAboutAny(part, unmade)) continue;
       const isInTheWay = () => "undoing" in part && this.#pages.leaveEmptyRowIn(part.ids);
       const putBack = this.#puttingBack(part) ?? (isInTheWay() ? this.#puttingBack(part) : null);
       if (!putBack) {
-        messages.say("It has changed since, so it can’t be undone");
+        messages.say(changedSince);
         return true;
       }
       if (!putBack()) return true;
@@ -201,6 +216,7 @@ export class Undo<Place extends { id: string }> {
         unmade.add(part.typed.at.id);
       }
     }
+    this.#forgetPartsAbout(unmade);
     return true;
   }
 
@@ -213,8 +229,7 @@ export class Undo<Place extends { id: string }> {
 
   /** Forgets what was done to something that was never kept, such as a space nobody named. */
   forgetAbout(id: string) {
-    const isAbout = (part: Part<Place>) =>
-      "typed" in part ? part.typed.at.id === id : part.ids.includes(id);
+    const isAbout = (part: Part<Place>) => isAboutAny(part, new Set([id]));
     const others = this.#entries.filter(({ parts }) => !parts.some(isAbout));
     this.#entries.splice(0, this.#entries.length, ...others);
     this.canTakeBack.set(others.length > 0);
@@ -243,31 +258,67 @@ export class Undo<Place extends { id: string }> {
     return Object.assign(first, { parts, ids, typedAt: 0 });
   }
 
+  #canTakeBackAll({ parts }: Entry<Place>): boolean {
+    const tryOut = this.#household.tryOut();
+    const [unmade, emptied, newIds] = [new Set<string>(), new Set<string>(), new Map(this.#newIds)];
+    const idNow = (id: string) => idIn(newIds, id);
+    let now = this.#household.view.get();
+    for (const part of [...parts].reverse()) {
+      if (isAboutAny(part, unmade)) continue;
+      if ("typed" in part) {
+        const { at } = part.typed;
+        if (!this.#pages.areAsLeft(part.typed, now)) return sayChangedSince();
+        const puts = this.#pages.puttingBack(part.typed, now);
+        if (!puts) return false;
+        now = tryOut(puts);
+        if (!now.has(at.id)) unmade.add(at.id);
+        else if (part.typed.before === null) emptied.add(at.id);
+        continue;
+      }
+      let back = part.undoing(now, idNow);
+      if (!back) {
+        const inTheWay = this.#pages.emptyRowIn(part.ids);
+        const empty = inTheWay === null ? [...emptied] : [...emptied, inTheWay];
+        now = tryOut(...empty.map((id) => change({ case: "delete", value: { id } })));
+        back = part.undoing(now, idNow);
+      }
+      if (!back) return sayChangedSince();
+      const changes = back.changes.map((each) => withIdNow(each, idNow));
+      if (!this.#pages.canMakeBack(changes, now)) return false;
+      now = tryOut(...changes);
+      for (const [id, newId] of back.newIds) newIds.set(id, newId);
+    }
+    return true;
+  }
+
+  #forgetPartsAbout(ids: ReadonlySet<string>) {
+    if (ids.size === 0) return;
+    for (const entry of this.#entries) {
+      entry.parts = entry.parts.filter((part) => !isAboutAny(part, ids));
+      if (entry.parts.length === 0) messages.dropAbout(entry);
+    }
+    const others = this.#entries.filter(({ parts }) => parts.length > 0);
+    this.#entries.splice(0, this.#entries.length, ...others);
+    this.canTakeBack.set(others.length > 0);
+  }
+
   #puttingBack(part: Part<Place>): (() => boolean) | null {
+    const now = this.#household.view.get();
     if ("typed" in part) {
       const { typed } = part;
-      return this.#pages.areAsLeft(typed) ? () => this.#pages.putBack(typed) : null;
+      return this.#pages.areAsLeft(typed, now) ? () => this.#pages.putBack(typed) : null;
     }
-    const back = part.undoing(this.#household.view.get());
+    const back = part.undoing(now, this.#idNow);
     return back && (() => this.#makeBack(back));
   }
 
   #makeBack({ changes, newIds }: Back): boolean {
-    const isMade = this.#pages.makeBack(...changes.map((each) => this.#withIdNow(each)));
+    const isMade = this.#pages.makeBack(...changes.map((each) => withIdNow(each, this.#idNow)));
     if (isMade) for (const [id, newId] of newIds) this.#newIds.set(id, newId);
     return isMade;
   }
 
-  #withIdNow(each: ChangeValue): ChangeValue {
-    if (each.case !== "debtDeleteStatement") return each;
-    const statementId = this.#idNow(each.value.statementId);
-    return change({ case: "debtDeleteStatement", value: { statementId } });
-  }
-
-  #idNow(id: string): string {
-    const newId = this.#newIds.get(id);
-    return newId === undefined ? id : this.#idNow(newId);
-  }
+  #idNow: IdNow = (id) => idIn(this.#newIds, id);
 
   #changed(changes: readonly ChangeValue[], { follows = false } = {}): ChangesBack | null {
     if (changes.length === 0) return null;
@@ -295,10 +346,9 @@ export class Undo<Place extends { id: string }> {
     const after = this.#household.view.get();
     const { today } = clock.get();
     const { draft } = before;
-    const idNow = (id: string) => this.#idNow(id);
     if (!draft) {
       const undoing = takesBack(before.rows, after.rows, changes, today);
-      return (now) => {
+      return (now, idNow) => {
         if (follows && undoing.isAsBefore(now.rows)) return nothingBack;
         return undoing.isAsLeft(now.rows, idNow) ? undoing : null;
       };
@@ -308,7 +358,7 @@ export class Undo<Place extends { id: string }> {
     const others = changes.filter((each) => !drafted.includes(each));
     const planned = takesBack(before.rows, after.rows, others, today);
     const inDraft = takesBackInDraft(draft.id, ids, draftedIn(before), draftedIn(after));
-    return (now) => {
+    return (now, idNow) => {
       const back = inDraft(draftedIn(now), now.asPlanned.rows.item);
       if (!back || !planned.isAsLeft(now.rows, idNow)) return null;
       return { changes: [...planned.changes, ...back], newIds: planned.newIds };
@@ -338,6 +388,28 @@ export class Undo<Place extends { id: string }> {
     this.canTakeBack.set(this.#entries.length > 0);
     return entry;
   }
+}
+
+const changedSince = "It has changed since, so it can’t be undone";
+
+function sayChangedSince(): false {
+  messages.say(changedSince);
+  return false;
+}
+
+function isAboutAny(part: Part<Placed>, ids: ReadonlySet<string>): boolean {
+  return "typed" in part ? ids.has(part.typed.at.id) : part.ids.some((id) => ids.has(id));
+}
+
+function idIn(newIds: ReadonlyMap<string, string>, id: string): string {
+  const newId = newIds.get(id);
+  return newId === undefined ? id : idIn(newIds, newId);
+}
+
+function withIdNow(each: ChangeValue, idNow: IdNow): ChangeValue {
+  if (each.case !== "debtDeleteStatement") return each;
+  const statementId = idNow(each.value.statementId);
+  return change({ case: "debtDeleteStatement", value: { statementId } });
 }
 
 const changesOfSpace = ["spaceSetColour", "spaceSetShared", "spaceSetShowDone", "spaceSetArchived"];
