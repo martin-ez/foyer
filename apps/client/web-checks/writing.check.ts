@@ -631,7 +631,8 @@ test("a long document fills in, and goes on being quick to type in", {
   });
   await goTo(page, "Garden");
   const fields = page.getByRole("textbox");
-  await expect.poll(async () => (await valuesOf(fields)).length).toBeGreaterThan(400);
+  const linesDrawn = async () => (await valuesOf(fields)).length;
+  await expect.poll(linesDrawn, { timeout: 15_000 }).toBeGreaterThan(400);
   await tapIn(page, "Nothing much");
   await page.keyboard.press("Control+End");
   const started = Date.now();

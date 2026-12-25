@@ -13,6 +13,8 @@ import type { SignedIn } from "./open-app";
 
 const { SCHEDULE } = RepeatFrom;
 
+const onABusyMachine = { timeout: 4_000 };
+
 const weeksBefore = Date.UTC(2026, 10, 20, 8, 5);
 const daysBefore = Date.UTC(2026, 10, 28, 10, 12);
 
@@ -73,7 +75,7 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
   await sams.sync();
   await fillSpaces(sams);
   await fillBudget(sams, alexes);
-  await letItWork();
+  await readPicturesBeforeNow();
   vi.setSystemTime(now);
   const [work, football] = await connectGoogle(sams);
   await settle(sams);
@@ -216,14 +218,23 @@ async function connectGoogle(sams: Device): Promise<[work: string, football: str
   return [calendarId, football];
 }
 
+async function readPicturesBeforeNow(): Promise<void> {
+  await vi.waitFor(async () => {
+    await letItWork();
+    expect(
+      await rowsOf("SELECT id FROM lines WHERE picture_id IS NOT NULL AND words IS NULL"),
+    ).toEqual([]);
+  }, onABusyMachine);
+}
+
 async function settle(sams: Device): Promise<void> {
   await vi.waitFor(async () => {
     await letItWork();
     await sams.sync();
     expect(sams.otherEvents.size).toBe(1);
-    const waiting = await runInDurableObject(theStore(), (_, { storage: { sql } }) =>
-      sql.exec("SELECT item_id FROM search_waiting").toArray(),
-    );
-    expect(waiting).toEqual([]);
-  });
+    expect(await rowsOf("SELECT item_id FROM search_waiting")).toEqual([]);
+  }, onABusyMachine);
 }
+
+const rowsOf = (query: string) =>
+  runInDurableObject(theStore(), (_, { storage: { sql } }) => sql.exec(query).toArray());

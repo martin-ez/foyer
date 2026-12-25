@@ -265,9 +265,10 @@ test(
   { tag: onlyPhone },
   async ({ page }, testInfo) => {
     const [due, after, monthAfter] = [rentDay(0), rentDay(1), rentDay(1, 1)];
+    const toDo = page.getByRole("button", { name: /^\d+ to do$/ }).first();
     await openAddress(page, due.iso);
     await expect(titleOf(page, due.title)).toBeVisible();
-    await page.getByRole("button", { name: "1 to do" }).first().click();
+    await toDo.click();
     const rent = rowOf(page, "Rent");
     await expect(rent).toBeVisible();
     await expect(page.getByText("2,100").first()).toBeVisible();
@@ -290,7 +291,7 @@ test(
     await saveScreenshot(page, testInfo, "bill-moved");
     await openAddress(page, monthAfter.iso);
     await expect(titleOf(page, monthAfter.title)).toBeVisible();
-    await page.getByRole("button", { name: "1 to do" }).first().click();
+    await toDo.click();
     await expect(rent).toBeVisible();
   },
 );

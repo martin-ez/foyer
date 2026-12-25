@@ -218,10 +218,12 @@ test("the page of other calendars says why it can't show them, and puts back wha
   const football = switchOf(page, "Football");
   await football.press("Space");
   await expect(football).toBeChecked();
-  await inMonth.press("Space");
-  await expect(inMonth).toBeChecked();
-  await inMonth.press("Space");
-  await expect(inMonth).not.toBeChecked();
+  for (const checked of [true, false]) {
+    const saved = page.waitForResponse(/GoogleCalendarService\/SetOthersInMonth$/);
+    await inMonth.press("Space");
+    await expect(inMonth).toBeChecked({ checked });
+    await saved;
+  }
   const calls = "**/foyer.documents.v1.GoogleCalendarService/*";
   await page.route(calls, (route) => route.abort());
   await football.press("Space");
