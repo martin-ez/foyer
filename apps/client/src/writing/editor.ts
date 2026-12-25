@@ -77,6 +77,7 @@ import { changedSpace, makeSpace, type NewSpace, startSpace } from "./new-space"
 import { OpenedLines } from "./opened-lines";
 import type { ListRules, Paper } from "./paper";
 import { type SlashChoice, slashChoices, slashWord } from "./slash";
+import { rowBefore, type Spot } from "./spot";
 import { type Done, type Typed, Undo } from "./undo";
 import {
   editedTo,
@@ -106,15 +107,6 @@ export type Panel =
   | "paid"
   | "owed"
   | "rate";
-
-/** Where pictures go in a document: in place of the row `rowId` when it's text without words, and
- *  after it otherwise. When that row has gone they go after `aboveId`, and first without either. */
-export type Spot = {
-  paper: Paper;
-  parentId: string;
-  rowId: string | null;
-  aboveId: string | null;
-};
 
 /** Where someone is on a page: in a row, or in the page's title. */
 export type At = { paper: Paper; id: string; parentId: string; isTitle: boolean };
@@ -480,11 +472,12 @@ export class Editor {
   /** Adds a picture's line, as part of what someone did when `done` was the last thing. Gives null
    *  when the document it goes in has gone. */
   addPicture(
-    { paper, parentId, rowId, aboveId }: Spot,
+    spot: Spot,
     files: PictureFiles,
     size: { width: number; height: number },
     done: Done | null,
   ): { id: string; done: Done } | null {
+    const { paper, parentId, rowId } = spot;
     const on = this.on.get();
     if (on && on.id === rowId && !on.isTitle) this.#leaveToPicture(on);
     if (!this.#view.item(parentId)) return null;
@@ -493,11 +486,8 @@ export class Editor {
       return null;
     }
     const rows = this.#rowsIn(parentId);
-    const isThere = (id: string | null) => rows.some((row) => row.id === id);
-    const isFirst = rowId === null || aboveId === null;
-    const at = [rowId, aboveId].find(isThere) ?? (isFirst ? null : (rows.at(-1)?.id ?? null));
     const picture = { pictureId: files.pictureId, ...size };
-    const { id, changes } = addPicture({ id: parentId, rows }, at, picture);
+    const { id, changes } = addPicture({ id: parentId, rows }, rowBefore(spot, rows), picture);
     const made: { done: Done | null } = { done: null };
     this.#withOpened(changes, (all) => {
       made.done = this.#undo.addPicture(files, all, done);

@@ -25,7 +25,9 @@ export const today = "2026-12-22";
 /** A row the household sends. */
 export type RowOf = NonNullable<MessageInitShape<typeof RowSchema>["row"]>;
 
-const noPhotos: Photos = {
+/** A device without any photos to pick. */
+export const noPhotos: Photos = {
+  comingWords: "",
   pick: async () => [],
   prepare: async () => null,
   show: () => "",
@@ -51,7 +53,7 @@ export class PretendDevice {
   #hasPulled = false;
   #stops: (() => void)[] = [];
 
-  constructor(address: string, currency = "USD") {
+  constructor(address: string, currency = "USD", photos = noPhotos) {
     clock.set({ today, timeZone: "Europe/Madrid" });
     const space = (id: string, title: string, kind: SpaceKind, shared = true) =>
       this.#rows.push({
@@ -81,7 +83,7 @@ export class PretendDevice {
     this.places = new Places(new PretendBrowser(address).load(), new OpenThings(), (id) => [
       { id, way: "place" },
     ]);
-    this.editor = new Editor(this.household, this.#sync, this.places, noPhotos);
+    this.editor = new Editor(this.household, this.#sync, this.places, photos);
   }
 
   /** Reads what the device keeps and connects. */

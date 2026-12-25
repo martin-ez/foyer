@@ -1,4 +1,3 @@
-import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable } from "react-native";
@@ -11,15 +10,16 @@ import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
-import type { HouseholdView } from "../household/view";
 import { useHolding } from "../moving/holding-context";
 import { LitInSight } from "../moving/lit-in-sight";
 import { useFinds, useSorts } from "../moving/use-sorts";
+import { ComingPhoto, ComingSaid } from "../pictures/picture-row";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
 import { HiddenDone } from "./hidden-done";
 import { MentionedIn } from "./mentioned-in";
-import type { Paper, ShownRow } from "./paper";
+import { type PageRow, pageRows } from "./page-rows";
+import type { Paper } from "./paper";
 import { putsAwayDone } from "./putting-away";
 import { Row } from "./row";
 import { RowList } from "./row-list";
@@ -40,9 +40,10 @@ export function Document({ paper }: { paper: Paper }) {
   useStore(paper.unfolded);
   useStore(paper.putAwayAt);
   useStore(paper.looksAtDone);
-  const last = useRef<PlacedRow[]>([]);
+  const coming = useRead(editor.pictures.coming.all, (all) => all.filter(({ isLate }) => isLate));
+  const last = useRef<PageRow[]>([]);
   last.current =
-    useView((view) => (view.item(paper.id) ? placed(paper, view) : null)) ?? last.current;
+    useView((view) => (view.item(paper.id) ? pageRows(paper, view, coming) : null)) ?? last.current;
   const rows = last.current;
   const isInbox = useView((view) => view.item(paper.id)?.space?.kind === SpaceKind.INBOX);
   const isAllDone = useView((view) => rows.length === 0 && view.rowsIn(paper.id).length > 0);
@@ -71,18 +72,23 @@ export function Document({ paper }: { paper: Paper }) {
   return (
     <>
       <RowList paper={paper} parts={parts} rowIds={drawn.map(({ id }) => id)}>
-        {drawn.map(({ id, parentId, number, isCleared }) => (
-          <Row
-            key={id}
-            paper={paper}
-            id={id}
-            parentId={parentId}
-            number={number}
-            isCleared={isCleared}
-            alone={rows.length === 1}
-          />
-        ))}
+        {drawn.map(({ id, parentId, number, isCleared, isComing }) =>
+          isComing ? (
+            <ComingPhoto key={id} paper={paper} id={id} parentId={parentId} />
+          ) : (
+            <Row
+              key={id}
+              paper={paper}
+              id={id}
+              parentId={parentId}
+              number={number}
+              isCleared={isCleared}
+              alone={rows.length === 1}
+            />
+          ),
+        )}
       </RowList>
+      <ComingSaid isComing={rows.some(({ isComing }) => isComing)} />
       {isAllDone ? (
         <Words kind="text" tone="label" style={styles.words}>
           All done
@@ -109,25 +115,6 @@ export function Document({ paper }: { paper: Paper }) {
       <LitInSight id={sorted} parts={parts} />
     </>
   );
-}
-
-type PlacedRow = { id: string; parentId: string; number: number | null; isCleared: boolean };
-
-function placed(paper: Paper, view: HouseholdView): PlacedRow[] {
-  const add = (rows: readonly ShownRow[]): PlacedRow[] => {
-    let number = 0;
-    return rows.flatMap(({ row, parentId, inside }) => {
-      const isNumber = row.is === "line" && row.line.kind === LineKind.NUMBER;
-      number = isNumber ? number + 1 : 0;
-      const isCleared =
-        paper.hidesDone(view) && !paper.rowsIn(view, row.id).some(({ is }) => is === "item");
-      return [
-        { id: row.id, parentId, number: isNumber ? number : null, isCleared },
-        ...add(inside),
-      ];
-    });
-  };
-  return add(paper.rows(view));
 }
 
 const useStyles = stylesFrom(({ sizes, spacing }) => ({

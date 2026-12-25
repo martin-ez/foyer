@@ -4,6 +4,7 @@ import { afterMoves } from "../design/stillness";
 import { useCovered, useCoveredByMessage } from "../frame/covered";
 import type { PageParts } from "../frame/parts";
 import { useRead } from "../household/household-context";
+import type { Coming } from "../pictures/coming-photos";
 import { boxAt } from "./caret-place";
 import { useEditor } from "./editor-context";
 import type { Paper } from "./paper";
@@ -11,7 +12,8 @@ import type { Paper } from "./paper";
 const clearance = 10;
 
 /** Scrolls a page so that the caret, and what a row says under its last words, is never under the
- *  keyboard, the toolbar, a message or the bar at the top. */
+ *  keyboard, the toolbar, a message or the bar at the top. Once the place of a photo picked from
+ *  that row shows under it, that comes into sight with it. */
 export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts }) {
   const editor = useEditor();
   const design = useDesign();
@@ -37,6 +39,23 @@ export function CaretInSight({ paper, parts }: { paper: Paper; parts: PageParts 
       sizesOfRow.disconnect();
     };
   }, [on, under, paper, parts, design]);
+  const latestOn = useRef(on);
+  latestOn.current = on;
+  const comingId = useRead(editor.pictures.coming.all, (all) => {
+    const isPickedHere = ({ isLate, spot }: Coming) =>
+      isLate && spot.paper === paper && (spot.rowId ?? paper.id) === on?.id;
+    return all.find(isPickedHere)?.photos[0] ?? null;
+  });
+  useLayoutEffect(() => {
+    if (comingId === null || under === 0) return;
+    return afterMoves(() => {
+      const line = latestOn.current && lineAt(latestOn.current, paper, parts);
+      const place = parts.rows.get(comingId)?.row;
+      if (!line || !place) return;
+      const end = place.getBoundingClientRect().bottom;
+      bringOver(under + latestMessage.current, { ...line, end }, design);
+    });
+  }, [comingId, under, paper, parts, design]);
   useLayoutEffect(() => {
     if (!on || message === 0) return;
     return afterMoves(() => {

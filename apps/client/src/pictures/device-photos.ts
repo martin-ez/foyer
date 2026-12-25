@@ -10,6 +10,7 @@ const longestOffline = 8000;
 /** The pictures of an iPad: what its own picker gives, made upright, small enough to keep, and with
  *  nothing in them but their pixels. */
 export const devicePhotos: Photos = {
+  comingWords: "Getting it from iCloud…",
   pick: pickPhotos,
   prepare: async ({ key }: PickedPhoto) => {
     const behind = coloursIn(false).card;

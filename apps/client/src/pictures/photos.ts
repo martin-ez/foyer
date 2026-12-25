@@ -14,6 +14,8 @@ export const qualities = [0.85, 0.75, 0.6, 0.45, 0.3];
 
 /** Where a device gets pictures from, and how it shows those that are only on it. */
 export type Photos = {
+  /** What it says where a photo will be, while that takes long to prepare. */
+  comingWords: string;
   /** Lets someone pick pictures, and gives the files they picked, or none. */
   pick: () => Promise<PickedFile[]>;
   /** Makes a file a picture the household keeps. Gives "inCloud" when the device has yet to download
