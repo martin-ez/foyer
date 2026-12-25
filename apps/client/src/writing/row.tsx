@@ -151,6 +151,7 @@ function ItemOf({
   };
   const folds = item.inside === "tasks" && unfolds && !isOpened;
   const openThis = () => (on ? editor.open() : openAlone());
+  const isTurning = useRead(editor.slash, (list) => on !== null && list !== null);
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
     <RowPlace
@@ -159,7 +160,7 @@ function ItemOf({
       parts={parts}
       writer={writer}
       isInner={isInner}
-      opens={name === "" ? null : { name: spoken, beside: folds, onPress: openThis }}
+      opens={name === "" || isTurning ? null : { name: spoken, beside: folds, onPress: openThis }}
       {...clicksOf(clicked)}
     >
       <View style={styles.item}>
