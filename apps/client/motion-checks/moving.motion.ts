@@ -2,9 +2,11 @@ import { expect, type Locator } from "@playwright/test";
 import {
   addMadeUpPages,
   closeMenuOf,
+  fingerOn,
   goTo,
   hasColumns,
   menuOf,
+  middleOf,
   openMenu,
   pageOf,
   rowOf,
@@ -13,6 +15,8 @@ import {
 } from "../web-checks/app";
 import { signIn } from "../web-checks/sign-in";
 import { test } from "./measure";
+
+const restsBefore = 100;
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -132,6 +136,55 @@ test("opens pages side by side", async ({ page, measure }) => {
       await expect(menu).toBeVisible();
       await expect(stuffing).toBeHidden();
     },
+  });
+});
+
+test("scrolls from a row", async ({ page, measure }) => {
+  test.skip(hasColumns(page), "Only a phone's screen is too short for the page");
+  await goTo(page, "Christmas");
+  const finger = await fingerOn(page);
+  let [row, other] = [rowOf(page, "Order the goose"), rowOf(page, "Wrap the small presents")];
+  let from = await middleOf(row);
+
+  await measure("scrolls from a row", {
+    hold: restsBefore,
+    prepare: async () => {
+      [row, other] = [other, row];
+      await titleOf(page, "Christmas").evaluate((title) => title.scrollIntoView({ block: "end" }));
+      from = await middleOf(row);
+    },
+    act: async () => {
+      await finger.down(from.x, from.y);
+      await page.waitForTimeout(restsBefore);
+      await finger.slideTo(from.x, from.y - 200);
+      await finger.up();
+    },
+    arrived: async () => expect((await middleOf(row)).y).toBeLessThan(from.y - 100),
+  });
+});
+
+test("swipes the menu open from a row", async ({ page, measure }) => {
+  test.skip(hasColumns(page), "Only a phone's menu is swiped open");
+  const finger = await fingerOn(page);
+  const close = closeMenuOf(page);
+  let [row, other] = [rowOf(page, "Boiler service"), rowOf(page, "Carol rehearsal")];
+  let { y } = await middleOf(row);
+
+  await measure("swipes the menu open from a row", {
+    hold: restsBefore,
+    prepare: async () => {
+      if (await close.isVisible()) await close.tap();
+      await expect(close).toBeHidden();
+      [row, other] = [other, row];
+      ({ y } = await middleOf(row));
+    },
+    act: async () => {
+      await finger.down(20, y);
+      await page.waitForTimeout(restsBefore);
+      await finger.slideTo(300, y);
+      await finger.up();
+    },
+    arrived: () => expect(close).toBeVisible(),
   });
 });
 

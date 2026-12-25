@@ -5,6 +5,12 @@ export function widestOn(screen: number): number {
   return screen - 2 * clear;
 }
 
+/** The lowest the top of something `height` tall can be on a screen `screen` tall, clear of its
+ *  foot. */
+export function lowestOn(screen: number, height: number): number {
+  return screen - clear - height;
+}
+
 /** Where the left side of something `width` wide goes, as near to `left` as it can be, clear of
  *  both sides of a screen `screen` wide. */
 export function clearOfSides(

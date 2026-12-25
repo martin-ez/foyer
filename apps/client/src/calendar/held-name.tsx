@@ -9,7 +9,9 @@ import type { Point } from "./grip";
 import { placeOfName } from "./held-name-place";
 import { heldOnDays, isOverDays } from "./held-on-days";
 
-let shown: { element: HTMLElement; width: number; screen: number } | null = null;
+type Size = { width: number; height: number };
+
+let shown: { element: HTMLElement; name: Size; screen: Size } | null = null;
 
 /** Puts the name of what's held under the mouse, or over the finger, that's at a point. */
 export function placeHeldName(at: Point, byMouse: boolean) {
@@ -24,7 +26,7 @@ export function HeldName() {
   const { colours, grow } = useDesign();
   const styles = useStyles();
   const view = useRef<HostInstance>(null);
-  const { width: screen } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const held = useRead(heldOnDays, (now) => {
     if (!now?.thing || now.thing.isRow || now.over === "hours" || isOverDays(now)) return null;
     return { name: now.thing.name, hue: now.thing.hue };
@@ -33,11 +35,12 @@ export function HeldName() {
   useLayoutEffect(() => {
     if (!isShown || !view.current) return;
     const element = elementOf(view.current);
-    shown = { element, width: element.offsetWidth, screen };
+    const name = { width: element.offsetWidth, height: element.offsetHeight };
+    shown = { element, name, screen: { width, height } };
     return () => {
       shown = null;
     };
-  }, [isShown, screen]);
+  }, [isShown, width, height]);
   if (!held) return null;
   const { block, blockEdge } = colours.hues[held.hue];
   return (
@@ -47,7 +50,7 @@ export function HeldName() {
       style={[
         styles.name,
         {
-          maxWidth: Math.min(grow(200), widestOn(screen)),
+          maxWidth: Math.min(grow(200), widestOn(width)),
           borderColor: blockEdge,
           backgroundColor: block,
         },

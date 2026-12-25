@@ -6,9 +6,9 @@ CI doesn't run them, and their numbers depend on the computer: compare a change 
 
 ## What it measures
 
-Each move is made once to warm up, then five times while Chrome traces it. A move lasts from the touch that starts it, once it reaches the page, until nothing on the page has changed for 400 ms. The table at the end gives the median of the five:
+Each move is made once to warm up, then five times while Chrome traces it. A move lasts from the touch that starts it, once it reaches the page, until nothing on the page has changed or scrolled for 400 ms. The table at the end gives the median of the five:
 
-- **response:** from the touch to the first frame shown after it, so how long a tap shows nothing. When the move starts with a hold, such as a drag of a row, it counts from the end of the hold, once the app takes hold of what's under the finger.
+- **response:** from the touch to the first frame shown after it, so how long a tap shows nothing. When the move starts with a hold, such as a drag of a row, it counts from the end of the hold, once the app takes hold of what's under the finger. When a finger rests on a row before it scrolls or swipes, it counts from when the finger sets off.
 - **response budget:** the response the move may have, marked OVER when it took longer.
 - **duration:** from the touch to the last change on the page.
 - **dropped %:** the frames Chrome dropped while it moved, of all the frames it had to draw.
@@ -52,6 +52,6 @@ It opens a tab of its own in the phone's Chrome, at its own speed, and closes it
 
 ## Writing a move
 
-`measure(name, { prepare, act, arrived })`, from the `test` in `measure.ts`, measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `arrived` expects where the move ends, so a move that went nowhere fails rather than measuring nothing. When the move starts with a hold, `hold` is how long the app waits before it takes hold: import it from the app, such as `holdTakes` from `frame/finger.ts`, rather than the longer time the check's finger rests, `restsToHold` from `measure.ts`.
+`measure(name, { prepare, act, arrived })`, from the `test` in `measure.ts`, measures one. `prepare` sets the move up, untimed, such as opening the view it starts from, and `act` makes it with the touch or the finger's moves that start it and nothing else, so the move's time is the app's alone. `arrived` expects where the move ends, so a move that went nowhere fails rather than measuring nothing. When the move starts with a hold, `hold` is how long the app waits before it takes hold: import it from the app, such as `holdTakes` from `frame/finger.ts`, rather than the longer time the check's finger rests, `restsToHold` from `measure.ts`. When the finger only rests before it scrolls or swipes, `hold` is how long it does.
 
 Each check signs in to a household of its own and fills it with made-up pages, with `signIn` and `addMadeUpPages` from the web checks. Its moves share that household, so one that changes it, such as ticking a task, puts it back in `prepare`. The web checks' other helpers, such as those in `app.ts` and `fingers.ts`, find and touch things here too.

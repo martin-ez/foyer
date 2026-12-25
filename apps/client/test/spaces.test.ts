@@ -1,5 +1,6 @@
 import { change, newId } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
+import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dayFacts } from "../src/calendar/day-facts";
@@ -452,5 +453,30 @@ describe("the menu's spaces", () => {
     orderSpace(device.household, presents, null);
 
     expect(inMenu()).toEqual({ shared: ["Home", "Garden"], mine: ["Presents", "Kyoto trip"] });
+  });
+});
+
+describe("a link to a space", () => {
+  const nameOfLine = (text: string) => {
+    const lineId = newId();
+    const place = { parentId: device.home, position: "a1", kind: LineKind.TEXT };
+    device.make(change({ case: "lineCreate", value: { ...place, lineId, text } }));
+    return device.editor.moves.nameOf(lineId);
+  };
+
+  it("says the space's name, by itself or among other words", () => {
+    const garden = make("Garden");
+
+    expect(nameOfLine(`[](item:${garden})`)).toBe("Garden");
+    expect(nameOfLine(`Sort [](item:${device.inbox}) tonight`)).toBe("Sort Inbox tonight");
+  });
+
+  it("says the names of the Inbox and the Budget, which the app gives them", () => {
+    expect(nameOfLine(`[](item:${device.inbox})`)).toBe("Inbox");
+    expect(nameOfLine(`[](item:${device.budget})`)).toBe("Budget");
+  });
+
+  it("says that it's private or deleted when this person can't see the space", () => {
+    expect(nameOfLine(`[](item:${newId()})`)).toBe("Private or deleted");
   });
 });
