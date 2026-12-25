@@ -54,6 +54,43 @@ test("an app connects once someone signs in and says yes, with what it did, unti
   await expect(page.getByRole("alert")).toContainText("That code doesn’t work any more");
 });
 
+test("an app that signs in by itself gets its answer once someone signs in and says yes or no", async ({
+  page,
+}) => {
+  const query = "response_type=code&client_id=https%3A%2F%2Fclaude.ai%2Fclaude&state=a%2Bb";
+  const callback = "https://claude.ai/callback";
+  const service = "**/foyer.documents.v1.ConnectionService";
+  await page.route(`${service}/LookUpApp`, async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ asked: query });
+    const from = { publisher: "claude.ai", goesTo: "claude.ai" };
+    await route.fulfill({ json: { name: "Claude", ...from, declineAddress: `${callback}?no` } });
+  });
+  await page.route(`${service}/ApproveApp`, async (route) => {
+    expect(route.request().postDataJSON()).toMatchObject({ asked: query });
+    await route.fulfill({ json: { address: `${callback}?yes` } });
+  });
+  await page.route(`${callback}?*`, (route) => route.fulfill({ body: "Back in Claude" }));
+
+  await page.goto(`/connect?${query}`);
+  await page.route("**/auth/google?*", (route) => route.abort());
+  const signingIn = page.waitForRequest("**/auth/google?*");
+  await page
+    .getByRole("button", { name: "Sign in with Google" })
+    .click({ timeout: bundleBuildTimeout });
+  const { searchParams } = new URL((await signingIn).url());
+  await signIn(page, member, searchParams.get("return") ?? "");
+
+  await expect(titleOf(page, "Connect this app?")).toBeVisible({ timeout: bundleBuildTimeout });
+  await expect(page.getByText("“Claude”, from claude.ai, is asking")).toBeVisible();
+  await expect(page.getByText("claude.ai", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.waitForURL(`${callback}?yes`);
+
+  await page.goto(`/connect?${query}`);
+  await page.getByRole("button", { name: "Don’t connect" }).click();
+  await page.waitForURL(`${callback}?no`);
+});
+
 async function statusWith(page: Page, key: string): Promise<number> {
   return (await callWith(page, key, "AuthService/GetStatus", {})).status();
 }

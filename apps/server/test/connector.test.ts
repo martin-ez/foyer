@@ -187,6 +187,26 @@ describe("the page that connects an app", () => {
     expect(await refusalOf(settings(alex.token).lookUpApp(asking))).toEqual(isNotAnApp);
   });
 
+  it.each([
+    ["can't be reached", async () => Promise.reject(new TypeError("Network connection lost."))],
+    ["sends Foyer elsewhere", async () => Response.redirect("https://evil.example/client")],
+    ["answers with a page", async () => new Response("<h1>Claude</h1>")],
+  ])("refuses an app while the site that describes it %s", async (_, answer) => {
+    const asked = vi.spyOn(globalThis, "fetch").mockImplementation(answer);
+    const asking = await askingAs(claude);
+    expect(await refusalOf(settings(alex.token).lookUpApp(asking))).toEqual(isNotAnApp);
+    expect(asked).toHaveBeenCalledOnce();
+  });
+
+  it.each([undefined, " ", "n".repeat(500)])(
+    "calls an app by its site when its document says it's called %j",
+    async (client_name) => {
+      publish({ [claude.client_id]: { ...claude, client_name } });
+      const { asked } = await askingAs(claude);
+      expect((await settings(alex.token).lookUpApp({ asked })).name).toBe("claude.ai");
+    },
+  );
+
   it("answers only whoever is signed in, and never a connection's key", async () => {
     const { access_token } = await connectApp(alex);
     const { asked } = await askingAs(claude);
@@ -248,6 +268,15 @@ describe("collecting a member's yes", () => {
     ],
   ])("refuses an app that asks for %s", async (_, form: Record<string, string>, error) => {
     expect(await errorIn(await askForKeys(form))).toEqual([400, error]);
+  });
+});
+
+describe("asking for keys", () => {
+  it.each([
+    ["without posting", { method: "GET" }, 405],
+    ["with something other than a form", { method: "POST", body: "{}" }, 400],
+  ])("is refused %s", async (_, request, status) => {
+    expect((await requestBackend(`${backendUrl}/auth/token`, request)).status).toBe(status);
   });
 });
 
