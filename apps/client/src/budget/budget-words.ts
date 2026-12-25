@@ -2,6 +2,7 @@ import {
   amountWords,
   type BudgetOften,
   budgetOftenWords,
+  type LaidDraft,
   minorDigits,
   oftenOf,
   oftenWords,
@@ -9,11 +10,15 @@ import {
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { named } from "../frame/messages";
 import { dayInSentence, longDayWords } from "../household/date-words";
 import { upperFirst } from "../household/repeat-words";
 
 /** An amount as the Budget shows it, and beside it what the plan has when a draft changes it. */
 export type Two = { now: string; was: string | null };
+
+/** How many changes a draft makes, and how many have nothing left to change. */
+export type DraftSize = Pick<LaidDraft, "changes" | "dropped">;
 
 /** An amount in words, and the plan's when a draft makes it say something else. */
 export function two(now: number, was: number | null, words: (amount: number) => string): Two {
@@ -102,8 +107,25 @@ export function aMonth(amount: number, currency: string): string {
   return `${amountWords(amount, currency)} a month`;
 }
 
-/** How many changes a draft makes, in words. */
-export function changesWords(changes: number): string {
-  if (changes === 0) return "nothing changed yet";
-  return `${changes} ${changes === 1 ? "change" : "changes"}`;
+/** How many changes a draft makes, in words, and then how many more it lost, as what they were to is
+ *  gone from the plan. */
+export function changesWords({ changes, dropped }: DraftSize): string[] {
+  const makes = `${changes} ${changes === 1 ? "change" : "changes"}`;
+  if (dropped === 0) return [changes === 0 ? "nothing changed yet" : makes];
+  const gone = `${dropped === 1 ? "was to something" : "were to things"} gone from the plan`;
+  return changes === 0 ? [`${itsChanges(dropped)} ${gone}`] : [makes, `${dropped} more ${gone}`];
+}
+
+/** Asks whether to throw a draft away with all it changes. */
+export function throwingAwayWords(name: string, changes: number) {
+  return {
+    title: `Throw ${named(name)} away?`,
+    words: `${upperFirst(itsChanges(changes))} can’t be brought back.`,
+    stay: "Keep it",
+    go: "Throw it away",
+  };
+}
+
+function itsChanges(count: number): string {
+  return count === 1 ? "its change" : `its ${count} changes`;
 }

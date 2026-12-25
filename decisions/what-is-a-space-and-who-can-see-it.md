@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #72, #98, #328, #760, #1032, #1044, #1081, #1251, #1266 and #1283
+Decided in #72, #98, #328, #760, #1032, #1044, #1081, #1251, #1266, #1283 and #1367
 
 **Applies when:** creating, renaming, colouring, sharing, archiving or restoring a space, giving one an icon, hiding its done tasks, moving an item between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -16,7 +16,7 @@ Decided in #72, #98, #328, #760, #1032, #1044, #1081, #1251, #1266 and #1283
 - **Archiving replaces deleting.** For everyone, an archived space leaves the calendar and Today, and moves to a folded list at the end of the menu, and what's still to come leaves Google Calendar. Search still finds what's in it, marked as archived. It's read-only until someone restores it, and the household refuses every change inside it, moves in or out included.
 - **Names** are trimmed, not blank, and at most 120 Unicode code points. They're unique, ignoring case, among the spaces that whoever makes the change sees, archived ones included.
   - A new space whose name clashes is numbered, as in "Groceries 2", since one made offline can already hold items. So is one that's shared while another space has its name, for everyone. A rename that clashes is refused.
-- **Colours** are eight muted ones, stored by name: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal`, `moss`. The names are the contract, and how they look is design. The Inbox has none, and the app always shows the Budget in ochre, whatever is stored (#1401).
+- **Colours** are eight muted ones, stored by name: `terracotta`, `sage`, `berry`, `slate`, `ochre`, `plum`, `teal`, `moss`. The names are the contract, and how they look is design. The Inbox has none, and the Budget is always ochre: the household refuses another, and nothing reads the one that's stored for it.
 - **A space can have an icon too,** the item's own, one of those any item can have. It takes the place of the space's tab wherever the space has a row or a button of its own. An icon that was once offered stays, even where the library it's from drops it.
 - **A space can hide its done tasks,** for everyone who sees it. They leave its own page only, and one that holds something that isn't done stays. A line at the foot of the page says how many are hidden, and shows them for a moment to whoever presses it.
 - **The menu** lists the shared spaces first, then the private ones, each in an order of the person's own, which is the same on all their devices. The Budget has a place of its own, after the Inbox.

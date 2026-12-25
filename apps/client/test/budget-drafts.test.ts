@@ -8,6 +8,7 @@ import {
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { BudgetDraftChangeKind } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { debtOf, statementToTakeBack } from "../src/budget/budget-now";
 import {
@@ -25,6 +26,7 @@ import {
 import { moveTo } from "../src/budget/moving";
 import { holdMoving } from "../src/design/stillness";
 import { messages } from "../src/frame/messages";
+import { question } from "../src/frame/questions";
 import { PretendBudget, today } from "./pretend-budget";
 
 const { EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
@@ -106,14 +108,23 @@ describe("a draft of the Budget", () => {
     stop();
   });
 
-  it("goes away for good when it's thrown away", () => {
+  it("says how many of its changes were to something that's gone from the plan", () => {
+    const films = newId();
+    const place = { spaceId: device.budget, parentId: device.budget, position: "z" };
+    const budget = { kind: SUBSCRIPTION, amount: 12_50n };
+    device.send({ case: "item", value: { id: films, ...place, title: "Films", budget } });
     start("Tighter");
     device.make(...changeAmount(phone, 60_00));
-    throwAway(device.household);
+    device.make(...changeAmount(films, 8_00));
+    device.send({
+      case: "gone",
+      value: { kind: RowKind.ITEM, id: films, deletedBy: device.marta },
+    });
+    expect(device.view.draft).toMatchObject({ changes: 1, dropped: 1 });
 
-    expect(device.view.draft).toBeNull();
-    expect(listed().drafts).toEqual([]);
-    expect(amountOf(phone)).toBe(85_00);
+    closeDraft(device.household);
+    const lost = "1 more was to something gone from the plan";
+    expect(listed().drafts[0]?.says).toEqual(["By Alex", "1 change", lost]);
   });
 
   it("keeps its name when it's given a blank one", () => {
@@ -383,6 +394,63 @@ describe("taking back what was done", () => {
 
     expect(amountOf(phone)).toBe(60_00);
     expect(listed().drafts[0]?.says).toEqual(["By Alex", "1 change"]);
+  });
+});
+
+describe("throwing a draft away", () => {
+  afterEach(() => question.set(null));
+
+  it("asks first when it changes something, and then it's gone for good", () => {
+    start("Cheaper car");
+    device.make(...changeAmount(phone, 60_00));
+    device.make(change({ case: "delete", value: { id: gym } }));
+    throwAway(device.household);
+
+    expect(question.get()).toMatchObject({
+      title: "Throw “Cheaper car” away?",
+      words: "Its 2 changes can’t be brought back.",
+      stay: "Keep it",
+      go: { title: "Throw it away" },
+    });
+    expect(device.view.draft?.changes).toBe(2);
+
+    question.get()?.go.onPress();
+    expect(device.view.draft).toBeNull();
+    expect(listed().drafts).toEqual([]);
+    expect(amountOf(phone)).toBe(85_00);
+    expect(messages.shown.get()).toMatchObject({
+      words: "The draft is gone. The plan is as it was",
+      offers: [],
+    });
+  });
+
+  it("speaks of one change as one", () => {
+    start("Cheaper car");
+    device.make(...changeAmount(phone, 60_00));
+    throwAway(device.household);
+
+    expect(question.get()?.words).toBe("Its change can’t be brought back.");
+  });
+
+  it("doesn't ask when it changes nothing", () => {
+    start("Cheaper car");
+    throwAway(device.household);
+
+    expect(question.get()).toBeNull();
+    expect(device.view.draft).toBeNull();
+    expect(listed().drafts).toEqual([]);
+  });
+
+  it("leaves another draft that's open by the time it's answered", () => {
+    start("Cheaper car");
+    device.make(...changeAmount(phone, 60_00));
+    throwAway(device.household);
+    start("Tighter");
+    device.make(...changeAmount(gym, 20_00));
+    question.get()?.go.onPress();
+
+    expect(device.view.draft?.changes).toBe(1);
+    expect(listed().drafts.map(({ name }) => name)).toEqual(["Cheaper car"]);
   });
 });
 

@@ -12,12 +12,13 @@ import type { BudgetVersion } from "@foyer/shared/gen/foyer/documents/v1/draft_p
 import { afterMoves } from "../design/stillness";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
+import { ask } from "../frame/questions";
 import { Store } from "../frame/store";
 import { clock, dayAt } from "../household/clock";
 import { rowsWithDraft } from "../household/drafted";
 import type { Household } from "../household/household";
 import type { HouseholdView } from "../household/view";
-import { changesWords, statementDay } from "./budget-words";
+import { changesWords, statementDay, throwingAwayWords } from "./budget-words";
 
 /** The draft someone has just started, whose name is ready for them to change, or null. */
 export const justStarted = new Store<string | null>(null);
@@ -37,8 +38,8 @@ export function draftsListed(
     drafts: openDrafts(rows.budgetDraft.values())
       .filter(({ id }) => id !== view.draft?.id)
       .map(({ id, name, madeBy }) => {
-        const changes = rowsWithDraft(rows, id, today)?.changes ?? 0;
-        return { id, name, says: [`By ${household.nameOf(madeBy)}`, changesWords(changes)] };
+        const size = rowsWithDraft(rows, id, today) ?? { changes: 0, dropped: 0 };
+        return { id, name, says: [`By ${household.nameOf(madeBy)}`, ...changesWords(size)] };
       }),
     earlier: [...rows.budgetVersion.values()]
       .sort((one, other) => madeAt(other) - madeAt(one))
@@ -117,11 +118,20 @@ function isInBudget(places: Places): boolean {
   return places.place.get().trail[0].id === "budget";
 }
 
-/** Throws the open draft away. */
+/** Throws the open draft away, asking first when it changes something, as it can't be brought
+ *  back. */
 export function throwAway(household: Household) {
   const { draft } = household.view.get();
-  if (!draft) return;
-  const discards = change({ case: "draftDiscard", value: { draftId: draft.id } });
+  const name = openName(household);
+  if (!draft || name === null) return;
+  if (draft.changes === 0) return discard(household, draft.id);
+  const { title, words, stay, go } = throwingAwayWords(name, draft.changes);
+  ask({ title, words, stay, go: { title: go, onPress: () => discard(household, draft.id) } });
+}
+
+function discard(household: Household, draftId: string) {
+  if (household.view.get().draft?.id !== draftId) return;
+  const discards = change({ case: "draftDiscard", value: { draftId } });
   if (household.make(discards)) messages.say("The draft is gone. The plan is as it was");
 }
 

@@ -14,6 +14,9 @@ export const spaceColours = [
 /** The name of a colour in the palette. */
 export type SpaceColour = (typeof spaceColours)[number];
 
+/** The colour the Budget always has, whatever is stored for it. */
+export const budgetColour: SpaceColour = "ochre";
+
 /** Whether `name` is the name of a colour in the palette. */
 export function isSpaceColour(name: string): name is SpaceColour {
   return (spaceColours as readonly string[]).includes(name);

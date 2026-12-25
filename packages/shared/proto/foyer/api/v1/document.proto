@@ -84,7 +84,7 @@ message Repeat {
 // What only a space has.
 message Space {
   SpaceKind kind = 1;
-  // The name of its colour, such as "sage", or empty for the Inbox.
+  // The name of its colour, such as "sage". Always "ochre" for the Budget, and empty for the Inbox.
   string colour = 2;
   // Whether its document leaves out the tasks that are done.
   bool hides_done = 3;

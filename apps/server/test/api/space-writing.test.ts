@@ -86,12 +86,13 @@ describe("changing a space", () => {
     expect((await program.spaces.set({ space: home, name: "Home" })).action).toBeUndefined();
   });
 
-  it("changes the Budget's colour, but nothing else of it or of the Inbox", async () => {
+  it("changes nothing of the Inbox or of the Budget, which is always ochre", async () => {
     const { spaces } = household.program;
-    expect((await spaces.set({ space: "Budget", colour: "teal" })).space?.space?.colour).toBe(
-      "teal",
-    );
+    const { action, space } = await spaces.set({ space: "Budget", colour: "ochre" });
+    expect(action).toBeUndefined();
+    expect(space?.space?.colour).toBe("ochre");
     for (const asked of [
+      { space: "Budget", colour: "teal" },
       { space: "Budget", name: "Money" },
       { space: "Inbox", name: "In" },
       { space: "Inbox", colour: "teal" },

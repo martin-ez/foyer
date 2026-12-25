@@ -109,8 +109,19 @@ describe("a Debt's words", () => {
 });
 
 describe("the Budget's other words", () => {
-  it("say a sum for a month, and how much a draft changes", () => {
+  it("say a sum for a month", () => {
     expect(aMonth(3325_00, "USD")).toBe("$3,325 a month");
-    expect([0, 1, 2].map(changesWords)).toEqual(["nothing changed yet", "1 change", "2 changes"]);
+  });
+
+  it.each([
+    [0, 0, ["nothing changed yet"]],
+    [1, 0, ["1 change"]],
+    [2, 0, ["2 changes"]],
+    [2, 1, ["2 changes", "1 more was to something gone from the plan"]],
+    [1, 2, ["1 change", "2 more were to things gone from the plan"]],
+    [0, 1, ["its change was to something gone from the plan"]],
+    [0, 2, ["its 2 changes were to things gone from the plan"]],
+  ])("say that a draft makes %i changes and lost %i", (changes, dropped, words) => {
+    expect(changesWords({ changes, dropped })).toEqual(words);
   });
 });

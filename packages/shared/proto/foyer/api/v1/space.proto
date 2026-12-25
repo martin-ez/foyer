@@ -7,7 +7,7 @@ import "foyer/api/v1/document.proto";
 
 // Works with spaces, which hold everything else. Calls take a connection's key, fail as AuthService
 // says and make changes as Action says. They name a space as SpaceServiceGetRequest.space says, and
-// fail as Get does. The Inbox and the Budget can't change, but for the Budget's colour.
+// fail as Get does. The Inbox and the Budget can't change.
 service SpaceService {
   // Returns the member's spaces: the Inbox, those people made in the member's own order, and the
   // Budget, or only the archived ones.

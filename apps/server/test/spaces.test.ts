@@ -257,7 +257,7 @@ describe("changing a space", () => {
         ...both((itemId) => change("itemSetIcon", { itemId, icon: "house" })),
         ...both((spaceId) => change("spaceSetColour", { spaceId, colour: "plum" })),
       ),
-    ).toEqual([...Array(13).fill(fixed), null]);
+    ).toEqual(Array(14).fill(fixed));
   });
 
   it("keeps each person's own order of spaces to them", async () => {
