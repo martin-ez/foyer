@@ -22,10 +22,11 @@ const today = "2026-12-22";
 
 const jpgsArePictures: Photos = {
   pick: async () => [new File([], "picked.jpg")],
-  prepare: async (file) =>
-    file.name.endsWith(".jpg")
-      ? { picture: jpeg(1600, 1200), thumbnail: jpeg(512, 384), width: 1600, height: 1200 }
-      : null,
+  prepare: async (file) => {
+    if (file.name.endsWith(".icloud")) return "inCloud";
+    if (!file.name.endsWith(".jpg")) return null;
+    return { picture: jpeg(1600, 1200), thumbnail: jpeg(512, 384), width: 1600, height: 1200 };
+  },
   show: () => "blob:here",
   hide: () => {},
 };

@@ -27,10 +27,12 @@ final class PhotoPicker: NSObject, PHPickerViewControllerDelegate,
     picker.presentationController?.delegate = self
   }
 
-  /// Gives a picked photo's file, from iCloud when it isn't on the iPad, and lets go of the photo.
-  func read(_ key: String, read: @escaping @Sendable (Data?) -> Void) {
-    guard let photo = photos.removeValue(forKey: key) else { return read(nil) }
-    photo.loadDataRepresentation(for: .image) { file, _ in read(file) }
+  /// Gives a picked photo's file, from iCloud when it isn't on the iPad, and lets go of the photo. The
+  /// picker only offers pictures, so one that gives an error in place of its file couldn't be
+  /// downloaded. Without a connection, that error can take minutes to come.
+  func read(_ key: String, read: @escaping @Sendable (Data?, (any Error)?) -> Void) {
+    guard let photo = photos.removeValue(forKey: key) else { return read(nil, nil) }
+    photo.loadDataRepresentation(for: .image) { file, error in read(file, error) }
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {

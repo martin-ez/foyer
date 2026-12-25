@@ -23,6 +23,7 @@ import { stylesFrom } from "../../design/design";
 import { Picture } from "../../design/picture";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
+import { useSaidAsItChanges } from "../../frame/said-as-it-changes";
 import { useClock } from "../../household/clock";
 import { countWords, dateInYear } from "../../household/date-words";
 import { useView } from "../../household/household-context";
@@ -65,6 +66,8 @@ export function CustomRepeat({
   });
   const passed = useView((view) => (item ? datesPassed(item, view.currentOf(item, clock)) : 0));
   const { rule, fromTick } = running ?? repeating;
+  const words = upperFirst(ruleWords({ rule, fromTick }));
+  const said = useSaidAsItChanges(`${words}. ${coming}`);
   const withRule = (next: SeriesRule): Repeating => ({ rule: next, fromTick });
   const every = (interval: number) => withRule({ ...rule, interval });
   const times = (count: number) => withRule(endingBy(rule, { count }));
@@ -144,9 +147,9 @@ export function CustomRepeat({
         >
           <Picture icon="back" size={20} line="strong" />
         </Pressable>
-        <View aria-live="polite" style={styles.said}>
+        <View {...said} style={styles.said}>
           <Words kind="putTogether" numberOfLines={1}>
-            {upperFirst(ruleWords({ rule, fromTick }))}
+            {words}
           </Words>
           <Words kind="explanation" tone="strong" numberOfLines={1}>
             {coming}

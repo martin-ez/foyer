@@ -37,7 +37,7 @@ The helpers are beside the checks: `app.ts` (opening the app, moving around, wri
 - `goTo` goes to a place by the menu, which `openMenu` opens where it isn't beside the pages.
 - With columns, as in the iPad's viewport, several pages are open side by side. `pageOf` finds the one with a name, and `titleOf` and `rowOf` what's on the page someone is on.
 - To hold something with a finger, use `hold` from `fingers.ts`, which waits until the app has taken hold of it. A fixed wait is too short on a busy computer.
-- Where a line's words are, a tap puts the caret in them: use `tapIn`, and `stopTyping` to put it away. What's typed is in a field, which `fieldOf` finds by its words.
+- Where a line's words are, a tap puts the caret in them: use `tapIn`, and `stopTyping` to put it away. `moveCaretTo` moves it to the start or the end of a line: `Control+Home` and `Control+End` don't on a Mac. What's typed is in a field, which `fieldOf` finds by its words.
 
 ## Hooks in development builds
 

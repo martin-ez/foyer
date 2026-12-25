@@ -4,6 +4,7 @@ import {
   fieldOf,
   goTo,
   hasColumns,
+  moveCaretTo,
   stopTyping,
   tapIn,
   titleOf,
@@ -73,7 +74,7 @@ test("starts a line in the middle of a document", async ({ page, measure }) => {
   await measure("starts a line in the middle of a document", {
     prepare: async () => {
       await tapIn(page, "Nothing much");
-      await page.keyboard.press("Control+End");
+      await moveCaretTo(page, "end");
       before = await lines.count();
     },
     act: () => page.keyboard.press("Enter"),

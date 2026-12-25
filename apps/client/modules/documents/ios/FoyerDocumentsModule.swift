@@ -113,7 +113,8 @@ public class FoyerDocumentsModule: Module {
 
     AsyncFunction("makePicture") { (key: String, options: PictureOptions, promise: Promise) in
       MainActor.assumeIsolated {
-        self.photos.read(key) { file in
+        self.photos.read(key) { file, error in
+          if file == nil, error != nil { return promise.resolve("inCloud") }
           promise.resolve(file.flatMap { HouseholdPicture.from($0, options) })
         }
       }

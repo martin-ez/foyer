@@ -49,6 +49,16 @@ describe("the iPad's network", () => {
     expect(changed.mock.calls).toEqual([[false]]);
   });
 
+  it("says whether there's one now", async () => {
+    const { isOnNetwork } = await openedApp();
+
+    expect(isOnNetwork()).toBe(true);
+    airplaneMode();
+    expect(isOnNetwork()).toBe(false);
+    wifi();
+    expect(isOnNetwork()).toBe(true);
+  });
+
   it("is told of to everyone who follows it, until they stop", async () => {
     const { followNetwork } = await openedApp();
     const [stays, leaves] = [vi.fn(), vi.fn()];

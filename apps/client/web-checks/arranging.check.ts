@@ -5,6 +5,7 @@ import {
   goTo,
   hasColumns,
   menuOf,
+  moveCaretTo,
   openApp,
   rowOf,
   stopTyping,
@@ -130,7 +131,7 @@ test("Ctrl Z takes back what was typed, then the line moved before it", async ({
   await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
 
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await page.keyboard.type(" Nor the roses.");
   await page.keyboard.press("Control+z");
   await expect(page.locator("textarea:focus")).toHaveValue(/except the pots\.$/);
@@ -141,7 +142,7 @@ test("Ctrl Z takes back what was typed, then the line moved before it", async ({
 
 test("an item is linked by its name, and says where it's mentioned", async ({ page }, testInfo) => {
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await page.keyboard.type(" See @boiler");
   const list = page.getByRole("listbox", { name: "What to link" });
   await expect(list.getByRole("option", { name: /Boiler service/ })).toBeVisible();

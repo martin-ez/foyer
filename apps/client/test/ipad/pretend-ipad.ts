@@ -10,9 +10,15 @@ export const iPad = {
   taps: 0,
   /** What the views for copies show, by their tags. */
   copies: new Map<number, Copied>(),
-  /** The photos someone picked, or null for one that can't be read. */
-  photos: new Map<string, MadePicture | null>(),
+  /** The photos someone picked, or what making each a picture comes to, or will. */
+  photos: new Map<string, Making | Promise<Making>>(),
+  /** What VoiceOver was asked to say. */
+  said: [] as string[],
+  /** Puts the iPad on a network, or takes it off all of them. */
+  setOnline: (_: boolean) => {},
 };
+
+type Making = MadePicture | "inCloud" | null;
 
 /** A view as React Native has it, with a tag and props. The iPad only draws it as a view of its own,
  *  one of those in `drawn`, once something asked for that. */
@@ -92,6 +98,9 @@ export const expo = {
       return lines.map(wide);
     },
     makePicture: async (key: string) => iPad.photos.get(key) ?? null,
+    addListener: (_: "onNetworks", told: (networks: { isOnline: boolean }) => void) => {
+      iPad.setOnline = (isOnline) => told({ isOnline });
+    },
   }),
   requireNativeView: () => () => null,
 };
@@ -106,7 +115,13 @@ export const haptics = {
 
 /** In place of the package `react-native`. */
 export const reactNative = {
-  AccessibilityInfo: { isReduceMotionEnabled: async () => false, addEventListener: () => {} },
+  AccessibilityInfo: {
+    isReduceMotionEnabled: async () => false,
+    addEventListener: () => {},
+    announceForAccessibilityWithOptions: (words: string) => {
+      iPad.said.push(words);
+    },
+  },
   Dimensions: { get: () => ({ width: 834, height: 1210 }) },
   StyleSheet: {
     absoluteFill: {},
