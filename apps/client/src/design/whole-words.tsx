@@ -12,7 +12,7 @@ import { designWithNames, OwnDesign, useDesign } from "./design";
 import { cutToFit, type Fit, fitOf, wholeLine, widestWord } from "./fitting";
 import { elementOf } from "./moved-view";
 import type { TextKind } from "./tokens";
-import { CutShortContext, Words } from "./words";
+import { CutShortContext, type Tone, Words } from "./words";
 
 /** The room of a name that breaks only between words: when its widest word doesn't fit, `children`
  *  draws it in smaller letters, and then cut short, while screen readers still say all of it. How
@@ -45,7 +45,7 @@ export function WholeWords({
 
 /** Words that stay on one line: when it's too narrow for them, they're set in smaller letters, and
  *  then cut short. How wide the line is can't depend on what's in it. */
-export function WordsOnLine({ words, kind }: { words: string; kind: TextKind }) {
+export function WordsOnLine({ words, kind, tone }: { words: string; kind: TextKind; tone?: Tone }) {
   const design = useDesign();
   const set = design.text[kind];
   const line = useRef<HostInstance>(null);
@@ -54,7 +54,7 @@ export function WordsOnLine({ words, kind }: { words: string; kind: TextKind }) 
   return (
     <View ref={line} onLayout={look}>
       <OwnDesign design={fit ? designWithNames(design, kind, fit.size) : design}>
-        <Words kind={kind} numberOfLines={1}>
+        <Words kind={kind} {...(tone ? { tone } : {})} numberOfLines={1}>
           {words}
         </Words>
       </OwnDesign>

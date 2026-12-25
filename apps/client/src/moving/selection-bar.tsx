@@ -1,13 +1,11 @@
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { Hue } from "../design/colours";
-import { stylesFrom } from "../design/design";
 import { SpaceTab } from "../design/marks";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
 import { hueOf } from "../household/item-facts";
-import { MonthPicker } from "../writing/panels/month-picker";
-import { BarAction, BottomBar } from "./bottom-bar";
+import { BarAction, BottomBar, MonthInBar } from "./bottom-bar";
 import type { Chosen } from "./holding";
 import { useHolding } from "./holding-context";
 
@@ -16,7 +14,6 @@ import { useHolding } from "./holding-context";
  *  place of up, down or inside something. */
 export function SelectionBar({ chosen }: { chosen: Chosen }) {
   const holding = useHolding();
-  const styles = useStyles();
   const { ids, paper } = chosen;
   const can = useView(() => holding.can);
   const hue = useView((view) => hueOf(view, view.item(paper.id)?.spaceId ?? ""));
@@ -76,24 +73,18 @@ function InOrder({ can }: { can: { up: boolean; down: boolean; inside: boolean; 
 function OtherDays({ hue }: { hue: Hue }) {
   const holding = useHolding();
   const { today } = useClock();
-  const styles = useStyles();
   const days = useView(() => holding.days);
   const isToday = days?.first === today;
   return (
-    <View style={styles.month}>
-      <MonthPicker
-        first={days?.first ?? null}
-        last={days?.last ?? null}
-        today={today}
-        hue={hue}
-        beside={[{ title: "Today", isSo: isToday, onPress: () => holding.putOn(today) }]}
-        onPick={(day) => holding.putOn(day)}
-      />
-    </View>
+    <MonthInBar
+      first={days?.first ?? null}
+      last={days?.last ?? null}
+      today={today}
+      hue={hue}
+      beside={[{ title: "Today", isSo: isToday, onPress: () => holding.putOn(today) }]}
+      onPick={(day) => holding.putOn(day)}
+    />
   );
 }
 
-const useStyles = stylesFrom(({ grow, spacing }) => ({
-  actions: { flexDirection: "row" },
-  month: { paddingHorizontal: grow(4), paddingBottom: spacing.close },
-}));
+const styles = StyleSheet.create({ actions: { flexDirection: "row" } });

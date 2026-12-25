@@ -9,8 +9,7 @@ import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
 import { useView } from "../household/household-context";
 import { toSort } from "../household/to-sort";
-import { MonthPicker } from "../writing/panels/month-picker";
-import { BarAction, BottomBar } from "./bottom-bar";
+import { BarAction, BottomBar, MonthInBar } from "./bottom-bar";
 import type { Lit } from "./sorting";
 import { useSorting } from "./sorting-context";
 import { placeOfSpace, SpaceTile, SpaceTiles } from "./spaces-row";
@@ -40,23 +39,21 @@ export function SortingBar({ lit: { id } }: { lit: Lit }) {
   return (
     <BottomBar label="Sort this line" hue={hue} says={`${left} left`} onDone={() => sorting.stop()}>
       {isDating ? (
-        <View style={styles.month}>
-          <MonthPicker
-            first={first}
-            last={shown ? lastDayOf(shown) : null}
-            today={clock.today}
-            hue={hue}
-            beside={[
-              {
-                title: "Today",
-                isSo: first === clock.today,
-                onPress: () => sorting.putOn(clock.today),
-              },
-              { title: "No date", isSo: first === null, onPress: () => sorting.putOn(null) },
-            ]}
-            onPick={(day) => sorting.putOn(day)}
-          />
-        </View>
+        <MonthInBar
+          first={first}
+          last={shown ? lastDayOf(shown) : null}
+          today={clock.today}
+          hue={hue}
+          beside={[
+            {
+              title: "Today",
+              isSo: first === clock.today,
+              onPress: () => sorting.putOn(clock.today),
+            },
+            { title: "No date", isSo: first === null, onPress: () => sorting.putOn(null) },
+          ]}
+          onPick={(day) => sorting.putOn(day)}
+        />
       ) : (
         <SpaceTiles>
           {spaces.map(({ id: spaceId, name, hue: its, icon = null }) => (
@@ -98,8 +95,7 @@ function useNumberKeys(pressed: (number: number) => void) {
   }, []);
 }
 
-const useStyles = stylesFrom(({ grow, lines, spacing }) => ({
-  month: { paddingHorizontal: grow(4), paddingBottom: spacing.close },
+const useStyles = stylesFrom(({ grow, lines }) => ({
   actions: {
     flexDirection: "row",
     marginTop: grow(4),

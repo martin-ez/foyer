@@ -12,7 +12,6 @@ import {
 } from "@foyer/shared";
 import { useRef } from "react";
 import { type HostInstance, View } from "react-native";
-import { ChoiceGroup } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
 import { useClock } from "../../household/clock";
@@ -20,12 +19,12 @@ import { shortDayWords, timeWords } from "../../household/date-words";
 import { useView } from "../../household/household-context";
 import { shortRepeatWords } from "../../household/repeat-words";
 import { useEditor, useOpenInPanel } from "../editor-context";
-import { FieldTab } from "./field-tab";
+import { type Field, FieldTabs } from "./field-tabs";
 import { MonthInPanel } from "./month-picker";
 import { Repeats } from "./repeats";
 import { TimePicker } from "./time-picker";
 
-type Field = "date" | "time" | "lastDay" | "repeat";
+type FieldOfDate = "date" | "time" | "lastDay" | "repeat";
 
 /** When the item or the line `id` is: its date, time, last day and repeats, each with its value at
  *  the top, and below them what changes the one that's open. Something that can't repeat has no
@@ -34,7 +33,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
   const editor = useEditor();
   const { today, timeZone } = useClock();
   const styles = useStyles();
-  const [picked, setPicked] = useOpenInPanel<Field>("field", "date");
+  const [picked, setPicked] = useOpenInPanel<FieldOfDate>("field", "date");
   const panel = useRef<HostInstance>(null);
   const closesList = useRef<(() => void) | null>(null);
   const { repeating, mayRepeat } = useView((view) => {
@@ -49,7 +48,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
   const time = shown ? timeOf(shown.starts) : "";
   const change = (next: WhenValue) => editor.setWhen(writtenAs(when, next, timeZone));
   const base = shown ?? { starts: today, ends: "", timeZone: "" };
-  const fields: { id: Field; name: string; value: string; isSet: boolean }[] = [
+  const fields: Field<FieldOfDate>[] = [
     {
       id: "date",
       name: "Date",
@@ -81,19 +80,9 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
       style={styles.panel}
     >
       <View style={styles.open}>
-        <ChoiceGroup role="tablist" style={styles.fields}>
-          {fields.map(({ id, name, value, isSet }) => (
-            <FieldTab
-              key={id}
-              name={name}
-              value={value}
-              isSet={isSet}
-              isOpen={open === id}
-              hue={hue}
-              onOpen={() => setPicked(id)}
-            />
-          ))}
-        </ChoiceGroup>
+        <View style={styles.fields}>
+          <FieldTabs fields={fields} open={open} hue={hue} onOpen={setPicked} />
+        </View>
         {open === "date" ? (
           <MonthInPanel
             first={first}
@@ -135,5 +124,5 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
 const useStyles = stylesFrom(({ spacing }) => ({
   panel: { flexGrow: 1, outlineWidth: 0 },
   open: { paddingVertical: spacing.beside, paddingHorizontal: spacing.mark },
-  fields: { flexDirection: "row", gap: spacing.close, paddingBottom: spacing.close },
+  fields: { paddingBottom: spacing.close },
 }));

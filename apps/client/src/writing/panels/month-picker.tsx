@@ -95,23 +95,27 @@ export function MonthPicker({
           onPress={() => setListsMonths((before) => !before)}
           style={styles.name}
         >
-          <Words kind="month">{monthWords(month)}</Words>
+          <Words kind="month" style={styles.nameWords}>
+            {monthWords(month)}
+          </Words>
           <Picture icon="unfold" size={16} line="strong" tone="label" />
         </Pressable>
-        {beside.map(({ title, isSo, onPress }) => (
-          <Pressable
-            key={title}
-            role="button"
-            aria-disabled={isSo}
-            {...keepsCaret}
-            onPress={isSo ? undefined : onPress}
-            style={styles.beside}
-          >
-            <Words kind="beside" tone={isSo ? "faint" : "ink"}>
-              {title}
-            </Words>
-          </Pressable>
-        ))}
+        <View style={styles.besideName}>
+          {beside.map(({ title, isSo, onPress }) => (
+            <Pressable
+              key={title}
+              role="button"
+              aria-disabled={isSo}
+              {...keepsCaret}
+              onPress={isSo ? undefined : onPress}
+              style={styles.beside}
+            >
+              <Words kind="beside" tone={isSo ? "faint" : "ink"}>
+                {title}
+              </Words>
+            </Pressable>
+          ))}
+        </View>
       </View>
       {listsMonths ? (
         <Months
@@ -327,18 +331,26 @@ function useLatest(call: (day: string) => void): (day: string) => void {
 const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
   header: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    height: grow(36),
     paddingLeft: grow(8),
   },
   name: {
     flexDirection: "row",
     alignItems: "center",
     gap: grow(4),
-    height: "100%",
-    marginRight: "auto",
+    minHeight: grow(36),
+    maxWidth: "100%",
   },
-  beside: { height: "100%", justifyContent: "center", paddingHorizontal: grow(10) },
+  nameWords: { flexShrink: 1 },
+  besideName: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    maxWidth: "100%",
+    marginLeft: "auto",
+  },
+  beside: { height: grow(36), justifyContent: "center", paddingHorizontal: grow(10) },
   window: { minHeight: grow(164) },
   before: { left: "-100%", right: "100%" },
   after: { left: "100%", right: "-100%" },

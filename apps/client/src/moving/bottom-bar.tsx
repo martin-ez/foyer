@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import type { ComponentProps, ReactNode } from "react";
+import { Pressable, ScrollView, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import type { Icon } from "../design/icons";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
+import { MonthPicker } from "../writing/panels/month-picker";
 import { Bar } from "./along-bottom";
 
 /** What can be done with rows of a page, along the bottom in the colour of the page's
@@ -35,6 +36,16 @@ export function BottomBar({
       </View>
       {children}
     </Bar>
+  );
+}
+
+/** The month in a bar, to pick a day in. It scrolls where the screen has too little room for it. */
+export function MonthInBar(props: ComponentProps<typeof MonthPicker>) {
+  const styles = useStyles();
+  return (
+    <ScrollView style={styles.scrolled} contentContainerStyle={styles.month}>
+      <MonthPicker {...props} />
+    </ScrollView>
   );
 }
 
@@ -72,7 +83,7 @@ export function BarAction({
   );
 }
 
-const useStyles = stylesFrom(({ radii, sizes, spacing }) => ({
+const useStyles = stylesFrom(({ grow, radii, sizes, spacing }) => ({
   top: {
     flexDirection: "row",
     alignItems: "center",
@@ -81,6 +92,8 @@ const useStyles = stylesFrom(({ radii, sizes, spacing }) => ({
     paddingLeft: spacing.mark,
   },
   done: { height: sizes.touch, justifyContent: "center", paddingHorizontal: spacing.mark },
+  scrolled: { flexGrow: 0, flexShrink: 1 },
+  month: { paddingHorizontal: grow(4), paddingBottom: spacing.close },
   action: {
     flex: 1,
     minWidth: 0,

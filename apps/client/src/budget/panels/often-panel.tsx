@@ -12,7 +12,6 @@ import {
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { View } from "react-native";
-import { ChoiceGroup } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
 import { Radio, RadioGroup } from "../../design/radio";
@@ -22,7 +21,7 @@ import { useClock } from "../../household/clock";
 import { dayWords } from "../../household/date-words";
 import { upperFirst } from "../../household/repeat-words";
 import { useEditor, useOpenInPanel } from "../../writing/editor-context";
-import { FieldTab } from "../../writing/panels/field-tab";
+import { type Field, FieldTabs } from "../../writing/panels/field-tabs";
 import { MonthInPanel } from "../../writing/panels/month-picker";
 import { oftenChoice } from "../budget-words";
 
@@ -46,32 +45,30 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
       return now ? how(now) : null;
     });
   const dueOn = (day: string) => change((now) => changeDue(now, day, today));
-  const fields: { id: OftenField; name: string; value: string }[] = [
+  const fields: Field<OftenField>[] = [
     {
       id: "often",
       name: isIncome ? "Comes in" : "Repeats",
       value: often ? oftenChoice(often) : upperFirst(oftenWords(item.repeat)),
+      isSet: true,
     },
-    { id: "due", name: isIncome ? "Next" : "Next due", value: dayWords(due, today) },
+    { id: "due", name: isIncome ? "Next" : "Next due", value: dayWords(due, today), isSet: true },
     ...(isPayable(item.budget?.kind ?? BudgetKind.UNSPECIFIED)
-      ? [{ id: "paid" as const, name: "Paid", value: byHand ? "By hand" : "Automatic" }]
+      ? [
+          {
+            id: "paid" as const,
+            name: "Paid",
+            value: byHand ? "By hand" : "Automatic",
+            isSet: true,
+          },
+        ]
       : []),
   ];
   return (
     <View style={styles.panel}>
-      <ChoiceGroup role="tablist" style={styles.fields}>
-        {fields.map(({ id, name, value }) => (
-          <FieldTab
-            key={id}
-            name={name}
-            value={value}
-            isSet
-            isOpen={open === id}
-            hue={hue}
-            onOpen={() => setOpen(id)}
-          />
-        ))}
-      </ChoiceGroup>
+      <View style={styles.fields}>
+        <FieldTabs fields={fields} open={open} hue={hue} onOpen={setOpen} />
+      </View>
       {open === "often" ? (
         <RadioGroup name={fields[0]?.name} style={styles.choices}>
           {budgetOftens.map((each) => (
@@ -148,7 +145,7 @@ function Choice({
 
 const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
   panel: { paddingVertical: spacing.beside, paddingHorizontal: spacing.mark },
-  fields: { flexDirection: "row", gap: spacing.close, paddingBottom: grow(8) },
+  fields: { paddingBottom: grow(8) },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: grow(7) },
   choice: {
     flexBasis: "40%",
