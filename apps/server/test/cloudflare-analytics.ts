@@ -27,15 +27,25 @@ export const accountUse = {
 
 const usualAnswer = () => Response.json({ data: { viewer: { accounts: [accountUse] } } });
 
+/** From when a query asks for a dataset's rows, in milliseconds since 1970. */
+export type AskedSince = (dataset: string) => number;
+
 /** Answers in place of Cloudflare's analytics, with an account that's used some of each limit unless
  *  it's given another answer. */
-export function answerAnalytics(answer: () => Response = usualAnswer): void {
+export function answerAnalytics(answer: (since: AskedSince) => Response = usualAnswer): void {
   const realFetch = globalThis.fetch;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (request.url !== analyticsUrl) return realFetch(input, init);
-    return refusalOf(await request.text()) ?? answer();
+    const asked = await request.text();
+    return refusalOf(asked) ?? answer((dataset) => sinceIn(asked, dataset));
   });
+}
+
+function sinceIn(request: string, dataset: string): number {
+  const { query, variables } = JSON.parse(request);
+  const [, name = ""] = new RegExp(`${dataset}\\([^)]*datetime_geq: \\$(\\w+)`).exec(query) ?? [];
+  return Date.parse(variables[name]);
 }
 
 /** What Cloudflare's analytics answer a query that orders a dataset by a field it doesn't ask for,

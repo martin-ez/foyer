@@ -71,6 +71,27 @@ describe("the free plan's usage", () => {
     expect(numbers(usage.requests)).toEqual([40_000n, 100_000n]);
   });
 
+  it("counts search by meaning over the last 24 hours, not since the day began", async () => {
+    const minute = 60_000;
+    const day = 24 * 60 * minute;
+    const now = Date.UTC(2026, 11, 22, 8, 38);
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    const taken = [
+      { at: now - day - minute, units: 5000 },
+      { at: now - day + minute, units: 900 },
+      { at: now - minute, units: 340 },
+    ];
+    answerAnalytics((since) => {
+      const counted = taken.filter(({ at }) => at >= since("aiInferenceAdaptiveGroups"));
+      const models = counted.map(({ units }) => ({ sum: { totalNeurons: units } }));
+      return Response.json({ data: { viewer: { accounts: [{ ...accountUse, models }] } } });
+    });
+
+    const usage = await getUsage((await signIn("member@example.com")).token);
+
+    expect(numbers(usage.searchByMeaning)).toEqual([1240n, 10_000n]);
+  });
+
   it("leaves out only the numbers Cloudflare couldn't read", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const data = { viewer: { accounts: [{ ...accountUse, rows: null }] } };
