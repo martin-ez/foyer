@@ -43,3 +43,7 @@ Open the web app at `http://localhost:8787`. To sign in without Google, open `ht
 - [Adding Foyer to Claude](docs/adding-foyer-to-claude.md): asking Claude about your household, and having it plan and write, from the web, a phone or a computer.
 - [Release checks](docs/release-checks.md): the checks to run by hand, on real phones, a real iPad and with real Google accounts.
 - [Decisions](decisions/): how Foyer is built and why, one question per file.
+
+## Licence
+
+Foyer is under the [MIT licence](LICENSE).
