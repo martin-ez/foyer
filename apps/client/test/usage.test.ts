@@ -128,11 +128,13 @@ describe("the storage", () => {
     expect(storageWords(usage())).toBeNull();
   });
 
-  it("says that pictures can't be added once it's full", () => {
+  it("says that nothing new can be saved once it's full", () => {
     expect(storageUsed(stored(4_100_000_000)).close).toBe(true);
-    expect(storageWords(stored(4_100_000_000))).toContain("nearly full");
+    expect(storageWords(stored(4_100_000_000))).toBe(
+      "The storage is nearly full. Once it is, nothing new can be saved.",
+    );
     expect(storageWords(stored(5_000_000_000))).toBe(
-      "The storage is full. Pictures can’t be added. Everything else works.",
+      "The storage is full. Nothing new can be saved.",
     );
   });
 
@@ -143,7 +145,7 @@ describe("the storage", () => {
     expect(storageWords(usage(pictures(600_000_000)))).toBeNull();
     expect(storageUsed(usage(pictures(1_260_000_000)))).toMatchObject({ says: "84%", close: true });
     expect(storageWords(usage(pictures(1_260_000_000)))).toBe(
-      "The storage for pictures is nearly full. Once it is, pictures can’t be added. Everything else works.",
+      "The storage for pictures is nearly full. Once it is, pictures can’t be added. Deleted ones give their room back after 30 days. Everything else works.",
     );
   });
 

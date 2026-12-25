@@ -3,10 +3,9 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Pen } from "../design/colours";
 import { afterMoves } from "../design/stillness";
 import { Connection } from "../frame/connection";
-import { messages, named } from "../frame/messages";
+import { messages, named, withCurlyApostrophes } from "../frame/messages";
 import { Store } from "../frame/store";
 import { foresee } from "../sync/foresee";
-import type { RefusedChange } from "../sync/outbox";
 import type { Rows } from "../sync/rows";
 import type { PictureFiles, Sync, SyncState, Writer } from "../sync/sync";
 import { clock } from "./clock";
@@ -221,9 +220,9 @@ export class Household {
     return this.#gone.get(id) ?? null;
   }
 
-  /** Says why the household refused a change. */
-  sayRefused = ({ why }: RefusedChange) => {
-    messages.say(why);
+  /** Says why the household refuses something, such as a change, in the words of its rules. */
+  sayRefused = (why: string) => {
+    messages.say(withCurlyApostrophes(why));
   };
 
   #show() {

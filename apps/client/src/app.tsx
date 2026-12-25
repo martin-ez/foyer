@@ -10,7 +10,6 @@ import { lookOfPage } from "./design/page-look";
 import { PaintMixed } from "./design/paint";
 import { pageAt } from "./frame/address";
 import { Frame } from "./frame/frame";
-import { messages } from "./frame/messages";
 import { openThings } from "./frame/open-things";
 import { Places } from "./frame/places";
 import { followSight } from "./frame/sight";
@@ -157,8 +156,8 @@ function InStep({
   const [told] = useState<{ household: Household | null }>({ household: null });
   const sync = useSync(memberId, {
     onEnded,
-    onRefused: (refused) => told.household?.sayRefused(refused),
-    onPictureRefused: (why) => messages.say(why),
+    onRefused: ({ why }) => told.household?.sayRefused(why),
+    onPictureRefused: (why) => told.household?.sayRefused(why),
     onGone: (...gone) => told.household?.noteGone(...gone),
   });
   const [household] = useState(() => new Household(sync, signOut));

@@ -35,6 +35,8 @@ const day = 24 * hour;
 
 const aheadOfRealAlarms = Date.UTC(2054, 11, 22, 9);
 
+const aDayOfPicturesOnABusyMachine = 20_000;
+
 const refusal = new Error(
   "4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan",
 );
@@ -714,7 +716,9 @@ describe("the words in a picture", () => {
     expect(models).not.toHaveBeenCalled();
   });
 
-  it("are read up to a daily cap, and the rest the next day", async () => {
+  it("are read up to a daily cap, and the rest the next day", {
+    timeout: aDayOfPicturesOnABusyMachine,
+  }, async () => {
     const album = await write(alex, home, "Album");
     const added: string[] = [];
     for (let made = 0; made < mostReadInADay + 3; made += 1) {

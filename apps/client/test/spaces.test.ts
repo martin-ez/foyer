@@ -171,6 +171,21 @@ describe("the name of a space", () => {
     expect(device.found(garden)?.title).toBe("Garden");
     expect(said()).toContain("“Home”");
   });
+
+  it("stays, and says why, when taking back would leave it blank", () => {
+    const garden = make("Garden");
+    title({ id: garden, paper: new Paper(garden, garden) });
+    for (const name of ["", "Plot"]) {
+      device.editor.type(garden, name, name.length);
+      vi.advanceTimersByTime(2_000);
+    }
+    device.editor.stop();
+
+    device.editor.takeBack();
+
+    expect(device.found(garden)?.title).toBe("Plot");
+    expect(said()).toBe("A space’s name can’t be blank.");
+  });
 });
 
 describe("the colour of a space", () => {

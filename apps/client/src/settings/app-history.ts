@@ -1,3 +1,4 @@
+import { withCurlyApostrophes } from "../frame/messages";
 import { Store } from "../frame/store";
 import { dayAt, timeAt } from "../household/clock";
 import { pastDayWords } from "../household/date-words";
@@ -100,7 +101,7 @@ export function byDay(
 
 /** What's said under something an app did: when, and why it stays when it has to. */
 export function underDid({ at, stays }: ShownDid): string {
-  return stays ? `${timeAt(at)}. ${stays.words}` : timeAt(at);
+  return stays ? `${timeAt(at)}. ${withCurlyApostrophes(stays.words)}` : timeAt(at);
 }
 
 /** Whether something an app did can be undone, as far as this device knows. */

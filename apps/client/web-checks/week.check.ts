@@ -3,7 +3,6 @@ import {
   bundleBuildTimeout,
   drag,
   dragByDots,
-  fingerOn,
   menuOf,
   middleOf,
   openAddress,
@@ -15,6 +14,7 @@ import {
 } from "./app";
 import { onlyWide } from "./browser";
 import { type DayWords, dayFromNow, weekFromNow } from "./days";
+import { holdingFingerOn } from "./fingers";
 import { saveScreenshot } from "./screenshot";
 import { headingOf, hourTall, openCalendar, pointAt } from "./week";
 
@@ -106,11 +106,11 @@ test("the week turns with a swipe, and a held finger moves something on it", {
   tag: onlyWide,
 }, async ({ page }) => {
   await openCalendar(page);
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const heading = page.getByRole("link", { name: new RegExp(`^${monday.long}`) });
-  await finger.down(900, 600);
-  await finger.slideTo(400, 600);
-  await finger.up();
+  await finger.press({ x: 900, y: 600 });
+  await finger.slideTo({ x: 400, y: 600 });
+  await finger.lift();
   await expect(heading.first()).toBeInViewport();
   await untilNothingMoves(page);
 
@@ -118,10 +118,9 @@ test("the week turns with a swipe, and a held finger moves something on it", {
   await page.touchscreen.tap(there.x, there.y + 5);
   await nameIt(page, "Dentist");
   const dentist = await middleOf(rowOf(page, "Dentist, 9:00 to 10:00"));
-  await finger.down(dentist.x, dentist.y);
-  await page.waitForTimeout(400);
-  await finger.slideTo(dentist.x, dentist.y + 2 * hourTall);
-  await finger.up();
+  await finger.hold(dentist, "Dentist");
+  await finger.slideTo({ ...dentist, y: dentist.y + 2 * hourTall });
+  await finger.lift();
   await expect(rowOf(page, "Dentist, 11:00 to 12:00")).toBeVisible();
 });
 

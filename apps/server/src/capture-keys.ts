@@ -1,5 +1,5 @@
 import { newId, titleProblem } from "@foyer/shared";
-import { isOnAllowlist } from "./allowlist";
+import { hasLeftAllowlist, isOnAllowlist } from "./allowlist";
 import { utcDay } from "./days";
 import { hashSecret, newSecret } from "./secrets";
 
@@ -12,8 +12,9 @@ export const dailyCaptureLimit = 100;
  *  a day, or null when it never was. */
 export type CaptureKey = { createdAt: number; lastUsedAt: number | null };
 
-/** What became of a capture. A problem is a sentence for whoever made it. */
-export type Captured = "captured" | "unauthenticated" | "limited" | { problem: string };
+/** What became of a capture, which is `on-hold` while the allowlist is missing, malformed or empty.
+ *  A problem is a sentence for whoever made it. */
+export type Captured = "captured" | "unauthenticated" | "on-hold" | "limited" | { problem: string };
 
 /** The keys that add tasks to members' Inboxes from outside the app, in a store's `capture_keys`
  *  table. */
@@ -95,7 +96,9 @@ export class CaptureKeys {
     if (found.last_used_at === null || found.last_used_at <= now - day) {
       sql.exec("UPDATE capture_keys SET last_used_at = ? WHERE id = ?", now, found.id);
     }
-    if (!isOnAllowlist(found.email, this.#householdId)) return "unauthenticated";
+    if (!isOnAllowlist(found.email, this.#householdId)) {
+      return hasLeftAllowlist(found.email, this.#householdId) ? "unauthenticated" : "on-hold";
+    }
     const captures = found.captures_day === today ? found.captures : 0;
     if (captures >= dailyCaptureLimit) return "limited";
     const trimmed = title.trim();

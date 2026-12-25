@@ -36,7 +36,7 @@ import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
 import type { Household } from "../household/household";
 import { hueOf, placeOf, spaceName } from "../household/item-facts";
-import { type HeldDate, moveOnCalendar } from "../household/moving";
+import { type HeldDate, isSameWhen, moveOnCalendar } from "../household/moving";
 import { skipOne } from "../household/skipping";
 import type { HouseholdView } from "../household/view";
 import type { MovedRows, Paper } from "./paper";
@@ -153,9 +153,23 @@ export class Moves {
     };
   }
 
+  /** The first and the last day that items are on, of the dates their page shows, or null when they
+   *  aren't all on the same ones. */
+  daysOf(paper: Paper, ids: readonly string[]): { first: string; last: string } | null {
+    const { timeZone } = clock.get();
+    const [one = null, ...others] = ids.map((id) => {
+      const item = this.#view.item(id);
+      const date = item ? this.#heldDate(paper, item) : null;
+      const shown = date && whenShownIn(date.when, timeZone);
+      return shown && { first: dayOf(shown.starts), last: lastDayOf(shown) };
+    });
+    const isSame = others.every((each) => each?.first === one?.first && each?.last === one?.last);
+    return isSame ? one : null;
+  }
+
   /** Puts items on a day of the calendar: at an hour, for as long as they last or an hour long, or on
-   *  the day itself, without a time in its heading. Those that repeat go just this once. What leaves
-   *  the page is in sight when the calendar names it where it went. */
+   *  the day itself, without a time in its heading. Those that repeat go just this once, as a message
+   *  says. What leaves the page is in sight when the calendar names it where it went. */
   putOnDay(paper: Paper, ids: readonly string[], place: DayPlace): boolean {
     const now = clock.get();
     const moved = ids.flatMap((id) => {
@@ -164,12 +178,13 @@ export class Moves {
       if (!item || !thing) return [];
       const date = this.#heldDate(paper, item);
       const when = whenHeldOn(rowOver(thing, place), now.timeZone);
-      return when ? [{ item, date, when }] : [];
+      return when && !(date && isSameWhen(date.when, when)) ? [{ item, date, when }] : [];
     });
     const [only] = moved;
     if (!only) return false;
     const areNamed = moved.every(({ item, when }) => isNamedOver(place, item, when));
-    const isInSight = () => areNamed || this.#isOn(paper, ids);
+    const movedIds = moved.map(({ item }) => item.id);
+    const isInSight = () => areNamed || this.#isOn(paper, movedIds);
     if (moved.length === 1 && only.date) {
       const date = { id: only.item.id, ...only.date };
       moveOnCalendar(this.#household, this.#doing, date, only.when, { isInSight });
@@ -181,8 +196,9 @@ export class Moves {
     });
     const words = movedWords(only.when, now);
     const theirs = moved.length > 1 ? words.replace(/^is/, "are") : words;
-    const names = this.#namesOf(moved.map(({ item }) => item.id));
-    return this.#do(changes, `${names} ${theirs}`, { isInSight });
+    const once = moved.filter(({ item, date }) => date && changesOneDate(item)).length;
+    const said = `${this.#namesOf(movedIds)} ${theirs}${onceWords(once, moved.length)}`;
+    return this.#do(changes, said, { isInSight: () => once === 0 && isInSight() });
   }
 
   #datesToSkip(paper: Paper, ids: readonly string[]): Map<string, HeldDate> {
@@ -461,7 +477,7 @@ const justMoved: NowIn = { words: "moved", changesWhoSees: false };
 
 const noneMoved: MovedRows = { ids: [], changes: [], into: null };
 
-const onceWords = (skipped: number, all: number) =>
-  skipped === 0 ? "" : skipped === all ? ", just this once" : `, ${skipped} of them just this once`;
+const onceWords = (once: number, all: number) =>
+  once === 0 ? "" : once === all ? ", just this once" : `, ${once} of them just this once`;
 
 const are = (rows: readonly string[]) => (rows.length === 1 ? "is" : "are");

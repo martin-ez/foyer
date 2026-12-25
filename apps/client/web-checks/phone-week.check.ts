@@ -12,6 +12,7 @@ import {
 } from "./app";
 import { onlyPhone } from "./browser";
 import { type DayWords, dayFromNow } from "./days";
+import { holdingFingerOn } from "./fingers";
 import { saveScreenshot } from "./screenshot";
 import { headingOf, hourTall, pointAt } from "./week";
 
@@ -85,26 +86,23 @@ test(
     await expect(dentist).toBeVisible();
     await expectDays(page, [yesterday, today, tomorrow]);
 
-    const finger = await fingerOn(page);
+    const finger = await holdingFingerOn(page);
     const from = await middleOf(dentist);
-    await finger.down(from.x, from.y);
-    await page.waitForTimeout(400);
+    await finger.hold(from, "Dentist");
     const { x } = await headingOf(page, yesterday);
-    await finger.slideTo(x, from.y + hourTall);
-    await finger.up();
+    await finger.slideTo({ x, y: from.y + hourTall });
+    await finger.lift();
     await expect(rowOf(page, "Dentist, 9:00 to 10:00")).toBeVisible();
     await untilNothingMoves(page);
 
     const { width = 0 } = page.viewportSize() ?? {};
     const moved = await middleOf(rowOf(page, "Dentist, 9:00 to 10:00"));
-    await finger.down(moved.x, moved.y);
-    await page.waitForTimeout(400);
-    await finger.slideTo(width - 6, moved.y);
+    await finger.hold(moved, "Dentist");
+    await finger.slideTo({ x: width - 6, y: moved.y });
     await expectDays(page, [2, 3, 4].map(dayFromNow));
-    const next = await pointAt(page, third, 9.5);
-    await finger.slideTo(next.x, next.y);
+    await finger.slideTo(await pointAt(page, third, 9.5));
     await saveScreenshot(page, testInfo, "phone-week-held");
-    await finger.up();
+    await finger.lift();
     await expect(rowOf(page, "Dentist, 9:00 to 10:00")).toBeInViewport();
     await page.keyboard.press("Control+z");
     await expect(rowOf(page, "Dentist, 9:00 to 10:00")).not.toBeInViewport();

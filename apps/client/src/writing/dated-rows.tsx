@@ -1,11 +1,13 @@
 import type { DatedItem } from "@foyer/shared";
 import { use, useLayoutEffect, useRef } from "react";
+import { View } from "react-native";
 import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useRead, useView } from "../household/household-context";
 import { type DatedFacts, datedFacts, itemFacts, placeOf } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
+import { heldNotPicked } from "../moving/use-holds";
 import { useEditor } from "./editor-context";
 import { Gliding } from "./gliding";
 import type { Paper } from "./paper";
@@ -73,28 +75,30 @@ export function DatedRows({ paper, rows }: { paper: Paper; rows: readonly DatedF
     inside: (inside[index] ?? []).map((id) => ({ id, place: placeOf(id, item.place) })),
   }));
   return (
-    <Gliding
-      paper={paper}
-      rowIds={drawn.flatMap(({ item, inside }) => [
-        item.place,
-        ...inside.map(({ place }) => place),
-      ])}
-      parts={parts}
-    >
-      {drawn.flatMap(({ item, inside }) => [
-        <DatedRow key={item.place} paper={paper} item={item} />,
-        ...inside.map(({ id, place }) => (
-          <Row
-            key={place}
-            paper={paper}
-            id={id}
-            parentId={item.id}
-            number={null}
-            alone={false}
-            place={place}
-          />
-        )),
-      ])}
-    </Gliding>
+    <View style={heldNotPicked}>
+      <Gliding
+        paper={paper}
+        rowIds={drawn.flatMap(({ item, inside }) => [
+          item.place,
+          ...inside.map(({ place }) => place),
+        ])}
+        parts={parts}
+      >
+        {drawn.flatMap(({ item, inside }) => [
+          <DatedRow key={item.place} paper={paper} item={item} />,
+          ...inside.map(({ id, place }) => (
+            <Row
+              key={place}
+              paper={paper}
+              id={id}
+              parentId={item.id}
+              number={null}
+              alone={false}
+              place={place}
+            />
+          )),
+        ])}
+      </Gliding>
+    </View>
   );
 }

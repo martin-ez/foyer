@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Messages, named } from "../src/frame/messages";
+import { Messages, named, withCurlyApostrophes } from "../src/frame/messages";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -115,6 +115,17 @@ describe("named", () => {
   it("cuts a long one", () => {
     expect(named("Ask the insurance company whether the leak is covered")).toBe(
       "“Ask the insurance compan…”",
+    );
+  });
+});
+
+describe("why the household refuses something", () => {
+  it("has curly apostrophes, but for those in names", () => {
+    expect(withCurlyApostrophes("A picture can't turn into an item.")).toBe(
+      "A picture can’t turn into an item.",
+    );
+    expect(withCurlyApostrophes("“Leo's room”: it doesn't have its owner's colour.")).toBe(
+      "“Leo's room”: it doesn’t have its owner’s colour.",
     );
   });
 });
