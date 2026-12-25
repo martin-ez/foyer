@@ -40,5 +40,6 @@ Open the web app at `http://localhost:8787`. To sign in without Google, open `ht
 - [Deploying](docs/deploying.md): how changes reach the household, the secrets it needs, and previewing a branch.
 - [Installing](docs/installing.md): putting Foyer on the household's iPad, phones and computers, and keeping the iPad app signed.
 - [Capturing from a Shortcut](docs/capturing-from-a-shortcut.md): adding tasks to your Inbox from an iPhone's Action Button or a widget.
+- [Adding Foyer to Claude](docs/adding-foyer-to-claude.md): asking Claude about your household, and having it plan and write, from the web, a phone or a computer.
 - [Release checks](docs/release-checks.md): the checks to run by hand, on real phones, a real iPad and with real Google accounts.
 - [Decisions](decisions/): how Foyer is built and why, one question per file.

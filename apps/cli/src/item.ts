@@ -13,6 +13,7 @@ import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const search: Command = {
   name: "search",
+  kind: "look",
   does: "Finds what has some words, or means something close to them, best first.",
   takes: {
     name: "words",
@@ -70,6 +71,7 @@ There's more. Ask for it with a higher --limit, up to 50.`,
 
 const show: Command = {
   name: "show",
+  kind: "look",
   does: "Opens an item: what it is, what it holds and what links to it.",
   takes: { name: "id", does: "The item's id, as other commands show it." },
   options: [],

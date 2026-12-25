@@ -9,7 +9,10 @@ import { LoginState } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
 import { PullSchema } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { UsageService } from "@foyer/shared/gen/foyer/documents/v1/usage_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { insert } from "../src/act";
 import { type Acting, codesAtOnce, connectionsShare } from "../src/connections";
+import { migrate } from "../src/migrations";
+import { hashSecret } from "../src/secrets";
 import { SignIns } from "../src/sign-ins";
 import { backendUrl, captureClient, requestBackend, sessionClient } from "./backend";
 import { askForCopy, emptyBucket, loadCopy, rowsOf } from "./copies";
@@ -22,6 +25,8 @@ const minute = 60_000;
 const day = 24 * 60 * minute;
 const now = Date.UTC(2054, 11, 22, 9);
 const timeZone = "Europe/Madrid";
+
+const lastStorageChangeBeforeAppsSignedIn = 14;
 
 let alex: SignedIn;
 let sam: SignedIn;
@@ -402,12 +407,36 @@ describe("a connection's key", () => {
     expect(await connectionsOf(await signIn("member@example.com"))).toEqual([]);
   });
 
+  it("goes on working when it was kept before apps could sign in", async () => {
+    const key = "foyer_kept-before";
+    const keyHash = await hashSecret(key);
+
+    const acted = await runInDurableObject(theStore(), async (_, { storage, id }) => {
+      const { sql } = storage;
+      const people = ["members", "sign_ins"].map(
+        (table) => [table, sql.exec(`SELECT * FROM ${table}`).toArray()] as const,
+      );
+      await storage.deleteAll();
+      migrate(storage, lastStorageChangeBeforeAppsSignedIn);
+      for (const [table, rows] of people) for (const row of rows) insert(sql, table, row);
+      insert(sql, "connections", {
+        ...{ id: newId(), member_id: alex.memberId, name: "Kept", key_hash: keyHash },
+        ...{ time_zone: timeZone, created_at: now },
+      });
+      migrate(storage);
+      const { connections } = new SignIns(storage, id.toString());
+      return connections.act(key, ({ member, connection }) => [member.id, connection.name]);
+    });
+
+    expect(acted).toEqual({ is: "done", answer: [alex.memberId, "Kept"] });
+  });
+
   it("is kept only as its hash", async () => {
     const key = await connect(alex);
     const waiting = await program().startLogin({ name: "Waiting" });
     const stored = await runInDurableObject(theStore(), (_, { storage: { sql } }) =>
       JSON.stringify(
-        ["connections", "connection_requests"].map((table) =>
+        ["connections", "connection_keys", "connection_requests"].map((table) =>
           sql.exec(`SELECT * FROM ${table}`).toArray(),
         ),
       ),

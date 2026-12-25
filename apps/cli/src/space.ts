@@ -12,6 +12,7 @@ import { spaceChanges, spaceWords } from "./space-changes.ts";
 
 const list: Command = {
   name: "list",
+  kind: "look",
   does: "Lists your spaces in the order of the app's menu, and who sees each.",
   options: [{ name: "archived", does: "Lists the archived ones instead." }],
   examples: [
@@ -39,6 +40,7 @@ const list: Command = {
 
 const show: Command = {
   name: "show",
+  kind: "look",
   does: "Opens a space, with what's in it and what's coming up.",
   takes: {
     name: "space",

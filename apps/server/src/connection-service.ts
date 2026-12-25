@@ -7,6 +7,7 @@ import type {
   ConnectionService,
 } from "@foyer/shared/gen/foyer/documents/v1/connection_pb";
 import { type Connection, erasedWhen } from "./connections";
+import { type AppAsking, readAsking } from "./connector/asking";
 import { householdOfCall, signedInMember } from "./signed-in";
 import { checkTimeZone } from "./time-zone";
 
@@ -31,6 +32,23 @@ export const connectionService: ServiceImpl<typeof ConnectionService> = {
     const { store } = await signedIn(context);
     if (!(await store.declineCode(code))) throw codeEnded();
     return {};
+  },
+
+  async lookUpApp({ asked }, context) {
+    await signedIn(context);
+    const { name, publisher, goesTo, answerWith } = await appAsking(asked, context);
+    return { name, publisher, goesTo, declineAddress: answerWith({ error: "access_denied" }) };
+  },
+
+  async approveApp({ asked, timeZone }, context) {
+    const { store, memberId } = await signedIn(context);
+    checkTimeZone(timeZone);
+    const { answerWith, clientId, name, redirectUri, codeChallenge } = await appAsking(
+      asked,
+      context,
+    );
+    const app = { clientId, name, redirectUri, codeChallenge };
+    return { address: answerWith({ code: await store.allowApp(memberId, app, timeZone) }) };
   },
 
   async makeKey({ name, timeZone }, context) {
@@ -87,6 +105,12 @@ export function connectionNameOf(asked: string): string {
   const problem = connectionNameProblem(name);
   if (problem) throw new ConnectError(problem, Code.InvalidArgument);
   return name;
+}
+
+async function appAsking(asked: string, { url }: HandlerContext): Promise<AppAsking> {
+  const asking = await readAsking(asked, new URL(url).origin);
+  if (asking) return asking;
+  throw new ConnectError("This isn't an app that can connect.", Code.InvalidArgument);
 }
 
 async function signedIn(context: HandlerContext) {

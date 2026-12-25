@@ -14,6 +14,7 @@ import type { Kept, Surroundings } from "./surroundings.ts";
 
 const login: Command = {
   name: "login",
+  kind: "computer",
   does: "Connects this computer to Foyer with a code that you approve in a browser.",
   options: [
     {
@@ -93,6 +94,7 @@ Connected as Sam. It can do everything Sam can.`,
 
 const logout: Command = {
   name: "logout",
+  kind: "computer",
   does: "Removes this computer's connection to Foyer, whose key stops working at once.",
   options: [],
   examples: [
@@ -138,6 +140,7 @@ const logout: Command = {
 
 const status: Command = {
   name: "status",
+  kind: "look",
   does: "Says who this computer acts for in Foyer.",
   options: [],
   examples: [

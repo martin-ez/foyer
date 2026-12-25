@@ -493,6 +493,48 @@ export const migrations: readonly Migration[] = [
      INSERT INTO search_waiting (item_id, first_at, last_at) VALUES (new.parent_id, 0, 0)
      ON CONFLICT DO NOTHING;
    END`,
+
+  `CREATE TABLE connection_keys (
+     key_hash TEXT PRIMARY KEY,
+     connection_id TEXT NOT NULL,
+     kind INTEGER NOT NULL,
+     expires_at INTEGER,
+     given_for TEXT,
+     spent_at INTEGER
+   );
+   CREATE INDEX connection_keys_by_connection ON connection_keys (connection_id);
+   INSERT INTO connection_keys (key_hash, connection_id, kind)
+     SELECT key_hash, id, 0 FROM connections;
+   CREATE TABLE connections_of_apps (
+     id TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     client_id TEXT,
+     time_zone TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER,
+     removed_at INTEGER
+   );
+   INSERT INTO connections_of_apps
+     (id, member_id, name, time_zone, created_at, last_used_at, removed_at)
+     SELECT id, member_id, name, time_zone, created_at, last_used_at, removed_at FROM connections;
+   DROP TABLE connections;
+   ALTER TABLE connections_of_apps RENAME TO connections;
+   CREATE INDEX connections_by_member ON connections (member_id);
+   CREATE TRIGGER connection_erased AFTER DELETE ON connections BEGIN
+     DELETE FROM connection_actions WHERE connection_id = old.id;
+     DELETE FROM connection_keys WHERE connection_id = old.id;
+   END;
+   CREATE TABLE connection_codes (
+     code_hash TEXT PRIMARY KEY,
+     member_id TEXT NOT NULL,
+     client_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     redirect_uri TEXT NOT NULL,
+     code_challenge TEXT NOT NULL,
+     time_zone TEXT NOT NULL,
+     expires_at INTEGER NOT NULL
+   )`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,

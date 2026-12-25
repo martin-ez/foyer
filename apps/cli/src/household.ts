@@ -13,6 +13,7 @@ import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const show: Command = {
   name: "show",
+  kind: "look",
   does: "Says who is in the household, and its currency.",
   options: [],
   examples: [
@@ -60,6 +61,7 @@ Its currency is EUR.`,
 
 const usage: Command = {
   name: "usage",
+  kind: "look",
   does: "Says how much is used of the free plan that Foyer runs on.",
   options: [],
   examples: [

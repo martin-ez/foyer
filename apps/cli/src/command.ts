@@ -22,10 +22,15 @@ export type Given = Readonly<Record<string, string | true>>;
 /** What a command answers: exactly, for `--json`, and in words. */
 export type Answer = { json: object; text: string };
 
+/** What running a command does: it only looks, it changes something or starts to, or it works on the
+ *  computer it runs on, so that nothing without one can run it. */
+export type CommandKind = "look" | "change" | "computer";
+
 /** Something the command does, with its help. */
 export type Command = {
   /** Its words after its root's, such as "draft show". */
   name: string;
+  kind: CommandKind;
   /** What it does, in one sentence. */
   does: string;
   takes?: Taken;

@@ -115,7 +115,7 @@ Things in the Budget repeat as well, by how often they're paid. A budget, which 
     does: "How much a program can do in a day, and how to use less of it.",
     text: `The household's Foyer runs on a free plan with limits for each day. So that programs can't use up what people need, all those connected to it share a small part of each day: 5,000 requests, 1,000,000 rows read and 20,000 rows written.
 
-Each command is one request, however many ids it takes. foyer history undo without an id is two, and so is adding a picture. Opening something reads a few hundred rows at most, while a day, a week, a month, the Budget and a search read more, since they go through everything that could be in them. foyer household usage says how much of the share is used.
+Each command is one request, however many ids it takes, and one more when an app such as Claude runs it without a computer. foyer history undo without an id is two, and so is adding a picture. Opening something reads a few hundred rows at most, while a day, a week, a month, the Budget and a search read more, since they go through everything that could be in them. foyer household usage says how much of the share is used.
 
 - Write a document at once with foyer line add --file, and not line by line. Do the same thing to several items by giving one command all their ids.
 - Ask once and keep the answer. One foyer calendar month costs about as much as one foyer calendar day.

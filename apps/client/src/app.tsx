@@ -122,7 +122,7 @@ function Opened() {
       );
     case "signed-in":
       return connecting !== null ? (
-        <ConnectPage code={connecting} onSignedOut={check} onLeave={() => setConnecting(null)} />
+        <ConnectPage asked={connecting} onSignedOut={check} onLeave={() => setConnecting(null)} />
       ) : (
         <InStep
           key={`${session.member.id} ${round}`}

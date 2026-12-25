@@ -27,6 +27,7 @@ import {
   ConnectionActions,
   type Undone,
 } from "./connection-actions";
+import type { AppKeys } from "./connection-keys";
 import type {
   Acted,
   Acting,
@@ -35,6 +36,7 @@ import type {
   LoggedIn,
   MadeKey,
   ShareUsed,
+  SigningIn,
 } from "./connections";
 import type { AccessGiven, Connected } from "./google/access";
 import { cannotConnect, startConnecting } from "./google/connecting";
@@ -371,6 +373,32 @@ export class Documents extends DurableObject<Env> {
   declineCode(code: string): boolean {
     this.#refuseWhileRestoring();
     return this.#signIns.connections.decline(code);
+  }
+
+  /** Keeps a member's yes to an app that signs in, whose days are those of a checked time zone, and
+   *  gives the code that the app collects its keys with, once. */
+  async allowApp(memberId: string, app: SigningIn, timeZone: string): Promise<string> {
+    this.#check(memberId);
+    const code = await this.#signIns.connections.allow(app, memberId, timeZone);
+    await this.#wakeInTime();
+    return code;
+  }
+
+  /** Connects the app that a member said yes to, and gives its keys. Null when the code doesn't work
+   *  any more, or another app has it. */
+  async collectAppKeys(code: string, by: Omit<SigningIn, "name">): Promise<AppKeys | null> {
+    this.#refuseWhileRestoring();
+    const keys = await this.#signIns.connections.collect(code, by);
+    await this.#wakeInTime();
+    return keys;
+  }
+
+  /** Gives an app new keys for its refresh key. */
+  async refreshAppKeys(refreshKey: string, clientId: string): Promise<Acted<AppKeys>> {
+    this.#refuseWhileRestoring();
+    const refreshed = await this.#signIns.connections.refresh(refreshKey, clientId);
+    await this.#wakeInTime();
+    return refreshed;
   }
 
   /** Makes a connection with a checked name and time zone for a member, and gives its key. */

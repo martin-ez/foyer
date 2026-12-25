@@ -54,6 +54,7 @@ const iconOption: Option = {
 
 const add: Command = {
   name: "add",
+  kind: "change",
   does: "Adds a task, or something else that opens, such as a page or an event.",
   takes: {
     name: "title",
@@ -151,6 +152,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
 
 const set: Command = {
   name: "set",
+  kind: "change",
   does: "Changes an item: its title, whether it's a task, its icon, when it is and how it repeats.",
   takes: { ...several, does: `${several.does} Only one with --title.` },
   options: [
@@ -307,6 +309,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const skip: Command = {
   name: "skip",
+  kind: "change",
   does: "Leaves out one date of something that repeats, which goes on after it.",
   takes: several,
   options: [{ name: "only", value: "day", does: "The day of the date to leave out." }],
@@ -383,6 +386,7 @@ const notATask = {
 
 const tick: Command = {
   name: "tick",
+  kind: "change",
   does: "Ticks a task or a bill as done, by you.",
   takes: several,
   options: [
@@ -422,6 +426,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const untick: Command = {
   name: "untick",
+  kind: "change",
   does: "Takes the tick off a task or a bill, whoever ticked it.",
   takes: several,
   options: [
@@ -485,6 +490,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const move: Command = {
   name: "move",
+  kind: "change",
   does: "Moves an item up or down, into another item, out of one, or to a space.",
   takes: { ...several, does: `${several.does} They go one after another, in this order.` },
   options: placeOptions,
@@ -562,6 +568,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const remove: Command = {
   name: "delete",
+  kind: "change",
   does: "Deletes an item with everything inside it.",
   takes: several,
   options: [],

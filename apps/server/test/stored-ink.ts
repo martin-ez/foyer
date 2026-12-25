@@ -1,5 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { newId } from "@foyer/shared";
+import { finds } from "../src/act";
 import { theStore } from "./device";
 
 /** The last storage change of a store that still kept the paper app's ink. */
@@ -70,11 +71,15 @@ function dropWhatCameLater(sql: SqlStorage): void {
     .exec<{ type: string; name: string }>(
       `SELECT type, name FROM sqlite_master
        WHERE type = 'trigger' OR (type = 'table' AND name LIKE 'search_%')
-         OR name IN ('connection_actions', 'lines_with_pictures', 'lines_with_links',
-           'lines_to_read')
+         OR name IN ('connection_actions', 'connection_codes', 'connection_keys',
+           'lines_with_pictures', 'lines_with_links', 'lines_to_read')
        ORDER BY type DESC`,
     )
     .toArray();
   for (const { type, name } of kept) sql.exec(`DROP ${type} ${name}`);
   sql.exec("ALTER TABLE lines DROP COLUMN words");
+  if (finds(sql, "SELECT 1 FROM sqlite_master WHERE name = 'connections'")) {
+    sql.exec(`ALTER TABLE connections DROP COLUMN client_id;
+      ALTER TABLE connections ADD COLUMN key_hash TEXT`);
+  }
 }

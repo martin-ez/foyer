@@ -19,6 +19,7 @@ const mostActions = 500;
 
 const list: Command = {
   name: "list",
+  kind: "look",
   does: "Lists what this connection did in the last 30 days, newest first.",
   options: [
     { name: "limit", value: "number", does: "The most to list, up to 500. It's 50 if left out." },
@@ -65,6 +66,7 @@ const list: Command = {
 
 const undo: Command = {
   name: "undo",
+  kind: "change",
   does: "Takes back one thing this connection did, and nothing done since.",
   takes: {
     name: "action",

@@ -45,6 +45,7 @@ const kinds = {
 
 const add: Command = {
   name: "add",
+  kind: "change",
   does: "Writes one line in a document, a whole Markdown text with --file, or adds a picture.",
   takes: {
     name: "text",
@@ -164,6 +165,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
 
 const set: Command = {
   name: "set",
+  kind: "change",
   does: "Changes the words of a line, what kind of line it is, or what a picture's caption says.",
   takes: { ...several, does: `${several.does} Only one with --text or --caption.` },
   options: [
@@ -249,6 +251,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const convert: Command = {
   name: "convert",
+  kind: "change",
   does: "Turns a line into a page that opens, or into a task, with the same id.",
   takes: several,
   options: [{ name: "task", does: "Makes it a task." }],
@@ -316,6 +319,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const move: Command = {
   name: "move",
+  kind: "change",
   does: "Moves a line up or down, or to another document, and a heading with all that's under it, smaller headings too.",
   takes: { ...several, does: `${several.does} They go one after another, in this order.` },
   options: placeOptions,
@@ -380,6 +384,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const remove: Command = {
   name: "delete",
+  kind: "change",
   does: "Deletes a line, or a picture.",
   takes: several,
   options: [],

@@ -31,7 +31,7 @@ type SignInError = "not-in-household" | "failed";
 const startedSignInCookieName = "foyer_sign_in";
 const startedSignInLifetimeSeconds = 10 * 60;
 
-const longestPageAddress = 1000;
+const longestPageAddress = 2000;
 
 type Opener = { app: App; page: string };
 

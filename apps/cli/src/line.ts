@@ -10,6 +10,7 @@ import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const download: Command = {
   name: "download",
+  kind: "computer",
   does: "Saves the picture that a line shows, as a JPEG.",
   takes: { name: "id", does: "The line's id, as foyer item show gives it beside the picture." },
   options: [
