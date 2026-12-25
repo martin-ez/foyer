@@ -312,16 +312,15 @@ test("the date stays on its field when a mouse takes over from a finger", {
   await openAddressOf(page, seeds);
   await page.getByRole("button", { name: "Add a date" }).tap();
   const panel = page.getByRole("dialog", { name: "Date" });
-  const across = await panel.boundingBox();
   await panel.getByRole("tab", { name: "Repeats: Never" }).tap();
   await panel.getByRole("button", { name: "Custom" }).tap();
+  const typedWithMouse = panel.getByRole("textbox", { name: "How many weeks" });
+  await expect(panel.getByRole("button", { name: "Unit: week" })).toBeVisible();
+  await expect(typedWithMouse).toBeHidden();
 
   await page.mouse.move(300, 300);
   await page.mouse.move(320, 310);
-  await expect
-    .poll(async () => (await panel.boundingBox())?.width)
-    .toBeLessThan(across?.width ?? 0);
-  await expect(panel.getByRole("button", { name: "Unit: week" })).toBeVisible();
+  await expect(typedWithMouse).toBeVisible();
 });
 
 test.describe("with a mouse and no touch", () => {
