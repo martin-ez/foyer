@@ -5,6 +5,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../client/src/sync/storage";
 import { dailyLiveLimit } from "../src/live";
+import { whileMembersAre } from "./backend";
 import { type ChangeInit, change, itemCreate, jpeg, lineCreate, theStore } from "./device";
 import { closeApps, OpenApp, request, type SignedIn, signIn } from "./open-app";
 
@@ -1047,6 +1048,25 @@ describe("the end of a session", () => {
     await after.shows(({ connection }) => expect(connection).toBe("ended"));
     expect(after.state.waiting.count).toBe(1);
     expect(laptop.words(home)).toEqual(["Milk"]);
+  });
+
+  it("doesn't come with a mistake in the allowlist, which only keeps devices offline", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const disk = memoryStorage();
+    const before = await OpenApp.open(alex, { disk });
+    await before.shows(() => expect(before.words(home)).toEqual(["Milk"]));
+    await before.close();
+
+    const after = await whileMembersAre("member@example.com", async () => {
+      const app = await OpenApp.open(alex, { disk });
+      await app.shows(({ connection }) => expect(connection).toBe("lost"));
+      app.make(lineCreate(newId(), home, "Eggs"));
+      return app;
+    });
+    expect([after.ended, after.words(home)]).toEqual([false, ["Milk", "Eggs"]]);
+    after.goOnline();
+
+    await laptop.shows(() => expect(laptop.words(home)).toEqual(["Milk", "Eggs"]));
   });
 });
 

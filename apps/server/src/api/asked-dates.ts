@@ -3,7 +3,6 @@ import {
   addDays,
   dayOf,
   endingOn,
-  inTimeZone,
   isIsoDate,
   isTimeOfDay,
   lastDayOf,
@@ -19,6 +18,7 @@ import {
   timeOf,
   type WhenValue,
   withoutTime,
+  writtenAs,
 } from "@foyer/shared";
 import type { Dating } from "@foyer/shared/gen/foyer/api/v1/item_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -65,7 +65,7 @@ export function asksForDates(dating: Dating | undefined): boolean {
 }
 
 /** When something is to be, from when it `was`: null for no date, or undefined when that isn't to
- *  change. Times are as the member's clock shows them. */
+ *  change. Times are asked for as the member's clock shows them. */
 export function whenAsked(
   view: MemberView,
   { date, time, lastDay, endTime, noDate, noTime }: Dating,
@@ -73,7 +73,8 @@ export function whenAsked(
 ): WhenValue | null | undefined {
   if (noDate) return null;
   if (!noTime && [date, time, lastDay, endTime].every((each) => each === "")) return undefined;
-  const known = was?.timeZone ? inTimeZone(was, view.clock.timeZone) : was;
+  const { timeZone } = view.clock;
+  const known = was && shownIn(was, timeZone);
   if (!known && date === "") throw impossible("It has no date, so say which day it's on too.");
   let when = date === "" && known ? known : startingOn(known, date);
   if (noTime) when = withoutTime(when);
@@ -84,7 +85,8 @@ export function whenAsked(
     }
     when = endingOn(when, lastDay);
   }
-  return endTime === "" ? when : endingAt(when, lastDay || lastDayOf(when), endTime);
+  if (endTime !== "") when = endingAt(when, lastDay || lastDayOf(when), endTime);
+  return writtenAs(was, when, timeZone);
 }
 
 /** How something is to repeat: null to stop, or undefined when that isn't to change. */

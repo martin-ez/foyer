@@ -26,10 +26,11 @@ afterEach(async () => {
 const named = () => device.editor.on.get()?.id ?? "";
 const whenOf = (id: string) => device.found(id)?.when;
 const said = () => messages.shown.get()?.words;
+const spoken = () => messages.spoken.get()?.words;
 const atHour = (day: string, from: string, until: string) => ({
   starts: `${day}T${from}`,
   ends: `${day}T${until}`,
-  timeZone: "Europe/Madrid",
+  timeZone: "",
 });
 
 describe("something started on the days of the calendar", () => {
@@ -93,7 +94,7 @@ describe("adding from the calendar", () => {
 });
 
 describe("the last day of something that lasts several", () => {
-  it("is said once it changes, and comes back with Undo", () => {
+  it("is only spoken once it changes, and comes back with Undo", () => {
     device.editor.startOver(week, thursday, saturday);
     const id = named();
     device.type("Trip");
@@ -101,11 +102,15 @@ describe("the last day of something that lasts several", () => {
     const when = { starts: thursday, ends: saturday, timeZone: "" };
 
     const longer = { ...when, ends: "2026-12-27" };
-    moveOnCalendar(device.household, device.editor, { id, occurrence: "", when }, longer, true);
+    moveOnCalendar(device.household, device.editor, { id, occurrence: "", when }, longer, {
+      isInSight: () => true,
+      ends: true,
+    });
 
     expect(whenOf(id)).toMatchObject({ ends: "2026-12-27" });
-    expect(said()).toBe("“Trip” is now Thu 24 to Sun 27 Dec");
-    messages.take();
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Trip” is now Thu 24 to Sun 27 Dec");
+    device.editor.takeBack();
     expect(whenOf(id)).toMatchObject({ ends: saturday });
   });
 });

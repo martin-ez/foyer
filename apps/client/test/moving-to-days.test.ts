@@ -1,7 +1,8 @@
 import { change, newId } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { heldOnDays } from "../src/calendar/held-on-days";
+import { type DayPlace, heldOnDays } from "../src/calendar/held-on-days";
+import { addRoom } from "../src/calendar/named-on-days";
 import { messages } from "../src/frame/messages";
 import { Holding } from "../src/moving/holding";
 import { Paper } from "../src/writing/paper";
@@ -28,11 +29,7 @@ afterEach(async () => {
 
 type Item = { when?: ReturnType<typeof on>; repeat?: string; task?: boolean };
 
-const on = (starts: string, ends = "") => ({
-  starts,
-  ends,
-  timeZone: starts.includes("T") ? "Europe/Madrid" : "",
-});
+const on = (starts: string, ends = "") => ({ starts, ends, timeZone: "" });
 
 function add(title: string, values: Item = {}) {
   const itemId = newId();
@@ -44,10 +41,11 @@ function add(title: string, values: Item = {}) {
 
 const whenOf = (id: string) => device.found(id)?.when;
 const said = () => messages.shown.get()?.words;
+const spoken = () => messages.spoken.get()?.words;
 
-function drop(id: string, ...place: Parameters<Holding["goesOn"]>) {
-  holding.lift(list, id);
-  const goes = holding.goesOn(...place);
+function drop(id: string, place: DayPlace, from = list) {
+  holding.lift(from, id);
+  const goes = holding.goesOn(place);
   holding.hover(goes && { on: goes });
   holding.letGo(true);
 }
@@ -82,8 +80,9 @@ describe("a row of a list dropped on the days", () => {
     drop(bread, { over: "hours", day: today, at: 620 });
 
     expect(whenOf(bread)).toMatchObject(on(`${today}T10:30`, `${today}T11:30`));
-    expect(said()).toBe("“Bake bread” is today, 10:30");
-    messages.take();
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Bake bread” is today, 10:30");
+    device.editor.takeBack();
     expect(whenOf(bread)).toMatchObject(on(today));
   });
 
@@ -105,13 +104,14 @@ describe("a row of a list dropped on the days", () => {
     expect(whenOf(film)).toMatchObject(on(thursday));
   });
 
-  it("gets a date from a page when it had none", () => {
+  it("gets a date from a page when it had none, and shows it there", () => {
     const shelf = add("Fix the shelf");
 
-    drop(shelf, { over: "heading", day: thursday });
+    drop(shelf, { over: "heading", day: thursday }, new Paper(device.home, device.home));
 
     expect(whenOf(shelf)).toMatchObject(on(thursday));
-    expect(said()).toBe("“Fix the shelf” is on Thu 24 Dec");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Fix the shelf” is on Thu 24 Dec");
   });
 
   it("goes just this once when it repeats", () => {
@@ -132,9 +132,60 @@ describe("a row of a list dropped on the days", () => {
     drop(bread, { over: "heading", day: thursday });
 
     expect([bread, shelf].map(whenOf)).toMatchObject([on(thursday), on(thursday)]);
+    expect(said()).toBe("2 lines are on Thu 24 Dec");
     messages.take();
     expect(whenOf(bread)).toMatchObject(on(today));
     expect(whenOf(shelf)).toBeUndefined();
+  });
+
+  it("is out of sight once a week only counts it among the tasks of another day", () => {
+    const bread = add("Bake bread", { when: on(today) });
+
+    drop(bread, { over: "heading", day: thursday });
+
+    expect(said()).toBe("“Bake bread” is on Thu 24 Dec");
+    messages.take();
+    expect(whenOf(bread)).toMatchObject(on(today));
+  });
+
+  it("is in sight on another day of a week that names it, at an hour or above them", () => {
+    const [bread, visit] = [add("Bake bread", { when: on(today) }), add("Visit", { task: false })];
+
+    drop(bread, { over: "hours", day: thursday, at: 600 });
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Bake bread” is on Thu 24 Dec, 10:00");
+    drop(visit, { over: "heading", day: thursday });
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Visit” is on Thu 24 Dec");
+  });
+
+  it("is in sight in a month only while the day has room for its name", () => {
+    const visit = add("Visit", { task: false, when: on(today) });
+    const full = "2026-12-25";
+    const stops = [addRoom(thursday, "any"), addRoom(full, "lasting")];
+
+    drop(visit, { over: "month", day: thursday });
+    expect(spoken()).toBe("“Visit” is on Thu 24 Dec");
+    device.editor.takeBack();
+    drop(visit, { over: "month", day: full });
+    expect(said()).toBe("“Visit” is on Fri 25 Dec");
+    for (const stop of stops) stop();
+  });
+
+  it("is in sight in a full month when it lasts several days, unless that names nothing", () => {
+    const trip = add("Trip", { task: false, when: on(today, thursday) });
+    const month = { over: "month", day: "2026-12-28" } as const;
+
+    const leavesFull = addRoom(month.day, "lasting");
+    drop(trip, month);
+    expect(said()).toBeUndefined();
+    expect(spoken()).toContain("“Trip” is");
+    leavesFull();
+    device.editor.takeBack();
+    const leavesSmall = addRoom(month.day, "none");
+    drop(trip, month);
+    expect(said()).toContain("“Trip” is");
+    leavesSmall();
   });
 
   it("is only on a day when it's a bill", () => {

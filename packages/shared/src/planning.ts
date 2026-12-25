@@ -3,11 +3,11 @@ import { moveDue } from "./budget-actions";
 import { changeWhen } from "./dating";
 import type { Item } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
-import { dayOf, hasTime, movedTo, type WhenValue } from "./item";
+import { dayOf, movedTo, type WhenValue } from "./item";
 import { moveRowsToEnd } from "./moving";
 import type { OccurrenceValue } from "./series";
 import { timeOfDay } from "./time";
-import { shownIn } from "./time-zone";
+import { shownIn, writtenAs } from "./time-zone";
 import { endingOn, lasting, startingAt, withoutTime } from "./when";
 import type { DocumentRows, Written } from "./writing";
 
@@ -23,11 +23,11 @@ export function addTaskOn({ id: parentId, rows }: DocumentRows, day: string): Wr
  *  belongs to a space without being a line on its page. */
 export function addAt(
   spaceId: string,
-  { day, at, minutes, timeZone }: { day: string; at: number; minutes: number; timeZone: string },
+  { day, at, minutes }: { day: string; at: number; minutes: number },
 ): Written {
   return addDated(
     spaceId,
-    lasting({ starts: `${day}T${timeOfDay(at)}`, ends: "", timeZone }, minutes),
+    lasting({ starts: `${day}T${timeOfDay(at)}`, ends: "", timeZone: "" }, minutes),
   );
 }
 
@@ -43,16 +43,15 @@ function addDated(spaceId: string, when: WhenValue): Written {
   return { id, changes: [change({ case: "itemCreate", value })] };
 }
 
-/** When something is once it's put on a day of the calendar of a time zone: `at` some minutes into
- *  it, without a time for null, or at the time it had when that's left out. */
+/** When something is once it's put on a day of the calendar, as a clock in `timeZone` shows it: `at`
+ *  some minutes into it, without a time for null, or at the time it had when that's left out. */
 export function putOn(
   when: WhenValue,
   { day, at, timeZone }: { day: string; at?: number | null; timeZone: string },
 ): WhenValue {
-  const moved = movedTo(inTimeZone(when, timeZone), day);
-  if (at === undefined) return moved;
+  const moved = movedTo(shownIn(when, timeZone), day);
   if (at === null) return withoutTime(moved);
-  return { ...startingAt(moved, timeOfDay(at)), timeZone };
+  return writtenAs(when, at === undefined ? moved : startingAt(moved, timeOfDay(at)), timeZone);
 }
 
 /** Moves one date of an item to `when`. Something that repeats keeps its other dates, unless they go
@@ -60,11 +59,6 @@ export function putOn(
 export function moveDate(item: Item, date: OccurrenceValue, when: WhenValue): ChangeValue[] {
   if (item.budget) return moveDue(item, date.occurrence, dayOf(when.starts));
   return changeWhen({ is: "item", id: item.id, position: item.position, item }, when, date);
-}
-
-/** The same thing with its times written as a clock in a time zone shows them. */
-export function inTimeZone(when: WhenValue, timeZone: string): WhenValue {
-  return hasTime(when) ? { ...shownIn(when, timeZone), timeZone } : when;
 }
 
 /** Moves an item to a space: to the end of its page, or, when it was made on the calendar and isn't

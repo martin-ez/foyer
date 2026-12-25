@@ -30,9 +30,9 @@ test("a message can be undone, and leaves on its own", { tag: oneViewport }, asy
     .first()
     .click();
   await page.getByRole("button", { name: "Space: Christmas" }).click();
-  await page.getByRole("radio", { name: "Home" }).click();
+  await page.getByRole("radio", { name: "Kyoto trip" }).click();
   const message = page.getByRole("status");
-  await expect(message).toContainText("“Order the goose” is in Home");
+  await expect(message).toContainText("“Order the goose” is in Kyoto trip, which only you see");
   await message.getByRole("button", { name: "Undo" }).click();
   await expect(message).toHaveText("", { timeout: 8000 });
   await expect(

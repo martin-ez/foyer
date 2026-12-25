@@ -1,4 +1,4 @@
-import { changeWhen, inTimeZone, startingOn } from "@foyer/shared";
+import { changeWhen, putOn, startingOn } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
@@ -79,7 +79,7 @@ export class Sorting {
     const lit = this.lit.get();
     if (!lit) return;
     const name = named(this.#editor.moves.nameOf(lit.id));
-    messages.say(`${name} stays in your Inbox`, () => this.#lightAgain(lit));
+    messages.speak(`${name} stays in your Inbox`);
     this.#lightNext();
   }
 
@@ -89,19 +89,18 @@ export class Sorting {
     this.dating.set(false);
     if (!item) return;
     const current = this.#view.currentOf(item, clock.get());
-    const before = current && inTimeZone(current.when, clock.get().timeZone);
-    const when = day === null ? null : startingOn(before, day);
+    const { timeZone } = clock.get();
+    const moved = (to: string) =>
+      current ? putOn(current.when, { day: to, timeZone }) : startingOn(null, to);
+    const when = day === null ? null : moved(day);
     if (current && when) {
       const date = { id: item.id, occurrence: current.occurrence, when: current.when };
-      return moveOnCalendar(this.#household, this.#editor, date, when);
+      const isInSight = () => true;
+      return moveOnCalendar(this.#household, this.#editor, date, when, { isInSight });
     }
-    const done = this.#editor.make(...changeWhen(rowOf(item), when, current));
+    if (!this.#editor.make(...changeWhen(rowOf(item), when, current))) return;
     const words = when ? movedWords(when, clock.get()) : "has no date now";
-    if (done) {
-      messages.sayAbout(done, `${named(item.title || "No name")} ${words}`, () =>
-        this.#editor.takeBack(done),
-      );
-    }
+    messages.speak(`${named(item.title || "No name")} ${words}`);
   }
 
   /** Goes back to the Inbox as it was before sorting. */

@@ -2,10 +2,11 @@ import {
   addDays,
   daysBetween,
   endingOn,
-  inTimeZone,
   lasting,
   putOn,
+  shownIn,
   type WhenValue,
+  writtenAs,
 } from "@foyer/shared";
 import { Store } from "../frame/store";
 import { heldLength, heldStart, step } from "./day-layout";
@@ -165,8 +166,9 @@ export function whenHeldOn(held: HeldOnDays, timeZone: string): WhenValue | null
   if (!thing || does === "draws") return null;
   const isLong = thing.first !== thing.last;
   if (does === "ends") {
-    const here = inTimeZone(thing.when, timeZone);
-    return isLong ? endingOn(here, last > day ? last : null) : lasting(here, minutes);
+    const here = shownIn(thing.when, timeZone);
+    const ended = isLong ? endingOn(here, last > day ? last : null) : lasting(here, minutes);
+    return writtenAs(thing.when, ended, timeZone);
   }
   if (isLong || over === "month") return putOn(thing.when, { day, timeZone });
   return putOn(thing.when, { day, at, timeZone });

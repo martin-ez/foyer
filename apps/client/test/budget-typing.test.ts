@@ -211,7 +211,8 @@ describe("typing in the Budget", () => {
     device.type("s");
     device.editor.step("up");
     expect(device.names()).toEqual(["Rents", "Phone", "Water"]);
-    expect(messages.shown.get()?.words).toBe("“Rents” moved up");
+    expect(messages.shown.get()).toBeNull();
+    expect(messages.spoken.get()?.words).toBe("“Rents” moved up");
 
     device.type("!");
     device.editor.step("down");

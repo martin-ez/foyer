@@ -149,6 +149,11 @@ export class OpenEditor {
     return messages.shown.get()?.words ?? null;
   }
 
+  /** What only screen readers were told last. */
+  get spoken(): string | null {
+    return messages.spoken.get()?.words ?? null;
+  }
+
   /** Presses the button on what the app said last. */
   takeOffer(): void {
     messages.take();

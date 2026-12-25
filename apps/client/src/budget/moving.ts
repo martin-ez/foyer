@@ -34,21 +34,23 @@ export function movedToKind(
 }
 
 /** Moves a budget item to a kind, after the last item there outside a heading. When that's another
- *  kind, it says so and offers to put it back. Says whether it moved. */
+ *  kind, and the page it's moved from doesn't show it any more, it says so and offers to put it back.
+ *  Says whether it moved. */
 export function moveTo(
   household: Household,
   doing: Doing,
   itemId: string,
   kind: BudgetKind,
+  isInSight: boolean,
 ): boolean {
   const view = household.view.get();
   const moved = movedToKind(view, [itemId], kind, null);
   if (!moved || moved.changes.length === 0) return false;
   const done = doing.make(...moved.changes);
   if (!done) return false;
-  if (moved.into) {
-    const name = named(view.item(itemId)?.title || "No name");
-    messages.sayAbout(done, `${name} is in ${moved.into}`, () => doing.takeBack(done));
-  }
+  if (!moved.into) return true;
+  const words = `${named(view.item(itemId)?.title || "No name")} is in ${moved.into}`;
+  if (isInSight) messages.speak(words);
+  else messages.sayAbout(done, words, () => doing.takeBack(done));
   return true;
 }

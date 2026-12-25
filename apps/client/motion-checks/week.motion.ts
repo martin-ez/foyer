@@ -85,7 +85,6 @@ test("opens a day beside the week", async ({ page, measure }) => {
 });
 
 test("holds something over the week and Today's hours", async ({ page, measure }) => {
-  const undo = page.getByRole("button", { name: "Undo" });
   const hours = pageOf(page, "Today, hour by hour");
   const plumber = hours.getByRole("link", { name: "Pay the plumber" });
   const carry = await carrierOf(page);
@@ -93,7 +92,7 @@ test("holds something over the week and Today's hours", async ({ page, measure }
   await measure("gives a task its time on Today", {
     hold: holdTakes,
     prepare: async () => {
-      if (await undo.isVisible()) await undo.tap();
+      if (await plumber.isVisible()) await page.keyboard.press("Control+z");
       await expect(plumber).toHaveCount(0);
     },
     act: async () => {
@@ -105,10 +104,11 @@ test("holds something over the week and Today's hours", async ({ page, measure }
 
   await openCalendar(page);
   const boiler = page.getByRole("link", { name: /^Boiler service/ });
+  const atNoon = page.getByRole("link", { name: /^Boiler service, 12:00/ });
   await measure("moves something over the week", {
     hold: calendarHoldTakes,
     prepare: async () => {
-      if (await undo.isVisible()) await undo.tap();
+      if (await atNoon.isVisible()) await page.keyboard.press("Control+z");
       await expect(boiler).toHaveAccessibleName(/10:00/);
     },
     act: async () => {

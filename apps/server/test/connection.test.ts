@@ -22,6 +22,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectionLifetime } from "../src/documents";
 import { dailyLiveLimit, uncountedLimit } from "../src/live";
+import { whileMembersAre } from "./backend";
 import { type ChangeInit, change, jpeg, lineCreate, theStore } from "./device";
 import { request, type SignedIn, signIn } from "./open-app";
 
@@ -445,5 +446,14 @@ describe("a picture's address", () => {
     expect((await request(path, "not-a-session")).status).toBe(401);
     expect((await request(path, alex.token)).status).toBe(404);
     expect((await request(path, alex.token, { method: "POST" })).status).toBe(405);
+  });
+
+  it("answers nobody while the allowlist can't be read, without keeping that answer", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const path = picturePath(newId(), "picture");
+
+    const answer = await whileMembersAre("member@example.com", () => request(path, alex.token));
+
+    expect([answer.status, answer.headers.get("Cache-Control")]).toEqual([503, "no-store"]);
   });
 });

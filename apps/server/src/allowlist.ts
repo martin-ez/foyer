@@ -15,7 +15,7 @@ export function isOnAllowlist(email: string, household: string): boolean {
 
 /** Whether the email has left the allowlist of a household, named by its id, so its member leaves
  *  the household. Unlike `isOnAllowlist`, which then lets nobody in, a missing, malformed or empty
- *  allowlist has nobody leave, since leaving gives away their shared spaces' calendars for good. */
+ *  allowlist has nobody leave, since what leaving ends doesn't come back with the right list. */
 export function hasLeftAllowlist(email: string, household: string): boolean {
   const allowlist = readAllowlist(env.HOUSEHOLD_MEMBERS);
   if ("problem" in allowlist || allowlist.members.size === 0) return false;

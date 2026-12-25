@@ -14,6 +14,7 @@ import { Carrying } from "./carrying";
 import type { OnDay } from "./day-facts";
 import { type HeldOnDays, whenHeldOn } from "./held-on-days";
 import type { Holdable } from "./holdable";
+import { isNamedOver } from "./named-on-days";
 
 /** Lets someone hold what's on the days in `window`, and draw something new there, for `paper`. While
  *  they type, a press there only stops that. `lifted` is called once they hold something, and `turn`
@@ -66,7 +67,13 @@ function letGo(household: Household, editor: Editor, paper: Paper, held: HeldOnD
   const { thing, does, day, last, at, minutes } = held;
   if (thing) {
     const when = whenHeldOn(held, clock.get().timeZone);
-    if (when) moveOnCalendar(household, editor, thing, when, does === "ends");
+    const item = household.view.get().item(thing.id);
+    if (!item || !when) return;
+    const isNamed = isNamedOver(held, item, when);
+    moveOnCalendar(household, editor, thing, when, {
+      isInSight: () => isNamed,
+      ends: does === "ends",
+    });
   } else if (at !== null) editor.startAt(paper, at, minutes, day);
   else if (last !== day) editor.startOver(paper, day, last);
 }

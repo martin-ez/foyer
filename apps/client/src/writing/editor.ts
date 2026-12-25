@@ -671,12 +671,15 @@ export class Editor {
     this.#save();
     if (on.paper.day === null) {
       this.stop();
-      this.moves.send([on.id], spaceId);
+      this.moves.send([on.id], spaceId, on.isTitle ? { from: on.paper } : {});
       return;
     }
     const item = this.item();
     if (!item || item.spaceId === spaceId) return;
-    const moved = this.#make(...moveToSpace(item, { id: spaceId, rows: this.#rowsIn(spaceId) }));
+    const moved =
+      item.title === ""
+        ? this.#make(...moveToSpace(item, { id: spaceId, rows: this.#rowsIn(spaceId) }))
+        : this.moves.send([item.id], spaceId, { from: on.paper });
     if (moved) this.closePanel();
   }
 
@@ -848,8 +851,7 @@ export class Editor {
    *  minutes long, for someone to name there. */
   startAt(paper: Paper, at: number, minutes: number, day = paper.day) {
     if (day === null) return;
-    const { timeZone } = clock.get();
-    this.#startNamed(paper, (spaceId) => addAt(spaceId, { day, at, minutes, timeZone }));
+    this.#startNamed(paper, (spaceId) => addAt(spaceId, { day, at, minutes }));
   }
 
   /** Starts something new that lasts from a day to another, for someone to name there. */

@@ -141,7 +141,7 @@ describe("a draft of the Budget", () => {
     if (!item) throw new Error("There's no card.");
     start("Tighter");
     device.make(...changeOwed(item, [], { balance: 4000_00, rate: 19_90 }, today).changes);
-    moveTo(device.household, device.editor, gym, BUDGET);
+    moveTo(device.household, device.editor, gym, BUDGET, true);
     device.item(EXPENSE, "Dentist", 40_00);
 
     expect(device.view.asPlanned.rows.debtStatement.size).toBe(0);
@@ -253,7 +253,7 @@ describe("undoing in a draft", () => {
   it("puts back what the draft had, not the plan", () => {
     start("Tighter");
     device.make(...changeAmount(gym, 20_00));
-    moveTo(device.household, device.editor, gym, BUDGET);
+    moveTo(device.household, device.editor, gym, BUDGET, false);
     expect(said()).toBe("“Gym” is in Budgets");
     messages.take();
 
@@ -412,6 +412,20 @@ describe("making a draft the plan", () => {
     expect(device.view.rows.budgetDraft.get(device.view.draft?.id ?? "")?.name).toBe(
       "Back to earlier today",
     );
+  });
+
+  it("puts the plan before back with Undo, which the page shows", () => {
+    start("Tighter");
+    const draftId = device.view.draft?.id ?? "";
+    device.make(...changeAmount(phone, 60_00));
+    makeThePlan(device.household);
+    const madeAt = { seconds: BigInt(Date.UTC(2026, 11, 22, 9) / 1000) };
+    const version = { id: newId(), draftId, draftName: "Tighter", madeBy: device.alex, madeAt };
+    device.send({ case: "budgetVersion", value: version });
+    messages.take();
+
+    expect(said()).toBeUndefined();
+    expect(messages.spoken.get()?.words).toBe("The plan is as it was");
   });
 
   it("says where the plan before is when it can't be put back yet", () => {

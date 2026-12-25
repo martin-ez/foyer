@@ -2,11 +2,11 @@ import {
   type ChangeValue,
   change,
   changeWhen,
+  type DatedItem,
   type DocumentRow,
   datesBetween,
   dayOf,
   documentRows,
-  inTimeZone,
   isHeading,
   lastDayOf,
   lengthOf,
@@ -18,14 +18,17 @@ import {
   type OccurrenceValue,
   onToday,
   putInside,
+  putOn,
   startingOn,
   stepRows,
   takeOut,
   usualLength,
+  shownIn as whenShownIn,
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type DayPlace, type HeldRow, rowOver, whenHeldOn } from "../calendar/held-on-days";
+import { isNamedOver } from "../calendar/named-on-days";
 import { messages, named } from "../frame/messages";
 import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
@@ -33,7 +36,7 @@ import type { Household } from "../household/household";
 import { hueOf, placeOf, spaceName } from "../household/item-facts";
 import { moveOnCalendar } from "../household/moving";
 import type { HouseholdView } from "../household/view";
-import type { ListRules, MovedRows, Paper } from "./paper";
+import type { MovedRows, Paper } from "./paper";
 import type { Done } from "./undo";
 import { type NameOf, piecesOf, shownIn } from "./words";
 
@@ -46,8 +49,9 @@ export type Doing = {
   takeBack(done: Done): void;
 };
 
-/** Moves and deletes rows of the pages, one or several at once, and says what it did with a way to
- *  undo it. Rows go with everything inside them. Each gives false when it changed nothing. */
+/** Moves and deletes rows of the pages, one or several, with everything inside them. A message says so,
+ *  with an Undo, when rows leave the page or others see them from then on, or no longer. Otherwise
+ *  only screen readers do. Each gives false when it changed nothing. */
 export class Moves {
   readonly #household: Household;
   readonly #doing: Doing;
@@ -63,15 +67,18 @@ export class Moves {
    *  inside unfolds. */
   land(paper: Paper, ids: readonly string[], { parentId, after }: Landing, from = paper): boolean {
     const rows = this.#outermost(ids);
-    if (paper.rules) return this.#doMoved(paper.rules.land(this.#view, rows, after));
+    if (paper.rules) return this.#doMoved(paper, paper.rules.land(this.#view, rows, after));
     const isInside = parentId !== paper.id;
     const isElsewhere = (isInside || from !== paper) && this.#row(rows[0])?.parentId !== parentId;
-    const words = `${this.#namesOf(rows)} ${isElsewhere ? this.#nowIn(rows, parentId) : "moved"}`;
+    const { words, changesWhoSees } = isElsewhere ? this.#nowIn(rows, parentId) : justMoved;
+    const said = `${this.#namesOf(rows)} ${words}`;
     const shown = { id: parentId, rows: paper.rowsIn(this.#view, parentId) };
     if (moveRows(shown, rows, after).length === 0) return false;
     if (isInside) this.#showInside(paper, parentId, rows);
     const document = { id: parentId, rows: this.#view.rowsIn(parentId) };
-    return this.#do(moveRows(document, this.#withLeftOut(from, rows), after), words);
+    const changes = moveRows(document, this.#withLeftOut(from, rows), after);
+    const isInSight = () => !changesWhoSees && this.#isOn(paper, rows);
+    return this.#do(changes, said, { isInSight });
   }
 
   /** Whether rows can go to the page of an item or a space: never inside themselves, and nothing
@@ -89,9 +96,10 @@ export class Moves {
     if (this.#view.item(id)?.space) return this.send(ids, id, { from });
     const rows = this.#outermost(ids);
     const isElsewhere = this.#row(rows[0])?.parentId !== id;
-    const words = `${this.#namesOf(rows)} ${isElsewhere ? this.#nowIn(rows, id) : "moved"}`;
+    const { words } = isElsewhere ? this.#nowIn(rows, id) : justMoved;
     const document = { id, rows: this.#view.rowsIn(id) };
-    return this.#do(moveRowsToEnd(document, this.#withLeftOut(from, rows)), words);
+    const changes = moveRowsToEnd(document, this.#withLeftOut(from, rows));
+    return this.#do(changes, `${this.#namesOf(rows)} ${words}`);
   }
 
   /** Whether rows can go on today: items can, but for those of the Budget, and lines can't. */
@@ -99,18 +107,24 @@ export class Moves {
     return this.canSend(ids) && ids.every((id) => this.#view.item(id) !== undefined);
   }
 
-  /** Puts items on today, at the time they were at, those that repeat just this once. */
-  putOnToday(ids: readonly string[]): boolean {
+  /** Puts items of the page `from` on today, at the time they were at, those that repeat just this
+   *  once. */
+  putOnToday(from: Paper, ids: readonly string[]): boolean {
     const now = clock.get();
     const changes = ids.flatMap((id) => {
       const item = this.#view.item(id);
       const current = item && this.#view.currentOf(item, now);
-      const before = current ? inTimeZone(current.when, now.timeZone) : null;
-      if (!item || (before && dayOf(before.starts) === now.today)) return [];
+      const isOnToday =
+        current && dayOf(whenShownIn(current.when, now.timeZone).starts) === now.today;
+      if (!item || isOnToday) return [];
       const row = { is: "item", id, position: item.position, item } as const;
-      return changeWhen(row, startingOn(before, now.today), current ?? null);
+      const when = current
+        ? putOn(current.when, { day: now.today, timeZone: now.timeZone })
+        : startingOn(null, now.today);
+      return changeWhen(row, when, current ?? null);
     });
-    return this.#do(changes, `${this.#namesOf(ids)} ${are(ids)} on Today`);
+    const isInSight = () => this.#isOn(from, ids);
+    return this.#do(changes, `${this.#namesOf(ids)} ${are(ids)} on Today`, { isInSight });
   }
 
   /** The date someone holds of an item, as the calendar holds things: the one its page shows, or
@@ -121,7 +135,7 @@ export class Moves {
     const { today, timeZone } = clock.get();
     const date = this.#heldDate(paper, item);
     const when = date?.when ?? startingOn(null, today);
-    const shown = inTimeZone(when, timeZone);
+    const shown = whenShownIn(when, timeZone);
     return {
       id,
       place: placeOf(id, date?.occurrence ?? ""),
@@ -137,7 +151,8 @@ export class Moves {
   }
 
   /** Puts items on a day of the calendar: at an hour, for as long as they last or an hour long, or on
-   *  the day itself, without a time in its heading. Those that repeat go just this once. */
+   *  the day itself, without a time in its heading. Those that repeat go just this once. What leaves
+   *  the page is in sight when the calendar names it where it went. */
   putOnDay(paper: Paper, ids: readonly string[], place: DayPlace): boolean {
     const now = clock.get();
     const moved = ids.flatMap((id) => {
@@ -150,8 +165,11 @@ export class Moves {
     });
     const [only] = moved;
     if (!only) return false;
+    const areNamed = moved.every(({ item, when }) => isNamedOver(place, item, when));
+    const isInSight = () => areNamed || this.#isOn(paper, ids);
     if (moved.length === 1 && only.date) {
-      moveOnCalendar(this.#household, this.#doing, { id: only.item.id, ...only.date }, only.when);
+      const date = { id: only.item.id, ...only.date };
+      moveOnCalendar(this.#household, this.#doing, date, only.when, { isInSight });
       return true;
     }
     const changes = moved.flatMap(({ item, date, when }) => {
@@ -160,27 +178,27 @@ export class Moves {
     });
     const words = movedWords(only.when, now);
     const theirs = moved.length > 1 ? words.replace(/^is/, "are") : words;
-    return this.#do(changes, `${this.#namesOf(moved.map(({ item }) => item.id))} ${theirs}`);
+    const names = this.#namesOf(moved.map(({ item }) => item.id));
+    return this.#do(changes, `${names} ${theirs}`, { isInSight });
   }
 
   #heldDate(paper: Paper, item: Item): OccurrenceValue | null {
-    const now = clock.get();
-    const { today } = now;
-    const dates =
-      paper.day === null
-        ? []
-        : paper.day === today
-          ? onToday(this.#view, now)
-          : datesBetween(this.#view, now, paper.day, paper.day);
-    const listed = dates.find((date) => date.item.id === item.id);
-    const current = listed ?? this.#view.currentOf(item, now);
+    const listed = this.#listedOn(paper).find((date) => date.item.id === item.id);
+    const current = listed ?? this.#view.currentOf(item, clock.get());
     return current ? { occurrence: current.occurrence, when: current.when } : null;
+  }
+
+  #listedOn({ day }: Paper): DatedItem[] {
+    const now = clock.get();
+    if (day === null) return [];
+    return day === now.today ? onToday(this.#view, now) : datesBetween(this.#view, now, day, day);
   }
 
   /** Moves rows past the row above them, or below. A heading takes its lines along. */
   step(paper: Paper, ids: readonly string[], way: "up" | "down"): boolean {
     const { changes, rows } = this.#stepped(paper, ids, way);
-    return this.#do(changes, `${this.#namesOf(rows)} moved ${way}`);
+    const isInSight = () => this.#isOn(paper, rows);
+    return this.#do(changes, `${this.#namesOf(rows)} moved ${way}`, { isInSight });
   }
 
   /** Whether rows can move past the row above them, or below. */
@@ -200,7 +218,7 @@ export class Moves {
     const into = named(this.#view.item(put.parentId)?.title || "No name");
     const words = `${this.#namesOf(put.rows)} ${are(put.rows)} inside ${into}`;
     this.#showInside(paper, put.parentId, put.rows);
-    return this.#do(put.changes, words);
+    return this.#do(put.changes, words, { isInSight: () => this.#isOn(paper, put.rows) });
   }
 
   /** Takes rows out of the item the first of them is in, to the place after it. */
@@ -211,12 +229,12 @@ export class Moves {
     const rows = this.#rowsBeside(parentId, ids);
     const outer = { id: from.parentId, rows: this.#view.rowsIn(from.parentId) };
     const words = `${this.#namesOf(rows)} ${are(rows)} out of ${named(from.title || "No name")}`;
-    return this.#do(takeOut(outer, parentId, rows), words);
+    return this.#do(takeOut(outer, parentId, rows), words, { isInSight: () => true });
   }
 
-  /** Sends rows to the end of a space, and says so when that changes who sees them. Done tasks that
-   *  the page `from` leaves out go along with their heading. Calls `undone` once someone undoes
-   *  it. */
+  /** Sends rows to the end of a space. Those on a day stay on its page `from`, and so does the item
+   *  that has a page of its own. Done tasks that the page leaves out go along with their heading.
+   *  Calls `undone` once someone undoes it. */
   send(
     ids: readonly string[],
     spaceId: string,
@@ -224,12 +242,16 @@ export class Moves {
   ): boolean {
     const view = this.#view;
     const rows = this.#outermost(ids).filter((id) => this.#row(id)?.parentId !== spaceId);
-    const words = `${this.#namesOf(rows)} ${this.#nowIn(rows, spaceId)}`;
+    const { words, changesWhoSees } = this.#nowIn(rows, spaceId);
     const space = { id: spaceId, rows: view.rowsIn(spaceId) };
     const only = rows.length === 1 ? view.item(rows[0] ?? "") : undefined;
     const all = from ? this.#withLeftOut(from, rows) : rows;
     const changes = only ? moveToSpace(only, space) : moveRowsToEnd(space, all);
-    return this.#do(changes, words, undone);
+    const stays = from !== undefined && (from.day !== null || rows.includes(from.id));
+    return this.#do(changes, `${this.#namesOf(rows)} ${words}`, {
+      isInSight: () => stays && !changesWhoSees,
+      undone,
+    });
   }
 
   /** Whether rows can go to a space. Nothing leaves the Budget. */
@@ -238,8 +260,8 @@ export class Moves {
   }
 
   /** Sends rows to one of the places that the rules of their page have for them. */
-  sendWithin(rules: ListRules, ids: readonly string[], placeId: string): boolean {
-    return this.#doMoved(rules.send(this.#view, ids, placeId));
+  sendWithin(paper: Paper, ids: readonly string[], placeId: string): boolean {
+    return this.#doMoved(paper, paper.rules?.send(this.#view, ids, placeId) ?? null);
   }
 
   /** Says why rows dropped where they can't land stay where they were, when their place is why. */
@@ -261,7 +283,7 @@ export class Moves {
         ? `${names} is deleted`
         : `${names} deleted`;
     const changes = rows.map((id) => change({ case: "delete", value: { id } }));
-    if (this.#do(changes, words, undone)) deleted?.();
+    if (this.#do(changes, words, { undone })) deleted?.();
   }
 
   /** The rows that move when someone takes hold of one: itself, or a heading with its lines, of
@@ -356,21 +378,20 @@ export class Moves {
     for (const id of rows) paper.noteTyped(id);
   }
 
-  #nowIn(ids: readonly string[], parentId: string): string {
+  #nowIn(ids: readonly string[], parentId: string): NowIn {
     const view = this.#view;
     const into = view.item(parentId);
-    const spaces = [this.#row(ids[0])?.spaceId ?? "", into?.spaceId ?? ""];
-    const [wasShared, isShared] = spaces.map((id) => view.item(id)?.space?.shared);
-    const sees =
-      wasShared && !isShared
-        ? ", which only you see"
-        : isShared && !wasShared
-          ? ", which everyone sees"
-          : "";
+    const isShared = this.#isShared(into?.spaceId);
+    const changesWhoSees = ids.some((id) => this.#isShared(this.#row(id)?.spaceId) !== isShared);
+    const sees = isShared ? ", which everyone sees" : ", which only you see";
     const where = into?.space
       ? `in ${spaceName(view, parentId)}`
       : `inside ${named(into?.title || "No name")}`;
-    return `${are(ids)} ${where}${sees}`;
+    return { words: `${are(ids)} ${where}${changesWhoSees ? sees : ""}`, changesWhoSees };
+  }
+
+  #isShared(spaceId = ""): boolean {
+    return this.#view.item(spaceId)?.space?.shared ?? false;
   }
 
   #namesOf(ids: readonly string[]): string {
@@ -379,15 +400,26 @@ export class Moves {
     return this.#isPicture(id) ? "The picture" : named(this.nameOf(id));
   }
 
-  #doMoved(moved: MovedRows | null): boolean {
+  #doMoved(paper: Paper, moved: MovedRows | null): boolean {
     const { ids, changes, into } = moved ?? noneMoved;
-    return this.#do(changes, `${this.#namesOf(ids)} ${into ? `${are(ids)} in ${into}` : "moved"}`);
+    const words = `${this.#namesOf(ids)} ${into ? `${are(ids)} in ${into}` : "moved"}`;
+    return this.#do(changes, words, { isInSight: () => this.#isOn(paper, ids) });
   }
 
-  #do(changes: ChangeValue[], words: string, undone?: () => void): boolean {
+  #isOn(paper: Paper, ids: readonly string[]): boolean {
+    if (paper.day === null) return paper.inOrder(this.#view, ids).length === ids.length;
+    const listed = new Set(this.#listedOn(paper).map(({ item }) => item.id));
+    return ids.every((id) => listed.has(id));
+  }
+
+  #do(changes: ChangeValue[], words: string, { isInSight, undone }: Saying = {}): boolean {
     if (changes.length === 0) return false;
     const done = this.#doing.make(...changes);
     if (!done) return false;
+    if (isInSight?.()) {
+      messages.speak(words);
+      return true;
+    }
     messages.sayAbout(done, words, () => {
       this.#doing.takeBack(done);
       undone?.();
@@ -395,6 +427,12 @@ export class Moves {
     return true;
   }
 }
+
+type NowIn = { words: string; changesWhoSees: boolean };
+
+type Saying = { isInSight?: () => boolean; undone?: (() => void) | undefined };
+
+const justMoved: NowIn = { words: "moved", changesWhoSees: false };
 
 const noneMoved: MovedRows = { ids: [], changes: [], into: null };
 

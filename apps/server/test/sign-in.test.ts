@@ -1,7 +1,6 @@
-import { reset, runInDurableObject } from "cloudflare:test";
-import { env, withEnv } from "cloudflare:workers";
+import { reset } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { theHousehold } from "../src/households";
 import {
   backendUrl,
   cookieSetBy,
@@ -13,6 +12,7 @@ import {
   sessionClient,
   sessionCookieSetBy,
   signInWithGoogle,
+  whileMembersAre,
 } from "./backend";
 import { askingAs, claude } from "./claude";
 
@@ -157,19 +157,14 @@ describe("signing in with Google", () => {
     const cookie = sessionCookieSetBy(returned) ?? "";
     const before = await sessionClient().getSession({}, { headers: { Cookie: cookie } });
 
-    const signedInAs = await runInDurableObject(theHousehold(), (household) =>
-      withEnv({ ...env, HOUSEHOLD_MEMBERS: '["new.address@example.com"]' }, async () => {
-        const joined = await household.joinWith({
-          subject: member.sub,
-          email: "new.address@example.com",
-          name: "Renamed",
-        });
-        const session = await household.sessionFor(await household.startSession(joined?.id ?? ""));
-        return session?.member;
-      }),
-    );
+    const after = await whileMembersAre('["new.address@example.com"]', async () => {
+      const renamed = { ...member, email: "new.address@example.com", given_name: "Renamed" };
+      const { returned } = await signInWithGoogle(renamed);
+      const cookie = sessionCookieSetBy(returned) ?? "";
+      return sessionClient().getSession({}, { headers: { Cookie: cookie } });
+    });
 
-    expect(signedInAs).toEqual({ id: before.member?.id, name: "Alex" });
+    expect(after.member).toMatchObject({ id: before.member?.id, name: "Alex" });
   });
 
   it("names a member after their full name, or their email, when Google has no first name", async () => {

@@ -5,7 +5,6 @@ import {
   addTaskOn,
   type ChangeValue,
   type DocumentRow,
-  inTimeZone,
   isPosition,
   moveAll,
   moveDate,
@@ -58,7 +57,6 @@ describe("adding something to a day", () => {
       day: "2026-12-24",
       at: 23.5 * 60,
       minutes: 60,
-      timeZone,
     });
 
     expect(changes).toMatchObject([
@@ -69,7 +67,7 @@ describe("adding something to a day", () => {
           parentId: "inbox",
           position: "",
           task: false,
-          when: at("2026-12-24T23:30", "2026-12-25T00:30"),
+          when: at("2026-12-24T23:30", "2026-12-25T00:30", ""),
         },
       },
     ]);
@@ -107,19 +105,33 @@ describe("putting something on a day of the calendar", () => {
 
   it("gives an hour to what had none, and takes a time away", () => {
     expect(putOn(days("2026-12-22"), { day: "2026-12-22", at: 600, timeZone })).toEqual(
-      at("2026-12-22T10:00", "2026-12-22T11:00"),
+      at("2026-12-22T10:00", "2026-12-22T11:00", ""),
     );
     expect(putOn(dinner, { day: "2026-12-23", at: null, timeZone })).toEqual(days("2026-12-23"));
   });
 
-  it("goes by the days and times the calendar shows, not those of another time zone", () => {
-    const call = at("2026-12-22T20:00", "2026-12-22T21:00", "America/New_York");
+  it("leaves a time as written, wherever someone moves it", () => {
+    const film = at("2026-12-22T19:00", "2026-12-22T21:00", "");
 
-    expect(inTimeZone(call, timeZone)).toEqual(at("2026-12-23T02:00", "2026-12-23T03:00"));
-    expect(inTimeZone(days("2026-12-22"), timeZone)).toEqual(days("2026-12-22"));
-    expect(putOn(call, { day: "2026-12-24", timeZone })).toEqual(
-      at("2026-12-24T02:00", "2026-12-24T03:00"),
+    expect(putOn(film, { day: "2026-12-24", timeZone })).toEqual(
+      at("2026-12-24T19:00", "2026-12-24T21:00", ""),
     );
+    expect(putOn(film, { day: "2026-12-24", at: 600, timeZone: "Asia/Tokyo" })).toEqual(
+      at("2026-12-24T10:00", "2026-12-24T12:00", ""),
+    );
+  });
+
+  it("goes by the days and times the calendar shows, and keeps the time zone it's fixed in", () => {
+    const newYork = "America/New_York";
+    const call = at("2026-12-22T20:00", "2026-12-22T21:00", newYork);
+
+    expect(putOn(call, { day: "2026-12-24", timeZone })).toEqual(
+      at("2026-12-23T20:00", "2026-12-23T21:00", newYork),
+    );
+    expect(putOn(call, { day: "2026-12-24", at: 18 * 60, timeZone })).toEqual(
+      at("2026-12-24T12:00", "2026-12-24T13:00", newYork),
+    );
+    expect(putOn(call, { day: "2026-12-24", at: null, timeZone })).toEqual(days("2026-12-24"));
   });
 });
 

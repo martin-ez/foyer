@@ -1,5 +1,5 @@
 import { addDays } from "./dates";
-import { dayOf, timeOf, type WhenValue } from "./item";
+import { dayOf, hasTime, timeOf, type WhenValue } from "./item";
 import { minutesIntoDay, timeOfDay } from "./time";
 
 /** When something is, as a clock in a time zone, an IANA name such as "Europe/Madrid", shows it.
@@ -14,6 +14,14 @@ export function shownIn(when: WhenValue, timeZone: string): WhenValue {
   const starts = shown(when.starts, "00:00");
   const ends = when.ends === "" ? "" : shown(when.ends, "23:59");
   return { starts, ends: ends === dayOf(starts) ? "" : ends, timeZone: "" };
+}
+
+/** When something is, from how a clock in `timeZone` shows it now, written as it `was` before: a time
+ *  that was fixed in a zone, such as a meeting's from Google, stays fixed in that one. Any other has
+ *  no zone, and stays as written wherever someone is. */
+export function writtenAs(was: WhenValue | null, shown: WhenValue, timeZone: string): WhenValue {
+  if (!was?.timeZone || !hasTime(shown)) return { ...shown, timeZone: "" };
+  return { ...shownIn({ ...shown, timeZone }, was.timeZone), timeZone: was.timeZone };
 }
 
 const minute = 60 * 1000;

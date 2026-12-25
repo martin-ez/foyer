@@ -4,6 +4,7 @@ import {
   drag,
   dragByDots,
   fingerOn,
+  menuOf,
   middleOf,
   openAddress,
   openApp,
@@ -47,8 +48,8 @@ test(
       await pointAt(page, thursday, 11.75),
       () => saveScreenshot(page, testInfo, "week-held"),
     );
-    await expect(says(page)).toContainText("“Dentist” is on");
     await expect(rowOf(page, "Dentist, 11:00 to 12:30")).toBeVisible();
+    await expect(says(page)).toBeEmpty();
 
     const box = await rowOf(page, "Dentist").boundingBox();
     const edge = { x: (box?.x ?? 0) + 30, y: (box?.y ?? 0) + (box?.height ?? 0) - 3 };
@@ -57,7 +58,7 @@ test(
 
     await drag(page, await middleOf(rowOf(page, "Dentist")), await headingOf(page, friday));
     await expect(rowOf(page, "Dentist, 11:00")).toHaveCount(0);
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.keyboard.press("Control+z");
     await expect(rowOf(page, "Dentist, 11:00 to 13:30")).toBeVisible();
   },
 );
@@ -76,7 +77,6 @@ test(
       y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
     };
     await drag(page, end, { ...end, x: (await headingOf(page, friday)).x });
-    await expect(says(page)).toContainText("“Trip to Porto” is now");
     await expect.poll(async () => (await trip.boundingBox())?.width).toBeGreaterThan(400);
 
     await show(page, "Month");
@@ -84,6 +84,23 @@ test(
     await saveScreenshot(page, testInfo, "wide-month");
   },
 );
+
+test("something moved in the month is on its new day by its name, without a message", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await goToNextWeek(page);
+  await drag(page, await pointAt(page, tuesday, 9), await pointAt(page, tuesday, 10));
+  await nameIt(page, "Dentist");
+  await show(page, "Month");
+  const dentist = rowOf(page, "Dentist");
+  const before = await middleOf(dentist);
+
+  await drag(page, before, await headingOf(page, thursday));
+
+  await expect.poll(async () => (await middleOf(dentist)).x).toBeGreaterThan(before.x + 100);
+  await expect(page.getByText("“Dentist” is on Thu")).toBeAttached();
+  await expect(says(page)).toBeEmpty();
+});
 
 test("the week turns with a swipe, and a held finger moves something on it", {
   tag: onlyWide,
@@ -118,12 +135,11 @@ test(
     await dragByDots(page, "Pay the plumber", await pointAt(page, dayFromNow(0), 13.1), () =>
       saveScreenshot(page, testInfo, "given-an-hour"),
     );
-    await expect(says(page)).toContainText("“Pay the plumber” is today, 13:00");
-    await expect(plumber).toBeVisible();
+    await expect(plumber).toHaveAccessibleName(/13:00/);
 
     await drag(page, await middleOf(plumber), await middleOf(pageOf(page, "Today")));
     await expect(plumber).toHaveCount(0);
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.keyboard.press("Control+z");
     await expect(plumber).toBeVisible();
 
     await plumber.click();
@@ -139,11 +155,11 @@ test(
   { tag: onlyWide },
   async ({ page }, testInfo) => {
     const today = dayFromNow(0);
-    const hours = pageOf(page, "Today, hour by hour");
-    const plumber = hours.getByRole("link", { name: "Pay the plumber" });
-    await dragByDots(page, "Pay the plumber", await pointAt(page, today, 13.1));
-    await expect(says(page)).toContainText("“Pay the plumber” is today, 13:00");
-    await expect(plumber).toBeVisible();
+    const trip = menuOf(page).getByRole("button", { name: "Kyoto trip" });
+    await dragByDots(page, "Pay the plumber", trip);
+    await expect(says(page)).toContainText(
+      "“Pay the plumber” is in Kyoto trip, which only you see",
+    );
     const free = await pointAt(page, today, 11.6);
     await page.mouse.click(free.x, free.y);
     await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
@@ -153,7 +169,7 @@ test(
     const space = page.getByRole("button", { name: "Space: Inbox" });
     await space.click({ trial: true, timeout: 1000 });
     await says(page).getByRole("button", { name: "Undo" }).click();
-    await expect(plumber).toHaveCount(0);
+    await expect(says(page)).toBeEmpty();
   },
 );
 
@@ -187,7 +203,7 @@ test("a line dragged from a page to the week gets that day", { tag: onlyWide }, 
 
   await dragByDots(page, "Buy ice", await headingOf(page, thursday));
 
-  await expect(says(page)).toContainText(`“Buy ice” is on Thu`);
+  await expect(says(page)).toContainText("“Buy ice” is on Thu");
   await expect(pageOf(page, tuesday.title).getByRole("textbox")).toHaveCount(0);
 });
 

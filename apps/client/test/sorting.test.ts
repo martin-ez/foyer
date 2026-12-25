@@ -67,6 +67,7 @@ const lit = () => {
 const inHome = () => device.view.rowsIn(device.home).map(({ id }) => nameOf(id));
 const undo = () => messages.take();
 const said = () => messages.shown.get()?.words;
+const spoken = () => messages.spoken.get()?.words;
 
 describe("what waits in the Inbox", () => {
   it("is what was made on the calendar and then its rows, tasks or not", () => {
@@ -166,15 +167,33 @@ describe("sorting", () => {
     expect(lit()).toBe("Jumper");
   });
 
-  it("skips a line, which stays in the Inbox, and goes back to it with Undo", () => {
+  it("skips a line, which stays in the Inbox, and goes back to it once it's tapped", () => {
     sorting.start(paper);
+    const { id = "" } = sorting.lit.get() ?? {};
     sorting.skip();
-    expect(said()).toBe("“Jumper” stays in your Inbox");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Jumper” stays in your Inbox");
     expect(lit()).toBe("Nuts");
     expect(waiting()).toEqual(["Jumper", "Nuts", "Lamp"]);
-    undo();
+    sorting.light(id);
 
     expect(lit()).toBe("Jumper");
+  });
+
+  it("keeps the time of a line, and the time zone it's fixed in, on another day", () => {
+    sorting.start(paper);
+    const { id = "" } = sorting.lit.get() ?? {};
+    const timeZone = "America/New_York";
+    const when = { starts: "2026-12-23T09:00", ends: "2026-12-23T10:00", timeZone };
+    device.make(change({ case: "itemSetWhen", value: { itemId: id, when } }));
+
+    sorting.putOn("2026-12-28");
+
+    expect(device.found(id)?.when).toMatchObject({
+      starts: "2026-12-28T09:00",
+      ends: "2026-12-28T10:00",
+      timeZone,
+    });
   });
 
   it("ends after the last line, even with some skipped", () => {
@@ -193,23 +212,13 @@ describe("sorting", () => {
     sorting.putOn("2026-12-26");
     const { id = "" } = sorting.lit.get() ?? {};
 
-    expect(said()).toBe("“Jumper” is on Sat 26 Dec");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Jumper” is on Sat 26 Dec");
     expect(device.found(id)?.when?.starts).toBe("2026-12-26");
     expect(sorting.dating.get()).toBe(false);
     expect(lit()).toBe("Jumper");
-    undo();
-    expect(device.found(id)?.when).toBeUndefined();
-  });
-
-  it("says a line has a day only until that's taken back", () => {
-    sorting.start(paper);
-    sorting.putOn("2026-12-26");
-    const { id = "" } = sorting.lit.get() ?? {};
-
     device.editor.takeBack();
-
     expect(device.found(id)?.when).toBeUndefined();
-    expect(said()).toBeUndefined();
   });
 
   it("moves a line to another day, and takes its date away", () => {
@@ -221,7 +230,9 @@ describe("sorting", () => {
     sorting.putOn(null);
 
     expect(device.found(id)?.when).toBeUndefined();
-    undo();
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Jumper” has no date now");
+    device.editor.takeBack();
     expect(device.found(id)?.when?.starts).toBe("2026-12-28");
   });
 
