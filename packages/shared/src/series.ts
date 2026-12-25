@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "./dates";
+import { addDays, daysBetween, isIsoDate } from "./dates";
 import { RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
 import { dayOf, lastDayOf, movedTo, type WhenValue } from "./item";
 import {
@@ -125,6 +125,20 @@ export function currentOccurrence(
   if (next) return next;
   for (const day of datesFrom(item, when)) if (!changed.has(day)) consider(on(day));
   return last;
+}
+
+/** The date of something that repeats that a day names, moved or not, or null once it isn't still to
+ *  come: it was skipped or ticked, or the rule no longer falls on that day. */
+export function occurrenceStillOn(
+  item: SeriesItem,
+  history: SeriesHistory,
+  day: string,
+): OccurrenceValue | null {
+  if (!item.when || !isIsoDate(day) || !repeatsOn(item, day)) return null;
+  if (item.task && [...(history.ticked ?? [])].includes(day)) return null;
+  const changed = changedDates(history).get(day);
+  if (changed?.skipped) return null;
+  return { occurrence: day, when: changed?.when ?? movedTo(item.when, day) };
 }
 
 /** The dates something is on after one of them, `count` of them at most, in order. Those that were

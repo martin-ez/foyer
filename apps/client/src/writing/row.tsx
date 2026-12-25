@@ -149,7 +149,7 @@ function ItemOf({
     else openAlone();
   };
   const folds = item.inside === "tasks" && unfolds && !isOpened;
-  const openThis = () => (on ? editor.open() : openAlone());
+  const openThis = () => (on ? editor.open(on, place) : openAlone());
   const isTurning = useIsTurning(on);
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (

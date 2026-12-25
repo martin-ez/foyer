@@ -40,6 +40,15 @@ describe("openedFrom", () => {
     expect(openedFrom([today, goose, tin], 0, goose)).toEqual([today, goose, tin]);
   });
 
+  it("goes by the last row that opened what's there, and closes nothing", () => {
+    const [tuesday, friday] = ["goose 2026-12-22", "goose 2026-12-25"];
+    const listed: Step = { id: "goose", way: "listed", row: tuesday };
+    const again: Step = { ...listed, row: friday };
+    expect(openedFrom([today, listed, tin], 0, again)).toEqual([today, again, tin]);
+    const trail: Trail = [today, listed, tin];
+    expect(openedFrom(trail, 0, listed)).toBe(trail);
+  });
+
   it("goes back up to a page it was opened from", () => {
     expect(openedFrom([today, goose, tin], 2, { id: "goose", way: "link" })).toEqual([
       today,

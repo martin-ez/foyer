@@ -4,7 +4,7 @@ import { type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
 import { dayOf, movedTo, type WhenValue } from "./item";
 import { onceRepeating, type Repeating } from "./repeating";
-import { type OccurrenceValue, repeatsFromTick } from "./series";
+import { type OccurrenceValue, repeatsFromTick, type SeriesHistory } from "./series";
 
 /** Changes when a row of a document is, or takes its date away for null. A line of text becomes an
  *  item on that date. Something that repeats changes only the date it's on now, `current`, and stops
@@ -37,6 +37,21 @@ export function changeWhen(
  *  does in the Budget. */
 export function changesOneDate(item: Item): boolean {
   return item.repeat !== "" && !item.budget && !repeatsFromTick(item);
+}
+
+/** Skips one date of something that repeats, and leaves the others. A date a task was ticked for is
+ *  unticked first, since what was ticked stays on its day. */
+export function skipDate(
+  itemId: string,
+  occurrence: string,
+  { ticked = [] }: SeriesHistory,
+  today: string,
+): ChangeValue[] {
+  const isTicked = [...ticked].includes(occurrence);
+  return [
+    ...(isTicked ? [changeTick(itemId, occurrence, false, today)] : []),
+    change({ case: "occurrenceSet", value: { itemId, occurrence, skipped: true } }),
+  ];
 }
 
 /** Makes a row repeat, or repeat some other way, as `onceRepeating` says, or stops it for null, which

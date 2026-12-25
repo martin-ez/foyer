@@ -223,10 +223,11 @@ export class Holding {
     else moves.send(ids, placeId, { from: paper });
   }
 
-  /** Deletes the chosen rows. */
+  /** Deletes the chosen rows, or on Today or a day, only that date of those that repeat. */
   delete() {
-    const chosen = this.chosen.get();
-    if (chosen) this.#editor.moves.delete(chosen.ids, { deleted: () => this.#choose(null) });
+    const { paper, ids } = this.chosen.get() ?? {};
+    if (!paper || !ids) return;
+    this.#editor.moves.delete(ids, { from: paper, deleted: () => this.#choose(null) });
   }
 
   get #view(): HouseholdView {

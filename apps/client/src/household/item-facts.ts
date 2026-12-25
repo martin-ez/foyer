@@ -4,6 +4,7 @@ import {
   budgetColour,
   type DatedItem,
   dayOf,
+  isIsoDate,
   isSpaceColour,
   movedTo,
   oftenWords,
@@ -107,6 +108,12 @@ export function datedFacts(
 /** What tells one date of an item from its others in a list. */
 export function placeOf(itemId: string, occurrence: string): string {
   return occurrence === "" ? itemId : `${itemId} ${occurrence}`;
+}
+
+/** Which date of an item its place in a list tells, or empty when that's not one of its dates. */
+export function occurrenceAt(itemId: string, place: string): string {
+  const occurrence = place.slice(itemId.length + 1);
+  return isIsoDate(occurrence) && place === placeOf(itemId, occurrence) ? occurrence : "";
 }
 
 function unchangingFacts(view: HouseholdView, item: Item) {

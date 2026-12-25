@@ -7,6 +7,7 @@ import {
   dayInSentence,
   dayInWeek,
   dayOfWords,
+  daysInSentence,
   dayTitle,
   dayWords,
   endWords,
@@ -136,6 +137,17 @@ describe("which day of something it is", () => {
     expect(dayOfWords(cabin, "2027-01-02", clock)).toBe("Day 1 of 4, from 9:00");
     expect(dayOfWords(cabin, "2027-01-03", clock)).toBe("Day 2 of 4");
     expect(dayOfWords(cabin, "2027-01-05", clock)).toBe("Day 4 of 4, until 18:00");
+  });
+});
+
+describe("the days something is on", () => {
+  it("are in the middle of a sentence, without its times", () => {
+    expect(daysInSentence(at("2026-12-21T17:00", "2026-12-21T18:00"), clock)).toBe("today");
+    expect(daysInSentence(at("2026-12-22"), clock)).toBe("tomorrow");
+    expect(daysInSentence(at("2026-12-29T17:00"), clock)).toBe("Tue 29 Dec");
+    expect(daysInSentence(at("2026-12-26", "2026-12-28"), clock)).toBe("Sat 26 to Mon 28 Dec");
+    expect(daysInSentence(at("2026-12-22", "2026-12-28"), clock)).toBe("tomorrow to Mon 28 Dec");
+    expect(daysInSentence(at("2026-12-29T22:00", "2026-12-30T01:00"), clock)).toBe("Tue 29 Dec");
   });
 });
 

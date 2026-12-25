@@ -1,4 +1,4 @@
-import { keyOf, type Trail } from "./trail";
+import { keyOf, type Trail, upTo } from "./trail";
 
 /** One entry of the browser's history: the way to the page it shows, and how many things, such as
  *  the menu, are open over that page. */
@@ -44,6 +44,15 @@ export function entriesGoingUp(entries: Entry[], trail: Trail): Entry[] {
  *  place. */
 export function entriesTurning(entries: Entry[], trail: Trail): Entry[] {
   return [...pagesOf(entries).slice(0, -1), { trail, layers: 0 }];
+}
+
+/** The entries once a page of `trail` that was open was opened again from another row: those on the
+ *  way to `trail` go by its rows, so that the browser's Back doesn't bring the old one back. */
+export function entriesReopening(entries: Entry[], trail: Trail): Entry[] {
+  return entries.map((entry) => {
+    const way = upTo(trail, entry.trail.length - 1);
+    return keyOf(way) === keyOf(entry.trail) ? { ...entry, trail: way } : entry;
+  });
 }
 
 /** The entries with `layers` things open over the last page, one for each, so that the browser's

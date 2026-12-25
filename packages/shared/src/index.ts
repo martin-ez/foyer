@@ -59,7 +59,14 @@ export {
   connectionNameProblem,
 } from "./connection";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "./dates";
-export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
+export {
+  changeIcon,
+  changeRepeat,
+  changesOneDate,
+  changeTick,
+  changeWhen,
+  skipDate,
+} from "./dating";
 export {
   type Clock,
   comingUp,
@@ -232,6 +239,7 @@ export {
   currentOccurrence,
   type OccurrenceValue,
   occurrenceOf,
+  occurrenceStillOn,
   occurrencesAfter,
   occurrencesBetween,
   repeatProblem,
