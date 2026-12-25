@@ -2,8 +2,9 @@ import { View } from "react-native";
 import { stylesFrom } from "./design";
 import { Words } from "./words";
 
-/** How much of something is used: what it's called, what it `says` at the end, and a bar that
- *  `share` fills, from 0 to 1, or null while it isn't known. It's red when it needs a look. */
+/** How much of something is used: its name, what it `says` beside it, or under it when they don't
+ *  fit side by side, and a bar that `share` fills, from 0 to 1, or null while it isn't known. It's
+ *  red when it needs a look. */
 export function UsedBar({
   name,
   says,
@@ -48,9 +49,14 @@ export function UsedBar({
 
 const useStyles = stylesFrom(({ colours, sizes, spacing }) => ({
   used: { paddingTop: spacing.close + 1, paddingBottom: spacing.row },
-  words: { flexDirection: "row", alignItems: "baseline", gap: spacing.mark },
-  name: { flex: 1, minWidth: 0 },
-  says: { fontVariant: ["lining-nums", "tabular-nums"] },
+  words: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: spacing.mark,
+  },
+  name: { flexGrow: 1, flexShrink: 1 },
+  says: { flexShrink: 1, fontVariant: ["lining-nums", "tabular-nums"] },
   groove: {
     height: sizes.groove,
     marginTop: spacing.close - 1,

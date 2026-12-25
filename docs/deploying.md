@@ -79,7 +79,7 @@ The numbers are the whole account's, the preview's included, since the free plan
 
 Search finds things by what they mean with two models on Cloudflare's Workers AI, as [the decision](../decisions/how-does-search-work.md) says. The Worker reaches them through its `AI` binding, which needs nothing set up, on the free plan.
 
-The free plan covers 10,000 units over the last 24 hours, for the whole account. After the first deploy with search, the household indexes everything it holds, which takes about 3.3 units for each picture and next to nothing for words. It stops at 8,000 units and goes on as room comes back, so 2,400 pictures take about a day. It also reads the words in each picture, up to 200 pictures a day. Until something is indexed, search finds it only by its words.
+The free plan covers 10,000 units over the last 24 hours, for the whole account. All limits, in Settings, shows how much of that is used, once [Usage](#usage) can read the account's numbers. After the first deploy with search, the household indexes everything it holds, which takes about 3.3 units for each picture and next to nothing for words. It stops at 8,000 units and goes on as room comes back, so 2,400 pictures take about a day. It also reads the words in each picture, up to 200 pictures a day. Until something is indexed, search finds it only by its words.
 
 ## Backups
 

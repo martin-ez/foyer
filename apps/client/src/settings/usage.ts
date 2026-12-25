@@ -3,9 +3,8 @@ import { limitsLiftAt, pictureLimits } from "@foyer/shared";
 /** How much of one of the free plan's limits is used. */
 export type Used = { used: number; limit: number };
 
-/** The limits that start again every day, the part of them that connected apps may use, the pictures
- *  whose words Foyer reads in a day, and those that don't start again: everything stored, and the
- *  pictures alone. */
+/** The limits of the free plan and of Foyer's own. `searchByMeaning` counts the last 24 hours,
+ *  `storage` and its part for `pictures` count what's stored, and the rest start again every day. */
 export type Limit =
   | "requests"
   | "liveUpdates"
@@ -13,6 +12,7 @@ export type Limit =
   | "reads"
   | "connections"
   | "picturesRead"
+  | "searchByMeaning"
   | "storage"
   | "pictures";
 
@@ -28,6 +28,9 @@ export type Usage = {
  *  bar is, from 0 to 1, or null when that isn't known. */
 export type ShownLimit = { name: string; says: string; share: number | null; close: boolean };
 
+/** One limit in the list of them all, with what to say under its bar, or null for nothing. */
+export type ListedLimit = ShownLimit & { note: string | null };
+
 const closeFrom = 0.8;
 
 const names: Record<Limit, string> = {
@@ -37,12 +40,17 @@ const names: Record<Limit, string> = {
   reads: "Reads",
   connections: "Connected apps",
   picturesRead: "Words in pictures",
+  searchByMeaning: "Search",
   storage: "Storage",
   pictures: "Pictures",
 };
 const daily: Limit[] = ["requests", "liveUpdates", "saves", "reads"];
-const ownOfFoyer: Limit[] = ["connections", "picturesRead"];
+const besideSyncing: Limit[] = ["connections", "picturesRead", "searchByMeaning"];
 const lasting: Limit[] = ["storage", "pictures"];
+const whatIsCounted: { [Which in Limit]?: string } = {
+  picturesRead: " pictures",
+  searchByMeaning: " in the last 24 hours",
+};
 
 type Closest = { limit: Limit; share: number };
 
@@ -79,16 +87,26 @@ export function storageUsed(usage: Usage | null): ShownLimit {
   return shown(names.storage, share, percent(share));
 }
 
-/** Every limit, with how much of it is used. */
-export function allLimits({ limits }: Usage): ShownLimit[] {
-  return [...daily, ...ownOfFoyer, ...lasting].map((limit) => {
+/** Every limit, with how much of it is used. Search says what happens at its end, once that's
+ *  close, since nothing else in Settings does. */
+export function allLimits({ limits }: Usage): ListedLimit[] {
+  return [...daily, ...besideSyncing, ...lasting].map((limit) => {
     const used = limits[limit];
-    if (!used) return shown(names[limit], null, unknown);
+    if (!used) return { ...shown(names[limit], null, unknown), note: null };
     const amount = lasting.includes(limit) ? bytes : count;
-    const what = limit === "picturesRead" ? " pictures" : "";
-    const says = `${amount(used.used)} of ${amount(used.limit)}${what}`;
-    return shown(names[limit], shareOf(limit, limits), says);
+    const says = `${amount(used.used)} of ${amount(used.limit)}${whatIsCounted[limit] ?? ""}`;
+    const share = shareOf(limit, limits);
+    const note = limit === "searchByMeaning" ? searchWords(share) : null;
+    return { ...shown(names[limit], share, says), note };
   });
+}
+
+function searchWords(share: number | null): string | null {
+  if (share === null || share < closeFrom) return null;
+  const then = "Search finds only words until room comes back.";
+  return share < 1
+    ? `Close to its limit. If it’s reached, ${then}`
+    : `Its limit is reached. ${then}`;
 }
 
 /** What to say about today's syncing when a daily limit is close or reached, or null when none
@@ -125,7 +143,7 @@ export function storageWords(usage: Usage | null): string | null {
 
 /** When the limits were read, and when the daily ones start again, in the device's own time. */
 export function whenWords({ readAt, liftAt }: Usage): string {
-  return `Read at ${clock(readAt)}, a few minutes behind. All but storage and pictures start again at ${clock(liftAt)}.`;
+  return `Read at ${clock(readAt)}, a few minutes behind. All but search, storage and pictures start again at ${clock(liftAt)}.`;
 }
 
 const unknown = "Not known here";

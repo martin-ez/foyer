@@ -10,15 +10,19 @@ export const freePlanLimits = {
   reads: 5_000_000,
   /** Bytes stored in Durable Objects, in total: 5 GB. */
   storage: 5_000_000_000,
+  /** Units of Workers AI, which search by meaning runs on, in the last 24 hours. */
+  searchByMeaning: 10_000,
 };
 
 /** The account's use of the free plan, as Cloudflare's analytics give it: requests, saves and
- *  reads today, by UTC, and storage in total. A number the analytics didn't give is left out. */
+ *  reads today, by UTC, storage in total, and search by meaning in the last 24 hours. A number the
+ *  analytics didn't give is left out. */
 export type AccountUsage = {
   requests?: number;
   saves?: number;
   reads?: number;
   storage?: number;
+  searchByMeaning?: number;
 };
 
 /** Where the Worker asks Cloudflare's GraphQL Analytics API. */
@@ -26,7 +30,7 @@ export const analyticsUrl = "https://api.cloudflare.com/client/v4/graphql";
 
 const oneDay = 24 * 60 * 60 * 1000;
 
-const query = `query FreePlanUsage($account: String!, $today: Time!, $storageSince: Time!) {
+const query = `query FreePlanUsage($account: String!, $today: Time!, $dayAgo: Time!) {
   viewer {
     accounts(filter: { accountTag: $account }) {
       workers: workersInvocationsAdaptive(limit: 10, filter: { datetime_geq: $today }) {
@@ -38,9 +42,12 @@ const query = `query FreePlanUsage($account: String!, $today: Time!, $storageSin
       rows: durableObjectsPeriodicGroups(limit: 10000, filter: { datetime_geq: $today }) {
         sum { rowsRead rowsWritten }
       }
-      storage: durableObjectsSqlStorageGroups(limit: 10000, filter: { datetime_geq: $storageSince }, orderBy: [datetime_DESC]) {
+      storage: durableObjectsSqlStorageGroups(limit: 10000, filter: { datetime_geq: $dayAgo }, orderBy: [datetime_DESC]) {
         max { storedBytes }
         dimensions { namespaceId datetime }
+      }
+      models: aiInferenceAdaptiveGroups(limit: 10000, filter: { datetime_geq: $dayAgo }) {
+        sum { totalNeurons }
       }
     }
   }
@@ -63,7 +70,7 @@ export async function readAccountUsage(now: number): Promise<AccountUsage> {
   const variables = {
     account,
     today: today.toISOString(),
-    storageSince: new Date(now - oneDay).toISOString(),
+    dayAgo: new Date(now - oneDay).toISOString(),
   };
   let answer: unknown;
   try {
@@ -94,6 +101,7 @@ function usageFrom(datasets: unknown): AccountUsage {
   const objects = rowsOf(datasets, "objects");
   const rows = rowsOf(datasets, "rows");
   const storage = rowsOf(datasets, "storage");
+  const models = rowsOf(datasets, "models");
 
   return {
     ...(workers &&
@@ -103,6 +111,7 @@ function usageFrom(datasets: unknown): AccountUsage {
     ...(rows && { saves: sumOf(rows, "sum", "rowsWritten") }),
     ...(rows && { reads: sumOf(rows, "sum", "rowsRead") }),
     ...(storage && { storage: sumOf(latestOfEach(storage), "max", "storedBytes") }),
+    ...(models && { searchByMeaning: sumOf(models, "sum", "totalNeurons") }),
   };
 }
 

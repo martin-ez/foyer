@@ -63,6 +63,9 @@ enum Limit {
   LIMIT_PICTURES = 7;
   // Pictures whose words were read today, so that searches find them.
   LIMIT_PICTURES_READ = 8;
+  // Units that search by meaning took in the last 24 hours, which don't start again with the day:
+  // for searches, for indexing and for reading the words in pictures.
+  LIMIT_SEARCH_BY_MEANING = 9;
 }
 
 message GetPaintRequest {}
