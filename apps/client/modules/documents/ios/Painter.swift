@@ -103,7 +103,11 @@ final class Painter {
       $0.setFragmentBytes(&soaked, length: MemoryLayout<Float>.size, index: 2)
       $0.setFragmentTextures([noise, tile, coats], range: 0..<3)
     }
-    work.addCompletedHandler { done($0.status == .completed ? picture : nil) }
+    work.addCompletedHandler {
+      let isPainted = $0.status == .completed
+      if !isPainted { self.tile = nil }
+      done(isPainted ? picture : nil)
+    }
     work.commit()
   }
 

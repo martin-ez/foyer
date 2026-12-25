@@ -1,0 +1,52 @@
+# A tap on the middle of a slider sets it halfway, where Grain, Rims and Blooms start. What Shuffle
+# leaves behind is only other paint, which no flow looks for.
+appId: io.github.martin-ez.foyer
+name: The paint follows its sliders and Shuffle, in the light and the dark
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Paint
+- tapOn: Paint
+- extendedWaitUntil:
+    visible: Shuffle
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: paint-ipad
+- swipe:
+    label: Slide Grain all the way up
+    from: Grain
+    direction: RIGHT
+    duration: 2000
+- swipe:
+    label: Slide Rims all the way up
+    from: Rims
+    direction: RIGHT
+    duration: 2000
+- swipe:
+    label: Slide Blooms all the way up
+    from: Blooms
+    direction: RIGHT
+    duration: 2000
+- waitForAnimationToEnd
+- takeScreenshot: paint-grainy-ipad
+- tapOn: Shuffle
+- waitForAnimationToEnd
+- takeScreenshot: paint-shuffled-ipad
+- tapOn: Grain
+- tapOn: Rims
+- tapOn: Blooms
+- tapOn: Settings
+- tapOn: Dark
+- tapOn: Today
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: today-dark-ipad
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: space-dark-ipad
