@@ -1,5 +1,5 @@
 import { daysIn, monthOf } from "./dates";
-import { RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
+import { type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
 import { dayOf, movedTo, type WhenValue } from "./item";
 import { formatRepeat, parseRepeat, repeatOn, withoutDates } from "./item-repeat";
 import {
@@ -26,6 +26,11 @@ export function repeatingOf(item: SeriesItem): Repeating | null {
   if (!rule) return null;
   const fromTick = repeatsFromTick(item);
   return { rule: fromTick || !item.when ? rule : withItsDays(rule, item.when), fromTick };
+}
+
+/** Whether an item can repeat. One date of something that repeats, made an item of its own, can't. */
+export function canRepeat({ seriesId }: Pick<Item, "seriesId">): boolean {
+  return seriesId === "";
 }
 
 /** The rules people are offered ready-made for something on a date: every day, every weekday, and

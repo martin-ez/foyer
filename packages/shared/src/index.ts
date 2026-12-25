@@ -204,6 +204,7 @@ export {
   weekdayNames,
 } from "./repeat-words";
 export {
+  canRepeat,
   countedFrom,
   countedIn,
   datesPassed,

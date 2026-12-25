@@ -1,3 +1,4 @@
+import { newId } from "@foyer/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
@@ -409,6 +410,19 @@ test("a task can count from the day it's ticked, and says when it comes back", a
   await expect(panel.getByRole("group", { name: "On" })).toBeHidden();
 });
 
+test("one date of something that repeats, made an item of its own, isn't offered a repeat", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await makeOwnItem(page, "Take the bins out", dayFromNow(7).iso, "Bins and the old sofa");
+  await openAddressOf(page, "Bins and the old sofa");
+  await untilNothingMoves(page);
+  await tapIn(page, "Bins and the old sofa");
+  await page.getByRole("button", { name: /^Date: / }).click();
+
+  const fields = page.getByRole("dialog", { name: "Date" }).getByRole("tab");
+  await expect(fields).toHaveText([/^Date/, /^Time/, /^Last day/]);
+});
+
 test("the menu of a page closes how it repeats, with the list that's open there, and changes nothing", async ({
   page,
 }) => {
@@ -631,6 +645,20 @@ async function openRepeats(page: Page, words: string): Promise<Locator> {
   const panel = page.getByRole("dialog", { name: "Date" });
   await panel.getByRole("tab", { name: "Repeats: Never" }).click();
   return panel;
+}
+
+async function makeOwnItem(page: Page, series: string, day: string, title: string) {
+  const own = { itemId: newId(), title, position: "zz", when: { starts: day, ends: "" } };
+  await page.evaluate(
+    ({ series, day, own }) => {
+      const sync = globalThis.foyerDocuments?.sync;
+      const from = [...(sync?.state.rows.item.values() ?? [])].find((it) => it.title === series);
+      const value = { ...own, parentId: from?.parentId, seriesId: from?.id, occurrence: day };
+      sync?.make({ case: "itemCreate", value } as never);
+    },
+    { series, day, own },
+  );
+  await expect.poll(() => changesWaiting(page), { intervals: [100] }).toBe(0);
 }
 
 async function pickFrom(panel: Locator, choice: string, answer: string) {
