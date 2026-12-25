@@ -77,7 +77,8 @@ test("chooses a line on Today and opens a month for it", async ({ page, measure 
       at = await middleOf(page, plumber);
     },
     act: async () => {
-      await finger.hold(at);
+      await finger.press(at);
+      await page.waitForTimeout(restsToHold);
       await finger.lift();
     },
     arrived: () => expect(tools).toBeVisible(),
