@@ -3,12 +3,16 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { messages, named } from "../frame/messages";
 import { Store } from "../frame/store";
 import type { Household } from "../household/household";
-import type { At, Editor, Spot } from "../writing/editor";
+import type { At, Editor } from "../writing/editor";
+import type { Spot } from "../writing/spot";
 import type { Done } from "../writing/undo";
-import type { Photos, PickedFile } from "./photos";
+import { ComingPhotos } from "./coming-photos";
+import type { Photo, Photos, PickedFile } from "./photos";
 
 /** The addresses a picture's files show from. */
 export type Addresses = Record<PictureFile, string>;
+
+const longestAtHand = 500;
 
 /** The pictures on the pages: adding them, showing those that are only on this device, and opening
  *  one to see it large. */
@@ -17,6 +21,8 @@ export class Pictures {
   readonly opened = new Store<At | null>(null);
   /** Where the pictures added on this device show from, by picture id. */
   readonly added = new Store<ReadonlyMap<string, Addresses>>(new Map());
+  /** The photos someone picked that aren't on their page yet. */
+  readonly coming = new ComingPhotos();
   readonly #household: Household;
   readonly #editor: Editor;
   readonly #photos: Photos;
@@ -26,6 +32,11 @@ export class Pictures {
     this.#household = household;
     this.#editor = editor;
     this.#photos = photos;
+  }
+
+  /** What it says where a photo will be, while that takes long to come. */
+  get comingWords(): string {
+    return this.#photos.comingWords;
   }
 
   /** Follows the household until the function it gives is called. */
@@ -67,14 +78,25 @@ export class Pictures {
   }
 
   /** Adds the pictures in some files, each as soon as it's ready, and says which of them can't be
-   *  added. The caret goes to the caption of one that's added alone. */
+   *  added. Once one takes longer than one that's on the device, the page shows where it and those
+   *  after it will be. The caret goes to the caption of one that's added alone. */
   async add(spot: Spot, files: readonly PickedFile[]) {
+    const coming = this.coming.start(spot, files.length);
+    try {
+      await this.#addAll(coming, spot, files);
+    } finally {
+      this.coming.end(coming);
+    }
+  }
+
+  async #addAll(coming: string, spot: Spot, files: readonly PickedFile[]) {
     const lines: string[] = [];
     const wrong: string[] = [];
     const inCloud: string[] = [];
     let done: Done | null = null;
     for (const file of files) {
-      const photo = await this.#photos.prepare(file);
+      const photo = await this.#prepare(coming, file);
+      this.coming.next(coming);
       if (photo === null || photo === "inCloud") {
         (photo ? inCloud : wrong).push(file.name);
         continue;
@@ -82,9 +104,10 @@ export class Pictures {
       const { picture, thumbnail, width, height } = photo;
       const added = { pictureId: newId(), picture, thumbnail };
       this.#show(added.pictureId, added);
-      const at: Spot = { ...spot, rowId: lines.at(-1) ?? spot.rowId };
+      const at = this.coming.spotOf(coming) ?? spot;
       const made = this.#editor.addPicture(at, added, { width, height }, done);
       if (!made) break;
+      this.coming.landed(coming, made.id);
       lines.push(made.id);
       done = made.done;
     }
@@ -132,6 +155,15 @@ export class Pictures {
     const opened = this.opened.get();
     this.close();
     if (opened) this.#editor.moves.delete([opened.id]);
+  }
+
+  async #prepare(coming: string, file: PickedFile): Promise<Photo | "inCloud" | null> {
+    const late = setTimeout(() => this.coming.show(coming), longestAtHand);
+    try {
+      return await this.#photos.prepare(file);
+    } finally {
+      clearTimeout(late);
+    }
   }
 
   #show(pictureId: string, files: Record<PictureFile, Uint8Array>) {

@@ -21,6 +21,7 @@ import type { OpenApp } from "./open-app";
 const today = "2026-12-22";
 
 const jpgsArePictures: Photos = {
+  comingWords: "",
   pick: async () => [new File([], "picked.jpg")],
   prepare: async (file) => {
     if (file.name.endsWith(".icloud")) return "inCloud";

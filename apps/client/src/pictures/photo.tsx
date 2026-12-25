@@ -35,15 +35,22 @@ export function Photo({
   const needsMore = width * PixelRatio.get() > picture.width * share;
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colours.card }]}>
-      <View style={styles.instead}>
-        {isUnsent ? null : <Picture icon="picture" size={28} tone="faint" />}
-      </View>
+      {isUnsent ? null : <NoPhotoYet />}
       {addresses ? (
         <File key={addresses.thumbnail} address={addresses.thumbnail} ahead={ahead} />
       ) : null}
       {addresses && isStill && needsMore ? (
         <File key={addresses.picture} address={addresses.picture} ahead={ahead} />
       ) : null}
+    </View>
+  );
+}
+
+/** The mark in the middle of a photo's place while there's no photo to show there. */
+export function NoPhotoYet() {
+  return (
+    <View style={styles.instead}>
+      <Picture icon="picture" size={28} tone="faint" />
     </View>
   );
 }
