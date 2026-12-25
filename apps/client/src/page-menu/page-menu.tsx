@@ -5,7 +5,6 @@ import { stylesFrom } from "../design/design";
 import { useFocusWhile } from "../design/focus";
 import { Picture } from "../design/picture";
 import { Words } from "../design/words";
-import { messages } from "../frame/messages";
 import { openThings } from "../frame/open-things";
 import { PageCard } from "../frame/page-card";
 
@@ -25,7 +24,6 @@ export function PageMenu({
   const close = () => setOpen(false);
   const open = () => {
     openThings.closeAll();
-    messages.drop();
     setOpen(true);
   };
   return (

@@ -774,7 +774,7 @@ export class Editor {
   addSpace() {
     this.stop();
     this.#dropNewSpace();
-    const space = startSpace(this.#view, "ochre");
+    const space = startSpace(this.#view);
     this.#newSpace = space;
     this.#showDrafts();
     this.#waitingFor = { pageId: space.id, goes: (paper) => this.goToRow(paper, null, 0) };

@@ -1,10 +1,4 @@
-import {
-  type ChangeValue,
-  change,
-  defaultSpaceColour,
-  newId,
-  type SpaceColour,
-} from "@foyer/shared";
+import { budgetColour, type ChangeValue, change, defaultSpaceColour, newId } from "@foyer/shared";
 import { nameless } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
 
@@ -18,7 +12,7 @@ export type NewSpace = {
 };
 
 /** Starts a space only this person sees, in the first colour none of theirs has. */
-export function startSpace(view: HouseholdView, budgetColour: SpaceColour): NewSpace {
+export function startSpace(view: HouseholdView): NewSpace {
   const colours = view.spaces.map(({ space }) => space?.colour ?? "");
   const colour = defaultSpaceColour([...colours, budgetColour]);
   return { id: newId(), name: "", colour, shared: false, showDone: true };

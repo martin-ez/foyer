@@ -26,12 +26,13 @@ export function DraftCard() {
     const draft = view.draft && view.rows.budgetDraft.get(view.draft.id);
     if (!now || !draft) return null;
     const { id, name, madeBy } = draft;
-    return { id, name, madeBy, changes: view.draft?.changes ?? 0, out: outOf(now) };
+    const { changes = 0, dropped = 0 } = view.draft ?? {};
+    return { id, name, madeBy, changes, dropped, out: outOf(now) };
   });
   if (!facts) return null;
-  const { id, name, madeBy, changes, out } = facts;
+  const { id, name, madeBy, changes, dropped, out } = facts;
   const isNothing = changes === 0;
-  const says = [`Draft by ${household.nameOf(madeBy)}`, changesWords(changes)];
+  const says = [`Draft by ${household.nameOf(madeBy)}`, ...changesWords({ changes, dropped })];
   return (
     <View role="region" aria-label={name} style={styles.card}>
       <View style={styles.top}>

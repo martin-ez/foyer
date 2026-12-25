@@ -116,12 +116,12 @@ export function setShared(act: Act, change: SpaceSetShared): void {
   }
 }
 
-/** Changes a space's colour. */
+/** Changes a space's colour. The Inbox has none, and the Budget is always ochre. */
 export function setColour(act: Act, change: SpaceSetColour): void {
   refuseNotColour(change.colour);
   const space = spaceFor(act, change.spaceId);
   if (!space) return;
-  if (space.space_kind === SpaceKind.INBOX) refuse(fixedRules);
+  refuseFixed(space);
   setValue(act, space, "colour", { colour: change.colour });
 }
 

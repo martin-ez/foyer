@@ -241,6 +241,7 @@ export {
 } from "./series";
 export { changeLaterOnes, makeTask, moveAll, ownItem } from "./series-actions";
 export {
+  budgetColour,
   defaultSpaceColour,
   isSpaceColour,
   type SpaceColour,

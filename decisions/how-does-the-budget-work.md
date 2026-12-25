@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957, #967, #1032, #1033, #1046, #1087 and #1329
+Decided in #876, #877, #878, #884, #890, #901, #957, #967, #1032, #1033, #1046, #1087, #1329 and #1367
 
 **Applies when:** storing, syncing or changing the Budget, its items, a Debt's balance and rate, the household's currency, or drafts and earlier plans, or working out what something comes to in a month or what a Debt owes.
 
@@ -30,8 +30,8 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #967, #1032, #1033, #1046, 
 
 **Drafts and earlier plans**
 - **A draft tries changes without changing the plan.** It holds only what it changes, never a copy, and devices lay it over the plan as it is now. Every member sees and changes each draft, and several can be open at once.
-  - The draft's value wins over the plan's. A change to something deleted since is dropped, and the draft says so, for now only on the command line (#1402).
-  - While a draft is open on a device, whatever its person changes in the Budget goes in it, but for ticking a bill, which was paid whatever the household tries out. Leaving the Budget closes the draft, and throws away one its person made and that changes nothing.
+  - The draft's value wins over the plan's. A change to something deleted since is dropped, and the draft says so.
+  - While a draft is open on a device, whatever its person changes in the Budget goes in it, but for ticking a bill, which was paid whatever the household tries out. Leaving the Budget closes the draft, and throws away one its person made and that changes nothing. Any other goes for good once someone throws it away, so the app asks first.
 - **Making a draft the plan** applies all its changes together, as if someone made them that day. Until then, the plan, Today and the calendar stay as they are. A bill it makes paid by hand moves on to its next due date, so it isn't late from the start.
 - **Every earlier plan is kept,** with the draft that replaced it, who did it and when. Putting one back opens a draft of the differences. A due date that only moved on isn't one, and statements come back only with a Debt that's added again, since they record what a lender said.
 

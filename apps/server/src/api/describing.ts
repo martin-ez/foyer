@@ -1,6 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import {
   amountDecimal,
+  budgetColour,
   comingUp,
   type DatedItem,
   type DocumentRow,
@@ -40,7 +41,10 @@ import {
   type Line,
   LineKind as StoredLineKind,
 } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { SpaceKind as StoredSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import {
+  type Space,
+  SpaceKind as StoredSpaceKind,
+} from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { MemberView } from "../member-view";
 
 /** What a link says when the member can't see what it leads to, or it's gone. */
@@ -179,12 +183,21 @@ function describeOn(
     icon: item.icon,
     ...(space
       ? {
-          space: { kind: spaceKinds[space.kind], colour: space.colour, hidesDone: hidesDone(item) },
+          space: {
+            kind: spaceKinds[space.kind],
+            colour: colourOf(space),
+            hidesDone: hidesDone(item),
+          },
         }
       : {}),
     ...(item.budget ? { budget: describeBudgetItem(view, item) } : {}),
     writer: view.writerOf(item.id),
   };
+}
+
+/** The name of a space's colour, which is always the same for the Budget. */
+export function colourOf({ kind, colour }: Space): string {
+  return kind === StoredSpaceKind.BUDGET ? budgetColour : colour;
 }
 
 function describeRepeat(item: Item) {

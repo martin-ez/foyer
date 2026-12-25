@@ -1,6 +1,7 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   amountWords,
+  budgetColour,
   type DatedItem,
   dayOf,
   isSpaceColour,
@@ -126,7 +127,7 @@ function unchangingFacts(view: HouseholdView, item: Item) {
 /** The colour a space is known by. */
 export function hueOf(view: HouseholdView, spaceId: string): Hue {
   const { kind, colour = "" } = view.item(spaceId)?.space ?? {};
-  if (kind === SpaceKind.BUDGET) return "ochre";
+  if (kind === SpaceKind.BUDGET) return budgetColour;
   return isSpaceColour(colour) ? colour : "inbox";
 }
 
