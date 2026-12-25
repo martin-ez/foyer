@@ -160,6 +160,9 @@ export class Editor {
   readonly slash = new Store<Slash | null>(null);
   readonly linking = new Store<Linking | null>(null);
   readonly wanted = new Store<WantedCaret | null>(null);
+  /** What's open in the panel, by the name of each part that opens something, such as its fields.
+   *  Opening a panel starts over. */
+  readonly openInPanel = new Store<Readonly<Record<string, string>>>({});
   /** Moves and deletes rows, one or several at once. */
   readonly moves: Moves;
   readonly pictures: Pictures;
@@ -753,6 +756,7 @@ export class Editor {
     if (panel === "date" && !this.item()) {
       this.setWhen({ starts: clock.get().today, ends: "", timeZone: "" });
     }
+    this.openInPanel.set({});
     const now = this.on.get();
     if (now) this.on.set({ ...now, panel, typing: false });
     this.wanted.set(null);

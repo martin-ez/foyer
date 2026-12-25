@@ -1,10 +1,12 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { type HostInstance, Pressable, type Role, StyleSheet } from "react-native";
 import { Card } from "../../design/card";
+import { Choice } from "../../design/choices";
 import { stylesFrom } from "../../design/design";
 import { useFocusWhile } from "../../design/focus";
+import { useOneStop } from "../../design/one-stop";
 import { Picture } from "../../design/picture";
-import { clipped, keepsCaret, turnsWithSpace } from "../../design/views";
+import { clipped, keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useOpenThing } from "../../frame/open-things";
 
@@ -30,6 +32,7 @@ export function Answers({
   const styles = useStyles();
   const list = useRef<HostInstance>(null);
   useFocusWhile(list);
+  useOneStop(list);
   useOpenThing("panel", true, onClose);
   useEffect(() => {
     closesList.current = onClose;
@@ -59,20 +62,19 @@ export function Answers({
             if (!isSo) pick();
           };
           return (
-            <Pressable
+            <Choice
               key={says}
-              role="option"
-              aria-selected={isSo}
               {...keepsCaret}
-              onPress={choose}
-              {...turnsWithSpace(choose)}
+              role="option"
+              isPicked={isSo}
+              onPick={choose}
               style={styles.answer}
             >
               <Words kind="smallChoice" style={styles.says}>
                 {says}
               </Words>
               {isSo ? <Picture icon="chosen" size={20} line="leading" /> : null}
-            </Pressable>
+            </Choice>
           );
         })}
       </Card>
