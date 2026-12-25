@@ -88,6 +88,7 @@ export class Undo<Place extends Placed> {
   readonly #newIds = new Map<string, string>();
   #last = 0;
   #together: Entry<Place> | null = null;
+  #erased: Typed<Place> | null = null;
 
   constructor(household: Household, pages: Pages<Place>) {
     this.#household = household;
@@ -127,9 +128,11 @@ export class Undo<Place extends Placed> {
     return undoing !== null;
   }
 
-  /** Notes words someone typed. What's typed in one row without a pause is taken back at once. */
-  typed(typed: Typed<Place>) {
-    if (typed.before === typed.after) return;
+  /** Notes words someone typed. What's typed in one row without a pause is taken back at once, and
+   *  leaves nothing to take back once it's erased. */
+  typed(said: Typed<Place>) {
+    if (said.before === said.after) return;
+    const typed = this.#sinceMade(said);
     const last = this.#entries.at(-1);
     const [part] = last?.parts.slice(-1) ?? [];
     const goesOn =
@@ -143,7 +146,9 @@ export class Undo<Place extends Placed> {
     if (goesOn) {
       part.typed = { ...part.typed, after: typed.after };
       last.typedAt = Date.now();
-      if (part.typed.before === typed.after) this.#drop(this.#entries.length - 1);
+      if ((part.typed.before ?? "") !== typed.after) return;
+      this.#drop(this.#entries.length - 1);
+      if (part.typed.before === null) this.#erased = part.typed;
     } else this.#note({ typed }, [typed.at.id]).typedAt = Date.now();
   }
 
@@ -246,6 +251,14 @@ export class Undo<Place extends Placed> {
     return this.#entries.some(({ parts }) =>
       parts.some((part) => "typed" in part && part.typed.at.id === id),
     );
+  }
+
+  #sinceMade(typed: Typed<Place>): Typed<Place> {
+    const erased = this.#erased;
+    this.#erased = null;
+    if (!erased || erased.at.id !== typed.at.id || typed.before !== "") return typed;
+    const hasNoMore = erased.hasNoMore?.(this.#household.view.get().rows) ?? true;
+    return hasNoMore ? { ...erased, at: typed.at, after: typed.after } : typed;
   }
 
   #join(entries: readonly Entry<Place>[]): Entry<Place> | null {

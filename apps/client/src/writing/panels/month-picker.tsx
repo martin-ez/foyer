@@ -1,24 +1,43 @@
 import { addDays, addMonths, daysIn } from "@foyer/shared";
-import { memo, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import { Choice, ChoiceGroup } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom, useDesign } from "../../design/design";
-import { MovedView } from "../../design/moved-view";
+import { focusOn, hasFocusIn } from "../../design/focus";
+import { elementOf, MovedView } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
 import { useAround, useTurning } from "../../design/turning";
 import { clipped, inertWhen, keepsCaret, ringed, scrollsDown } from "../../design/views";
 import { Words } from "../../design/words";
 import { longDayWords, monthWords } from "../../household/date-words";
+import { useMonthInPanel } from "../editor-context";
 
 /** What's offered beside the month's name, faint once it's so already. */
 export type Beside = { title: string; isSo: boolean; onPress: () => void };
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** A month to pick a day in, whose name is always there. A swipe to the side or a turn of
- *  the wheel turns to the month before or after, and a tap on the name lists the months. `first` and
- *  `last` are the days chosen, `least` the first that can be, and `today` is in red. */
+type Picker = {
+  first: string | null;
+  last: string | null;
+  least?: string;
+  today: string;
+  hue: Hue;
+  beside: Beside[];
+  onPick: (day: string) => void;
+};
+
+/** A `MonthPicker` in a panel, which stays on its month when the panel changes places, from the
+ *  keyboard's to a card over the page. */
+export function MonthInPanel(props: Picker) {
+  const { startsAt, turnedTo } = useMonthInPanel();
+  return <MonthPicker {...props} startsAt={startsAt} onShown={turnedTo} />;
+}
+
+/** A month to pick a day in, turned by a swipe, the wheel or a tap on its name. `first` and `last`
+ *  are the days chosen, `least` the first that can be, and `today` is in red. It starts at `startsAt`,
+ *  or else at the days chosen, and `onShown` hears which month it's on. */
 export function MonthPicker({
   first,
   last,
@@ -27,30 +46,40 @@ export function MonthPicker({
   hue,
   beside,
   onPick,
-}: {
-  first: string | null;
-  last: string | null;
-  least?: string;
-  today: string;
-  hue: Hue;
-  beside: Beside[];
-  onPick: (day: string) => void;
-}) {
+  startsAt,
+  onShown,
+}: Picker & { startsAt?: string | undefined; onShown?: (month: string) => void }) {
   const styles = useStyles();
   const chosen = last ?? first;
-  const [month, setMonth] = useState(`${(chosen ?? today).slice(0, 7)}-01`);
+  const [month, setMonth] = useState(startsAt ?? monthOf(chosen ?? today));
   const [seen, setSeen] = useState(chosen);
   const [listsMonths, setListsMonths] = useState(false);
   if (seen !== chosen) {
     setSeen(chosen);
-    if (chosen) setMonth(`${chosen.slice(0, 7)}-01`);
+    if (chosen) setMonth(monthOf(chosen));
   }
+  const shown = useEffectEvent((now: string) => onShown?.(now));
+  useEffect(() => shown(month), [month]);
   const drawn = useAround(month, addMonths);
-  const turned = (by: number) => setMonth(addMonths(month, by));
+  const picker = useRef<HostInstance>(null);
+  const name = useRef<HostInstance>(null);
+  const dayViews = useRef(new Map<string, HostInstance>()).current;
+  const focusNext = useFocusNext();
+  const turned = (by: number) => {
+    const next = addMonths(month, by);
+    const [focused] = [...dayViews].find(([, view]) => hasFocusIn(elementOf(view))) ?? [];
+    if (focused) {
+      const same = addMonths(focused, by);
+      const day = same < least ? least : same;
+      focusNext(() => (monthOf(day) === next ? dayViews.get(day) : name.current));
+    }
+    setMonth(next);
+  };
   const { follow, shift, swipes, turn } = useTurning(month, turned, { byWheel: true });
   const pick = useLatest(onPick);
   return (
     <View
+      ref={picker}
       onKeyDown={({ nativeEvent }) => {
         const by = { PageUp: -1, PageDown: 1 }[nativeEvent.key];
         if (by) turn(by);
@@ -58,6 +87,7 @@ export function MonthPicker({
     >
       <View style={styles.header}>
         <Pressable
+          ref={name}
           role="button"
           aria-expanded={listsMonths}
           aria-label={`${monthWords(month)}, pick another month`}
@@ -87,6 +117,9 @@ export function MonthPicker({
         <Months
           month={month}
           onPick={(picked) => {
+            if (picker.current && hasFocusIn(elementOf(picker.current))) {
+              focusNext(() => name.current);
+            }
             setMonth(picked);
             setListsMonths(false);
           }}
@@ -111,6 +144,7 @@ export function MonthPicker({
                   least={least}
                   today={today}
                   hue={hue}
+                  dayViews={dayViews}
                   onPick={pick}
                 />
               </View>
@@ -129,6 +163,7 @@ const Month = memo(function Month({
   least,
   today,
   hue,
+  dayViews,
   onPick,
 }: {
   month: string;
@@ -137,6 +172,7 @@ const Month = memo(function Month({
   least: string;
   today: string;
   hue: Hue;
+  dayViews: Map<string, HostInstance>;
   onPick: (day: string) => void;
 }) {
   const { colours } = useDesign();
@@ -164,6 +200,10 @@ const Month = memo(function Month({
             return (
               <Choice
                 key={day}
+                ref={(view) => {
+                  if (view) dayViews.set(day, view);
+                  return () => void dayViews.delete(day);
+                }}
                 {...keepsCaret}
                 role="gridcell"
                 aria-label={longDayWords(day)}
@@ -260,6 +300,22 @@ function weeksOf(month: string): (string | null)[][] {
   const all = [...before, ...days];
   while (all.length % 7 !== 0) all.push(null);
   return Array.from({ length: all.length / 7 }, (_, week) => all.slice(week * 7, week * 7 + 7));
+}
+
+function monthOf(day: string): string {
+  return `${day.slice(0, 7)}-01`;
+}
+
+function useFocusNext(): (find: () => HostInstance | null | undefined) => void {
+  const finds = useRef<(() => HostInstance | null | undefined) | null>(null);
+  useLayoutEffect(() => {
+    const view = finds.current?.();
+    finds.current = null;
+    if (view) focusOn(elementOf(view));
+  });
+  return (find) => {
+    finds.current = find;
+  };
 }
 
 function useLatest(call: (day: string) => void): (day: string) => void {

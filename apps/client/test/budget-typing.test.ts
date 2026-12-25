@@ -63,6 +63,17 @@ describe("typing in the Budget", () => {
     expect(device.names()).toEqual(["Phone"]);
   });
 
+  it("leaves nothing to take back when what was typed was erased at once", () => {
+    device.item(EXPENSE, "Phone", 85_00);
+    device.editor.add(device.paper("expenses"));
+    device.type("Gym");
+    device.editor.type(device.editor.on.get()?.id ?? "", "", 0);
+    device.editor.stop();
+
+    expect(device.names()).toEqual(["Phone"]);
+    expect(device.editor.canTakeBack.get()).toBe(false);
+  });
+
   it("goes to the row above from an empty one with Backspace", () => {
     const phone = device.item(EXPENSE, "Phone", 85_00);
     device.editor.add(device.paper("expenses"));
@@ -85,6 +96,18 @@ describe("typing in the Budget", () => {
     device.editor.stop();
 
     expect(device.names()).toEqual(["Phone", "# Health", "Pills"]);
+  });
+
+  it("gives an item its name back when the connection is lost before it's left without one", () => {
+    const phone = device.item(EXPENSE, "Phone", 85_00);
+    device.tap(device.paper(), phone);
+    device.drop();
+    device.editor.type(phone, "", 0);
+    vi.advanceTimersByTime(2_000);
+    device.editor.stop();
+
+    expect(device.names()).toEqual(["Phone"]);
+    expect(messages.shown.get()).toBeNull();
   });
 
   it("gives an item its name back when it's left without one", () => {

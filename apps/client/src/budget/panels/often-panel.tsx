@@ -23,7 +23,7 @@ import { dayWords } from "../../household/date-words";
 import { upperFirst } from "../../household/repeat-words";
 import { useEditor, useOpenInPanel } from "../../writing/editor-context";
 import { FieldTab } from "../../writing/panels/field-tab";
-import { MonthPicker } from "../../writing/panels/month-picker";
+import { MonthInPanel } from "../../writing/panels/month-picker";
 import { oftenChoice } from "../budget-words";
 
 /** The fields of how often a budget item comes, of which one is open. */
@@ -85,7 +85,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
         </RadioGroup>
       ) : null}
       {open === "due" ? (
-        <MonthPicker
+        <MonthInPanel
           first={due}
           last={due}
           today={today}

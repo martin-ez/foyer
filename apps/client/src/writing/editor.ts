@@ -152,8 +152,8 @@ export class Editor {
   readonly slash = new Store<Slash | null>(null);
   readonly linking = new Store<Linking | null>(null);
   readonly wanted = new Store<WantedCaret | null>(null);
-  /** What's open in the panel, by the name of each part that opens something, such as its fields.
-   *  Opening a panel starts over. */
+  /** What's open in the panel, by the name of each part that opens something, such as its fields or
+   *  its month. Opening a panel starts over. */
   readonly openInPanel = new Store<Readonly<Record<string, string>>>({});
   /** Moves and deletes rows, one or several at once. */
   readonly moves: Moves;
@@ -220,7 +220,7 @@ export class Editor {
       this.#household.view.follow(() => this.#viewChanged()),
       this.#household.writers.follow(() => this.#viewChanged()),
       this.#household.staysOpen.follow(() => this.#leaveIfClosed()),
-      this.#household.connection.online.follow(() => this.#leaveIfClosed()),
+      this.#household.connection.online.follow(() => this.#connectionChanged()),
       this.#household.bringBackBy((spaceId) => this.setSpaceArchived(spaceId, false)),
       this.#places.place.follow(() => this.#pageChanged()),
       this.#places.inUse.follow(() => this.#pageUsed()),
@@ -1550,8 +1550,10 @@ export class Editor {
     this.#showDrafts();
   }
 
-  #forgetWordless(id: string) {
-    if (this.#made.has(id) && !this.#undo.hasWordsFor(id)) this.#undo.forgetAbout(id);
+  #forgetWordless(id: string): boolean {
+    const isWordless = this.#made.has(id) && !this.#undo.hasWordsFor(id);
+    if (isWordless) this.#undo.forgetAbout(id);
+    return isWordless;
   }
 
   #startRow(
@@ -1872,8 +1874,9 @@ export class Editor {
     if (this.#isDraft(on.id)) this.#dropNewRow();
     else {
       this.#household.act(() => this.#writing?.leave());
-      const row = this.row(on);
-      if (row) this.#make(change({ case: "delete", value: { id: on.id } }));
+      const deletes = change({ case: "delete", value: { id: on.id } });
+      if (this.#forgetWordless(on.id)) this.#follow(deletes);
+      else if (this.row(on)) this.#make(deletes);
     }
     this.#writing = null;
     this.on.set(null);
@@ -1933,6 +1936,8 @@ export class Editor {
     if (draft && on.text !== "") this.#commit(on.text);
     else if (draft) this.#dropNewRow();
     const wrote = this.#writing !== null;
+    const isOffline = !this.#household.connection.online.get();
+    if (isOffline && (on.isTitle || on.paper.rules)) this.#typeNameBack(on);
     this.#household.act(() => this.#writing?.leave());
     this.#writing = null;
     if (on.isTitle || on.paper.rules) {
@@ -2034,6 +2039,15 @@ export class Editor {
     }
   }
 
+  #typeNameBack({ id, text }: On) {
+    const name = this.#nameBefore;
+    if (!this.#writing || text.trim() !== "" || name === "") return;
+    const erased = this.lastDoneTo(id);
+    this.#say(name, name.length);
+    const back = this.lastDoneTo(id);
+    if (erased && back) this.#undo.join([erased, back]);
+  }
+
   #keepTitle(on: On) {
     const title = this.#nameBefore;
     const problem = on.isTitle ? nameProblem(this.#view.rows, on.id, on.text) : null;
@@ -2082,6 +2096,13 @@ export class Editor {
     if (!on.isTitle && parentId !== on.parentId) this.on.set({ ...on, parentId });
     if (writing && writing.text !== on.text && writing.id === on.id) this.#takeWords(writing.text);
     else if (!writing && !this.#isDraft(on.id)) this.#takeWords(this.#storedAt(on));
+  }
+
+  #connectionChanged() {
+    const { id } = this.on.get() ?? {};
+    const isOnline = this.#household.connection.online.get();
+    if (!isOnline && id !== undefined && id === this.#opened?.id) this.#sync.keepOpen(id);
+    this.#leaveIfClosed();
   }
 
   #leaveIfClosed() {

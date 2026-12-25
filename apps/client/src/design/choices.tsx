@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type Ref, useRef } from "react";
 import {
   type HostInstance,
   Pressable,
@@ -45,6 +45,7 @@ export function Choice({
   isPicked: boolean;
   disabled?: boolean;
   onPick: () => void;
+  ref?: Ref<HostInstance>;
 }) {
   return (
     <Pressable

@@ -59,6 +59,23 @@ test("the keyboard goes from line to line, and moves, opens, dates and finds thi
   await expect(titleOf(page, "Order the goose")).toBeVisible();
 });
 
+test("the arrow keys go by the lines' new order while one still glides to its place", {
+  tag: onlyWide,
+}, async ({ page, context }) => {
+  const typedIn = page.locator("textarea:focus");
+  await clickIn(page, seeds);
+  const animations = await context.newCDPSession(page);
+  await animations.send("Animation.enable");
+  await animations.send("Animation.setPlaybackRate", { playbackRate: 0.02 });
+
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect.poll(() => tasksOn(page)).toEqual([seeds, pots]);
+  await page.keyboard.press("ArrowDown");
+  await expect(typedIn).toHaveValue(pots);
+  await page.keyboard.press("ArrowUp");
+  await expect(typedIn).toHaveValue(seeds);
+});
+
 test("closing a panel gives the keyboard back to what opened it", async ({ page }) => {
   await openAddressOf(page, seeds);
   const addDate = page.getByRole("button", { name: "Add a date" });
@@ -304,6 +321,77 @@ test("the arrow keys and Space pick a field, a day and a month of the date", {
   await expect(months.nth(6)).toBeFocused();
   await page.keyboard.press("Space");
   await expect(month).toHaveAccessibleName(below);
+});
+
+test("the keyboard stays on the days as their month turns, and goes to the name of one it picks", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const { panel, month } = await openMonthOfDate(page);
+  const name = panel.getByRole("button", { name: /pick another month$/ });
+  await name.press("Enter");
+  await panel.getByRole("option", { name: /^January / }).focus();
+  await page.keyboard.press("Space");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAccessibleName(/^January /);
+
+  const days = month.getByRole("gridcell");
+  await days.last().focus();
+  await page.keyboard.press("PageDown");
+  await expect(month).toHaveAccessibleName(/^February /);
+  await expect(days.last()).toBeFocused();
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("PageUp");
+  await expect(month).toHaveAccessibleName(/^December /);
+  await expect(month.locator(":focus")).toHaveText(/^2[89]$/);
+  await page.keyboard.press("ArrowRight");
+  await expect(month.locator(":focus")).toHaveText(/^(29|30)$/);
+});
+
+test("the keyboard goes no further back than the first day a repeat can end on", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const { panel, month } = await openMonthOfDate(page);
+  await panel.getByRole("tab", { name: "Repeats: Never" }).click();
+  await panel.getByRole("button", { name: "Custom" }).click();
+  await panel.getByRole("button", { name: "Ends: never" }).click();
+  await panel.getByRole("option", { name: "On a date" }).click();
+  const today = dayFromNow(0);
+  const thisMonth = `${today.month} ${today.iso.slice(0, 4)}`;
+
+  await month.getByRole("gridcell").first().focus();
+  await expect(async () => {
+    await page.keyboard.press("PageUp");
+    await expect(month).toHaveAccessibleName(thisMonth, { timeout: 1_000 });
+  }).toPass();
+  await expect(month.getByRole("gridcell", { name: today.long })).toBeFocused();
+  await page.keyboard.press("PageUp");
+  await expect(panel.getByRole("button", { name: /pick another month$/ })).toBeFocused();
+});
+
+test("the date stays on the month someone turned to when a mouse takes over from a finger", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await openAddressOf(page, seeds);
+  await page.getByRole("button", { name: "Add a date" }).tap();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  const month = panel.locator('[role="grid"]:not([inert] *)');
+  const name = panel.getByRole("button", { name: /pick another month$/ });
+  await name.tap();
+  await panel.getByRole("button", { name: "The year after" }).tap();
+  const picked = panel.getByRole("option", { name: /^March / });
+  const march = (await picked.getAttribute("aria-label")) ?? "";
+  await picked.tap();
+  await expect(month).toHaveAccessibleName(march);
+  const wide = (await panel.boundingBox())?.width;
+
+  await page.mouse.move(300, 300);
+  await page.mouse.move(320, 310);
+  await expect.poll(async () => (await panel.boundingBox())?.width).not.toBe(wide);
+  await expect(month).toHaveAccessibleName(march);
+
+  await panel.getByRole("tab", { name: /^Time: / }).click();
+  await panel.getByRole("tab", { name: /^Date: / }).click();
+  await expect(month).not.toHaveAccessibleName(march);
 });
 
 test("the date stays on its field when a mouse takes over from a finger", {

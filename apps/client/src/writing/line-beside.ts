@@ -14,9 +14,9 @@ export function useTitleAmongLines({ title }: PageParts, { isTitle }: At) {
   }, [title, isTitle]);
 }
 
-/** Where ↑ or ↓ takes the caret from the words of a row or a title: into the nearest line above or
- *  below that someone can write in, right under where it was. It's null while there are still words
- *  of the same line that way. */
+/** Where ↑ or ↓ takes the caret from the words of a row or a title: right under where it was, into
+ *  the line before or after it on the page that someone can write in, even while lines still glide to
+ *  their places. It's null while there are still words of the same line that way. */
 export function lineBeside(
   { rows, title }: PageParts,
   from: { id: string | null; caret: number },
@@ -26,7 +26,7 @@ export function lineBeside(
   const titled = title.isWritten ? title.name : null;
   const lines = [...rows.values()]
     .flatMap(({ id, name }) => (name && canWrite(id) ? [{ id, name }] : []))
-    .sort((one, other) => topOf(one.name) - topOf(other.name));
+    .sort((one, other) => (isBefore(one.name, other.name) ? -1 : 1));
   const all = [...(titled ? [{ id: null, name: titled }] : []), ...lines];
   const at = all.findIndex(({ id }) => id === from.id);
   const now = all[at];
@@ -41,6 +41,6 @@ export function lineBeside(
   return { id: next.id, caret: place };
 }
 
-function topOf(name: HTMLElement): number {
-  return name.getBoundingClientRect().top;
+function isBefore(one: HTMLElement, other: HTMLElement): boolean {
+  return (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
