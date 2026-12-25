@@ -3,7 +3,7 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { useEffect } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { ItemMark } from "../design/marks";
+import { ItemMark, SpaceMarkInRow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
@@ -12,7 +12,7 @@ import { Words } from "../design/words";
 import { fitOf } from "../frame/columns";
 import { useClock } from "../household/clock";
 import { useHousehold, useView } from "../household/household-context";
-import { itemFacts } from "../household/item-facts";
+import { iconOf, itemFacts } from "../household/item-facts";
 import { Photo } from "../pictures/photo";
 import { pictureOf } from "../pictures/picture-of";
 import { useEditor } from "../writing/editor-context";
@@ -41,6 +41,8 @@ export function HeldCard({ held }: { held: Held }) {
     const item = view.item((line && linkAlone(line)) ?? id);
     return {
       isItem: item !== undefined,
+      isSpace: item?.space !== undefined,
+      icon: item ? iconOf(item) : null,
       item: item && hasMarks ? itemFacts(view, item, { clock, since: paper.since }) : null,
       kind: line?.kind ?? null,
       picture: line ? pictureOf(line) : null,
@@ -63,7 +65,9 @@ export function HeldCard({ held }: { held: Held }) {
       aria-hidden
       style={[styles.card, isWide && styles.carried]}
     >
-      {row.item ? (
+      {row.item && row.isSpace ? (
+        <SpaceMarkInRow icon={row.icon} hue={row.item.hue} />
+      ) : row.item ? (
         <ItemMark
           mark={row.item.mark}
           hue={row.item.hue}

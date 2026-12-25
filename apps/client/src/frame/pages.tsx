@@ -263,7 +263,8 @@ export function Pages({
     [],
   );
   const prepare = useCallback<FrameParts["prepare"]>((id, way, from) => {
-    if (!isDown.current || running.current || runningBeside.current) return;
+    if (!isDown.current || fingerHolds.get()) return;
+    if (running.current || runningBeside.current) return;
     const at = shown.current.findIndex((step) => step.id === from);
     const index = at < 0 ? shown.current.length - 1 : at;
     const prepared = openedFrom(shown.current, index, { id, way });

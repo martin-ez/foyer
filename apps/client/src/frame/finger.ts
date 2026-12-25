@@ -1,8 +1,9 @@
 import { Store } from "./store";
 
 /** What the finger on the screen holds, so that a swipe doesn't take it too, and what it pressed no
- *  longer opens: a row of a page or of the menu, or a date on the calendar. */
-export const fingerHolds = new Store<"row" | "date" | null>(null);
+ *  longer opens: a row of a page or of the menu, a date on the calendar, or a sheet that it turns,
+ *  such as a month. */
+export const fingerHolds = new Store<"row" | "date" | "sheet" | null>(null);
 
 /** How long a finger rests on something before it takes hold of it, in milliseconds. */
 export const holdTakes = 380;
