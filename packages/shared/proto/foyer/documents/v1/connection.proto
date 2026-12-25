@@ -17,6 +17,12 @@ service ConnectionService {
   rpc ApproveCode(ApproveCodeRequest) returns (ApproveCodeResponse);
   // Turns down the program that shows a code, which stops working.
   rpc DeclineCode(DeclineCodeRequest) returns (DeclineCodeResponse);
+  // Returns which app opened the page that connects apps, such as Claude, when it signs in by itself
+  // instead of showing a code. Fails as an invalid argument when it isn't one that can connect, or
+  // asks for something else, as does the call that says yes to it.
+  rpc LookUpApp(LookUpAppRequest) returns (LookUpAppResponse);
+  // Lets that app connect as the member, once it collects the answer.
+  rpc ApproveApp(ApproveAppRequest) returns (ApproveAppResponse);
   // Makes a connection and its key at once, for a program that can't show a code. The key is only
   // ever in this answer.
   rpc MakeKey(MakeKeyRequest) returns (MakeKeyResponse);
@@ -73,6 +79,34 @@ message DeclineCodeRequest {
 }
 
 message DeclineCodeResponse {}
+
+message LookUpAppRequest {
+  // What the app asks for: the query of the address it opened the page at, without its "?".
+  string asked = 1;
+}
+
+message LookUpAppResponse {
+  // What the app says it's called.
+  string name = 1;
+  // The host of the site that says so, such as "claude.ai".
+  string publisher = 2;
+  // The host that the answer goes to, or empty when it stays on the computer the page is open on.
+  string goes_to = 3;
+  // Where to send the browser to tell the app that the member said no.
+  string decline_address = 4;
+}
+
+message ApproveAppRequest {
+  // As in LookUpAppRequest.
+  string asked = 1;
+  // The IANA time zone of the device it's approved on, whose days are the connection's.
+  string time_zone = 2;
+}
+
+message ApproveAppResponse {
+  // Where to send the browser to give the app the answer, which works once, for a minute.
+  string address = 1;
+}
 
 message MakeKeyRequest {
   // What to call the connection, as StartLogin in foyer.api.v1 takes it.

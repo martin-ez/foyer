@@ -40,6 +40,7 @@ const iconOption: Option = {
 
 const add: Command = {
   name: "add",
+  kind: "change",
   does: "Makes a space, which only you see until you share it.",
   takes: { name: "name", does: "What it's called, in one line.", many: true },
   options: [
@@ -101,6 +102,7 @@ It can't be undone, since a space is never deleted. Put it away with foyer space
 
 const set: Command = {
   name: "set",
+  kind: "change",
   does: "Changes a space's name, colour or icon, or whether it shows its done tasks.",
   takes: taken,
   options: [
@@ -170,6 +172,7 @@ Nothing changed, since it was like that already.`,
 
 const move: Command = {
   name: "move",
+  kind: "change",
   does: "Changes where a space is in your own order, and in nobody else's.",
   takes: taken,
   options: [
@@ -245,6 +248,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const share: Command = {
   name: "share",
+  kind: "change",
   does: "Asks to share a space with everyone in the household, for good, which you then confirm in Foyer.",
   takes: taken,
   options: [],
@@ -294,6 +298,7 @@ https://foyer.example/01a221a3-e981-74c7-8f13-a2d95b60e4c8?share`,
 
 const archive: Command = {
   name: "archive",
+  kind: "change",
   does: "Puts a space away with everything in it, which can still be read but not changed.",
   takes: {
     ...taken,
@@ -344,6 +349,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const restore: Command = {
   name: "restore",
+  kind: "change",
   does: "Brings back a space that was archived, for whoever saw it before.",
   takes: { ...taken, does: "The space's name or id, as foyer space list --archived gives them." },
   options: [],

@@ -37,6 +37,7 @@ const notCalledThat: Refusal = {
 
 const googleStatus: Command = {
   name: "google status",
+  kind: "look",
   does: "Says whether your Google Calendar is connected, and what Foyer shows of it.",
   options: [],
   examples: [
@@ -71,6 +72,7 @@ Foyer also shows Work, but not in the month.`,
 
 const googleList: Command = {
   name: "google list",
+  kind: "look",
   does: "Lists the other calendars in your Google account, and which ones Foyer shows.",
   options: [],
   examples: [
@@ -115,6 +117,7 @@ const googleList: Command = {
 
 const connect: Command = {
   name: "google connect",
+  kind: "change",
   does: "Starts connecting your Google Calendar, which you finish on Google's page.",
   options: [],
   examples: [
@@ -156,6 +159,7 @@ foyer calendar google status says whether it worked.`,
 
 const disconnect: Command = {
   name: "google disconnect",
+  kind: "change",
   does: "Turns Google Calendar off for you, and deletes the calendar that Foyer made there, with what was added to it.",
   options: [],
   examples: [
@@ -183,6 +187,7 @@ foyer calendar google connect turns it on again, without what was added there.`,
 
 const show: Command = {
   name: "google show",
+  kind: "change",
   does: "Shows one of your other Google calendars in Foyer, where only you see it.",
   takes: other,
   options: [],
@@ -210,6 +215,7 @@ const show: Command = {
 
 const hide: Command = {
   name: "google hide",
+  kind: "change",
   does: "Stops showing one of your other Google calendars in Foyer.",
   takes: other,
   options: [],

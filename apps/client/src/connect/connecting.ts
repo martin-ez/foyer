@@ -2,6 +2,10 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { connectionCodeFrom } from "@foyer/shared";
 import { Store } from "../frame/store";
 
+/** How an app opened the page that connects it: with the code it shows, or "" for someone to type it,
+ *  or to sign in by itself, with everything it asks for in the address's query. */
+export type AskedToConnect = { by: "code"; code: string } | { by: "itself"; query: string };
+
 /** What this device asks the backend about a code that an app shows, for whoever is signed in. Each
  *  fails as not found once the code doesn't work any more. */
 export type ConnectingCalls = {

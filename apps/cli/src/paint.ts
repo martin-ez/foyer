@@ -27,6 +27,7 @@ const names = Object.keys(parts) as Part[];
 
 const paintShow: Command = {
   name: "paint show",
+  kind: "look",
   does: "Shows how everyone's watercolours are mixed.",
   options: [],
   examples: [
@@ -66,6 +67,7 @@ Shuffle   0, which way everything is painted`,
 
 const paintSet: Command = {
   name: "paint set",
+  kind: "change",
   does: "Changes how everyone's watercolours are mixed, and leaves the rest of the mix as it is.",
   options: names.map((name) => ({
     name,
@@ -126,6 +128,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const paintShuffle: Command = {
   name: "paint shuffle",
+  kind: "change",
   does: "Paints everything another way for everyone, with the same mix.",
   options: [],
   examples: [

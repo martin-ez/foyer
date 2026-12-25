@@ -75,6 +75,8 @@ const everyCall: Record<string, DoneWith> = {
   "ConnectionService.lookUpCode": withNone(readsOnly),
   "ConnectionService.approveCode": withNone(noConnectionChangesItself),
   "ConnectionService.declineCode": withNone(noConnectionChangesItself),
+  "ConnectionService.lookUpApp": withNone(readsOnly),
+  "ConnectionService.approveApp": withNone(noConnectionChangesItself),
   "ConnectionService.makeKey": withNone(noConnectionChangesItself),
   "ConnectionService.listConnections": withNone(readsOnly),
   "ConnectionService.removeConnection": withNone(noConnectionChangesItself),

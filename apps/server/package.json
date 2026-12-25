@@ -17,7 +17,8 @@
     "@bufbuild/protobuf": "catalog:",
     "@connectrpc/connect": "catalog:",
     "@foyer/cli": "workspace:*",
-    "@foyer/shared": "workspace:*"
+    "@foyer/shared": "workspace:*",
+    "@modelcontextprotocol/server": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",

@@ -10,6 +10,7 @@ catalog:
   '@cloudflare/vitest-plugin': ^1.8.2
   '@connectrpc/connect': ^2.3.0
   '@connectrpc/connect-web': ^2.3.0
+  '@modelcontextprotocol/server': ^2.6.0
   '@playwright/test': 1.63.0
   '@types/node': ^26.6.6
   typescript: ^7.0.2

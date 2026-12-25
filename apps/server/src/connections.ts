@@ -2,6 +2,20 @@ import { connectionCodeFrom, connectionCodeLetters, limitsLiftAt, newId } from "
 import { first, insert } from "./act";
 import { hasLeftAllowlist, isOnAllowlist } from "./allowlist";
 import { actionKept, actionLifetime } from "./connection-actions";
+import {
+  type AppKeys,
+  eraseKeys,
+  hasKeys,
+  isLongSpent,
+  isWorkingKey,
+  type KeptKey,
+  type KeyKind,
+  keepAppKeys,
+  keepLastingKey,
+  newAppKeys,
+  newKey,
+  noteKeyUsed,
+} from "./connection-keys";
 import { utcDay } from "./days";
 import { isDailyLimit } from "./limits";
 import { metered, type RowsUsed } from "./metered";
@@ -13,6 +27,9 @@ const day = 24 * 60 * minute;
 
 /** How long a code that connects a program works. */
 export const codeLifetime = 10 * minute;
+
+/** How long an app has to collect its keys once a member said yes. */
+export const yesLifetime = minute;
 
 /** How long a connection lasts without being used. */
 export const connectionLifetimeUnused = 90 * day;
@@ -47,6 +64,15 @@ export type Asking = { key: string; code: string; expiresAt: number };
 /** A connection made at once, and its key, which is never given again. */
 export type MadeKey = { key: string; connection: Connection };
 
+/** An app that signs in by itself, as its published document describes it: the address of that
+ *  document, its checked name, where its answer goes, and what proves that it's the one asking. */
+export type SigningIn = {
+  clientId: string;
+  name: string;
+  redirectUri: string;
+  codeChallenge: string;
+};
+
 /** What became of a code: nobody has answered yet, a member turned it down, or whom the program
  *  now acts for. */
 export type LoggedIn = "waiting" | "declined" | { member: Member };
@@ -70,6 +96,7 @@ type ConnectionRow = {
   id: string;
   member_id: string;
   name: string;
+  client_id: string | null;
   time_zone: string;
   created_at: number;
   last_used_at: number | null;
@@ -77,11 +104,18 @@ type ConnectionRow = {
 };
 
 const columns =
-  "connections.id, connections.member_id, connections.name, time_zone, created_at, last_used_at, removed_at";
+  "connections.id, connections.member_id, connections.name, client_id, time_zone, created_at, last_used_at, removed_at";
+
+type FoundByKey = Omit<Acting, "storage"> & {
+  keyHash: string;
+  key: KeptKey;
+  clientId: string | null;
+  lastUsedAt: number | null;
+};
 
 /** The programs that act in the household as its members: their keys, of which only a hash is kept,
- *  the codes that connect them, and what they use of their share of each day. None of it is ever
- *  sent to a device through sync. */
+ *  the codes that connect them, the yeses their apps have yet to collect, and what they use of their
+ *  share of each day. None of it is ever sent to a device through sync. */
 export class Connections {
   readonly #storage: DurableObjectStorage;
   readonly #householdId: string;
@@ -130,7 +164,7 @@ export class Connections {
     if (!asking) return false;
     this.#storage.transactionSync(() => {
       this.#eraseCode(asking.code);
-      this.#add({ memberId, name: asking.name, keyHash: asking.key_hash, timeZone }, now);
+      this.#addWithKey({ memberId, name: asking.name, timeZone }, asking.key_hash, now);
     });
     return true;
   }
@@ -162,8 +196,82 @@ export class Connections {
       return "declined";
     }
     if (asking) return "waiting";
-    const found = this.#withKey(this.#storage, keyHash, Date.now());
+    const found = this.#withKey(this.#storage.sql, keyHash, ["lasting"], Date.now());
     return found && { member: found.member };
+  }
+
+  /** Keeps a member's yes to an app that signs in, whose days are those of a checked time zone, and
+   *  gives the code that the app collects its keys with, once. */
+  async allow(app: SigningIn, memberId: string, timeZone: string): Promise<string> {
+    const code = newSecret();
+    const codeHash = await hashSecret(code);
+    const now = Date.now();
+    this.erase(now);
+    insert(this.#storage.sql, "connection_codes", {
+      code_hash: codeHash,
+      member_id: memberId,
+      client_id: app.clientId,
+      name: app.name,
+      redirect_uri: app.redirectUri,
+      code_challenge: app.codeChallenge,
+      time_zone: timeZone,
+      expires_at: now + yesLifetime,
+    });
+    this.#nextAt = undefined;
+    return code;
+  }
+
+  /** Connects the app that a member said yes to, and gives its keys. Null when the code doesn't
+   *  work any more, or another app has it. Either way the code is used up. */
+  async collect(code: string, by: Omit<SigningIn, "name">): Promise<AppKeys | null> {
+    const codeHash = await hashSecret(code);
+    const keys = await newAppKeys();
+    const now = Date.now();
+    const { sql } = this.#storage;
+    return this.#storage.transactionSync(() => {
+      const [yes] = sql
+        .exec<YesRow>("DELETE FROM connection_codes WHERE code_hash = ? RETURNING *", codeHash)
+        .toArray();
+      this.#nextAt = undefined;
+      const isTheirs =
+        yes?.client_id === by.clientId &&
+        yes.redirect_uri === by.redirectUri &&
+        yes.code_challenge === by.codeChallenge;
+      if (!isTheirs || yes.expires_at <= now) return null;
+      const { id } = this.#add(
+        {
+          memberId: yes.member_id,
+          name: yes.name,
+          clientId: yes.client_id,
+          timeZone: yes.time_zone,
+        },
+        now,
+      );
+      keepAppKeys(sql, id, keys, null, now);
+      return { key: keys.key, refreshKey: keys.refreshKey };
+    });
+  }
+
+  /** Gives an app new keys for its refresh key, and counts what that took of the connections' share.
+   *  Refuses a refresh key that isn't this app's or doesn't work. One that was spent a while ago ends
+   *  the connection, since someone else may have a copy. */
+  async refresh(refreshKey: string, clientId: string): Promise<Acted<AppKeys>> {
+    const keys = await newAppKeys();
+    return this.#within<AppKeys>(await hashSecret(refreshKey), ["refresh"], (as, now) => {
+      const { storage, ...found } = as;
+      if (found.clientId !== clientId) return { is: "unauthenticated" };
+      const { id } = found.connection;
+      if (isLongSpent(found.key, now)) {
+        eraseKeys(storage.sql, id);
+        this.remove(found.member.id, id, storage.sql);
+        return { is: "unauthenticated" };
+      }
+      storage.transactionSync(() => {
+        this.#noteUse(storage.sql, found, now);
+        keepAppKeys(storage.sql, id, keys, found.keyHash, now);
+      });
+      return { is: "done", answer: { key: keys.key, refreshKey: keys.refreshKey } };
+    });
   }
 
   /** Makes a connection with a checked name for a member at once, whose days are those of a checked
@@ -171,7 +279,9 @@ export class Connections {
   async make(memberId: string, name: string, timeZone: string): Promise<MadeKey> {
     const key = newKey();
     const keyHash = await hashSecret(key);
-    const connection = this.#add({ memberId, name, keyHash, timeZone }, Date.now());
+    const connection = this.#storage.transactionSync(() =>
+      this.#addWithKey({ memberId, name, timeZone }, keyHash, Date.now()),
+    );
     return { key, connection };
   }
 
@@ -202,10 +312,11 @@ export class Connections {
   }
 
   /** Has a connection that a member removed work again. False when it's erased, or would be as soon
-   *  as it's back, unused for too long. */
+   *  as it's back, unused for too long, or when it has no key left that could work. */
   restore(memberId: string, id: string): boolean {
     const now = Date.now();
     this.erase(now);
+    if (!hasKeys(this.#storage.sql, id, now)) return false;
     const restored = this.#storage.sql
       .exec(
         `UPDATE connections SET removed_at = NULL
@@ -224,6 +335,7 @@ export class Connections {
   endAll(): void {
     this.#storage.sql.exec("DELETE FROM connections");
     this.#storage.sql.exec("DELETE FROM connection_requests");
+    this.#storage.sql.exec("DELETE FROM connection_codes");
     this.#nextAt = undefined;
   }
 
@@ -234,27 +346,14 @@ export class Connections {
     key: string,
     call: (as: Acting) => Answer | Promise<Answer>,
   ): Promise<Acted<Answer>> {
-    const keyHash = await hashSecret(key);
-    const now = Date.now();
-    const { storage, used } = metered(this.#storage);
-    let timeZone = "";
-    const limited = (whose: "connections" | "household") =>
-      ({ is: "limited", whose, until: limitsLiftAt(now), timeZone }) as const;
-    try {
-      const found = this.#withKey(storage, keyHash, now);
-      if (!found) return { is: "unauthenticated" };
-      timeZone = found.connection.timeZone;
-      if (isSpent(this.usedToday(now, storage.sql))) return limited("connections");
-      try {
-        this.#noteUse(storage.sql, found, now);
-        return { is: "done", answer: await call({ storage, ...found }) };
-      } finally {
-        this.#count(used(), now);
-      }
-    } catch (error) {
-      if (isDailyLimit(error)) return limited("household");
-      throw error;
-    }
+    return this.#within(
+      await hashSecret(key),
+      ["lasting", "hourly"],
+      async ({ storage, member, connection, ...found }, now) => {
+        this.#noteUse(storage.sql, { ...found, connection }, now);
+        return { is: "done", answer: await call({ storage, member, connection }) };
+      },
+    );
   }
 
   /** One of a member's connections, removed or not, and the time zone its days are in, or null when
@@ -294,6 +393,7 @@ export class Connections {
         .exec<{ at: number | null }>(
           `SELECT min(at) AS at FROM (
              SELECT min(expires_at) AS at FROM connection_requests
+             UNION ALL SELECT min(expires_at) FROM connection_codes
              UNION ALL SELECT min(${erasedAt}) FROM connections
              UNION ALL SELECT at + ${actionKept} FROM (
                SELECT at FROM connection_actions ORDER BY rowid LIMIT 1
@@ -313,6 +413,7 @@ export class Connections {
     if (next === null || next > now) return;
     const { sql } = this.#storage;
     sql.exec("DELETE FROM connection_requests WHERE expires_at <= ?", now);
+    sql.exec("DELETE FROM connection_codes WHERE expires_at <= ?", now);
     sql.exec(`DELETE FROM connections WHERE ${erasedAt} <= ?`, now);
     sql.exec("DELETE FROM connection_actions WHERE at <= ?", now - actionLifetime);
     this.#nextAt = undefined;
@@ -335,8 +436,18 @@ export class Connections {
     this.#nextAt = undefined;
   }
 
+  #addWithKey(
+    made: { memberId: string; name: string; timeZone: string },
+    keyHash: string,
+    now: number,
+  ): Connection {
+    const connection = this.#add({ ...made, clientId: null }, now);
+    keepLastingKey(this.#storage.sql, connection.id, keyHash);
+    return connection;
+  }
+
   #add(
-    made: { memberId: string; name: string; keyHash: string; timeZone: string },
+    made: { memberId: string; name: string; clientId: string | null; timeZone: string },
     now: number,
   ): Connection {
     const id = newId();
@@ -344,7 +455,7 @@ export class Connections {
       id,
       member_id: made.memberId,
       name: made.name,
-      key_hash: made.keyHash,
+      client_id: made.clientId,
       time_zone: made.timeZone,
       created_at: now,
     });
@@ -352,16 +463,50 @@ export class Connections {
     return { id, name: made.name, createdAt: now, lastUsedAt: null, removedAt: null };
   }
 
-  #withKey(
-    { sql }: DurableObjectStorage,
+  async #within<Answer>(
     keyHash: string,
-    now: number,
-  ): (Omit<Acting, "storage"> & { lastUsedAt: number | null }) | null {
-    const found = first<ConnectionRow & { member_name: string; email: string }>(
+    kinds: KeyKind[],
+    call: (
+      as: FoundByKey & { storage: DurableObjectStorage },
+      now: number,
+    ) => Acted<Answer> | Promise<Acted<Answer>>,
+  ): Promise<Acted<Answer>> {
+    const now = Date.now();
+    const { storage, used } = metered(this.#storage);
+    let timeZone = "";
+    const limited = (whose: "connections" | "household") =>
+      ({ is: "limited", whose, until: limitsLiftAt(now), timeZone }) as const;
+    try {
+      const found = this.#withKey(storage.sql, keyHash, kinds, now);
+      if (!found) return { is: "unauthenticated" };
+      timeZone = found.connection.timeZone;
+      if (isSpent(this.usedToday(now, storage.sql))) return limited("connections");
+      try {
+        return await call({ storage, ...found }, now);
+      } finally {
+        this.#count(used(), now);
+      }
+    } catch (error) {
+      if (isDailyLimit(error)) return limited("household");
+      throw error;
+    }
+  }
+
+  #withKey(sql: SqlStorage, keyHash: string, kinds: KeyKind[], now: number): FoundByKey | null {
+    const found = first<
+      ConnectionRow & {
+        member_name: string;
+        email: string;
+        given_for: string | null;
+        spent_at: number | null;
+      }
+    >(
       sql,
-      `SELECT ${columns}, people.name AS member_name, people.email
-       FROM connections JOIN ${this.#people} AS people ON people.id = connections.member_id
-       WHERE key_hash = ? AND removed_at IS NULL AND ${erasedAt} > ?`,
+      `SELECT ${columns}, people.name AS member_name, people.email, given_for, spent_at
+       FROM connection_keys
+         JOIN connections ON connections.id = connection_keys.connection_id
+         JOIN ${this.#people} AS people ON people.id = connections.member_id
+       WHERE ${isWorkingKey(...kinds)} AND removed_at IS NULL AND ${erasedAt} > ?2`,
       keyHash,
       now,
     );
@@ -378,6 +523,9 @@ export class Connections {
         timeZone: found.time_zone,
         createdAt: found.created_at,
       },
+      keyHash,
+      key: { givenFor: found.given_for, spentAt: found.spent_at },
+      clientId: found.client_id,
       lastUsedAt: found.last_used_at,
     };
   }
@@ -389,9 +537,10 @@ export class Connections {
 
   #noteUse(
     sql: SqlStorage,
-    { connection, lastUsedAt }: { connection: { id: string }; lastUsedAt: number | null },
+    { connection, keyHash, key, lastUsedAt }: Omit<FoundByKey, "member" | "clientId">,
     now: number,
   ): void {
+    noteKeyUsed(sql, keyHash, key, now);
     if (lastUsedAt !== null && lastUsedAt > now - minute) return;
     sql.exec("UPDATE connections SET last_used_at = ? WHERE id = ?", now, connection.id);
   }
@@ -420,6 +569,17 @@ export function erasedWhen({ removedAt }: Connection): number | null {
   return removedAt === null ? null : removedAt + removedConnectionLifetime;
 }
 
+type YesRow = {
+  code_hash: string;
+  member_id: string;
+  client_id: string;
+  name: string;
+  redirect_uri: string;
+  code_challenge: string;
+  time_zone: string;
+  expires_at: number;
+};
+
 function isSpent({ requests, written, read }: ShareUsed): boolean {
   return (
     requests >= connectionsShare.requests ||
@@ -436,10 +596,6 @@ function shown({ id, name, created_at, last_used_at, removed_at }: ConnectionRow
     lastUsedAt: last_used_at,
     removedAt: removed_at,
   };
-}
-
-function newKey(): string {
-  return `foyer_${newSecret()}`;
 }
 
 function newCode(): string {

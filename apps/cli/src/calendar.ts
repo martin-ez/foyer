@@ -26,6 +26,7 @@ import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const today: Command = {
   name: "today",
+  kind: "look",
   does: "Says what's on today as the app does, late tasks first.",
   options: [],
   examples: [
@@ -261,6 +262,7 @@ function calendarCommand(about: {
   const others = ["today", "day", "week", "month"].filter((other) => other !== name);
   return {
     name,
+    kind: "look",
     does,
     options: [{ name: "date", value: "date", does: date }],
     examples,

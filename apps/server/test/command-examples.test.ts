@@ -1,4 +1,4 @@
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { spaceColours } from "@foyer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { everyCommand } from "../../cli/src/roots";
@@ -8,7 +8,7 @@ import { iconGroups } from "../../client/src/design/item-icons";
 import { connectionsShare } from "../src/connections";
 import { requestBackendWith } from "./backend";
 import { analyticsSecrets, answerAnalytics } from "./cloudflare-analytics";
-import { jpeg } from "./device";
+import { jpeg, theStore } from "./device";
 import { fillHousehold, ids, type MadeUp } from "./made-up-household";
 import { settings } from "./programs";
 
@@ -34,8 +34,15 @@ const addressIn = (written: string) =>
   /https:[^\s"]+[?&]client_id=[^\s"]+/.exec(written)?.[0] ?? "";
 
 const examples = everyCommand().flatMap(({ path, command }) =>
-  command.examples.map(({ run, answer }) => ({ path, run, answer })),
+  command.examples.map(({ run, answer }) => ({ path, run, answer, kind: command.kind })),
 );
+
+const changesMade = () =>
+  runInDurableObject(theStore(), (_, { storage: { sql } }) =>
+    sql
+      .exec("SELECT last_seq, (SELECT count(*) FROM connection_actions) AS actions FROM household")
+      .one(),
+  );
 
 const plan = "## Plan\n- [ ] Blow up the balloons\nCake at eight, with **six** candles\n";
 
@@ -106,14 +113,16 @@ function madeByChance(written: string, answer: string): [real: string, inHelp: s
 }
 
 describe("the examples in the command's help", () => {
-  it.each(examples)("$run answers what it says", async ({ path, run, answer }) => {
+  it.each(examples)("$run answers what it says", async ({ path, run, answer, kind }) => {
     const made = computer();
     if (path !== "auth login") expect((await made.run("foyer auth login")).code).toBe(0);
     const given = [...household.given, ...(await actionIdsOfCommandsBefore(path, made))];
     const asReal = given.reduce((line, [real, inHelp]) => line.replaceAll(inHelp, real), run);
 
+    const before = await changesMade();
     const { code, written } = await made.run(asReal);
 
+    if (kind === "look") expect(await changesMade()).toEqual(before);
     const asInHelp = [...given, ...madeByChance(written, answer)].reduce(
       (text, [real, inHelp]) => text.replaceAll(real, inHelp),
       written,

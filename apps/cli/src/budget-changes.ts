@@ -98,6 +98,7 @@ const cannotHave: Refusal = {
 
 const add: Command = {
   name: "add",
+  kind: "change",
   does: "Adds something that comes in or goes out, or a heading, to the plan or a draft.",
   takes: { name: "name", does: "What it's called, in one line.", many: true },
   options: [
@@ -214,6 +215,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
 
 const set: Command = {
   name: "set",
+  kind: "change",
   does: "Changes something in the plan or a draft, such as its amount or how often it comes.",
   takes: { name: "id", does: "The id of the item or the heading, as foyer budget show gives it." },
   options: [
@@ -333,6 +335,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const move: Command = {
   name: "move",
+  kind: "change",
   does: "Moves something up or down in the Budget, or to another kind, and a heading with what's under it.",
   takes: {
     name: "id",
@@ -437,6 +440,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const remove: Command = {
   name: "delete",
+  kind: "change",
   does: "Deletes something from the plan or a draft with all that's written in it, or a heading without what's under it.",
   takes: {
     name: "id",
@@ -488,6 +492,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const statementAdd: Command = {
   name: "statement add",
+  kind: "change",
   does: "Keeps what a debt owed on a day, or its rate from then on, as its lender says.",
   takes: { name: "id", does: "The debt's id, as foyer budget show --kind debt gives it." },
   options: [
@@ -569,6 +574,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const statementDelete: Command = {
   name: "statement delete",
+  kind: "change",
   does: "Deletes a debt's statement, so what it owes is worked out from the one before.",
   takes: { name: "id", does: "The statement's id, as foyer budget statement list gives it." },
   options: [],

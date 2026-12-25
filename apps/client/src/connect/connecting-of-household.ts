@@ -2,6 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import { ConnectionService } from "@foyer/shared/gen/foyer/documents/v1/connection_pb";
 import { backendTransport } from "../backend";
 import type { ConnectingCalls } from "./connecting";
+import type { ConnectingAppCalls } from "./connecting-app";
 
 const service = createClient(ConnectionService, backendTransport());
 
@@ -17,4 +18,13 @@ export const connectingCalls: ConnectingCalls = {
   decline: async (code) => {
     await service.declineCode({ code });
   },
+};
+
+/** Asks the household about an app that signs in by itself. */
+export const connectingAppCalls: ConnectingAppCalls = {
+  lookUp: async (asked) => {
+    const { name, publisher, goesTo, declineAddress } = await service.lookUpApp({ asked });
+    return { name, publisher, goesTo, declineAddress };
+  },
+  approve: async (asked, timeZone) => (await service.approveApp({ asked, timeZone })).address,
 };

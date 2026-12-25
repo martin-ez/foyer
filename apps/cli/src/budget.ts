@@ -32,6 +32,7 @@ import { noDraft, notConnected, shareUsedUp } from "./refusals.ts";
 
 const show: Command = {
   name: "show",
+  kind: "look",
   does: "Shows the plan: what comes in and goes out each month, and what's left.",
   options: [
     {
@@ -95,6 +96,7 @@ Subscriptions: 0 a month
 
 const due: Command = {
   name: "due",
+  kind: "look",
   does: "Lists what the plan has going out between two days, by date, and what it comes to.",
   options: [
     {
@@ -206,6 +208,7 @@ Goes out: 1155`,
 
 const statementList: Command = {
   name: "statement list",
+  kind: "look",
   does: "Says what a debt still owes, and lists its statements, the latest first.",
   takes: { name: "id", does: "The debt's id, as foyer budget show --kind debt gives it." },
   options: [],
@@ -293,6 +296,7 @@ Statements
 
 const draftList: Command = {
   name: "draft list",
+  kind: "look",
   does: "Lists the open drafts, the oldest first.",
   options: [],
   examples: [
@@ -333,6 +337,7 @@ const draftList: Command = {
 
 const draftShow: Command = {
   name: "draft show",
+  kind: "look",
   does: "Shows what an open draft adds, changes and removes, and what it comes to.",
   takes: { name: "id", does: "The draft's id, as foyer budget draft list gives it." },
   options: [],
@@ -389,6 +394,7 @@ to
 
 const planList: Command = {
   name: "plan list",
+  kind: "look",
   does: "Lists the earlier plans, the last first.",
   options: [],
   examples: [
@@ -428,6 +434,7 @@ const planList: Command = {
 
 const planShow: Command = {
   name: "plan show",
+  kind: "look",
   does: "Shows an earlier plan, as it was on its last day.",
   takes: { name: "id", does: "The plan's id, as foyer budget plan list gives it." },
   options: [],

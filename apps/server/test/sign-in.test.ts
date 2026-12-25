@@ -14,6 +14,7 @@ import {
   sessionCookieSetBy,
   signInWithGoogle,
 } from "./backend";
+import { askingAs, claude } from "./claude";
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -83,6 +84,14 @@ describe("signing in with Google", () => {
       expect(sessionCookieSetBy(returned)).toBeDefined();
     },
   );
+
+  it("returns to what Claude asks to connect with, however long it is", async () => {
+    const { asked } = await askingAs(claude, { state: "s".repeat(800) });
+
+    const { returned } = await signInWithGoogle(member, { page: `/connect?${asked}` });
+
+    expect(locationOf(returned).search).toBe(`?${asked}`);
+  });
 
   it.each([
     "https://elsewhere.example/new",

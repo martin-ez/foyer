@@ -1,7 +1,7 @@
 # How does the command line work?
-Decided in #1059, #1060, #1061 and #1062
+Decided in #1059, #1060, #1061, #1062 and #1063
 
-**Applies when:** adding or changing a command of `foyer`, its options, its help or its answers, or how it's installed.
+**Applies when:** adding or changing a command of `foyer`, its options, its help or its answers, how it's installed, or the tools that Claude uses without a computer.
 
 **Answer:**
 - **`foyer` does in Foyer what a member can do,** as that member, for AI agents and scripts first (`how-do-people-sign-in.md`). It's a package of its own, `apps/cli`.
@@ -34,6 +34,11 @@ Decided in #1059, #1060, #1061 and #1062
   - Help is written beside the command's code, and works before connecting and offline. `foyer help --all --json` gives all of it.
   - Tests fail when a command or an option has no help or example, and run every example against a made-up household.
 - **The household's own address serves it,** at `/cli.tgz`, installed with `npm install -g https://<your Foyer>/cli.tgz`, which also updates it. The package knows the address it came from. `FOYER_ADDRESS` names another, and `FOYER_KEY` gives a key made in Settings; otherwise the key is kept in a file that only the person's own account on the computer can read.
+- **Claude on the web and on a phone runs the same commands,** through a connector at the household's own address, `/mcp`, as the Model Context Protocol says. It adds no rules, checks or words of its own, so what it does counts towards the same share, and shows and can be undone in Connected apps in the same way.
+  - **It has three tools:** `look` runs a command that only reads, `change` one that changes something, and `help` gives the command line's help. Each command says which it is, and a test fails when one that only reads changes anything. Claude can then ask its member before a change and not before a look.
+  - A tool takes the words that come after `foyer`, one by one, and `change` also a long text, for `--file -`.
+  - The commands that need a computer aren't there: signing in and out, and saving a picture. Nor can it send a file or a picture.
+  - The Worker runs the command itself and asks the household as any connected program does, so each command is one request more than on a computer.
 - **What's installed is called `Foyer`,** with a capital, which nobody can publish on npm.
 
 **Why:**
@@ -48,6 +53,7 @@ Decided in #1059, #1060, #1061 and #1062
 - `npm update -g` looks up what's installed by its name on npm. Under a name someone else could take there, such as `foyer`, it would replace the command with their code.
 
 **Rejected:**
+- A tool for each command: over 50 for Claude to read before each conversation, and a second place to describe them.
 - Aliases and shorter ways to say the same thing: more to learn, and examples that disagree.
 - Letting an agent hold a line as a person does: it writes in one go, so nobody needs to wait for it.
 - Taking back an action whatever was done since: it would undo people's work with it.

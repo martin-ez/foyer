@@ -24,6 +24,7 @@ const taken: Taken = {
 
 const create: Command = {
   name: "draft create",
+  kind: "change",
   does: "Starts a draft, which everyone in the household sees and which leaves the plan as it is.",
   takes: { name: "name", does: "What to call it, in one line.", many: true },
   options: [
@@ -85,6 +86,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
 
 const rename: Command = {
   name: "draft rename",
+  kind: "change",
   does: "Renames an open draft.",
   takes: taken,
   options: [{ name: "name", value: "name", does: "What to call it, in one line." }],
@@ -131,6 +133,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const revert: Command = {
   name: "draft revert",
+  kind: "change",
   does: "Takes one change out of an open draft, so that the plan's own stays.",
   takes: taken,
   options: [
@@ -197,6 +200,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const apply: Command = {
   name: "draft apply",
+  kind: "change",
   does: "Makes an open draft the plan for everyone, and keeps the plan before it.",
   takes: taken,
   options: [],
@@ -260,6 +264,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
 
 const discard: Command = {
   name: "draft discard",
+  kind: "change",
   does: "Throws an open draft away for everyone, whoever made it, and leaves the plan as it is.",
   takes: taken,
   options: [],
