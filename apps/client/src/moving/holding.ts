@@ -52,6 +52,8 @@ export class Holding {
   readonly dropping = new Store<Paper | null>(null);
   /** Whether the spaces show for the chosen rows to go to. */
   readonly sending = new Store(false);
+  /** Whether a month shows, to give the chosen rows another day. */
+  readonly dating = new Store(false);
   /** The pages whose rows can be held now. */
   readonly papers = new Set<Paper>();
   readonly views: HeldViews = { card: null, spaces: null, tiles: new Map() };
@@ -223,6 +225,19 @@ export class Holding {
     else moves.send(ids, placeId, { from: paper });
   }
 
+  /** The first and the last day the chosen rows are on, or null when that's not the same for all. */
+  get days(): { first: string; last: string } | null {
+    const { paper, ids } = this.chosen.get() ?? {};
+    return paper && ids ? this.#editor.moves.daysOf(paper, ids) : null;
+  }
+
+  /** Puts the chosen rows on a day, at the time they were at, those that repeat just this once. */
+  putOn(day: string) {
+    const chosen = this.chosen.get();
+    this.#choose(null);
+    if (chosen) this.#editor.moves.putOnDay(chosen.paper, chosen.ids, { over: "month", day });
+  }
+
   /** Deletes the chosen rows, or on Today or a day, only that date of those that repeat. */
   delete() {
     const { paper, ids } = this.chosen.get() ?? {};
@@ -255,6 +270,7 @@ export class Holding {
 
   #choose(chosen: Chosen | null) {
     this.sending.set(false);
+    this.dating.set(false);
     this.chosen.set(chosen && chosen.ids.length > 0 ? chosen : null);
   }
 

@@ -120,6 +120,10 @@ describe("how it's shown", () => {
     expect(underDid(shown(did("a"), { stays }))).toBe(
       "12:00. Ana has deleted it since, so it stays",
     );
+    const refused = { words: "There's no such item or line", onlyForNow: false };
+    expect(underDid(shown(did("a"), { stays: refused }))).toBe(
+      "12:00. There’s no such item or line",
+    );
   });
 
   it("offers Undo unless it's undone, being undone or has to stay", () => {

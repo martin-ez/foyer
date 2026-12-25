@@ -1,12 +1,11 @@
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
-import { env, withEnv } from "cloudflare:workers";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { newId, titleLimit } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { theHousehold } from "../src/households";
-import { backendUrl, captureClient, requestBackend } from "./backend";
+import { backendUrl, captureClient, requestBackend, whileMembersAre } from "./backend";
 import { Device, itemCreate } from "./device";
 import { closeApps, OpenApp, signIn } from "./open-app";
 
@@ -18,6 +17,7 @@ const captureAddress = `${backendUrl}/foyer.capture.v1.CaptureService/Capture`;
 afterEach(async () => {
   await closeApps();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await reset();
 });
 
@@ -231,16 +231,37 @@ describe("refusing a capture", () => {
   it("refuses a key while its member's email is off the allowlist, and takes it once it's back", async () => {
     const { device, key } = await memberWithKey(alex);
 
-    const whileRemoved = await runInDurableObject(theHousehold(), (household) =>
-      withEnv({ ...env, HOUSEHOLD_MEMBERS: "[]" }, () =>
-        household.capture(key, "Call the plumber"),
-      ),
+    const whileRemoved = await whileMembersAre('["housemate@example.com"]', () =>
+      codeOf(capture(key, "Call the plumber")),
     );
 
-    expect(whileRemoved).toBe("unauthenticated");
+    expect(whileRemoved.code).toBe(Code.Unauthenticated);
     expect(await tasksOf(device)).toEqual([]);
     expect(await codeOf(capture(key, "Call the plumber"))).toEqual({});
   });
+
+  it.each([
+    ["is missing", ""],
+    ["is malformed", "member@example.com"],
+    ["is empty", "[]"],
+  ])(
+    "says it can't be reached while the allowlist %s, and takes the key once it's right",
+    async (_, members) => {
+      vi.spyOn(console, "error").mockReturnValue();
+      const { device, key } = await memberWithKey(alex);
+
+      const meanwhile = await whileMembersAre(members, () =>
+        codeOf(capture(key, "Call the plumber")),
+      );
+
+      expect(meanwhile).toEqual({
+        code: Code.Unavailable,
+        message: "The household can't be reached right now.",
+      });
+      expect(await tasksOf(device)).toEqual([]);
+      expect(await codeOf(capture(key, "Call the plumber"))).toEqual({});
+    },
+  );
 
   it("keeps each member's key to their own Inbox", async () => {
     const alexs = await memberWithKey(alex);

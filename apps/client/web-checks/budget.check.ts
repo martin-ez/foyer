@@ -166,7 +166,7 @@ test(
 
 test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {
   const finger = await holdingFingerOn(page);
-  await finger.hold(await placeOf(page, "Salary"));
+  await finger.hold(await placeOf(page, "Salary"), "Salary");
   await finger.lift();
   await page.getByRole("button", { name: "Move to" }).click();
   const kinds = page.getByRole("group", { name: "Move to a kind" });
@@ -341,7 +341,7 @@ async function drag(page: Page, name: string, under: string, whileHeld = async (
   const finger = await holdingFingerOn(page);
   await rowNamed(page, name).evaluate((row) => row.scrollIntoView({ block: "center" }));
   const [from, to] = [await placeOf(page, name), await placeOf(page, under)];
-  await finger.hold(from);
+  await finger.hold(from, name);
   await finger.drag({ x: from.x, y: to.y + 20 }, 320);
   await whileHeld();
   await finger.lift();

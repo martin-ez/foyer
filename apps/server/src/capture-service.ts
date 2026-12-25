@@ -2,7 +2,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { CaptureService } from "@foyer/shared/gen/foyer/capture/v1/capture_pb";
 import { dailyCaptureLimit } from "./capture-keys";
-import { householdOfCall, signedInMember } from "./signed-in";
+import { householdOfCall, signedInMember, unavailable } from "./signed-in";
 
 const keyNotValid =
   "This capture key doesn't work. Make a new one in Foyer, under Shortcut in Settings.";
@@ -15,6 +15,7 @@ export const captureService: ServiceImpl<typeof CaptureService> = {
     const key = context.requestHeader.get("Authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
     const captured = key ? await householdOfCall(context).capture(key, title) : "unauthenticated";
     if (captured === "unauthenticated") throw new ConnectError(keyNotValid, Code.Unauthenticated);
+    if (captured === "on-hold") throw unavailable();
     if (captured === "limited") throw new ConnectError(keyLimited, Code.ResourceExhausted);
     if (captured === "captured") return {};
     throw new ConnectError(captured.problem, Code.InvalidArgument);

@@ -51,6 +51,15 @@ export function useWanted(at: Field): WantedCaret | null {
   });
 }
 
+/** What's open in the `part` of a panel, from `first`, and what opens something else there. It stays
+ *  as it is when the panel changes places, from the keyboard's to a card over the page. */
+export function useOpenInPanel<Opens extends string>(part: string, first: Opens) {
+  const { openInPanel } = useEditor();
+  const open = (useStore(openInPanel)[part] as Opens | undefined) ?? first;
+  const setOpen = (next: Opens) => openInPanel.set({ ...openInPanel.get(), [part]: next });
+  return [open, setOpen] as const;
+}
+
 /** What someone types in a panel, from `nothing`, and what there was `before` they did. Both start
  *  over once they take something back, since what they typed may have gone with it. */
 export function useTypedInPanel<Typed, Before>(nothing: Typed, look: () => Before) {

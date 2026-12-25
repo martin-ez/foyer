@@ -82,6 +82,12 @@ export class Messages {
 /** The messages of the app. */
 export const messages = new Messages();
 
+/** A sentence of the household's rules, which has straight apostrophes, with curly ones like the
+ *  app's own words. Names in quotes stay as someone typed them. */
+export function withCurlyApostrophes(sentence: string): string {
+  return sentence.replace(/“[^”]*”|'/g, (found) => (found === "'" ? "’" : found));
+}
+
 const longestName = 24;
 
 /** The name of something in a message, in quotes, cut so the message stays short. */

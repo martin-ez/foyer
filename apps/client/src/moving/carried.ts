@@ -43,7 +43,8 @@ export function carriedOnPage(host: HoldHost, from: Point): Carried {
     over: (point) => {
       if (point.y > spacesTop()) return spaceUnder(views.tiles, point);
       const held = holding.held.get();
-      const place = held && placeUnder(host, held, { y: point.y, across: point.x - from.x });
+      if (!held || !holding.canLandOn(host.paper)) return null;
+      const place = placeUnder(host, held, { y: point.y, across: point.x - from.x });
       return place && { paper: host.paper, place };
     },
   };

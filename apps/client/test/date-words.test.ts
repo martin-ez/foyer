@@ -20,6 +20,7 @@ import {
   movedWords,
   shortWhenWords,
   timeWords,
+  whenInSentence,
   whenWords,
 } from "../src/household/date-words";
 
@@ -140,6 +141,16 @@ describe("which day of something it is", () => {
   });
 });
 
+describe("when something is, in the middle of a sentence", () => {
+  it.each([
+    [at("2026-12-21T17:00"), "today, 17:00"],
+    [at("2026-12-22", "2026-12-28"), "tomorrow to Mon 28 Dec"],
+    [at("2026-12-29T17:00"), "Tue 29 Dec, 17:00"],
+  ])("%j", (when, words) => {
+    expect(whenInSentence(when, clock)).toBe(words);
+  });
+});
+
 describe("the days something is on", () => {
   it("are in the middle of a sentence, without its times", () => {
     expect(daysInSentence(at("2026-12-21T17:00", "2026-12-21T18:00"), clock)).toBe("today");
@@ -161,13 +172,21 @@ describe("where something went", () => {
 
   it("says the days of what lasts several", () => {
     expect(movedWords(at("2026-12-26", "2026-12-28"), clock)).toBe("is now Sat 26 to Mon 28 Dec");
+    expect(movedWords(at("2026-12-22", "2026-12-28"), clock)).toBe("is now tomorrow to Mon 28 Dec");
+    expect(movedWords(at("2026-12-21T17:00", "2026-12-28T18:00"), clock)).toBe(
+      "is now today, 17:00 to Mon 28 Dec, 18:00",
+    );
   });
 
   it("says the days something is on once its last one changed", () => {
     expect(endWords(at("2026-12-26", "2026-12-28"), clock, true)).toBe(
       "is now Sat 26 to Mon 28 Dec",
     );
+    expect(endWords(at("2026-12-21", "2026-12-28"), clock, true)).toBe(
+      "is now today to Mon 28 Dec",
+    );
     expect(endWords(at("2026-12-26"), clock, true)).toBe("is now only on Sat 26 Dec");
+    expect(endWords(at("2026-12-22"), clock, true)).toBe("is now only tomorrow");
   });
 });
 

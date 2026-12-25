@@ -3,12 +3,15 @@ import type { HostInstance } from "react-native";
 import { choiceBeside } from "./choice-beside";
 import { elementOf } from "./moved-view";
 
-const choices = ["radio", "button"]
+const choices = ["radio", "tab", "option", "gridcell", "button"]
   .map((role) => `[role="${role}"]:not([aria-disabled="true"])`)
   .join();
 
-/** Makes the radio buttons in `group`, and any button among them, one stop for Tab: the one that has
- *  the focus, or else the picked one, or else the first. The arrow keys go from one to another. */
+const stops = ['[aria-checked="true"], [aria-selected="true"]', '[aria-current="date"]', "*"];
+
+/** Makes the choices in `group`, and any button among them, one stop for Tab: the one that has the
+ *  focus, or else the picked one, or else today, or else the first. The arrow keys go from one to
+ *  another. */
 export function useOneStop(group: RefObject<HostInstance | null>) {
   useLayoutEffect(
     () => (group.current ? keepOneStop(elementOf(group.current)) : undefined),
@@ -22,8 +25,7 @@ function keepOneStop(group: HTMLElement): () => void {
     const each = all();
     const stop =
       each.find((choice) => choice === document.activeElement) ??
-      each.find((choice) => choice.getAttribute("aria-checked") === "true") ??
-      each[0];
+      stops.map((kind) => each.find((choice) => choice.matches(kind))).find(Boolean);
     for (const choice of each) {
       const tabIndex = choice === stop ? 0 : -1;
       if (choice.tabIndex !== tabIndex) choice.tabIndex = tabIndex;
@@ -44,7 +46,7 @@ function keepOneStop(group: HTMLElement): () => void {
   changed.observe(group, {
     childList: true,
     subtree: true,
-    attributeFilter: ["aria-checked", "aria-disabled"],
+    attributeFilter: ["aria-checked", "aria-selected", "aria-current", "aria-disabled"],
   });
   group.addEventListener("focusin", settle);
   group.addEventListener("focusout", settle);

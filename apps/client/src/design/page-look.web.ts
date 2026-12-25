@@ -49,9 +49,11 @@ export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "d
     * { -webkit-tap-highlight-color: transparent; }
     ::selection { background-color: color-mix(in srgb, ${colours.focus} 26%, transparent); }
     :focus { outline: none; }
-    :focus-visible:not([tabindex="-1"], input) {
+    :focus-visible:not([tabindex="-1"], input), :focus-visible > [data-ringed] {
       outline: ${lines.focus}px solid ${colours.focus}; outline-offset: ${lines.focus}px;
     }
+    :focus-visible > [data-ringed="close"] { outline-offset: 0; }
+    :focus-visible:has(> [data-ringed]) { outline: none; }
     ${sliders}
     input[type="range"]:focus-visible::-webkit-slider-thumb {
       outline: ${lines.focus}px solid ${colours.focus}; outline-offset: ${lines.focus}px;

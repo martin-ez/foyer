@@ -13,10 +13,14 @@ import { useHolding } from "./holding-context";
 import type { PageRows } from "./place-under";
 import { useSorting } from "./sorting-context";
 
+/** Keeps a finger that rests on a row from picking its words, as a browser would, for a view around
+ *  rows that can be held. */
+export const heldNotPicked = { userSelect: "none", WebkitTouchCallout: "none" } as object;
+
 /** Lets someone take hold of the rows of a page while nothing else is open: a row they rest on
  *  lifts, and letting go of it where it is chooses it. Pictures dragged from outside Foyer drop
- *  between them. None of it happens while it isn't `on`. */
-export function useHolds(paper: Paper, parts: PageParts, on = true) {
+ *  between them. */
+export function useHolds(paper: Paper, parts: PageParts) {
   const holding = useHolding();
   const editor = useEditor();
   const household = useHousehold();
@@ -25,7 +29,6 @@ export function useHolds(paper: Paper, parts: PageParts, on = true) {
   const isBeside = useColumn() !== null;
   const top = edges.top + sizes.bar;
   useEffect(() => {
-    if (!on) return;
     const page: PageRows = {
       paper,
       parts,
@@ -61,5 +64,5 @@ export function useHolds(paper: Paper, parts: PageParts, on = true) {
     return () => {
       for (const stop of stops) stop();
     };
-  }, [on, paper, parts, holding, sorting, editor, household, scale, top, isBeside]);
+  }, [paper, parts, holding, sorting, editor, household, scale, top, isBeside]);
 }

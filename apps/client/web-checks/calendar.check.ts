@@ -16,6 +16,7 @@ import {
 } from "./app";
 import { onlyPhone } from "./browser";
 import { dayFromNow, wordsOf } from "./days";
+import { holdingFingerOn } from "./fingers";
 import { saveScreenshot } from "./screenshot";
 
 const hourTall = 44;
@@ -154,24 +155,22 @@ test(
     const { x, y } = await middleOf(swimming);
     const { width = 0 } = page.viewportSize() ?? {};
 
-    const finger = await fingerOn(page);
-    await finger.down(x, y);
-    await page.waitForTimeout(400);
-    await finger.slideTo(x, y - 2 * hourTall);
-    await finger.up();
+    const finger = await holdingFingerOn(page);
+    await finger.hold({ x, y }, "Leo’s swimming");
+    await finger.slideTo({ x, y: y - 2 * hourTall });
+    await finger.lift();
     await expect(rowOf(page, "Leo’s swimming, 15:00 to 16:00")).toBeVisible();
     await expect(page.getByRole("status")).toContainText("is tomorrow, 15:00, just this once");
     await expect(page.getByRole("button", { name: "Move them all" })).toBeVisible();
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(swimming).toBeVisible();
 
-    await finger.down(x, y);
-    await page.waitForTimeout(400);
-    await finger.slideTo(width - 6, y);
+    await finger.hold({ x, y }, "Leo’s swimming");
+    await finger.slideTo({ x: width - 6, y });
     await expect(titleOf(page, after.title)).toBeVisible();
     await saveScreenshot(page, testInfo, "event-held");
-    await finger.slideTo(x, y);
-    await finger.up();
+    await finger.slideTo({ x, y });
+    await finger.lift();
     await expect(rowOf(page, "Leo’s swimming")).toBeVisible();
     await expect(page.getByRole("status")).toContainText(/is on .*, just this once/);
   },
@@ -214,19 +213,17 @@ test("something held by its lower edge ends later, and Escape leaves it as it wa
   const { x = 0, y = 0, height = 0 } = (await swimming.boundingBox()) ?? {};
   const edge = { x: x + 80, y: y + height - 5 };
 
-  const finger = await fingerOn(page);
-  await finger.down(edge.x, edge.y);
-  await page.waitForTimeout(400);
-  await finger.slideTo(edge.x, edge.y + hourTall);
+  const finger = await holdingFingerOn(page);
+  await finger.hold(edge, "Leo’s swimming");
+  await finger.slideTo({ ...edge, y: edge.y + hourTall });
   await page.keyboard.press("Escape");
-  await finger.up();
+  await finger.lift();
   await expect(titleOf(page, tomorrow.title)).toBeVisible();
   await expect(swimming).toBeVisible();
 
-  await finger.down(edge.x, edge.y);
-  await page.waitForTimeout(400);
-  await finger.slideTo(edge.x, edge.y + hourTall);
-  await finger.up();
+  await finger.hold(edge, "Leo’s swimming");
+  await finger.slideTo({ ...edge, y: edge.y + hourTall });
+  await finger.lift();
   await expect(rowOf(page, "Leo’s swimming, 17:00 to 19:00")).toBeVisible();
 });
 
@@ -261,13 +258,12 @@ test("a task carried to the next day goes there without a time, let go above its
   const { x, y } = await middleOf(plumber);
   const { width = 0 } = page.viewportSize() ?? {};
 
-  const finger = await fingerOn(page);
-  await finger.down(x, y);
-  await page.waitForTimeout(400);
-  await finger.slideTo(width - 6, y);
+  const finger = await holdingFingerOn(page);
+  await finger.hold({ x, y }, "Pay the plumber");
+  await finger.slideTo({ x: width - 6, y });
   await expect(titleOf(page, tomorrow.title)).toBeVisible();
-  await finger.slideTo(x, aboveHours.y);
-  await finger.up();
+  await finger.slideTo({ x, y: aboveHours.y });
+  await finger.lift();
 
   await expect(page.getByRole("button", { name: "Tick Pay the plumber" })).toBeVisible();
 });
@@ -289,14 +285,13 @@ test("a task that loses its time says where it is only while the day's tasks are
   const atHour = rowOf(page, "Ring the bank, 10:00 to 11:00");
   await expect(atHour).toBeVisible();
 
-  const finger = await fingerOn(page);
+  const finger = await holdingFingerOn(page);
   const takeItsTime = async () => {
     await untilNothingMoves(page);
     const { x, y } = await middleOf(atHour);
-    await finger.down(x, y);
-    await page.waitForTimeout(400);
-    await finger.slideTo(x, (await middleOf(titleOf(page, day.title))).y + 60);
-    await finger.up();
+    await finger.hold({ x, y }, "Ring the bank");
+    await finger.slideTo({ x, y: (await middleOf(titleOf(page, day.title))).y + 60 });
+    await finger.lift();
     await expect(atHour).toHaveCount(0);
   };
   const says = page.getByRole("status");
@@ -331,14 +326,13 @@ test(
     const { x, y } = await middleOf(rent);
     const { width = 0 } = page.viewportSize() ?? {};
 
-    const finger = await fingerOn(page);
-    await finger.down(x, y);
-    await page.waitForTimeout(400);
-    await finger.slideTo(width - 6, y + 5 * hourTall);
+    const finger = await holdingFingerOn(page);
+    await finger.hold({ x, y }, "Rent");
+    await finger.slideTo({ x: width - 6, y: y + 5 * hourTall });
     await expect(titleOf(page, after.title)).toBeVisible();
-    await finger.slideTo(x, y + 5 * hourTall);
+    await finger.slideTo({ x, y: y + 5 * hourTall });
     await saveScreenshot(page, testInfo, "bill-held");
-    await finger.up();
+    await finger.lift();
 
     await expect(page.getByRole("status")).toContainText(/“Rent” is due .*, then every month/);
     await expect(rent).toBeVisible();

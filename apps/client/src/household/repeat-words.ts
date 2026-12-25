@@ -23,7 +23,7 @@ import {
   type WhenValue,
   weekdayNames,
 } from "@foyer/shared";
-import { countWords, dateWords, timeWords, weekdayOf, whenWords } from "./date-words";
+import { countWords, dateWords, timeWords, weekdayOf, whenInSentence } from "./date-words";
 import type { Clock } from "./view";
 
 /** When a rule ends, to follow its other words: ", until 21 Mar", ", 10 times", or nothing. */
@@ -93,7 +93,7 @@ export function movedAllWords(item: SeriesItem, when: WhenValue, clock: Clock): 
   const words = repeating ? listedWords(repeating) : "";
   const time = timeWords(timeOf(shownIn(when, clock.timeZone).starts));
   if (/^every [A-Z]/.test(words)) return `is now ${words}${time && `, ${time}`}`;
-  return `is now ${words}, from ${whenWords(when, clock)}`;
+  return `is now ${words}, from ${whenInSentence(when, clock)}`;
 }
 
 /** Words with a capital first, to stand on their own. */
