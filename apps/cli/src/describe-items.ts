@@ -126,6 +126,7 @@ function headOf(item: ItemJson): string {
     ["Repeats", repeat && repeatOf(item)],
     ["Costs", budget && costOf(budget, repeat?.words)],
     ["Still owes", debt && debtWords(debt)],
+    ["Colour", space?.colour],
     ["Done tasks", space?.hidesDone && "left out some time after they're done"],
   ];
   return titled(

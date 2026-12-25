@@ -169,6 +169,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
 }
 
 function RemovedRow({ id, facts }: { id: string; facts: RowFacts }) {
+  const editor = useEditor();
   const household = useHousehold();
   const styles = useStyles();
   const parts = useRowParts(id);
@@ -176,7 +177,7 @@ function RemovedRow({ id, facts }: { id: string; facts: RowFacts }) {
   const isHeading = facts.is === "heading";
   const name = facts.name || (isHeading ? "Heading" : "No name");
   const offer = () =>
-    messages.say(`This draft takes out ${named(name)}`, {
+    messages.sayAbout(editor.lastDoneTo(id), `This draft takes out ${named(name)}`, {
       title: "Put it back",
       go: () => putBackInDraft(household, id),
     });

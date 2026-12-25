@@ -4,12 +4,13 @@ import { randomFrom } from "./random";
 import { watercolour } from "./tokens";
 
 /** What to paint: the seed that decides its shapes, and the colour it's mixed from, as `#RRGGBB`. A
- *  `dab` is one soft blot in the corner, `boost` times as strong, and `core` smaller all around. */
+ *  `dab` is one blot in the corner, `boost` times as strong, whose edge fades as `soft` says for a
+ *  coat. It's `core` smaller but reaches as far down, since a screen's edge can hide its top. */
 export type Painting = {
   seed: string;
   colour: string;
   dark: boolean;
-  dab?: { boost: number; core: number };
+  dab?: { boost: number; core: number; soft: number };
   /** The way it's painted, in place of the one the seed decides. */
   look?: Look;
 };
@@ -32,7 +33,7 @@ export type Coat = {
   edge: number;
   /** How far noise bends its shape. */
   size: number;
-  /** How far its edge fades where the paper is wet. */
+  /** How much further than usual its edge fades where the paper is wet, or less far below 0. */
   soft: number;
   /** How much wetter than the others' its paper is. */
   wetter: number;
@@ -111,7 +112,7 @@ export function compose(painting: Painting, mix: PaintValue, width: number): Com
     },
   };
   if (isDab) {
-    dab(brush, isDab.core);
+    dab(brush, isDab);
   } else {
     const look = painting.look ?? lookFor(seed, mix.variety);
     looks[look](brush);
@@ -324,7 +325,7 @@ export function lookFor(seed: string, variety: number): Look {
   return lookNames[at] ?? "wash";
 }
 
-function dab({ random, ink, add }: Brush, core: number) {
+function dab({ random, ink, add }: Brush, { core, soft }: { core: number; soft: number }) {
   const count = 2 + Math.floor(random() * 2);
   const wide = 0.9 + random() * 0.75;
   const tall = 0.8 + random() * 0.35;
@@ -332,13 +333,14 @@ function dab({ random, ink, add }: Brush, core: number) {
   for (let i = 0; i < count; i++) {
     const deep = ((0.72 - i * 0.12) * (0.88 + random() * 0.24) - core) * 0.68;
     const x = (i ? random() * 0.5 * wide : 0.08) * 0.68;
-    const y = (i ? (random() - 0.35) * 0.35 : -0.04) * 0.68;
+    const y = ((i ? (random() - 0.35) * 0.35 : -0.04) + core * tall) * 0.68;
     add({
       shape: { kind: "oval", x, y, wide: deep * wide, tall: deep * tall, deep, lean },
       strength: 0.38,
       pigments: ink(0),
       edge: 0,
       size: 0.55,
+      soft,
     });
   }
 }

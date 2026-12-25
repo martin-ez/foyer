@@ -4,8 +4,9 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { homedir, hostname } from "node:os";
 import path from "node:path";
-import { text } from "node:stream/consumers";
+import { buffer } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
+import { asJpeg } from "./jpeg-maker.ts";
 import { run } from "./run.ts";
 import type { Kept, Surroundings } from "./surroundings.ts";
 
@@ -28,7 +29,8 @@ async function thisComputer(): Promise<Surroundings> {
     print: (words) => process.stdout.write(`${words}\n`),
     note: (words) => process.stderr.write(`${words}\n`),
     kept: { read: readKept, write: writeKept, forget: () => rm(keptAt(), { force: true }) },
-    readText: (file) => (file === "-" ? text(process.stdin) : readFile(file, "utf8")),
+    readFile: (file) => (file === "-" ? buffer(process.stdin) : readFile(file)),
+    asJpeg,
     saveNew,
     openInBrowser,
     wait: (seconds) => sleep(seconds * 1000),

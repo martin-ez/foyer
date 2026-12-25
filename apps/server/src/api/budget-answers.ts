@@ -7,39 +7,19 @@ import {
   amountDecimal,
   type BudgetReading,
   type DocumentRow,
-  type DraftMark as Drafted,
   dayIn,
   documentRows,
   dueBetween,
   everyBudgetKind,
   type LaidDraft,
-  layDraft,
   openDrafts,
-  placeInBudget,
-  readBudget,
 } from "@foyer/shared";
-import {
-  type BudgetRowSchema,
-  type BudgetSchema,
-  type BudgetService,
-  type DraftChangeSchema,
-  DraftMark,
-  type DraftSchema,
-  type EarlierPlanSchema,
-} from "@foyer/shared/gen/foyer/api/v1/budget_pb";
-import { BudgetKind } from "@foyer/shared/gen/foyer/api/v1/document_pb";
-import {
-  type DebtStatement,
-  BudgetKind as StoredBudgetKind,
-} from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import type {
-  BudgetDraft,
-  BudgetDraftChange,
-  BudgetVersion,
-} from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import type { BudgetService, DraftChangeSchema } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
+import type { DebtStatement } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { BudgetHeld, MemberView } from "../member-view";
 import { type Answers, CallRefusal } from "./answering";
 import { checkDay } from "./asked-dates";
+import { budgetWriting } from "./budget-writing";
 import {
   budgetKinds,
   describeDated,
@@ -47,12 +27,25 @@ import {
   describeLine,
   describePlace,
   describeRow,
-  ratePercent,
 } from "./describing";
-import { itemWith } from "./finding";
+import {
+  debtWith,
+  describeBudget,
+  describeDraft,
+  describePlan,
+  describeStatement,
+  lay,
+  madeAt,
+  marksOf,
+  openWith,
+  readPlan,
+  sumsOf,
+} from "./describing-budget";
 
 /** How the household answers `BudgetService`. */
 export const budgetAnswers: Answers<typeof BudgetService> = {
+  ...budgetWriting,
+
   get({ kind, draftId }, { view }) {
     if (draftId === "") return { budget: describeBudget(view, readPlan(view), { kind }) };
     const { draft, laid, drafted, reading } = openWith(view, draftId);
@@ -80,22 +73,14 @@ export const budgetAnswers: Answers<typeof BudgetService> = {
   },
 
   listStatements({ itemId }, { view }) {
-    const debt = itemWith(view, itemId);
-    if (debt.budget?.kind !== StoredBudgetKind.DEBT) {
-      throw new CallRefusal(Code.FailedPrecondition, "This isn't a debt, so it has no statements.");
-    }
+    const debt = debtWith(view, itemId);
     return {
       debt: describeItem(view, debt),
       currency: view.currency,
       statements: view
         .statementsOf(itemId)
         .sort(bySetting)
-        .map(({ id, on, balance, rate, setBy }) => ({
-          ...{ id, on },
-          balance: amountDecimal(balance, view.currency),
-          rate: rate === undefined ? "" : ratePercent(rate),
-          setBy: view.nameOf(setBy),
-        })),
+        .map((statement) => describeStatement(view, statement)),
     };
   },
 
@@ -138,16 +123,6 @@ export const budgetAnswers: Answers<typeof BudgetService> = {
   },
 };
 
-type Row = MessageInitShape<typeof BudgetRowSchema>;
-
-type Marks = LaidDraft["marks"];
-
-const marksOf: Record<Drafted, DraftMark> = {
-  added: DraftMark.ADDED,
-  changed: DraftMark.CHANGED,
-  removed: DraftMark.REMOVED,
-};
-
 function daysAsked(from: string, last: string): { from: string; to: string } {
   for (const day of [from, last]) if (day !== "") checkDay(day);
   const to = last || addDays(from, 14);
@@ -164,80 +139,6 @@ function daysAsked(from: string, last: string): { from: string; to: string } {
     );
   }
   return { from, to };
-}
-
-function readPlan(view: MemberView): BudgetReading {
-  return readBudget(view.budget.id, view.budgetHeld, view.clock.today);
-}
-
-function lay(view: MemberView, draftId: string, changes: BudgetDraftChange[]): LaidDraft {
-  return layDraft(view.budget.id, view.budgetHeld, draftId, changes, view.clock.today);
-}
-
-function openWith(view: MemberView, draftId: string) {
-  const [draft] = openDrafts(view.read("budgetDraft", "budget_drafts.id = ?2", draftId));
-  if (!draft) {
-    throw new CallRefusal(Code.NotFound, `There's no open draft with the id “${draftId}”.`);
-  }
-  const changes = view.read("budgetDraftChange", "budget_draft_changes.draft_id = ?2", draftId);
-  const laid = lay(view, draftId, changes);
-  const drafted = view.withBudget(laid);
-  const removed = new Set([...laid.marks].flatMap(([id, mark]) => (mark === "removed" ? id : [])));
-  const reading = readBudget(view.budget.id, laid, view.clock.today, removed);
-  return { draft, laid, drafted, reading };
-}
-
-function describeBudget(
-  view: MemberView,
-  reading: BudgetReading,
-  { kind = BudgetKind.UNSPECIFIED, marks = new Map() }: { kind?: BudgetKind; marks?: Marks },
-): MessageInitShape<typeof BudgetSchema> {
-  const cash = (amount: number) => amountDecimal(amount, view.currency);
-  const sections = reading.sections.map((section) => ({
-    kind: budgetKinds[section.kind],
-    monthly: cash(section.sum),
-    rows: section.rows.map((row): Row => {
-      const mark = marks.get(row.id);
-      return {
-        row:
-          row.is === "item"
-            ? { case: "item", value: describeItem(view, row.item) }
-            : { case: "heading", value: describeLine(view, row.line) },
-        monthly: cash(monthlyOf(reading, row)),
-        ...(mark ? { mark: marksOf[mark] } : {}),
-      };
-    }),
-  }));
-  return {
-    on: view.clock.today,
-    currency: view.currency,
-    sums: sumsOf(view, reading),
-    sections: sections.filter((section) => !kind || section.kind === kind),
-  };
-}
-
-function monthlyOf(reading: BudgetReading, row: DocumentRow): number {
-  const own = (id: string) => reading.monthly.get(id) ?? 0;
-  if (row.is === "item") return own(row.id);
-  const { rows = [] } = placeInBudget(reading, row.id) ?? {};
-  return rows.reduce((sum, { id }) => sum + own(id), 0);
-}
-
-function sumsOf(view: MemberView, { income, out }: BudgetReading) {
-  const cash = (amount: number) => amountDecimal(amount, view.currency);
-  return { income: cash(income), out: cash(out), left: cash(income - out) };
-}
-
-function describeDraft(
-  view: MemberView,
-  { id, name, madeBy, madeAt }: BudgetDraft,
-  { changes, dropped }: LaidDraft,
-): MessageInitShape<typeof DraftSchema> {
-  return {
-    ...{ id, name, changes, dropped },
-    madeBy: view.nameOf(madeBy),
-    ...(madeAt ? { madeAt } : {}),
-  };
 }
 
 function changesIn(
@@ -280,22 +181,6 @@ function rowsHeld({ items, lines }: BudgetHeld): Map<string, DocumentRow> {
     ...lines.map((line) => ({ is: "line" as const, id: line.id, position: line.position, line })),
   ];
   return new Map(rows.map((row) => [row.id, row]));
-}
-
-function describePlan(
-  view: MemberView,
-  version: BudgetVersion,
-): MessageInitShape<typeof EarlierPlanSchema> {
-  return {
-    id: version.id,
-    untilDraft: version.draftName,
-    ...(version.madeAt ? { until: version.madeAt } : {}),
-    changedBy: view.nameOf(version.madeBy),
-  };
-}
-
-function madeAt({ madeAt }: BudgetVersion): number {
-  return madeAt ? timestampMs(madeAt) : 0;
 }
 
 function bySetting(one: DebtStatement, other: DebtStatement): number {

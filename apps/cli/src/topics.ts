@@ -12,15 +12,17 @@ export const topics: readonly Topic[] = [
 - Check who sees something before you repeat it. “Only you see it” means the others in the household don't, and may not be meant to, as with a present.
 - What your member can't see answers as if it didn't exist, and a link to it reads “Something private”. Say you didn't find it, not that it's hidden.
 - What you write, change or tick shows to the others as your member's own doing. Do what you were asked, and ask before you go further, above all before deleting something you didn't make.
-- Check where something goes before you write it. What's in a shared space is seen by everyone at once, and every answer to adding or moving something says who sees it.
+- Check where something goes before you write it. What's in a shared space or in the Budget is seen by everyone at once. The answer to adding or moving an item, a line or a space says who sees it.
 - People may be writing in the same document. Change the lines you mean to, rather than deleting and writing a document again. When someone is writing in a line, leave it to them. Words that stop halfway may be theirs, still being written: add a line beside them, rather than finish them.
+- The Budget's plan counts for everyone, so try changes out in a draft, and leave it to people to make it the plan: foyer budget says how.
+- You can't share a space by yourself. foyer space share gives a link where your member confirms it: hand it over, and don't open it for them.
 - To make several things, add them together: foyer line add --file writes a whole Markdown text, with its tasks, as one action that can be undone at once.
 - If something went wrong, foyer history undo takes it back. Say so to whoever asked you.
 - Say which day you mean. foyer calendar today says what day it is for the household, which may not be the day where you run.
 - Use --json when a program reads the answer, and the plain words when you do. They come from the same call.
 - When a command fails, do what it says to run next. When today's share is used up, stop until the time it gives.
 
-foyer help documents, foyer help dates and foyer help repeats say how to read the answers and write what's in them, and foyer budget what the Budget is.`,
+foyer help sharing says who sees what, and what can't be taken back. foyer help documents, foyer help dates and foyer help repeats say how to read the answers and write what's in them, and foyer budget what the Budget is.`,
   },
   {
     name: "documents",
@@ -31,7 +33,7 @@ foyer help documents, foyer help dates and foyer help repeats say how to read th
 - “-” starts a bullet, and “1.” a number.
 - “- [ ]” starts a task to do, and “- [x]” one that's done.
 - “▸” starts anything else that opens: a page, an event, a bill or a space.
-- “![words]” is a picture and its caption. foyer line download saves it.
+- “![words]” is a picture and its caption. foyer line download saves it, and foyer line add --picture adds one.
 
 After an item come its details, with “·” between them. “Holds more” means its own document isn't empty: open it with foyer item show and its id.
 
@@ -46,6 +48,23 @@ To change something, name it by its id: a task, a page or an event with foyer it
 A document doesn't nest its lines. What belongs together goes under a heading, or inside an item: add to it with --in and its id.
 
 Ids never change, even when something is moved or renamed, or when a line is turned into a task or a page.`,
+  },
+  {
+    name: "sharing",
+    does: "Who sees what in a household, and how something comes to be seen by everyone.",
+    text: `Who sees something is decided by its space, and by nothing else. Everyone in the household sees a shared space with all that's in it, and only whoever made it sees any other. There's nothing between the two, and no way to show something to only some people.
+
+- A new space, from foyer space add, is seen only by you. So is your Inbox, which can never be shared.
+- The Budget, with its drafts and earlier plans, is seen by everyone, and so is the paint.
+- Your other Google calendars show in Foyer only to you.
+
+What a command puts in a shared space, or moves there, is seen by everyone at once, and its answer says so. foyer history undo takes it back, but not from whoever saw it meanwhile. If you aren't sure that something is meant for the others, ask first.
+
+Sharing a whole space is the one thing that can't be taken back, so no command does it. foyer space share changes nothing: it gives a link that opens the space in Foyer, with the question whether to share it. Give the link to your member, who confirms there. Until then the space stays as it was, however often you ask. foyer space list says whether it's shared yet.
+
+Only whoever made a space can share it. A shared one stays shared: to have something seen only by you again, move it to a space that's yours, with foyer item move.
+
+What you can't see answers as if it didn't exist, in every command. In a shared document, a link to it reads “Something private”.`,
   },
   {
     name: "dates",
@@ -96,7 +115,7 @@ Things in the Budget repeat as well, by how often they're paid. A budget, which 
     does: "How much a program can do in a day, and how to use less of it.",
     text: `The household's Foyer runs on a free plan with limits for each day. So that programs can't use up what people need, all those connected to it share a small part of each day: 5,000 requests, 1,000,000 rows read and 20,000 rows written.
 
-Each command is one request, however many ids it takes, and foyer history undo without an id is two. Opening something reads a few hundred rows at most, while a day, a week, a month, the Budget and a search read more, since they go through everything that could be in them. foyer household usage says how much of the share is used.
+Each command is one request, however many ids it takes. foyer history undo without an id is two, and so is adding a picture. Opening something reads a few hundred rows at most, while a day, a week, a month, the Budget and a search read more, since they go through everything that could be in them. foyer household usage says how much of the share is used.
 
 - Write a document at once with foyer line add --file, and not line by line. Do the same thing to several items by giving one command all their ids.
 - Ask once and keep the answer. One foyer calendar month costs about as much as one foyer calendar day.
@@ -118,6 +137,14 @@ An action stays when undoing it would undo what someone did since:
 - Someone wrote in a document you added, or ticked a task you added.
 - Someone is writing in one of its lines now. Try again in a minute.
 - A later action of yours changed the same thing. Undo that one first: the refusal gives its id.
+
+Some things can't be undone from here at all:
+
+- A space you made stays, since spaces are never deleted. Archive it with foyer space archive.
+- foyer calendar google connect, disconnect, show and hide aren't in the list. Each is taken back by its opposite, except that disconnecting loses the guests, places and reminders added in Google.
+- foyer space share is only a question, so there's nothing to undo.
+
+Undoing a draft that became the plan puts the plan back as it was, as long as nothing in it changed since. The draft then stays among the earlier plans.
 
 Nothing is undone in part. When an action stays, all of it does, and the refusal says why. An action that's undone stays in the list, marked as undone, and can't be done again except by running its command again.
 

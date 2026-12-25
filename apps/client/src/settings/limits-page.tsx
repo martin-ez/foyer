@@ -1,10 +1,10 @@
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { Words } from "../design/words";
 import { PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
-import { LimitBar } from "./settings-page";
+import { LimitBar, Note } from "./settings-page";
 import { allLimits, whenWords } from "./usage";
 import { usageReading } from "./usage-of-household";
 
@@ -24,7 +24,10 @@ export function LimitsPage() {
       {usage ? (
         <View style={styles.limits}>
           {allLimits(usage).map((limit) => (
-            <LimitBar key={limit.name} limit={limit} />
+            <Fragment key={limit.name}>
+              <LimitBar limit={limit} />
+              <Note>{limit.note}</Note>
+            </Fragment>
           ))}
           <Words kind="detail" style={styles.when}>
             {whenWords(usage)}

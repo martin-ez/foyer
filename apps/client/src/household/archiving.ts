@@ -17,7 +17,7 @@ export function archiveSpace(
   places.goTo([{ id: "today", way: "place" }]);
   const done = editor.setSpaceArchived(spaceId, true);
   if (!done) return;
-  messages.say(archivedWords(household, spaceId), () => {
+  messages.sayAbout(spaceId, archivedWords(household, spaceId), () => {
     editor.takeBack(done);
     if (!household.isArchived(spaceId)) places.goTo([{ id: spaceId, way: "place" }]);
   });

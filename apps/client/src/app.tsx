@@ -19,6 +19,7 @@ import { thisBrowser } from "./frame/this-browser";
 import type { Trail } from "./frame/trail";
 import { addToInbox } from "./household/adding";
 import { bringBack } from "./household/archiving";
+import { askedToShare, sharingAddress } from "./household/asked-to-share";
 import { followClock } from "./household/follow-clock";
 import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
@@ -27,6 +28,7 @@ import { useHouseholdsPaint } from "./household/households-paint";
 import { besideOf, type HouseholdLibrary, libraryOf } from "./household/library";
 import { OpenedLately } from "./household/opened-lately";
 import { running } from "./household/running";
+import { askToShare } from "./household/sharing";
 import { Holding } from "./moving/holding";
 import { HoldingContext } from "./moving/holding-context";
 import { Sorting } from "./moving/sorting";
@@ -54,7 +56,7 @@ const withoutGoogle = signInWithoutGoogle;
 let wayTo: (id: string) => Trail | null = () => null;
 
 /** The app: the household's pages for whoever is signed in, or the way to sign in. At the address
- *  that connects an app, it asks whether to first. */
+ *  that connects an app, or the one that shares a space, it asks whether to first. */
 export function App() {
   const dark = isDark(useStore(look), useColorScheme() === "dark");
   return (
@@ -76,6 +78,8 @@ function Opened() {
   const { session, check, signIn, signOut } = useSession();
   const [round, setRound] = useState(0);
   const [connecting, setConnecting] = useState(askedToConnect);
+  const [sharing, setSharing] = useState(askedToShare);
+  const sharingAsked = useCallback(() => setSharing(null), []);
   const leave = useCallback(async () => {
     await signOut();
     openedLately.forget();
@@ -96,10 +100,21 @@ function Opened() {
       return (
         <SignInPage
           problem={session.problem}
-          reason={connecting === null ? undefined : "Sign in to connect an app."}
+          reason={
+            connecting !== null
+              ? "Sign in to connect an app."
+              : sharing !== null
+                ? "Sign in to share a space."
+                : undefined
+          }
           goesOn="Sign in with Google"
           onPress={() => {
-            const address = connecting === null ? whereToReturn() : connectAddress(connecting);
+            const address =
+              connecting !== null
+                ? connectAddress(connecting)
+                : sharing !== null
+                  ? sharingAddress(sharing)
+                  : whereToReturn();
             return signIn(() => signInHere(address));
           }}
           onWithoutGoogle={withoutGoogle && (() => signIn(withoutGoogle))}
@@ -112,6 +127,8 @@ function Opened() {
         <InStep
           key={`${session.member.id} ${round}`}
           memberId={session.member.id}
+          sharing={sharing}
+          onSharingAsked={sharingAsked}
           onEnded={() => check().then(() => setRound((before) => before + 1))}
           signOut={leave}
         />
@@ -126,10 +143,14 @@ function whereToReturn(): string {
 
 function InStep({
   memberId,
+  sharing,
+  onSharingAsked,
   onEnded,
   signOut,
 }: {
   memberId: string;
+  sharing: string | null;
+  onSharingAsked: () => void;
   onEnded: () => void;
   signOut: () => Promise<void>;
 }) {
@@ -168,7 +189,13 @@ function InStep({
   return (
     <HouseholdContext value={household}>
       <HouseholdsPaint>
-        <Ready household={household} sync={sync} pages={library} />
+        <Ready
+          household={household}
+          sync={sync}
+          pages={library}
+          sharing={sharing}
+          onSharingAsked={onSharingAsked}
+        />
       </HouseholdsPaint>
     </HouseholdContext>
   );
@@ -182,10 +209,14 @@ function Ready({
   household,
   sync,
   pages,
+  sharing,
+  onSharingAsked,
 }: {
   household: Household;
   sync: Sync;
   pages: HouseholdLibrary;
+  sharing: string | null;
+  onSharingAsked: () => void;
 }) {
   wayTo = pages.wayTo;
   places ??= new Places(thisBrowser, openThings, (id) => wayTo(id), besideOf);
@@ -217,6 +248,11 @@ function Ready({
       for (const stop of stops) stop();
     };
   }, [editor, holding, sorting, household]);
+  useEffect(() => {
+    if (sharing === null) return;
+    askToShare(household, editor, sharing);
+    onSharingAsked();
+  }, [household, editor, sharing, onSharingAsked]);
   return (
     <EditorContext value={editor}>
       <HoldingContext value={holding}>

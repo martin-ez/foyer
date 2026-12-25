@@ -8,11 +8,15 @@ export type Answered = {
 /** Makes a request, as `fetch` does. */
 export type Fetch = (
   address: string,
-  init: { method: string; headers: Record<string, string>; body: string },
+  init: { method: string; headers: Record<string, string>; body: string | Uint8Array },
 ) => Promise<Answered>;
 
 /** The key a computer keeps, and the address of the Foyer it's for. */
 export type Kept = { address: string; key: string };
+
+/** How to make a JPEG: with how many pixels at most on its longest side, never more than the picture
+ *  has, and its quality, from 0 to 1. */
+export type JpegMade = { longest: number; quality: number };
 
 /** What the command uses of the computer it runs on. */
 export type Surroundings = {
@@ -28,8 +32,11 @@ export type Surroundings = {
   note(text: string): void;
   /** Where the computer keeps its key. */
   kept: { read(): Promise<Kept | null>; write(kept: Kept): Promise<void>; forget(): Promise<void> };
-  /** The text in a file, or what's piped into the command when it's called "-". */
-  readText(file: string): Promise<string>;
+  /** What's in a file, or what's piped into the command when it's called "-". */
+  readFile(file: string): Promise<Uint8Array>;
+  /** Makes a picture an upright JPEG on white, without what its camera noted in it. Fails with a
+   *  `Failure` when the computer can't. */
+  asJpeg(picture: Uint8Array, made: JpegMade): Promise<Uint8Array>;
   /** Writes a file, unless there's one by that name already, and says whether it did. */
   saveNew(file: string, bytes: Uint8Array): Promise<boolean>;
   /** Opens a page in the computer's browser, and says whether it could. */

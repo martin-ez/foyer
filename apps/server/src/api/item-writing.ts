@@ -383,7 +383,7 @@ function changeable(view: MemberView, id: string): Item {
   if (!item.budget) return item;
   throw new CallRefusal(
     Code.FailedPrecondition,
-    `${nameOf(view, item)} is part of the Budget's plan, where only bills can be ticked for now.`,
+    `${nameOf(view, item)} is part of the Budget, and changes only there. Here, a bill can be ticked.`,
   );
 }
 

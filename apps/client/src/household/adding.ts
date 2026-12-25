@@ -14,5 +14,6 @@ export function addToInbox(editor: Editor, household: Household, typed: string) 
   const added = editor.make(
     ...addTask({ id: inbox.id, rows: view.rowsIn(inbox.id) }, title).changes,
   );
-  if (added) messages.say(`${named(title)} is in your Inbox`, () => editor.takeBack(added));
+  if (added)
+    messages.sayAbout(added, `${named(title)} is in your Inbox`, () => editor.takeBack(added));
 }

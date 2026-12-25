@@ -5,11 +5,12 @@ import {
   menuOf,
   openApp,
   openMenu,
+  reopenWithTextOf,
   titleOf,
   untilNothingMoves,
   wayBackFrom,
 } from "./app";
-import { oneViewport } from "./browser";
+import { oneViewport, onlyPhone } from "./browser";
 import { apartFrom, stillTopOf, untilPainted, visible } from "./painted";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
@@ -17,6 +18,31 @@ import { housemate, member, signIn } from "./sign-in";
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
+
+async function answerNearLimits(page: Page): Promise<() => number> {
+  let asked = 0;
+  await page.route("**/foyer.documents.v1.UsageService/GetUsage", (route) => {
+    asked += 1;
+    const nextMidnight = new Date();
+    nextMidnight.setUTCHours(24, 0, 0, 0);
+    return route.fulfill({
+      json: {
+        requests: { used: "92400", limit: "100000" },
+        saves: { used: "9400", limit: "100000" },
+        reads: { used: "640000", limit: "5000000" },
+        storage: { used: "1540000000", limit: "5000000000" },
+        pictures: { used: "1260000000", limit: "1500000000" },
+        liveUpdates: { used: "6900", limit: "33333" },
+        connections: { used: "640", limit: "5000" },
+        picturesRead: { used: "12", limit: "200" },
+        searchByMeaning: { used: "10000", limit: "10000" },
+        readAt: new Date().toISOString(),
+        limitsLiftAt: nextMidnight.toISOString(),
+      },
+    });
+  });
+  return () => asked;
+}
 
 const signInButton = (page: Page) => page.getByRole("button", { name: "Sign in with Google" });
 
@@ -54,26 +80,7 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
   page,
 }, testInfo) => {
   await openApp(page);
-  let asked = 0;
-  await page.route("**/foyer.documents.v1.UsageService/GetUsage", (route) => {
-    asked += 1;
-    const nextMidnight = new Date();
-    nextMidnight.setUTCHours(24, 0, 0, 0);
-    return route.fulfill({
-      json: {
-        requests: { used: "92400", limit: "100000" },
-        saves: { used: "9400", limit: "100000" },
-        reads: { used: "640000", limit: "5000000" },
-        storage: { used: "1540000000", limit: "5000000000" },
-        pictures: { used: "1260000000", limit: "1500000000" },
-        liveUpdates: { used: "6900", limit: "33333" },
-        connections: { used: "640", limit: "5000" },
-        picturesRead: { used: "12", limit: "200" },
-        readAt: new Date().toISOString(),
-        limitsLiftAt: nextMidnight.toISOString(),
-      },
-    });
-  });
+  const asked = await answerNearLimits(page);
   await page.reload();
   await expect(titleOf(page, "Today")).toBeVisible();
   await openMenu(page);
@@ -93,12 +100,32 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(page.getByText("92,400 of 100,000")).toBeVisible();
   await expect(page.getByText("12 of 200 pictures")).toBeVisible();
+  await expect(page.getByText("10,000 of 10,000 in the last 24 hours")).toBeVisible();
+  await expect(page.getByText(/Search finds only words until room comes back\.$/)).toBeVisible();
   await expect(page.getByText("1.3 GB of 1.5 GB")).toBeVisible();
   await expect(page.getByText(/^Read at \d+:\d\d, a few minutes behind\./)).toBeVisible();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "limits-near-limit");
-  expect(asked).toBe(1);
+  expect(asked()).toBe(1);
 });
+
+test(
+  "in the largest text, how much Search used can be read whole on a phone",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await openApp(page);
+    await answerNearLimits(page);
+    await goTo(page, "Settings");
+    await page.getByRole("link", { name: "All limits" }).click();
+    await reopenWithTextOf(page, 32, "All limits");
+    const search = page.getByRole("meter", { name: "Search" });
+    await search.scrollIntoViewIfNeeded();
+    for (const words of ["Search", "10,000 of 10,000 in the last 24 hours"]) {
+      await expect(search.getByText(words)).toBeInViewport({ ratio: 1 });
+    }
+    await saveScreenshot(page, testInfo, "limits-largest-text");
+  },
+);
 
 test("light or dark is kept on the device, whatever the device is", async ({ page }, testInfo) => {
   const dark = () => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);

@@ -42,7 +42,13 @@ function DraftsList({ onClose }: { onClose: () => void }) {
     does();
   };
   return (
-    <PageCard role="group" label="Drafts and earlier plans" style={styles.card} onClose={onClose}>
+    <PageCard
+      role="group"
+      label="Drafts and earlier plans"
+      style={styles.card}
+      inside={styles.inCard}
+      onClose={onClose}
+    >
       {drafts.map((each) => (
         <ListedRow
           key={each.id}
@@ -124,8 +130,8 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     right: spacing.beside,
     width: grow(300),
     maxWidth: "94%",
-    padding: spacing.close,
   },
+  inCard: { padding: spacing.close },
   listed: {
     paddingVertical: grow(8),
     paddingHorizontal: spacing.edge,

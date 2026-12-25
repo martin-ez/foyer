@@ -19,7 +19,7 @@ export function firstScreen(): string {
   foyer auth login          Connect this computer, if it isn't yet
   foyer <command> --help    What a command does, with examples and their answers
   foyer help agents         How to work well in someone's household
-  foyer help <guide>        ${guides()}
+  foyer help <guide>        ${wrap(guides(), " ".repeat(28)).trimStart()}
   foyer help --all --json   Every command and option at once, for tools`,
     `Every command takes --json, to answer in JSON. Exit codes tell failures apart:
 ${fill(exitCodesInWords(), "  ")}`,

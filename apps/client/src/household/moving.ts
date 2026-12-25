@@ -41,7 +41,7 @@ export function moveOnCalendar(
       ? endWords(when, clock.get(), isOnDays(before))
       : movedWords(when, clock.get());
   const undo = () => doing.takeBack(done);
-  if (!changesOneDate(item)) return messages.say(`${name} ${words}`, undo);
+  if (!changesOneDate(item)) return messages.sayAbout(done, `${name} ${words}`, undo);
   const moveThemAll = () => {
     const now = household.view.get();
     const series = now.item(id);
@@ -49,12 +49,13 @@ export function moveOnCalendar(
     const all = series ? doing.make(...moveAll(series, known, occurrence, when)) : null;
     if (!all) return;
     const after = household.view.get().item(id) ?? item;
-    messages.say(`${name} ${movedAllWords(after, when, clock.get())}`, () => {
+    messages.sayAbout(all, `${name} ${movedAllWords(after, when, clock.get())}`, () => {
       doing.takeBack(all);
       undo();
     });
   };
-  messages.say(
+  messages.sayAbout(
+    done,
     `${name} ${words}, just this once`,
     { title: "Move them all", go: moveThemAll },
     undo,

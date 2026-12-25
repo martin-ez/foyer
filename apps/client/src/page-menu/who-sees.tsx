@@ -8,8 +8,8 @@ import { Picture } from "../design/picture";
 import { Radio, RadioGroup } from "../design/radio";
 import { Words } from "../design/words";
 import { useHousehold, useView } from "../household/household-context";
-import { spaceName } from "../household/item-facts";
 import { joinedNames } from "../household/people";
+import { sharingWords } from "../household/sharing";
 import { holdsOf } from "../sync/rows";
 import { useEditor } from "../writing/editor-context";
 import { MenuList, MenuPart } from "./page-menu";
@@ -21,7 +21,7 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
   const household = useHousehold();
   const styles = useStyles();
   const [asks, setAsks] = useState(false);
-  const { shared, holds, isMine, owner, others, name } = useView((view) => {
+  const { shared, holds, isMine, owner, others } = useView((view) => {
     const { space } = view.item(spaceId) ?? {};
     return {
       shared: space?.shared ?? false,
@@ -29,7 +29,6 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
       isMine: space?.ownerId === household.memberId,
       owner: household.nameOf(space?.ownerId ?? ""),
       others: household.others,
-      name: spaceName(view, spaceId),
     };
   });
   const isAsking = asks && !shared;
@@ -75,8 +74,7 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
       {isAsking ? (
         <MenuList>
           <Asking
-            title={`${joinedNames(others) || "Everyone"} will see everything in “${name}”`}
-            words="After that, it can’t be made private again."
+            {...sharingWords(household, spaceId)}
             onStay={() => setAsks(false)}
             onShare={share}
           />
@@ -119,11 +117,11 @@ function Choice({
 function Asking({
   title,
   words,
+  stay,
+  share,
   onStay,
   onShare,
-}: {
-  title: string;
-  words: string;
+}: ReturnType<typeof sharingWords> & {
   onStay: () => void;
   onShare: () => void;
 }) {
@@ -136,10 +134,10 @@ function Asking({
       <Words kind="happens">{words}</Words>
       <View style={styles.buttons}>
         <View style={styles.button}>
-          <Button title="Keep it private" snug onPress={onStay} />
+          <Button title={stay} snug onPress={onStay} />
         </View>
         <View style={styles.button}>
-          <Button title="Share it" main snug onPress={onShare} />
+          <Button title={share} main snug onPress={onShare} />
         </View>
       </View>
     </View>

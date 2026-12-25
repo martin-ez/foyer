@@ -10,6 +10,7 @@ import {
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../../src/fake-google";
+import { backendUrl, requestBackend } from "../backend";
 import { type ChangeInit, change, Device, itemCreate, makeSpace, theStore } from "../device";
 import { Account, allScopes, work } from "../google";
 import { type SignedIn, signIn } from "../open-app";
@@ -231,6 +232,79 @@ describe("Google Calendar", () => {
   });
 });
 
+describe("connecting Google Calendar", () => {
+  async function followed(address: string): Promise<string> {
+    const asked = new URL(address).searchParams;
+    const code = fakeGoogle.codeFor(asked.get("login_hint") ?? "", asked.get("scope") ?? "");
+    const back = new URLSearchParams({ state: asked.get("state") ?? "", code });
+    const { pathname } = new URL(asked.get("redirect_uri") ?? "");
+    const response = await requestBackend(`${backendUrl}${pathname}?${back}`);
+    await work();
+    return response.headers.get("Location") ?? "";
+  }
+
+  it("gives an address where the member connects it, and changes nothing by itself", async () => {
+    const mine = await calendarOf(alex);
+    const { address } = await mine.connectGoogle({});
+    expect((await mine.getGoogle({})).state).toBe(GoogleState.OFF);
+
+    expect(await followed(address)).toMatch(/\/new\/settings$/);
+    expect((await mine.getGoogle({})).state).toBe(GoogleState.CONNECTED);
+    expect((await (await calendarOf(sam)).getGoogle({})).state).toBe(GoogleState.OFF);
+  });
+
+  it("is turned off with the calendars it showed", async () => {
+    const mine = await calendarOf(alex);
+    expect((await refusalOf(mine.disconnectGoogle({})))?.code).toBe(Code.FailedPrecondition);
+    await showWorkCalendar();
+
+    await mine.disconnectGoogle({});
+    await work();
+
+    expect(await mine.getGoogle({})).toMatchObject({ state: GoogleState.OFF, showing: [] });
+    expect([...fakeGoogle.calendars.values()].some(({ madeByFoyer }) => madeByFoyer)).toBe(false);
+  });
+});
+
+describe("the member's other Google calendars", () => {
+  it("show and hide by their name or id", async () => {
+    const account = new Account(alexes);
+    const school = fakeGoogle.addOtherCalendar(account.subject, "School");
+    fakeGoogle.addOtherCalendar(account.subject, "Work");
+    await account.connect();
+    const mine = await calendarOf(alex);
+    const showing = async () => (await mine.getGoogle({})).showing;
+
+    const { calendar } = await mine.setOther({ calendar: "work", shown: true });
+    expect(calendar).toMatchObject({ name: "Work", shown: true });
+    await mine.setOther({ calendar: school, shown: true });
+    await mine.setOther({ calendar: school, shown: true });
+    expect(await showing()).toEqual(["School", "Work"]);
+
+    expect((await mine.setOther({ calendar: "Work", shown: false })).calendar?.shown).toBe(false);
+    await mine.setOther({ calendar: "Work", shown: false });
+    expect(await showing()).toEqual(["School"]);
+  });
+
+  it("have to be in their account, and be called by their id when two share a name", async () => {
+    const account = new Account(alexes);
+    const [one, other] = ["Work", "Work"].map((name) =>
+      fakeGoogle.addOtherCalendar(account.subject, name),
+    );
+    const mine = await calendarOf(alex);
+    const show = (calendar: string) => refusalOf(mine.setOther({ calendar, shown: true }));
+    expect((await show("Work"))?.code).toBe(Code.FailedPrecondition);
+    await account.connect();
+
+    expect((await show("Sports"))?.code).toBe(Code.NotFound);
+    expect((await show(""))?.code).toBe(Code.InvalidArgument);
+    const both = await show("Work");
+    expect(both?.code).toBe(Code.InvalidArgument);
+    expect(both?.message).toContain(`${one}, ${other}`);
+    expect(await show(other ?? "")).toBeNull();
+  });
+});
+
 it("answers nobody without a key", async () => {
   const calendar = programWithoutKey(CalendarService);
   const calls = [
@@ -238,6 +312,9 @@ it("answers nobody without a key", async () => {
     calendar.getRange({ range: DAY }),
     calendar.getGoogle({}),
     calendar.listOthers({}),
+    calendar.connectGoogle({}),
+    calendar.disconnectGoogle({}),
+    calendar.setOther({ calendar: "Work" }),
   ];
   const refused = await Promise.all(calls.map(refusalOf));
   expect(refused.every((why) => why?.code === Code.Unauthenticated)).toBe(true);

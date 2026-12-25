@@ -282,7 +282,7 @@ export class Household {
   }
 
   #sayArchived({ id, title }: Item) {
-    messages.say(`${named(title)} is archived`, {
+    messages.sayAbout(id, `${named(title)} is archived`, {
       title: "Bring back",
       go: () => this.#bringBack?.(id),
     });

@@ -15,7 +15,7 @@ import {
   DeviceMessageSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
 import { finds } from "./act";
-import type { Answered } from "./api/answering";
+import type { Answered, GoogleOfMember } from "./api/answering";
 import { answer } from "./api/answers";
 import { type AskedCopy, Backups, copyBuckets, holdsCopy } from "./backups";
 import { captureTask } from "./capture";
@@ -37,6 +37,7 @@ import type {
   ShareUsed,
 } from "./connections";
 import type { AccessGiven, Connected } from "./google/access";
+import { cannotConnect, startConnecting } from "./google/connecting";
 import { Google } from "./google/google";
 import type { Listing, OtherCalendarsProblem } from "./google/other-calendars";
 import { isDailyLimit } from "./limits";
@@ -431,8 +432,12 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** Answers a call that a program makes with its key, as its member. `path` names the call, such as
-   *  "foyer.api.v1.ItemService/Get", and `request` and the answer are its encoded messages. */
-  answerProgram(key: string, path: string, request: Uint8Array): Promise<Acted<Answered>> {
+   *  "foyer.api.v1.ItemService/Get", and `request` and the answer are its encoded messages. `origin`
+   *  is of the address it was made to. */
+  answerProgram(
+    key: string,
+    { path, request, origin }: { path: string; request: Uint8Array; origin: string },
+  ): Promise<Acted<Answered>> {
     return this.#act(key, (as) =>
       answer(path, request, {
         ...as,
@@ -445,7 +450,9 @@ export class Documents extends DurableObject<Env> {
           readBy: "program",
         }),
         search: (asked) => this.#search(as.storage.sql, as.member.id, asked),
-        listGoogleCalendars: () => this.#google.listOthers(as.member.id),
+        google: this.#googleOf(as, origin),
+        keepPicture: (upload) => keepPicture(this.#sql, as.member.id, upload, Date.now()),
+        origin,
       }),
     );
   }
@@ -646,6 +653,23 @@ export class Documents extends DurableObject<Env> {
       ...{ storage, connectionId, memberId },
       ...{ timeZone: found.timeZone, readBy: "member" },
     });
+  }
+
+  #googleOf({ member, connection }: Acting, origin: string): GoogleOfMember {
+    const { id: memberId } = member;
+    return {
+      addressToConnect: async () => {
+        if (holdsCopy(this.env)) return { refused: cannotConnect.copy };
+        const account = this.#signIns.googleSubjectOf(memberId) ?? "";
+        const from = { memberId, app: "web", timeZone: connection.timeZone } as const;
+        const address = await startConnecting(new URL(origin), account, from);
+        return address ?? { refused: cannotConnect.notSetUp };
+      },
+      turnOff: () => this.#google.turnOff(memberId),
+      listCalendars: () => this.#google.listOthers(memberId),
+      showCalendar: (id) => this.#google.showOther(memberId, id),
+      hideCalendar: (id) => this.#google.hideOther(memberId, id),
+    };
   }
 
   #actions(as: ConnectionActing): ConnectionActions {

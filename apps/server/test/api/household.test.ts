@@ -2,7 +2,7 @@ import { reset } from "cloudflare:test";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { HouseholdService, Limit } from "@foyer/shared/gen/foyer/api/v1/household_pb";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectionsShare } from "../../src/connections";
 import { change, Device } from "../device";
 import { type SignedIn, signIn } from "../open-app";
@@ -57,6 +57,38 @@ it("gives the paint everyone sees", async () => {
   expect(await new Device(alex.memberId).make(change("paintSet", { paint }))).toEqual([null]);
 
   expect((await (await household()).getPaint({})).paint).toMatchObject(paint);
+});
+
+describe("mixing the paint", () => {
+  it("changes only the parts it's asked to, for everyone", async () => {
+    const program = await household();
+    const before = (await program.getPaint({})).paint;
+
+    const { action, paint } = await program.setPaint({ strength: 0.9, blooms: 0 });
+
+    expect(action?.what).toBe("Changed the paint");
+    expect(paint).toEqual({ ...before, strength: 0.9, blooms: 0 });
+    const alexes = new Device(alex.memberId);
+    await alexes.sync();
+    expect(alexes.household?.paint).toMatchObject({ strength: 0.9, blooms: 0 });
+    expect((await program.setPaint({ strength: 0.9 })).action).toBeUndefined();
+  });
+
+  it("shuffles it with the same mix", async () => {
+    const program = await household();
+    const { paint: before } = await program.getPaint({});
+    const { action, paint } = await program.shufflePaint({});
+    expect(action?.what).toBe("Shuffled the paint");
+    expect(paint).toMatchObject({ strength: before?.strength, edges: before?.edges });
+    expect(paint?.shuffle).not.toBe(before?.shuffle);
+  });
+
+  it("refuses a part that isn't from 0 to 1, or nothing to change", async () => {
+    const program = await household();
+    for (const asked of [{}, { grain: 1.5 }, { rims: -0.1 }]) {
+      expect((await refusalOf(program.setPaint(asked)))?.code).toBe(Code.InvalidArgument);
+    }
+  });
 });
 
 it("answers nobody without a key", async () => {

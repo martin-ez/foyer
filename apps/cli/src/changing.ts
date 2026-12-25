@@ -1,8 +1,8 @@
 import type { ActionJson } from "@foyer/shared/gen/foyer/api/v1/action_pb";
-import { newActionId } from "./action-id.ts";
 import { ApiFailure, addressOf, call, type Next } from "./api.ts";
 import { sections } from "./describe-items.ts";
 import { Failure } from "./failure.ts";
+import { newId } from "./new-id.ts";
 import type { Surroundings } from "./surroundings.ts";
 
 const waits = [1, 4];
@@ -15,13 +15,13 @@ export function act<Answer>(
   request: object,
   next?: Next,
 ): Promise<Answer> {
-  const actionId = newActionId(on.now());
+  const actionId = newId(on.now());
   return untilAnswered(on, () => call<Answer>(on, method, { actionId, ...request }, next));
 }
 
 /** Makes a call again when the connection drops, up to twice. It must be one that does nothing more
  *  the second time. */
-export async function untilAnswered<Answer>(
+export async function tryAgain<Answer>(
   on: Surroundings,
   attempt: () => Promise<Answer>,
 ): Promise<Answer> {
@@ -33,8 +33,17 @@ export async function untilAnswered<Answer>(
       await on.wait(seconds);
     }
   }
+  return attempt();
+}
+
+/** Makes a call that changes something, again when the connection drops as `tryAgain` does. When it's
+ *  never answered, the failure says that it may have been done. */
+export async function untilAnswered<Answer>(
+  on: Surroundings,
+  attempt: () => Promise<Answer>,
+): Promise<Answer> {
   try {
-    return await attempt();
+    return await tryAgain(on, attempt);
   } catch (error) {
     if (!isUnreachable(error)) throw error;
     const why =

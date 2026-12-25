@@ -2,10 +2,12 @@ syntax = "proto3";
 
 package foyer.api.v1;
 
+import "foyer/api/v1/action.proto";
 import "foyer/member/v1/member.proto";
 import "google/protobuf/timestamp.proto";
 
-// Says what the household shares. Its calls take a connection's key and fail as AuthService says.
+// Works with what the household shares. Its calls take a connection's key and fail as AuthService
+// says. Those that change something are actions, as Action says.
 service HouseholdService {
   // Says who is in the household.
   rpc Get(HouseholdServiceGetRequest) returns (HouseholdServiceGetResponse);
@@ -13,6 +15,10 @@ service HouseholdService {
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
   // Returns how everyone's watercolours are mixed.
   rpc GetPaint(GetPaintRequest) returns (GetPaintResponse);
+  // Mixes everyone's watercolours another way.
+  rpc SetPaint(SetPaintRequest) returns (SetPaintResponse);
+  // Paints everything another way for everyone, with the same mix.
+  rpc ShufflePaint(ShufflePaintRequest) returns (ShufflePaintResponse);
 }
 
 message HouseholdServiceGetRequest {}
@@ -63,6 +69,9 @@ enum Limit {
   LIMIT_PICTURES = 7;
   // Pictures whose words were read today, so that searches find them.
   LIMIT_PICTURES_READ = 8;
+  // Units that search by meaning took in the last 24 hours, which don't start again with the day:
+  // for searches, for indexing and for reading the words in pictures.
+  LIMIT_SEARCH_BY_MEANING = 9;
 }
 
 message GetPaintRequest {}
@@ -89,4 +98,33 @@ message Paint {
   double rims = 7;
   // How often water pushes it back into a pale patch.
   double blooms = 8;
+}
+
+// Changes only the parts that are set, each as Paint describes it.
+message SetPaintRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  optional double strength = 2;
+  optional double edges = 3;
+  optional double colours = 4;
+  optional double variety = 5;
+  optional double grain = 6;
+  optional double rims = 7;
+  optional double blooms = 8;
+}
+
+message SetPaintResponse {
+  // Unset when it was mixed so already.
+  Action action = 1;
+  Paint paint = 2;
+}
+
+message ShufflePaintRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+}
+
+message ShufflePaintResponse {
+  Action action = 1;
+  Paint paint = 2;
 }

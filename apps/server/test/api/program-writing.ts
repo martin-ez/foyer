@@ -1,13 +1,15 @@
 import { type Client, createClient } from "@connectrpc/connect";
+import { BudgetService } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
 import type { Row } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { HistoryService } from "@foyer/shared/gen/foyer/api/v1/history_pb";
+import { HouseholdService } from "@foyer/shared/gen/foyer/api/v1/household_pb";
 import { ItemService } from "@foyer/shared/gen/foyer/api/v1/item_pb";
 import { LineService } from "@foyer/shared/gen/foyer/api/v1/line_pb";
 import { SpaceService } from "@foyer/shared/gen/foyer/api/v1/space_pb";
 import { expect, vi } from "vitest";
 import { type ChangeInit, Device, makeSpace } from "../device";
 import { type SignedIn, signIn } from "../open-app";
-import { settings, transportWith } from "../programs";
+import { refusalOf, settings, transportWith } from "../programs";
 
 /** A Tuesday morning, two days before Christmas Eve. */
 export const tuesday = Date.UTC(2054, 11, 22, 9);
@@ -19,6 +21,8 @@ export type Program = {
   lines: Client<typeof LineService>;
   spaces: Client<typeof SpaceService>;
   history: Client<typeof HistoryService>;
+  budget: Client<typeof BudgetService>;
+  household: Client<typeof HouseholdService>;
 };
 
 /** A household with two people, Alex and Sam, each with a device, a program that acts for Sam, and
@@ -43,6 +47,8 @@ export async function connect({ token }: SignedIn): Promise<Program> {
     lines: createClient(LineService, transport),
     spaces: createClient(SpaceService, transport),
     history: createClient(HistoryService, transport),
+    budget: createClient(BudgetService, transport),
+    household: createClient(HouseholdService, transport),
   };
 }
 
@@ -83,4 +89,10 @@ export async function wordsIn(device: Device, parentId: string): Promise<string[
 /** The ids of rows that a program is given, in order. */
 export function idsOf(rows: readonly Row[]): string[] {
   return rows.map(({ row }) => row.value?.id ?? "");
+}
+
+/** Takes back the last thing a program did, and gives why it stays, or null. */
+export async function undoLast({ history }: Program): Promise<string | null> {
+  const [last] = (await history.list({ limit: 1 })).actions;
+  return (await refusalOf(history.undo({ actionId: last?.id ?? "" })))?.message ?? null;
 }

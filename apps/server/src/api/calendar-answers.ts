@@ -6,6 +6,7 @@ import {
   type DatedItem,
   datesBetween,
   daysIn,
+  foldWords,
   holdsOn,
   isIsoDate,
   monthOf,
@@ -22,8 +23,9 @@ import {
   GoogleState,
 } from "@foyer/shared/gen/foyer/api/v1/calendar_pb";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
+import type { Listing, OtherCalendarsProblem } from "../google/other-calendars";
 import type { MemberView } from "../member-view";
-import { type Answers, CallRefusal } from "./answering";
+import { type Answers, CallRefusal, type GoogleOfMember } from "./answering";
 import { describeDated, describeWhen } from "./describing";
 
 /** How the household answers `CalendarService`. */
@@ -81,25 +83,74 @@ export const calendarAnswers: Answers<typeof CalendarService> = {
     };
   },
 
-  async listOthers(_, { listGoogleCalendars }) {
-    const listed = await listGoogleCalendars();
-    if (listed === "failed") {
-      throw new CallRefusal(Code.Unavailable, "Google didn't answer. Try again in a moment.");
+  async listOthers(_, { google }) {
+    return { calendars: (await calendarsIn(google)).map(describeCalendar) };
+  },
+
+  async connectGoogle(_, { google }) {
+    const address = await google.addressToConnect();
+    if (typeof address === "string") return { address };
+    throw new CallRefusal(Code.FailedPrecondition, address.refused);
+  },
+
+  async disconnectGoogle(_, { google, view }) {
+    if (!connectionOf(view)) {
+      throw new CallRefusal(Code.FailedPrecondition, "Google Calendar isn't connected.");
     }
-    if (typeof listed === "string") {
-      throw new CallRefusal(
-        Code.FailedPrecondition,
-        "Foyer may not see your other Google calendars. You can let it in Foyer's Settings, under Google Calendar.",
-      );
+    await google.turnOff();
+    return {};
+  },
+
+  async setOther({ calendar: asked, shown }, { google }) {
+    const calendar = calendarCalled(await calendarsIn(google), asked.trim());
+    const { id, otherCalendarId } = calendar;
+    if (!shown && otherCalendarId !== null) await google.hideCalendar(otherCalendarId);
+    if (shown && otherCalendarId === null) {
+      const became = await google.showCalendar(id);
+      if (typeof became === "string") throw refusalFor(became);
     }
-    return {
-      calendars: listed.map(({ id, name, busyOnly, otherCalendarId }) => ({
-        ...{ id, name, busyOnly },
-        shown: otherCalendarId !== null,
-      })),
-    };
+    return { calendar: { ...describeCalendar(calendar), shown } };
   },
 };
+
+async function calendarsIn(google: GoogleOfMember): Promise<Listing[]> {
+  const listed = await google.listCalendars();
+  if (typeof listed === "string") throw refusalFor(listed);
+  return listed;
+}
+
+function calendarCalled(calendars: readonly Listing[], asked: string): Listing {
+  if (asked === "") throw new CallRefusal(Code.InvalidArgument, "Say which calendar.");
+  const withId = calendars.find(({ id }) => id === asked);
+  if (withId) return withId;
+  const named = calendars.filter(({ name }) => foldWords(name) === foldWords(asked));
+  const [found] = named;
+  if (!found) throw refusalFor("not-found");
+  if (named.length === 1) return found;
+  const ids = named.map(({ id }) => id).join(", ");
+  throw new CallRefusal(
+    Code.InvalidArgument,
+    `${named.length} calendars are called “${found.name}”. Give the id of the one you mean: ${ids}`,
+  );
+}
+
+function refusalFor(problem: OtherCalendarsProblem): CallRefusal {
+  switch (problem) {
+    case "not-allowed":
+      return new CallRefusal(
+        Code.FailedPrecondition,
+        "Foyer may not see your other Google calendars. Connect Google Calendar, and let it see them.",
+      );
+    case "not-found":
+      return new CallRefusal(Code.NotFound, "That calendar isn't in your Google account.");
+    case "failed":
+      return new CallRefusal(Code.Unavailable, "Google didn't answer. Try again in a moment.");
+  }
+}
+
+function describeCalendar({ id, name, busyOnly, otherCalendarId }: Listing) {
+  return { id, name, busyOnly, shown: otherCalendarId !== null };
+}
 
 const googleStates: Record<GoogleConnectionState, GoogleState> = {
   [GoogleConnectionState.UNSPECIFIED]: GoogleState.OFF,

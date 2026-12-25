@@ -85,6 +85,7 @@ export {
   draftNameProblem,
   dueFrom,
   latestStatements,
+  undoneDraftName,
 } from "./draft";
 export {
   type DraftMark,
@@ -256,7 +257,7 @@ export {
   spaceNameLimit,
   spaceNameProblem,
 } from "./space-name";
-export { spacesInOrder } from "./spaces";
+export { orderSpace, sharingParameter, sharingPath, spacesInOrder } from "./spaces";
 export {
   buildsOn,
   deviceParameter,
@@ -300,6 +301,7 @@ export {
 } from "./when";
 export {
   addPicture,
+  addPictureAfter,
   addRow,
   addRows,
   addTask,

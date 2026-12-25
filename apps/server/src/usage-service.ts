@@ -40,6 +40,7 @@ export function limitsUsed(own: ReturnType<Documents["ownUse"]>, account: Accoun
     liveUpdates: useOf(own.liveUpdates, dailyLiveLimit),
     connections: closestToItsLimit(own.connections),
     picturesRead: useOf(own.picturesRead, mostReadInADay),
+    searchByMeaning: useOf(account.searchByMeaning, freePlanLimits.searchByMeaning),
   };
 }
 

@@ -11,8 +11,8 @@ export class Computer {
   readonly opened: string[] = [];
   /** The files the command saved, by name. */
   readonly saved = new Map<string, Uint8Array>();
-  /** The files that are on it, by name, with their text. */
-  readonly files = new Map<string, string>();
+  /** The files that are on it, by name, with their text or what else is in them. */
+  readonly files = new Map<string, string | Uint8Array>();
   readonly surroundings: Surroundings;
 
   /** Its browser opens pages unless `hasBrowser` says otherwise. */
@@ -21,6 +21,7 @@ export class Computer {
     environment?: Surroundings["environment"];
     fetch?: Fetch;
     hasBrowser?: boolean;
+    asJpeg?: Surroundings["asJpeg"];
     wait?: (seconds: number) => Promise<void>;
   }) {
     const { hasBrowser = true } = options;
@@ -49,11 +50,12 @@ export class Computer {
           this.kept = null;
         },
       },
-      readText: async (file) => {
-        const text = this.files.get(file);
-        if (text === undefined) throw new Error("no such file");
-        return text;
+      readFile: async (file) => {
+        const held = this.files.get(file);
+        if (held === undefined) throw new Error("no such file");
+        return typeof held === "string" ? new TextEncoder().encode(held) : held;
       },
+      asJpeg: options.asJpeg ?? (async (picture) => picture),
       saveNew: async (file, bytes) => {
         if (this.saved.has(file)) return false;
         this.saved.set(file, bytes);

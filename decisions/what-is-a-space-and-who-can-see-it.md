@@ -1,5 +1,5 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053, #1273, #1283, #1311, #1249 and #1266
+Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053, #1273, #1283, #1311, #1249, #1266 and #1062
 
 **Applies when:** creating, renaming, colouring, sharing, archiving or restoring a space, giving one an icon, showing, hiding or looking at its done tasks, moving an item between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
@@ -14,6 +14,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
 - **Any member** can rename, recolour, archive or restore a shared space, or show or hide its done tasks, and only its owner a private one.
 - **Sharing a private space** shows everyone all of it, and only its owner can. It can go back to private only while nothing is in it.
   - Before one that holds something is shared, the app says who will see it, and that it can't be undone. Sharing needs a connection, so the household can answer at once.
+  - A program can only ask to share one, as `foyer space share` does. It gets the space's address in the web app with `?share` after it, which asks the same question of its owner, once they've signed in, also for a space that holds nothing. For anyone else, or a space that's shared already, the address only opens what's there.
   - Sharing rewrites nothing inside the space. Its row records when it was shared, and a device that last caught up before then fetches the whole space, without what's deleted.
 - **A new space stays on the device** until it has a name or something is put in it, when it's called "New space" if nobody named it. One left without either is never sent, since the household takes no space without a name.
 - **Archiving** replaces deleting: a finished space is archived, and can be restored.

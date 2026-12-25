@@ -1,4 +1,6 @@
 import type {
+  AddPictureRequestJson,
+  AddPictureResponseJson,
   ConvertRequestJson,
   ConvertResponseJson,
   LineServiceAddRequestJson,
@@ -12,10 +14,10 @@ import type {
 } from "@foyer/shared/gen/foyer/api/v1/line_pb";
 import type { Next } from "./api.ts";
 import { act, changeWords } from "./changing.ts";
-import type { Command, Taken } from "./command.ts";
+import type { Answer, Command, Given, Taken } from "./command.ts";
 import { itemElsewhere, rowsWords } from "./describe-items.ts";
-import { Failure } from "./failure.ts";
-import { idsIn, mistyped, placeIn, placeOptions } from "./options.ts";
+import { idsIn, mistyped, placeIn, placeOptions, refuseBoth, said, textIn } from "./options.ts";
+import { fileIn, sendPicture } from "./picture.ts";
 import {
   badPlace,
   beingWritten,
@@ -43,10 +45,10 @@ const kinds = {
 
 const add: Command = {
   name: "add",
-  does: "Writes one line in a document, or a whole Markdown text with --file.",
+  does: "Writes one line in a document, a whole Markdown text with --file, or adds a picture.",
   takes: {
     name: "text",
-    does: "What to write, as Markdown: “## ” starts a heading, “- ” a bullet, “1. ” a number and “- [ ] ” a task. Left out with --file.",
+    does: "What to write, as Markdown: “## ” starts a heading, “- ” a bullet, “1. ” a number and “- [ ] ” a task. Left out with --file and --picture.",
     many: true,
     optional: true,
   },
@@ -60,6 +62,16 @@ const add: Command = {
       name: "file",
       value: "file",
       does: "A Markdown text to write, up to 500 lines, or - for what's piped in.",
+    },
+    {
+      name: "picture",
+      value: "file",
+      does: "A picture to add, or - for what's piped in. It's made smaller, and where and when it was taken is left out.",
+    },
+    {
+      name: "caption",
+      value: "words",
+      does: "With --picture, what to say under it, in one line of Markdown.",
     },
   ],
   examples: [
@@ -103,6 +115,13 @@ Take it back with foyer history undo 01a221a3-fd26-74ea-93b1-70d5c8e2fa69`,
   "shared": true
 }`,
     },
+    {
+      run: 'foyer line add --picture cake.jpg --caption "This is the **cake**" --in 01a221a3-e984-7639-8c5d-e07b14f6a93e',
+      answer: `01a221a3-fd21-7b94-9d0e-58c3f6a17e42  ![This is the **cake**] · picture of 1024 × 768
+
+Added a picture to Birthday party. Seen by everyone in the household.
+Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
+    },
   ],
   refusals: [
     badPlace,
@@ -115,28 +134,38 @@ Take it back with foyer history undo 01a221a3-fd26-74ea-93b1-70d5c8e2fa69`,
       whatToDo: "Link with [words](item:id) only to what foyer item search finds.",
     },
     { when: "The file can't be read", whatToDo: "Check its name and the folder you're in." },
+    {
+      when: "The file isn't a picture, or this computer has no ImageMagick and isn't a Mac",
+      whatToDo: "Do what the refusal says. Nothing was added.",
+    },
+    {
+      when: "The household's pictures take all the room there is for them",
+      whatToDo: "Stop, and say so. foyer household usage says how much they take.",
+    },
     notConnected,
     shareUsedUp,
   ],
   related: ["line set", "item add", "item show"],
   async run(given, on) {
+    const { text, file, picture, caption } = given;
+    if ([text, file, picture].filter((each) => each !== undefined).length > 1) {
+      throw mistyped("Give one of what to write, --file and --picture.", "line add");
+    }
+    if (typeof picture === "string") return addPicture(given, picture, on);
+    if (caption !== undefined) throw mistyped("--caption goes with --picture.", "line add");
     const asked = {
       markdown: await markdownIn(given, on),
       ...placeIn(given, "line add"),
     } satisfies LineServiceAddRequestJson;
-    const json = await act<LineServiceAddResponseJson>(on, "LineService/Add", asked, {
-      not_found: "foyer space list",
-      failed_precondition: "foyer line add --help",
-      invalid_argument: "foyer line add --help",
-    });
+    const json = await act<LineServiceAddResponseJson>(on, "LineService/Add", asked, nextForAdding);
     return { json, text: changeWords(rowsWords(json.rows ?? []), json.action, json) };
   },
 };
 
 const set: Command = {
   name: "set",
-  does: "Changes the words of a line, or what kind of line it is.",
-  takes: { ...several, does: `${several.does} Only one with --text.` },
+  does: "Changes the words of a line, what kind of line it is, or what a picture's caption says.",
+  takes: { ...several, does: `${several.does} Only one with --text or --caption.` },
   options: [
     { name: "text", value: "words", does: "What it says now, as Markdown. It needs --was." },
     {
@@ -144,7 +173,17 @@ const set: Command = {
       value: "words",
       does: "What it said when you read it, so that nobody's change since is lost.",
     },
-    { name: "kind", value: "kind", does: "What kind of line it is.", oneOf: Object.keys(kinds) },
+    {
+      name: "caption",
+      value: "words",
+      does: 'What a picture says under it, as Markdown, or "" for nothing. It needs --was when it says something already.',
+    },
+    {
+      name: "kind",
+      value: "kind",
+      does: "What kind of line it is: text, heading, small-heading, bullet or number.",
+      oneOf: Object.keys(kinds),
+    },
   ],
   examples: [
     {
@@ -162,14 +201,21 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 Changed 2 lines in Birthday party.
 Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     },
+    {
+      run: 'foyer line set 01a221a3-e993-7db6-a2f8-5c097be41d36 --caption "Last year’s cake, by Alex" --was "Last year’s cake"',
+      answer: `01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake, by Alex] · picture of 1600 × 1200
+
+Changed “Last year’s cake”.
+Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
+    },
   ],
   refusals: [
     notSeen,
     beingWritten,
     changedSinceRead,
     {
-      when: "It's a picture, or the id is an item's",
-      whatToDo: "Change an item with foyer item set. A picture can only be moved or deleted.",
+      when: "It's a picture and --kind is given, or the id is an item's",
+      whatToDo: "Change an item with foyer item set. A picture is only ever a picture.",
     },
     {
       when: "It links to something you can't see",
@@ -181,16 +227,18 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
   ],
   related: ["line convert", "item set", "history undo"],
   async run(given, on) {
-    const { text, was, kind } = given;
+    refuseBoth(given, "text", "caption", "line set");
+    const [text, caption, was] = ["text", "caption", "was"].map((name) => textIn(given, name));
     if (text !== undefined && was === undefined) {
       throw mistyped("--text needs --was, with what the line said when you read it.", "line set");
     }
-    const ids = idsIn(given);
     const asked = {
-      ids,
-      ...(typeof text === "string" ? { text } : {}),
-      ...(typeof was === "string" ? { was } : {}),
-      ...(kind === undefined ? {} : { kind: kinds[kind as keyof typeof kinds] }),
+      ids: idsIn(given),
+      ...said({
+        text: text ?? caption,
+        was: caption === undefined ? was : (was ?? ""),
+        kind: kinds[given.kind as keyof typeof kinds],
+      }),
     } satisfies LineServiceSetRequestJson;
     const next = nextFor("line set");
     const json = await act<LineServiceSetResponseJson>(on, "LineService/Set", asked, next);
@@ -373,19 +421,29 @@ function nextFor(path: string): Next {
   };
 }
 
-async function markdownIn(given: Parameters<Command["run"]>[0], on: Surroundings): Promise<string> {
-  const { text, file } = given;
-  if (text !== undefined && file !== undefined) {
-    throw mistyped("Give either what to write or --file, not both.", "line add");
-  }
+const nextForAdding: Next = {
+  not_found: "foyer space list",
+  failed_precondition: "foyer line add --help",
+  invalid_argument: "foyer line add --help",
+  resource_exhausted: "foyer household usage",
+};
+
+async function addPicture(given: Given, file: string, on: Surroundings): Promise<Answer> {
+  const place = placeIn(given, "line add");
+  const pictureId = await sendPicture(on, file, nextForAdding);
+  const caption = textIn(given, "caption") ?? "";
+  const asked = { ...place, pictureId, caption } satisfies AddPictureRequestJson;
+  const method = "LineService/AddPicture";
+  const json = await act<AddPictureResponseJson>(on, method, asked, nextForAdding);
+  const now = rowsWords(json.line ? [{ line: json.line }] : []);
+  return { json, text: changeWords(now, json.action, json) };
+}
+
+async function markdownIn({ text, file }: Given, on: Surroundings): Promise<string> {
   if (typeof text === "string") return text;
-  if (typeof file !== "string") {
-    throw mistyped("Say what to write: foyer line add <text>, or --file <file>.", "line add");
-  }
-  try {
-    return await on.readText(file);
-  } catch (error) {
-    const why = error instanceof Error ? error.message : error;
-    throw new Failure("refused", `${file} couldn't be read: ${why}`, "foyer line add --help");
-  }
+  if (typeof file === "string") return new TextDecoder().decode(await fileIn(on, file));
+  throw mistyped(
+    "Say what to write: foyer line add <text>, --file <file> or --picture <file>.",
+    "line add",
+  );
 }

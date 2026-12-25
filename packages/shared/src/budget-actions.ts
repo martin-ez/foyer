@@ -137,9 +137,14 @@ export function itemToHeading(item: Item, section: KindRows): Written {
   return { id: added.id, changes: [...added.changes, deletes(item.id)] };
 }
 
-/** Changes how often a budget item comes, counted from when it's next due. */
-export function changeOften(item: Item, often: BudgetOften, today: string): ChangeValue[] {
-  const due = nextDue(item, today);
+/** Changes how often a budget item comes, counted from when it's next due, or from `due`, another day
+ *  that it's due on now. */
+export function changeOften(
+  item: Item,
+  often: BudgetOften,
+  today: string,
+  due = nextDue(item, today),
+): ChangeValue[] {
   const repeat = budgetRepeat(often, due);
   return [...setsDue(item, firstOn(repeat, due)), ...setsRepeat(item, repeat)];
 }

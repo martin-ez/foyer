@@ -48,7 +48,7 @@ export function moveTo(
   if (!done) return false;
   if (moved.into) {
     const name = named(view.item(itemId)?.title || "No name");
-    messages.say(`${name} is in ${moved.into}`, () => doing.takeBack(done));
+    messages.sayAbout(done, `${name} is in ${moved.into}`, () => doing.takeBack(done));
   }
   return true;
 }

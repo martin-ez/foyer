@@ -6,8 +6,8 @@ import "google/protobuf/timestamp.proto";
 
 // Reports how much of the free plan Foyer runs on is used.
 service UsageService {
-  // Returns today's use of each daily limit, and what's stored in total, to any member. A number the
-  // backend can't read is left out.
+  // Returns today's use of each daily limit, the last 24 hours' of search by meaning, and what's
+  // stored in total, to any member. A number the backend can't read is left out.
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
 }
 
@@ -36,6 +36,10 @@ message GetUsageResponse {
   // The pictures whose words the household read today, for search, against the most it reads in a
   // day. The rest wait for the next.
   LimitUse pictures_read = 10;
+  // Units that search by meaning took in the last 24 hours, in the whole account: for searches, for
+  // indexing and for reading the words in pictures. It doesn't start again at midnight: room comes
+  // back as each use gets a day old.
+  LimitUse search_by_meaning = 11;
 }
 
 // How much of one of the free plan's limits is used.

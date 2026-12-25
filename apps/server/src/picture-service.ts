@@ -2,10 +2,8 @@ import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { pictureAt } from "@foyer/shared";
 import type { PictureService } from "@foyer/shared/gen/foyer/documents/v1/picture_pb";
 import { householdOf } from "./households";
+import { noRoomForPictures } from "./pictures";
 import { householdOfCall, sessionIn, signedInMember } from "./signed-in";
-
-const full =
-  "Pictures already take all the room the household keeps for them. Deleted ones give their room back after 30 days.";
 
 /** Keeps the pictures members upload. */
 export const pictureService: ServiceImpl<typeof PictureService> = {
@@ -16,7 +14,7 @@ export const pictureService: ServiceImpl<typeof PictureService> = {
       picture,
       thumbnail,
     });
-    if (uploaded === "full") throw new ConnectError(full, Code.ResourceExhausted);
+    if (uploaded === "full") throw new ConnectError(noRoomForPictures, Code.ResourceExhausted);
     if (uploaded !== "uploaded") throw new ConnectError(uploaded.refused, Code.InvalidArgument);
     return {};
   },

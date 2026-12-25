@@ -4,9 +4,11 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { holdMoving } from "../src/design/stillness";
 import { messages } from "../src/frame/messages";
+import { addToInbox } from "../src/household/adding";
 import { archiveSpace, bringBack } from "../src/household/archiving";
 import { deletePage } from "../src/household/deleting";
 import { followPages } from "../src/household/follow-pages";
+import { moveOnCalendar } from "../src/household/moving";
 import { Paper } from "../src/writing/paper";
 import { PretendDevice, today } from "./pretend-device";
 
@@ -334,6 +336,21 @@ describe("taking back what was done", () => {
       expect(names()).toEqual([]);
     });
 
+    it("makes a task a bullet again once the words typed in it were taken away", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      pick(BULLET);
+      device.editor.makeTask(true);
+      device.type("Oil");
+      vi.advanceTimersByTime(pause);
+      expect(names()).toEqual(["Rake", "task Oil"]);
+
+      device.editor.takeBack();
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "BULLET "]);
+      expect(typing()).toBe("");
+    });
+
     it("makes it text again before it takes away a / that was there already", () => {
       write("Rake");
       device.editor.press("Enter", false);
@@ -402,6 +419,136 @@ describe("taking back what was done", () => {
 
       expect(messages.shown.get()).toBeNull();
       expect(names()).toEqual([]);
+    });
+  });
+
+  describe("with an empty line that went out of an item", () => {
+    const { TEXT, BULLET, NUMBER } = LineKind;
+
+    function look(parentId = device.home): unknown[] {
+      return device.view
+        .rowsIn(parentId)
+        .map((row) =>
+          row.is === "line"
+            ? `${LineKind[row.line.kind]} ${row.line.text}`
+            : [`task ${row.item.title}`, ...look(row.id)],
+        );
+    }
+    function writeInside(kind: LineKind.TEXT | LineKind.BULLET | LineKind.NUMBER = TEXT) {
+      write("Rake");
+      device.editor.makeTask(true);
+      device.editor.press("Enter", false);
+      device.editor.makeTask(false);
+      device.type("Oil");
+      vi.advanceTimersByTime(pause);
+      if (kind !== TEXT) device.editor.turn(kind);
+      device.editor.putInside();
+      device.editor.press("Enter", false);
+    }
+
+    it("puts it back inside first, and typing goes on there", () => {
+      writeInside();
+      device.editor.press("Enter", false);
+      expect(look()).toEqual([["task Rake", "TEXT Oil"], ["task "]]);
+
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", "TEXT Oil", "TEXT "]]);
+      expect(typing()).toBe("");
+      device.type("Sweep");
+      device.editor.stop();
+      expect(look()).toEqual([["task Rake", "TEXT Oil", "TEXT Sweep"]]);
+    });
+
+    it.each([
+      ["Enter", BULLET, "BULLET"],
+      ["Backspace", BULLET, "BULLET"],
+      ["Enter", NUMBER, "NUMBER"],
+      ["Backspace", NUMBER, "NUMBER"],
+    ] as const)("makes it what it was after %s took out kind %i", (key, kind, name) => {
+      writeInside(kind);
+      device.editor.press(key, false);
+      expect(look()).toEqual([["task Rake", `${name} Oil`], ["task "]]);
+
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", `${name} Oil`, `${name} `]]);
+      expect(typing()).toBe("");
+    });
+
+    it("then takes back what was done before it", () => {
+      writeInside();
+      device.editor.press("Enter", false);
+      device.editor.takeBack();
+      device.editor.takeBack();
+      device.editor.stop();
+
+      expect(look()).toEqual([["task Rake"], "TEXT Oil"]);
+    });
+
+    it("takes the words typed in it away first", () => {
+      writeInside(BULLET);
+      device.editor.press("Enter", false);
+      device.type("Sweep");
+      vi.advanceTimersByTime(pause);
+      expect(look()).toEqual([["task Rake", "BULLET Oil"], ["task Sweep"]]);
+
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", "BULLET Oil"], ["task "]]);
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", "BULLET Oil", "BULLET "]]);
+      expect(typing()).toBe("");
+      const { id } = device.editor.on.get() ?? {};
+      expect(paper.rows(device.view)[0]?.inside.map(({ row }) => row.id)).toContain(id);
+      device.type("Mow");
+      device.editor.stop();
+      expect(look()).toEqual([["task Rake", "BULLET Oil", "BULLET Mow"]]);
+    });
+
+    it("goes between two rows that share a position, and back inside", () => {
+      writeInside();
+      const place = { parentId: device.home, position: "z" };
+      const { parentId: rake = "" } = device.editor.on.get() ?? {};
+      device.make(
+        change({
+          case: "itemCreate",
+          value: { itemId: newId(), title: "Mow", task: true, ...place },
+        }),
+        change({
+          case: "itemCreate",
+          value: { itemId: newId(), title: "Dig", task: true, ...place },
+        }),
+        change({ case: "move", value: { id: rake, ...place } }),
+      );
+      const before = look();
+      device.editor.press("Enter", false);
+      const names = look().map((row) => (Array.isArray(row) ? row[0] : row));
+      expect(names[names.indexOf("task Rake") + 1]).toBe("task ");
+
+      device.editor.takeBack();
+      expect(look()).toEqual(before);
+      expect(typing()).toBe("");
+    });
+
+    it("sends nothing", () => {
+      writeInside();
+      const { waiting } = device;
+      device.editor.press("Enter", false);
+      device.editor.takeBack();
+      device.editor.press("Enter", false);
+      device.editor.stop();
+
+      expect(device.waiting).toBe(waiting);
+    });
+
+    it("forgets it once the line is left without words", () => {
+      writeInside();
+      device.editor.press("Enter", false);
+      device.editor.stop();
+      expect(look()).toEqual([["task Rake", "TEXT Oil"]]);
+      messages.drop();
+
+      device.editor.takeBack();
+      expect(messages.shown.get()).toBeNull();
+      expect(look()).toEqual([["task Rake"], "TEXT Oil"]);
     });
   });
 
@@ -974,6 +1121,52 @@ describe("taking back archiving a space, and bringing one back", () => {
     expect(canTakeBack()).toBe(true);
   });
 
+  it("says nothing of a space it archived again once it takes back archiving it too", () => {
+    archive();
+    bringBack(device.editor, garden);
+    device.editor.takeBack();
+    expect(said()).toContain("is archived");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toBeUndefined();
+  });
+
+  it("closes a message that says nothing can change there while it's archived", () => {
+    archive();
+    device.household.sayWhyNot(garden);
+    expect(said()).toBe("“Garden” is archived");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toBeUndefined();
+  });
+
+  it("closes a message that says it was archived elsewhere", () => {
+    archive();
+    setElsewhere(false);
+    openGarden();
+    setElsewhere(true);
+    expect(said()).toBe("“Garden” was archived");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toBeUndefined();
+  });
+
+  it("leaves a message about something else when the space comes back", () => {
+    archive();
+    messages.say("The link is copied");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toBe("The link is copied");
+  });
+
   it("has nothing to take back for a space that was already back", () => {
     bringBack(device.editor, garden);
 
@@ -1239,5 +1432,197 @@ describe("deleting an item from its own page", () => {
     messages.take();
 
     expect(openPages()).toEqual([device.home, shed, roof]);
+  });
+});
+
+describe("the message about something that's taken back", () => {
+  const [thursday, friday] = ["2026-12-24", "2026-12-25"];
+  const daily = new Paper(today, today, { day: today });
+  const on = (starts: string) => ({ starts, ends: "", timeZone: "" });
+  const said = () => messages.shown.get()?.words;
+  const whenOf = (id: string) => device.found(id)?.when?.starts;
+
+  function add(title: string, repeat = "") {
+    const itemId = newId();
+    const place = { parentId: device.home, position: `a${device.view.rowsIn(device.home).length}` };
+    const value = { itemId, ...place, title, task: true, when: on(today), repeat };
+    device.make(change({ case: "itemCreate", value }));
+    return itemId;
+  }
+
+  function moveTo(id: string, day: string) {
+    const date = { id, occurrence: device.found(id)?.repeat ? today : "", when: on(today) };
+    moveOnCalendar(device.household, device.editor, date, on(day));
+  }
+
+  it("goes away with a row that's deleted", () => {
+    const rake = add("Rake");
+    device.editor.moves.delete([rake]);
+    expect(said()).toBe("“Rake” is deleted");
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["task Rake"]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with a row that's sent to another space", () => {
+    const rake = add("Rake");
+    device.editor.moves.send([rake], device.inbox);
+    expect(said()).toContain("is in Inbox");
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["task Rake"]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with what's added to the Inbox", () => {
+    addToInbox(device.editor, device.household, "Passport photos");
+    expect(said()).toBe("“Passport photos” is in your Inbox");
+
+    device.editor.takeBack();
+
+    expect(device.view.rowsIn(device.inbox)).toEqual([]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with a move on the calendar", () => {
+    const rake = add("Rake");
+    moveTo(rake, thursday);
+    expect(said()).toBe("“Rake” is on Thu 24 Dec");
+
+    device.editor.takeBack();
+
+    expect(whenOf(rake)).toBe(today);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with one date of several that moved on the calendar", () => {
+    moveTo(add("Water", "FREQ=WEEKLY;BYDAY=TU"), thursday);
+    expect(said()).toBe("“Water” is on Thu 24 Dec, just this once");
+
+    device.editor.takeBack();
+
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with all the dates that moved on the calendar", () => {
+    const water = add("Water", "FREQ=WEEKLY;BYDAY=TU");
+    moveTo(water, thursday);
+    messages.take();
+    expect(whenOf(water)).toBe(thursday);
+    expect(said()).toContain("“Water”");
+
+    device.editor.takeBack();
+
+    expect(whenOf(water)).toBe(today);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with a date that changed just this once", () => {
+    const water = add("Water", "FREQ=WEEKLY;BYDAY=TU");
+    device.tap(paper, water);
+    device.editor.setWhen(on(thursday));
+    expect(said()).toContain("just this once");
+
+    device.editor.takeBack();
+
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with the last date given on a day's page, and not with a name typed since", () => {
+    const rake = add("Rake");
+    device.tap(daily, rake);
+    device.editor.setWhen(on(thursday));
+    device.editor.setWhen(on(friday));
+    device.editor.type(rake, "Rake it", 7);
+    device.editor.stop();
+    expect(said()).toBe("“Rake it” is on Fri 25 Dec");
+
+    device.editor.takeBack();
+    expect(device.found(rake)?.title).toBe("Rake");
+    expect(said()).toBe("“Rake it” is on Fri 25 Dec");
+    device.editor.takeBack();
+
+    expect(whenOf(rake)).toBe(thursday);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with a task of a day that became a line of the Inbox", () => {
+    device.editor.add(daily);
+    device.type("Nuts");
+    vi.advanceTimersByTime(pause);
+    device.editor.setWhen(null);
+    device.editor.makeTask(false);
+    expect(said()).toBe("“Nuts” is in your Inbox");
+
+    device.editor.takeBack();
+
+    expect(device.view.rowsIn(device.inbox)).toMatchObject([{ item: { title: "Nuts" } }]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with a task of a day that became a line of the Inbox to link something", () => {
+    add("Nuts and bolts");
+    device.editor.add(daily);
+    device.type("Nuts");
+    vi.advanceTimersByTime(pause);
+    device.editor.setWhen(null);
+    device.editor.turnInto("link");
+    expect(said()).toBe("“Nuts” is in your Inbox");
+
+    device.editor.takeBack();
+
+    expect(device.view.rowsIn(device.inbox)).toMatchObject([{ item: { title: "Nuts" } }]);
+    expect(said()).toBeUndefined();
+  });
+
+  it("stays while something else is taken back", () => {
+    const rake = add("Rake");
+    device.editor.moves.delete([rake]);
+    write("Oil");
+    expect(said()).toBe("“Rake” is deleted");
+
+    device.editor.takeBack();
+    expect(said()).toBe("“Rake” is deleted");
+    messages.take();
+
+    expect(names()).toContain("task Rake");
+  });
+
+  it("stays when it's about something later than what's taken back", () => {
+    const rake = add("Rake");
+    device.editor.moves.delete([rake]);
+    messages.say("The link is copied");
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["task Rake"]);
+    expect(said()).toBe("The link is copied");
+  });
+});
+
+describe("the last thing done to a row", () => {
+  it("can be taken back on its own, whatever was done to others since", () => {
+    write("Rake", "Oil");
+    device.editor.stop();
+    const [rake] = device.view.rowsIn(device.home);
+    const id = rake?.id ?? "";
+    device.editor.moves.delete([id]);
+    device.editor.moves.send([device.view.rowsIn(device.home)[0]?.id ?? ""], device.inbox);
+    expect(names()).toEqual([]);
+
+    device.editor.takeBack(device.editor.lastDoneTo(id) ?? undefined);
+
+    expect(names()).toEqual(["Rake"]);
+  });
+
+  it("is nothing for a row that only others changed", () => {
+    const itemId = newId();
+    const place = { parentId: device.home, position: "a5" };
+    device.make(change({ case: "itemCreate", value: { itemId, title: "Rake", ...place } }));
+
+    expect(device.editor.lastDoneTo(itemId)).toBeNull();
   });
 });
