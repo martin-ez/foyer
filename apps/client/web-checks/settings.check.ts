@@ -110,7 +110,7 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
 });
 
 test(
-  "in the largest text, how much search by meaning used can be read whole on a phone",
+  "in the largest text, how much Search used can be read whole on a phone",
   { tag: onlyPhone },
   async ({ page }, testInfo) => {
     await openApp(page);
@@ -118,9 +118,9 @@ test(
     await goTo(page, "Settings");
     await page.getByRole("link", { name: "All limits" }).click();
     await reopenWithTextOf(page, 32, "All limits");
-    const search = page.getByRole("meter", { name: "Search by meaning" });
+    const search = page.getByRole("meter", { name: "Search" });
     await search.scrollIntoViewIfNeeded();
-    for (const words of ["Search by meaning", "10,000 of 10,000 in the last 24 hours"]) {
+    for (const words of ["Search", "10,000 of 10,000 in the last 24 hours"]) {
       await expect(search.getByText(words)).toBeInViewport({ ratio: 1 });
     }
     await saveScreenshot(page, testInfo, "limits-largest-text");

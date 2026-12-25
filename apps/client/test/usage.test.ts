@@ -185,7 +185,7 @@ describe("all limits", () => {
       "Reads: 640,000 of 5,000,000",
       "Connected apps: 640 of 5,000",
       "Words in pictures: 12 of 200 pictures",
-      "Search by meaning: 1,240 of 10,000 in the last 24 hours",
+      "Search: 1,240 of 10,000 in the last 24 hours",
       "Storage: 620 MB of 5 GB",
       "Pictures: 90 MB of 1.5 GB",
     ]);
@@ -205,14 +205,14 @@ describe("all limits", () => {
     [13_036, "Its limit is reached. Search finds only words until room comes back."],
   ])("says what happens at the end of search by meaning, with %i used", (used, note) => {
     const listed = allLimits(usage({ searchByMeaning: { used, limit: 10_000 } }));
-    const search = listed.find(({ name }) => name === "Search by meaning");
+    const search = listed.find(({ name }) => name === "Search");
     expect(search).toMatchObject({ note, close: note !== null });
     expect(listed.filter((each) => each !== search && each.note !== null)).toEqual([]);
   });
 
   it("says when they were read and when the daily ones start again", () => {
     expect(whenWords(usage())).toBe(
-      `Read at ${clockAt(morning)}, a few minutes behind. All but search by meaning, storage and pictures start again at ${midnight}.`,
+      `Read at ${clockAt(morning)}, a few minutes behind. All but search, storage and pictures start again at ${midnight}.`,
     );
   });
 });

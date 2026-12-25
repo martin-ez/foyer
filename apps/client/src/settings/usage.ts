@@ -40,7 +40,7 @@ const names: Record<Limit, string> = {
   reads: "Reads",
   connections: "Connected apps",
   picturesRead: "Words in pictures",
-  searchByMeaning: "Search by meaning",
+  searchByMeaning: "Search",
   storage: "Storage",
   pictures: "Pictures",
 };
@@ -87,8 +87,8 @@ export function storageUsed(usage: Usage | null): ShownLimit {
   return shown(names.storage, share, percent(share));
 }
 
-/** Every limit, with how much of it is used. Search by meaning says what happens at its end, once
- *  that's close, since nothing else in Settings does. */
+/** Every limit, with how much of it is used. Search says what happens at its end, once that's
+ *  close, since nothing else in Settings does. */
 export function allLimits({ limits }: Usage): ListedLimit[] {
   return [...daily, ...besideSyncing, ...lasting].map((limit) => {
     const used = limits[limit];
@@ -143,7 +143,7 @@ export function storageWords(usage: Usage | null): string | null {
 
 /** When the limits were read, and when the daily ones start again, in the device's own time. */
 export function whenWords({ readAt, liftAt }: Usage): string {
-  return `Read at ${clock(readAt)}, a few minutes behind. All but search by meaning, storage and pictures start again at ${clock(liftAt)}.`;
+  return `Read at ${clock(readAt)}, a few minutes behind. All but search, storage and pictures start again at ${clock(liftAt)}.`;
 }
 
 const unknown = "Not known here";

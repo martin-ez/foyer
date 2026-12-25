@@ -71,7 +71,7 @@ Saves today               9%, 9,400 of 100,000
 Reads today               13%, 640,000 of 5,000,000
 Programs' share of today  0%
 Words in pictures today   0%, 0 of 200 pictures
-Search by meaning         12%, 1,240 of 10,000 in the last 24 hours
+Search                    12%, 1,240 of 10,000 in the last 24 hours
 Storage                   13%, 650 MB of 5,000 MB
 Pictures                  under 1%, 0.5 MB of 1,500 MB
 
@@ -215,7 +215,7 @@ const limitNames: Record<LimitJson, string> = {
   LIMIT_READS: "Reads today",
   LIMIT_CONNECTIONS: "Programs' share of today",
   LIMIT_PICTURES_READ: "Words in pictures today",
-  LIMIT_SEARCH_BY_MEANING: "Search by meaning",
+  LIMIT_SEARCH_BY_MEANING: "Search",
   LIMIT_STORAGE: "Storage",
   LIMIT_PICTURES: "Pictures",
 };
