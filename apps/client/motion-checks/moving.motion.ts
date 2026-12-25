@@ -140,6 +140,7 @@ test("opens pages side by side", async ({ page, measure }) => {
 });
 
 test("scrolls from a row", async ({ page, measure }) => {
+  test.skip(hasColumns(page), "Only a phone's screen is too short for the page");
   await goTo(page, "Christmas");
   const finger = await fingerOn(page);
   let [row, other] = [rowOf(page, "Order the goose"), rowOf(page, "Wrap the small presents")];
