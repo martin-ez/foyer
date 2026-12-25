@@ -36,7 +36,7 @@ The local backend never serves the export: it forwards pages to Expo's developme
 
 ## Who can sign in
 
-The Worker lets in the emails listed in its `HOUSEHOLD_MEMBERS` secret, a JSON list such as `["alex@example.com", "sam@example.com"]`. Set it in the Worker's settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put HOUSEHOLD_MEMBERS`. A change takes effect at once, with no deploy. Deploys fail until it's set. A list that isn't valid, or is empty, lets nobody in, and Foyer works as if it were offline on every device until you correct it. Nobody has to sign in again, and the Worker's logs say what's wrong with a list that isn't valid.
+The Worker lets in the emails listed in its `HOUSEHOLD_MEMBERS` secret, a JSON list such as `["alex@example.com", "sam@example.com"]`. Set it in the Worker's settings in the Cloudflare dashboard, or with `pnpm --filter @foyer/server exec wrangler secret put HOUSEHOLD_MEMBERS`. A change takes effect at once, with no deploy. Deploys fail until it's set. A list that isn't valid, or is empty, lets nobody in, and Foyer works as if it were offline on every device until you correct it. Connected programs and the Shortcut are told meanwhile that Foyer can't be reached. Nobody has to sign in or connect a program again, and the Worker's logs say what's wrong with a list that isn't valid.
 
 ## Google sign-in
 

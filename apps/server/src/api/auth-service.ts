@@ -2,7 +2,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { type AuthService, LoginState } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
 import { connectionNameOf } from "../connection-service";
-import { householdOfCall } from "../signed-in";
+import { householdOfCall, unavailable } from "../signed-in";
 import { actWithKey } from "./acting";
 
 const secondsBetweenTries = 5;
@@ -39,6 +39,7 @@ export const authService: ServiceImpl<typeof AuthService> = {
         Code.NotFound,
       );
     }
+    if (loggedIn === "on-hold") throw unavailable();
     if (loggedIn === "waiting") return { state: LoginState.WAITING };
     if (loggedIn === "declined") return { state: LoginState.DECLINED };
     const { id, name } = loggedIn.member;
