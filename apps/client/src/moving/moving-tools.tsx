@@ -14,8 +14,10 @@ export function MovingTools() {
   const held = useStore(holding.held);
   const chosen = useStore(holding.chosen);
   const sending = useStore(holding.sending);
+  const dating = useStore(holding.dating);
   useOpenThing("writing", held !== null || chosen !== null, () => holding.stop());
   useOpenThing("panel", sending, () => holding.sending.set(false));
+  useOpenThing("panel", dating, () => holding.dating.set(false));
   const { moves } = useEditor();
   const isBeside = use(ColumnsContext) !== null;
   const paper = (held ?? chosen)?.paper;

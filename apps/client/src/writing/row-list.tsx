@@ -2,7 +2,7 @@ import { type ReactNode, useRef } from "react";
 import { type HostInstance, View } from "react-native";
 import type { PageParts } from "../frame/parts";
 import { LandingMark } from "../moving/landing-mark";
-import { useHolds } from "../moving/use-holds";
+import { heldNotPicked, useHolds } from "../moving/use-holds";
 import { Gliding } from "./gliding";
 import type { Paper } from "./paper";
 import { useFieldsAtRest } from "./typing-field";
@@ -24,7 +24,7 @@ export function RowList({
   useHolds(paper, parts);
   useFieldsAtRest(list);
   return (
-    <View ref={list} style={styles.rows}>
+    <View ref={list} style={heldNotPicked}>
       <LandingMark paper={paper} parts={parts} />
       <Gliding paper={paper} rowIds={rowIds} parts={parts}>
         {children}
@@ -32,7 +32,3 @@ export function RowList({
     </View>
   );
 }
-
-const styles = {
-  rows: { userSelect: "none", WebkitTouchCallout: "none" } as object,
-};
