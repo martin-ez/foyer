@@ -146,9 +146,11 @@ describe("the dates that come next, in words", () => {
 describe("where everything went once every date moved, in words", () => {
   it("says how it goes on", () => {
     const thursday = at("2026-12-24T10:00", "Europe/Madrid");
-    const moved = (repeat: string) =>
-      movedAllWords({ ...item(repeat), when: thursday }, thursday, clock);
+    const tomorrow = at("2026-12-22T10:00", "Europe/Madrid");
+    const moved = (repeat: string, when = thursday) =>
+      movedAllWords({ ...item(repeat), when }, when, clock);
     expect(moved("FREQ=WEEKLY;BYDAY=TH")).toBe("is now every Thursday, 10:00");
     expect(moved("FREQ=MONTHLY")).toBe("is now every month, from Thu 24 Dec, 10:00");
+    expect(moved("FREQ=MONTHLY", tomorrow)).toBe("is now every month, from tomorrow, 10:00");
   });
 });

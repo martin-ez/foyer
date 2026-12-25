@@ -503,7 +503,7 @@ describe("dates", () => {
     page.editor.setRepeat({ rule: repeatOn("weekly", "2026-12-22"), fromTick: false });
     const starts = () => page.editor.item()?.when?.starts;
     page.editor.setWhen(onDay("2026-12-24"));
-    expect(page.said).toBe("“Bins” is now Thu 24 Dec, just this once");
+    expect(page.said).toBe("“Bins” is on Thu 24 Dec, just this once");
     expect(starts()).toBe("2026-12-22");
     page.takeOffer();
     expect(starts()).toBe("2026-12-24");
