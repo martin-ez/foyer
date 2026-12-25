@@ -95,6 +95,16 @@ describe("what's due between two days", () => {
     expect(due(plan, { ...twoWeeks, kind: BUDGET })).toMatchObject({ on: [], sum: 0 });
   });
 
+  it("has what's due on the same day in the order the Budget has it", () => {
+    const [day, ids] = ["2026-12-28", ["Phone", "Water", "Heating"]];
+    const sameDay = holding([
+      item("Water", EXPENSE, 30_00, day, { position: "h" }),
+      item("Phone", EXPENSE, 85_00, day, { position: "V" }),
+      item("Heating", EXPENSE, 60_00, day, { position: "l" }),
+    ]);
+    expect(due(sameDay, twoWeeks).dates.map(({ item: { id } }) => id)).toEqual(ids);
+  });
+
   it("has both of the days it's between", () => {
     expect(due(plan, { from: "2027-01-01", to: "2027-01-01" }).on).toEqual(["2027-01-01 Rent"]);
   });
