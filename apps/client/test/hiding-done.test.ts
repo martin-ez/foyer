@@ -260,6 +260,123 @@ describe("a task done on the page of a space that hides them", () => {
   });
 });
 
+describe("looking at the done tasks a space hides", () => {
+  const waitABit = () => vi.advanceTimersByTime(aFewSeconds);
+  const hidden = (paper: Paper) => paper.hiddenDone(device.view);
+  const looksAt = (paper: Paper, looks = true) => device.editor.lookAtDone(paper, looks);
+
+  it("shows them where they were, and nothing changes for anyone else", () => {
+    addDone("Buy paint");
+    write("Hallway", LineKind.HEADING);
+    addDone("Paint the hallway");
+    add("Hang the mirror");
+    setsShowDone(false);
+    const [paper, another] = [openLater(), openLater()];
+    const waiting = device.waiting;
+
+    looksAt(paper);
+
+    expect(shown(paper)).toEqual(["Buy paint", "Hallway", "Paint the hallway", "Hang the mirror"]);
+    expect(shown(another)).toEqual(["Hallway", "Hang the mirror"]);
+    expect(device.waiting).toBe(waiting);
+
+    looksAt(paper, false);
+
+    expect(shown(paper)).toEqual(["Hallway", "Hang the mirror"]);
+  });
+
+  it("lasts until they leave the page", () => {
+    addDone("Buy paint");
+    setsShowDone(false);
+    const paper = openLater();
+    looksAt(paper);
+    device.editor.left(paper);
+
+    expect(shown(openLater())).toEqual([]);
+  });
+
+  it("counts those hidden on the page and in its items, whether they're looked at or not", () => {
+    const boiler = add("Fix the boiler");
+    addDone("Find the invoice", boiler);
+    const paint = add("Paint the hallway");
+    addDone("Buy paint", paint);
+    tick(paint);
+    write("Garden", LineKind.HEADING);
+    const paper = openLater();
+    expect(hidden(paper)).toBe(0);
+
+    setsShowDone(false);
+    expect(hidden(paper)).toBe(2);
+
+    looksAt(paper);
+    paper.unfold(boiler);
+    expect(shown(paper)).toContain("- Find the invoice");
+    expect(hidden(paper)).toBe(2);
+  });
+
+  it("counts one that's done only once it goes out of sight", () => {
+    const mirror = add("Hang the mirror");
+    setsShowDone(false);
+    const paper = openLater();
+    tick(mirror);
+    expect(hidden(paper)).toBe(0);
+
+    paper.putAway(device.view);
+
+    expect(hidden(paper)).toBe(1);
+  });
+
+  it("keeps what's done meanwhile in sight, until all of it is hidden again", () => {
+    const paint = addDone("Buy paint");
+    const mirror = add("Hang the mirror");
+    setsShowDone(false);
+    const paper = openLater();
+    const parts = { opened: new Store<Step | null>(null), inSight: new Store(true) };
+    const stop = putsAwayDone(paper, device.household, { editor: device.editor, holding, parts });
+    looksAt(paper);
+
+    tick(mirror);
+    expect(hidden(paper)).toBe(2);
+    waitABit();
+    expect(shown(paper)).toEqual(["Buy paint", "Hang the mirror"]);
+
+    tick(paint, false);
+    expect(hidden(paper)).toBe(1);
+    looksAt(paper, false);
+
+    expect(shown(paper)).toEqual(["Buy paint"]);
+    stop();
+  });
+
+  it("stops typing in one as it's hidden again", () => {
+    const paint = addDone("Buy paint");
+    setsShowDone(false);
+    const paper = openLater();
+    looksAt(paper);
+    device.tap(paper, paint);
+    device.type(", white");
+
+    looksAt(paper, false);
+
+    expect(device.editor.on.get()).toBeNull();
+    expect(said(paint)).toBe("Buy paint, white");
+  });
+
+  it("ends when the space shows them, so that hiding them hides them all", () => {
+    addDone("Buy paint");
+    setsShowDone(false);
+    const paper = openLater();
+    looksAt(paper);
+
+    device.editor.setSpaceShowDone(home, true);
+    expect(shown(paper)).toEqual(["Buy paint"]);
+    expect(hidden(paper)).toBe(0);
+    device.editor.setSpaceShowDone(home, false);
+
+    expect(shown(paper)).toEqual([]);
+  });
+});
+
 describe("writing where done tasks are left out", () => {
   it("joins a line to the one above it on the page", () => {
     const hallway = write("Paint the hallway");
