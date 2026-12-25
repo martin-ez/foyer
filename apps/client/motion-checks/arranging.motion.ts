@@ -7,6 +7,7 @@ import { test } from "./measure";
 
 const seeds = "Order seeds for spring";
 const pots = "Bring the lemon pots inside";
+const plumber = "Pay the plumber";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -56,6 +57,37 @@ test("chooses a line", async ({ page, measure }) => {
       await finger.lift();
     },
     arrived: () => expect(tools).toBeVisible(),
+  });
+});
+
+test("chooses a line on Today and opens a month for it", async ({ page, measure }) => {
+  await goTo(page, "Today");
+  const finger = await holdingFingerOn(page);
+  const tools = page.getByRole("toolbar", { name: "Chosen lines" });
+  const month = tools.getByRole("grid").first();
+  let at = await middleOf(page, plumber);
+
+  await measure("chooses a line on Today", {
+    hold: holdTakes,
+    prepare: async () => {
+      if (await tools.isVisible()) await tools.getByRole("button", { name: "Done" }).tap();
+      await expect(tools).toBeHidden();
+      at = await middleOf(page, plumber);
+    },
+    act: async () => {
+      await finger.hold(at);
+      await finger.lift();
+    },
+    arrived: () => expect(tools).toBeVisible(),
+  });
+  const anotherDay = tools.getByRole("button", { name: "Another day" });
+  await measure("opens a month for chosen lines", {
+    prepare: async () => {
+      if (await month.isVisible()) await anotherDay.tap();
+      await expect(month).toBeHidden();
+    },
+    act: () => anotherDay.tap(),
+    arrived: () => expect(month).toBeVisible(),
   });
 });
 

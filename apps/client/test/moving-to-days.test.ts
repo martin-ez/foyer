@@ -198,3 +198,73 @@ describe("a row of a list dropped on the days", () => {
     expect(holding.goesOn({ over: "hours", day: thursday, at: 600 })).toBeNull();
   });
 });
+
+describe("rows chosen on a day's list and put on another day", () => {
+  const choose = (...ids: string[]) => {
+    const [first = "", ...others] = ids;
+    holding.choose(list, first);
+    for (const id of others) holding.toggle(id);
+  };
+
+  it("go there at the time they were at, and one Undo brings them back", () => {
+    const bread = add("Bake bread", { when: on(today) });
+    const film = add("Film", { when: on(`${today}T18:00`, `${today}T20:15`) });
+    choose(bread, film);
+
+    holding.putOn(thursday);
+
+    expect(whenOf(bread)).toMatchObject(on(thursday));
+    expect(whenOf(film)).toMatchObject(on(`${thursday}T18:00`, `${thursday}T20:15`));
+    expect(said()).toBe("2 lines are on Thu 24 Dec");
+    expect(holding.chosen.get()).toBeNull();
+    messages.take();
+    expect(whenOf(bread)).toMatchObject(on(today));
+    expect(whenOf(film)).toMatchObject(on(`${today}T18:00`, `${today}T20:15`));
+  });
+
+  it("go just this once when one repeats, and the message offers to move them all", () => {
+    const plants = add("Water the plants", { when: on(today), repeat: "FREQ=WEEKLY;BYDAY=TU" });
+    choose(plants);
+
+    holding.putOn(thursday);
+
+    expect(whenOf(plants)).toMatchObject(on(today));
+    expect(said()).toBe("“Water the plants” is on Thu 24 Dec, just this once");
+    expect(messages.shown.get()?.offers.map(({ title }) => title)).toContain("Move them all");
+  });
+
+  it("say how many of them go just this once", () => {
+    const bread = add("Bake bread", { when: on(today) });
+    const plants = add("Water the plants", { when: on(today), repeat: "FREQ=WEEKLY;BYDAY=TU" });
+    choose(bread, plants);
+
+    holding.putOn(thursday);
+
+    expect(said()).toBe("2 lines are on Thu 24 Dec, 1 of them just this once");
+  });
+
+  it("leave alone those that are on that day already", () => {
+    const late = add("Return the books", { when: on("2026-12-19") });
+    const plants = add("Water the plants", { when: on(today), repeat: "FREQ=WEEKLY;BYDAY=TU" });
+    choose(late, plants);
+
+    holding.putOn(today);
+
+    expect(whenOf(late)).toMatchObject(on(today));
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Return the books” is today");
+  });
+
+  it("have a day in common only when they're all on it", () => {
+    const [bread, shelf] = [
+      add("Bake bread", { when: on(today) }),
+      add("Fix", { when: on(today) }),
+    ];
+    const late = add("Return the books", { when: on("2026-12-19") });
+    choose(bread, shelf);
+    expect(holding.days).toEqual({ first: today, last: today });
+
+    holding.toggle(late);
+    expect(holding.days).toBeNull();
+  });
+});
