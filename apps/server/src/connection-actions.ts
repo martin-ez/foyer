@@ -1,25 +1,17 @@
-import { create, equals, fromBinary, toBinary } from "@bufbuild/protobuf";
-import {
-  type ChangeValue,
-  idsChangedBy,
-  newId,
-  type Things,
-  takesBack,
-  type WhenValue,
-} from "@foyer/shared";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { type ChangeValue, idsChangedBy, newId } from "@foyer/shared";
 import type { Change } from "@foyer/shared/gen/foyer/documents/v1/change_pb";
 import {
   type ActionReversal,
   ActionReversalSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/connection_pb";
-import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { type Row, RowSchema } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { first, HeldElsewhere, insert, Refusal, refuse } from "./act";
 import { nameOfThing } from "./api/naming";
 import { makeChanges } from "./changes";
 import { clockOf, MemberView } from "./member-view";
 import { latestSeq } from "./rows";
+import { changesBack } from "./taking-back";
+import { aboutOf, isSame, isThing, type Touched, TouchedRows, touched, touchedIn } from "./touched";
 
 const day = 24 * 60 * 60 * 1000;
 
@@ -213,16 +205,12 @@ export class ConnectionActions {
   }
 
   #takeBack(action: StoredAction, making: Making): void {
-    const { changes, before, after } = this.#reversalOf(action.id);
-    const values = changes.map(({ change }) => change);
-    const [was, left] = [touchedIn(before), touchedIn(after)];
-    const { today } = making.view.clock;
-    const undoing = takesBack(thingsIn(was), thingsIn(left), values, today);
-    const now = touched(making.view, values);
-    if (!isAsLeft(was, left, now, making.view) || !undoing.isAsLeft(thingsIn(now))) {
-      throw this.#whyItStays(action, left, now, values);
-    }
-    making.make(undoing.changes);
+    const reversal = this.#reversalOf(action.id);
+    const values = reversal.changes.map(({ change }) => change);
+    const [was, left] = [touchedIn(reversal.before), touchedIn(reversal.after)];
+    const changes = changesBack(making.view, { changes: values, was, left });
+    if (!changes) throw this.#whyItStays(action, left, touched(making.view, values), values);
+    making.make(changes);
     const back = touched(making.view, values);
     const isBack = [...was.keys(), ...left.keys()].every((key) => {
       return !isThing(key) || was.get(key)?.case === back.get(key)?.case;
@@ -238,7 +226,7 @@ export class ConnectionActions {
         return new Refusal(`${this.#who(deletedBy, "has")} deleted it since, so it stays.`);
       }
     }
-    const later = this.#laterOn(action, new Set(values.flatMap(idsChangedBy)));
+    const later = this.#laterOn(action, new Set(values.flatMap(aboutOf)));
     if (later) {
       const named = this.#as.readBy === "member" ? later.what : `${later.what} (${later.id})`;
       return new OnlyForNow(
@@ -271,7 +259,7 @@ export class ConnectionActions {
       )
       .toArray();
     const isOnThem = ({ change }: Change) =>
-      idsChangedBy(change).some((id) => ids.has(id)) ||
+      aboutOf(change).some((id) => ids.has(id)) ||
       ("parentId" in (change.value ?? {}) &&
         ids.has((change.value as { parentId: string }).parentId));
     return since.find(({ id }) => this.#reversalOf(id).changes.some(isOnThem)) ?? null;
@@ -289,15 +277,10 @@ class OnlyForNow extends Refusal {}
 
 const changedSince = "It has changed since, so it stays.";
 
-type Kept = Extract<Row["row"], { case: "item" | "line" | "occurrence" | "tick" }>;
-
-type Touched = Map<string, Kept>;
-
 class Making implements Doing {
   readonly #read: () => MemberView;
   readonly #apply: (changes: readonly ChangeValue[]) => void;
-  readonly #before: Touched = new Map();
-  readonly #seen = new Set<string>();
+  readonly #touched = new TouchedRows();
   #changes: ChangeValue[] = [];
   #view: MemberView | null = null;
 
@@ -317,13 +300,7 @@ class Making implements Doing {
 
   make(changes: readonly ChangeValue[]): void {
     if (changes.length === 0) return;
-    const { view } = this;
-    for (const key of new Set(changes.flatMap(keysOf))) {
-      if (this.#seen.has(key)) continue;
-      this.#seen.add(key);
-      const row = rowAt(view, key);
-      if (row) this.#before.set(key, row);
-    }
+    this.#touched.note(this.view, changes);
     this.#apply(changes);
     this.#changes.push(...changes);
     this.#view = null;
@@ -335,154 +312,15 @@ class Making implements Doing {
   }
 
   reversal(about: readonly string[]): ActionReversal | null {
-    const after = touched(this.view, this.#changes);
-    const isSo = [...this.#seen].every((key) => isSame(this.#before.get(key), after.get(key)));
-    if (isSo) return null;
+    if (this.#touched.isAsBefore(this.view)) return null;
     const rows = (kept: Touched) => [...kept.values()].map((row) => ({ row }));
     return create(ActionReversalSchema, {
       changes: this.#changes.map((change) => ({ change })),
-      before: rows(this.#before),
-      after: rows(after),
+      before: rows(this.#touched.before),
+      after: rows(touched(this.view, this.#changes)),
       about: [...about],
     });
   }
-}
-
-const dated = " ";
-
-function isThing(key: string): boolean {
-  return !key.includes(dated);
-}
-
-type OnDate = Pick<Occurrence, "itemId" | "occurrence">;
-
-function keyOfDated(kind: "occurrence" | "tick", { itemId, occurrence }: OnDate): string {
-  return [kind, itemId, occurrence].join(dated);
-}
-
-function keysOf(change: ChangeValue): string[] {
-  switch (change.case) {
-    case "itemTick":
-    case "itemUntick": {
-      const { itemId, occurrence } = change.value;
-      return [itemId, keyOfDated("tick", { itemId, occurrence })];
-    }
-    case "occurrenceSet": {
-      const { itemId, occurrence } = change.value;
-      return [itemId, keyOfDated("occurrence", { itemId, occurrence })];
-    }
-    case "itemCreate": {
-      const { itemId, seriesId, occurrence } = change.value;
-      return seriesId === ""
-        ? [itemId]
-        : [itemId, seriesId, keyOfDated("occurrence", { itemId: seriesId, occurrence })];
-    }
-    default:
-      return idsChangedBy(change);
-  }
-}
-
-function rowAt(view: MemberView, key: string): Kept | null {
-  const [kind = "", itemId = "", occurrence] = key.split(dated);
-  if (isThing(key)) {
-    const item = view.item(key);
-    if (item) return { case: "item", value: item };
-    const line = view.line(key);
-    return line ? { case: "line", value: line } : null;
-  }
-  const isIt = (row: Occurrence | Tick) => row.occurrence === occurrence;
-  if (kind === "tick") {
-    const tick = view.ticksOf(itemId).find(isIt);
-    return tick ? { case: "tick", value: tick } : null;
-  }
-  const changed = view.changedDatesOf(itemId).find(isIt);
-  return changed ? { case: "occurrence", value: changed } : null;
-}
-
-function touched(view: MemberView, changes: readonly ChangeValue[]): Touched {
-  const found: Touched = new Map();
-  for (const key of new Set(changes.flatMap(keysOf))) {
-    const row = rowAt(view, key);
-    if (row) found.set(key, row);
-  }
-  for (const { case: kind, value } of changes) {
-    if (kind !== "itemSetWhen" && kind !== "itemSetRepeat") continue;
-    for (const date of view.changedDatesOf(value.itemId)) {
-      found.set(keyOfDated("occurrence", date), { case: "occurrence", value: date });
-    }
-  }
-  return found;
-}
-
-function touchedIn(rows: readonly Row[]): Touched {
-  const found: Touched = new Map();
-  for (const { row } of rows) {
-    if (row.case === "item" || row.case === "line") found.set(row.value.id, row);
-    if (row.case !== "tick" && row.case !== "occurrence") continue;
-    found.set(keyOfDated(row.case, row.value), row);
-  }
-  return found;
-}
-
-function thingsIn(rows: Touched): Things {
-  const item = new Map<string, Item>();
-  const line = new Map<string, Line>();
-  const occurrence = new Map<string, Occurrence>();
-  for (const [key, row] of rows) {
-    if (row.case === "item") item.set(key, row.value);
-    if (row.case === "line") line.set(key, row.value);
-    if (row.case === "occurrence") occurrence.set(key, row.value);
-  }
-  return { item, line, occurrence, debtStatement: new Map() };
-}
-
-function isAsLeft(was: Touched, left: Touched, now: Touched, view: MemberView): boolean {
-  for (const key of new Set([...was.keys(), ...left.keys(), ...now.keys()])) {
-    if (!isThing(key)) {
-      const [ticked, is] = [left.get(key), now.get(key)];
-      if ((ticked ?? is)?.case === "tick" && !isSame(ticked, is)) return false;
-      continue;
-    }
-    if (was.has(key)) {
-      if (left.has(key) && !now.has(key)) return false;
-      continue;
-    }
-    const [made, is] = [left.get(key), now.get(key)];
-    if (made?.case !== is?.case) return false;
-    if (made?.case === "line" && is?.case === "line") {
-      if (made.value.parentId !== is.value.parentId || made.value.kind !== is.value.kind)
-        return false;
-    }
-    if (made?.case !== "item" || is?.case !== "item") continue;
-    const holdsOnlyWhatWasMade = view.idsInside(key).every((id) => left.has(id) && !was.has(id));
-    const hasOnlyItsTicks = view.ticksOf(key).every((tick) => {
-      return left.has(keyOfDated("tick", tick));
-    });
-    const holdsOnlyItsDates = view.changedDatesOf(key).every((date) => {
-      return left.has(keyOfDated("occurrence", date));
-    });
-    if (!holdsOnlyWhatWasMade || !hasOnlyItsTicks || !holdsOnlyItsDates) return false;
-    if (!hasSameValues(made.value, is.value)) return false;
-  }
-  return true;
-}
-
-function hasSameValues(one: Item, other: Item): boolean {
-  const valuesOf = ({ parentId, task, icon, repeat, repeatFrom, when }: Item) => [
-    ...[parentId, task, icon, repeat, repeatFrom],
-    ...datesOf(when),
-  ];
-  const others = valuesOf(other);
-  return valuesOf(one).every((value, index) => value === others[index]);
-}
-
-function datesOf(when: WhenValue | undefined): string[] {
-  return [when?.starts ?? "", when?.ends ?? "", when?.timeZone ?? ""];
-}
-
-function isSame(one: Kept | undefined, other: Kept | undefined): boolean {
-  if (!one || !other) return one === other;
-  return equals(RowSchema, create(RowSchema, { row: one }), create(RowSchema, { row: other }));
 }
 
 function shown({ id, at, what, undone }: StoredAction): Action {

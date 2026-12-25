@@ -42,7 +42,11 @@ export const WideMenu = memo(function WideMenu({ shows }: { shows: "names" | "pi
         <Pictures contents={contents} offline={offline} />
       )}
       {offline?.isOpen ? (
-        <OfflineCard atFoot style={styles.offline} onClose={offline.onClose} />
+        <OfflineCard
+          atFoot={design.edges.bottom + design.sizes.touch}
+          style={styles.offline}
+          onClose={offline.onClose}
+        />
       ) : null}
     </OwnDesign>
   );
@@ -317,5 +321,5 @@ const useStyles = stylesFrom(({ beside, colours, edges, grow, lines, radii, size
     backgroundColor: colours.desk,
   },
   quiet: { outlineWidth: 0 },
-  offline: { left: spacing.heading, bottom: edges.bottom + sizes.touch },
+  offline: { left: spacing.heading },
 }));

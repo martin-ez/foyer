@@ -75,6 +75,27 @@ export function refuseBoth(given: Given, one: string, other: string, path: strin
   throw mistyped(`--${one} and --${other} can't go together.`, path);
 }
 
+/** What two options that say opposite things say together: true, false or, without either, nothing. */
+export function eitherOf(given: Given, yes: string, no: string, path: string): boolean | undefined {
+  refuseBoth(given, yes, no, path);
+  if (given[yes] !== undefined) return true;
+  return given[no] === undefined ? undefined : false;
+}
+
+/** The text that a command was given by a name, or nothing. */
+export function textIn(given: Given, name: string): string | undefined {
+  const value = given[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+/** Leaves out what isn't said, so that a call has only what is. */
+export function said<Asked extends object>(
+  asked: Asked,
+): { [Name in keyof Asked]?: Exclude<Asked[Name], undefined> } {
+  const known = Object.entries(asked).filter(([, value]) => value !== undefined);
+  return Object.fromEntries(known) as ReturnType<typeof said<Asked>>;
+}
+
 /** A failure that says how a command was mistyped, and leads to its help. */
 export function mistyped(message: string, path: string): Failure {
   return new Failure("mistyped", message, `foyer ${path} --help`);

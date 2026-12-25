@@ -1,13 +1,10 @@
 import type {
   CalendarEntryJson,
   CalendarRangeJson,
-  GetGoogleResponseJson,
   GetRangeRequestJson,
   GetRangeResponseJson,
   GetTodayResponseJson,
   GoogleEventJson,
-  GoogleStateJson,
-  ListOthersResponseJson,
 } from "@foyer/shared/gen/foyer/api/v1/calendar_pb";
 import type { ItemJson, WhenJson } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { call } from "./api.ts";
@@ -24,6 +21,7 @@ import {
   stateOf,
   titled,
 } from "./describe-items.ts";
+import { googleCalendar } from "./google-calendar.ts";
 import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const today: Command = {
@@ -238,110 +236,18 @@ Your other Google calendars aren't here, since Settings leaves them out of the m
   ],
 });
 
-const googleStatus: Command = {
-  name: "google status",
-  does: "Says whether your Google Calendar is connected, and what Foyer shows of it.",
-  options: [],
-  examples: [
-    {
-      run: "foyer calendar google status",
-      answer: `Google Calendar is connected, and has what's on Foyer's calendar.
-Foyer also shows Work, but not in the month.`,
-    },
-    {
-      run: "foyer calendar google status --json",
-      answer: `{
-  "state": "GOOGLE_STATE_CONNECTED",
-  "showing": [
-    "Work"
-  ]
-}`,
-    },
-  ],
-  refusals: [notConnected, shareUsedUp],
-  related: ["calendar google list", "calendar week"],
-  async run(_, on) {
-    const json = await call<GetGoogleResponseJson>(on, "CalendarService/GetGoogle", {});
-    const { state = "GOOGLE_STATE_UNSPECIFIED", showing = [], othersInMonth } = json;
-    const others =
-      showing.length === 0
-        ? "Your other Google calendars don't show in Foyer."
-        : `Foyer also shows ${showing.join(", ")}, ${othersInMonth ? "in the month too" : "but not in the month"}.`;
-    const isOn = !["GOOGLE_STATE_OFF", "GOOGLE_STATE_UNAVAILABLE"].includes(state);
-    return { json, text: [googleStates[state] ?? state, ...(isOn ? [others] : [])].join("\n") };
-  },
-};
-
-const googleList: Command = {
-  name: "google list",
-  does: "Lists the other calendars in your Google account, and which ones Foyer shows.",
-  options: [],
-  examples: [
-    {
-      run: "foyer calendar google list",
-      answer: `- [x] Work · shows in Foyer
-- [ ] Football · doesn't show · says only when you're busy`,
-    },
-    {
-      run: "foyer calendar google list --json",
-      answer: `{
-  "calendars": [
-    {
-      "id": "c_188f0c4d7b2e95a6@group.calendar.google.com",
-      "name": "Work",
-      "shown": true
-    },
-    {
-      "id": "c_5a93e61b0d7c42f8@group.calendar.google.com",
-      "name": "Football",
-      "busyOnly": true
-    }
-  ]
-}`,
-    },
-  ],
-  refusals: [
-    {
-      when: "Google Calendar isn't connected, or you didn't let Foyer see your other calendars",
-      whatToDo: "Someone has to let it in Foyer's Settings, under Google Calendar.",
-    },
-    { when: "Google doesn't answer", whatToDo: "Try again in a moment." },
-    notConnected,
-    shareUsedUp,
-  ],
-  related: ["calendar google status"],
-  async run(_, on) {
-    const json = await call<ListOthersResponseJson>(
-      on,
-      "CalendarService/ListOthers",
-      {},
-      {
-        failed_precondition: "foyer calendar google status",
-      },
-    );
-    const calendars = (json.calendars ?? []).map(({ name = "", shown, busyOnly }) =>
-      detailed(
-        `- [${shown ? "x" : " "}] ${name}`,
-        shown ? "shows in Foyer" : "doesn't show",
-        busyOnly && "says only when you're busy",
-      ),
-    );
-    return { json, text: calendars.join("\n") || "Your Google account has no other calendars." };
-  },
-};
-
 /** What is when. */
 export const calendar: Root = {
   name: "calendar",
   does: "Says what's on today, or on any day, week or month.",
-  about: `The calendar has the tasks, events and pages with a date that you see in Foyer, whichever space they're in, and the other Google calendars you chose to show.
+  about: `The calendar has the tasks, events and pages with a date that you see in Foyer, whichever space they're in, and the other Google calendars you chose to show with foyer calendar google show.
 
 Of the Budget, it only has the bills that someone pays by hand, which are tasks. Those paid by themselves are in foyer budget due too, by date, and with --kind income, so is what comes in.
 
 A late task is in foyer calendar today, and on the day it was for. What's ticked today stays in foyer calendar today until the day ends, whichever day it was for.
 
 Days are those of the time zone in foyer auth status. foyer help dates says how to write them.`,
-  commands: [today, day, week, month, googleStatus, googleList],
+  commands: [today, day, week, month, ...googleCalendar],
 };
 
 function calendarCommand(about: {
@@ -436,14 +342,3 @@ function timeOn(day: string, when: WhenJson = {}): string {
 function isOn(day: string, when: WhenJson = {}): boolean {
   return when.starts?.startsWith(day) === true;
 }
-
-const googleStates: Record<GoogleStateJson, string> = {
-  GOOGLE_STATE_UNSPECIFIED: "Foyer didn't say whether Google Calendar is connected.",
-  GOOGLE_STATE_OFF: "Google Calendar isn't connected. You can turn it on in Foyer's Settings.",
-  GOOGLE_STATE_CONNECTED: "Google Calendar is connected, and has what's on Foyer's calendar.",
-  GOOGLE_STATE_NEEDS_CONNECTING_AGAIN:
-    "Google stopped letting Foyer in. Connect Google Calendar again in Foyer's Settings.",
-  GOOGLE_STATE_CALENDAR_REFUSED:
-    "Google Calendar is connected, but Google hasn't let Foyer make its calendar yet. Foyer keeps trying.",
-  GOOGLE_STATE_UNAVAILABLE: "This household can't connect Google Calendar.",
-};

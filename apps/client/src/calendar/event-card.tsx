@@ -14,7 +14,14 @@ export function EventCard({ event, onClose }: { event: EventFacts; onClose: () =
   const name = event.name || "No name";
   const toGoogle = { href: event.address, hrefAttrs: { target: "_blank", rel: "noreferrer" } };
   return (
-    <PageCard role="dialog" label={name} atFoot style={styles.card} onClose={onClose}>
+    <PageCard
+      role="dialog"
+      label={name}
+      atFoot
+      style={styles.card}
+      inside={styles.inCard}
+      onClose={onClose}
+    >
       <View style={styles.title}>
         <Words kind="smallHeading" style={styles.name}>
           {name}
@@ -45,6 +52,8 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     right: spacing.edge,
     maxWidth: grow(440),
     marginHorizontal: "auto",
+  },
+  inCard: {
     paddingTop: spacing.heading,
     paddingBottom: spacing.close,
     paddingLeft: spacing.page,

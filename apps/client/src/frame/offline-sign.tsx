@@ -49,13 +49,14 @@ export function useOffline() {
   return { isOpen, onPress: () => setOpen(!isOpen), onClose: () => setOpen(false) };
 }
 
-/** The card about being offline, where `style` puts it: under the bar, or `atFoot` of the screen. */
+/** The card about being offline, where `style` puts it to the sides: under the bar, or `atFoot` of
+ *  the screen, as `PageCard` has it. */
 export function OfflineCard({
   atFoot = false,
   style,
   onClose,
 }: {
-  atFoot?: boolean;
+  atFoot?: boolean | number;
   style: StyleProp<ViewStyle>;
   onClose: () => void;
 }) {
@@ -72,6 +73,7 @@ export function OfflineCard({
       label={title}
       atFoot={atFoot}
       style={[styles.card, style]}
+      inside={styles.inCard}
       onClose={onClose}
     >
       <Words kind="smallHeading">{title}</Words>
@@ -108,8 +110,8 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   card: {
     width: grow(306),
     maxWidth: "94%",
-    padding: spacing.card,
   },
+  inCard: { padding: spacing.card },
   words: { marginTop: spacing.close },
   again: { alignItems: "flex-start" },
   waiting: { marginTop: spacing.close, marginBottom: spacing.mark },

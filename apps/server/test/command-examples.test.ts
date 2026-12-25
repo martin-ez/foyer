@@ -1,4 +1,5 @@
 import { reset } from "cloudflare:test";
+import { spaceColours } from "@foyer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { everyCommand } from "../../cli/src/roots";
 import { topics } from "../../cli/src/topics";
@@ -7,6 +8,7 @@ import { iconGroups } from "../../client/src/design/item-icons";
 import { connectionsShare } from "../src/connections";
 import { requestBackendWith } from "./backend";
 import { analyticsSecrets, answerAnalytics } from "./cloudflare-analytics";
+import { jpeg } from "./device";
 import { fillHousehold, ids, type MadeUp } from "./made-up-household";
 import { settings } from "./programs";
 
@@ -28,6 +30,9 @@ afterEach(async () => {
 
 const codeIn = (written: string) => /[A-Z]{4}-[A-Z]{4}/.exec(written)?.[0] ?? "";
 
+const addressIn = (written: string) =>
+  /https:[^\s"]+[?&]client_id=[^\s"]+/.exec(written)?.[0] ?? "";
+
 const examples = everyCommand().flatMap(({ path, command }) =>
   command.examples.map(({ run, answer }) => ({ path, run, answer })),
 );
@@ -43,6 +48,9 @@ const historyInHelp = [
 const doneBefore: Record<string, string[]> = {
   "history list": historyInHelp.map(({ did }) => did),
   "history undo": historyInHelp.map(({ did }) => did),
+  "budget draft revert": [
+    `budget statement add ${ids.card} --balance 800 --draft ${ids.shortDraft}`,
+  ],
   "item untick": [`item tick ${ids.cake}`, `item tick ${ids.bins} --only 2026-12-08`],
 };
 
@@ -79,6 +87,7 @@ function computer(): Computer {
     installedFrom: "https://foyer.example",
     fetch: (url, init) =>
       requestBackendWith(analyticsSecrets as Partial<Cloudflare.Env>, url, init),
+    asJpeg: async (picture, { longest }) => (longest < 1024 ? jpeg(512, 384) : picture),
     wait: async (seconds) => {
       vi.setSystemTime(Date.now() + seconds * 1000);
       const approved = { code: codeIn(made.written), timeZone: "Europe/Madrid" };
@@ -86,7 +95,14 @@ function computer(): Computer {
     },
   });
   made.files.set("plan.md", plan);
+  made.files.set("cake.jpg", jpeg(1024, 768, 90_000));
   return made;
+}
+
+function madeByChance(written: string, answer: string): [real: string, inHelp: string][] {
+  return [codeIn, addressIn].flatMap((find): [string, string][] =>
+    find(written) ? [[find(written), find(answer)]] : [],
+  );
 }
 
 describe("the examples in the command's help", () => {
@@ -98,9 +114,9 @@ describe("the examples in the command's help", () => {
 
     const { code, written } = await made.run(asReal);
 
-    const asInHelp = given.reduce(
+    const asInHelp = [...given, ...madeByChance(written, answer)].reduce(
       (text, [real, inHelp]) => text.replaceAll(real, inHelp),
-      codeIn(written) ? written.replaceAll(codeIn(written), codeIn(answer)) : written,
+      written,
     );
     const known = new Set([...Object.values(ids), ...given.map(([, inHelp]) => inHelp)]);
     expect(withNewIdsAsInHelp(answer, asInHelp, known)).toBe(`${answer}\n`);
@@ -121,6 +137,13 @@ it("lists the icons that the app has, in the guide to icons", () => {
         .map((name) => name.trim()),
     );
   expect(listed).toEqual(names);
+});
+
+it("names the colours that a space can have", () => {
+  const add = everyCommand().find(({ path }) => path === "space add")?.command;
+  const colour = add?.options.find(({ name }) => name === "colour")?.does ?? "";
+  const [, named = ""] = /Its colour: ([^.]+)\./.exec(colour) ?? [];
+  expect(named.split(/, | or /)).toEqual([...spaceColours]);
 });
 
 it("has the numbers of the share that connections have, in the guide to limits", () => {

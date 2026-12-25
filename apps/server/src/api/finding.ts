@@ -44,6 +44,15 @@ export function spaceCalled(view: MemberView, asked: string): Item | null {
   return named.find((space) => titleOf(space) === asked) ?? first;
 }
 
+/** The space with an id or a name, as `spaceCalled` finds it, or a refusal when the member sees none. */
+export function spaceWith(view: MemberView, asked: string): Item {
+  const name = asked.trim();
+  if (name === "") throw new CallRefusal(Code.InvalidArgument, "Say which space.");
+  const found = spaceCalled(view, name);
+  if (found) return found;
+  throw new CallRefusal(Code.NotFound, `No space you can see is called “${name}”.`);
+}
+
 /** Refuses the Budget where a document is asked for. */
 export function refuseBudget({ space }: Item): void {
   if (space?.kind !== SpaceKind.BUDGET) return;

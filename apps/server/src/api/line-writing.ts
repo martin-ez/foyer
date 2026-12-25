@@ -1,5 +1,6 @@
 import { Code } from "@connectrpc/connect";
 import {
+  addPictureAfter,
   addRows,
   type ChangeValue,
   change,
@@ -21,6 +22,7 @@ import {
 } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import type { Done } from "../connection-actions";
 import type { MemberView } from "../member-view";
+import { noRoomForPictures, uploadedSize } from "../pictures";
 import { actionIdOf, describeAction } from "./action-answers";
 import { type Answers, CallRefusal } from "./answering";
 import { idsAsked, isShared, placeFor, placeName } from "./asked-place";
@@ -56,6 +58,40 @@ export const lineWriting: Writing = {
     return { ...describeAction(done.action), ...rowsWithPlace(done) };
   },
 
+  uploadPicture(upload, { keepPicture }) {
+    const uploaded = keepPicture(upload);
+    if (uploaded === "full") throw new CallRefusal(Code.ResourceExhausted, noRoomForPictures);
+    if (uploaded === "uploaded") return {};
+    throw new CallRefusal(Code.InvalidArgument, uploaded.refused);
+  },
+
+  addPicture(asked, { actions, storage, member }) {
+    const { pictureId } = asked;
+    const caption = textFromMarkdown(asked.caption.trim());
+    const problem = /[\n\r]/.test(caption) ? "A caption is one line." : textProblem(caption);
+    if (problem) throw new CallRefusal(Code.InvalidArgument, problem);
+    const done = actions.do(actionIdOf(asked.actionId), (doing) => {
+      const size = uploadedSize(storage.sql, member.id, pictureId);
+      if (!size) {
+        throw new CallRefusal(Code.NotFound, `You uploaded no picture with the id “${pictureId}”.`);
+      }
+      refuseLinksToNothing(doing.view, caption);
+      const place = placeFor(doing.view, asked);
+      const added = { picture: { pictureId, ...size }, caption };
+      const { id, changes } = addPictureAfter(place.document, added, place.after);
+      doing.make(changes);
+      return { what: `Added a picture to ${placeName(place)}`, about: [id] };
+    });
+    const [id = ""] = done.about;
+    const line = done.view.line(id);
+    const { in: place, shared } = rowsWithPlace(done);
+    return {
+      ...describeAction(done.action),
+      ...(line ? { line: describeLine(done.view, line) } : {}),
+      ...(place ? { in: place, shared } : {}),
+    };
+  },
+
   set(asked, { actions }) {
     const ids = idsAsked(asked.ids, "lines");
     const kind = kindAsked(asked.kind);
@@ -64,9 +100,15 @@ export const lineWriting: Writing = {
       throw new CallRefusal(Code.InvalidArgument, "Say what to change.");
     }
     const { action, about, view } = actions.do(actionIdOf(asked.actionId), (doing) => {
-      const lines = ids.map((id) => changeable(doing.view, id));
+      const lines = ids.map((id) => changeable(doing.view, id, { orPicture: kind === undefined }));
       const what = `Changed ${named(doing.view, lines, "in")}`;
       for (const line of lines) {
+        if (text === "" && !line.picture) {
+          throw new CallRefusal(
+            Code.InvalidArgument,
+            "It needs words. To take it away, delete it.",
+          );
+        }
         if (text !== undefined && line.text !== text) {
           refuseLinksToNothing(doing.view, text);
           refuseHiddenLinks(doing.view, line);
@@ -183,9 +225,7 @@ function textAsked(
         ? "Say the words it had when you read it too."
         : /[\n\r]/.test(text.trim())
           ? "These are several lines, and one line can say only one. Add the others."
-          : text.trim() === ""
-            ? "It needs words. To take it away, delete it."
-            : textProblem(textFromMarkdown(text.trim()));
+          : textProblem(textFromMarkdown(text.trim()));
   if (problem) throw new CallRefusal(Code.InvalidArgument, problem);
   return textFromMarkdown(text.trim());
 }
@@ -216,16 +256,18 @@ function changeable(view: MemberView, id: string, { orPicture = false } = {}): L
   if (orPicture || line.kind !== StoredLineKind.PICTURE) return line;
   throw new CallRefusal(
     Code.FailedPrecondition,
-    `${nameOf(view, line)} is a picture, which can be moved or deleted, but not changed.`,
+    `${nameOf(view, line)} is a picture, so only what it says under it can change.`,
   );
 }
 
-function isWhatItSays(view: MemberView, line: Line, was: string): boolean {
+/** Whether a line says what a call read there, as it was shown or with its links' ids. */
+export function isWhatItSays(view: MemberView, line: Line, was: string): boolean {
   const read = was.trim();
   return read === describeLine(view, line).text?.trim() || textFromMarkdown(read) === line.text;
 }
 
-function refuseLinksToNothing(view: MemberView, text: string): void {
+/** Refuses words with a link to something the member can't see. */
+export function refuseLinksToNothing(view: MemberView, text: string): void {
   for (const id of itemsLinkedIn(text)) {
     if (view.item(id) || view.line(id)) continue;
     throw new CallRefusal(
