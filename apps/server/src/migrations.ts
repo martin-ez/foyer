@@ -1,5 +1,6 @@
 import { defaultPaint, newId } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { sameZone } from "./time-zone";
 
 /** A change to what the store holds: SQL statements, or a function for one that SQL alone can't make,
  *  such as to what's kept beside the tables. A function must make the same change whenever it
@@ -535,7 +536,42 @@ export const migrations: readonly Migration[] = [
      time_zone TEXT NOT NULL,
      expires_at INTEGER NOT NULL
    )`,
+
+  (sql) => {
+    const home = zoneAtHome(sql);
+    if (home === null) return;
+    const names = JSON.stringify(zonesOfTimes(sql).filter((zone) => sameZone(zone, home)));
+    sql.exec("UPDATE household SET last_seq = last_seq + 1");
+    for (const table of ["items", "occurrences"]) {
+      sql.exec(
+        `UPDATE ${table} SET time_zone = '', seq = (SELECT last_seq FROM household)
+         WHERE time_zone IN (SELECT value FROM json_each(?))`,
+        names,
+      );
+    }
+  },
 ];
+
+function zoneAtHome(sql: SqlStorage): string | null {
+  const saved = zonesOfTimes(sql);
+  const connected = sql
+    .exec<{ time_zone: string }>("SELECT time_zone FROM google_connections ORDER BY connected_at")
+    .toArray()
+    .map(({ time_zone }) => time_zone);
+  const isConnected = (zone: string) => connected.some((each) => sameZone(each, zone));
+  return connected.length > 0 ? (saved.find(isConnected) ?? null) : (saved[0] ?? null);
+}
+
+function zonesOfTimes(sql: SqlStorage): string[] {
+  return sql
+    .exec<{ time_zone: string }>(
+      `SELECT time_zone FROM
+         (SELECT time_zone FROM items UNION ALL SELECT time_zone FROM occurrences)
+       WHERE time_zone != '' GROUP BY time_zone ORDER BY count(*) DESC, time_zone`,
+    )
+    .toArray()
+    .map(({ time_zone }) => time_zone);
+}
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,
  *  or all of them, each in its own transaction. One that fails is undone and stops the rest, with an

@@ -8,6 +8,7 @@ import {
   startingOn,
   timeOf,
   type WhenValue,
+  writtenAs,
 } from "@foyer/shared";
 import { useRef, useState } from "react";
 import { type HostInstance, View } from "react-native";
@@ -45,8 +46,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
   const last = shown && lastDayOf(shown);
   const isOverDays = first !== last;
   const time = shown ? timeOf(shown.starts) : "";
-  const change = (next: WhenValue) =>
-    editor.setWhen({ ...next, timeZone: timeOf(next.starts) === "" ? "" : timeZone });
+  const change = (next: WhenValue) => editor.setWhen(writtenAs(when, next, timeZone));
   const base = shown ?? { starts: today, ends: "", timeZone: "" };
   const fields: { id: Field; name: string; value: string; isSet: boolean }[] = [
     {

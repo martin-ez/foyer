@@ -93,7 +93,24 @@ describe("something moved over the days", () => {
     expect(droppedOn(bread, heading(tuesday), hours(wednesday, 640))).toEqual({
       starts: `${wednesday}T10:30`,
       ends: `${wednesday}T11:30`,
-      timeZone,
+      timeZone: "",
+    });
+  });
+
+  it("stays fixed in the time zone it was fixed in, at the hour it's dropped at", () => {
+    const newYork = "America/New_York";
+    const when = { starts: `${tuesday}T11:00`, ends: `${tuesday}T12:30`, timeZone: newYork };
+    const call = { ...swimming, when };
+
+    expect(droppedOn(call, hours(tuesday, 1050), hours(thursday, 637))).toEqual({
+      starts: `${thursday}T04:00`,
+      ends: `${thursday}T05:30`,
+      timeZone: newYork,
+    });
+    expect(endedOn(call, hours(tuesday, 1105), hours(tuesday, 1140))).toEqual({
+      starts: `${tuesday}T11:00`,
+      ends: `${tuesday}T13:00`,
+      timeZone: newYork,
     });
   });
 

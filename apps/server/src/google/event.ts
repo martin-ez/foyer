@@ -23,6 +23,7 @@ import type { GoogleEvent, GoogleEventChanges, GoogleEventFields } from "../goog
 import { plainTextOf } from "../html-text";
 import { seriesOf } from "../occurrences";
 import { type StoredItem, whenOf } from "../things";
+import { sameZone } from "../time-zone";
 import { momentIn, sameWhen, whenBetween, whenOnDays } from "./times";
 
 /** What Foyer keeps in step of an event, written as Google has it: whole days, or times at both ends
@@ -344,13 +345,4 @@ function ruleLines({ repeat, when }: EventValues): string[] {
 function withoutEnd(rule: SeriesRule): SeriesRule {
   const { count: _, until: __, ...endless } = rule;
   return endless as SeriesRule;
-}
-
-function sameZone(a: string, b: string): boolean {
-  return a === b || canonicalZone(a) === canonicalZone(b);
-}
-
-function canonicalZone(timeZone: string): string {
-  if (timeZone === "") return "";
-  return new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions().timeZone;
 }

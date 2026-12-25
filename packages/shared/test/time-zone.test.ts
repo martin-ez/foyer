@@ -1,4 +1,4 @@
-import { shownIn } from "@foyer/shared";
+import { shownIn, writtenAs } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
 const shown = (starts: string, ends: string, from: string, to: string) => {
@@ -47,5 +47,43 @@ describe("when something is, on a clock in a time zone", () => {
   it("puts a time the clock skips an hour later, and one it repeats at its first", () => {
     expect(shown("2027-03-28T02:30", "", "Europe/Madrid", "UTC")).toEqual(["2027-03-28T01:30", ""]);
     expect(shown("2027-10-31T02:30", "", "Europe/Madrid", "UTC")).toEqual(["2027-10-31T00:30", ""]);
+  });
+});
+
+describe("when something is, once it's changed on a clock in a time zone", () => {
+  const [madrid, newYork] = ["Europe/Madrid", "America/New_York"];
+  const at = (starts: string, ends = "", timeZone = "") => ({ starts, ends, timeZone });
+
+  it("stays as written, unless it was fixed in a time zone", () => {
+    const dinner = at("2026-12-22T19:00", "2026-12-22T21:00");
+
+    expect(writtenAs(null, dinner, madrid)).toEqual(dinner);
+    expect(writtenAs(at("2026-12-24"), dinner, madrid)).toEqual(dinner);
+    expect(writtenAs(at("2026-12-24T12:00"), dinner, madrid)).toEqual(dinner);
+  });
+
+  it("stays fixed in the time zone it was fixed in", () => {
+    const meeting = at("2026-12-22T09:00", "2026-12-22T10:00", newYork);
+    const later = at("2026-12-23T01:00", "2026-12-23T02:30");
+
+    expect(writtenAs(meeting, later, madrid)).toEqual(
+      at("2026-12-22T19:00", "2026-12-22T20:30", newYork),
+    );
+    expect(writtenAs(meeting, later, newYork)).toEqual({ ...later, timeZone: newYork });
+  });
+
+  it("has no time zone without a time", () => {
+    const meeting = at("2026-12-22T09:00", "2026-12-22T10:00", newYork);
+
+    expect(writtenAs(meeting, at("2026-12-23"), madrid)).toEqual(at("2026-12-23"));
+  });
+
+  it("is at the moment that was picked, whichever clocks have changed", () => {
+    const meeting = at("2027-03-10T09:00", "", newYork);
+    const picked = (day: string) => writtenAs(meeting, at(`${day}T15:00`), madrid).starts;
+
+    expect(picked("2027-03-10")).toBe("2027-03-10T09:00");
+    expect(picked("2027-03-17")).toBe("2027-03-17T10:00");
+    expect(picked("2027-03-31")).toBe("2027-03-31T09:00");
   });
 });

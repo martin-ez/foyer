@@ -28,11 +28,7 @@ afterEach(async () => {
 
 type Item = { when?: ReturnType<typeof on>; repeat?: string; task?: boolean };
 
-const on = (starts: string, ends = "") => ({
-  starts,
-  ends,
-  timeZone: starts.includes("T") ? "Europe/Madrid" : "",
-});
+const on = (starts: string, ends = "") => ({ starts, ends, timeZone: "" });
 
 function add(title: string, values: Item = {}) {
   const itemId = newId();

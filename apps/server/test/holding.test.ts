@@ -153,6 +153,24 @@ describe("rows dropped beside the pages", () => {
     const listed = onToday(view, clock.get()).map(({ item: { title } }) => title);
     expect(listed.toSorted()).toEqual(["Bins", "Call", "Milk"]);
   });
+
+  it("are on today at the time they show, still in the time zone they're fixed in", async () => {
+    const call = newId();
+    const timeZone = "America/New_York";
+    const when = { starts: "2026-12-24T11:00", ends: "2026-12-24T12:00", timeZone };
+    phone.make(itemCreate(call, home, { title: "Call", when }));
+    const { page, holding } = await holdingOn("[ ] Milk");
+
+    holding.lift(OpenEditor.onDay(phone, "2026-12-24", page).paper, call);
+    holding.hover({ spot: spot("place", "today") });
+    holding.letGo(true);
+
+    expect(page.household.view.get().rows.item.get(call)?.when).toMatchObject({
+      starts: "2026-12-22T11:00",
+      ends: "2026-12-22T12:00",
+      timeZone,
+    });
+  });
 });
 
 describe("chosen rows", () => {

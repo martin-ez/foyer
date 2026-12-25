@@ -848,8 +848,7 @@ export class Editor {
    *  minutes long, for someone to name there. */
   startAt(paper: Paper, at: number, minutes: number, day = paper.day) {
     if (day === null) return;
-    const { timeZone } = clock.get();
-    this.#startNamed(paper, (spaceId) => addAt(spaceId, { day, at, minutes, timeZone }));
+    this.#startNamed(paper, (spaceId) => addAt(spaceId, { day, at, minutes }));
   }
 
   /** Starts something new that lasts from a day to another, for someone to name there. */

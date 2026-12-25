@@ -1,11 +1,11 @@
 # How do dates, times and repeats work?
-Decided in #24, #59, #1032, #1033, #1037, #1040 and #1274
+Decided in #24, #59, #1032, #1033, #1037, #1040, #1274 and #1399
 
 **Applies when:** storing, sending, showing or asking for a day, a time or a repeat, changing one date of something that repeats, or working out what "today" is.
 
 **Answer:**
 - **When something is, is stored as written:** a day, such as `2026-12-22`, or a day and a time, such as `2026-12-22T19:00`, for its start, and for its end if it has one. 7 pm is 7 pm wherever someone is.
-- **A time zone** is stored beside it only for a time that's fixed in one place, such as a meeting from Google, by its name, such as `Europe/Madrid`. Each device shows that at its own local time. What people set in Foyer has none, though for now the app saves the device's (#1399).
+- **A time zone** is stored beside it only for a time that's fixed in one place, such as a meeting from Google, by its name, such as `Europe/Madrid`. Each device shows that at its own local time. What people set in Foyer has none, and what has one keeps it when someone moves it or changes its time.
 - **"Today" is the device's,** from its own clock and zone. The household has no time zone of its own.
 - **Moments,** such as when a task was ticked, are milliseconds since 1970 in storage and timestamps in the contracts.
 - **In the app, a date is given in the date panel,** or by hand on the calendar (`how-do-today-and-the-calendar-work.md`). The panel is the same everywhere, and takes the keyboard's place when that's on the screen. What's picked is kept at once. Foyer never reads a date or a place out of what someone types.

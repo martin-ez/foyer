@@ -1,4 +1,4 @@
-import { changeWhen, inTimeZone, startingOn } from "@foyer/shared";
+import { changeWhen, putOn, startingOn } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
@@ -89,8 +89,10 @@ export class Sorting {
     this.dating.set(false);
     if (!item) return;
     const current = this.#view.currentOf(item, clock.get());
-    const before = current && inTimeZone(current.when, clock.get().timeZone);
-    const when = day === null ? null : startingOn(before, day);
+    const { timeZone } = clock.get();
+    const moved = (to: string) =>
+      current ? putOn(current.when, { day: to, timeZone }) : startingOn(null, to);
+    const when = day === null ? null : moved(day);
     if (current && when) {
       const date = { id: item.id, occurrence: current.occurrence, when: current.when };
       return moveOnCalendar(this.#household, this.#editor, date, when);
