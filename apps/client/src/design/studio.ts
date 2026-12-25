@@ -63,7 +63,8 @@ let sizes: ResizeObserver | null = null;
 let drawGrain: (() => void) | null = null;
 
 /** Shows a painting on `canvas`, in the frame it's new in. One that's only mixed another way
- *  follows on the next frame, and one that's shuffled, or that `soaks` from now on, soaks in. */
+ *  follows on the next frame, and one that's shuffled, or that `soaks` from now on, soaks in, as
+ *  soon as a view that fades in begins to show. */
 export function hang(canvas: HTMLCanvasElement, what: Hung, soaks = false): void {
   const before = hung.get(canvas);
   const wanted = { ...nowhere, ...before, only: undefined, ...what };
@@ -78,7 +79,10 @@ export function hang(canvas: HTMLCanvasElement, what: Hung, soaks = false): void
     return;
   }
   const isShuffled = before.mix.shuffle !== wanted.mix.shuffle;
-  if ((isShuffled || soaks) && isSeen(canvas) && !movesAreInstant()) soak(canvas, isShuffled);
+  if ((isShuffled || soaks) && !movesAreInstant()) {
+    if (isSeen(canvas)) soak(canvas, isShuffled);
+    else if (soaks) soakOnceSeen(canvas, performance.now() + paces.richer.duration);
+  }
   if (soaking.has(canvas) || keyOf(before) !== keyOf(wanted)) ask(canvas);
 }
 
@@ -321,6 +325,18 @@ function soak(canvas: HTMLCanvasElement, overBefore: boolean): void {
   const still = holdMoving();
   setTimeout(still, paces.soak.duration);
   soaking.set(canvas, { since: performance.now(), before, still });
+}
+
+function soakOnceSeen(canvas: HTMLCanvasElement, until: number): void {
+  requestAnimationFrame((now) => {
+    if (!hung.has(canvas)) return;
+    if (isSeen(canvas)) {
+      soak(canvas, false);
+      ask(canvas);
+    } else if (now < until) {
+      soakOnceSeen(canvas, until);
+    }
+  });
 }
 
 function soakFurther(
