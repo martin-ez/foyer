@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { bundleBuildTimeout, titleOf, untilNothingMoves } from "./app";
+import { callWith, startLogin } from "./programs";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 
@@ -7,7 +8,7 @@ test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
 });
 
-test("an app connects once someone signs in and says yes, until they remove it", async ({
+test("an app connects once someone signs in and says yes, with what it did, until they remove it", async ({
   page,
 }, testInfo) => {
   await signIn(page, member);
@@ -32,10 +33,13 @@ test("an app connects once someone signs in and says yes, until they remove it",
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(titleOf(page, "Connected")).toBeVisible();
   expect(await statusWith(page, key)).toBe(200);
+  await callWith(page, key, "ItemService/Add", { title: "Buy candles" });
 
   await page.getByRole("button", { name: "Open Connected apps" }).click();
   await page.getByRole("link", { name: /Sam’s laptop.*Used just now/ }).click();
   await expect(titleOf(page, "Sam’s laptop")).toBeVisible();
+  await page.getByRole("button", { name: "Undo: Added “Buy candles” to Inbox" }).click();
+  await expect(page.getByText("Undone")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("link", { name: /Sam’s laptop.*Removed/ })).toBeVisible();
   await expect.poll(() => statusWith(page, key), { intervals: [100] }).toBe(401);
@@ -50,20 +54,6 @@ test("an app connects once someone signs in and says yes, until they remove it",
   await expect(page.getByRole("alert")).toContainText("That code doesn’t work any more");
 });
 
-type Started = { key: string; code: string; address: string; addressWithCode: string };
-
-async function startLogin(page: Page, name: string): Promise<Started> {
-  const answer = await page.request.post("/foyer.api.v1.AuthService/StartLogin", {
-    data: { name },
-  });
-  return answer.json();
-}
-
 async function statusWith(page: Page, key: string): Promise<number> {
-  const headers = { Authorization: `Bearer ${key}` };
-  const answer = await page.request.post("/foyer.api.v1.AuthService/GetStatus", {
-    headers,
-    data: {},
-  });
-  return answer.status();
+  return (await callWith(page, key, "AuthService/GetStatus", {})).status();
 }

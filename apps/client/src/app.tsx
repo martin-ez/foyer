@@ -32,7 +32,7 @@ import { HoldingContext } from "./moving/holding-context";
 import { Sorting } from "./moving/sorting";
 import { SortingContext } from "./moving/sorting-context";
 import { devicePhotos } from "./pictures/device-photos";
-import { connectedApps } from "./settings/connected-apps-of-household";
+import { appHistories, connectedApps } from "./settings/connected-apps-of-household";
 import { googleCalendar } from "./settings/google-of-household";
 import { isDark, look } from "./settings/look";
 import { SignInPage } from "./sign-in-page";
@@ -152,6 +152,7 @@ function InStep({
     () => () => {
       googleCalendar.signedOut();
       connectedApps.signedOut();
+      appHistories.signedOut();
     },
     [],
   );

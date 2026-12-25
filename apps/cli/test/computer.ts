@@ -11,6 +11,8 @@ export class Computer {
   readonly opened: string[] = [];
   /** The files the command saved, by name. */
   readonly saved = new Map<string, Uint8Array>();
+  /** The files that are on it, by name, with their text. */
+  readonly files = new Map<string, string>();
   readonly surroundings: Surroundings;
 
   /** Its browser opens pages unless `hasBrowser` says otherwise. */
@@ -46,6 +48,11 @@ export class Computer {
         forget: async () => {
           this.kept = null;
         },
+      },
+      readText: async (file) => {
+        const text = this.files.get(file);
+        if (text === undefined) throw new Error("no such file");
+        return text;
       },
       saveNew: async (file, bytes) => {
         if (this.saved.has(file)) return false;

@@ -473,6 +473,18 @@ export const migrations: readonly Migration[] = [
    END`,
 
   "CREATE INDEX lines_with_links ON lines (space_id) WHERE instr(text, '](item:') > 0",
+  `CREATE TABLE connection_actions (
+     id TEXT PRIMARY KEY,
+     connection_id TEXT NOT NULL,
+     at INTEGER NOT NULL,
+     what TEXT NOT NULL,
+     reversal BLOB NOT NULL,
+     undone INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX connection_actions_in_order ON connection_actions (connection_id, at);
+   CREATE TRIGGER connection_erased AFTER DELETE ON connections BEGIN
+     DELETE FROM connection_actions WHERE connection_id = old.id;
+   END`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,

@@ -2,14 +2,29 @@ syntax = "proto3";
 
 package foyer.api.v1;
 
+import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 
 // Works with the lines of documents. Its calls take a connection's key and fail as AuthService says.
+// Those that change something are actions, as Action says.
 service LineService {
   // Returns the picture a line shows. Fails as not found when there's no such line, or the member
   // can't see it, and as a failed precondition for a line that isn't a picture, or one whose file is
   // still on its way from the device that added it.
   rpc GetPicture(GetPictureRequest) returns (GetPictureResponse);
+  // Writes in a document. What's written is there whole at once.
+  rpc Add(LineServiceAddRequest) returns (LineServiceAddResponse);
+  // Changes what a line says, or what kind lines are. Words are refused when they have changed since
+  // the caller read them, or while someone is writing there.
+  rpc Set(LineServiceSetRequest) returns (LineServiceSetResponse);
+  // Turns lines into items with the same ids: into tasks with all their words as the title, or into
+  // pages called by their first sentence, with the rest inside. Refused while someone is writing
+  // there.
+  rpc Convert(ConvertRequest) returns (ConvertResponse);
+  // Moves lines to a place in a document. A heading takes what's under it.
+  rpc Move(LineServiceMoveRequest) returns (LineServiceMoveResponse);
+  // Deletes lines. Refused while someone is writing in any of them.
+  rpc Delete(LineServiceDeleteRequest) returns (LineServiceDeleteResponse);
 }
 
 message GetPictureRequest {
@@ -21,4 +36,97 @@ message GetPictureResponse {
   Line line = 1;
   // The picture's file, a JPEG.
   bytes jpeg = 2;
+}
+
+message LineServiceAddRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The document to write in, as ItemServiceAddRequest.in says. It can be left out with `beside`.
+  string in = 2;
+  // Markdown, of which each line becomes one of the document, up to 500. It takes what Line.text and
+  // these say: "## " starts a heading, "### " a small one, "- " a bullet, "1. " a number, "- [ ] " a
+  // task and "- [x] " a task that's done. Lines with nothing in them are left out.
+  string markdown = 3;
+  // The row to put it beside. Without one, it goes at the end.
+  oneof beside {
+    string after = 4;
+    string before = 5;
+  }
+}
+
+message LineServiceAddResponse {
+  Action action = 1;
+  // What was written, in order.
+  repeated Row rows = 2;
+  // The document it's in.
+  Place in = 3;
+  // Whether everyone in the household sees it there, or only the member.
+  bool shared = 4;
+}
+
+message LineServiceSetRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The lines to change, or only one with a text.
+  repeated string ids = 2;
+  // What to say in place of `was`, as Line.text describes, without a mark for the kind.
+  optional string text = 3;
+  // The text as the caller read it. A text can't change without it.
+  optional string was = 4;
+  // What kind to make them, or unspecified to leave that. A picture can't change, nor become one.
+  LineKind kind = 5;
+}
+
+message LineServiceSetResponse {
+  // Unset when everything was so already, so nothing changed.
+  Action action = 1;
+  repeated Line lines = 2;
+}
+
+message ConvertRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  // Whether to make them tasks, rather than pages.
+  bool task = 3;
+}
+
+message ConvertResponse {
+  Action action = 1;
+  repeated Item items = 2;
+}
+
+message LineServiceMoveRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The lines, which go one after another in this order.
+  repeated string ids = 2;
+  // Where to, as ItemServiceAddRequest.in says. It can be left out with `beside`.
+  string in = 3;
+  // The row to put them beside. Without one, they go to the end.
+  oneof beside {
+    string after = 4;
+    string before = 5;
+  }
+}
+
+message LineServiceMoveResponse {
+  // Unset when they were there already.
+  Action action = 1;
+  // What moved, with what went along under a heading, in order.
+  repeated Row rows = 2;
+  // The document it's in.
+  Place in = 3;
+  // Whether everyone in the household sees it there, or only the member.
+  bool shared = 4;
+}
+
+message LineServiceDeleteRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+}
+
+message LineServiceDeleteResponse {
+  Action action = 1;
 }

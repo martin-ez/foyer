@@ -24,6 +24,10 @@ describe("foldWords", () => {
   it("takes away accents and capitals", () => {
     expect(foldWords("Ñandú ÉL")).toBe("nandu el");
   });
+
+  it("takes curly quotes for the straight ones a keyboard types", () => {
+    expect(foldWords("Ana’s “big” ‘do’")).toBe("ana's \"big\" 'do'");
+  });
 });
 
 describe("placeOfWords", () => {

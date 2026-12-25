@@ -2,10 +2,12 @@ syntax = "proto3";
 
 package foyer.api.v1;
 
+import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 
-// Finds and opens items: tasks, pages, events, bills and spaces. Its calls take a connection's key
-// and fail as AuthService says. What the member can't see is as if it didn't exist.
+// Finds, opens and changes items: tasks, pages, events, bills and spaces. Its calls take a
+// connection's key and fail as AuthService says. What the member can't see is as if it didn't exist.
+// Those that change something are actions, as Action says.
 service ItemService {
   // Finds what has the words, or is close to them in meaning, in one list ranked as the app ranks
   // it, best first, with what's archived last.
@@ -13,6 +15,21 @@ service ItemService {
   // Opens an item. Fails as not found when there's none with its id, or only a line, and as a failed
   // precondition for the Budget, which BudgetService opens.
   rpc Get(ItemServiceGetRequest) returns (ItemServiceGetResponse);
+  // Adds a task, or an item that isn't one, such as a page or an event.
+  rpc Add(ItemServiceAddRequest) returns (ItemServiceAddResponse);
+  // Changes what items are called, whether they're tasks, their icons, and when they are. A title is
+  // refused when it has changed since the caller read it, or while someone is writing in it.
+  rpc Set(ItemServiceSetRequest) returns (ItemServiceSetResponse);
+  // Skips one date of something that repeats.
+  rpc Skip(SkipRequest) returns (SkipResponse);
+  // Ticks tasks, or bills paid by hand. One that repeats goes on to its next date.
+  rpc Tick(TickRequest) returns (TickResponse);
+  // Takes back ticks, whoever made them.
+  rpc Untick(UntickRequest) returns (UntickResponse);
+  // Moves items, with everything inside them, to a place in a document.
+  rpc Move(ItemServiceMoveRequest) returns (ItemServiceMoveResponse);
+  // Deletes items, with everything inside them. Refused while someone is writing in any of it.
+  rpc Delete(ItemServiceDeleteRequest) returns (ItemServiceDeleteResponse);
 }
 
 message SearchRequest {
@@ -46,4 +63,158 @@ message ItemServiceGetRequest {
 
 message ItemServiceGetResponse {
   Document document = 1;
+}
+
+// When something is to be, and how it's to repeat. What's left empty stays as it is.
+message Dating {
+  // The day it starts, such as "2026-12-24". Without one, everything else here needs an item that has
+  // a date already, but for a repeat, which can start today.
+  string date = 1;
+  // The time it starts, such as "19:00", as the member's clock shows it. It lasts as long as before,
+  // or an hour.
+  string time = 2;
+  // Its last day, when it lasts several, such as "2026-12-26".
+  string last_day = 3;
+  // The time it ends, on its last day. One that isn't after the time it starts, on the same day, is
+  // on the next.
+  string end_time = 4;
+  // How it repeats, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU".
+  string repeat = 5;
+  // Whether a task's next date is counted from the day it's ticked, with `repeat`.
+  bool after_tick = 6;
+  // Takes its date away, and with it its time and how it repeats.
+  bool no_date = 7;
+  // Takes its time away, and keeps its days.
+  bool no_time = 8;
+  // Stops it repeating, on the date it's on now.
+  bool no_repeat = 9;
+}
+
+message ItemServiceAddRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // One line of plain text. A date in it is never read.
+  string title = 2;
+  // What to add it to: an item's id, or a space's id or name, as SpaceService takes it. It's the
+  // member's Inbox when both this and `beside` are left out.
+  string in = 3;
+  // The row to put it beside. Without one, it goes at the end.
+  oneof beside {
+    string after = 4;
+    string before = 5;
+  }
+  // Whether it's something other than a task. One with a date and no row to go beside goes on the
+  // calendar for what it's in, without being one of its rows, as an event does.
+  bool page = 6;
+  // The name of its icon, such as "bicycle".
+  string icon = 7;
+  Dating dating = 8;
+}
+
+message ItemServiceAddResponse {
+  Action action = 1;
+  Item item = 2;
+}
+
+message ItemServiceSetRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The items to change, or only one with a title.
+  repeated string ids = 2;
+  // One line of plain text, to go in place of `was`.
+  optional string title = 3;
+  // The title as the caller read it. A title can't change without it.
+  optional string was = 4;
+  // Whether it's a task. One that's nothing more once it isn't, with no date, icon or anything
+  // inside, becomes a line of text with the same id.
+  optional bool task = 5;
+  // The name of its icon, such as "bicycle", or empty for none.
+  optional string icon = 6;
+  Dating dating = 7;
+  // Which dates to change of something that repeats, by a day it's on: all of them without one.
+  oneof dates {
+    // This one. Changing anything but when it is makes it an item of its own.
+    string only = 8;
+    // This one and all later ones, which become another item unless that's all of them.
+    string from = 9;
+  }
+}
+
+message ItemServiceSetResponse {
+  // Unset when everything was so already, so nothing changed.
+  Action action = 1;
+  // What was changed, as it is now: the items named, but the new one for dates that became an item,
+  // and a line for an item that became text.
+  repeated Row rows = 2;
+}
+
+message SkipRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  // A day they're on.
+  string only = 3;
+}
+
+message SkipResponse {
+  Action action = 1;
+  repeated Item items = 2;
+}
+
+message TickRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  // For tasks that repeat, a day they're on, or empty for the date they're on now.
+  string only = 3;
+}
+
+message TickResponse {
+  // Unset when they were all ticked already.
+  Action action = 1;
+  repeated Item items = 2;
+}
+
+message UntickRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  // For tasks that repeat, the day that was ticked, or empty for the last one that was.
+  string only = 3;
+}
+
+message UntickResponse {
+  // Unset when none of them was ticked.
+  Action action = 1;
+  repeated Item items = 2;
+}
+
+message ItemServiceMoveRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The items, which go one after another in this order.
+  repeated string ids = 2;
+  // Where to, as ItemServiceAddRequest.in says. It can be left out with `beside`.
+  string in = 3;
+  // The row to put them beside. Without one, they go to the end.
+  oneof beside {
+    string after = 4;
+    string before = 5;
+  }
+}
+
+message ItemServiceMoveResponse {
+  // Unset when they were there already.
+  Action action = 1;
+  repeated Item items = 2;
+}
+
+message ItemServiceDeleteRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+}
+
+message ItemServiceDeleteResponse {
+  Action action = 1;
 }

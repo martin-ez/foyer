@@ -43,7 +43,7 @@ const show: Command = {
   does: "Opens a space, with what's in it and what's coming up.",
   takes: {
     name: "space",
-    does: "The space's name, whatever its capitals and accents, or its id. inbox is your own Inbox.",
+    does: "The space's name, whatever its capitals, accents and quotes, or its id. inbox is your own Inbox.",
     many: true,
   },
   options: [{ name: "done", does: "Also shows the done tasks that the space hides." }],

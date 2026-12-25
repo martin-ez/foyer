@@ -67,6 +67,7 @@ const noCopies = { problem: "This backend makes no copies." };
 const rowidColumn = "rowid_in_copy";
 
 const leftOutOfCopies: ReadonlySet<string> = new Set([
+  "connection_actions",
   "google_revocations",
   "other_events",
   "search_pieces",

@@ -14,13 +14,21 @@ export type Act = {
  *  everything the change did. */
 export class Refusal extends Error {}
 
-/** That a change has to wait for someone to leave a line. Throwing one undoes everything the change
- *  did. */
-export class HeldElsewhere extends Error {}
+/** That a change has to wait for someone to leave a line, with its id when that's known. Throwing one
+ *  undoes everything the change did. */
+export class HeldElsewhere extends Error {
+  readonly lineId: string;
+
+  constructor(lineId = "") {
+    super();
+    this.lineId = lineId;
+  }
+}
 
 /** Makes the change being applied wait while another device holds one of these lines. */
 export function waitFor(act: Act, ids: readonly string[]): void {
-  if (ids.some((id) => act.heldElsewhere.has(id))) throw new HeldElsewhere();
+  const held = ids.find((id) => act.heldElsewhere.has(id));
+  if (held !== undefined) throw new HeldElsewhere(held);
 }
 
 /** Refuses the change being applied. */

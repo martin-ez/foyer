@@ -19,7 +19,7 @@ export function firstScreen(): string {
   foyer auth login          Connect this computer, if it isn't yet
   foyer <command> --help    What a command does, with examples and their answers
   foyer help agents         How to work well in someone's household
-  foyer help <guide>        One of ${guides()}
+  foyer help <guide>        ${guides()}
   foyer help --all --json   Every command and option at once, for tools`,
     `Every command takes --json, to answer in JSON. Exit codes tell failures apart:
 ${fill(exitCodesInWords(), "  ")}`,
@@ -51,7 +51,9 @@ export function topicHelp({ name, does, text }: Topic): string {
 export function commandHelp({ command, path }: Found): string {
   const { does, takes, options, examples, refusals, related } = command;
   return [
-    takes ? `foyer ${path} <${takes.name}>` : `foyer ${path}`,
+    takes
+      ? `foyer ${path} ${takes.optional ? `[<${takes.name}>]` : `<${takes.name}>`}`
+      : `foyer ${path}`,
     wrap(does),
     ...(takes ? [listed("Takes", [[`<${takes.name}>`, takes.does]])] : []),
     listed(

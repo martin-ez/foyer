@@ -70,8 +70,10 @@ export function takesBack(
     return [changeTick(itemId, occurrence, each.case === "itemUntick", today)];
   });
   const occurrences = changes.flatMap((each) => {
-    if (each.case !== "occurrenceSet") return [];
-    const { itemId, occurrence } = each.value;
+    const isOwnItem = each.case === "itemCreate" && each.value.seriesId !== "";
+    if (each.case !== "occurrenceSet" && !isOwnItem) return [];
+    const { occurrence } = each.value;
+    const itemId = isOwnItem ? each.value.seriesId : each.value.itemId;
     const dateIn = (things: Things) =>
       occurrencesOf(things, itemId).find((row) => row.occurrence === occurrence);
     left.push((now) => changeOf(dateIn(now)) === changeOf(dateIn(after)));

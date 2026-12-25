@@ -17,6 +17,7 @@ import {
 } from "./app";
 import { oneViewport, onlyPhone } from "./browser";
 import { dayFromNow } from "./days";
+import { callWith, connectProgram } from "./programs";
 import { saveScreenshot } from "./screenshot";
 import { housemate, signIn } from "./sign-in";
 import { showTouchKeyboard } from "./touch-keyboard";
@@ -514,6 +515,25 @@ test("two people write in one document at once, and see each other's words and c
   await expect(other.getByText("For now: only the pots. Nothing much")).toBeVisible();
   await expect(await fieldOf(other, "Buy new gloves")).toBeFocused();
   await context.close();
+});
+
+test("someone goes on typing while a program adds a long list above their line", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const key = await connectProgram(page);
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.type("For now: ");
+  const before = await page.evaluate(() => {
+    const lines = globalThis.foyerDocuments?.sync.state.rows.line.values() ?? [];
+    return [...lines].find(({ text }) => text.includes("Nothing much"))?.id;
+  });
+  const markdown = Array.from({ length: 60 }, (_, index) => `- [ ] Seed ${index}`).join("\n");
+  expect((await callWith(page, key, "LineService/Add", { before, markdown })).ok()).toBe(true);
+  await fieldOf(page, "Seed 59");
+  await page.keyboard.type("only the pots. ");
+  await expect(await fieldOf(page, "For now: only the pots. Nothing much")).toBeFocused();
 });
 
 test("typing goes on in a line while the connection drops and comes back", {

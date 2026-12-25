@@ -43,7 +43,7 @@ import {
   describeRow,
   ratePercent,
 } from "./describing";
-import { itemWith } from "./item-answers";
+import { itemWith } from "./finding";
 
 /** How the household answers `BudgetService`. */
 export const budgetAnswers: Answers<typeof BudgetService> = {
