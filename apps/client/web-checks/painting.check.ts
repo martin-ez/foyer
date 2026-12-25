@@ -112,12 +112,15 @@ test("a place looks the same after the window was narrower for a while", {
 }, async ({ page }) => {
   const size = page.viewportSize() ?? { width: 1194, height: 834 };
   await openApp(page);
+  await goTo(page, "Inbox");
+  await untilNothingMoves(page);
   const before = await stillTopOf(page);
   await page.setViewportSize({ width: 900, height: size.height });
   await untilNothingMoves(page);
   await stillTopOf(page);
   await page.setViewportSize(size);
-  await expect.poll(() => apartFrom(page, before)).toBeLessThan(visible);
+  await untilNothingMoves(page);
+  expect(await apart(page, before, await stillTopOf(page))).toBeLessThan(visible);
 });
 
 test("the page that connects an app has paint all along its top", {
