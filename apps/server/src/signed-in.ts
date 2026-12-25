@@ -31,6 +31,12 @@ export function householdOfCall(
 /** What someone is told while the household can't answer them, though their session goes on. */
 export const cannotBeReached = "The household can't be reached right now.";
 
+/** How a call fails while the session or key it carries is on hold, so that whoever made it tries
+ *  again later. */
+export function unavailable(): ConnectError {
+  return new ConnectError(cannotBeReached, Code.Unavailable);
+}
+
 /** The member who made a call. Fails as unauthenticated when the call carries no session, or one
  *  that has ended, and as unavailable while the session is on hold, so that apps go on as they do
  *  without a connection. Renewing a web session renews its cookie too. */
@@ -38,7 +44,7 @@ export async function signedInMember(context: HandlerContext): Promise<Member> {
   const carried = sessionTokenOf(context);
   const session = carried && (await householdOfCall(context).sessionFor(carried.token));
   if (!carried || !session) throw new ConnectError("Nobody is signed in", Code.Unauthenticated);
-  if (session === "on-hold") throw new ConnectError(cannotBeReached, Code.Unavailable);
+  if (session === "on-hold") throw unavailable();
   if (session.renewed && carried.inCookie) {
     context.responseHeader.append("Set-Cookie", sessionCookie(carried.token, new URL(context.url)));
   }

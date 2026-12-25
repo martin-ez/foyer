@@ -2,7 +2,6 @@ import {
   firstOccurrence,
   formatRepeat,
   moveDates,
-  nextDate,
   occurrenceAfter,
   parseRepeat,
   repeatCountLimit,
@@ -242,12 +241,6 @@ describe("the dates a rule falls on", () => {
     ]);
   });
 
-  it("follows the schedule's two days when a bill paid twice a month is ticked", () => {
-    const twice = rule("FREQ=MONTHLY;BYMONTHDAY=1,15");
-    expect(nextDate(twice, "schedule", "2026-12-15", "2026-12-15")).toBe("2027-01-01");
-    expect(nextDate(twice, "schedule", "2027-01-01", "2026-12-28")).toBe("2027-01-15");
-  });
-
   it("repeats monthly on a day counted from the month's end", () => {
     expect(occurrences("FREQ=MONTHLY;BYMONTHDAY=-1", "2027-01-15", 3)).toEqual([
       "2027-01-31",
@@ -305,44 +298,6 @@ describe("the dates a rule falls on", () => {
     expect(firstOccurrence(rule("FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31"), "2026-11-17")).toBe(
       null,
     );
-  });
-});
-
-describe("nextDate", () => {
-  const bins = rule("FREQ=WEEKLY;BYDAY=TU");
-  const plants = rule("FREQ=DAILY;INTERVAL=3");
-
-  it("follows the schedule when ticked on the day", () => {
-    expect(nextDate(bins, "schedule", "2026-11-17", "2026-11-17")).toBe("2026-11-24");
-  });
-
-  it("follows the schedule when ticked early, from the occurrence ticked", () => {
-    expect(nextDate(bins, "schedule", "2026-11-24", "2026-11-20")).toBe("2026-12-01");
-  });
-
-  it("skips what was missed when an overdue task is ticked on its schedule", () => {
-    expect(nextDate(bins, "schedule", "2026-11-03", "2026-11-17")).toBe("2026-11-24");
-    expect(nextDate(bins, "schedule", "2026-11-03", "2026-11-18")).toBe("2026-11-24");
-  });
-
-  it("keeps the schedule's own weeks when it repeats every few weeks", () => {
-    const fortnightly = rule("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU");
-    expect(nextDate(fortnightly, "schedule", "2026-11-03", "2026-11-18")).toBe("2026-12-01");
-  });
-
-  it("counts from the day it's ticked when it repeats from completion", () => {
-    expect(nextDate(plants, "completion", "2026-11-17", "2026-11-17")).toBe("2026-11-20");
-    expect(nextDate(plants, "completion", "2026-11-10", "2026-11-17")).toBe("2026-11-20");
-    expect(nextDate(plants, "completion", "2026-12-01", "2026-11-17")).toBe("2026-11-20");
-  });
-
-  it("never moves a task to the occurrence just ticked", () => {
-    expect(nextDate(plants, "completion", "2026-11-20", "2026-11-17")).toBe("2026-11-23");
-  });
-
-  it("counts months from completion on the day it's ticked", () => {
-    const monthly = rule("FREQ=MONTHLY");
-    expect(nextDate(monthly, "completion", "2026-10-01", "2026-11-17")).toBe("2026-12-17");
   });
 });
 

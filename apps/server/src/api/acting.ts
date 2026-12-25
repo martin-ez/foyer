@@ -1,11 +1,11 @@
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import type { Acted } from "../connections";
 import type { Documents } from "../documents";
-import { householdOfCall } from "../signed-in";
+import { householdOfCall, unavailable } from "../signed-in";
 
 /** Has the household do what a program asks with the key its call carries. Fails as unauthenticated
- *  without a key that works, and as resource exhausted once a daily limit is reached, saying when it
- *  starts again in words and in a `Retry-After` header. */
+ *  without a key that works, as unavailable while the key is on hold, and as resource exhausted once
+ *  a daily limit is reached, saying when it starts again in words and in a `Retry-After` header. */
 export async function actWithKey<Answer>(
   context: HandlerContext,
   ask: (store: DurableObjectStub<Documents>, key: string) => Promise<Acted<Answer>>,
@@ -21,6 +21,8 @@ export async function actWithKey<Answer>(
         "This key doesn't work. It was removed, wasn't used for 90 days, or its member left the household.",
         Code.Unauthenticated,
       );
+    case "on-hold":
+      throw unavailable();
     case "limited":
       throw new ConnectError(
         `${limitReached[acted.whose]} It starts again at ${timeIn(acted.timeZone, acted.until)}.`,

@@ -61,7 +61,7 @@ import { Store } from "../frame/store";
 import { archivedWords } from "../household/archiving";
 import { calendarAt } from "../household/calendar-at";
 import { clock } from "../household/clock";
-import { movedWords, whenWords } from "../household/date-words";
+import { movedWords } from "../household/date-words";
 import { type Household, offlineBudgetWords } from "../household/household";
 import { linkedName, spaceName } from "../household/item-facts";
 import type { HouseholdView } from "../household/view";
@@ -646,9 +646,8 @@ export class Editor {
     if (this.#stopsOffItsHour(on, when)) return;
     if (!item || !when || !current || !changesOneDate(item)) return;
     const { changed = [] } = this.#view.historyOf(item.id);
-    const words = whenWords(when, { today, timeZone });
-    const done = this.lastDoneTo(item.id);
-    messages.sayAbout(done, `${named(item.title || "No name")} is now ${words}, just this once`, {
+    const words = `${named(item.title || "No name")} ${movedWords(when, { today, timeZone })}`;
+    messages.sayAbout(this.lastDoneTo(item.id), `${words}, just this once`, {
       title: "Move them all",
       go: () => {
         const isMade = this.#make(...moveAll(item, changed, current.occurrence, when));
@@ -1335,7 +1334,7 @@ export class Editor {
     }
     const problem = nameProblem(this.#view.rows, at.id, before ?? "");
     if (problem !== null) {
-      messages.say(problem);
+      this.#household.sayRefused(problem);
       return false;
     }
     if (before === null) {
@@ -2009,7 +2008,7 @@ export class Editor {
     const title = this.#nameBefore;
     const problem = on.isTitle ? nameProblem(this.#view.rows, on.id, on.text) : null;
     if (problem !== null && !this.isNewSpace(on.id)) {
-      if (on.text.trim() !== "") messages.say(problem);
+      if (on.text.trim() !== "") this.#household.sayRefused(problem);
       if (title !== "" && this.#storedAt(on) !== title && this.canWrite(on.id)) {
         this.#follow(change({ case: "itemSetTitle", value: { itemId: on.id, title } }));
       }

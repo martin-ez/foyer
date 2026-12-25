@@ -14,7 +14,13 @@ import { type Acting, codesAtOnce, connectionsShare } from "../src/connections";
 import { migrate } from "../src/migrations";
 import { hashSecret } from "../src/secrets";
 import { SignIns } from "../src/sign-ins";
-import { backendUrl, captureClient, requestBackend, sessionClient } from "./backend";
+import {
+  backendUrl,
+  captureClient,
+  requestBackend,
+  sessionClient,
+  whileMembersAre,
+} from "./backend";
 import { askForCopy, emptyBucket, loadCopy, rowsOf } from "./copies";
 import { runAlarm, theStore } from "./device";
 import { work } from "./google";
@@ -39,6 +45,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await emptyBucket();
   await reset();
 });
@@ -370,16 +377,25 @@ describe("a connection's key", () => {
     expect([await works(alexs), await works(sams)]).toEqual([false, true]);
   });
 
-  it("stops only for as long as the allowlist can't be read", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it.each([
+    ["is missing", ""],
+    ["is malformed", "member@example.com"],
+    ["is empty", "[]"],
+  ])("can't be used while the allowlist %s, and works once it's right", async (_, members) => {
+    vi.spyOn(console, "error").mockReturnValue();
     const key = await connect(alex);
 
-    await runInDurableObject(theStore(), (store) =>
-      withEnv({ ...env, HOUSEHOLD_MEMBERS: "member@example.com" }, async () => {
-        expect(await store.connectionStatus(key)).toEqual({ is: "unauthenticated" });
-      }),
-    );
+    const meanwhile = await whileMembersAre(members, async () => [
+      await refusalOf(program(key).getStatus({})),
+      await refusalOf(program(key).logout({})),
+      await refusalOf(program().finishLogin({ key })),
+    ]);
 
+    const cannotBeReached = {
+      code: Code.Unavailable,
+      message: "The household can't be reached right now.",
+    };
+    expect(meanwhile).toEqual(Array(3).fill(cannotBeReached));
     expect(await works(key)).toBe(true);
   });
 

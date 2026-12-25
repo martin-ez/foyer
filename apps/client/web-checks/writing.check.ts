@@ -500,6 +500,7 @@ test("an item's page is written in from its title down, and its mark gives it an
   await page.getByRole("radio", { name: "Wine" }).first().click();
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "item-written");
+  await stopTyping(page);
   await page.goBack();
   await expect(rowOf(page, "Dinner menu for six")).toBeVisible();
 });

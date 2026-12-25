@@ -20,10 +20,7 @@
   "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "foyer-backups" }],
   // The models search uses. The local backend and the tests have a stand-in for them instead.
   "ai": { "binding": "AI", "remote": true },
-  // Household was the store of the app Foyer was before. Its entry deletes it, with all it held, and
-  // can go once a deploy says it's safe to remove.
   "exports": {
-    "Household": { "type": "durable-object", "state": "deleted" },
     "Documents": { "type": "durable-object", "storage": "sqlite" }
   },
   "previews": {

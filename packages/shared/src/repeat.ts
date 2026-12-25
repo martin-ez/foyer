@@ -35,9 +35,6 @@ export type SeriesRule = (
   count?: number;
 };
 
-/** Where a repeating task's next date comes from: its rule's own dates, or the day it's ticked. */
-export type RepeatFrom = "schedule" | "completion";
-
 /** The most dates a rule can count. */
 export const repeatCountLimit = 999;
 
@@ -210,18 +207,13 @@ export function occurrenceAfter(rule: SeriesRule, start: string, after: string):
   }
 }
 
-/** A repeating task's next date once ticked, or null if its rule never falls on a day: on its
- *  schedule, the rule's first date after both the occurrence and `today`, skipping missed ones;
- *  from completion, its first date after `today` as if it began then, never the occurrence. */
-export function nextDate(
+/** The next date of a task that repeats from the day it's ticked, or null if its rule never falls on
+ *  a day: its first date after `today` as if it began then, never the occurrence just ticked. */
+export function nextDateFromTick(
   rule: SeriesRule,
-  from: RepeatFrom,
   occurrence: string,
   today: string,
 ): string | null {
-  if (from === "schedule") {
-    return occurrenceAfter(rule, occurrence, today > occurrence ? today : occurrence);
-  }
   const next = occurrenceAfter(rule, today, today);
   return next === occurrence ? occurrenceAfter(rule, today, occurrence) : next;
 }
