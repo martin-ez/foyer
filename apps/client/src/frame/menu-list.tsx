@@ -2,8 +2,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { usePreparePaint } from "../design/paint";
-import { whenStill } from "../design/stillness";
 import { lines } from "../design/tokens";
+import { whenUntouched } from "../design/untouched";
 import { Words } from "../design/words";
 import { useFrame } from "./frame-context";
 import type { MenuContents } from "./library";
@@ -150,7 +150,7 @@ export function usePaintReady({ hasBudget, shared, mine }: MenuContents) {
   ]);
   useEffect(() => {
     const drops = (JSON.parse(painted) as string[]).map((id) =>
-      whenStill(() => {
+      whenUntouched(() => {
         const facts = library.factsOf(id);
         if (facts) preparePaint(facts.seed, facts.hue);
       }),

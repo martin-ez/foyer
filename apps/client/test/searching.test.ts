@@ -197,6 +197,14 @@ describe("a match in the words of a page", () => {
     expect(find("ask leo").map(shown)).toEqual(["[Ask Leo], or see House manual"]);
     expect(find("manual").map(shown)).toContain("Ask Leo, or see House [manual]");
   });
+
+  it("reads the names of the Inbox and the Budget, which the app gives them", () => {
+    const page = add("Keys");
+    write(page, `First in [](item:${device.inbox}), then in [](item:${device.budget})`);
+
+    expect(find("first in inbox").map(shown)).toEqual(["[First in Inbox], then in Budget"]);
+    expect(find("then in budget").map(shown)).toEqual(["First in Inbox, [then in Budget]"]);
+  });
 });
 
 describe("a match in the words of a picture", () => {

@@ -16,7 +16,7 @@ import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
-import { hueOf, spaceName } from "./item-facts";
+import { hueOf, linkedName } from "./item-facts";
 import { findByMeaning } from "./meaning-of-household";
 import { menuContentsIn } from "./menu-contents";
 import type { OpenedLately } from "./opened-lately";
@@ -108,8 +108,7 @@ function factsOf(view: HouseholdView, id: string): PageFacts | null {
   if (!item || view.wayTo(id) === null) return null;
   const hue = item.budget ? factsOfKind(item.budget.kind).hue : hueOf(view, item.spaceId);
   const kind = item.space ? "place" : "item";
-  const name = item.space ? spaceName(view, id) : item.title || "No name";
-  return { name, hue, seed: id, kind };
+  return { name: linkedName(view, id), hue, seed: id, kind };
 }
 
 function wayTo(view: HouseholdView, id: string): Trail | null {

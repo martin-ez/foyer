@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearOfSides, widestOn } from "../src/frame/clear-of-sides";
+import { clearOfSides, lowestOn, widestOn } from "../src/frame/clear-of-sides";
 
 const screen = 1194;
 const width = 300;
@@ -30,5 +30,13 @@ describe("something kept clear of the sides of the screen", () => {
 
     expect(left).toBeGreaterThan(0);
     expect(right).toBeLessThan(screen);
+  });
+});
+
+describe("something kept clear of the foot of the screen", () => {
+  it.each([20, 50, 300])("is whole on the screen at its lowest when it's %d tall", (height) => {
+    const tall = 834;
+
+    expect(lowestOn(tall, height) + height).toBeLessThan(tall);
   });
 });

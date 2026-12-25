@@ -6,6 +6,7 @@ import {
   goTo,
   hasColumns,
   menuOf,
+  middleOf,
   openAddress,
   openApp,
   openMenu,
@@ -221,6 +222,43 @@ test("a swipe from the left edge goes back, and opens the menu on a place", {
   await expect(closeMenuOf(page)).toBeHidden();
 });
 
+test("a swipe that opens the menu lets go of the page of the row it started on", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await untilNothingMoves(page);
+  const drawn = titleInSightOrNotOf(page, "Boiler service");
+  const { y } = await middleOf(rowOf(page, "Boiler service"));
+  const finger = await fingerOn(page);
+
+  await finger.down(20, y);
+  await expect(drawn).toHaveCount(1);
+  await finger.slideTo(300, y);
+  await finger.up();
+  await expect(closeMenuOf(page)).toBeVisible();
+  await expect(drawn).toHaveCount(0);
+});
+
+test("a scroll lets go of the page of the row it started on, which still opens with a tap", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await goTo(page, "Christmas");
+  await untilNothingMoves(page);
+  const row = rowOf(page, "Wrap the small presents");
+  const drawn = titleInSightOrNotOf(page, "Wrap the small presents");
+  const { x, y } = await middleOf(row);
+  const finger = await fingerOn(page);
+
+  await finger.down(x, y);
+  await expect(drawn).toHaveCount(1);
+  await finger.slideTo(x, y - 200);
+  await finger.up();
+  expect((await middleOf(row)).y).toBeLessThan(y - 100);
+  await expect(drawn).toHaveCount(0);
+
+  await row.tap();
+  await expect(titleOf(page, "Wrap the small presents")).toBeVisible();
+});
+
 test("a page someone starts to pull back stays under their finger", { tag: onlyPhone }, async ({
   page,
 }) => {
@@ -319,6 +357,12 @@ async function sizesOf(page: Page): Promise<Record<string, number>> {
     return [name, (await thing.boundingBox())?.height ?? 0] as const;
   });
   return Object.fromEntries(await Promise.all(sizes));
+}
+
+function titleInSightOrNotOf(page: Page, name: string): Locator {
+  return page
+    .getByRole("heading", { level: 1, includeHidden: true })
+    .filter({ has: page.getByText(name, { exact: true }) });
 }
 
 async function swipeSlowly(page: Page, from: number, to: number) {

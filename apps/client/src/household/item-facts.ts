@@ -149,11 +149,12 @@ export function iconOfSpace(view: HouseholdView, spaceId: string): ItemIcon | nu
   return space ? iconOf(space) : null;
 }
 
-/** What a link to an item says. A device can't tell an item that was deleted from one its member
- *  can't see, so the words are true of both. */
+/** What a link to an item or a space says. A device can't tell one that was deleted from one its
+ *  member can't see, so the words are true of both. */
 export function linkedName(view: HouseholdView, itemId: string): string {
   const item = view.item(itemId);
-  return item ? item.title || "No name" : "Private or deleted";
+  if (!item) return "Private or deleted";
+  return item.space ? spaceName(view, itemId) : item.title || "No name";
 }
 
 /** What a space without a name goes by. */

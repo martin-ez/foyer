@@ -1,3 +1,4 @@
+import { wholePage } from "../frame/whole-page";
 import { whenStill } from "./stillness";
 
 const pressing = new Set<number>();
@@ -5,7 +6,8 @@ const waiting = new Set<() => void>();
 let isFollowing = false;
 
 /** Runs `work` that would get in the way of a finger once nothing has moved for a moment and
- *  nothing is pressed on the page. Gives a function that drops the work if it hasn't run. */
+ *  nothing is pressed on the page. The iPad, where such work holds nothing up, only waits for what
+ *  moves. Gives a function that drops the work if it hasn't run. */
 export function whenUntouched(work: () => void): () => void {
   followPresses();
   let drop = () => {};
@@ -25,9 +27,10 @@ export function whenUntouched(work: () => void): () => void {
 function followPresses(): void {
   if (isFollowing) return;
   isFollowing = true;
-  window.addEventListener("pointerdown", pressed, true);
-  window.addEventListener("pointerup", lifted, true);
-  window.addEventListener("pointercancel", lifted, true);
+  const page = wholePage();
+  page?.addEventListener("pointerdown", pressed, true);
+  page?.addEventListener("pointerup", lifted, true);
+  page?.addEventListener("pointercancel", lifted, true);
 }
 
 function pressed({ pointerId, isPrimary }: PointerEvent): void {

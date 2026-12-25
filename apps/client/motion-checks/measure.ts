@@ -22,8 +22,8 @@ export type Move = {
   prepare?: () => Promise<void>;
   act: () => Promise<void>;
   arrived: () => Promise<void>;
-  /** How long the finger first rests on something before the app takes hold of it, in milliseconds,
-   *  when the move starts with a hold: its response counts from then. */
+  /** How long the finger first rests on something, in milliseconds, before the app takes hold of it
+   *  or the finger sets off, when the move starts with that: its response counts from then. */
   hold?: number;
   /** The worst gap the move may have in each viewport, where it stutters more than `gapBudget`
    *  today: a debt to pay off, never a goal. */
@@ -169,7 +169,7 @@ async function makeMove(page: Page, move: Move, window: string | null) {
   await move.arrived();
 }
 
-type Watch = { start: number; last: number; observer: MutationObserver };
+type Watch = { start: number; last: number; observer: MutationObserver; scrolled: () => void };
 
 function watchChanges() {
   const host = window as unknown as { motionWatch?: Watch };
@@ -180,6 +180,9 @@ function watchChanges() {
     observer: new MutationObserver(() => {
       watch.last = performance.now();
     }),
+    scrolled: () => {
+      watch.last = performance.now();
+    },
   };
   watch.observer.observe(document.body, {
     attributes: true,
@@ -187,6 +190,7 @@ function watchChanges() {
     characterData: true,
     subtree: true,
   });
+  document.addEventListener("scroll", watch.scrolled, { capture: true, passive: true });
   host.motionWatch = watch;
 }
 
@@ -210,6 +214,7 @@ async function measureUntilStill({
     look();
   });
   watch.observer.disconnect();
+  document.removeEventListener("scroll", watch.scrolled, { capture: true });
   if (name)
     performance.measure(name, { start: watch.start, end: Math.max(watch.last, watch.start + 1) });
 }

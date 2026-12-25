@@ -14,6 +14,7 @@ import { focusOn, hasFocusIn } from "../design/focus";
 import { elementOf } from "../design/moved-view";
 import { movesAreInstant } from "../design/reduced-motion";
 import { keepStill } from "../design/still-screen";
+import { whenUntouched } from "../design/untouched";
 import {
   type BesideStage,
   bandOn,
@@ -31,7 +32,7 @@ import { Layer, type LayerProps } from "./layer";
 import { openingStage } from "./opening-stage";
 import { ColumnsContext } from "./over-page";
 import { CopyViews } from "./page-copies";
-import { followDown } from "./page-pointers";
+import { followDown, followPointers } from "./page-pointers";
 import { emptyParts, type PageParts, rowOf } from "./parts";
 import type { Place } from "./places";
 import { linkStage, type Stage } from "./stage";
@@ -279,6 +280,21 @@ export function Pages({
       }),
     [],
   );
+  const { prepared } = drawn;
+  useLayoutEffect(() => {
+    if (!prepared) return;
+    let stay = () => {};
+    const dropOnceStill = () => {
+      stay();
+      stay = whenUntouched(() => setDrawn((before) => ({ ...before, prepared: null })));
+    };
+    if (!isDown.current) dropOnceStill();
+    const stop = followPointers({ moved: () => {}, ended: dropOnceStill });
+    return () => {
+      stop();
+      stay();
+    };
+  }, [prepared]);
   const open = useCallback<FrameParts["open"]>(
     (id, way, row) => places.open(id, way, row),
     [places],
