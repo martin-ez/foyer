@@ -7,7 +7,8 @@ import type {
 import { call } from "./api.ts";
 import type { Command, Root } from "./command.ts";
 import { documentWords, itemElsewhere, lineWords, sections } from "./describe-items.ts";
-import { Failure } from "./failure.ts";
+import { itemChanges } from "./item-changes.ts";
+import { limitIn } from "./options.ts";
 import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const search: Command = {
@@ -45,8 +46,9 @@ There's more. Ask for it with a higher --limit, up to 50.`,
     shareUsedUp,
   ],
   related: ["item show", "space list"],
-  async run({ words, limit }, on) {
-    const asked = { words: String(words), limit: numberOf(limit) } satisfies SearchRequestJson;
+  async run(given, on) {
+    const limit = limitIn(given, 50, "item search");
+    const asked = { words: String(given.words), limit } satisfies SearchRequestJson;
     const json = await call<SearchResponseJson>(on, "ItemService/Search", asked, {
       invalid_argument: "foyer item search --help",
     });
@@ -141,20 +143,11 @@ When: Sat 2026-12-05, 19:00–23:00
 /** Everything in Foyer that opens: tasks, pages, events and bills. */
 export const item: Root = {
   name: "item",
-  does: "Finds and opens tasks, pages, events and bills.",
+  does: "Finds, opens and changes tasks, pages, events and bills.",
   about: `A task, a page, an event and a bill are all items. Any item can have a date, and be ticked if it's a task, and each one is a document that holds lines and other items. foyer help documents says how they read here.
 
-To find something, search for it, or open the space it's in with foyer space show. A search goes through everything you can see, also what's done, only yours or archived, which comes last. For about an hour after something is written, only its words find it, not what it means.`,
-  commands: [search, show],
-};
+An item is added with foyer item add, and everything about it is changed with foyer item set and an option. Its lines are written with foyer line add. A command that takes several ids does the same to all of them at once, or to none when one of them can't. foyer help undo says how to take something back.
 
-function numberOf(limit: string | true | undefined): number {
-  if (limit === undefined) return 0;
-  const number = Number(limit);
-  if (Number.isInteger(number) && number > 0) return number;
-  throw new Failure(
-    "mistyped",
-    `--limit is a number from 1 to 50, and "${limit}" isn't.`,
-    "foyer item search --help",
-  );
-}
+To find something, search for it, or open the space it's in with foyer space show. A search goes through everything you can see, also what's done, only yours or archived, which comes last. For about an hour after something is written, only its words find it, not what it means.`,
+  commands: [search, show, ...itemChanges],
+};

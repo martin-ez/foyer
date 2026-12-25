@@ -12,6 +12,8 @@ const helpOf = async (line: string) => {
   return printed;
 };
 
+const inOneLine = (text: string) => text.replaceAll(/\s+/g, " ");
+
 const lines = (text: string) => text.trimEnd().split("\n");
 
 describe("the help everyone reads first", () => {
@@ -63,7 +65,7 @@ describe("a guide", () => {
       const help = await helpOf(`foyer help ${name}`);
 
       expect(lines(help)[0]).toBe(`foyer help ${name}`);
-      expect(help).toContain(does);
+      expect(inOneLine(help)).toContain(does);
       expect(Math.max(...lines(help).map((each) => each.length))).toBeLessThanOrEqual(80);
       expect(JSON.parse(await helpOf(`foyer help ${name} --json`))).toMatchObject({ name, does });
     },
@@ -92,7 +94,8 @@ describe.each(commands)("the help of foyer %s", (path, command) => {
 
     expect(await helpOf(`foyer help ${path}`)).toBe(help);
     const { takes } = command;
-    expect(lines(help)[0]).toBe(`foyer ${path}${takes ? ` <${takes.name}>` : ""}`);
+    const taken = takes?.optional ? ` [<${takes.name}>]` : ` <${takes?.name}>`;
+    expect(lines(help)[0]).toBe(`foyer ${path}${takes ? taken : ""}`);
     if (takes)
       expect(help).toMatch(new RegExp(`^  <${takes.name}>   ${takes.does.slice(0, 20)}`, "m"));
     for (const { run, answer } of command.examples) {
@@ -231,6 +234,18 @@ describe("something mistyped", () => {
       "foyer budget show --kind bills",
       '--kind is one of income, expense, debt, subscription, budget, and "bills" isn\'t.',
     ],
+    ["foyer history list --limit 0", '--limit is a number from 1 to 500, and "0" isn\'t.'],
+    ["foyer item tick", "Say which id: foyer item tick <id>."],
+    ["foyer item set 1 --title A", "--title needs --was, with the title as you read it."],
+    ["foyer item set 1 --task --no-task", "--task and --no-task can't go together."],
+    ["foyer item set 1 --only a --from b", "--only and --from can't go together."],
+    ["foyer item skip 1", "Say which date: --only <day>."],
+    ["foyer item move 1", "Say where it goes with --in, --before or --after."],
+    ["foyer line move 1 --before 2 --after 3", "--before and --after can't go together."],
+    ["foyer line set 1 --text A", "--text needs --was, with what the line said when you read it."],
+    ["foyer line add --in 1", "Say what to write: foyer line add <text>, or --file <file>."],
+    ["foyer line add A --file b", "Give either what to write or --file, not both."],
+    ["foyer history undo 1 2", 'foyer history undo takes one action, and "2" is more than that.'],
     ["foyer --all", 'foyer has no option "--all". The closest is "--help".'],
   ])("is refused before anything is asked for: %s", async (line, message) => {
     const { code, printed, written } = await new Computer({}).run(line);

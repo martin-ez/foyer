@@ -251,7 +251,7 @@ describe("converting, moving and deleting lines", () => {
     expect(refusal?.code).toBe(Code.NotFound);
     expect(await wordsIn(sams, party)).toEqual(["Bread", "Butter"]);
 
-    expect((await program.lines.delete({ ids })).action?.what).toBe("Deleted 2 lines in Party");
+    expect((await program.lines.delete({ ids })).action?.what).toBe("Deleted 2 lines from Party");
     expect(await wordsIn(sams, party)).toEqual([]);
   });
 });

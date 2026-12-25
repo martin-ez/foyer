@@ -356,7 +356,7 @@ function whatWasSet(
       ? `Dated ${name} ${onDay(to)}`
       : `Moved ${name}${dates.case === undefined ? "" : which} to ${to}`;
   }
-  return `Changed when ${name} ${before.length === 1 ? "is" : "are"}${which}`;
+  return `Changed ${name}${which}`;
 }
 
 function taskWords(task: boolean, count: number): string {

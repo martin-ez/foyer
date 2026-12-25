@@ -28,6 +28,8 @@ export type Surroundings = {
   note(text: string): void;
   /** Where the computer keeps its key. */
   kept: { read(): Promise<Kept | null>; write(kept: Kept): Promise<void>; forget(): Promise<void> };
+  /** The text in a file, or what's piped into the command when it's called "-". */
+  readText(file: string): Promise<string>;
   /** Writes a file, unless there's one by that name already, and says whether it did. */
   saveNew(file: string, bytes: Uint8Array): Promise<boolean>;
   /** Opens a page in the computer's browser, and says whether it could. */

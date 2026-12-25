@@ -22,7 +22,7 @@ export type Asked =
 /** Reads what someone typed after `foyer`. Fails when it isn't something the command does, naming
  *  the closest thing that is. */
 export function readArguments(typed: readonly string[]): Asked {
-  const start = typed.findIndex((argument) => argument.startsWith("-"));
+  const start = typed.findIndex(isOption);
   const words = start === -1 ? typed : typed.slice(0, start);
   const rest = start === -1 ? [] : typed.slice(start);
   const json = rest.includes("--json");
@@ -85,6 +85,10 @@ function named(words: readonly string[]): { about: Root | Found | null; left: re
   return { about: found, left };
 }
 
+function isOption(argument: string): boolean {
+  return argument !== "-" && /^-+[^\s=]*(=|$)/.test(argument);
+}
+
 function startsWith(words: readonly string[], start: readonly string[]): boolean {
   return start.every((word, at) => words[at] === word);
 }
@@ -107,9 +111,10 @@ function noSuchCommand(words: readonly string[], root?: Root): Failure {
 
 function taken({ command: { takes }, path }: Found, words: readonly string[]): Given {
   if (!takes) return {};
-  const { name, many } = takes;
+  const { name, many, optional } = takes;
   const usage = `foyer ${path} <${name}>`;
   if (words.length === 0) {
+    if (optional) return {};
     throw new Failure("mistyped", `Say which ${name}: ${usage}.`, `foyer ${path} --help`);
   }
   if (words.length > 1 && !many) {
@@ -136,7 +141,7 @@ function readOptions(
   const mistyped = (message: string) => new Failure("mistyped", message, `${path} --help`);
   while (left.length > 0) {
     const argument = left.shift() ?? "";
-    if (!argument.startsWith("-")) {
+    if (!isOption(argument)) {
       if (takes) {
         loose.push(argument);
         continue;
@@ -161,7 +166,7 @@ function readOptions(
       continue;
     }
     const text = value ?? left.shift();
-    if (text === undefined || (value === undefined && text.startsWith("--"))) {
+    if (text === undefined || (value === undefined && /^--/.test(text) && isOption(text))) {
       throw mistyped(`--${name} needs a value: --${name} <${option.value}>.`);
     }
     if (option.oneOf && !option.oneOf.includes(text)) {

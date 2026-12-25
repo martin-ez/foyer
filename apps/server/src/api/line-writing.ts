@@ -65,7 +65,7 @@ export const lineWriting: Writing = {
     }
     const { action, about, view } = actions.do(actionIdOf(asked.actionId), (doing) => {
       const lines = ids.map((id) => changeable(doing.view, id));
-      const what = `Changed ${named(doing.view, lines)}`;
+      const what = `Changed ${named(doing.view, lines, "in")}`;
       for (const line of lines) {
         if (text !== undefined && line.text !== text) {
           refuseLinksToNothing(doing.view, text);
@@ -99,7 +99,7 @@ export const lineWriting: Writing = {
     const ids = idsAsked(asked, "lines");
     const { action, about, view } = actions.do(actionIdOf(actionId), (doing) => {
       const lines = ids.map((id) => changeable(doing.view, id));
-      const what = `Made ${named(doing.view, lines)} ${intoWords(task, lines.length)}`;
+      const what = `Made ${named(doing.view, lines, "in")} ${intoWords(task, lines.length)}`;
       doing.make(lines.flatMap((line) => turnIntoItem(line, task)));
       return { what, about: ids };
     });
@@ -124,12 +124,12 @@ export const lineWriting: Writing = {
       const moved = [...new Set(along)];
       const place = placeFor(view, asked, moved);
       const { document, parent, after } = place;
-      const what = moved.length > lines.length ? whatIsWritten(view, moved) : named(view, lines);
       const stayed = lines.every(({ parentId }) => parentId === parent.id);
+      const what = `Moved ${whatIsWritten(view, moved)} ${stayed ? "in" : "to"} ${placeName(place)}`;
       doing.make(
         after === undefined ? moveRowsToEnd(document, moved) : moveRows(document, moved, after),
       );
-      return { what: `Moved ${what} ${stayed ? "in" : "to"} ${placeName(place)}`, about: moved };
+      return { what, about: moved };
     });
     return { ...describeAction(done.action), ...rowsWithPlace(done) };
   },
@@ -139,7 +139,7 @@ export const lineWriting: Writing = {
     const { action } = actions.do(actionIdOf(actionId), (doing) => {
       const { view } = doing;
       const lines = ids.map((id) => changeable(view, id, { orPicture: true }));
-      const what = `Deleted ${named(view, lines)}`;
+      const what = `Deleted ${named(view, lines, "from")}`;
       doing.make(ids.map((id) => change({ case: "delete", value: { id } })));
       return { what, about: [] };
     });
@@ -248,14 +248,14 @@ function intoWords(task: boolean, count: number): string {
   return count === 1 ? "a page" : "pages";
 }
 
-function named(view: MemberView, lines: readonly Line[]): string {
+function named(view: MemberView, lines: readonly Line[], which: "in" | "from"): string {
   const [first] = lines;
   if (!first) return "nothing";
   if (lines.length === 1) return nameOf(view, first);
   const parent = view.item(first.parentId);
   const count = counted(lines.length, "line");
   const isInOne = parent && lines.every(({ parentId }) => parentId === parent.id);
-  return isInOne ? `${count} in ${placeName({ parent })}` : count;
+  return isInOne ? `${count} ${which} ${placeName({ parent })}` : count;
 }
 
 function whatIsWritten(view: MemberView, ids: readonly string[]): string {
