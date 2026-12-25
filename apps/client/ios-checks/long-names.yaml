@@ -9,18 +9,18 @@ onFlowComplete:
     file: steps/add-today.js
     env:
       IN: Garden
-      TASK: Ask the neighbours whether we can trim the hedge from their side
-      EVENT: Meeting with the gardener about the new flower beds and the hedge
+      TASK: Ask for new quotes for the garden fence
+      EVENT: Meeting with the new gardener about the hedge
 - tapOn: Calendar
 - extendedWaitUntil:
-    visible: Meeting with the gardener .*
+    visible: Meeting with the new gardener .*
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: long-names-ipad
 - tapOn:
     label: Tick the task by the top left corner of its ring
-    text: Tick Ask the neighbours .*
+    text: Tick Ask for new quotes .*
     point: 10%,10%
-- assertVisible: Untick Ask the neighbours .*
+- assertVisible: Untick Ask for new quotes .*
 - waitForAnimationToEnd
 - takeScreenshot: long-name-ticked-ipad
