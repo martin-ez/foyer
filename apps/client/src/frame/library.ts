@@ -43,11 +43,14 @@ export type Found = {
   line?: { id: string | null; words: string; at?: Stretch };
 };
 
-/** What a search finds, best first: at once, what has the words, and then the same with what's close
- *  to their meaning, which fails when the household doesn't answer. */
+/** Lists what a search finds, best first, in the household as it is when it's called. */
+export type Lists = () => readonly Found[];
+
+/** What a search finds: at once, what has the words, and then the same with what's close to their
+ *  meaning, which fails when the household doesn't answer. */
 export type Finds = {
-  byWords: readonly Found[];
-  withMeaning: (signal: AbortSignal) => Promise<readonly Found[]>;
+  byWords: Lists;
+  withMeaning: (signal: AbortSignal) => Promise<Lists>;
 };
 
 /** Every page there is, for the frame to open, name and list. */

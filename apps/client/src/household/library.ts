@@ -59,11 +59,12 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     opened: () => opened.in(view.get()).map((id) => ({ id })),
     search: (typed) => {
       if (!askedIn(typed)) return null;
-      const [then, today] = [view.get(), clock.get()];
       return {
-        byWords: searchIn(then, today, typed),
-        withMeaning: async (signal) =>
-          searchIn(then, today, typed, await findByMeaning(typed, signal)),
+        byWords: () => searchIn(view.get(), clock.get(), typed),
+        withMeaning: async (signal) => {
+          const byMeaning = await findByMeaning(typed, signal);
+          return () => searchIn(view.get(), clock.get(), typed, byMeaning);
+        },
       };
     },
     tintLine,
