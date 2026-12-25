@@ -43,32 +43,32 @@ Run `pnpm check` before declaring any task done.
 
 ## The web and the iPad
 
-The app's code is in `src/documents/`, with its tests in `test/documents/` and its checks in `documents/` under `web-checks/`, `motion-checks/`, `open-checks/` and `ios-checks/`. `index.ts` starts it.
+The app's code is in `src/`, with its tests in `test/` and its checks in `web-checks/`, `motion-checks/`, `open-checks/` and `ios-checks/`. `index.ts` starts it.
 
 - **The iPad and the web share its screens.** What only one of them can do, such as drawing, measuring or hearing a finger, goes in a small part of its own, in two files that export the same: `part.web.ts` for the web and `part.ts` for the iPad. Never write a screen twice, and never ask which platform it is. The web checks never run the iPad's file: `check-ios-bundle` checks that it builds, and `check-ios-simulator` that it works.
 - **What shared code asks of a browser** reaches the iPad through a few parts:
-  - `src/documents/ipad/elements.ts` gives the iPad's views what the shared code asks of a browser's elements: to use more of them, add it there.
+  - `src/ipad/elements.ts` gives the iPad's views what the shared code asks of a browser's elements: to use more of them, add it there.
   - Shared code reaches the window only through `wholePage()` from `frame/whole-page`, which is null on the iPad, and follows a finger across it with `followPointers` from `frame/page-pointers`.
   - It hears a keyboard's keys through `followKeys` from `frame/page-keys`, never through the window. iPadOS only tells the app of the shortcuts in `ipad/shortcuts.ts`, so add there each one that shared code hears.
 - **On the iPad, what React draws and what's written on a view can show a frame apart.** Call `keepStill` from `design/still-screen` before a change that does both at once, such as the start of a move that also draws a page, or the iPad flashes.
 - **What the iPad keeps** goes under a name from `keptAs` in `src/session/kept-as.ts`, or in `localStorage`, which does so itself. An app installed to try a preview then never shares it with one that calls the household.
 - **`modules/documents/`** is the iPad's native module. What it does that React Native can't goes there, behind a part the web has too.
-- **It imports from the shared package** through `@foyer/shared/documents`, which also passes on the shared parts it needs.
+- **It imports from the shared package** through `@foyer/shared`, which also passes on the shared parts it needs.
 
 ## The design
 
 Views follow the design's boards, which the root `AGENTS.md` says where to find.
 
-- **`src/documents/design/` is the only place a value is written:** a colour, a font, a type size, a spacing, a corner, a line width or a move's duration or curve. A value the boards add goes into `tokens.ts` or `colours.ts` first, under a name that says what it's for, and only when none is close. Layout, such as a panel's share of the window, stays in its view. `pnpm check` fails on values written anywhere else (`scripts/check-design-values.mjs`).
+- **`src/design/` is the only place a value is written:** a colour, a font, a type size, a spacing, a corner, a line width or a move's duration or curve. A value the boards add goes into `tokens.ts` or `colours.ts` first, under a name that says what it's for, and only when none is close. Layout, such as a panel's share of the window, stays in its view. `pnpm check` fails on values written anywhere else (`scripts/check-design-values.mjs`).
 - **Styles come from `stylesFrom`** in `design.tsx`, which gives them the design as this device has it: in the light or the dark, with the text as large as the person set it, and clear of the screen's edges.
-- **Fonts** are in `assets/fonts/`. The iPad's are one TrueType file for each weight and slant, since iPadOS can't thicken or slant one: `scripts/cut-documents-fonts.py` cuts them from the web's. Run it again when one of those changes.
+- **Fonts** are in `assets/`. The iPad's are one TrueType file for each weight and slant, since iPadOS can't thicken or slant one: `scripts/cut-fonts.py` cuts them from the web's. Run it again when one of those changes.
 
 Build views from the app's own parts, never from React Native's or from copies of your own. When the boards need something one of them can't do, extend it:
 
 - **Words:** `Words` from `design/words.tsx`, which takes a kind of text. **Buttons:** `Button` from `design/button.tsx`, never React Native's. **Icons:** `Picture` from `design/picture.tsx`, or `ItemPicture` for one that people pick for an item or a space.
 - **Questions,** always asked before something changes: `ask` from `frame/questions.ts`. **Messages, with their Undo:** `messages` from `frame/messages.ts`.
 - **Today and now:** `useClock` from `household/clock.ts`, never the device's clock while drawing, or views disagree on the day once midnight has passed.
-- **What someone does** becomes changes through the rules in `@foyer/shared/documents`, never through changes put together in a view. The changes of one thing someone does are made in one call, so the household makes all of them or none (`decisions/how-do-devices-stay-in-sync.md`).
+- **What someone does** becomes changes through the rules in `@foyer/shared`, never through changes put together in a view. The changes of one thing someone does are made in one call, so the household makes all of them or none (`decisions/how-do-devices-stay-in-sync.md`).
 
 ## Moving smoothly
 
@@ -90,7 +90,7 @@ Pages move in and out of sight all the time in Foyer, and a phone shows every st
 
 ## Tests
 
-`pnpm --filter @foyer/client test` runs the app's tests in Node with Vitest. They live in `test/`. Those in `test/documents/` run the web's files, and those in `test/documents/ipad/` the iPad's.
+`pnpm --filter @foyer/client test` runs the app's tests in Node with Vitest. They live in `test/`. Those in `test/ipad/` run the iPad's files, and the rest the web's.
 
 Keep logic that needs no React Native in modules of its own, so it can be tested without it.
 

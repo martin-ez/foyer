@@ -1,6 +1,6 @@
 import { reset, runInDurableObject } from "cloudflare:test";
 import { Code } from "@connectrpc/connect";
-import { newId } from "@foyer/shared/documents";
+import { newId } from "@foyer/shared";
 import { type Document, LineKind, SpaceKind } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { ItemService } from "@foyer/shared/gen/foyer/api/v1/item_pb";
 import { LineService } from "@foyer/shared/gen/foyer/api/v1/line_pb";
@@ -10,8 +10,8 @@ import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind as StoredLineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind as StoredSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { indexing } from "../../src/documents/search/indexing";
 import { fakeModels } from "../../src/fake-models";
+import { indexing } from "../../src/search/indexing";
 import {
   type ChangeInit,
   change,
@@ -21,9 +21,9 @@ import {
   lineCreate,
   makeSpace,
   theStore,
-} from "../documents/device";
-import { passTime, work } from "../documents/google";
-import { type SignedIn, signIn } from "../documents/open-app";
+} from "../device";
+import { passTime, work } from "../google";
+import { type SignedIn, signIn } from "../open-app";
 import { programOf, programWithoutKey, refusalOf } from "../programs";
 
 const tuesday = Date.UTC(2054, 11, 22, 9);

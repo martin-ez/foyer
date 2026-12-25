@@ -10,10 +10,10 @@ import {
   toBinary,
 } from "@bufbuild/protobuf";
 import { type Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
-import type { Acting } from "../documents/connections";
-import type { Listing, OtherCalendarsProblem } from "../documents/google/other-calendars";
-import type { MemberView } from "../documents/member-view";
-import type { SearchFor, Searching } from "../documents/search/searching";
+import type { Acting } from "../connections";
+import type { Listing, OtherCalendarsProblem } from "../google/other-calendars";
+import type { MemberView } from "../member-view";
+import type { SearchFor, Searching } from "../search/searching";
 import { actWithKey } from "./acting";
 
 /** What the household answers a program with: who it acts for, what they can see, and what takes more

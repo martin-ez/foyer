@@ -21,7 +21,7 @@ import {
   wasPaidOffBefore,
   workOutDebt,
   writeText,
-} from "@foyer/shared/documents";
+} from "@foyer/shared";
 import {
   type BudgetItemSchema,
   BudgetKind,
@@ -41,7 +41,7 @@ import {
   LineKind as StoredLineKind,
 } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind as StoredSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import type { MemberView } from "../documents/member-view";
+import type { MemberView } from "../member-view";
 
 /** What a link says when the member can't see what it leads to, or it's gone. */
 export const somethingPrivate = "Something private";

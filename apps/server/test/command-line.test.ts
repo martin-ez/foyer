@@ -3,10 +3,10 @@ import { tarEntry } from "@foyer/cli/tar";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fetch, Surroundings } from "../../cli/src/surroundings";
 import { Computer } from "../../cli/test/computer";
-import { connectionsShare } from "../src/documents/connections";
+import { connectionsShare } from "../src/connections";
 import { requestBackend, requestBackendWith } from "./backend";
-import { theStore } from "./documents/device";
-import type { SignedIn } from "./documents/open-app";
+import { theStore } from "./device";
+import type { SignedIn } from "./open-app";
 import { settings } from "./programs";
 
 const address = "https://foyer.example";

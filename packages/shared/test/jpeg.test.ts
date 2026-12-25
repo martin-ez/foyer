@@ -1,4 +1,4 @@
-import { jpegSize } from "@foyer/shared/documents";
+import { jpegSize } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
 function jpegOf(width: number, height: number, frame = 0xc0): Uint8Array {

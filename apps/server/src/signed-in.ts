@@ -1,6 +1,6 @@
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import { readCookie, sessionCookie, sessionCookieName } from "./cookies";
-import type { Documents } from "./documents/documents";
+import type { Documents } from "./documents";
 import { householdOf } from "./households";
 import type { Member } from "./sessions";
 

@@ -21,15 +21,15 @@ The report starts with a score out of 100, from `scoreOf`. **Choose between ways
 
 Both of Foyer's searches are measured by its tests, which fail when one finds more or less than what's kept in the `search-benchmark` folder beside them:
 
-- **By words,** in the app: `apps/client/test/documents/search-benchmark.test.ts`.
-- **By meaning and words,** in the backend: `apps/server/test/documents/search-benchmark.test.ts`. It runs the household's own code, and the models' answers come from a recording, `apps/server/test/recorded-answers.jsonl`, so it needs no network and gives the same figures each time.
+- **By words,** in the app: `apps/client/test/search-benchmark.test.ts`.
+- **By meaning and words,** in the backend: `apps/server/test/search-benchmark.test.ts`. It runs the household's own code, and the models' answers come from a recording, `apps/server/test/recorded-answers.jsonl`, so it needs no network and gives the same figures each time.
 
 ```bash
-pnpm --filter @foyer/client exec vitest run test/documents/search-benchmark.test.ts
+pnpm --filter @foyer/client exec vitest run test/search-benchmark.test.ts
 ```
 
 ```bash
-pnpm --filter @foyer/server exec vitest run test/documents/search-benchmark.test.ts
+pnpm --filter @foyer/server exec vitest run test/search-benchmark.test.ts
 ```
 
 When a change to a search is meant to change the figures, add `-u` to keep the new ones, and the pull request shows what got better and what got worse.

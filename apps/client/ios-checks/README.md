@@ -1,11 +1,11 @@
 # iPad simulator checks
 
-Maestro flows, one `.yaml` file each in `documents/`, run by `pnpm --filter @foyer/client check-ios-simulator` on the booted iPad simulator, against the installed development build, the local backend and Expo's development server. They need a Mac: [Development](../../../docs/development.md#the-ipad-simulator) explains how to run the app on the simulator and start what the flows need. Run them for any change to code only the iPad runs, such as the Keychain or typing. Without a Mac, the `check: ipad` label runs them on [one of GitHub's](../../../docs/development.md#on-githubs-macs).
+Maestro flows, one `.yaml` file each, run by `pnpm --filter @foyer/client check-ios-simulator` on the booted iPad simulator, against the installed development build, the local backend and Expo's development server. They need a Mac: [Development](../../../docs/development.md#the-ipad-simulator) explains how to run the app on the simulator and start what the flows need. Run them for any change to code only the iPad runs, such as the Keychain or typing. Without a Mac, the `check: ipad` label runs them on [one of GitHub's](../../../docs/development.md#on-githubs-macs).
 
 ## Writing a flow
 
-- **Starting:** `documents/steps/open-with-pages.yaml` opens the app afresh from Expo's server, signs in without Google as `you@example.com`, and shows Today with the made-up pages. Settings adds them again each time it's asked, so the step adds them only when Today doesn't have them. It unticks the tasks that flows tick, "Pay the plumber", "Order the goose" and "Wrap the small presents". `steps/open.yaml` stops on the sign-in screen. Only development builds can sign in without Google.
-- **Opening the app again** with what it keeps: `documents/steps/open-again.yaml`.
+- **Starting:** `steps/open-with-pages.yaml` opens the app afresh from Expo's server, signs in without Google as `you@example.com`, and shows Today with the made-up pages. Settings adds them again each time it's asked, so the step adds them only when Today doesn't have them. It unticks the tasks that flows tick, "Pay the plumber", "Order the goose" and "Wrap the small presents". `steps/open.yaml` stops on the sign-in screen. Only development builds can sign in without Google.
+- **Opening the app again** with what it keeps: `steps/open-again.yaml`.
 - **Addresses:** a flow that opens the app itself opens it from `${EXPO_SERVER}`, and a script that calls the local backend calls it at `${BACKEND}`: `run.sh` gives both, since another checkout can hold their usual ports.
 - **Finding things:** by their text or accessibility label, as with the web checks. Save what a flow shows with `takeScreenshot`, named like the web checks' screenshots, such as `today-ipad`.
 - **Waiting:** every wait counts from the last tap or launch, not from when it starts, and `assertVisible` has 17 seconds. So when something slow comes first, wait for what follows it with `extendedWaitUntil` and as long a `timeout`, as `offline.yaml` does once it opens the app again.
@@ -20,6 +20,6 @@ Maestro flows, one `.yaml` file each in `documents/`, run by `pnpm --filter @foy
 
 ## Offline, sessions and Google
 
-- **Offline:** `- runScript: {file: ../steps/take-offline.js, env: {SECONDS: 120}}` has the local backend refuse `you@example.com`'s sync connections for that long, and `SECONDS: 0` brings the iPad back, which the flow's `onFlowComplete` also runs, so that a flow that fails offline doesn't leave the flows after it offline too. The menu's "Offline" shows while the app is. Back online, the iPad connects at its next try, within half a minute, so wait that long for "Offline" to go (`offline.yaml`).
-- **Ending the session,** as signing out on every device would: `documents/steps/end-sessions.js`.
-- **Google Calendar:** `documents/steps/connect-google.js` connects the member to the fake Google without its page, and `documents/steps/add-in-google.js` adds the event `TITLE`, today at 12:00, to their calendar there. Foyer reads it within a minute.
+- **Offline:** `- runScript: {file: steps/take-offline.js, env: {SECONDS: 120}}` has the local backend refuse `you@example.com`'s sync connections for that long, and `SECONDS: 0` brings the iPad back, which the flow's `onFlowComplete` also runs, so that a flow that fails offline doesn't leave the flows after it offline too. The menu's "Offline" shows while the app is. Back online, the iPad connects at its next try, within half a minute, so wait that long for "Offline" to go (`offline.yaml`).
+- **Ending the session,** as signing out on every device would: `steps/end-sessions.js`.
+- **Google Calendar:** `steps/connect-google.js` connects the member to the fake Google without its page, and `steps/add-in-google.js` adds the event `TITLE`, today at 12:00, to their calendar there. Foyer reads it within a minute.

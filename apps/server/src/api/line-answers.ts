@@ -1,6 +1,6 @@
 import { Code } from "@connectrpc/connect";
 import type { LineService } from "@foyer/shared/gen/foyer/api/v1/line_pb";
-import { pictureFile } from "../documents/pictures";
+import { pictureFile } from "../pictures";
 import { type Answers, CallRefusal } from "./answering";
 import { describeLine } from "./describing";
 

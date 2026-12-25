@@ -8,7 +8,7 @@ const script = path.join(import.meta.dirname, "../ios-checks/results.py");
 
 type Flow = { name: string; failure?: string };
 
-const fileOf = (name: string) => `ios-checks/documents/${name.toLowerCase()}.yaml`;
+const fileOf = (name: string) => `ios-checks/${name.toLowerCase()}.yaml`;
 
 function reportOf(flows: Flow[]): string {
   const report = path.join(mkdtempSync(path.join(tmpdir(), "ios-results-")), "report.xml");

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { everyCommand } from "../../cli/src/roots";
 import { topics } from "../../cli/src/topics";
 import { Computer } from "../../cli/test/computer";
-import { connectionsShare } from "../src/documents/connections";
+import { connectionsShare } from "../src/connections";
 import { requestBackendWith } from "./backend";
 import { analyticsSecrets, answerAnalytics } from "./cloudflare-analytics";
 import { fillHousehold, type MadeUp } from "./made-up-household";

@@ -1,0 +1,36 @@
+# Opens the app afresh, signs in without Google as you@example.com, and shows Today with the
+# made-up pages, which it adds when Today doesn't have them. Unticks what an earlier run ticked.
+appId: io.github.martin-ez.foyer
+---
+- runFlow: open.yaml
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: Settings
+    timeout: 180000
+- tapOn: Today
+- extendedWaitUntil:
+    visible: (Tick|Untick) Pay the plumber
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible: (Tick|Untick) Pay the plumber
+    commands:
+      - tapOn: Settings
+      - scrollUntilVisible:
+          element: Add made-up pages
+      - tapOn: Add made-up pages
+      - extendedWaitUntil:
+          visible: The made-up pages are in the menu
+          timeout: 30000
+      - tapOn: Today
+      - extendedWaitUntil:
+          visible: Tick Pay the plumber
+          timeout: 30000
+- waitForAnimationToEnd
+- repeat:
+    while:
+      visible: Untick (Pay the plumber|Order the goose|Wrap the small presents)
+    commands:
+      - tapOn: Untick (Pay the plumber|Order the goose|Wrap the small presents)
+      - waitForAnimationToEnd

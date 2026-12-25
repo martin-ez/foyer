@@ -1,6 +1,6 @@
 import { reset } from "cloudflare:test";
 import { Code } from "@connectrpc/connect";
-import { newId } from "@foyer/shared/documents";
+import { newId } from "@foyer/shared";
 import {
   type CalendarEntry,
   CalendarRange,
@@ -10,16 +10,9 @@ import {
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../../src/fake-google";
-import {
-  type ChangeInit,
-  change,
-  Device,
-  itemCreate,
-  makeSpace,
-  theStore,
-} from "../documents/device";
-import { Account, allScopes, work } from "../documents/google";
-import { type SignedIn, signIn } from "../documents/open-app";
+import { type ChangeInit, change, Device, itemCreate, makeSpace, theStore } from "../device";
+import { Account, allScopes, work } from "../google";
+import { type SignedIn, signIn } from "../open-app";
 import { programOf, programWithoutKey, refusalOf } from "../programs";
 
 const { DAY, WEEK, MONTH } = CalendarRange;

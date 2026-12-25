@@ -1,9 +1,9 @@
 import { Code } from "@connectrpc/connect";
-import { foldWords } from "@foyer/shared/documents";
+import { foldWords } from "@foyer/shared";
 import type { SpaceService } from "@foyer/shared/gen/foyer/api/v1/space_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import type { MemberView } from "../documents/member-view";
+import type { MemberView } from "../member-view";
 import { type Answers, CallRefusal } from "./answering";
 import { describeDocument, describeItem, titleOf } from "./describing";
 import { refuseBudget } from "./item-answers";

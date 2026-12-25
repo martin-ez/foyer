@@ -1,5 +1,5 @@
 import { fromBase64 } from "../src/backups";
-import { meaningModel } from "../src/documents/search/models";
+import { meaningModel } from "../src/search/models";
 import { sha256, toBase64Url } from "../src/secrets";
 import recording from "./recorded-answers.jsonl?raw";
 

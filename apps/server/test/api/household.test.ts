@@ -3,9 +3,9 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { HouseholdService, Limit } from "@foyer/shared/gen/foyer/api/v1/household_pb";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { connectionsShare } from "../../src/documents/connections";
-import { change, Device } from "../documents/device";
-import { type SignedIn, signIn } from "../documents/open-app";
+import { connectionsShare } from "../../src/connections";
+import { change, Device } from "../device";
+import { type SignedIn, signIn } from "../open-app";
 import { programOf, programWithoutKey, refusalOf } from "../programs";
 
 let alex: SignedIn;

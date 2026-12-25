@@ -1,6 +1,6 @@
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
-import type { Acted } from "../documents/connections";
-import type { Documents } from "../documents/documents";
+import type { Acted } from "../connections";
+import type { Documents } from "../documents";
 import { householdOfCall } from "../signed-in";
 
 /** Has the household do what a program asks with the key its call carries. Fails as unauthenticated

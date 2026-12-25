@@ -31,7 +31,7 @@ describe("check-design-values", () => {
 
   it("passes the values written in the design's own folder", () => {
     const { passed } = check({
-      "documents/design/tokens.ts":
+      "design/tokens.ts":
         'export const colours = { page: "#FBF8F1" };\nexport const gap = { gap: 8 };',
     });
     expect(passed).toBe(true);

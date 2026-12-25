@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the Maestro flows in ios-checks/documents/, or the ones given, on the booted iPad simulator,
+# Runs the Maestro flows in ios-checks/, or the ones given, on the booted iPad simulator,
 # and copies the screenshots they take into ios-checks/screenshots/. The app must be installed
 # there, and the local backend and Expo's development server running.
 set -eu
@@ -40,7 +40,7 @@ curl -s -o /dev/null --max-time 5 "$expo_server/status" ||
 open_foyer_links_without_asking
 
 rm -rf ios-checks/results ios-checks/screenshots
-[ $# -gt 0 ] || set -- ios-checks/documents
+[ $# -gt 0 ] || set -- ios-checks
 ipados=$(ipados_of_the_simulator "$@")
 status=0
 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \

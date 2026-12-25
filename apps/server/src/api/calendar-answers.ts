@@ -1,6 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
-import { weekdayOn, weekdays } from "@foyer/shared";
 import {
   addDays,
   type DatedEvent,
@@ -12,7 +11,9 @@ import {
   monthOf,
   onToday,
   otherEventsBetween,
-} from "@foyer/shared/documents";
+  weekdayOn,
+  weekdays,
+} from "@foyer/shared";
 import {
   type CalendarEntrySchema,
   CalendarRange,
@@ -21,7 +22,7 @@ import {
   GoogleState,
 } from "@foyer/shared/gen/foyer/api/v1/calendar_pb";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
-import type { MemberView } from "../documents/member-view";
+import type { MemberView } from "../member-view";
 import { type Answers, CallRefusal } from "./answering";
 import { describeDated, describeWhen } from "./describing";
 

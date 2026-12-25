@@ -68,7 +68,7 @@ it("runs all the flows when none is named", async () => {
     RCT_METRO_PORT: String(await portAnswering()),
   });
 
-  expect(said).toContain("maestro given ios-checks/documents\n");
+  expect(said).toContain("maestro given ios-checks\n");
   expect(exitCode).toBe(0);
 });
 

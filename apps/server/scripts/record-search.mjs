@@ -20,7 +20,7 @@ const recorder = await startRecorder({
 });
 const measuring = spawn(
   "vitest",
-  ["run", "--project", "backend", "test/documents/search-benchmark.test.ts", "--update"],
+  ["run", "--project", "backend", "test/search-benchmark.test.ts", "--update"],
   { env: { ...process.env, SEARCH_RECORDER: recorder.address }, stdio: "inherit" },
 );
 const code = await new Promise((resolve) => measuring.on("close", resolve));

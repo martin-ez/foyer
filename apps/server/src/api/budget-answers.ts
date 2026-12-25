@@ -1,19 +1,19 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
-import { dayIn } from "@foyer/shared";
 import {
   amountDecimal,
   type BudgetReading,
   type DocumentRow,
   type DraftMark as Drafted,
+  dayIn,
   documentRows,
   type LaidDraft,
   layDraft,
   openDrafts,
   placeInBudget,
   readBudget,
-} from "@foyer/shared/documents";
+} from "@foyer/shared";
 import {
   type BudgetRowSchema,
   type BudgetSchema,
@@ -33,7 +33,7 @@ import type {
   BudgetDraftChange,
   BudgetVersion,
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
-import type { BudgetHeld, MemberView } from "../documents/member-view";
+import type { BudgetHeld, MemberView } from "../member-view";
 import { type Answers, CallRefusal } from "./answering";
 import {
   budgetKinds,

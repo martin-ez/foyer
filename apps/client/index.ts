@@ -1,1 +1,1 @@
-import "./src/documents/start";
+import "./src/start";

@@ -1,6 +1,6 @@
 import { reset } from "cloudflare:test";
 import { Code } from "@connectrpc/connect";
-import { newId } from "@foyer/shared/documents";
+import { newId } from "@foyer/shared";
 import {
   type Budget,
   type BudgetRow,
@@ -14,15 +14,8 @@ import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind as StoredLineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind as StoredSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type ChangeInit,
-  change,
-  Device,
-  itemCreate,
-  lineCreate,
-  makeSpace,
-} from "../documents/device";
-import { type SignedIn, signIn } from "../documents/open-app";
+import { type ChangeInit, change, Device, itemCreate, lineCreate, makeSpace } from "../device";
+import { type SignedIn, signIn } from "../open-app";
 import { programOf, programWithoutKey, refusalOf } from "../programs";
 
 const { ADD, EDIT, REMOVE } = BudgetDraftChangeKind;

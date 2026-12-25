@@ -10,7 +10,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { AuthService } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
 import { ConnectionService } from "@foyer/shared/gen/foyer/documents/v1/connection_pb";
 import { backendUrl, requestBackend } from "./backend";
-import type { SignedIn } from "./documents/open-app";
+import type { SignedIn } from "./open-app";
 
 /** Calls the backend as a program does, with a key or none. */
 export function program(key?: string) {

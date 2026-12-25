@@ -1,7 +1,7 @@
 import { type Client, Code, ConnectError, type Interceptor } from "@connectrpc/connect";
 import type { Member } from "@foyer/shared/gen/foyer/member/v1/member_pb";
 import type { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
-import { signInProblem } from "../documents/sign-in-problem";
+import { signInProblem } from "../sign-in-problem";
 
 /** Who is signed in on this device, as far as the app knows. A `problem` explains what went wrong
  *  in a sentence for the person. */

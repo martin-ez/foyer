@@ -1,10 +1,10 @@
 import { Code } from "@connectrpc/connect";
-import { askedIn } from "@foyer/shared/documents";
+import { askedIn } from "@foyer/shared";
 import type { ItemService } from "@foyer/shared/gen/foyer/api/v1/item_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import type { MemberView } from "../documents/member-view";
-import { mostResults } from "../documents/search/searching";
+import type { MemberView } from "../member-view";
+import { mostResults } from "../search/searching";
 import { type Answers, CallRefusal } from "./answering";
 import { describeDocument, describeItem, describeLine, titleOf } from "./describing";
 

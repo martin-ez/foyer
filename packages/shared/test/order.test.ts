@@ -4,7 +4,7 @@ import {
   orderBetween,
   positionAtEnd,
   positionsInOrder,
-} from "@foyer/shared/documents";
+} from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 import { positionLimit } from "../src/order";
 

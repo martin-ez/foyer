@@ -1,4 +1,4 @@
-import { newId, titleProblem } from "@foyer/shared/documents";
+import { newId, titleProblem } from "@foyer/shared";
 import { isOnAllowlist } from "./allowlist";
 import { utcDay } from "./days";
 import { hashSecret, newSecret } from "./secrets";

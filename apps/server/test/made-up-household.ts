@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { newId } from "@foyer/shared/documents";
+import { newId } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { BudgetDraftChangeKind } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -7,17 +7,9 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { expect, vi } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
-import {
-  type ChangeInit,
-  change,
-  Device,
-  itemCreate,
-  jpeg,
-  lineCreate,
-  theStore,
-} from "./documents/device";
-import { Account, work as letItWork } from "./documents/google";
-import type { SignedIn } from "./documents/open-app";
+import { type ChangeInit, change, Device, itemCreate, jpeg, lineCreate, theStore } from "./device";
+import { Account, work as letItWork } from "./google";
+import type { SignedIn } from "./open-app";
 
 const { SCHEDULE } = RepeatFrom;
 

@@ -1,9 +1,9 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { ServiceImpl } from "@connectrpc/connect";
-import { limitsLiftAt } from "@foyer/shared/documents";
+import { limitsLiftAt } from "@foyer/shared";
 import { HouseholdService, Limit } from "@foyer/shared/gen/foyer/api/v1/household_pb";
-import { limitsUsed } from "../documents/usage-service";
 import { readAccountUsage } from "../usage";
+import { limitsUsed } from "../usage-service";
 import { actWithKey } from "./acting";
 import { answeredByHousehold } from "./answering";
 
