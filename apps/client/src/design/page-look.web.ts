@@ -87,22 +87,23 @@ function topNow(): string {
 
 function followTop() {
   inNextFrame(() => {
-    if (isMoving() && !movesAreInstant()) fadeTop(themeColour().content, topNow());
+    if (isMoving() && !movesAreInstant()) fadeTopAfterThisFrame(themeColour().content, topNow());
     else colourTop(topNow());
   });
 }
 
-function fadeTop(from: string, to: string) {
+function fadeTopAfterThisFrame(from: string, to: string) {
   if (from === to) return;
   const { curve, duration } = paces.top;
-  const started = performance.now();
+  let started: number | null = null;
   const step = () => {
+    started ??= performance.now();
     const share = (performance.now() - started) / duration;
     if (share >= 1) return colourTop(to);
     themeColour().content = mixed(from, to, curveAt(curve, share));
     inNextFrame(step);
   };
-  step();
+  inNextFrame(step);
 }
 
 function colourTop(colour: string) {

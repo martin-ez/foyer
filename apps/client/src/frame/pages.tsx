@@ -31,6 +31,7 @@ import { Layer, type LayerProps } from "./layer";
 import { openingStage } from "./opening-stage";
 import { ColumnsContext } from "./over-page";
 import { CopyViews } from "./page-copies";
+import { followDown } from "./page-pointers";
 import { emptyParts, type PageParts, rowOf } from "./parts";
 import type { Place } from "./places";
 import { linkStage, type Stage } from "./stage";
@@ -249,8 +250,16 @@ export function Pages({
     [places, land, isWide],
   );
 
+  const isDown = useRef(false);
+  useEffect(
+    () =>
+      followDown((down) => {
+        isDown.current = down;
+      }),
+    [],
+  );
   const prepare = useCallback<FrameParts["prepare"]>((id, way, from) => {
-    if (running.current || runningBeside.current) return;
+    if (!isDown.current || running.current || runningBeside.current) return;
     const at = shown.current.findIndex((step) => step.id === from);
     const index = at < 0 ? shown.current.length - 1 : at;
     const prepared = openedFrom(shown.current, index, { id, way });
