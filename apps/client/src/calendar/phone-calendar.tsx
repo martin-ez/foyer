@@ -48,7 +48,7 @@ export function PhoneCalendar() {
               <Week {...ofSheet} {...ofWeek} first={id} isShown={isShown} isTight />
             </OwnDesign>
           ) : (
-            <PhoneMonth month={id} underTitle={underTitle} />
+            <PhoneMonth month={id} isShown={isShown} underTitle={underTitle} />
           )
         }
       </TurningPage>
