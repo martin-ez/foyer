@@ -1,0 +1,26 @@
+appId: io.github.martin-ez.foyer
+name: Names too long for their hour break between words, and a task there is ticked by its corner
+onFlowComplete:
+  - runScript: steps/take-away.js
+---
+- runFlow: steps/open-with-pages.yaml
+- runScript: steps/connect-app.js
+- runScript:
+    file: steps/add-today.js
+    env:
+      IN: Garden
+      TASK: Ask the neighbours whether we can trim the hedge from their side
+      EVENT: Meeting with the gardener about the new flower beds and the hedge
+- tapOn: Calendar
+- extendedWaitUntil:
+    visible: Meeting with the gardener .*
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: long-names-ipad
+- tapOn:
+    label: Tick the task by the top left corner of its ring
+    text: Tick Ask the neighbours .*
+    point: 10%,10%
+- assertVisible: Untick Ask the neighbours .*
+- waitForAnimationToEnd
+- takeScreenshot: long-name-ticked-ipad
