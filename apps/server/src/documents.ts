@@ -53,6 +53,7 @@ import { rollBackAtNextStart } from "./rollback";
 import { latestSeq, pullRows } from "./rows";
 import { SearchIndex } from "./search/indexing";
 import { Models } from "./search/models";
+import { PictureReader } from "./search/reading";
 import {
   mostResults,
   type SearchFor,
@@ -96,6 +97,7 @@ export class Documents extends DurableObject<Env> {
   readonly #loader: CopyLoader;
   readonly #models: Models;
   readonly #searchIndex: SearchIndex;
+  readonly #pictureReader: PictureReader;
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
@@ -121,6 +123,9 @@ export class Documents extends DurableObject<Env> {
     });
     this.#models = new Models((units) => countUnits(this.#sql, units, Date.now()));
     this.#searchIndex = new SearchIndex(ctx.storage, this.#models);
+    this.#pictureReader = new PictureReader(ctx.storage, this.#models, (after) =>
+      this.#sendUpdates(after),
+    );
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -420,13 +425,20 @@ export class Documents extends DurableObject<Env> {
   }
 
   /** What the household counts itself towards its limits: the live updates devices have sent today,
-   *  by UTC, the bytes its pictures take, and what its connections used today of their share. */
-  ownUse(): { liveUpdates: number; pictures: number; connections: ShareUsed } {
+   *  by UTC, the bytes its pictures take, what its connections used today of their share, and how
+   *  many pictures' words were read today. */
+  ownUse(): {
+    liveUpdates: number;
+    pictures: number;
+    connections: ShareUsed;
+    picturesRead: number;
+  } {
     const now = Date.now();
     return {
       liveUpdates: this.#live.updatesToday(now),
       pictures: picturesSize(this.#sql),
       connections: this.#signIns.connections.usedToday(now),
+      picturesRead: this.#pictureReader.readToday(now),
     };
   }
 
@@ -573,7 +585,8 @@ export class Documents extends DurableObject<Env> {
 
   /** Erases what was deleted long enough ago, once a day while there's anything to erase later, and
    *  the connections and codes that ended, keeps members' Google calendars in step, copies the store
-   *  to R2 when it's due, and indexes for search. Does nothing while a copy is being loaded. */
+   *  to R2 when it's due, reads the words in new pictures, and indexes for search. Does nothing while
+   *  a copy is being loaded. */
   override async alarm(): Promise<void> {
     if (this.#loader.isLoading) return;
     const { kv } = this.ctx.storage;
@@ -588,6 +601,7 @@ export class Documents extends DurableObject<Env> {
     this.#signIns.connections.erase(now);
     await this.#google.run();
     await this.#backups.work();
+    await this.#pictureReader.run();
     await this.#searchIndex.run();
     await this.#wakeInTime();
   }
@@ -678,6 +692,7 @@ export class Documents extends DurableObject<Env> {
       this.#signIns.connections.nextAt(),
       this.#google.nextAt(),
       this.#backups.nextAt(),
+      this.#pictureReader.nextAt(),
       this.#searchIndex.nextAt(),
     ];
     const next = times.filter((at) => at !== null);

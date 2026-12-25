@@ -5,12 +5,13 @@ import {
   type FoundBy,
   foldWords,
   inDocument,
+  onOneLine,
   placeOfWords,
 } from "@foyer/shared";
 import { SearchSource } from "@foyer/shared/gen/foyer/search/v1/search_pb";
 import type { SearchIndex } from "./indexing";
 import { type Models, meaningModel, Refused } from "./models";
-import { type Page, type PageLine, pagesSeenBy } from "./pages";
+import { type Page, pagesSeenBy } from "./pages";
 
 /** How long a search waits for the models. What they haven't said by then is left out, so that the
  *  answer still reaches someone whose list waits for it. */
@@ -95,7 +96,7 @@ const cutoffs: Record<Meaningful, number> = {
 
 const usualPart = 0.8;
 
-const offers = { all: 12, byWords: 6, lines: 4, letters: 300, pictures: 3 };
+const offers = { all: 12, byWords: 6, lines: 4, letters: 300, pictures: 3, lettersInPicture: 150 };
 
 const nothingClose: Close = { closeness: Number.NEGATIVE_INFINITY, lineId: "" };
 
@@ -112,7 +113,8 @@ function candidateFrom(page: Page, asked: Asked): Candidate {
 function wordsMatchIn({ title, isSpace, lines }: Page, { folded }: Asked): Candidate["words"] {
   const inTitle = placeOfWords(foldWords(title), folded);
   if (inTitle) return { rank: inTitle.rank - (isSpace ? 1 : 0), lineId: "" };
-  const line = lines.find(({ words }) => placeOfWords(foldWords(words), folded));
+  const says = (words: string) => placeOfWords(foldWords(words), folded) !== null;
+  const line = lines.find(({ words, inPicture }) => says(words) || says(onOneLine(inPicture)));
   return line ? { rank: inDocument, lineId: line.id } : null;
 }
 
@@ -176,22 +178,36 @@ function closenessIn({ closest }: Candidate): number {
 
 function describe({ page, shows }: Candidate, { words }: Asked): string {
   const typed = new Set(eachWordOf(words));
-  const shared = ({ words }: PageLine) =>
-    [...new Set(eachWordOf(words))].filter((word) => typed.has(word)).length;
-  const lines = page.lines
-    .filter(({ words }) => words.trim() !== "")
+  const lines = likestOf(
+    page.lines.map(({ words, isHeading }) => (isHeading && words ? `# ${words}` : words)),
+    typed,
+  );
+  const said = lines === "" ? page.title : `${page.title} — ${lines}`;
+  const shown = page.lines
+    .map(({ id, inPicture }) => {
+      const says = cut(likestOf(inPicture.split("\n"), typed), offers.lettersInPicture);
+      return [shows.get(id) ?? "", says && `It says: ${says}`].filter((part) => part).join(" ");
+    })
+    .filter((picture) => picture !== "")
+    .slice(0, offers.pictures)
+    .map((picture) => ` [picture: ${picture}]`);
+  return [cut(said, offers.letters), ...shown].join("").replace(/[\r\n]/g, " ");
+}
+
+function likestOf(lines: readonly string[], typed: ReadonlySet<string>): string {
+  const shared = (line: string) =>
+    [...new Set(eachWordOf(line))].filter((word) => typed.has(word)).length;
+  return lines
+    .filter((line) => line.trim() !== "")
     .map((line) => ({ line, shared: shared(line) }))
     .sort((one, other) => other.shared - one.shared)
     .slice(0, offers.lines)
-    .map(({ line }) => (line.isHeading ? `# ${line.words}` : line.words));
-  const said = lines.length > 0 ? `${page.title} — ${lines.join(" / ")}` : page.title;
-  const shown = page.lines
-    .flatMap(({ id }) => shows.get(id) ?? [])
-    .slice(0, offers.pictures)
-    .map((description) => ` [picture: ${description}]`);
-  return [Array.from(said).slice(0, offers.letters).join(""), ...shown]
-    .join("")
-    .replace(/[\r\n]/g, " ");
+    .map(({ line }) => line)
+    .join(" / ");
+}
+
+function cut(words: string, letters: number): string {
+  return Array.from(words).slice(0, letters).join("");
 }
 
 function eachWordOf(words: string): string[] {

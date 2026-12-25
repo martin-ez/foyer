@@ -1,30 +1,11 @@
 import { SearchSource } from "@foyer/shared/gen/foyer/search/v1/search_pb";
 import { finds, first, inJson, insert } from "../act";
 import { sha256, toBase64Url } from "../secrets";
+import { allDone, BackgroundWork, indexing, orNull } from "./background";
 import { everydaySearches } from "./everyday";
-import { type Models, meaningModel, pickingModel, Refused, Unreadable } from "./models";
+import { type Models, meaningModel, pickingModel } from "./models";
 import { pageOf } from "./pages";
 import { type Piece, piecesOf } from "./pieces";
-import { unitsTaken } from "./units";
-
-const minute = 60 * 1000;
-const hour = 60 * minute;
-const day = 24 * hour;
-
-/** When what's in the household is indexed for search. */
-export const indexing = {
-  /** How long the words of a document stay the same before they're indexed, and how long after a
-   *  picture is added it is. */
-  settlesIn: hour,
-  /** How long after the first change the words are indexed even if they never settle. */
-  waitsAtMost: day,
-  /** How long until it's tried again after the free units are used up. */
-  retriesRefusedIn: hour,
-  /** How long until it's tried again after anything else goes wrong. */
-  retriesFailedIn: 15 * minute,
-  /** How many of the 10,000 free units a day it leaves for searches. */
-  stopsAt: 8_000,
-} as const;
 
 const perRun = { documents: 50, texts: 100, pictures: 8 };
 
@@ -33,7 +14,6 @@ const madeWith = `${meaningModel} ${pickingModel}`;
 const keys = {
   madeWith: "search-made-with",
   usual: "search-usual-meaning",
-  pausedUntil: "search-paused-until",
 };
 
 type Usual = { model: string; meaning: ArrayBuffer };
@@ -50,11 +30,13 @@ export class SearchIndex {
   readonly #storage: DurableObjectStorage;
   readonly #sql: SqlStorage;
   readonly #models: Models;
+  readonly #work: BackgroundWork;
 
   constructor(storage: DurableObjectStorage, models: Models) {
     this.#storage = storage;
     this.#sql = storage.sql;
     this.#models = models;
+    this.#work = new BackgroundWork(storage, "search");
   }
 
   /** What searches have in common, or null until the first run has worked it out. */
@@ -65,10 +47,9 @@ export class SearchIndex {
 
   /** Has everything indexed again, as after the household is restored from a copy. */
   startAgain(): void {
-    const { kv } = this.#storage;
     this.#sql.exec("DELETE FROM search_waiting");
-    kv.delete(keys.madeWith);
-    kv.delete(keys.pausedUntil);
+    this.#storage.kv.delete(keys.madeWith);
+    this.#work.resume();
   }
 
   /** Notes what changed since it was last called, and says when to run next, or null when there's
@@ -76,7 +57,7 @@ export class SearchIndex {
   nextAt(): number | null {
     const now = Date.now();
     this.#noteChanges(now);
-    const pausedUntil = this.#storage.kv.get<number>(keys.pausedUntil) ?? 0;
+    const { pausedUntil } = this.#work;
     if (pausedUntil > now) {
       return finds(this.#sql, "SELECT 1 FROM search_waiting") ? pausedUntil : null;
     }
@@ -96,20 +77,10 @@ export class SearchIndex {
     const now = Date.now();
     const at = this.nextAt();
     if (at === null || at > now) return;
-    if (unitsTaken(this.#sql, now) >= indexing.stopsAt)
-      return this.#pause(indexing.retriesRefusedIn);
-    try {
+    await this.#work.run(async () => {
       await this.#learnUsualMeaning();
       await this.#indexDue(now);
-    } catch (error) {
-      if (error instanceof Refused) return this.#pause(indexing.retriesRefusedIn);
-      console.error(`Indexing for search failed: ${error}`);
-      this.#pause(indexing.retriesFailedIn);
-    }
-  }
-
-  #pause(time: number): void {
-    this.#storage.kv.put(keys.pausedUntil, Date.now() + time);
+    });
   }
 
   #noteChanges(now: number): void {
@@ -252,11 +223,7 @@ export class SearchIndex {
 
   async #indexPictures(itemIds: readonly string[], now: number): Promise<void> {
     const pictures = this.#picturesWaiting(itemIds, now - indexing.settlesIn);
-    const done = await Promise.allSettled(
-      pictures.slice(0, perRun.pictures).map((picture) => this.#indexPicture(picture)),
-    );
-    const failed = done.filter((each) => each.status === "rejected").map(({ reason }) => reason);
-    if (failed.length > 0) throw failed.find((why) => why instanceof Refused) ?? failed[0];
+    await allDone(pictures.slice(0, perRun.pictures).map((picture) => this.#indexPicture(picture)));
   }
 
   #picturesWaiting(itemIds: readonly string[], addedBy: number): PictureLine[] {
@@ -359,13 +326,4 @@ const dueTimesValues = [meaningModel, pickingModel];
 async function printed(piece: Piece): Promise<Printed> {
   const print = await sha256(JSON.stringify([piece.title, piece.words]));
   return { ...piece, fingerprint: toBase64Url(print) };
-}
-
-async function orNull<Value>(asked: Promise<Value>): Promise<Value | null> {
-  try {
-    return await asked;
-  } catch (error) {
-    if (error instanceof Unreadable) return null;
-    throw error;
-  }
 }

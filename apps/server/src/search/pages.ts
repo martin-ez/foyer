@@ -15,8 +15,9 @@ export type Page = {
   lines: PageLine[];
 };
 
-/** What a line says, with the names of what it links to. One of Google's description has no id. */
-export type PageLine = { id: string; words: string; isHeading: boolean };
+/** What a line says, with the names of what it links to, and the words in its picture, with a line
+ *  break between the picture's own lines. One of Google's description has no id. */
+export type PageLine = { id: string; words: string; inPicture: string; isHeading: boolean };
 
 type SpaceRow = { item_id: string; kind: SpaceKind; archived: number };
 
@@ -35,6 +36,7 @@ type LineRow = {
   position: string;
   kind: LineKind;
   text: string;
+  words: string | null;
   budget_kind: number;
 };
 
@@ -47,7 +49,7 @@ const itemsWhere = `SELECT id, parent_id, space_id, title, google_description,
       AND EXISTS (SELECT 1 FROM ticks WHERE item_id = items.id AND occurrence = '') AS done
   FROM items WHERE deleted_at IS NULL AND`;
 
-const linesWhere = `SELECT id, parent_id, position, kind, text, budget_kind
+const linesWhere = `SELECT id, parent_id, position, kind, text, words, budget_kind
   FROM lines WHERE deleted_at IS NULL AND`;
 
 const spacesWhere = "SELECT item_id, kind, archived FROM spaces WHERE";
@@ -109,9 +111,10 @@ function pageFrom(
   };
   const lines = rows
     .sort((one, other) => one.budget_kind - other.budget_kind || byPosition(one, other))
-    .map(({ id, kind, text }) => ({
+    .map(({ id, kind, text, words }) => ({
       id,
       words: wordsOf(text, nameOfLinked),
+      inPicture: words ?? "",
       isHeading: kind === LineKind.HEADING || kind === LineKind.SMALL_HEADING,
     }));
   const parent = item.parent_id === null ? null : find(item.parent_id);
@@ -147,5 +150,5 @@ function describedBeside(description: string, lines: readonly PageLine[]): PageL
     .split("\n")
     .map((words) => words.trim())
     .filter((words) => words !== "" && !written.has(words))
-    .map((words) => ({ id: "", words, isHeading: false }));
+    .map((words) => ({ id: "", words, inPicture: "", isHeading: false }));
 }

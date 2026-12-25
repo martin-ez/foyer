@@ -31,6 +31,10 @@ message Line {
   // The member who made it, and when, by their device's clock.
   string created_by = 9;
   google.protobuf.Timestamp created_at = 10;
+  // The words in its picture, as a model reads them, with a line break between the picture's own
+  // lines. Only the household sets them, some time after the picture arrives. Empty until then, for
+  // a picture without words, and for any other kind of line.
+  string words = 11;
 }
 
 // What a line is.

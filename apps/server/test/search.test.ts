@@ -8,9 +8,10 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { SearchService, SearchSource } from "@foyer/shared/gen/foyer/search/v1/search_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
-import { FakeModels, fakeModels } from "../src/fake-models";
-import { indexing } from "../src/search/indexing";
+import { asksForWords, FakeModels, fakeModels } from "../src/fake-models";
+import { indexing } from "../src/search/background";
 import { meaningModel, pickingModel } from "../src/search/models";
+import { mostReadInADay } from "../src/search/reading";
 import { backendUrl, requestBackend } from "./backend";
 import { emptyBucket, loadCopy, manifestOf } from "./copies";
 import {
@@ -25,7 +26,7 @@ import {
   theStore,
 } from "./device";
 import { Account, passTime, work } from "./google";
-import { signIn } from "./open-app";
+import { closeApps, OpenApp, signIn } from "./open-app";
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -52,6 +53,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  await closeApps();
   vi.useRealTimers();
   vi.restoreAllMocks();
   await reset();
@@ -87,25 +89,36 @@ async function write(
 
 const thumbnail = jpeg(512, 384);
 
-async function addPicture(device: Device, parentId: string, shows: string): Promise<string> {
-  const [lineId, pictureId] = [newId(), newId()];
+async function addPicture(
+  device: Device,
+  parentId: string,
+  shows: string,
+  { says = "", caption = "", pictureId = newId() } = {},
+): Promise<string> {
+  const lineId = newId();
   const files = { picture: jpeg(1600, 1200, 400), thumbnail: thumbnail.slice() };
   for (const [index, file] of Object.values(files).entries()) {
     file.set(new TextEncoder().encode(`${pictureId}`), 20);
     fakeModels.show(file, index === 0 ? `It shows ${shows}.` : shows);
   }
+  if (says) fakeModels.write(files.picture, says);
   const picture = { pictureId, width: 1600, height: 1200 };
-  await make(device, lineCreate(lineId, parentId, "", { kind: LineKind.PICTURE, picture }));
+  await make(device, lineCreate(lineId, parentId, caption, { kind: LineKind.PICTURE, picture }));
   await theStore().keepPicture(device.memberId, { pictureId, ...files });
   return lineId;
 }
 
-type Asked = { input?: string[]; messages?: { content: string | unknown[] }[] };
+type Asked = { input?: string[]; messages?: { content: string | { text?: string }[] }[] };
 
 function watchModels() {
   const run = vi.spyOn(fakeModels, "run").mockClear();
   const inputs = (model: string) =>
     run.mock.calls.filter(([name]) => name === model).map(([, input]) => input as Asked);
+  const aboutPictures = () =>
+    [meaningModel, pickingModel]
+      .flatMap(inputs)
+      .map(({ messages }) => messages?.[0]?.content)
+      .filter((content) => Array.isArray(content));
   return {
     get calls() {
       return run.mock.calls.length;
@@ -114,9 +127,10 @@ function watchModels() {
       return inputs(meaningModel).flatMap(({ input }) => input ?? []);
     },
     get pictures() {
-      return [meaningModel, pickingModel]
-        .flatMap(inputs)
-        .filter(({ messages }) => Array.isArray(messages?.[0]?.content)).length;
+      return aboutPictures().filter((content) => !asksForWords(content)).length;
+    },
+    get read() {
+      return aboutPictures().filter(asksForWords).length;
     },
     get picking() {
       return inputs(pickingModel)
@@ -570,6 +584,190 @@ describe("indexing", () => {
     expect(models.pictures).toBe(2);
     expect(await idsFound(sam, "gato")).toEqual([cat]);
     expect(await countRows("FROM search_pieces WHERE model = 'older'")).toBe(0);
+  });
+});
+
+describe("the words in a picture", () => {
+  const receipt = "FERRETERÍA LÓPEZ\nCafetera italiana 14,95 €\nTOTAL 14,95 €";
+
+  async function wordsOn(device: Device, lineId: string): Promise<string | undefined> {
+    await device.sync();
+    return device.lines.get(lineId)?.words;
+  }
+
+  it("reach whoever sees the picture an hour after it's added, beside its caption", async () => {
+    const things = await write(alex, home, "Guarantees");
+    const own = await makeSpace(alex, "Personal", false);
+    const shared = await addPicture(alex, things, "a receipt", { says: receipt, caption: "Pot" });
+    const personal = await addPicture(alex, own, "a receipt", { says: "Secret" });
+    passTime(59 * minute);
+    await work();
+    expect(await wordsOn(sam, shared)).toBe("");
+
+    passTime(minute);
+    await work();
+    expect(await wordsOn(sam, shared)).toBe(receipt);
+    expect(sam.lines.get(shared)?.text).toBe("Pot");
+    expect(await wordsOn(sam, personal)).toBeUndefined();
+    expect(await wordsOn(alex, personal)).toBe("Secret");
+  });
+
+  it("reach a device that's connected at once", async () => {
+    const phone = await OpenApp.open(await signIn("member@example.com"));
+    const line = await addPicture(alex, home, "a receipt", { says: receipt });
+    await phone.shows(({ rows }) => expect(rows.line.has(line)).toBe(true));
+    await settle();
+
+    await phone.shows(({ rows }) => expect(rows.line.get(line)?.words).toBe(receipt));
+  });
+
+  it("are found by what they say, also from one line of it to the next, and what they mean", async () => {
+    const things = await write(alex, home, "Guarantees");
+    const line = await addPicture(alex, things, "a receipt", { says: `${receipt}\nGato` });
+    await settle();
+
+    const found = { itemId: things, lineId: line, source: SearchSource.WORDS };
+    expect(await search(sam, "cafetera", { withWords: true })).toMatchObject([found]);
+    expect(await search(sam, "lopez cafetera", { withWords: true })).toMatchObject([found]);
+    expect(await search(sam, "kitten")).toMatchObject([found]);
+  });
+
+  it("go to the model that picks beside what the picture shows, those like the search first", async () => {
+    const things = await write(alex, home, "Guarantees");
+    const says = `${receipt}\nPagado con tarjeta\nGracias por su visita\n${"Términos ".repeat(40)}`;
+    await addPicture(alex, things, "a gato in a shop", { says });
+    await settle();
+    const models = watchModels();
+    await search(sam, "gato tarjeta");
+
+    expect(models.picking.join()).toContain(
+      "Guarantees [picture: It shows a gato in a shop. It says: Pagado con tarjeta / FERRETERÍA LÓPEZ / Cafetera italiana 14,95 € / TOTAL 14,95 €]",
+    );
+  });
+
+  it("aren't found by someone who can't see the picture, or once it's deleted", async () => {
+    const own = await makeSpace(alex, "Personal", false);
+    const line = await addPicture(alex, own, "a receipt", { says: "Gato" });
+    await settle();
+    expect(await search(sam, "gato", { withWords: true })).toEqual([]);
+    expect(await search(alex, "gato", { withWords: true })).toMatchObject([{ lineId: line }]);
+
+    await make(alex, change("delete", { id: line }));
+    expect(await search(alex, "gato", { withWords: true })).toEqual([]);
+  });
+
+  it("are read once, however the picture is moved, captioned or shown again", async () => {
+    const [things, album] = [await write(alex, home, "Things"), await write(alex, home, "Album")];
+    const pictureId = newId();
+    const line = await addPicture(alex, things, "a receipt", { says: receipt, pictureId });
+    const models = watchModels();
+    await settle();
+    await make(
+      alex,
+      change("move", { id: line, parentId: album }),
+      change("lineSetText", { lineId: line, text: "The pot" }),
+    );
+    const again = await addPicture(alex, things, "a receipt", { says: receipt, pictureId });
+    await settle();
+
+    expect(models.read).toBe(1);
+    expect(await wordsOn(sam, line)).toBe(receipt);
+    expect(await wordsOn(sam, again)).toBe(receipt);
+  });
+
+  it("aren't asked for when it's deleted within the hour, until it's brought back", async () => {
+    const things = await write(alex, home, "Guarantees");
+    const line = await addPicture(alex, things, "a receipt", { says: receipt });
+    const models = watchModels();
+    await make(alex, change("delete", { id: line }));
+    await settle();
+    expect(models.read).toBe(0);
+
+    await make(alex, change("restore", { id: line }));
+    await work();
+    expect(models.read).toBe(1);
+    expect(await wordsOn(sam, line)).toBe(receipt);
+  });
+
+  it("change nothing on devices when there are none, or the picture can't be read", async () => {
+    const summer = await write(alex, home, "August");
+    await addPicture(alex, summer, "a beach");
+    const unreadable = await addPicture(alex, summer, "a kitten", { says: "Unreadable" });
+    const readable = await addPicture(alex, summer, "a receipt", { says: receipt });
+    await sam.sync();
+    const usual = fakeModels.run.bind(fakeModels);
+    const models = vi.spyOn(fakeModels, "run").mockImplementation(async (model, input) => {
+      const said = await usual(model, input);
+      if (!JSON.stringify(said).includes("Unreadable")) return said;
+      throw new Error("5004: Invalid data type for base64 input");
+    });
+    const { cursor } = await sam.pull(0n);
+    await settle();
+
+    const { rows } = await sam.pull(cursor);
+    expect(rows).toHaveLength(1);
+    expect(await wordsOn(sam, readable)).toBe(receipt);
+    expect(await wordsOn(sam, unreadable)).toBe("");
+    models.mockClear();
+    await settle();
+    expect(models).not.toHaveBeenCalled();
+  });
+
+  it("are read up to a daily cap, and the rest the next day", async () => {
+    const album = await write(alex, home, "Album");
+    const added: string[] = [];
+    for (let made = 0; made < mostReadInADay + 3; made += 1) {
+      added.push(await addPicture(alex, album, "a sign", { says: `Sign ${made}` }));
+    }
+    const models = watchModels();
+    await settle();
+    expect(models.read).toBe(mostReadInADay);
+    expect((await theStore().ownUse()).picturesRead).toBe(mostReadInADay);
+
+    vi.setSystemTime(aheadOfRealAlarms + day - 9 * hour - 1);
+    await work();
+    expect(models.read).toBe(mostReadInADay);
+    passTime(1);
+    await work();
+    expect(models.read).toBe(added.length);
+    expect((await theStore().ownUse()).picturesRead).toBe(3);
+    expect(await wordsOn(sam, added.at(-1) ?? "")).toBe(`Sign ${added.length - 1}`);
+  });
+
+  it.each([
+    ["refuses", refusal, indexing.retriesRefusedIn],
+    ["fails", new Error("3040: Busy"), indexing.retriesFailedIn],
+  ])("wait for a while when the model %s", async (_, error, retriesIn) => {
+    const things = await write(alex, home, "Guarantees");
+    const line = await addPicture(alex, things, "a receipt", { says: receipt });
+    const failing = answering(pickingModel, () => Promise.reject(error));
+    await settle();
+    failing.mockRestore();
+    const models = watchModels();
+    passTime(retriesIn - 1);
+    await work();
+    expect(models.read).toBe(0);
+
+    passTime(1);
+    await work();
+    expect(models.read).toBe(1);
+    expect(await wordsOn(sam, line)).toBe(receipt);
+  });
+
+  it("aren't read again after the household is restored from a copy", async () => {
+    const things = await write(alex, home, "Guarantees");
+    const line = await addPicture(alex, things, "a kitten", { says: "Caldera" });
+    await settle();
+    const started = await theStore().startCopy();
+    await work();
+    const { copying: copy = "" } = started as { copying?: string };
+    await write(alex, home, "Trip");
+    const models = watchModels();
+    await loadCopy(copy);
+    await settle();
+
+    expect(models.read).toBe(0);
+    expect(await search(sam, "boiler")).toMatchObject([{ itemId: things, lineId: line }]);
   });
 });
 

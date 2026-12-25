@@ -5,7 +5,7 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { fakeModels } from "../src/fake-models";
-import { indexing } from "../src/search/indexing";
+import { indexing } from "../src/search/background";
 import { mostResults } from "../src/search/searching";
 import {
   type ChangeInit,

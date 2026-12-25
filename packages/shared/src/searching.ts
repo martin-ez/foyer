@@ -18,6 +18,12 @@ export function foldWords(words: string): string {
   return words.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
+/** Words on one line, as a search looks at them, so that it finds what goes from a line to the
+ *  next. */
+export function onOneLine(words: string): string {
+  return words.replaceAll("\n", " ");
+}
+
 /** Where words say what was asked for, and how well: 0 at their start, 1 at the start of a later
  *  word, and 2 inside one. */
 export type WordsPlace = { at: number; rank: number };

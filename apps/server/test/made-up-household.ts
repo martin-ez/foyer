@@ -73,6 +73,7 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
   await sams.sync();
   await fillSpaces(sams);
   await fillBudget(sams, alexes);
+  await letItWork();
   vi.setSystemTime(now);
   const [work, football] = await connectGoogle(sams);
   await settle(sams);

@@ -61,6 +61,8 @@ enum Limit {
   LIMIT_STORAGE = 6;
   // Bytes that pictures take, which count towards storage too.
   LIMIT_PICTURES = 7;
+  // Pictures whose words were read today, so that searches find them.
+  LIMIT_PICTURES_READ = 8;
 }
 
 message GetPaintRequest {}

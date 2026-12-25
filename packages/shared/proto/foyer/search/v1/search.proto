@@ -39,7 +39,7 @@ message SearchResult {
 // What of an item a search matched.
 enum SearchSource {
   SEARCH_SOURCE_UNSPECIFIED = 0;
-  // Its title, or what a line says.
+  // Its title, what a line says, or the words in a picture.
   SEARCH_SOURCE_WORDS = 1;
   // What a picture shows.
   SEARCH_SOURCE_PICTURE = 2;

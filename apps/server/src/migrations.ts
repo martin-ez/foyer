@@ -473,6 +473,13 @@ export const migrations: readonly Migration[] = [
    END`,
 
   "CREATE INDEX lines_with_links ON lines (space_id) WHERE instr(text, '](item:') > 0",
+
+  `ALTER TABLE lines ADD COLUMN words TEXT;
+   CREATE INDEX lines_to_read ON lines (picture_id) WHERE picture_id IS NOT NULL AND words IS NULL;
+   CREATE TRIGGER search_picture_read AFTER UPDATE OF words ON lines WHEN new.words != '' BEGIN
+     INSERT INTO search_waiting (item_id, first_at, last_at) VALUES (new.parent_id, 0, 0)
+     ON CONFLICT DO NOTHING;
+   END`,
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,

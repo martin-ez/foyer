@@ -42,6 +42,7 @@ it("says how much of the free plan is used, but for what it can't read", async (
   expect(limits.map(({ limit }) => limit)).toEqual([
     Limit.LIVE_UPDATES,
     Limit.CONNECTIONS,
+    Limit.PICTURES_READ,
     Limit.PICTURES,
   ]);
   const share = limits.find(({ limit }) => limit === Limit.CONNECTIONS);

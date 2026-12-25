@@ -3,14 +3,16 @@ import { limitsLiftAt, pictureLimits } from "@foyer/shared";
 /** How much of one of the free plan's limits is used. */
 export type Used = { used: number; limit: number };
 
-/** The limits that start again every day, the part of them that connected apps may use, and those
- *  that don't start again: everything stored, and the pictures alone. */
+/** The limits that start again every day, the part of them that connected apps may use, the pictures
+ *  whose words Foyer reads in a day, and those that don't start again: everything stored, and the
+ *  pictures alone. */
 export type Limit =
   | "requests"
   | "liveUpdates"
   | "saves"
   | "reads"
   | "connections"
+  | "picturesRead"
   | "storage"
   | "pictures";
 
@@ -34,10 +36,12 @@ const names: Record<Limit, string> = {
   saves: "Saves",
   reads: "Reads",
   connections: "Connected apps",
+  picturesRead: "Words in pictures",
   storage: "Storage",
   pictures: "Pictures",
 };
 const daily: Limit[] = ["requests", "liveUpdates", "saves", "reads"];
+const ownOfFoyer: Limit[] = ["connections", "picturesRead"];
 const lasting: Limit[] = ["storage", "pictures"];
 
 type Closest = { limit: Limit; share: number };
@@ -77,11 +81,12 @@ export function storageUsed(usage: Usage | null): ShownLimit {
 
 /** Every limit, with how much of it is used. */
 export function allLimits({ limits }: Usage): ShownLimit[] {
-  return [...daily, "connections" as const, ...lasting].map((limit) => {
+  return [...daily, ...ownOfFoyer, ...lasting].map((limit) => {
     const used = limits[limit];
     if (!used) return shown(names[limit], null, unknown);
     const amount = lasting.includes(limit) ? bytes : count;
-    const says = `${amount(used.used)} of ${amount(used.limit)}`;
+    const what = limit === "picturesRead" ? " pictures" : "";
+    const says = `${amount(used.used)} of ${amount(used.limit)}${what}`;
     return shown(names[limit], shareOf(limit, limits), says);
   });
 }
