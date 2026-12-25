@@ -2,6 +2,7 @@ import { change, changeOwed } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { debtOf } from "../src/budget/budget-now";
+import { messages } from "../src/frame/messages";
 import { PretendBudget, today } from "./pretend-budget";
 
 let device: PretendBudget;
@@ -13,6 +14,7 @@ beforeEach(async () => {
   card = device.item(BudgetKind.DEBT, "Credit card", 250_00);
 });
 afterEach(async () => {
+  messages.drop();
   await device.close();
   vi.useRealTimers();
 });
@@ -96,5 +98,18 @@ describe("undoing after taking back a Debt's statement", () => {
     expect(undo()).toBe(4000_00);
     expect(undo()).toBeNull();
     expect(kept()).toBe(0);
+  });
+});
+
+describe("undoing a Debt's statement that someone else took back since", () => {
+  it("changes nothing, and says so", () => {
+    sets(4000_00);
+    const statementId = statement()?.id ?? "";
+    device.make(change({ case: "debtDeleteStatement", value: { statementId } }));
+    const { waiting } = device;
+
+    expect(undo()).toBeNull();
+    expect(device.waiting).toBe(waiting);
+    expect(messages.shown.get()?.words).toContain("changed since");
   });
 });

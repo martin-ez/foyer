@@ -2,9 +2,10 @@ import { type ChangeValue, change } from "./actions";
 import { moveBack } from "./budget-actions";
 import { changeTick } from "./dating";
 import type { DebtStatement } from "./gen/foyer/documents/v1/budget_pb";
-import type { Item, Occurrence } from "./gen/foyer/documents/v1/item_pb";
+import type { Item, Occurrence, When } from "./gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind } from "./gen/foyer/documents/v1/line_pb";
 import { newId } from "./id";
+import { currentOccurrence, repeatsFromTick, repeatsOn } from "./series";
 import { idsChangedBy } from "./sync";
 import { textOf } from "./text";
 
@@ -22,8 +23,8 @@ export type Undoing = {
   /** The changes that take it back, and nothing anyone else did. */
   changes: ChangeValue[];
   /** Whether what they changed is still as they left it, so taking it back undoes nobody else's
-   *  change. */
-  isAsLeft: (now: Things) => boolean;
+   *  change. `idNow` gives the id a Debt's statement has now, if it was brought back since. */
+  isAsLeft: (now: Things, idNow?: (id: string) => string) => boolean;
   /** The new ids of the Debts' statements it brings back, by the ids they had, since a deleted id
    *  can't be used again. */
   newIds: ReadonlyMap<string, string>;
@@ -41,7 +42,7 @@ export function takesBack(
   const ids = [...new Set(changes.flatMap(idsChangedBy))];
   const thingIn = (things: Things, id: string) => things.item.get(id) ?? things.line.get(id);
   const [brought, turned, made]: [ChangeValue[], ChangeValue[], ChangeValue[]] = [[], [], []];
-  const left: ((now: Things) => boolean)[] = [];
+  const left: ((now: Things, idNow: (id: string) => string) => boolean)[] = [];
   for (const id of ids) {
     const [was, is] = [thingIn(before, id), thingIn(after, id)];
     if (was && !is) brought.push(change({ case: "restore", value: { id } }));
@@ -52,8 +53,12 @@ export function takesBack(
       left.push((now) => wordsOf(thingIn(now, id)) === wordsOf(is));
     }
     if (!was || !is) continue;
-    const values = differences(was, is, ticksIt(changes, id));
+    const isTicked = ticksIt(changes, id);
+    const values = differences(was, is, isTicked);
     turned.push(...values.flatMap(({ back }) => back));
+    if (!isTicked && datesOf(was) !== datesOf(is)) {
+      left.push((now) => showsDatesMovedSince(was, after, now));
+    }
     left.push((now) => {
       const current = thingIn(now, id);
       return values.every(({ read }) => current && read(current) === read(is));
@@ -67,8 +72,10 @@ export function takesBack(
   const occurrences = changes.flatMap((each) => {
     if (each.case !== "occurrenceSet") return [];
     const { itemId, occurrence } = each.value;
-    const same = (row: Occurrence) => row.itemId === itemId && row.occurrence === occurrence;
-    const { when, skipped = false } = [...before.occurrence.values()].find(same) ?? {};
+    const dateIn = (things: Things) =>
+      occurrencesOf(things, itemId).find((row) => row.occurrence === occurrence);
+    left.push((now) => changeOf(dateIn(now)) === changeOf(dateIn(after)));
+    const { when, skipped = false } = dateIn(before) ?? {};
     const value = { itemId, occurrence, skipped, ...(when ? { when } : {}) };
     return [change({ case: "occurrenceSet", value })];
   });
@@ -76,6 +83,7 @@ export function takesBack(
   const statements = changes.flatMap((each) => {
     if (each.case === "debtSetStatement") {
       const { statementId } = each.value;
+      left.push((now, idNow) => now.debtStatement.has(idNow(statementId)));
       return [change({ case: "debtDeleteStatement", value: { statementId } })];
     }
     if (each.case !== "debtDeleteStatement") return [];
@@ -95,7 +103,7 @@ export function takesBack(
   });
   return {
     changes: [...brought, ...made.reverse(), ...turned, ...occurrences, ...ticks, ...statements],
-    isAsLeft: (now) => left.every((isLeft) => isLeft(now)),
+    isAsLeft: (now, idNow = (id) => id) => left.every((isLeft) => isLeft(now, idNow)),
     newIds,
   };
 }
@@ -110,10 +118,10 @@ function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
   const add = (read: Difference["read"], ...back: ChangeValue[]) => {
     if (read(was) !== read(is)) found.push({ back, read });
   };
-  if (!isItem(was)) add(typeOf, ...backToText(was, is));
+  if (!isItem(was)) add(factsOf, ...backToText(was, is));
   else if (!isItem(is)) {
     const { title, task } = was;
-    add(typeOf, change({ case: "lineTurnIntoItem", value: { lineId: id, title, task } }));
+    add(factsOf, change({ case: "lineTurnIntoItem", value: { lineId: id, title, task } }));
   } else {
     const { title, task, when, repeat, repeatFrom, icon, budget } = was;
     add(wordsOf, change({ case: "itemSetTitle", value: { itemId: id, title } }));
@@ -177,9 +185,26 @@ function ticksIt(changes: readonly ChangeValue[], id: string): boolean {
   );
 }
 
+function occurrencesOf(things: Things, itemId: string): Occurrence[] {
+  return [...things.occurrence.values()].filter((row) => row.itemId === itemId);
+}
+
+function showsDatesMovedSince(was: Thing, after: Things, now: Things): boolean {
+  const known = new Map(occurrencesOf(after, was.id).map((row) => [row.occurrence, changeOf(row)]));
+  const changed = occurrencesOf(now, was.id);
+  const moved = changed.filter((row) => row.when && known.get(row.occurrence) !== changeOf(row));
+  return moved.every(({ occurrence }) => {
+    if (!isItem(was)) return false;
+    if (!repeatsFromTick(was)) return repeatsOn(was, occurrence);
+    return currentOccurrence(was, { changed }, occurrence, "UTC")?.occurrence === occurrence;
+  });
+}
+
 const isItem = (thing: Thing): thing is Item => "title" in thing;
-const typeOf = (thing: Thing) =>
-  isItem(thing) ? "item" : `${thing.kind} ${JSON.stringify(thing.text)}`;
+const factsOf = (thing: Thing) =>
+  isItem(thing)
+    ? JSON.stringify([wordsOf, isTask, datesOf, iconOf].map((read) => read(thing)))
+    : `${thing.kind} ${JSON.stringify(thing.text)}`;
 const wordsOf = (thing?: Thing) => (!thing ? "" : isItem(thing) ? thing.title : thing.text);
 const placeOf = ({ parentId, position }: Thing) => `${parentId} ${position}`;
 const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
@@ -192,9 +217,8 @@ const amountOf = (thing: Thing) => String(isItem(thing) && thing.budget?.amount)
 const kindOf = (thing: Thing) => String(isItem(thing) && thing.budget?.kind);
 const kindAndPlaceOf = (thing: Thing) =>
   [kindOf, isTask, datesOf, placeOf].map((read) => read(thing)).join(" ");
-const whenOf = (thing: Thing) => {
-  const when = isItem(thing) ? thing.when : undefined;
-  return when ? `${when.starts} ${when.ends} ${when.timeZone}` : "";
-};
+const timesOf = (when?: When) => (when ? `${when.starts} ${when.ends} ${when.timeZone}` : "");
+const whenOf = (thing: Thing) => timesOf(isItem(thing) ? thing.when : undefined);
+const changeOf = (row?: Occurrence) => `${timesOf(row?.when)} ${row?.skipped ?? false}`;
 const repeatOf = (thing: Thing) => (isItem(thing) ? `${thing.repeat} ${thing.repeatFrom}` : "");
 const datesOf = (thing: Thing) => `${whenOf(thing)} ${repeatOf(thing)}`;
