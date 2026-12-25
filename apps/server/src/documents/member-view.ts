@@ -99,12 +99,10 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     );
   }
 
-  /** The Budget. */
   get budget(): Item {
     return this.everySpace.find(({ space }) => space?.kind === SpaceKind.BUDGET) as Item;
   }
 
-  /** What the Budget holds. */
   get budgetHeld(): BudgetHeld {
     if (this.#held) return this.#held;
     const { id } = this.budget;
@@ -121,7 +119,6 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return this.#currency;
   }
 
-  /** A member's name. */
   nameOf(memberId: string): string {
     if (this.#names.size === 0) {
       for (const { id, name } of this.read("member")) this.#names.set(id, name);
@@ -177,7 +174,6 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     );
   }
 
-  /** The ticks a task has. */
   ticksOf(itemId: string): readonly Tick[] {
     const known = this.#ticks.get(itemId);
     if (known) return known;
@@ -219,7 +215,6 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return occurrenceNow(this, item, this.clock);
   }
 
-  /** The statements of a debt. */
   statementsOf(itemId: string): DebtStatement[] {
     return this.#held
       ? this.#held.statements.filter((statement) => statement.itemId === itemId)

@@ -156,3 +156,51 @@ it("says why a picture couldn't be saved", async () => {
   expect(code).toBe(4);
   expect(written).toContain("couldn't be saved as there/1.jpg: no such folder");
 });
+
+it("shows what Google says of an item, what's coming up in it and what links to it", async () => {
+  const other = (id: string, title: string) => ({
+    ...{ id, title, shared: true, in: [{ id: "9", title: "Home" }] },
+    when: { starts: "2026-12-26" },
+  });
+  const { computer } = computerAnswered({
+    document: {
+      item: { id: "1", title: "Rehearsal", shared: true },
+      googleDescription: "Bring the blue folder.",
+      comingUp: [other("2", "Concert")],
+      mentionedIn: [other("3", "Songs")],
+    },
+  });
+
+  const { printed } = await computer.run("foyer item show 1");
+
+  expect(printed).toContain("In Google Calendar it says\nBring the blue folder.\n");
+  expect(printed).toMatch(/Coming up\n2 +▸ Concert · Sat 2026-12-26\n/);
+  expect(printed).toMatch(/Mentioned in\n3 +▸ Songs · Sat 2026-12-26 · in Home\n/);
+});
+
+it.each([
+  [
+    "a debt that's never paid off",
+    { kind: "BUDGET_KIND_DEBT", amount: "10", debt: { owed: "900", neverPaidOff: true } },
+    "Still owes: 900, never paid off, since the payments are less than its interest",
+  ],
+  ["a bill without a price", { kind: "BUDGET_KIND_EXPENSE" }, "Costs: no price yet"],
+  ["income without an amount", { kind: "BUDGET_KIND_INCOME" }, "Costs: no amount yet"],
+])("says so of %s", async (_, budget, said) => {
+  const { computer } = computerAnswered({ document: { item: { id: "1", title: "It", budget } } });
+  expect((await computer.run("foyer item show 1")).printed).toContain(`\n${said}\n`);
+});
+
+it("says that a debt without statements owes nobody knows what", async () => {
+  const { computer } = computerAnswered({ debt: { title: "Loan" }, currency: "EUR" });
+  expect((await computer.run("foyer budget statement list 1")).printed).toContain(
+    "Loan has no statement yet, so what it owes isn't known.",
+  );
+});
+
+it("says that Google Calendar is off, and nothing of the calendars it would show", async () => {
+  const { computer } = computerAnswered({ state: "GOOGLE_STATE_OFF" });
+  expect((await computer.run("foyer calendar google status")).printed).toBe(
+    "Google Calendar isn't connected. You can turn it on in Foyer's Settings.\n",
+  );
+});
