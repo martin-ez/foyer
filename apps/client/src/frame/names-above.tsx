@@ -118,7 +118,13 @@ function FoldedNames({
 }) {
   const styles = useStyles();
   return (
-    <PageCard role="navigation" label="Pages between" style={styles.list} onClose={onClose}>
+    <PageCard
+      role="navigation"
+      label="Pages between"
+      style={styles.list}
+      inside={styles.inList}
+      onClose={onClose}
+    >
       {names.map((above) => (
         <Pressable
           key={above.id}
@@ -149,8 +155,8 @@ const useStyles = stylesFrom(({ grow, radii, sizes, spacing }) => ({
     left: sizes.touch,
     minWidth: grow(192),
     maxWidth: grow(300),
-    padding: spacing.close,
     borderRadius: radii.list,
   },
+  inList: { padding: spacing.close },
   listed: { height: sizes.touch, justifyContent: "center", paddingHorizontal: spacing.mark },
 }));

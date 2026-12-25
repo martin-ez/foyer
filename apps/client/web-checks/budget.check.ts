@@ -2,7 +2,9 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { sizes, spacing } from "../src/design/tokens";
 import {
   bundleBuildTimeout,
+  fingerOn,
   goTo,
+  middleOf,
   openApp,
   type PageConnection,
   pageOf,
@@ -107,7 +109,7 @@ test("a draft's name pasted over two lines goes on one, and Enter keeps it", {
 });
 
 test(
-  "in the largest text, sums, a draft's name and the list of drafts fit on a phone",
+  "in the largest text, sums and a draft's name fit on a phone, and the list of drafts scrolls when it doesn't",
   {
     tag: onlyPhone,
   },
@@ -134,6 +136,16 @@ test(
     const another = page.getByRole("button", { name: "Try some changes" });
     await expect(another).toBeInViewport({ ratio: 1 });
     await saveScreenshot(page, testInfo, "budget-largest-text-drafts");
+
+    const { width = 0 } = page.viewportSize() ?? {};
+    await page.setViewportSize({ width, height: 260 });
+    await expect(another).not.toBeInViewport({ ratio: 1 });
+    const { x, y } = await middleOf(kept);
+    const finger = await fingerOn(page);
+    await finger.down(x, y);
+    await finger.slideTo(x, y - 150);
+    await finger.up();
+    await expect(another).toBeInViewport({ ratio: 1 });
   },
 );
 
