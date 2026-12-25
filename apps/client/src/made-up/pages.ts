@@ -1,4 +1,4 @@
-import type { RepeatRule } from "@foyer/shared";
+import type { SeriesRule } from "@foyer/shared";
 import type { Hue } from "../design/colours";
 import type { ItemIcon } from "../design/item-icons";
 
@@ -18,7 +18,7 @@ export type Item = {
   lasts?: number;
   lastDay?: number;
   ends?: string;
-  repeats?: RepeatRule["frequency"];
+  repeats?: SeriesRule["frequency"];
   icon?: ItemIcon;
 };
 

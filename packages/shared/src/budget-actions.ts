@@ -1,5 +1,5 @@
 import { type ChangeValue, change, type DocumentRow, placeAfter } from "./actions";
-import { isDated, isPayable } from "./budget-item";
+import { isDated, isPayable } from "./budget";
 import { nextDue, workOutDebt } from "./budget-plan";
 import { addMonths, monthOf } from "./dates";
 import { latestStatements } from "./draft";

@@ -10,7 +10,17 @@ export {
   turnIntoItem,
   turnsIntoText,
 } from "./actions";
-export { budgetKindName, budgetKinds, budgetRule } from "./budget";
+export {
+  asBudgetKind,
+  type BudgetItemValue,
+  budgetItemProblem,
+  budgetItemValue,
+  everyBudgetKind,
+  isDated,
+  isPayable,
+  monthlyAmount,
+  showsOnDays,
+} from "./budget";
 export {
   atStart,
   changeAmount,
@@ -28,17 +38,6 @@ export {
   newBudgetItem,
 } from "./budget-actions";
 export { type DueDate, dueBetween } from "./budget-due";
-export {
-  asBudgetKind,
-  type BudgetItemValue,
-  budgetItemProblem,
-  budgetItemValue,
-  everyBudgetKind,
-  isDated,
-  isPayable,
-  monthlyAmount,
-  showsOnDays,
-} from "./budget-item";
 export {
   type BudgetPart,
   type BudgetReading,
@@ -124,14 +123,6 @@ export {
   type WhenValue,
   whenProblem,
 } from "./item";
-export {
-  formatRepeat,
-  moveDates,
-  parseRepeat,
-  repeatCountLimit,
-  repeatFromGoogle,
-  repeatOn,
-} from "./item-repeat";
 export { jpegSize } from "./jpeg";
 export { linkAlone, linkChoices, mentionsOf } from "./links";
 export { type MarkdownRow, rowsFromMarkdown, textFromMarkdown } from "./markdown";
@@ -180,10 +171,15 @@ export {
   datesBefore,
   datesOf,
   firstOccurrence,
+  formatRepeat,
   type MonthlyOn,
+  moveDates,
   nextDate,
   occurrenceAfter,
-  type RepeatRule,
+  parseRepeat,
+  repeatCountLimit,
+  repeatFromGoogle,
+  repeatOn,
   type SeriesRule,
   type Weekday,
   weekdayOn,

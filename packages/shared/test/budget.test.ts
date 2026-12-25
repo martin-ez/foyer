@@ -3,7 +3,6 @@ import {
   asBudgetKind,
   type BudgetItemValue,
   budgetItemProblem,
-  budgetKindName,
   everyBudgetKind,
   isDated,
   isPayable,
@@ -29,17 +28,15 @@ const food: BudgetItemValue = { ...rent, kind: BudgetKind.BUDGET, task: false, w
 const { INCOME, EXPENSE, DEBT, SUBSCRIPTION, BUDGET } = BudgetKind;
 
 describe("the kinds of budget item", () => {
-  it("are in the order the Budget shows them, each with a name", () => {
+  it("are in the order the Budget shows them", () => {
     expect(everyBudgetKind).toEqual([INCOME, EXPENSE, DEBT, SUBSCRIPTION, BUDGET]);
-    expect(everyBudgetKind.map(budgetKindName)).toEqual([
-      ...["income", "expense", "debt", "subscription", "budget"],
-    ]);
-    expect(budgetKindName(BudgetKind.UNSPECIFIED)).toBe(null);
   });
 
   it("are paid by hand and have a due date but for Income and a Budget", () => {
     expect(everyBudgetKind.filter(isPayable)).toEqual([EXPENSE, DEBT, SUBSCRIPTION]);
     expect(everyBudgetKind.filter(isDated)).toEqual([INCOME, EXPENSE, DEBT, SUBSCRIPTION]);
+    expect(isPayable(BudgetKind.UNSPECIFIED)).toBe(false);
+    expect(isDated(BudgetKind.UNSPECIFIED)).toBe(false);
   });
 });
 

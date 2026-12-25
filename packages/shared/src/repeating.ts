@@ -1,15 +1,17 @@
 import { daysIn, monthOf } from "./dates";
 import { type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
 import { dayOf, movedTo, type WhenValue } from "./item";
-import { formatRepeat, parseRepeat, repeatOn, withoutDates } from "./item-repeat";
 import {
   datesBefore,
   firstOccurrence,
-  type RepeatRule,
+  formatRepeat,
+  parseRepeat,
+  repeatOn,
   type SeriesRule,
   type Weekday,
   weekdayOn,
   weekdays,
+  withoutDates,
 } from "./repeat";
 import { type OccurrenceValue, repeatsFromTick, type SeriesItem } from "./series";
 
@@ -53,7 +55,7 @@ export function isSameRule(one: SeriesRule, other: SeriesRule): boolean {
 /** The same, counting days, weeks, months or years instead, on the day that `date` is. */
 export function countedIn(
   { rule, fromTick }: Repeating,
-  frequency: RepeatRule["frequency"],
+  frequency: SeriesRule["frequency"],
   date: string,
 ): Repeating {
   if (rule.frequency === frequency) return { rule, fromTick };
@@ -155,7 +157,7 @@ function withItsDays(rule: SeriesRule, { starts }: WhenValue): SeriesRule {
   }
 }
 
-function countingFromTick(frequency: RepeatRule["frequency"], interval: number): SeriesRule {
+function countingFromTick(frequency: SeriesRule["frequency"], interval: number): SeriesRule {
   switch (frequency) {
     case "daily":
       return { frequency, interval };

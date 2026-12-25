@@ -1,4 +1,4 @@
-import { everyBudgetKind } from "./budget-item";
+import { everyBudgetKind } from "./budget";
 import { workOutDebt } from "./budget-plan";
 import { type Clock, type DatedHousehold, type DatedItem, datesOfItem } from "./days";
 import { wasPaidOffBefore } from "./debt";
