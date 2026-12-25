@@ -21,7 +21,7 @@ import { useView } from "../../household/household-context";
 import { shortRepeatWords } from "../../household/repeat-words";
 import { useEditor, useOpenInPanel } from "../editor-context";
 import { FieldTab } from "./field-tab";
-import { MonthPicker } from "./month-picker";
+import { MonthInPanel } from "./month-picker";
 import { Repeats } from "./repeats";
 import { TimePicker } from "./time-picker";
 
@@ -95,7 +95,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
           ))}
         </ChoiceGroup>
         {open === "date" ? (
-          <MonthPicker
+          <MonthInPanel
             first={first}
             last={last}
             today={today}
@@ -113,7 +113,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
         ) : null}
         {open === "time" ? <TimePicker when={base} today={today} onChange={change} /> : null}
         {open === "lastDay" ? (
-          <MonthPicker
+          <MonthInPanel
             first={first}
             last={last}
             today={today}

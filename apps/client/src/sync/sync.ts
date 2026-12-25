@@ -246,6 +246,14 @@ export class Sync {
     return writing;
   }
 
+  /** Once the connection is lost, keeps something open for the short while that what `write` gave
+   *  stays open, when someone types there and the household isn't told of it yet. */
+  keepOpen(id: string): void {
+    if (!isLostIn(this.#connection.state)) return;
+    this.#keepOpen(id);
+    this.#publish();
+  }
+
   /** Tries to connect now, as when someone asks to, or the device is back on a network. */
   tryNow(): void {
     this.#connection.open();

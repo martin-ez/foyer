@@ -2159,6 +2159,91 @@ describe("taking back a row they made", () => {
   });
 });
 
+describe("taking back what came before a row whose words were erased at once", () => {
+  const list = new Paper("today", "today", { day: today });
+  const pages: [string, () => Paper, () => string][] = [
+    ["a page", () => paper, () => device.home],
+    ["a list of a day", () => list, () => device.inbox],
+  ];
+  const wordsIn = (id: string) =>
+    device.view.rowsIn(id).map((row) => (row.is === "item" ? row.item.title : row.line.text));
+  const eraseAtOnce = () => {
+    device.type("Oil");
+    device.editor.type(device.editor.on.get()?.id ?? "", "", 0);
+  };
+  const writeThenErase = (page: Paper) => {
+    device.editor.shown(page);
+    device.editor.add(page);
+    device.type("Rake");
+    vi.advanceTimersByTime(pause);
+    device.editor.press("Enter", false);
+    eraseAtOnce();
+  };
+
+  describe.each(pages)("on %s", (_, page, holder) => {
+    it.each<[string, () => void]>([
+      ["left", () => device.editor.stop()],
+      ["taken away with Backspace", () => device.editor.press("Backspace", false)],
+    ])("is done at once when the row was %s", (_, leave) => {
+      writeThenErase(page());
+      leave();
+      device.editor.stop();
+      expect(wordsIn(holder())).toEqual(["Rake"]);
+
+      device.editor.takeBack();
+
+      expect(wordsIn(holder())).toEqual([]);
+      expect(canTakeBack()).toBe(false);
+    });
+
+    it("is done at once while they're still in the row", () => {
+      writeThenErase(page());
+
+      device.editor.takeBack();
+
+      expect(wordsIn(holder())).not.toContain("Rake");
+    });
+  });
+
+  it("isn't offered when nothing did", () => {
+    device.editor.add(paper);
+    eraseAtOnce();
+
+    expect(canTakeBack()).toBe(false);
+  });
+
+  it("takes the row away first when they typed in it again later", () => {
+    writeThenErase(paper);
+    vi.advanceTimersByTime(pause);
+    device.type("Sweep");
+    device.editor.stop();
+    expect(names()).toEqual(["Rake", "Sweep"]);
+
+    device.editor.takeBack();
+    expect(names()).toEqual(["Rake"]);
+    device.editor.takeBack();
+    expect(names()).toEqual([]);
+  });
+
+  it("takes the words typed since away first, and then a date given in between", () => {
+    device.editor.add(paper);
+    device.editor.makeTask(true);
+    eraseAtOnce();
+    device.editor.setWhen({ starts: today, ends: "", timeZone: "" });
+    vi.advanceTimersByTime(pause);
+    device.type("Sweep");
+    device.editor.stop();
+    const [row] = device.view.rowsIn(device.home);
+
+    device.editor.takeBack();
+    expect(device.found(row?.id ?? "")).toMatchObject({ title: "", when: { starts: today } });
+    device.editor.takeBack();
+
+    expect(device.found(row?.id ?? "")?.when).toBeUndefined();
+    expect(messages.shown.get()).toBeNull();
+  });
+});
+
 describe("the last thing done to a row", () => {
   it("can be taken back on its own, whatever was done to others since", () => {
     write("Rake", "Oil");

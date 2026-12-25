@@ -55,10 +55,27 @@ export function useWanted(at: Field): WantedCaret | null {
  *  as it is when the panel changes places, from the keyboard's to a card over the page. */
 export function useOpenInPanel<Opens extends string>(part: string, first: Opens) {
   const { openInPanel } = useEditor();
-  const open = (useStore(openInPanel)[part] as Opens | undefined) ?? first;
-  const setOpen = (next: Opens) => openInPanel.set({ ...openInPanel.get(), [part]: next });
+  const open = (useRead(openInPanel, (now) => now[part]) as Opens | undefined) ?? first;
+  const setOpen = (next: Opens) => {
+    if (next === open) return;
+    const { [monthPart]: _, ...others } = openInPanel.get();
+    openInPanel.set({ ...others, [part]: next });
+  };
   return [open, setOpen] as const;
 }
+
+/** The month a panel is on, for a picker there to start from, and what notes the one it turned to.
+ *  It stays when the panel changes places, and starts over once something else opens in it. */
+export function useMonthInPanel() {
+  const { openInPanel } = useEditor();
+  const [startsAt] = useState(() => openInPanel.get()[monthPart]);
+  const turnedTo = (month: string) => {
+    openInPanel.set({ ...openInPanel.get(), [monthPart]: month });
+  };
+  return { startsAt, turnedTo };
+}
+
+const monthPart = "month";
 
 /** What someone types in a panel, from `nothing`, and what there was `before` they did. Both start
  *  over once they take something back, since what they typed may have gone with it. */

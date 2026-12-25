@@ -85,6 +85,101 @@ describe.each(places)("%s someone types in as the connection is lost", (_, at) =
   });
 });
 
+describe("a title someone erases as the connection is lost", () => {
+  const erase = () => {
+    device.editor.goTo({ paper: page, id: shed, parentId: device.home, isTitle: true }, 4);
+    device.drop();
+    device.editor.type(shed, "", 0);
+  };
+
+  it.each([
+    ["just before it closes", 9_500],
+    ["long before it closes", 1_000],
+  ])("has its name back when they erased it %s", (_, after) => {
+    device.editor.goTo({ paper: page, id: shed, parentId: device.home, isTitle: true }, 4);
+    device.drop();
+    vi.advanceTimersByTime(after);
+    device.editor.type(shed, "", 0);
+    vi.advanceTimersByTime(10_000);
+
+    expect(on()).toBeNull();
+    expect(wordsOf(shed)).toBe("Shed");
+    expect(messages.shown.get()).toBeNull();
+  });
+
+  it("has its name back when they leave it before it closes", () => {
+    erase();
+    vi.advanceTimersByTime(3_000);
+    device.editor.stop();
+
+    expect(wordsOf(shed)).toBe("Shed");
+  });
+
+  it("keeps its name once they take back what they did", () => {
+    erase();
+    vi.advanceTimersByTime(11_000);
+    device.connect();
+    while (device.editor.canTakeBack.get()) device.editor.takeBack();
+    device.editor.stop();
+
+    expect(wordsOf(shed)).toBe("Shed");
+    expect(messages.shown.get()).toBeNull();
+  });
+});
+
+describe("the title of a line that was only just opened as a page", () => {
+  let opened: Paper;
+
+  beforeEach(() => {
+    device.editor.open({ paper, id: line, parentId: device.home, isTitle: false });
+    opened = new Paper(line, line);
+    device.editor.shown(opened);
+    device.editor.goTo({ paper: opened, id: line, parentId: device.home, isTitle: true }, 4);
+  });
+
+  it("stays open for as long as anything else they write in", () => {
+    const { waiting } = device;
+    device.drop();
+    vi.advanceTimersByTime(9_000);
+    expect(on()).toMatchObject({ id: line, isTitle: true, typing: true });
+
+    vi.advanceTimersByTime(2_000);
+
+    expect(on()).toBeNull();
+    expect(wordsOf(line)).toBe("Rake");
+    expect(device.waiting).toBe(waiting);
+    expect(messages.shown.get()).toBeNull();
+  });
+
+  it("keeps what they type in it until it closes", () => {
+    device.drop();
+    vi.advanceTimersByTime(5_000);
+    device.type(" it");
+    vi.advanceTimersByTime(6_000);
+
+    expect(on()).toBeNull();
+    expect(wordsOf(line)).toBe("Rake it");
+    expect(messages.shown.get()).toBeNull();
+  });
+
+  it("goes on when the connection is back before it closes", () => {
+    device.drop();
+    vi.advanceTimersByTime(5_000);
+    device.connect();
+    vi.advanceTimersByTime(20_000);
+
+    expect(on()).toMatchObject({ id: line, isTitle: true, typing: true });
+  });
+
+  it("has its name back when they erased it as it closes", () => {
+    device.drop();
+    device.editor.type(line, "", 0);
+    vi.advanceTimersByTime(11_000);
+
+    expect(wordsOf(line)).toBe("Rake");
+  });
+});
+
 it("a new line stays open to type in without a connection", () => {
   device.editor.add(paper);
   device.drop();

@@ -24,7 +24,7 @@ import { endingWords, readyWords, upperFirst } from "../../household/repeat-word
 import { useEditor, useOpenInPanel } from "../editor-context";
 import type { ClosesList } from "./answers";
 import { CustomRepeat } from "./custom-repeat";
-import { MonthPicker } from "./month-picker";
+import { MonthInPanel } from "./month-picker";
 
 type Stage = "choices" | "custom" | "lastDate";
 
@@ -89,7 +89,7 @@ export function Repeats({
       const until = custom.rule.until ?? null;
       const done = () => goTo("custom");
       return (
-        <MonthPicker
+        <MonthInPanel
           first={until}
           last={until}
           least={day}
