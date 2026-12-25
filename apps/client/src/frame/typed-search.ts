@@ -1,5 +1,5 @@
 import { afterMoves } from "../design/stillness";
-import type { Found, Library } from "./library";
+import type { Found, Library, Lists } from "./library";
 import { Store } from "./store";
 
 /** How long after the last letter the household is asked what's close in meaning, and how long after
@@ -46,13 +46,13 @@ export class TypedSearch {
     const { online } = this.#library.connection;
     const search = this.#library.search(words);
     this.#missedMeaning = search !== null && !online.get();
-    this.results.set(search && { found: search.byWords, settled: !online.get() });
+    this.results.set(search && { found: search.byWords(), settled: !online.get() });
     if (!search || !online.get()) return;
 
     const asking = new AbortController();
-    const settle = (found: readonly Found[]) => {
+    const settle = (lists: Lists) => {
       stopWaiting();
-      this.#drop = afterMoves(() => this.results.set({ found, settled: true }));
+      this.#drop = afterMoves(() => this.results.set({ found: lists(), settled: true }));
     };
     const giveUp = () => {
       if (asking.signal.aborted) return;
@@ -61,8 +61,8 @@ export class TypedSearch {
     };
     const ask = async () => {
       try {
-        const found = await search.withMeaning(asking.signal);
-        if (!asking.signal.aborted) settle(found);
+        const lists = await search.withMeaning(asking.signal);
+        if (!asking.signal.aborted) settle(lists);
       } catch {
         giveUp();
       }

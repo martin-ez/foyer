@@ -6,6 +6,7 @@ import { asksAfter, TypedSearch, waitsAtMost } from "../src/frame/typed-search";
 
 const byWords = [{ id: "wrap" }];
 const both = [{ id: "wrap" }, { id: "gift" }];
+const withArrived = [{ id: "wrap" }, { id: "ribbon" }];
 
 type Asked = {
   typed: string;
@@ -15,6 +16,7 @@ type Asked = {
 };
 
 let asked: Asked[];
+let household: Found[];
 let connection: Connection;
 let search: TypedSearch;
 let stop: () => void;
@@ -22,6 +24,7 @@ let stop: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
   asked = [];
+  household = byWords;
   connection = new Connection(() => {});
   search = new TypedSearch({ connection, search: finds }, "");
   stop = search.follow();
@@ -33,9 +36,14 @@ afterEach(() => {
 
 function finds(typed: string) {
   if (typed.length < 2) return null;
-  const withMeaning = (signal: AbortSignal) =>
-    new Promise<Found[]>((answer, fail) => asked.push({ typed, signal, answer, fail }));
-  return { byWords, withMeaning };
+  const withMeaning = async (signal: AbortSignal) => {
+    const found = await new Promise<Found[]>((answer, fail) =>
+      asked.push({ typed, signal, answer, fail }),
+    );
+    const byMeaning = found.filter(({ id }) => household.every((each) => each.id !== id));
+    return () => [...household, ...byMeaning];
+  };
+  return { byWords: () => household, withMeaning };
 }
 
 const loseConnection = () => connection.take("lost", { count: 0, since: null });
@@ -102,6 +110,29 @@ describe("a search as someone types", () => {
     await pass(0);
 
     expect(search.results.get()).toEqual({ found: byWords, settled: true });
+  });
+
+  it("settles on what's there by then, with what's found by meaning", async () => {
+    search.type("presents");
+    await pass(asksAfter);
+    const stopMoving = holdMoving();
+    await answer(both);
+    household = withArrived;
+    stopMoving();
+    await pass(0);
+
+    expect(search.results.get()).toEqual({
+      found: [...withArrived, { id: "gift" }],
+      settled: true,
+    });
+  });
+
+  it("settles on what's there by then when the household can't answer", async () => {
+    search.type("presents");
+    household = withArrived;
+    await pass(waitsAtMost);
+
+    expect(search.results.get()).toEqual({ found: withArrived, settled: true });
   });
 
   it("asks nothing once it's closed", async () => {
