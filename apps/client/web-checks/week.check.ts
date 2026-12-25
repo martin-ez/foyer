@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   brokenWords,
   bundleBuildTimeout,
@@ -103,8 +103,8 @@ test(
       expect(await brokenWords(title)).toEqual([]);
     }
     for (const { long } of week) {
-      const day = page.getByText(new RegExp(`^${long[0]}(${long[1]}${long[2]}?)?$`)).first();
-      await expect(day).toBeInViewport({ ratio: 1 });
+      const names = page.getByText(new RegExp(`^${long[0]}(${long[1]}${long[2]}?)?$`));
+      expect(await isAnyInside(names, rowOf(page, long)), `${long} says its name`).toBe(true);
     }
     await saveScreenshot(page, testInfo, "week-and-day-larger-text");
   },
@@ -237,6 +237,19 @@ const says = (page: Page) => page.getByRole("status");
 async function show(page: Page, what: "Week" | "Month") {
   await page.getByRole("button", { name: what, exact: true }).click();
   await untilNothingMoves(page);
+}
+
+async function isAnyInside(things: Locator, around: Locator): Promise<boolean> {
+  const all = await Promise.all((await things.all()).map((thing) => thing.boundingBox()));
+  const { x = 0, y = 0, width = 0, height = 0 } = (await around.boundingBox()) ?? {};
+  return all.some(
+    (it) =>
+      it !== null &&
+      it.x >= x &&
+      it.y >= y &&
+      it.x + it.width <= x + width &&
+      it.y + it.height <= y + height,
+  );
 }
 
 async function goToNextWeek(page: Page) {
