@@ -1,11 +1,11 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { type Change, ChangeSchema } from "./gen/foyer/documents/v1/change_pb";
-import type { Item } from "./gen/foyer/documents/v1/item_pb";
+import type { Item, Tick } from "./gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind } from "./gen/foyer/documents/v1/line_pb";
 import { newId } from "./id";
 import { limitTitle } from "./item";
 import { byPosition, positionsInOrder } from "./order";
-import { plainText, readText, splitRuns, type TextRun, writeText } from "./text";
+import { itemsLinkedIn, plainText, readText, splitRuns, type TextRun, writeText } from "./text";
 
 /** What a person or an agent does, as a change still without its id and time. */
 export type ChangeValue = Change["change"];
@@ -86,6 +86,37 @@ export function titleAndRest(
 /** What decides whether an item has to stay one, beside its own values: whether it holds any item
  *  or line, was ever ticked, or has a link to it from anywhere. */
 export type ItemHolds = { rows: boolean; ticks: boolean; links: boolean };
+
+/** What an item holds that keeps it one, as far as these items, lines and ticks tell, leaving out the
+ *  lines and items `without`. */
+export function holdsOf(
+  {
+    item,
+    line,
+    tick,
+  }: {
+    item: ReadonlyMap<string, Item>;
+    line: ReadonlyMap<string, Line>;
+    tick: ReadonlyMap<string, Tick>;
+  },
+  itemId: string,
+  without: ReadonlySet<string> = new Set(),
+): ItemHolds {
+  const some = <Row extends { id: string }>(
+    all: ReadonlyMap<string, Row>,
+    is: (row: Row) => boolean,
+  ) => {
+    for (const row of all.values()) if (is(row) && !without.has(row.id)) return true;
+    return false;
+  };
+  return {
+    rows:
+      some(item, ({ parentId }) => parentId === itemId) ||
+      some(line, ({ parentId }) => parentId === itemId),
+    ticks: some(tick, (each) => each.itemId === itemId),
+    links: some(line, ({ text }) => text.includes(itemId) && itemsLinkedIn(text).includes(itemId)),
+  };
+}
 
 /** Whether an item turns back into a line of text once a person leaves it: it isn't a task, a space
  *  or a budget item, has no date, icon or description from Google, and holds nothing. A device can't

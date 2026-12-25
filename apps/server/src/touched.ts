@@ -74,19 +74,21 @@ export function touchedIn(rows: readonly Row[]): Touched {
   return found;
 }
 
-/** The items, lines, occurrences and statements among some rows. */
+/** The items, lines, ticks, occurrences and statements among some rows. */
 export function thingsIn(rows: Touched): Things {
   const item = new Map<string, Item>();
   const line = new Map<string, Line>();
+  const tick = new Map<string, Tick>();
   const occurrence = new Map<string, Occurrence>();
   const debtStatement = new Map<string, DebtStatement>();
   for (const [key, row] of rows) {
     if (row.case === "item") item.set(key, row.value);
     if (row.case === "line") line.set(key, row.value);
+    if (row.case === "tick") tick.set(row.value.id, row.value);
     if (row.case === "occurrence") occurrence.set(key, row.value);
     if (row.case === "debtStatement") debtStatement.set(row.value.id, row.value);
   }
-  return { item, line, occurrence, debtStatement };
+  return { item, line, tick, occurrence, debtStatement };
 }
 
 /** The rows of one kind among some. */

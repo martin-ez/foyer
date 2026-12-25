@@ -9,6 +9,7 @@ import {
   currentOccurrence,
   dayOf,
   freeSpaceName,
+  holdsOf,
   impliedByKind,
   layDraft,
   positionAtEnd,
@@ -52,7 +53,6 @@ import {
 } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import {
   budgetSpaceOf,
-  holdsOf,
   type KeptAt,
   madeSpaces,
   occurrenceId,

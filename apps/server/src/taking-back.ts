@@ -10,6 +10,7 @@ import {
   newId,
   positionsInOrder,
   spacesInOrder,
+  type Things,
   takesBack,
   takesBackInDraft,
   undoneDraftName,
@@ -38,7 +39,7 @@ export function changesBack(view: MemberView, done: DoneOnce): ChangeValue[] | n
   }
   const now = touched(view, changes);
   const undoing = takesBack(thingsIn(was), thingsIn(left), changes, view.clock.today);
-  if (!isAsLeft(was, left, now, view) || !undoing.isAsLeft(thingsIn(now))) return null;
+  if (!isAsLeft(was, left, now, view) || !undoing.isAsLeft(withDebts(view, was, now))) return null;
   const drafts = [...kept(was, "budgetDraft"), ...kept(left, "budgetDraft")].map(({ id }) => id);
   const parts = [
     orderBack(view, was, left, now),
@@ -47,6 +48,12 @@ export function changesBack(view: MemberView, done: DoneOnce): ChangeValue[] | n
   ];
   const others = parts.flatMap((part) => part ?? []);
   return parts.includes(null) ? null : [...undoing.changes, ...others];
+}
+
+function withDebts(view: MemberView, was: Touched, now: Touched): Things {
+  const things = thingsIn(now);
+  const debts = kept(was, "debtStatement").flatMap(({ itemId }) => view.item(itemId) ?? []);
+  return { ...things, item: new Map([...things.item, ...debts.map((it) => [it.id, it] as const)]) };
 }
 
 function orderBack(
