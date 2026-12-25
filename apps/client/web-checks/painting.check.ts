@@ -154,11 +154,16 @@ test("places are painted again after the browser takes the GPU back", {
   });
   await openApp(page);
   const today = await stillTopOf(page);
-  expect(await page.evaluate(() => Reflect.get(window, "takeTheGpuBack")())).toBeGreaterThan(0);
   await goTo(page, "Inbox");
-  await expect.poll(() => apartFrom(page, today)).toBeGreaterThan(visible);
-  await goTo(page, "Today");
-  await expect.poll(() => apartFrom(page, today)).toBeLessThan(visible);
+  await untilNothingMoves(page);
+  const inbox = await stillTopOf(page);
+  expect(await page.evaluate(() => Reflect.get(window, "takeTheGpuBack")())).toBeGreaterThan(0);
+  await goTo(page, "Home");
+  await untilNothingMoves(page);
+  expect(await apart(page, today, await stillTopOf(page))).toBeGreaterThan(visible);
+  await goTo(page, "Inbox");
+  await untilNothingMoves(page);
+  expect(await apart(page, inbox, await stillTopOf(page))).toBeLessThan(visible);
 });
 
 test(
