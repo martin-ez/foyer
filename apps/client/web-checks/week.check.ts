@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  brokenWords,
   bundleBuildTimeout,
   drag,
   dragByDots,
@@ -9,6 +10,7 @@ import {
   openAddress,
   openApp,
   pageOf,
+  reopenWithTextOf,
   rowOf,
   titleOf,
   untilNothingMoves,
@@ -82,6 +84,29 @@ test(
     await show(page, "Month");
     await expect(trip).toBeVisible();
     await saveScreenshot(page, testInfo, "wide-month");
+  },
+);
+
+test(
+  "in larger text with a day open beside the week, words are whole and days say what fits",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    const [today, week] = [dayFromNow(0), weekFromNow(0)];
+    await reopenWithTextOf(page, 28, "Today");
+    await openCalendar(page);
+    const { x, y } = await headingOf(page, today);
+    await page.touchscreen.tap(x, y);
+    await expect(titleOf(page, today.title)).toBeVisible();
+    await untilNothingMoves(page);
+
+    for (const title of await page.getByRole("heading", { level: 1 }).all()) {
+      expect(await brokenWords(title)).toEqual([]);
+    }
+    for (const { long } of week) {
+      const day = page.getByText(new RegExp(`^${long[0]}(${long[1]}${long[2]}?)?$`)).first();
+      await expect(day).toBeInViewport({ ratio: 1 });
+    }
+    await saveScreenshot(page, testInfo, "week-and-day-larger-text");
   },
 );
 

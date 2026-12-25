@@ -14,7 +14,7 @@ import { Entering } from "../design/entering";
 import { typeIn } from "../design/focus";
 import { Grain, grain } from "../design/grain";
 import type { Icon } from "../design/icons";
-import { useKeyboardHeight } from "../design/keyboard";
+import { useHeightOverKeyboard } from "../design/keyboard";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { useTopColour } from "../design/page-look";
@@ -185,8 +185,8 @@ export function Search({
 function SearchPlace({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const { beside } = useDesign();
   const styles = useStyles();
-  const { width, height } = useWindowDimensions();
-  const keyboard = useKeyboardHeight();
+  const { width } = useWindowDimensions();
+  const height = useHeightOverKeyboard();
   const it = { role: "dialog", "aria-label": "Search" } as const;
   if (fitOf(width) === 1) {
     return (
@@ -196,7 +196,7 @@ function SearchPlace({ onClose, children }: { onClose: () => void; children: Rea
       </View>
     );
   }
-  const room = height - keyboard - beside.bottom;
+  const room = height - beside.bottom;
   const top = Math.min(beside.aboveSearch, Math.max(beside.top, room - beside.search));
   return (
     <View style={styles.behind}>

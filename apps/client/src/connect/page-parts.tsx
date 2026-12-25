@@ -7,6 +7,7 @@ import { Grain, grain } from "../design/grain";
 import { elementOf } from "../design/moved-view";
 import { ItemDab, OpeningPaint } from "../design/paint";
 import { textIn, widths } from "../design/tokens";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 
 /** Asks whether to connect the app that `who` names. `shown`, under its label, is what someone
@@ -102,7 +103,9 @@ export function Alone({ title, children }: { title: string; children?: ReactNode
         <ScrollView style={styles.scroll} contentContainerStyle={[styles.column, place]}>
           {title === "" ? null : (
             <View ref={heading} role="heading" aria-level={1} tabIndex={-1} style={styles.title}>
-              <Words kind="placeTitle">{title}</Words>
+              <WholeWords words={title} kind="placeTitle">
+                {(shown) => <Words kind="placeTitle">{shown}</Words>}
+              </WholeWords>
             </View>
           )}
           {children}

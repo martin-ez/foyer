@@ -5,6 +5,7 @@ import { ItemName } from "../design/item-name";
 import { ItemMark, SpaceMark } from "../design/marks";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { useIsOpened } from "../frame/parts";
@@ -65,14 +66,18 @@ export function LinkedItem({
           <ItemMark mark={item.mark} hue={item.hue} ticking={ticking.motion} {...ticked} />
         )}
         <View style={styles.words}>
-          <ItemName
-            name={item.name}
-            kind="item"
-            ticking={ticking}
-            underline={colours.hues[item.hue].link}
-            tint={isOpened ? colours.hues[item.hue].clicked : undefined}
-            {...ticked}
-          />
+          <WholeWords words={item.name} kind="item">
+            {(shown) => (
+              <ItemName
+                name={shown}
+                kind="item"
+                ticking={ticking}
+                underline={colours.hues[item.hue].link}
+                tint={isOpened ? colours.hues[item.hue].clicked : undefined}
+                {...ticked}
+              />
+            )}
+          </WholeWords>
           {item.isSpace ? null : <Words kind="detail">{`in ${item.space}`}</Words>}
         </View>
       </View>

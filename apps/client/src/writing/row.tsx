@@ -10,6 +10,7 @@ import { Picture } from "../design/picture";
 import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { DetailsLine } from "../frame/item-row";
@@ -172,21 +173,30 @@ function ItemOf({
           {...(pen ? { tickedBy: pen } : {})}
         />
         <View style={[styles.words, folds && (on || usesMouse()) && styles.besideArrow]}>
-          <View>
-            <View aria-hidden={canWrite || undefined} style={styles.drawn}>
-              <ItemName
-                ref={parts.name}
-                name={name}
-                kind="item"
-                ticking={ticking}
-                {...(on ? { nameless: hint } : {})}
-                {...(pen ? { tickedBy: pen } : {})}
-              />
-            </View>
-            {canWrite ? (
-              <TypingField at={at} shown={name} kind="item" label={item.task ? "Task" : "Name"} />
-            ) : null}
-          </View>
+          <WholeWords words={name} kind="item" isTyped={canWrite}>
+            {(shown) => (
+              <>
+                <View aria-hidden={canWrite || undefined} style={styles.drawn}>
+                  <ItemName
+                    ref={parts.name}
+                    name={shown}
+                    kind="item"
+                    ticking={ticking}
+                    {...(on ? { nameless: hint } : {})}
+                    {...(pen ? { tickedBy: pen } : {})}
+                  />
+                </View>
+                {canWrite ? (
+                  <TypingField
+                    at={at}
+                    shown={name}
+                    kind="item"
+                    label={item.task ? "Task" : "Name"}
+                  />
+                ) : null}
+              </>
+            )}
+          </WholeWords>
           <DetailsLine {...item.details} />
         </View>
         {item.amount ? <Money two={{ now: item.amount, was: null }} kind="amount" /> : null}

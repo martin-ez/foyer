@@ -5,6 +5,7 @@ import { elementOf } from "../design/moved-view";
 import { PlacePaint } from "../design/paint";
 import { calendarShares } from "../design/tokens";
 import { fromCorner } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { PagePartsContext, useFading } from "../frame/parts";
 import { useStore } from "../frame/store";
@@ -134,32 +135,37 @@ function Head({
   const fading = useFading();
   const styles = useStyles();
   const { name, beside } = monthName(month, today);
+  const title = isShort ? name.slice(0, 3) : name;
   return (
-    <View style={styles.head}>
-      <View style={styles.month}>
-        <View
-          ref={(view) => {
-            parts.title.name = view && elementOf(view);
-            parts.heading = parts.title.name;
-          }}
-          role="heading"
-          aria-level={1}
-          tabIndex={-1}
-          style={[styles.title, fromCorner]}
-        >
-          <Words kind="placeTitle">{isShort ? name.slice(0, 3) : name}</Words>
-        </View>
-        {beside ? (
-          <Words kind={isShort ? "detail" : "besideTitle"} style={isShort && styles.under}>
-            {beside}
-          </Words>
-        ) : null}
-      </View>
-      <View ref={fading} style={[styles.tools, isShort && styles.snug]}>
-        <TurnButtons {...words} onTurn={onTurn} onToday={onToday} isSnug={isShort} />
-        <ShowsWhat isSnug={isShort} />
-      </View>
-    </View>
+    <WholeWords words={title} kind="placeTitle" style={styles.head}>
+      {(shown) => (
+        <>
+          <View style={styles.month}>
+            <View
+              ref={(view) => {
+                parts.title.name = view && elementOf(view);
+                parts.heading = parts.title.name;
+              }}
+              role="heading"
+              aria-level={1}
+              tabIndex={-1}
+              style={[styles.title, fromCorner]}
+            >
+              <Words kind="placeTitle">{shown}</Words>
+            </View>
+            {beside ? (
+              <Words kind={isShort ? "detail" : "besideTitle"} style={isShort && styles.under}>
+                {beside}
+              </Words>
+            ) : null}
+          </View>
+          <View ref={fading} style={[styles.tools, isShort && styles.snug]}>
+            <TurnButtons {...words} onTurn={onTurn} onToday={onToday} isSnug={isShort} />
+            <ShowsWhat isSnug={isShort} />
+          </View>
+        </>
+      )}
+    </WholeWords>
   );
 }
 
@@ -176,10 +182,10 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    paddingTop: grow(30),
-    paddingBottom: grow(22),
-    paddingLeft: grow(28),
-    paddingRight: spacing.edge,
+    marginTop: grow(30),
+    marginBottom: grow(22),
+    marginLeft: grow(28),
+    marginRight: spacing.edge,
   },
   month: { flexDirection: "row", alignItems: "baseline", gap: spacing.beside },
   title: { outlineWidth: 0 },

@@ -298,7 +298,9 @@ function useRoomToSearch(isSearching: boolean): number {
 
 function useHeightOfPanel(): number {
   const { sizes, edges } = useDesign();
-  return Math.max(lastKeyboardHeight(), sizes.panel + edges.bottom);
+  const window = useHeightOverKeyboard() + useKeyboardHeight();
+  const room = window - edges.top - sizes.bar - sizes.toolbar;
+  return Math.max(0, Math.min(room, Math.max(lastKeyboardHeight(), sizes.panel + edges.bottom)));
 }
 
 function useHeightUnderToolbar(panel: Panel | null): number {

@@ -13,6 +13,7 @@ import {
   sidebarSizes,
   sizes,
   spacing,
+  type TextKind,
   textIn,
   watercolour,
 } from "./tokens";
@@ -118,6 +119,28 @@ export function designOnInk(design: Design): Design {
   };
   onInks.set(design, made);
   return made;
+}
+
+const withNames = new WeakMap<Design, Map<string, Design>>();
+
+/** The design with words of `kind` in letters of `size`, on lines as much closer together. */
+export function designWithNames(design: Design, kind: TextKind, size: number): Design {
+  const made = withNames.get(design) ?? new Map<string, Design>();
+  withNames.set(design, made);
+  const key = `${kind} ${size}`;
+  const known = made.get(key);
+  if (known) return known;
+  const set = design.text[kind];
+  const share = size / Number(set.fontSize);
+  const smaller = {
+    ...set,
+    fontSize: size,
+    lineHeight: Number(set.lineHeight) * share,
+    ...(set.letterSpacing ? { letterSpacing: Number(set.letterSpacing) * share } : {}),
+  };
+  const own: Design = { ...design, text: { ...design.text, [kind]: smaller } };
+  made.set(key, own);
+  return own;
 }
 
 const inSidebars = new WeakMap<Design, Design>();

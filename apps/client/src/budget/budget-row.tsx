@@ -6,6 +6,7 @@ import { ItemName } from "../design/item-name";
 import { useTicking } from "../design/ticking";
 import { lines } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
+import { useWidestWord, WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { messages, named } from "../frame/messages";
@@ -76,6 +77,7 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
     else openPage();
   };
   const kind = isHeading ? "smallHeading" : "item";
+  const widest = useWidestWord(name, kind);
   return (
     <RowPlace
       at={at}
@@ -96,46 +98,66 @@ function OwnRow({ paper, id, facts }: { paper: BudgetPaper; id: string; facts: R
           bar !== null && styles.noRule,
         ]}
       >
-        <View {...(isHeading ? { role: "heading", "aria-level": 3 } : {})} style={styles.name}>
-          <View aria-hidden={canWrite || undefined} style={styles.drawn}>
-            <ItemName
-              ref={parts.name}
-              name={name}
-              kind={kind}
-              ticking={ticking}
-              pencilled={facts.isNew}
-              {...(on ? { nameless: isHeading ? "Heading" : "What is it, and how much?" } : {})}
-            />
-          </View>
-          {canWrite ? (
-            <TypingField at={at} shown={name} kind={kind} label={isHeading ? "Heading" : "Name"} />
-          ) : null}
+        <View
+          {...(isHeading ? { role: "heading", "aria-level": 3 } : {})}
+          style={[styles.name, { flexBasis: widest }]}
+        >
+          <WholeWords words={name} kind={kind} isTyped={canWrite} style={styles.passing}>
+            {(shown) => (
+              <>
+                <View aria-hidden={canWrite || undefined} style={styles.drawn}>
+                  <ItemName
+                    ref={parts.name}
+                    name={shown}
+                    kind={kind}
+                    ticking={ticking}
+                    pencilled={facts.isNew}
+                    {...(on
+                      ? { nameless: isHeading ? "Heading" : "What is it, and how much?" }
+                      : {})}
+                  />
+                </View>
+                {canWrite ? (
+                  <TypingField
+                    at={at}
+                    shown={name}
+                    kind={kind}
+                    label={isHeading ? "Heading" : "Name"}
+                  />
+                ) : null}
+              </>
+            )}
+          </WholeWords>
           {facts.from ? (
             <Words kind="detail" tone="pencil" style={styles.quiet}>
               {`Moved from ${facts.from}`}
             </Words>
           ) : null}
         </View>
-        {bar ? (
-          <Words kind="besideHeading" style={styles.share}>
-            {bar.says}
-          </Words>
-        ) : null}
-        {facts.amount ? (
-          <Pressable
-            role={isHeading ? "link" : "button"}
-            aria-label={
-              isHeading
-                ? `Open ${spoken}, ${facts.amount.now} a month`
-                : `Amount of ${spoken}, ${amountSaid(facts)}`
-            }
-            {...keepsCaret}
-            onPress={isHeading ? openPage : () => editor.openFor(at, "amount")}
-            {...(isHeading ? opensWithEnter(openPage) : {})}
-            style={[styles.amount, facts.hasBars && styles.lined]}
-          >
-            <AmountOf facts={facts} typed={typed} />
-          </Pressable>
+        {bar || facts.amount ? (
+          <View style={[styles.sums, isHeading && styles.onOneBase]}>
+            {bar ? (
+              <Words kind="besideHeading" style={styles.share}>
+                {bar.says}
+              </Words>
+            ) : null}
+            {facts.amount ? (
+              <Pressable
+                role={isHeading ? "link" : "button"}
+                aria-label={
+                  isHeading
+                    ? `Open ${spoken}, ${facts.amount.now} a month`
+                    : `Amount of ${spoken}, ${amountSaid(facts)}`
+                }
+                {...keepsCaret}
+                onPress={isHeading ? openPage : () => editor.openFor(at, "amount")}
+                {...(isHeading ? opensWithEnter(openPage) : {})}
+                style={[styles.amount, facts.hasBars && styles.lined]}
+              >
+                <AmountOf facts={facts} typed={typed} />
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </View>
       {bar ? (
@@ -176,6 +198,8 @@ function RemovedRow({ id, facts }: { id: string; facts: RowFacts }) {
   const ticking = useTicking(true);
   const isHeading = facts.is === "heading";
   const name = facts.name || (isHeading ? "Heading" : "No name");
+  const kind = isHeading ? "smallHeading" : "item";
+  const widest = useWidestWord(name, kind);
   const offer = () =>
     messages.sayAbout(editor.lastDoneTo(id), `This draft takes out ${named(name)}`, {
       title: "Put it back",
@@ -190,15 +214,11 @@ function RemovedRow({ id, facts }: { id: string; facts: RowFacts }) {
         onPress={offer}
         style={[styles.row, isHeading ? styles.heading : styles.item]}
       >
-        <View style={styles.name}>
-          <ItemName
-            ref={parts.name}
-            name={name}
-            kind={isHeading ? "smallHeading" : "item"}
-            ticking={ticking}
-            tickedBy="blue"
-          />
-        </View>
+        <WholeWords words={name} kind={kind} style={[styles.name, { flexBasis: widest }]}>
+          {(shown) => (
+            <ItemName ref={parts.name} name={shown} kind={kind} ticking={ticking} tickedBy="blue" />
+          )}
+        </WholeWords>
         {facts.amount && !isHeading ? (
           <Words kind="amount" style={styles.takenOut}>
             {facts.amount.now}
@@ -238,7 +258,12 @@ function barPlace({ start, share }: { start: number; share: number }, least: num
 }
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) => ({
-  row: { flexDirection: "row", alignItems: "flex-start", gap: spacing.mark },
+  row: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "flex-start",
+    columnGap: spacing.mark,
+  },
   overOpens: { zIndex: 2, pointerEvents: "box-none" },
   quiet: { pointerEvents: "none" },
   item: {
@@ -254,7 +279,16 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, sizes, spacing }) =
     paddingTop: spacing.mark,
     paddingBottom: spacing.close,
   },
-  name: { flex: 1, minWidth: 0, pointerEvents: "box-none" },
+  name: { flexGrow: 1, flexShrink: 1, minWidth: 0, pointerEvents: "box-none" },
+  passing: { pointerEvents: "box-none" },
+  sums: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    columnGap: spacing.mark,
+    marginLeft: "auto",
+    pointerEvents: "box-none",
+  },
+  onOneBase: { alignItems: "baseline" },
   drawn: { zIndex: 1, pointerEvents: "none" },
   share: {
     pointerEvents: "none",
