@@ -3,10 +3,11 @@ import {
   type DatedItem,
   datesBetween,
   holdsOn,
-  inTimeZone,
   lasting,
   putOn,
+  shownIn,
   usualLength,
+  writtenAs,
 } from "@foyer/shared";
 import {
   memo,
@@ -203,7 +204,7 @@ function useHolding(
 }
 
 function whenHeld({ when, from, day, at, minutes, on, sized }: Held, timeZone: string) {
-  if (sized) return lasting(inTimeZone(when, timeZone), minutes);
+  if (sized) return writtenAs(when, lasting(shownIn(when, timeZone), minutes), timeZone);
   if (at === null && on === null && day === from) return null;
   return putOn(when, { day, at, timeZone });
 }

@@ -180,6 +180,22 @@ describe("sorting", () => {
     expect(lit()).toBe("Jumper");
   });
 
+  it("keeps the time of a line, and the time zone it's fixed in, on another day", () => {
+    sorting.start(paper);
+    const { id = "" } = sorting.lit.get() ?? {};
+    const timeZone = "America/New_York";
+    const when = { starts: "2026-12-23T09:00", ends: "2026-12-23T10:00", timeZone };
+    device.make(change({ case: "itemSetWhen", value: { itemId: id, when } }));
+
+    sorting.putOn("2026-12-28");
+
+    expect(device.found(id)?.when).toMatchObject({
+      starts: "2026-12-28T09:00",
+      ends: "2026-12-28T10:00",
+      timeZone,
+    });
+  });
+
   it("ends after the last line, even with some skipped", () => {
     sorting.start(paper);
     sorting.skip();

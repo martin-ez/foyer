@@ -90,16 +90,16 @@ function itemOf(item: Item, itemId: string, place: Place, clock: Clock): ChangeV
 
 function whenOf(
   { day, time, lasts = usualLength, lastDay, ends }: Item,
-  { today: now, timeZone }: Clock,
+  { today: now }: Clock,
 ): WhenValue | null {
   if (day === undefined) return null;
   const when = { starts: addDays(now, day - today), ends: "", timeZone: "" };
   if (lastDay !== undefined) {
     const last = addDays(now, lastDay - today);
     if (!time || !ends) return { ...when, ends: last };
-    return { ...startingAt(when, time), ends: `${last}T${ends}`, timeZone };
+    return { ...startingAt(when, time), ends: `${last}T${ends}` };
   }
-  return time ? lasting({ ...startingAt(when, time), timeZone }, lasts) : when;
+  return time ? lasting(startingAt(when, time), lasts) : when;
 }
 
 const kinds = {

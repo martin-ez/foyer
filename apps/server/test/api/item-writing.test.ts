@@ -275,6 +275,29 @@ describe("changing an item", () => {
     expect(await set({ lastDay: "2054-12-27" })).toEqual(["2054-12-27", ""]);
   });
 
+  it("keeps the time zone a time is fixed in, as it's changed at the member's own", async () => {
+    const { program, sams, home } = household;
+    const call = newId();
+    const timeZone = "America/New_York";
+    const when = { starts: "2054-12-23T11:00", ends: "2054-12-23T12:00", timeZone };
+    await make(sams, itemCreate(call, home, { title: "Call", when }));
+    const stored = async () => {
+      await sams.sync();
+      return sams.items.get(call)?.when;
+    };
+
+    await program.items.set({ ids: [call], dating: { time: "19:00" } });
+    expect(await stored()).toMatchObject({
+      starts: "2054-12-23T13:00",
+      ends: "2054-12-23T14:00",
+      timeZone,
+    });
+    await program.items.set({ ids: [call], dating: { date: "2054-12-25", time: "03:00" } });
+    expect(await stored()).toMatchObject({ starts: "2054-12-24T21:00", timeZone });
+    await program.items.set({ ids: [call], dating: { noTime: true } });
+    expect(await stored()).toMatchObject({ starts: "2054-12-25", timeZone: "" });
+  });
+
   it("changes how it repeats, and stops it", async () => {
     const { items } = household.program;
     const bins = await makeBins();

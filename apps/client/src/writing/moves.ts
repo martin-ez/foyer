@@ -7,7 +7,6 @@ import {
   datesBetween,
   dayOf,
   documentRows,
-  inTimeZone,
   isHeading,
   lastDayOf,
   lengthOf,
@@ -19,10 +18,12 @@ import {
   type OccurrenceValue,
   onToday,
   putInside,
+  putOn,
   startingOn,
   stepRows,
   takeOut,
   usualLength,
+  shownIn as whenShownIn,
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
@@ -113,10 +114,14 @@ export class Moves {
     const changes = ids.flatMap((id) => {
       const item = this.#view.item(id);
       const current = item && this.#view.currentOf(item, now);
-      const before = current ? inTimeZone(current.when, now.timeZone) : null;
-      if (!item || (before && dayOf(before.starts) === now.today)) return [];
+      const isOnToday =
+        current && dayOf(whenShownIn(current.when, now.timeZone).starts) === now.today;
+      if (!item || isOnToday) return [];
       const row = { is: "item", id, position: item.position, item } as const;
-      return changeWhen(row, startingOn(before, now.today), current ?? null);
+      const when = current
+        ? putOn(current.when, { day: now.today, timeZone: now.timeZone })
+        : startingOn(null, now.today);
+      return changeWhen(row, when, current ?? null);
     });
     const isInSight = () => this.#isOn(from, ids);
     return this.#do(changes, `${this.#namesOf(ids)} ${are(ids)} on Today`, { isInSight });
@@ -130,7 +135,7 @@ export class Moves {
     const { today, timeZone } = clock.get();
     const date = this.#heldDate(paper, item);
     const when = date?.when ?? startingOn(null, today);
-    const shown = inTimeZone(when, timeZone);
+    const shown = whenShownIn(when, timeZone);
     return {
       id,
       place: placeOf(id, date?.occurrence ?? ""),

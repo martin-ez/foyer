@@ -161,7 +161,6 @@ export {
   addAt,
   addOver,
   addTaskOn,
-  inTimeZone,
   moveDate,
   moveToSpace,
   putOn,
@@ -284,7 +283,7 @@ export {
   writeText,
 } from "./text";
 export { dayIn, isTimeOfDay, minutesIntoDay, minutesOf, timeOfDay } from "./time";
-export { shownIn } from "./time-zone";
+export { shownIn, writtenAs } from "./time-zone";
 export { type Things, takesBack, type Undoing } from "./undoing";
 export { takesBackInDraft } from "./undoing-drafts";
 export {

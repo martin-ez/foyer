@@ -30,7 +30,7 @@ const spoken = () => messages.spoken.get()?.words;
 const atHour = (day: string, from: string, until: string) => ({
   starts: `${day}T${from}`,
   ends: `${day}T${until}`,
-  timeZone: "Europe/Madrid",
+  timeZone: "",
 });
 
 describe("something started on the days of the calendar", () => {
