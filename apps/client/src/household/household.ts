@@ -19,6 +19,9 @@ export class Household {
   readonly view: Store<HouseholdView>;
   /** Who else is writing where, by the line's or the item's id. */
   readonly writers = new Store<SyncState["writers"]>(new Map());
+  /** The line, or the item whose title, stays open for a short while without a connection, since the
+   *  person was writing there when it was lost, or null. */
+  readonly staysOpen = new Store<string | null>(null);
   /** The pictures added here that the household doesn't have yet, by picture id. */
   readonly pictures = new Store<SyncState["pictures"]>(new Map());
   readonly connection: Connection;
@@ -219,7 +222,8 @@ export class Household {
   };
 
   #show() {
-    const { rows, loaded, complete, connection, writers, pictures, waiting } = this.#sync.state;
+    const { rows, loaded, complete, connection, waiting } = this.#sync.state;
+    const { writers, staysOpen, pictures } = this.#sync.state;
     const typed = this.#typed;
     const [draftId, { today }] = [this.draft.get(), clock.get()];
     const before = this.#shown;
@@ -229,6 +233,7 @@ export class Household {
       this.view.set(this.#viewOf(rows, draftId, today));
       if (draftId !== null && !this.view.get().draft) this.#draftGone(draftId);
     }
+    this.staysOpen.set(staysOpen);
     this.connection.take(connection, waiting);
     this.writers.set(writers);
     this.pictures.set(pictures);

@@ -1,4 +1,4 @@
-import { changeAmount } from "@foyer/shared";
+import { changeAmount, newId } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../src/frame/messages";
@@ -300,5 +300,33 @@ describe("typing in the Budget", () => {
     expect(device.editor.on.get()).toBeNull();
     expect(messages.shown.get()?.words).toContain("offline");
     expect(device.names()).toEqual(["Phone"]);
+  });
+
+  describe("as the connection drops", () => {
+    let rent: string;
+
+    beforeEach(() => {
+      rent = newId();
+      const place = { spaceId: device.budget, parentId: device.budget, position: "a5" };
+      const budget = { kind: EXPENSE };
+      device.send({ case: "item", value: { id: rent, ...place, title: "Rent", budget } });
+    });
+
+    it("goes on in a name in the plan", () => {
+      device.tap(device.paper(), rent);
+      device.drop();
+      device.type(" and water");
+      device.editor.stop();
+
+      expect(device.names()).toEqual(["Rent and water"]);
+    });
+
+    it("stops in a name in a draft, whose changes can't wait on the device", () => {
+      device.draft();
+      device.tap(device.paper(), rent);
+      device.drop();
+
+      expect(device.editor.canWrite(rent)).toBe(false);
+    });
   });
 });

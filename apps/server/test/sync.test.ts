@@ -375,6 +375,38 @@ describe("writing in a line", () => {
 
     await bothShow(home, ["Oat milk, two"]);
   });
+
+  it("can go on for 10 seconds once the connection is lost, but only in that line", async () => {
+    const eggs = newId();
+    phone.make(lineCreate(eggs, home, "Eggs"));
+    await phone.sent();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: Date.now() });
+    phone.write(milk);
+    phone.goOffline();
+    expect(phone.sync.canWrite(eggs)).toBe(false);
+
+    vi.advanceTimersByTime(9_999);
+    expect(phone.state.connection).toBe("lost");
+    expect(phone.sync.canWrite(milk)).toBe(true);
+
+    const told = vi.fn();
+    phone.sync.subscribe(told);
+    vi.advanceTimersByTime(1);
+    expect(phone.sync.canWrite(milk)).toBe(false);
+    expect(told).toHaveBeenCalled();
+  });
+
+  it("has the 10 seconds again each time the connection drops", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: Date.now() });
+    phone.write(milk);
+    for (let drops = 0; drops < 2; drops += 1) {
+      phone.goOffline();
+      vi.advanceTimersByTime(9_000);
+      expect(phone.sync.canWrite(milk)).toBe(true);
+      phone.goOnline();
+      await phone.sent();
+    }
+  });
 });
 
 describe("without a connection", () => {
@@ -754,7 +786,8 @@ describe("words typed when the connection dropped", () => {
     const eggs = newId();
     phone.make(lineCreate(eggs, home, "Eggs"));
     await bothShow(home, ["Milk", "Eggs"]);
-    const writing = await typeAndDrop(milk, "Oat milk");
+    const writing = await typeAndDrop(milk, "Oat");
+    writing.type("Oat milk", 8);
     await laptop.shows(({ writers }) => expect(writers.size).toBe(0));
     const theirs = laptop.write(milk);
     theirs.type("Whole milk", 10);
