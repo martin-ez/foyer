@@ -1,5 +1,15 @@
 import type { PaintValue } from "@foyer/shared";
-import { type Coat, type Composition, compose, type Painting } from "./composition";
+import type { Painting } from "./composition";
+import {
+  noiseTile,
+  orderOf,
+  type PaintedSize,
+  type PaintOrder,
+  sideOfTile,
+  tile,
+} from "./paint-order";
+import { partsOfCoat } from "./paint-shaders";
+import { watercolour } from "./tokens";
 import {
   coatFragment,
   coatVertex,
@@ -7,24 +17,15 @@ import {
   paperFragment,
   settleFragment,
   wholeVertex,
-} from "./paint-shaders";
-import { randomFrom } from "./random";
-import { watercolour } from "./tokens";
-
-/** How large a painting is: its size in the screen's pixels, how many of them one of its points
- *  takes, and how many one of the page's does. */
-export type PaintedSize = { width: number; height: number; scale: number; density: number };
+} from "./webgl-shaders";
 
 type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
 
 type Programs = Record<"coats" | "settle" | "paper" | "grain", Program>;
 
-const unit = watercolour.band.height;
-const tile = 256;
 const floatsPerVector = 4;
-const vectorsPerCoat = 7;
+const vectorsPerCoat = partsOfCoat.length;
 const mostPapers = 4;
-const kinds = { hill: 0, oval: 1, ribbon: 2, stroke: 3 };
 
 /** Paints watercolours on the GPU, one at a time, on a canvas of its own that they're then copied
  *  from. It only makes that canvas smaller when asked, since a new size costs more than most
@@ -63,8 +64,7 @@ export class Painter {
       paper: this.#program(wholeVertex, paperFragment),
       grain: this.#program(wholeVertex, grainFragment),
     };
-    const random = randomFrom("noise");
-    const noise = Uint32Array.from({ length: tile * tile }, () => random() * 2 ** 32);
+    const noise = noiseTile();
     this.#noise = this.#noiseTexture(noise, tile);
     this.#paperNoise = this.#noiseTexture(noise, tile / 4);
     this.#coats = gl.createTexture();
@@ -110,12 +110,11 @@ export class Painter {
   /** Paints on the canvas, from its bottom left corner. Paint that hasn't all `soaked` in yet, from
    *  0 to 1, is still wet and on its way to its edges. */
   paint(painting: Painting, mix: PaintValue, size: PaintedSize, soaked = 1): void {
-    const { width, height, scale } = size;
     this.check();
-    this.#makeRoom(width, height);
-    const composition = compose(painting, mix, width / scale / unit);
-    this.#lay(composition, painting, mix, size, soaked);
-    this.#settle(painting, mix, size, soaked);
+    this.#makeRoom(size.width, size.height);
+    const order = orderOf(painting, mix, size);
+    this.#lay(order, size, soaked);
+    this.#settle(order, size, soaked);
   }
 
   /** The pixels of one row of a place's painting, `share` of the way down it and as wide as a
@@ -135,7 +134,7 @@ export class Painter {
     this.#paperAt(density);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, height - 1 - row, width, 1);
-    this.paint(painting, mix, { width, height, scale: 1, density });
+    this.paint(painting, mix, { width, height, density });
     gl.disable(gl.SCISSOR_TEST);
     const pixels = new Uint8Array(width * 4);
     const buffer = gl.createBuffer();
@@ -176,73 +175,58 @@ export class Painter {
    *  way that repeats, with `density` pixels for each point. Gives how many pixels wide it is. */
   drawGrain(isDark: boolean, density: number): number {
     const gl = this.#gl;
-    const side = Math.round(tile * density);
+    const side = sideOfTile(density);
     this.check();
     this.#makeRoom(side, side);
     const { at } = this.#start("grain", null, side, side);
     this.#use(this.#paperNoise, 0, at("uNoise"));
     gl.uniform1f(at("uPoint"), tile / side);
-    gl.uniform1i(at("uIsDark"), Number(isDark));
+    gl.uniform1f(at("uIsDark"), Number(isDark));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     return side;
   }
 
   #lay(
-    { coats, reach, rough }: Composition,
-    { dab }: Painting,
-    mix: PaintValue,
-    { width, height, scale, density }: PaintedSize,
-    soaked: number,
-  ): void {
-    const gl = this.#gl;
-    const paper = this.#paperAt(density);
-    const { at } = this.#start("coats", this.#underCoats, width, height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#laid);
-    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(coats.flatMap(numbersOf)), gl.DYNAMIC_DRAW);
-    this.#use(this.#noise, 0, at("uNoise"));
-    this.#use(paper.texture, 1, at("uPaper"));
-    gl.uniform1i(at("uPaperSide"), paper.side);
-    gl.uniform2f(at("uSize"), width / scale / unit, height / scale / unit);
-    gl.uniform1f(at("uPixel"), 1 / (unit * scale));
-    gl.uniform1f(at("uRows"), height);
-    gl.uniform1f(at("uWet"), mix.edges);
-    gl.uniform1f(at("uRims"), 2 * mix.rims);
-    gl.uniform1f(at("uRough"), rough);
-    gl.uniform1f(at("uReach"), reach);
-    gl.uniform1f(at("uSoaked"), soaked);
-    gl.uniform1i(at("uIsDab"), Number(dab !== undefined));
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, coats.length);
-    gl.disable(gl.BLEND);
-  }
-
-  #settle(
-    { dab, dark }: Painting,
-    mix: PaintValue,
+    { values, coats }: PaintOrder,
     { width, height, density }: PaintedSize,
     soaked: number,
   ): void {
     const gl = this.#gl;
     const paper = this.#paperAt(density);
-    const { at } = this.#start("settle", null, width, height);
-    this.#use(this.#noise, 0, at("uNoise"));
-    this.#use(paper.texture, 1, at("uPaper"));
-    this.#use(this.#coats, 2, at("uCoats"));
-    gl.uniform1i(at("uPaperSide"), paper.side);
-    gl.uniform2f(at("uPixels"), width, height);
-    gl.uniform1f(at("uPoint"), 1 / density);
-    gl.uniform1f(at("uStrength"), (0.22 + 0.9 * mix.strength) * (dab?.boost ?? 1));
-    gl.uniform1f(at("uGrain"), 1.5 * mix.grain * (dark ? 0.45 : 1) * (0.4 + 0.6 * soaked));
-    gl.uniform1i(at("uIsDab"), Number(dab !== undefined));
-    gl.uniform1i(at("uIsDark"), Number(dark));
+    const program = this.#start("coats", this.#underCoats, width, height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#laid);
+    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(coats), gl.DYNAMIC_DRAW);
+    this.#use(this.#noise, 0, program.at("uNoise"));
+    this.#use(paper, 1, program.at("uPaper"));
+    this.#tell(program, values, soaked);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const count = coats.length / vectorsPerCoat / floatsPerVector;
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+    gl.disable(gl.BLEND);
+  }
+
+  #settle({ values }: PaintOrder, { width, height, density }: PaintedSize, soaked: number): void {
+    const gl = this.#gl;
+    const paper = this.#paperAt(density);
+    const program = this.#start("settle", null, width, height);
+    this.#use(this.#noise, 0, program.at("uNoise"));
+    this.#use(paper, 1, program.at("uPaper"));
+    this.#use(this.#coats, 2, program.at("uCoats"));
+    this.#tell(program, values, soaked);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  #paperAt(density: number): { texture: WebGLTexture; side: number } {
-    const side = Math.round(tile * density);
+  #tell({ at }: Program, values: PaintOrder["values"], soaked: number): void {
+    const gl = this.#gl;
+    for (const [name, value] of Object.entries(values)) gl.uniform1f(at(name), value);
+    gl.uniform1f(at("uSoaked"), soaked);
+  }
+
+  #paperAt(density: number): WebGLTexture {
+    const side = sideOfTile(density);
     const texture = this.#papers.get(side) ?? this.#paper(side);
     this.#papers.delete(side);
     this.#papers.set(side, texture);
@@ -251,7 +235,7 @@ export class Painter {
       this.#papers.delete(oldest[0]);
       this.#gl.deleteTexture(oldest[1]);
     }
-    return { texture, side };
+    return texture;
   }
 
   #paper(side: number): WebGLTexture {
@@ -359,11 +343,11 @@ export class Painter {
     return corners;
   }
 
-  #noiseTexture(noise: Uint32Array, side: number): WebGLTexture {
+  #noiseTexture(noise: Uint8Array, side: number): WebGLTexture {
     const gl = this.#gl;
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    const some = new Uint8Array(noise.buffer, 0, side * side * 4);
+    const some = noise.subarray(0, side * side * 4);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, side, side, 0, gl.RGBA, gl.UNSIGNED_BYTE, some);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     return texture;
@@ -400,33 +384,3 @@ export class Painter {
 }
 
 const halfFloats = "EXT_color_buffer_half_float";
-
-function numbersOf({ shape, pigments: [one, other], ...coat }: Coat): number[] {
-  const { strength, edge, size, lifts, soft, wetter, offset, within } = coat;
-  const kind = [kinds[shape.kind], strength, edge, lifts ? -size : size];
-  return [
-    ...kind,
-    ...numbersOfShape(shape),
-    ...one,
-    soft,
-    ...other,
-    wetter,
-    ...offset,
-    0,
-    0,
-    ...within,
-  ];
-}
-
-function numbersOfShape(shape: Coat["shape"]): number[] {
-  switch (shape.kind) {
-    case "hill":
-      return [shape.bottom, shape.lean, shape.tall, shape.often, shape.phase, 0, 0, 0];
-    case "oval":
-      return [shape.x, shape.y, shape.wide, shape.tall, shape.deep, shape.lean, 0, 0];
-    case "ribbon":
-      return [shape.down, shape.tall, shape.often, shape.phase, shape.thick, 0, 0, 0];
-    case "stroke":
-      return [shape.x, shape.half, shape.lean, shape.bottom, 0, 0, 0, 0];
-  }
-}
