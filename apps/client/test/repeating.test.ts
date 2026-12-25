@@ -127,3 +127,16 @@ describe("something on a day's page", () => {
     expect(said()).toBeUndefined();
   });
 });
+
+describe("giving one date of something that repeats another day", () => {
+  it.each([
+    ["", "“Swimming” is tomorrow, just this once"],
+    ["2026-12-28", "“Swimming” is now tomorrow to Mon 28 Dec, just this once"],
+  ])("says where it went, as the calendar does, when it ends on %j", (ends, words) => {
+    device.tap(page, add("Swimming", { repeat: "FREQ=WEEKLY;BYDAY=TU", repeatFrom: SCHEDULE }));
+
+    device.editor.setWhen({ ...on("2026-12-23"), ends });
+
+    expect(said()).toBe(words);
+  });
+});
