@@ -73,6 +73,12 @@ describe("cutToFit", () => {
     expect(cut("see well-documented-things", 6)).toBe("see well-docum…");
   });
 
+  it("closes the quotes or the brackets around a word it cuts", () => {
+    expect(cut("“Kindergarten” is gone", 7)).toBe("“Kind…” is gone");
+    expect(cut("“Kindergar…” is gone", 7)).toBe("“Kind…” is gone");
+    expect(cut("Ticket (Kindergarten)", 7)).toBe("Ticket (Kind…)");
+  });
+
   it("leaves only the dots where not even a letter fits", () => {
     expect(cut("Boiler", 1)).toBe("…");
   });

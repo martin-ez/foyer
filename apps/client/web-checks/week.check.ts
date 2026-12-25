@@ -112,7 +112,7 @@ test(
     const row = pageOf(page, today.title).getByRole("link", { name: "Boiler service" });
     await row.hover();
     await expect(page.getByRole("button", { name: "Open Boiler service" })).toBeVisible();
-    await expect(page.getByText("6 to do", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/^\d+ to do$/)).toHaveCount(0);
     const day = pageOf(page, today.title);
     await expect(day.getByText("every year", { exact: true })).toBeVisible();
     expect(await brokenWords(day)).toEqual([]);

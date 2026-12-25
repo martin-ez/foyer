@@ -77,7 +77,7 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
   return (
     <View style={styles.name}>
       <WholeWords words={words} kind="draftName" isTyped={isTyping} isSaid>
-        {(shown) => <FieldOfName {...{ draftId, words, shown, typed, setTyped, setTyping }} />}
+        {(fitted) => <FieldOfName {...{ draftId, words, fitted, typed, setTyped, setTyping }} />}
       </WholeWords>
     </View>
   );
@@ -86,15 +86,14 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
 function FieldOfName({
   draftId,
   words,
-  shown,
+  fitted,
   typed,
   setTyped,
   setTyping,
 }: {
   draftId: string;
   words: string;
-  /** The words as they fit, which are drawn in place of the field's own when they're cut short. */
-  shown: string;
+  fitted: string;
   typed: string | null;
   setTyped: (words: string | null) => void;
   setTyping: (isTyping: boolean) => void;
@@ -118,11 +117,11 @@ function FieldOfName({
     if (isDone) field.current?.blur();
     return isDone;
   });
-  const isCut = shown !== words;
+  const isCut = fitted !== words;
   return (
     <>
       <Words kind="draftName" aria-hidden style={!isCut && unseen}>
-        {shown || " "}
+        {fitted || " "}
       </Words>
       <TextInput
         ref={field}

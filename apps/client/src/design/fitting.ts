@@ -12,6 +12,7 @@ const breaks = new RegExp(
   `(?<=[-–—?…\\u200b${ideographs}])(?![${closing}])|(?=[${ideographs}])`,
   "u",
 );
+const closesAround = /[\p{Pe}”»"]+$/u;
 const spaces = /(\s+)/;
 const halves = 2;
 const partOfPoint = 1;
@@ -32,7 +33,8 @@ export function fitOf(widest: number, size: number, room: number): Fit | null {
   return fits < least ? { size: least, within: room - partOfPoint } : { size: fits, within: null };
 }
 
-/** `words` with each one that's wider than `within`, set as `set` says, cut short to end in "…". */
+/** `words` with each one that's wider than `within`, set as `set` says, cut short to end in "…"
+ *  and what closes around it, such as a quote. */
 export function cutToFit(words: string, set: TextStyle, within: number): string {
   return words
     .split(spaces)
@@ -48,12 +50,13 @@ export function cutToFit(words: string, set: TextStyle, within: number): string 
 }
 
 function cut(word: string, set: TextStyle, within: number): string {
+  const end = `…${closesAround.exec(word)?.[0] ?? ""}`;
   let kept = "";
   for (const letter of word) {
-    if (widthIn(`${kept}${letter}…`, set) > within) break;
+    if (widthIn(`${kept}${letter}${end}`, set) > within) break;
     kept += letter;
   }
-  return `${kept}…`;
+  return `${kept}${end}`;
 }
 
 /** How wide `words` are on one line, set as `set` says. */
