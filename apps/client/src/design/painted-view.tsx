@@ -18,8 +18,8 @@ import type { Painting } from "./composition";
 import { curveAt } from "./curve";
 import { metalShaders } from "./metal-shaders";
 import { elementOf } from "./moved-view";
-import { noiseTile, orderOf, sideOfTile } from "./paint-order";
-import { valueNames } from "./paint-shaders";
+import { noiseTile } from "./paint-order";
+import { paintingToShow } from "./painting-to-show";
 import { paces } from "./tokens";
 
 type Size = { width: number; height: number };
@@ -85,20 +85,6 @@ export function followTops(_changed: () => void): () => void {
   return () => {};
 }
 
-function toShow(painting: Painting, mix: PaintValue, points: Size): PaintingToShow {
-  const density = PixelRatio.get();
-  const width = Math.ceil(points.width * density);
-  const height = Math.ceil(points.height * density);
-  const size = { width, height, density };
-  const { values, coats } = orderOf(painting, mix, size);
-  const place = JSON.stringify([painting, size]);
-  return {
-    ...size,
-    place,
-    key: `${place}${JSON.stringify(mix)}`,
-    shuffle: mix.shuffle,
-    tile: sideOfTile(density),
-    values: valueNames.map((name) => values[name]),
-    coats,
-  };
+function toShow(painting: Painting, mix: PaintValue, size: Size): PaintingToShow {
+  return paintingToShow(painting, mix, size, PixelRatio.get());
 }
