@@ -71,6 +71,7 @@ Saves today               9%, 9,400 of 100,000
 Reads today               13%, 640,000 of 5,000,000
 Programs' share of today  0%
 Words in pictures today   0%, 0 of 200 pictures
+Search by meaning         12%, 1,240 of 10,000 in the last 24 hours
 Storage                   13%, 650 MB of 5,000 MB
 Pictures                  under 1%, 0.5 MB of 1,500 MB
 
@@ -106,6 +107,11 @@ What's counted by day starts again on Thu 2026-12-03, 00:00 UTC.`,
     {
       "limit": "LIMIT_PICTURES_READ",
       "most": "200"
+    },
+    {
+      "limit": "LIMIT_SEARCH_BY_MEANING",
+      "used": "1240",
+      "most": "10000"
     },
     {
       "limit": "LIMIT_STORAGE",
@@ -209,6 +215,7 @@ const limitNames: Record<LimitJson, string> = {
   LIMIT_READS: "Reads today",
   LIMIT_CONNECTIONS: "Programs' share of today",
   LIMIT_PICTURES_READ: "Words in pictures today",
+  LIMIT_SEARCH_BY_MEANING: "Search by meaning",
   LIMIT_STORAGE: "Storage",
   LIMIT_PICTURES: "Pictures",
 };
@@ -222,6 +229,11 @@ function useWords({ limit, used = "0", most = "0" }: LimitUseJson): string {
     inBytes
       ? `${(Number(count) / 1_000_000).toLocaleString("en", { maximumFractionDigits: 1 })} MB`
       : Number(count).toLocaleString("en");
-  const what = limit === "LIMIT_PICTURES_READ" ? " pictures" : "";
+  const what = (limit && whatIsCounted[limit]) ?? "";
   return `${percent}, ${amount(used)} of ${amount(most)}${what}`;
 }
+
+const whatIsCounted: { [Which in LimitJson]?: string } = {
+  LIMIT_PICTURES_READ: " pictures",
+  LIMIT_SEARCH_BY_MEANING: " in the last 24 hours",
+};

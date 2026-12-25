@@ -140,7 +140,8 @@ export function LimitBar({ limit: { name, says, share, close } }: { limit: Shown
   return <UsedBar name={name} says={says} share={share} red={close} />;
 }
 
-function Note({ children }: { children: string | null }) {
+/** What to say under a limit's bar, or nothing. */
+export function Note({ children }: { children: string | null }) {
   const styles = useStyles();
   return children ? (
     <Words kind="text" style={styles.note}>

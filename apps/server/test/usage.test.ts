@@ -55,6 +55,7 @@ describe("the free plan's usage", () => {
     expect(numbers(usage.saves)).toEqual([9400n, 100_000n]);
     expect(numbers(usage.reads)).toEqual([640_000n, 5_000_000n]);
     expect(numbers(usage.storage)).toEqual([650_000_000n, 5_000_000_000n]);
+    expect(numbers(usage.searchByMeaning)).toEqual([1240n, 10_000n]);
     expect(usage.readAt && timestampMs(usage.readAt)).toBe(now);
     expect(usage.limitsLiftAt && timestampMs(usage.limitsLiftAt)).toBe(Date.UTC(2026, 11, 23));
   });
@@ -99,7 +100,8 @@ describe("the free plan's usage", () => {
     expect(numbers(usage.liveUpdates)).toEqual([0n, 33_333n]);
     expect(numbers(usage.pictures)).toEqual([0n, 1_500_000_000n]);
     expect(numbers(usage.picturesRead)).toEqual([0n, 200n]);
-    for (const left of [usage.requests, usage.saves, usage.reads, usage.storage]) {
+    const { requests, saves, reads, storage, searchByMeaning } = usage;
+    for (const left of [requests, saves, reads, storage, searchByMeaning]) {
       expect(left).toBeUndefined();
     }
   });

@@ -22,6 +22,7 @@ export const accountUse = {
     stored("preview", 30_000_000, "2026-12-22T08:30:12Z"),
     stored("household", 600_000_000, "2026-12-22T08:00:00Z"),
   ],
+  models: [{ sum: { totalNeurons: 1239.6 } }],
 };
 
 const usualAnswer = () => Response.json({ data: { viewer: { accounts: [accountUse] } } });
