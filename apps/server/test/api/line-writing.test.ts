@@ -349,11 +349,11 @@ describe("a picture", () => {
     });
     const alexs = (await connect(alex)).lines;
     const pictureId = await uploaded();
-    for (const each of [
-      alexs.addPicture({ in: party, pictureId }),
-      program.lines.addPicture({ in: party, pictureId: newId() }),
+    for (const add of [
+      () => alexs.addPicture({ in: party, pictureId }),
+      () => program.lines.addPicture({ in: party, pictureId: newId() }),
     ]) {
-      expect((await refusalOf(each))?.code).toBe(Code.NotFound);
+      expect((await refusalOf(add()))?.code).toBe(Code.NotFound);
     }
     expect((await refusalOf(program.lines.addPicture({ in: "Budget", pictureId })))?.code).toBe(
       Code.FailedPrecondition,

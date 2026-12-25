@@ -3,7 +3,7 @@ import { holdTakes } from "../src/frame/finger";
 import { addMadeUpPages, goTo, rowOf, titleOf } from "../web-checks/app";
 import { holdingFingerOn, type Place } from "../web-checks/fingers";
 import { signIn } from "../web-checks/sign-in";
-import { test } from "./measure";
+import { restsToHold, test } from "./measure";
 
 const seeds = "Order seeds for spring";
 const pots = "Bring the lemon pots inside";
@@ -29,7 +29,8 @@ test("drags a line above another", async ({ page, measure }) => {
       [from, to] = [await middleOf(page, below), await middleOf(page, above)];
     },
     act: async () => {
-      await finger.hold(from);
+      await finger.press(from);
+      await page.waitForTimeout(restsToHold);
       await finger.drag({ x: from.x, y: to.y - 30 }, 480);
       await finger.lift();
     },
@@ -52,7 +53,8 @@ test("chooses a line", async ({ page, measure }) => {
       at = await middleOf(page, seeds);
     },
     act: async () => {
-      await finger.hold(at);
+      await finger.press(at);
+      await page.waitForTimeout(restsToHold);
       await finger.lift();
     },
     arrived: () => expect(tools).toBeVisible(),

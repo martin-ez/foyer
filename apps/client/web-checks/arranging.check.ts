@@ -29,7 +29,7 @@ test("a held line goes where it's dragged, without a message, and Ctrl Z brings 
 }, testInfo) => {
   const finger = await holdingFingerOn(page);
   const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
-  await finger.hold(from);
+  await finger.hold(from, seeds);
   await finger.drag({ x: from.x, y: to.y - 30 }, 320);
   await saveScreenshot(page, testInfo, "row-held");
   await finger.lift();
@@ -44,7 +44,7 @@ test("a held line dragged to a space, in the menu or along the bottom of a phone
   page,
 }) => {
   const finger = await holdingFingerOn(page);
-  await finger.hold(await middleOf(page, seeds));
+  await finger.hold(await middleOf(page, seeds), seeds);
   const home = hasColumns(page)
     ? menuOf(page).getByRole("button", { name: "Home" })
     : page.getByRole("group", { name: "Move to a space" }).getByText("Home");
@@ -60,7 +60,7 @@ test("a held line dragged to a space, in the menu or along the bottom of a phone
 
 test("lines held and let go are chosen, and are deleted together", async ({ page }, testInfo) => {
   const finger = await holdingFingerOn(page);
-  await finger.hold(await middleOf(page, seeds));
+  await finger.hold(await middleOf(page, seeds), seeds);
   await finger.lift();
   const tools = page.getByRole("toolbar", { name: "Chosen lines" });
   await expect(tools.getByText("1 selected")).toBeVisible();
@@ -80,7 +80,7 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
 test("Ctrl Z takes back what was typed, then the line moved before it", async ({ page }) => {
   const finger = await holdingFingerOn(page);
   const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
-  await finger.hold(from);
+  await finger.hold(from, seeds);
   await finger.drag({ x: from.x, y: to.y - 30 }, 320);
   await finger.lift();
   await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
