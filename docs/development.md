@@ -132,7 +132,7 @@ To open the web app at that backend's address too, start the backend with `--var
 
 ## The iPad simulator
 
-The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods. Without one, as in a cloud session, [one of GitHub's Macs](#on-githubs-macs) can run it for a pull request. It builds with Xcode 26 or later: the app keeps clear of the controls iPadOS lays over a window, which only an SDK from iOS 26 on can ask about.
+The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods. Without one, as in a cloud session, [one of GitHub's Macs](#on-githubs-macs) can run it for a branch. It builds with Xcode 26 or later: the app keeps clear of the controls iPadOS lays over a window, which only an SDK from iOS 26 on can ask about.
 
 - **Running the app:** start the local backend with `pnpm --filter @foyer/server dev`, then run `pnpm --filter @foyer/client ios`. It builds the app's development build, installs it on an iPad simulator, starts Expo's development server at `http://localhost:8081`, and opens the app from it. The first build takes several minutes. Changes to the JavaScript reach the app from Expo's server; build again after changing native code, such as a library with native code, or `app.json`.
   - Add `EXPO_PUBLIC_IPAD_TRIAL=1` for the app as [a trial](installing.md#trying-a-preview) has it, which keeps everything on the iPad under names of its own.
@@ -146,13 +146,21 @@ The iPad app runs on the simulator only on a Mac with Xcode and CocoaPods. Witho
 
 ### On GitHub's Macs
 
-Add the `check: ipad` label to a pull request to try it in the iPad app on one of GitHub's Macs, which are free for public repositories. Do it for a change to what only the iPad runs, when there's no Mac at hand. The iPad app workflow merges the branch into `main`, builds the app, runs every flow in `apps/client/ios-checks/` on the simulator, and once more those that fail, in a household started afresh, since a Mac just started is slow. Then it comments with how each flow went and removes the label, so adding it again tries again. A label added again while a run is still going replaces that run.
+The iPad app workflow tries a branch in the iPad app on one of GitHub's Macs, which are free for public repositories. Nothing starts it on its own, not even a pull request, since it's slow and most changes don't need it. Start it when there's no Mac at hand and you think it could find something the other checks can't, such as in a change to what only the iPad runs. Push the branch, then run:
+
+```bash
+gh api -X POST repos/martin-ez/foyer/actions/workflows/ipad.yml/dispatches -f ref=<branch>
+```
+
+It can also be started from the repository's Actions tab, under iPad app.
+
+The workflow builds the app from the branch as it is, runs every flow in `apps/client/ios-checks/` on the simulator, and once more those that fail, in a household started afresh, since a Mac just started is slow. Then it says how each flow went on the run's page, and in a comment on the branch's pull request if it has one open. Starting it again while a run is still going replaces that run.
 
 A run takes about 40 minutes, or 30 with an app already built, and up to 15 more in a queue for a Mac.
 
-- **The built app** saves the next runs the 10 minutes that building it takes. It's kept for 90 days, and shared between pull requests, until the dependencies, `app.json`, the native modules or the workflow change.
-- **When GitHub has no Mac free,** it gives up after 15 minutes, and the comment says so. Add the label again.
-- **The pictures and logs** are in a file the comment links to, kept for two weeks: every screenshot the flows took, in `screenshots/`, and for each try Maestro's results, with a screenshot of the step that failed. A cloud session downloads it with the number that ends the link:
+- **The built app** saves the next runs the 10 minutes that building it takes. It's kept for 90 days, and shared between branches, until the dependencies, `app.json`, the native modules or the workflow change.
+- **When GitHub has no Mac free,** it gives up after 15 minutes, and says so. Start it again.
+- **The pictures and logs** are in a file it links to, kept for two weeks: every screenshot the flows took, in `screenshots/`, and for each try Maestro's results, with a screenshot of the step that failed. A cloud session downloads it with the number that ends the link:
 
   ```bash
   gh api repos/martin-ez/foyer/actions/artifacts/<number>/zip > /tmp/ipad-pictures.zip
@@ -160,13 +168,13 @@ A run takes about 40 minutes, or 30 with an app already built, and up to 15 more
 
   GitHub keeps each run's file on one of many hosts, such as `productionresultssa31.blob.core.windows.net`, so this can fail until the cloud environment allows the host that the error names.
 
-- **Not from a fork:** the workflow runs only for branches of this repository.
+- **Not from a fork:** the workflow can be started only for branches of this repository.
 
 ## Cloud sessions
 
 Most work on Foyer happens in Claude Code cloud sessions. Their environment's setup script runs `./scripts/setup.sh` and copies `apps/server/.dev.vars.example` to `apps/server/.dev.vars`, so a session starts with the dependencies installed and can sign in without Google as `you@example.com`.
 
-A cloud session runs the backend, Expo's development server, `pnpm check`, `pnpm test` and all the checks above but the iPad simulator's, which need macOS: [GitHub's Macs](#on-githubs-macs) run those for a pull request. It can't deploy the preview itself, since the session's proxy puts the saved Cloudflare token in place of the one Wrangler uploads the web app's files with, and Cloudflare refuses them: add the `preview` label to the pull request instead, as [Deploying](deploying.md#previewing-a-branch) explains. The preview has no sign-in without Google, so agents can't sign in there.
+A cloud session runs the backend, Expo's development server, `pnpm check`, `pnpm test` and all the checks above but the iPad simulator's, which need macOS: [GitHub's Macs](#on-githubs-macs) can run those for a branch. It can't deploy the preview itself, since the session's proxy puts the saved Cloudflare token in place of the one Wrangler uploads the web app's files with, and Cloudflare refuses them: add the `preview` label to the pull request instead, as [Deploying](deploying.md#previewing-a-branch) explains. The preview has no sign-in without Google, so agents can't sign in there.
 
 - **Playwright** launches the Chromium in `/opt/pw-browsers`, which `PLAYWRIGHT_BROWSERS_PATH` points to. It can't download browsers there. The Playwright version in the workspace catalog is the one cloud sessions come with. If they move to a version whose Chromium differs, the config launches theirs rather than fail; move the catalog to the new version to match.
 - **The servers** keep running between commands when started in the background, with their output in files:

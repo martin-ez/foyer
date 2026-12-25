@@ -1,6 +1,6 @@
 # iPad simulator checks
 
-Maestro flows, one `.yaml` file each, run by `pnpm --filter @foyer/client check-ios-simulator` on the booted iPad simulator, against the installed development build, the local backend and Expo's development server. They need a Mac: [Development](../../../docs/development.md#the-ipad-simulator) explains how to run the app on the simulator and start what the flows need. Run them for any change to code only the iPad runs, such as the Keychain or typing. Without a Mac, the `check: ipad` label runs them on [one of GitHub's](../../../docs/development.md#on-githubs-macs).
+Maestro flows, one `.yaml` file each, run by `pnpm --filter @foyer/client check-ios-simulator` on the booted iPad simulator, against the installed development build, the local backend and Expo's development server. They need a Mac: [Development](../../../docs/development.md#the-ipad-simulator) explains how to run the app on the simulator and start what the flows need. Run them for any change to code only the iPad runs, such as the Keychain or typing. Without a Mac, you can start them on [one of GitHub's](../../../docs/development.md#on-githubs-macs) when a change is worth it.
 
 ## Writing a flow
 
