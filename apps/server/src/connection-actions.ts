@@ -354,22 +354,28 @@ function isThing(key: string): boolean {
   return !key.includes(dated);
 }
 
+type OnDate = Pick<Occurrence, "itemId" | "occurrence">;
+
+function keyOfDated(kind: "occurrence" | "tick", { itemId, occurrence }: OnDate): string {
+  return [kind, itemId, occurrence].join(dated);
+}
+
 function keysOf(change: ChangeValue): string[] {
   switch (change.case) {
     case "itemTick":
     case "itemUntick": {
       const { itemId, occurrence } = change.value;
-      return [itemId, ["tick", itemId, occurrence].join(dated)];
+      return [itemId, keyOfDated("tick", { itemId, occurrence })];
     }
     case "occurrenceSet": {
       const { itemId, occurrence } = change.value;
-      return [itemId, ["occurrence", itemId, occurrence].join(dated)];
+      return [itemId, keyOfDated("occurrence", { itemId, occurrence })];
     }
     case "itemCreate": {
       const { itemId, seriesId, occurrence } = change.value;
       return seriesId === ""
         ? [itemId]
-        : [itemId, seriesId, ["occurrence", seriesId, occurrence].join(dated)];
+        : [itemId, seriesId, keyOfDated("occurrence", { itemId: seriesId, occurrence })];
     }
     default:
       return idsChangedBy(change);
@@ -399,6 +405,12 @@ function touched(view: MemberView, changes: readonly ChangeValue[]): Touched {
     const row = rowAt(view, key);
     if (row) found.set(key, row);
   }
+  for (const { case: kind, value } of changes) {
+    if (kind !== "itemSetWhen" && kind !== "itemSetRepeat") continue;
+    for (const date of view.changedDatesOf(value.itemId)) {
+      found.set(keyOfDated("occurrence", date), { case: "occurrence", value: date });
+    }
+  }
   return found;
 }
 
@@ -407,8 +419,7 @@ function touchedIn(rows: readonly Row[]): Touched {
   for (const { row } of rows) {
     if (row.case === "item" || row.case === "line") found.set(row.value.id, row);
     if (row.case !== "tick" && row.case !== "occurrence") continue;
-    const { itemId, occurrence } = row.value;
-    found.set([row.case, itemId, occurrence].join(dated), row);
+    found.set(keyOfDated(row.case, row.value), row);
   }
   return found;
 }
@@ -428,7 +439,8 @@ function thingsIn(rows: Touched): Things {
 function isAsLeft(was: Touched, left: Touched, now: Touched, view: MemberView): boolean {
   for (const key of new Set([...was.keys(), ...left.keys(), ...now.keys()])) {
     if (!isThing(key)) {
-      if (!isSame(left.get(key), now.get(key))) return false;
+      const [ticked, is] = [left.get(key), now.get(key)];
+      if ((ticked ?? is)?.case === "tick" && !isSame(ticked, is)) return false;
       continue;
     }
     if (was.has(key)) {
@@ -444,10 +456,10 @@ function isAsLeft(was: Touched, left: Touched, now: Touched, view: MemberView): 
     if (made?.case !== "item" || is?.case !== "item") continue;
     const holdsOnlyWhatWasMade = view.idsInside(key).every((id) => left.has(id) && !was.has(id));
     const hasOnlyItsTicks = view.ticksOf(key).every((tick) => {
-      return left.has(["tick", key, tick.occurrence].join(dated));
+      return left.has(keyOfDated("tick", tick));
     });
     const holdsOnlyItsDates = view.changedDatesOf(key).every((date) => {
-      return left.has(["occurrence", key, date.occurrence].join(dated));
+      return left.has(keyOfDated("occurrence", date));
     });
     if (!holdsOnlyWhatWasMade || !hasOnlyItsTicks || !holdsOnlyItsDates) return false;
     if (!hasSameValues(made.value, is.value)) return false;

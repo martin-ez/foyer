@@ -142,7 +142,8 @@ message ActionReversal {
   // The items, lines, occurrences and ticks it changed, as they were before it, without those it
   // made.
   repeated Row before = 2;
-  // The same ones as it left them, without those it deleted.
+  // The same ones as it left them, without those it deleted, and every date that was moved or
+  // skipped on its own of the items whose date or repeat it set.
   repeated Row after = 3;
   // The ids of what it was about, which its answer tells how it is now.
   repeated string about = 4;

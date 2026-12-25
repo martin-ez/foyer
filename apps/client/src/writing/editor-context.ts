@@ -1,5 +1,7 @@
 import { createContext, use, useState, useSyncExternalStore } from "react";
 import { useStore } from "../frame/store";
+import { useHousehold, useRead } from "../household/household-context";
+import type { Writer } from "../sync/sync";
 import type { At, Editor, On, WantedCaret } from "./editor";
 
 export const EditorContext = createContext<Editor>(null as unknown as Editor);
@@ -28,6 +30,16 @@ export function useTyped(id: string): string | null {
     const now = on.get();
     return now?.id === id ? now.text : null;
   });
+}
+
+/** Whether this device's person can write in a row or a title now, which they may already be on, or
+ *  where someone else may be the `writer`. */
+export function useCanWrite(id: string, isOn: boolean, writer: Writer | null): boolean {
+  const editor = useEditor();
+  const { connection, staysOpen } = useHousehold();
+  const isOnline = useStore(connection.online);
+  const isKeptOpen = useRead(staysOpen, (kept) => kept === id);
+  return (isOn || writer === null) && (isOnline || isKeptOpen || editor.canWrite(id));
 }
 
 /** The caret the field of one row or title has to take, or null. */

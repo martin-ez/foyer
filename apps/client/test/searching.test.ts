@@ -7,7 +7,7 @@ import { messages } from "../src/frame/messages";
 import { addToInbox } from "../src/household/adding";
 import { clock } from "../src/household/clock";
 import { OpenedLately } from "../src/household/opened-lately";
-import { type FoundByMeaning, searchIn } from "../src/household/searching";
+import { type FoundByMeaning, searchFor, searchIn } from "../src/household/searching";
 import { PretendDevice, today } from "./pretend-device";
 
 let device: PretendDevice;
@@ -188,6 +188,35 @@ describe("a match in the words of a page", () => {
 
     expect(find("ask leo").map(shown)).toEqual(["[Ask Leo], or see House manual"]);
     expect(find("manual").map(shown)).toContain("Ask Leo, or see House [manual]");
+  });
+});
+
+describe("what came after someone typed", () => {
+  const search = (typed: string, ...byMeaning: FoundByMeaning[]) =>
+    searchFor(typed, device.household.view, async () => byMeaning);
+  const { signal } = new AbortController();
+
+  it("is found by its words, at the line that has them", () => {
+    const garden = add("Garden");
+    const finds = search("shed door");
+    expect(finds?.byWords()).toEqual([]);
+
+    const line = write(garden, "The number is on the shed door");
+    expect(finds?.byWords()).toMatchObject([{ id: garden, line: { id: line } }]);
+  });
+
+  it("is found by its meaning, at the line that's closest", async () => {
+    const garden = add("Garden");
+    const line = newId();
+    const lists = await search("gardener", near(garden, line))?.withMeaning(signal);
+
+    const value = { lineId: line, parentId: garden, position: "a0", kind: LineKind.TEXT };
+    make(change({ case: "lineCreate", value: { ...value, text: "Call Rosa about the roses" } }));
+    expect(lists?.()).toMatchObject([{ id: garden, line: { id: line } }]);
+  });
+
+  it("isn't looked for when too little was typed", () => {
+    expect(search("s")).toBeNull();
   });
 });
 

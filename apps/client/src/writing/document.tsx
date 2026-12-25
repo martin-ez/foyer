@@ -17,6 +17,7 @@ import { LitInSight } from "../moving/lit-in-sight";
 import { useFinds, useSorts } from "../moving/use-sorts";
 import { CaretInSight } from "./caret-in-sight";
 import { useEditor } from "./editor-context";
+import { HiddenDone } from "./hidden-done";
 import { MentionedIn } from "./mentioned-in";
 import type { Paper, ShownRow } from "./paper";
 import { putsAwayDone } from "./putting-away";
@@ -38,6 +39,7 @@ export function Document({ paper }: { paper: Paper }) {
   useClock();
   useStore(paper.unfolded);
   useStore(paper.putAwayAt);
+  useStore(paper.looksAtDone);
   const last = useRef<PlacedRow[]>([]);
   last.current =
     useView((view) => (view.item(paper.id) ? placed(paper, view) : null)) ?? last.current;
@@ -81,6 +83,12 @@ export function Document({ paper }: { paper: Paper }) {
           />
         ))}
       </RowList>
+      {isAllDone ? (
+        <Words kind="text" tone="label" style={styles.words}>
+          All done
+        </Words>
+      ) : null}
+      <HiddenDone paper={paper} />
       <Pressable
         role="button"
         aria-label="Write at the end"
@@ -88,12 +96,8 @@ export function Document({ paper }: { paper: Paper }) {
         onPress={() => editor.add(paper)}
         style={styles.empty}
       >
-        {rows.length > 0 ? null : isInbox ? (
+        {rows.length > 0 || isAllDone ? null : isInbox ? (
           <EmptyPlace place="inbox" />
-        ) : isAllDone ? (
-          <Words kind="text" tone="label" style={styles.words}>
-            All done. This space hides its done tasks.
-          </Words>
         ) : (
           <Words kind="text" tone="faint" style={styles.words}>
             Write anything here

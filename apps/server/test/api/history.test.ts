@@ -352,6 +352,49 @@ describe("an action that someone changed since", () => {
     expect(await stays()).toContain("You are writing in “Rye” now");
   });
 
+  describe("by moving one date, after it changed how often something comes", () => {
+    const [tuesdayAfter, thursday] = ["2054-12-29", "2054-12-24"];
+    const when = { starts: "2054-12-22" };
+    const repeats = { repeat: "FREQ=WEEKLY;BYDAY=TU", repeatFrom: RepeatFrom.SCHEDULE };
+    const bins = newId();
+    const moves = (occurrence: string, starts: string) =>
+      change("occurrenceSet", { itemId: bins, occurrence, when: { starts } });
+
+    beforeEach(async () => {
+      const { sams, home } = household;
+      await make(sams, itemCreate(bins, home, { title: "Bins", when, ...repeats }));
+    });
+
+    const comesDaily = () =>
+      household.program.items.set({ ids: [bins], dating: { repeat: "FREQ=DAILY" } });
+
+    it("stays when that date would be gone", async () => {
+      await comesDaily();
+      await make(household.alexes, moves(thursday, "2054-12-25"));
+      expect(await whyLastStaysOnUndo()).toBe("It has changed since, so it stays.");
+    });
+
+    it("goes back when it came on that date before too, which stays moved", async () => {
+      const { alexes } = household;
+      await comesDaily();
+      await make(alexes, moves(tuesdayAfter, "2054-12-30"));
+      expect(await whyLastStaysOnUndo()).toBeNull();
+      await alexes.sync();
+      expect(alexes.items.get(bins)).toMatchObject(repeats);
+    });
+
+    it("goes back when someone moved that date before the action", async () => {
+      const monthly = { ...repeats, repeat: "FREQ=MONTHLY;BYMONTHDAY=22" };
+      await make(
+        household.alexes,
+        moves(tuesdayAfter, "2054-12-30"),
+        change("itemSetRepeat", { itemId: bins, ...monthly }),
+      );
+      await comesDaily();
+      expect(await whyLastStaysOnUndo()).toBeNull();
+    });
+  });
+
   it("stays when what it was in is gone", async () => {
     const { program, alexes, home } = household;
     const [box, scarf] = [newId(), newId()];
