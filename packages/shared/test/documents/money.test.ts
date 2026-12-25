@@ -1,4 +1,5 @@
 import {
+  amountDecimal,
   amountTyped,
   amountWords,
   minorDigits,
@@ -22,6 +23,14 @@ describe("an amount", () => {
     expect(amountTyped(1_250_00, "USD")).toBe("1250");
     expect(amountTyped(12_50, "USD")).toBe("12.50");
     expect(amountTyped(0, "USD")).toBe("");
+  });
+
+  it("is a plain decimal for a program, with nothing left out", () => {
+    expect(amountDecimal(1_250_00n, "USD")).toBe("1250");
+    expect(amountDecimal(12_50, "USD")).toBe("12.50");
+    expect(amountDecimal(-3_05, "EUR")).toBe("-3.05");
+    expect(amountDecimal(0, "USD")).toBe("0");
+    expect(amountDecimal(1250, "JPY")).toBe("1250");
   });
 
   it.each([

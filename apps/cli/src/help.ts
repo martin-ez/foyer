@@ -1,7 +1,8 @@
-import { optionsOfAll } from "./arguments.ts";
-import type { Option, Refusal, Root } from "./command.ts";
+import { type About, optionsOfAll } from "./arguments.ts";
+import type { Option, Refusal, Root, Topic } from "./command.ts";
 import { exitCodes } from "./failure.ts";
 import { everyCommand, type Found, roots } from "./roots.ts";
+import { topics } from "./topics.ts";
 
 const width = 80;
 
@@ -17,6 +18,8 @@ export function firstScreen(): string {
     `Look next
   foyer auth login          Connect this computer, if it isn't yet
   foyer <command> --help    What a command does, with examples and their answers
+  foyer help agents         How to work well in someone's household
+  foyer help <guide>        One of ${guides()}
   foyer help --all --json   Every command and option at once, for tools`,
     `Every command takes --json, to answer in JSON. Exit codes tell failures apart:
 ${fill(exitCodesInWords(), "  ")}`,
@@ -33,21 +36,24 @@ export function rootHelp({ name, does, about, commands }: Root): string {
       "Commands",
       commands.map((command) => [`foyer ${name} ${command.name.padEnd(longest)}`, command.does]),
     ),
-    about
-      .split("\n\n")
-      .map((paragraph) => wrap(paragraph))
-      .join("\n\n"),
+    paragraphs(about),
     `Look next\n  foyer ${name} <command> --help`,
   ].join("\n\n");
 }
 
-/** The help of a command: what it does, its options, examples with their answers, what can be
+/** A guide to something that several commands share. */
+export function topicHelp({ name, does, text }: Topic): string {
+  return [`foyer help ${name}`, wrap(does), paragraphs(text)].join("\n\n");
+}
+
+/** The help of a command: what it does, what it takes, its options, examples with their answers, what can be
  *  refused and what to do then, and related commands. */
 export function commandHelp({ command, path }: Found): string {
-  const { does, options, examples, refusals, related } = command;
+  const { does, takes, options, examples, refusals, related } = command;
   return [
-    `foyer ${path}`,
+    takes ? `foyer ${path} <${takes.name}>` : `foyer ${path}`,
     wrap(does),
+    ...(takes ? [listed("Takes", [[`<${takes.name}>`, takes.does]])] : []),
     listed(
       "Options",
       [...options, ...optionsOfAll].map((option) => [asTyped(option), option.does]),
@@ -73,20 +79,22 @@ export function allHelp(): string {
         .map(commandHelp),
     ].join(`\n\n${"-".repeat(width)}\n\n`),
   );
-  return [firstScreen(), ...perRoot].join(`\n\n${"-".repeat(width)}\n\n`);
+  return [firstScreen(), ...topics.map(topicHelp), ...perRoot].join(`\n\n${"-".repeat(width)}\n\n`);
 }
 
-/** Help as data for tools: all of it, or a root's or a command's part. */
-export function helpAsData(about: Root | Found | null): object {
+/** Help as data for tools: all of it, or a part. */
+export function helpAsData(about: About): object {
   if (about === null) {
     return {
       about: whatFoyerIs,
       exitCodes: { done: 0, ...exitCodes },
       optionsOfAll,
+      guides: topics,
       roots: roots.map(rootAsData),
     };
   }
-  return "path" in about ? commandAsData(about) : rootAsData(about);
+  if ("path" in about) return commandAsData(about);
+  return "commands" in about ? rootAsData(about) : about;
 }
 
 function rootAsData(root: Root): object {
@@ -96,8 +104,8 @@ function rootAsData(root: Root): object {
 }
 
 function commandAsData({ command, path }: Found): object {
-  const { does, options, examples, refusals, related } = command;
-  return { command: `foyer ${path}`, does, options, examples, refusals, related };
+  const { does, takes, options, examples, refusals, related } = command;
+  return { command: `foyer ${path}`, does, takes, options, examples, refusals, related };
 }
 
 function exitCodesInWords(): string[] {
@@ -134,6 +142,25 @@ function listed(title: string, rows: readonly (readonly [string, string])[]): st
 
 function indented(text: string): string {
   return text.replace(/^(?=.)/gm, "  ");
+}
+
+function guides(): string {
+  const names = topics.map(({ name }) => name).filter((name) => name !== "agents");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+function paragraphs(text: string): string {
+  return text
+    .split("\n\n")
+    .map((paragraph) =>
+      paragraph.startsWith("- ")
+        ? paragraph
+            .split("\n")
+            .map((point) => `- ${wrap(point.slice(2), "  ").trimStart()}`)
+            .join("\n")
+        : wrap(paragraph),
+    )
+    .join("\n\n");
 }
 
 function wrap(text: string, indent = ""): string {

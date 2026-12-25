@@ -3,12 +3,16 @@ import {
   countedFrom,
   countedIn,
   datesPassed,
+  dayOfMonthWords,
   endingBy,
   type Repeating,
   repeatCountLimit,
+  repeatUnits,
+  ruleWords,
   type SeriesRule,
   type Weekday,
   waysInMonth,
+  weekdayNames,
   weekdays,
   withDayTurned,
 } from "@foyer/shared/documents";
@@ -22,14 +26,7 @@ import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { countWords, dateInYear } from "../../household/date-words";
 import { useView } from "../../household/household-context";
-import {
-  comingWords,
-  dayOfMonthWords,
-  ruleWords,
-  units,
-  upperFirst,
-  weekdayNames,
-} from "../../household/repeat-words";
+import { comingWords, upperFirst } from "../../household/repeat-words";
 import { type Answer, Answers, type ClosesList } from "./answers";
 import { Stepper } from "./stepper";
 
@@ -74,7 +71,7 @@ export function CustomRepeat({
   const run = (how: (value: number) => Repeating) => (value: number | null) =>
     setRunning(value === null ? null : how(value));
   const unit = (frequency: SeriesRule["frequency"]) =>
-    `${units[frequency]}${rule.interval === 1 ? "" : "s"}`;
+    `${repeatUnits[frequency]}${rule.interval === 1 ? "" : "s"}`;
   const from = (isTick: boolean) => (isTick ? "the day it’s ticked" : "its date");
   const { until, count } = rule;
   const ends = until ? "on" : count ? "after" : "never";
@@ -159,7 +156,7 @@ export function CustomRepeat({
       <View style={styles.card}>
         <Part name="Every" isFirst>
           <Stepper
-            counts={`${units[rule.frequency]}s`}
+            counts={`${repeatUnits[rule.frequency]}s`}
             value={rule.interval}
             least={1}
             most={mostTimes}

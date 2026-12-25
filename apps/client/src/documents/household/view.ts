@@ -1,5 +1,4 @@
 import {
-  byPosition,
   type ChangedDate,
   type Clock,
   currentOccurrence,
@@ -8,13 +7,14 @@ import {
   documentRows,
   mentionsOf,
   type OccurrenceValue,
-  occurrenceOf,
+  occurrenceNow,
   type SeriesHistory,
+  spacesInOrder,
 } from "@foyer/shared/documents";
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { budgetSpaceOf, madeSpaces, type Rows } from "../sync/rows";
+import { budgetSpaceOf, type Rows } from "../sync/rows";
 import type { OpenDraft } from "./drafted";
 
 export type { Clock } from "@foyer/shared/documents";
@@ -119,19 +119,7 @@ export class HouseholdView implements DatedHousehold {
 
   /** The spaces people made, as the member ordered them, archived ones in their places too. */
   get everySpace(): Item[] {
-    return madeSpaces(this.rows)
-      .map((space) => ({
-        space,
-        id: space.id,
-        position: this.rows.spacePosition.get(space.id)?.position ?? "",
-      }))
-      .sort((one, other) =>
-        one.position === "" || other.position === ""
-          ? Number(one.position === "") - Number(other.position === "") ||
-            (one.id < other.id ? -1 : 1)
-          : byPosition(one, other),
-      )
-      .map(({ space }) => space);
+    return spacesInOrder(this.rows.item.values(), this.rows.spacePosition.values());
   }
 
   /** The ticks a task has. */
@@ -165,8 +153,8 @@ export class HouseholdView implements DatedHousehold {
   }
 
   /** The occurrence a tick on a task is for now: its own, or of what it's inside. */
-  occurrenceOf(item: Item, { today, timeZone }: Clock): string {
-    return occurrenceOf(this.#outwards(item), today, timeZone);
+  occurrenceOf(item: Item, clock: Clock): string {
+    return occurrenceNow(this, item, clock);
   }
 
   /** The ids of what a page is in, from the space down to the page itself, or null when some of it
@@ -181,15 +169,6 @@ export class HouseholdView implements DatedHousehold {
       if (at.space) return way;
     }
     return null;
-  }
-
-  *#outwards(item: Item): Iterable<{ item: Item; history: SeriesHistory }> {
-    const seen = new Set<string>();
-    for (let at: Item | undefined = item; at && !seen.has(at.id); at = this.item(at.parentId)) {
-      if (at.space) return;
-      seen.add(at.id);
-      yield { item: at, history: this.historyOf(at.id) };
-    }
   }
 }
 

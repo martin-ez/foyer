@@ -1,0 +1,199 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// An item, as the member the connection acts for sees it. A task, a page, an event, a bill and a
+// space are all items, with different things set. Every item is a document, which can hold lines and
+// other items. Whatever says nothing, such as an empty text or a false, is left out in JSON.
+message Item {
+  // A UUID version 7.
+  string id = 1;
+  // Its title, as plain text, or empty when it has none. The Inbox and the Budget go by those names.
+  string title = 2;
+  // What it's in, from its space down to the item that holds it. Empty for a space.
+  repeated Place in = 3;
+  // Whether everyone in the household sees it, or only the member.
+  bool shared = 4;
+  // Whether its space is archived, so nothing in it can change.
+  bool archived = 5;
+  // Whether it's a task, which can be ticked.
+  bool task = 6;
+  // Its tick, once the task is done on the date that `when` gives.
+  Tick done = 7;
+  // Whether it's a task still to do whose date has passed.
+  bool late = 8;
+  // When it is, or unset without a date. Something that repeats is on many dates, and this is one of
+  // them: on the calendar, the one that day shows, and anywhere else, the one it's on now.
+  When when = 9;
+  // How it repeats, or unset when it doesn't.
+  Repeat repeat = 10;
+  // For something that repeats, the day its rule has that one date on, such as "2026-12-22", which
+  // names the date even when it was moved.
+  string occurrence = 11;
+  // Whether its document holds anything.
+  bool holds_more = 12;
+  // The name of the icon someone picked for it, such as "bicycle", or empty.
+  string icon = 13;
+  // What only a space has.
+  Space space = 14;
+  // What only something in the Budget has.
+  BudgetItem budget = 15;
+}
+
+// An item that something is in.
+message Place {
+  string id = 1;
+  // As Item.title describes.
+  string title = 2;
+}
+
+// That a task is done.
+message Tick {
+  // The name of the member who ticked it.
+  string by = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+// When something is, as clocks in the connection's time zone show it.
+message When {
+  // The day it starts, such as "2026-12-22", or the day and the time, as "2026-12-22T19:00".
+  string starts = 1;
+  // Its last day, when it has more than one, or the day and the time it ends. Empty when it ends the
+  // day it starts, at no time given.
+  string ends = 2;
+  // The IANA time zone its times are fixed in, such as "America/New_York". Empty for times that stay
+  // as they're written wherever people are, and when it has no time.
+  string time_zone = 3;
+}
+
+// How something repeats.
+message Repeat {
+  // The rule, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU".
+  string rule = 1;
+  // The rule in words, such as "every Tuesday".
+  string words = 2;
+  // Whether a task's next date is counted from the day it's ticked, rather than from the last one.
+  bool after_tick = 3;
+}
+
+// What only a space has.
+message Space {
+  SpaceKind kind = 1;
+  // The name of its colour, such as "sage", or empty for the Inbox.
+  string colour = 2;
+  // Whether its document leaves out the tasks that are done.
+  bool hides_done = 3;
+}
+
+// What a space is.
+enum SpaceKind {
+  SPACE_KIND_UNSPECIFIED = 0;
+  // A space someone made.
+  SPACE_KIND_ORDINARY = 1;
+  // Where what the member captures lands. Only they see it.
+  SPACE_KIND_INBOX = 2;
+  // What the household earns, spends and owes, which BudgetService reads.
+  SPACE_KIND_BUDGET = 3;
+}
+
+// What only something in the Budget has. Its item's `when` is when it's next due. Amounts are in the
+// household's currency, as decimals such as "1250" or "12.50".
+message BudgetItem {
+  BudgetKind kind = 1;
+  // How much it comes to each time, or empty while nobody has said.
+  string amount = 2;
+  // How much it comes to in a month, which is nothing for a debt that's paid off.
+  string monthly = 3;
+  // Whether someone pays it by hand and ticks it, rather than it being paid automatically.
+  bool by_hand = 4;
+  // What a debt owes, once it has a statement.
+  Debt debt = 5;
+}
+
+// What something in the Budget is.
+enum BudgetKind {
+  BUDGET_KIND_UNSPECIFIED = 0;
+  // Money coming in, such as pay.
+  BUDGET_KIND_INCOME = 1;
+  // A bill or another cost, such as rent.
+  BUDGET_KIND_EXPENSE = 2;
+  // A payment towards a debt, such as a credit card.
+  BUDGET_KIND_DEBT = 3;
+  // A subscription, such as a streaming service.
+  BUDGET_KIND_SUBSCRIPTION = 4;
+  // A monthly limit for spending on something, such as groceries, or for saving.
+  BUDGET_KIND_BUDGET = 5;
+}
+
+// What a debt owes on a day, worked out from its last statement and the payments since. Amounts are
+// as BudgetItem's.
+message Debt {
+  // What's still owed at the end of the day.
+  string owed = 1;
+  // The yearly rate, as a percentage such as "19.9", or empty while nobody has said.
+  string rate = 2;
+  // The day of the statement it's worked out from.
+  string statement_on = 3;
+  // The month of the last payment, such as "2031-02", or empty when it can't be told.
+  string paid_off_in = 4;
+  // Whether the payments never pay it off, being less than the interest.
+  bool never_paid_off = 5;
+  // The interest still to pay until it's paid off, or empty when it can't be told.
+  string interest_left = 6;
+}
+
+// A line of a document that isn't an item: text, a heading, a bullet, a number or a picture.
+message Line {
+  // A UUID version 7.
+  string id = 1;
+  LineKind kind = 2;
+  // What it says, or a picture's caption, as one line of Markdown: **bold**, *italic*,
+  // [words](https://foyer.example), and [title](item:id) for a link to an item. A link to one that's
+  // gone, or that the member can't see, reads "Something private".
+  string text = 3;
+  // What only a picture has.
+  Picture picture = 4;
+}
+
+// What a line is.
+enum LineKind {
+  LINE_KIND_UNSPECIFIED = 0;
+  LINE_KIND_TEXT = 1;
+  LINE_KIND_HEADING = 2;
+  LINE_KIND_SMALL_HEADING = 3;
+  LINE_KIND_BULLET = 4;
+  LINE_KIND_NUMBER = 5;
+  // A picture, which LineService.GetPicture gives.
+  LINE_KIND_PICTURE = 6;
+}
+
+// The size of a picture, in pixels.
+message Picture {
+  int32 width = 1;
+  int32 height = 2;
+}
+
+// Something in a document: an item, or a line.
+message Row {
+  oneof row {
+    Item item = 1;
+    Line line = 2;
+  }
+}
+
+// An item opened: what its page shows.
+message Document {
+  Item item = 1;
+  // What it holds, in order.
+  repeated Row rows = 2;
+  // What was put on the calendar for it without being among its rows, the next first.
+  repeated Item coming_up = 3;
+  // What the event says in Google Calendar under its title, as plain text, or empty.
+  string google_description = 4;
+  // The items with a line that links to it, of those the member sees.
+  repeated Item mentioned_in = 5;
+  // How many done tasks its rows leave out, for a space that hides them.
+  int32 done_left_out = 6;
+}

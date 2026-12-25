@@ -27,6 +27,7 @@ async function thisComputer(): Promise<Surroundings> {
     print: (text) => process.stdout.write(`${text}\n`),
     note: (text) => process.stderr.write(`${text}\n`),
     kept: { read: readKept, write: writeKept, forget: () => rm(keptAt(), { force: true }) },
+    saveNew,
     openInBrowser,
     wait: (seconds) => sleep(seconds * 1000),
     now: Date.now,
@@ -57,6 +58,16 @@ async function writeKept(kept: Kept): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
   await rm(file, { force: true });
   await writeFile(file, `${JSON.stringify(kept, null, 2)}\n`, { mode: 0o600 });
+}
+
+async function saveNew(file: string, bytes: Uint8Array): Promise<boolean> {
+  try {
+    await writeFile(file, bytes, { flag: "wx" });
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") return false;
+    throw error;
+  }
 }
 
 async function readJson(file: string | URL): Promise<Record<string, unknown> | null> {

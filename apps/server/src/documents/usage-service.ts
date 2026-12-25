@@ -3,8 +3,9 @@ import type { ServiceImpl } from "@connectrpc/connect";
 import { limitsLiftAt, pictureStorageLimit } from "@foyer/shared/documents";
 import type { UsageService } from "@foyer/shared/gen/foyer/documents/v1/usage_pb";
 import { householdOfCall, signedInMember } from "../signed-in";
-import { freePlanLimits, readAccountUsage } from "../usage";
+import { type AccountUsage, freePlanLimits, readAccountUsage } from "../usage";
 import { connectionsShare, type ShareUsed } from "./connections";
+import type { Documents } from "./documents";
 import { dailyLiveLimit } from "./live";
 
 /** Tells any member how much of the free plan is used: the household's own counts of live updates,
@@ -19,18 +20,26 @@ export const usageService: ServiceImpl<typeof UsageService> = {
       readAccountUsage(now),
     ]);
     return {
-      requests: useOf(account.requests, freePlanLimits.requests),
-      saves: useOf(account.saves, freePlanLimits.saves),
-      reads: useOf(account.reads, freePlanLimits.reads),
-      storage: useOf(account.storage, freePlanLimits.storage),
-      pictures: { used: BigInt(own.pictures), limit: BigInt(pictureStorageLimit) },
-      liveUpdates: { used: BigInt(own.liveUpdates), limit: BigInt(dailyLiveLimit) },
-      connections: closestToItsLimit(own.connections),
+      ...limitsUsed(own, account),
       readAt: timestampFromMs(now),
       limitsLiftAt: timestampFromMs(limitsLiftAt(now)),
     };
   },
 };
+
+/** How much of each limit is used, of what the household counts itself and the whole account's
+ *  other numbers. One that couldn't be read is undefined. */
+export function limitsUsed(own: ReturnType<Documents["ownUse"]>, account: AccountUsage) {
+  return {
+    requests: useOf(account.requests, freePlanLimits.requests),
+    saves: useOf(account.saves, freePlanLimits.saves),
+    reads: useOf(account.reads, freePlanLimits.reads),
+    storage: useOf(account.storage, freePlanLimits.storage),
+    pictures: useOf(own.pictures, pictureStorageLimit),
+    liveUpdates: useOf(own.liveUpdates, dailyLiveLimit),
+    connections: closestToItsLimit(own.connections),
+  };
+}
 
 function closestToItsLimit(used: ShareUsed) {
   const parts = (["requests", "written", "read"] as const).map((part) => ({

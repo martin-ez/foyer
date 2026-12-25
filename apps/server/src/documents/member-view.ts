@@ -1,0 +1,254 @@
+import { dayIn } from "@foyer/shared";
+import {
+  type Clock,
+  currentOccurrence,
+  type DatedHousehold,
+  type DocumentRow,
+  documentRows,
+  mentionsOf,
+  type OccurrenceValue,
+  occurrenceNow,
+  type SeriesHistory,
+  spacesInOrder,
+  type TickedHousehold,
+} from "@foyer/shared/documents";
+import type { DebtStatement } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
+import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { finds } from "./act";
+import { type RowKindSent, type RowSent, rowsOfItem, rowsSeenBy } from "./rows";
+
+/** What the Budget holds instead of what's stored, such as with a draft laid over it. */
+export type BudgetHeld = { items: Item[]; lines: Line[]; statements: DebtStatement[] };
+
+/** The day it is now in a time zone, and that zone, or UTC for an empty one. */
+export function clockOf(timeZone: string): Clock {
+  const known = timeZone || "UTC";
+  return { today: dayIn(Date.now(), known), timeZone: known };
+}
+
+/** The household as one member sees it at a moment, read from its storage a part at a time, as each
+ *  is asked for. What they can't see isn't there, like what's deleted. */
+export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehold {
+  readonly memberId: string;
+  readonly clock: Clock;
+  readonly #sql: SqlStorage;
+  readonly #held: BudgetHeld | null;
+  readonly #items = new Map<string, Item | null>();
+  readonly #rows = new Map<string, readonly DocumentRow[]>();
+  readonly #ticks = new Map<string, readonly Tick[]>();
+  readonly #histories = new Map<string, SeriesHistory>();
+  readonly #names = new Map<string, string>();
+  #everySpace: readonly Item[] | undefined;
+  #currency: string | undefined;
+
+  constructor(sql: SqlStorage, memberId: string, clock: Clock, held: BudgetHeld | null = null) {
+    this.#sql = sql;
+    this.memberId = memberId;
+    this.clock = clock;
+    this.#held = held;
+    for (const item of held?.items ?? []) this.#items.set(item.id, item);
+  }
+
+  /** The same household on a day, with the Budget holding something else. */
+  withBudget(held: BudgetHeld, today = this.clock.today): MemberView {
+    return new MemberView(this.#sql, this.memberId, { ...this.clock, today }, held);
+  }
+
+  /** The rows of a kind that the member sees and `where` holds for, as `rowsSeenBy` takes it. */
+  read<Kind extends RowKindSent>(
+    kind: Kind,
+    where?: string,
+    ...values: SqlStorageValue[]
+  ): RowSent<Kind>[] {
+    return rowsSeenBy(this.#sql, this.memberId, kind, where, ...values);
+  }
+
+  /** An item or a space, or undefined when the member sees none with this id. */
+  item(id: string): Item | undefined {
+    if (id === "") return undefined;
+    const known = this.#items.get(id);
+    if (known !== undefined) return known ?? undefined;
+    const [found] = this.#noted(this.read("item", "items.id = ?2", id));
+    if (!found) this.#items.set(id, null);
+    return found;
+  }
+
+  /** A line, or undefined when the member sees none with this id. */
+  line(id: string): Line | undefined {
+    return this.read("line", "lines.id = ?2", id)[0];
+  }
+
+  /** Every space the member sees: their Inbox, those people made in the member's order, archived
+   *  ones in their places, and the Budget. */
+  get everySpace(): readonly Item[] {
+    if (!this.#everySpace) {
+      const spaces = this.#noted(this.read("item", "items.parent_id IS NULL"));
+      const of = (kind: SpaceKind) => spaces.filter(({ space }) => space?.kind === kind);
+      const made = spacesInOrder(spaces, this.read("spacePosition"));
+      this.#everySpace = [...of(SpaceKind.INBOX), ...made, ...of(SpaceKind.BUDGET)];
+    }
+    return this.#everySpace;
+  }
+
+  /** The spaces people made, in the member's order, without the archived ones. */
+  get spaces(): Item[] {
+    return this.everySpace.filter(
+      ({ space }) => space?.kind === SpaceKind.ORDINARY && !space.archived,
+    );
+  }
+
+  get budget(): Item {
+    return this.everySpace.find(({ space }) => space?.kind === SpaceKind.BUDGET) as Item;
+  }
+
+  get budgetHeld(): BudgetHeld {
+    if (this.#held) return this.#held;
+    const { id } = this.budget;
+    return {
+      items: this.#noted(this.read("item", "items.space_id = ?2 AND items.id != ?2", id)),
+      lines: this.read("line", "lines.space_id = ?2", id),
+      statements: this.read("debtStatement"),
+    };
+  }
+
+  /** The household's currency, or empty until it has one. */
+  get currency(): string {
+    this.#currency ??= this.read("household")[0]?.currency ?? "";
+    return this.#currency;
+  }
+
+  nameOf(memberId: string): string {
+    if (this.#names.size === 0) {
+      for (const { id, name } of this.read("member")) this.#names.set(id, name);
+    }
+    return this.#names.get(memberId) ?? "";
+  }
+
+  /** Everything with a date, for a calendar. */
+  dated(): DatedHousehold {
+    return this.#among(this.#noted(this.read("item", "items.starts != ''")));
+  }
+
+  /** The items whose parent an item is, whether or not they're rows of its document. */
+  inside(itemId: string): DatedHousehold {
+    return this.#among(this.#itemsIn(itemId));
+  }
+
+  /** The rows of an item's document, in order. */
+  rowsIn(itemId: string): readonly DocumentRow[] {
+    const known = this.#rows.get(itemId);
+    if (known) return known;
+    const lines = this.#holds(itemId)
+      ? this.#held?.lines.filter(({ parentId }) => parentId === itemId)
+      : this.read("line", "lines.parent_id = ?2", itemId);
+    const rows = documentRows(itemId, this.#itemsIn(itemId), lines ?? []);
+    this.#rows.set(itemId, rows);
+    return rows;
+  }
+
+  /** Whether an item's document holds anything. */
+  holdsMore({ id, googleDescription }: Item): boolean {
+    if (googleDescription !== "") return true;
+    if (this.#holds(id) || this.#rows.has(id)) return this.rowsIn(id).length > 0;
+    const inside = (table: string) =>
+      `SELECT 1 FROM ${table} WHERE parent_id = ?1 AND deleted_at IS NULL`;
+    return finds(this.#sql, `${inside("items")} UNION ALL ${inside("lines")}`, id);
+  }
+
+  /** What an item is in, from its space down to its parent. */
+  wayTo(item: Item): Item[] {
+    const way: Item[] = [];
+    for (let at = this.item(item.parentId); at && !way.includes(at); at = this.item(at.parentId)) {
+      way.unshift(at);
+    }
+    return way;
+  }
+
+  /** The items with a line that links to an item, but for itself. */
+  mentionsOf(itemId: string): Item[] {
+    const linking = "instr(lines.text, '](item:') > 0 AND instr(lines.text, ?2) > 0";
+    return mentionsOf(this.read("line", linking, itemId), itemId).flatMap(
+      (id) => this.item(id) ?? [],
+    );
+  }
+
+  ticksOf(itemId: string): readonly Tick[] {
+    const known = this.#ticks.get(itemId);
+    if (known) return known;
+    const ticks = rowsOfItem(this.#sql, itemId, "tick");
+    this.#ticks.set(itemId, ticks);
+    return ticks;
+  }
+
+  /** The tick a task has for now, or null while it's still to do, or for anything else. */
+  tickNow(item: Item): Tick | null {
+    if (!item.task || this.ticksOf(item.id).length === 0) return null;
+    const now = this.occurrenceOf(item);
+    return this.ticksOf(item.id).find(({ occurrence }) => occurrence === now) ?? null;
+  }
+
+  /** What became of single dates of something that repeats. */
+  historyOf(itemId: string): SeriesHistory {
+    const known = this.#histories.get(itemId);
+    if (known) return known;
+    const repeats = (this.item(itemId)?.repeat ?? "") !== "";
+    const history = repeats
+      ? {
+          changed: rowsOfItem(this.#sql, itemId, "occurrence"),
+          ticked: this.ticksOf(itemId).map(({ occurrence }) => occurrence),
+        }
+      : {};
+    this.#histories.set(itemId, history);
+    return history;
+  }
+
+  /** The date an item is on now, or null without one. */
+  currentOf(item: Item): OccurrenceValue | null {
+    const { today, timeZone } = this.clock;
+    return currentOccurrence(item, this.historyOf(item.id), today, timeZone);
+  }
+
+  /** The occurrence a tick on a task is for now: its own, or of what it's inside. */
+  occurrenceOf(item: Item): string {
+    return occurrenceNow(this, item, this.clock);
+  }
+
+  statementsOf(itemId: string): DebtStatement[] {
+    return this.#held
+      ? this.#held.statements.filter((statement) => statement.itemId === itemId)
+      : rowsOfItem(this.#sql, itemId, "debtStatement");
+  }
+
+  #among(items: Iterable<Item>): DatedHousehold {
+    return {
+      items,
+      spaces: this.spaces,
+      item: (id) => this.item(id),
+      historyOf: (id) => this.historyOf(id),
+      ticksOf: (id) => this.ticksOf(id),
+      occurrenceOf: (item) => this.occurrenceOf(item),
+    };
+  }
+
+  #itemsIn(itemId: string): Item[] {
+    if (this.#holds(itemId)) {
+      return this.#held?.items.filter(({ parentId }) => parentId === itemId) ?? [];
+    }
+    return this.#noted(this.read("item", "items.parent_id = ?2", itemId));
+  }
+
+  #holds(itemId: string): boolean {
+    return this.#held?.items.some(({ id }) => id === itemId) ?? false;
+  }
+
+  #noted(items: Item[]): Item[] {
+    return items.map((item) => {
+      const known = this.#items.get(item.id);
+      if (known) return known;
+      this.#items.set(item.id, item);
+      return item;
+    });
+  }
+}

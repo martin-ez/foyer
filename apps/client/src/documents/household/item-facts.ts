@@ -5,13 +5,13 @@ import {
   dayOf,
   isSpaceColour,
   movedTo,
+  oftenWords,
   shownIn,
   timeOf,
   type WhenValue,
 } from "@foyer/shared/documents";
 import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
-import { oftenWords } from "../budget/budget-words";
 import { factsOfKind } from "../budget/kinds";
 import type { Hue } from "../design/colours";
 import { type ItemIcon, itemIcons } from "../design/item-icons";

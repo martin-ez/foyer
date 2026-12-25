@@ -7,19 +7,10 @@ import type {
   StartLoginResponseJson,
 } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
 import { ApiFailure, addressOf, call, callWith, keyFor } from "./api.ts";
-import type { Answer, Command, Refusal, Root } from "./command.ts";
+import type { Answer, Command, Root } from "./command.ts";
 import { Failure } from "./failure.ts";
+import { notConnected, shareUsedUp } from "./refusals.ts";
 import type { Kept, Surroundings } from "./surroundings.ts";
-
-const notConnected: Refusal = {
-  when: "This computer isn't connected, or its connection was removed or unused for 90 days",
-  whatToDo: "Connect it with foyer auth login.",
-};
-
-const shareUsedUp: Refusal = {
-  when: "The programs connected to Foyer have used up their share of today",
-  whatToDo: "Stop, and try again at the time it gives. Until then every try is refused.",
-};
 
 const login: Command = {
   name: "login",

@@ -1,5 +1,5 @@
 # How do the apps and the backend talk to each other?
-Decided in #6, #22, #62, #917, #1038, #1045, #1051, #1053, #1059, #1246, #1247 and #1056
+Decided in #6, #22, #62, #917, #1038, #1045, #1051, #1053, #1059, #1060, #1246, #1247 and #1056
 
 **Applies when:** adding or changing a message, field or call that the apps, the command line or the backend send or store, or deciding how one of them asks the backend for something or changes household data.
 
@@ -14,6 +14,7 @@ Decided in #6, #22, #62, #917, #1038, #1045, #1051, #1053, #1059, #1246, #1247 a
   - The one exception is a capture from an iOS Shortcut, `foyer.capture.v1.CaptureService.Capture`, which the household turns into a change as if the member's device had pushed it (`how-does-capture-work.md`).
 - **Connected programs, such as the command line, have an API of their own,** `foyer.api.v1`: a Connect service for each root of the command line, with a call for each of its commands, such as `foyer.api.v1.AuthService.GetStatus` for `foyer auth status`. It takes a connection's key, never a session, and answers plain JSON too (`how-do-people-sign-in.md`, `how-does-the-command-line-work.md`).
   - A call without a key that works fails as unauthenticated. Once the connections' share of the day, or the household's own limit, is used up, it fails as resource exhausted, with `Retry-After`.
+  - It says how things are to the member it acts for, such as a title, a date it's on now and a sum, rather than the rows the apps sync. What the member can't see is as if it didn't exist, with the same answer for both.
   - A call that changes something is one action, which the household applies as if the member's device had sent it. #1061 builds the first ones.
 - **What only the owner's scripts ask for** is plain JSON over HTTP, with the `RESTORE_TOKEN` secret, and not a contract, since the scripts and the backend change together: `POST /restore` and `POST /copy`. Each answers one short step, which the script asks for again until it's done.
 - **Pictures' files are fetched from web addresses,** `GET /new/pictures/<picture_id>/thumbnail` and `/picture`, with the session's cookie on the web or its bearer token on the iPad: the one exception to calls using Connect. They answer the JPEG with `Cache-Control: private, max-age=31536000, immutable`, and 404 when there's no such picture or the member sees no line that shows it. Uploading them is a call, `foyer.documents.v1.PictureService.Upload {picture_id, picture, thumbnail}`, in binary (`where-are-pictures-kept.md`).
