@@ -28,7 +28,7 @@ afterEach(async () => {
   await reset();
 });
 
-const codeIn = (written: string) => /[A-Z]{4}-[A-Z]{4}/.exec(written)?.[0] ?? "";
+const codeIn = (written: string) => /^ +([A-Z]{4}-[A-Z]{4})$/m.exec(written)?.[1] ?? "";
 
 const addressIn = (written: string) =>
   /https:[^\s"]+[?&]client_id=[^\s"]+/.exec(written)?.[0] ?? "";
