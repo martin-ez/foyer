@@ -1,4 +1,5 @@
 import {
+  canRepeat,
   dayOf,
   endingOn,
   lastDayOf,
@@ -25,18 +26,20 @@ import { TimePicker } from "./time-picker";
 type Field = "date" | "time" | "lastDay" | "repeat";
 
 /** When the item or the line `id` is: its date, time, last day and repeats, each with its value at
- *  the top, and below them what changes the one that's open. */
+ *  the top, and below them what changes the one that's open. Something that can't repeat has no
+ *  repeats there. */
 export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue | null; hue: Hue }) {
   const editor = useEditor();
   const { today, timeZone } = useClock();
   const styles = useStyles();
-  const [open, setOpen] = useState<Field>("date");
+  const [picked, setPicked] = useState<Field>("date");
   const panel = useRef<HostInstance>(null);
   const closesList = useRef<(() => void) | null>(null);
-  const repeating = useView((view) => {
+  const { repeating, mayRepeat } = useView((view) => {
     const item = view.item(of);
-    return item ? repeatingOf(item) : null;
+    return { repeating: item ? repeatingOf(item) : null, mayRepeat: !item || canRepeat(item) };
   });
+  const open = picked === "repeat" && !mayRepeat ? "date" : picked;
   const shown = when && { ...when, ...shownIn(when, timeZone) };
   const first = shown && dayOf(shown.starts);
   const last = shown && lastDayOf(shown);
@@ -59,13 +62,15 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
       value: !last ? "None" : isOverDays ? shortDayWords(last, today) : "Same day",
       isSet: isOverDays,
     },
-    {
+  ];
+  if (mayRepeat) {
+    fields.push({
       id: "repeat",
       name: "Repeats",
       value: shortRepeatWords(repeating),
       isSet: repeating !== null,
-    },
-  ];
+    });
+  }
   return (
     <View
       ref={panel}
@@ -84,7 +89,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
               isSet={isSet}
               isOpen={open === id}
               hue={hue}
-              onPress={() => setOpen(id)}
+              onPress={() => setPicked(id)}
             />
           ))}
         </View>

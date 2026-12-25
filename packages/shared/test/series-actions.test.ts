@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
   type ChangedDate,
   type ChangeValue,
+  canRepeat,
   changeLaterOnes,
   documentRows,
   isId,
@@ -211,6 +212,14 @@ describe("making one date an item of its own", () => {
     expect(ownItem(weekly, changed, "2026-12-15", []).changes).toMatchObject([
       { value: { when: at("2026-12-17T10:00"), occurrence: "2026-12-15" } },
     ]);
+  });
+
+  it("can't repeat, though what it's from can", () => {
+    const [made] = ownItem(weekly, [], "2026-12-15", []).changes;
+    if (made?.case !== "itemCreate") throw new Error("It made no item");
+
+    expect(canRepeat(made.value)).toBe(false);
+    expect(canRepeat(weekly)).toBe(true);
   });
 });
 
