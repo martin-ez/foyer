@@ -12,6 +12,7 @@ import {
   openApp,
   openMenu,
   type PageConnection,
+  reopenWithTextOf,
   rowOf,
   stopTyping,
   tapIn,
@@ -299,6 +300,33 @@ test("Undo in the toolbar takes back one thing at a time, and the keyboard stays
   await expect(await fieldOf(page, "Oil the shears")).toBeFocused();
   await expect(page.getByText("Rake the leaves")).toHaveCount(0);
 });
+
+test(
+  "in the largest text on a phone, the toolbar is whole over an open panel",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Today");
+    await rowOf(page, "Boiler service").click();
+    await expect(titleOf(page, "Boiler service")).toBeVisible();
+    await untilNothingMoves(page);
+    await tapIn(page, "Boiler service");
+    const toolbar = page.getByRole("toolbar", { name: "Tools" });
+    const menu = await page.getByRole("button", { name: "Back to Today" }).first().boundingBox();
+    for (const [tool, panel] of [
+      [/^Type: /, "Type"],
+      [/^Date: /, "Date"],
+      [/^Space: /, "Space"],
+    ] as const) {
+      await page.getByRole("button", { name: tool }).click();
+      await expect(page.getByRole("dialog", { name: panel })).toBeInViewport({ ratio: 1 });
+      await untilNothingMoves(page);
+      await expect(toolbar).toBeInViewport({ ratio: 1 });
+      const { y = 0 } = (await toolbar.boundingBox()) ?? {};
+      expect(y).toBeGreaterThanOrEqual((menu?.y ?? 0) + (menu?.height ?? 0));
+      await saveScreenshot(page, testInfo, `largest-text-${panel.toLowerCase()}-panel`);
+    }
+  },
+);
 
 test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
   page,

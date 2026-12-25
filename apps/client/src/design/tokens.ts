@@ -292,6 +292,10 @@ const kinds = {
 /** A kind of words. */
 export type TextKind = keyof typeof kinds;
 
+/** The smallest a name gets for its longest word to fit on a line, however large the person has text
+ *  set: as small as the smallest words are for most people. */
+export const leastName = kinds.detail.size * gabarito.grown;
+
 /** Where words can be on a wide screen: on a column, whose titles are larger, or in the list of the
  *  places and the spaces beside the columns, whose rows are smaller. */
 export type Beside = "column" | "sidebar";

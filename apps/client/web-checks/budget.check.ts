@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { sizes, spacing } from "../src/design/tokens";
 import {
+  brokenWords,
   bundleBuildTimeout,
   fingerOn,
   goTo,
@@ -161,6 +162,20 @@ test(
     await finger.slideTo(x, y - 150);
     await finger.up();
     await expect(another).toBeInViewport({ ratio: 1 });
+  },
+);
+
+test(
+  "in the largest text on a phone, titles and names break only between words",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Budget");
+    await goInto(page, "Expenses");
+    expect(await brokenWords(titleOf(page, "Expenses"))).toEqual([]);
+    const names = page.getByRole("heading", { level: 3 });
+    await expect(names.first()).toBeVisible();
+    for (const name of await names.all()) expect(await brokenWords(name)).toEqual([]);
+    await saveScreenshot(page, testInfo, "expenses-largest-text");
   },
 );
 

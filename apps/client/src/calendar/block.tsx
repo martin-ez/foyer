@@ -3,11 +3,12 @@ import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
-import { BlockRing, OutsideArrow } from "../design/marks";
+import { BlockRing, OutsideArrow, outsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { Hatching, onlyShown } from "../design/only-shown";
 import { useTicking } from "../design/ticking";
 import { clipped, keepsCaret, opensWithEnter, unseen } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext, useIsOpened } from "../frame/parts";
@@ -23,6 +24,7 @@ import type { Holds } from "./holding";
 const shortestBlock = 24;
 const edgeTall = 9;
 const edgeForFinger = 14;
+const tickWide = 16;
 
 /** How much of something stays in sight where it was, while someone holds it. */
 export const whileHeld = 0.3;
@@ -66,7 +68,7 @@ export const BlockOf = memo(function BlockOf({
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
-  const { colours, grow, sizes } = useDesign();
+  const { colours, grow, sizes, spacing } = useDesign();
   const styles = useStyles();
   const isOpened = useIsOpened(id, place);
   const at: At = { paper, id, parentId, isTitle: false };
@@ -131,38 +133,55 @@ export const BlockOf = memo(function BlockOf({
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View style={[styles.words, !small && styles.wide]}>
-        {task ? (
-          <Pressable
-            role="button"
-            aria-label={`${pen ? "Untick" : "Tick"} ${name || "No name"}`}
-            {...keepsCaret}
-            onPress={() => editor.tick(id, block.occurrence, pen === null)}
-            style={styles.tick}
-          >
-            <BlockRing hue={hue} ticking={ticking.motion} {...(pen ? { tickedBy: pen } : {})} />
-          </Pressable>
-        ) : null}
-        <View style={isNamed ? styles.typed : styles.name}>
-          <View aria-hidden style={styles.drawn}>
-            <ItemName
-              ref={parts.name}
-              name={says}
-              kind="atHour"
-              ticking={ticking}
-              pale={isToCome}
-              {...(isNamed ? { nameless: "What is it?" } : {})}
-              {...(pen ? { tickedBy: pen } : {})}
-            />
-          </View>
-          {isNamed ? (
-            <TypingField at={at} shown={says} kind="atHour" label={task ? "Task" : "Name"} />
-          ) : null}
-        </View>
-      </View>
-      <Words kind="hours" aria-hidden numberOfLines={1} style={styles.hours}>
-        {isNamed ? hoursWords(block.at, minutes) : block.hours}
-      </Words>
+      <WholeWords
+        words={says}
+        kind="atHour"
+        isTyped={isNamed}
+        isSaid
+        aside={task ? grow(tickWide) + spacing.close : 0}
+        style={[styles.flow, small && styles.smallFlow]}
+      >
+        {(shown) => (
+          <>
+            <View style={[styles.words, !small && styles.wide]}>
+              {task ? (
+                <Pressable
+                  role="button"
+                  aria-label={`${pen ? "Untick" : "Tick"} ${name || "No name"}`}
+                  {...keepsCaret}
+                  onPress={() => editor.tick(id, block.occurrence, pen === null)}
+                  style={styles.tick}
+                >
+                  <BlockRing
+                    hue={hue}
+                    ticking={ticking.motion}
+                    {...(pen ? { tickedBy: pen } : {})}
+                  />
+                </Pressable>
+              ) : null}
+              <View style={isNamed ? styles.typed : styles.name}>
+                <View aria-hidden style={styles.drawn}>
+                  <ItemName
+                    ref={parts.name}
+                    name={shown}
+                    kind="atHour"
+                    ticking={ticking}
+                    pale={isToCome}
+                    {...(isNamed ? { nameless: "What is it?" } : {})}
+                    {...(pen ? { tickedBy: pen } : {})}
+                  />
+                </View>
+                {isNamed ? (
+                  <TypingField at={at} shown={says} kind="atHour" label={task ? "Task" : "Name"} />
+                ) : null}
+              </View>
+            </View>
+            <Words kind="hours" aria-hidden numberOfLines={1} style={styles.hours}>
+              {isNamed ? hoursWords(block.at, minutes) : block.hours}
+            </Words>
+          </>
+        )}
+      </WholeWords>
       {!isToCome && !isNamed ? <View aria-hidden style={styles.edge} /> : null}
     </View>
   );
@@ -190,7 +209,7 @@ export const EventBlock = memo(function EventBlock({
   isOpen: boolean;
   onOpen: (place: string) => void;
 }) {
-  const { sizes } = useDesign();
+  const { grow, sizes, spacing } = useDesign();
   const styles = useStyles();
   const height = useTall(minutes);
   const small = height < sizes.shortBlock;
@@ -211,17 +230,29 @@ export const EventBlock = memo(function EventBlock({
       ]}
     >
       <Hatching />
-      <View style={[styles.words, !small && styles.wide]}>
-        <View style={styles.arrow}>
-          <OutsideArrow tone="label" />
-        </View>
-        <Words kind="onlyShown" style={styles.name}>
-          {name || "No name"}
-        </Words>
-      </View>
-      <Words kind="hours" numberOfLines={1} style={styles.hours}>
-        {from && !small ? `${hours} · ${from}` : hours}
-      </Words>
+      <WholeWords
+        words={name || "No name"}
+        kind="onlyShown"
+        isSaid
+        aside={grow(outsideArrow) + spacing.close}
+        style={[styles.flow, small && styles.smallFlow]}
+      >
+        {(shown) => (
+          <>
+            <View style={[styles.words, !small && styles.wide]}>
+              <View style={styles.arrow}>
+                <OutsideArrow tone="label" />
+              </View>
+              <Words kind="onlyShown" style={styles.name}>
+                {shown}
+              </Words>
+            </View>
+            <Words kind="hours" numberOfLines={1} style={styles.hours}>
+              {from && !small ? `${hours} · ${from}` : hours}
+            </Words>
+          </>
+        )}
+      </WholeWords>
     </Pressable>
   );
 }, isSame);
@@ -256,6 +287,8 @@ export function HeldBlock({
       aria-hidden
       style={[
         styles.block,
+        styles.flow,
+        small && styles.smallFlow,
         styles.held,
         clipped,
         small && styles.small,
@@ -317,21 +350,22 @@ const outlined = { outlineStyle: "solid", outlineOffset: -1 } as const;
 const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   block: {
     position: "absolute",
-    flexDirection: "column",
-    flexWrap: "wrap",
-    alignContent: "flex-start",
-    columnGap: spacing.beside,
     paddingVertical: spacing.aboveBlock - lines.hair,
     paddingHorizontal: spacing.besideBlock - lines.hair,
     borderWidth: lines.hair,
     borderRadius: radii.block,
     userSelect: "none",
   },
-  small: {
-    flexDirection: "row",
-    paddingVertical: spacing.aboveShortBlock - lines.hair,
-    columnGap: spacing.close,
+  small: { paddingVertical: spacing.aboveShortBlock - lines.hair },
+  flow: {
+    height: "100%",
+    flexDirection: "column",
+    flexWrap: "wrap",
+    alignContent: "flex-start",
+    columnGap: spacing.beside,
+    pointerEvents: "box-none",
   },
+  smallFlow: { flexDirection: "row", columnGap: spacing.close },
   named: {
     zIndex: 1,
     userSelect: "auto",

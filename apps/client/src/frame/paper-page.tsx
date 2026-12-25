@@ -19,6 +19,7 @@ import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
 import { useTicking } from "../design/ticking";
 import { fromCorner, keepsCaret, scrollsDown } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { Bar } from "./bar";
 import { useColumn } from "./column";
@@ -95,24 +96,35 @@ export function PlaceTitle({
   const styles = useStyles();
   return (
     <View style={styles.placeTitle}>
-      <View
-        ref={(view) => {
-          parts.title.name = view && elementOf(view);
-          parts.heading = parts.title.name;
-        }}
-        role="heading"
-        aria-level={1}
-        tabIndex={-1}
-        style={[styles.quiet, fromCorner, field !== undefined && styles.whole]}
+      <WholeWords
+        words={name}
+        kind="placeTitle"
+        isTyped={field !== undefined}
+        style={styles.nameAndBeside}
       >
-        <View aria-hidden={field ? true : undefined} style={styles.under}>
-          <Words kind="placeTitle" tone={name === "" ? "faint" : "ink"}>
-            {name || nameless}
-          </Words>
-        </View>
-        {field}
-      </View>
-      {beside ? <Words kind="besideTitle">{beside}</Words> : null}
+        {(shown) => (
+          <>
+            <View
+              ref={(view) => {
+                parts.title.name = view && elementOf(view);
+                parts.heading = parts.title.name;
+              }}
+              role="heading"
+              aria-level={1}
+              tabIndex={-1}
+              style={[styles.quiet, fromCorner, field !== undefined && styles.whole]}
+            >
+              <View aria-hidden={field ? true : undefined} style={styles.under}>
+                <Words kind="placeTitle" tone={name === "" ? "faint" : "ink"}>
+                  {shown || nameless}
+                </Words>
+              </View>
+              {field}
+            </View>
+            {beside ? <Words kind="besideTitle">{beside}</Words> : null}
+          </>
+        )}
+      </WholeWords>
     </View>
   );
 }
@@ -206,20 +218,26 @@ export function ItemPage({
           tabIndex={-1}
           style={[styles.itemName, styles.quiet]}
         >
-          <View aria-hidden={field ? true : undefined} style={styles.under}>
-            <ItemName
-              ref={(view) => {
-                parts.title.name = view && elementOf(view);
-              }}
-              name={name}
-              kind="itemTitle"
-              ticking={ticking}
-              pencilled={pencilled}
-              {...(nameless ? { nameless } : {})}
-              {...(tickedBy ? { tickedBy } : {})}
-            />
-          </View>
-          {field}
+          <WholeWords words={name} kind="itemTitle" isTyped={field !== undefined}>
+            {(shown) => (
+              <>
+                <View aria-hidden={field ? true : undefined} style={styles.under}>
+                  <ItemName
+                    ref={(view) => {
+                      parts.title.name = view && elementOf(view);
+                    }}
+                    name={shown}
+                    kind="itemTitle"
+                    ticking={ticking}
+                    pencilled={pencilled}
+                    {...(nameless ? { nameless } : {})}
+                    {...(tickedBy ? { tickedBy } : {})}
+                  />
+                </View>
+                {field}
+              </>
+            )}
+          </WholeWords>
         </View>
       </View>
       <View ref={fading} style={styles.rest}>
@@ -364,13 +382,12 @@ const useStyles = stylesFrom(({ beside, grow, sizes, spacing }) => ({
     marginHorizontal: "auto",
     paddingHorizontal: beside.aroundWords,
   },
-  placeTitle: {
+  placeTitle: { paddingHorizontal: spacing.page, paddingBottom: spacing.heading },
+  nameAndBeside: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "baseline",
     columnGap: spacing.beside,
-    paddingHorizontal: spacing.page,
-    paddingBottom: spacing.heading,
   },
   whole: { width: "100%" },
   quiet: { maxWidth: "100%", outlineWidth: 0 },

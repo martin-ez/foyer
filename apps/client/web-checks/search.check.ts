@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { beside } from "../src/design/tokens";
 import {
   bundleBuildTimeout,
   fingerOn,
@@ -9,14 +10,16 @@ import {
   openApp,
   openMenu,
   type PageConnection,
+  reopenWithTextOf,
   rowOf,
   stopTyping,
   titleOf,
   untilNothingMoves,
 } from "./app";
-import { oneViewport } from "./browser";
+import { oneViewport, onlyPhone, onlyWide } from "./browser";
 import { addPictures, picturesOn } from "./photos";
 import { saveScreenshot } from "./screenshot";
+import { showTouchKeyboard } from "./touch-keyboard";
 
 let connection: PageConnection;
 
@@ -52,6 +55,41 @@ test("search shows what was opened lately, says when it finds nothing, and close
   await expect(search).toBeHidden();
   await expect(titleOf(page, "Today")).toBeVisible();
 });
+
+test(
+  "search fills the room over a keyboard on a wide screen",
+  { tag: onlyWide },
+  async ({ page }, testInfo) => {
+    const search = await openSearch(page);
+    const keyboardHeight = 340;
+    await showTouchKeyboard(page, keyboardHeight);
+    const { height: window = 0 } = page.viewportSize() ?? {};
+    const over = window - keyboardHeight;
+    const heightOfCard = async () => (await search.boundingBox())?.height ?? 0;
+    await expect.poll(heightOfCard, { intervals: [100] }).toBeLessThan(over);
+    expect(await heightOfCard()).toBe(over - 2 * beside.edge);
+    await saveScreenshot(page, testInfo, "search-over-keyboard");
+  },
+);
+
+test(
+  "a word too long for a phone's largest text ends in dots, and screen readers say all of it",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    const name = "Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz";
+    await reopenWithTextOf(page, 32, "Today");
+    const search = await openSearch(page);
+    await page.keyboard.type(name);
+    await search.getByRole("button", { name: /^Add “/ }).click();
+    await expect(search).toBeHidden();
+    await openSearch(page);
+    await page.keyboard.type(name.slice(0, 11));
+    const found = search.getByRole("link");
+    await expect(found.getByText(/^Rindfleisch.*…$/)).toBeVisible();
+    await expect(found).toHaveAccessibleName(new RegExp(`^${name}[^…]*$`));
+    await saveScreenshot(page, testInfo, "search-long-word-largest-text");
+  },
+);
 
 test("search finds a page where it lives, which the keyboard can pick", {
   tag: oneViewport,

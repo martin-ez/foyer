@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { menuOf, type Point, rowOf, untilNothingMoves } from "./app";
+import { menuOf, openMenu, type Point, rowOf, untilNothingMoves } from "./app";
 import type { DayWords } from "./days";
 
 /** How tall an hour is where days stand side by side, in points. */
@@ -7,8 +7,9 @@ export const hourTall = 50;
 
 const firstHour = 7;
 
-/** Opens the Calendar from the menu beside it, on this week. */
+/** Opens the Calendar from the menu, on this week. */
 export async function openCalendar(page: Page) {
+  await openMenu(page);
   await menuOf(page).getByRole("button", { name: "Calendar" }).click();
   await expect(page.getByRole("button", { name: "The week after" })).toBeVisible();
   await untilNothingMoves(page);

@@ -6,6 +6,7 @@ import { KindSquare } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { Picture } from "../design/picture";
 import { opensWithEnter } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { useClock } from "../household/clock";
@@ -65,19 +66,23 @@ const OpensKind = memo(function OpensKind({
       <View style={styles.square}>
         <KindSquare hue={hue} size={14} />
       </View>
-      <View style={styles.words}>
-        <View ref={title} style={styles.name}>
-          <Words kind="heading">{name}</Words>
-        </View>
-        <View style={styles.sum}>
-          <MoneyAndShare
-            sum={sum}
-            kind="besideHeading"
-            after={sum.was === null ? " a month" : ""}
-          />
-          <Picture icon="next" size={14} line="leading" tone="faint" />
-        </View>
-      </View>
+      <WholeWords words={name} kind="heading" style={styles.words}>
+        {(shown) => (
+          <>
+            <View ref={title} style={styles.name}>
+              <Words kind="heading">{shown}</Words>
+            </View>
+            <View style={styles.sum}>
+              <MoneyAndShare
+                sum={sum}
+                kind="besideHeading"
+                after={sum.was === null ? " a month" : ""}
+              />
+              <Picture icon="next" size={14} line="leading" tone="faint" />
+            </View>
+          </>
+        )}
+      </WholeWords>
     </Pressable>
   );
 });

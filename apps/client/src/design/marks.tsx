@@ -208,11 +208,14 @@ const tabs = {
   swatch: { width: 18, height: 27, round: 1.5 },
 };
 
+/** How wide the small arrow of what people change outside Foyer is, in points. */
+export const outsideArrow = 11;
+
 /** The small arrow of what people change outside Foyer, in the colour `tone` names. */
 export function OutsideArrow({ tone }: { tone: "ink" | "strong" | "label" }) {
   const { colours, grow } = useDesign();
   return (
-    <Drawing width={grow(11)} height={grow(11)} box={[12, 12]}>
+    <Drawing width={grow(outsideArrow)} height={grow(outsideArrow)} box={[12, 12]}>
       <Path d="M4 2.5h5.5V8M9.3 2.7L2.5 9.5" stroke={colours[tone]} strokeWidth={lines.outside} />
     </Drawing>
   );

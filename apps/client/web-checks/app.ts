@@ -299,3 +299,21 @@ export async function untilNothingMoves(page: Page) {
     }
   }, framesStill);
 }
+
+/** The words of `thing` that a line breaks inside of. */
+export async function brokenWords(thing: Locator): Promise<string[]> {
+  return thing.evaluate((element) => {
+    const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const broken: string[] = [];
+    while (texts.nextNode()) {
+      const text = texts.currentNode as Text;
+      for (const { 0: word, index } of text.data.matchAll(/\S+/g)) {
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        if (new Set([...range.getClientRects()].map(({ top }) => top)).size > 1) broken.push(word);
+      }
+    }
+    return broken;
+  });
+}

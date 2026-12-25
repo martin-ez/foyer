@@ -11,6 +11,7 @@ import { ItemMark, SpaceMarkInRow, SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import type { Details } from "./details";
 import { useFrame } from "./frame-context";
@@ -89,14 +90,18 @@ export function ItemRow({
       >
         <ItemMark ref={markView} mark={mark} hue={hue} ticking={ticking.motion} {...ticked} />
         <View style={styles.words}>
-          <ItemName
-            ref={nameView}
-            name={name}
-            kind="item"
-            marked={marked}
-            ticking={ticking}
-            {...ticked}
-          />
+          <WholeWords words={name} kind="item">
+            {(shown) => (
+              <ItemName
+                ref={nameView}
+                name={shown}
+                kind="item"
+                marked={shown === name ? marked : undefined}
+                ticking={ticking}
+                {...ticked}
+              />
+            )}
+          </WholeWords>
           {said?.words ? <SaidLine {...said} /> : null}
           {details ? <DetailsLine {...details} /> : null}
         </View>
@@ -136,7 +141,9 @@ export function TickedRow({
       <View style={styles.row}>
         <ItemMark mark={{ kind: "ring" }} hue={hue} ticking={ticking.motion} {...ticked} />
         <View style={styles.words}>
-          <ItemName name={name} kind="item" ticking={ticking} {...ticked} />
+          <WholeWords words={name} kind="item">
+            {(shown) => <ItemName name={shown} kind="item" ticking={ticking} {...ticked} />}
+          </WholeWords>
           <DetailsLine {...details} />
         </View>
       </View>
@@ -176,9 +183,13 @@ export function SpaceRow({
     <Pressable role="link" onPress={onOpen} {...opensWithEnter(onOpen)} style={styles.row}>
       <SpaceMarkInRow icon={icon} hue={hue} />
       <View style={styles.words}>
-        <Words kind="item">
-          <MarkedWords words={name} marked={marked} />
-        </Words>
+        <WholeWords words={name} kind="item">
+          {(shown) => (
+            <Words kind="item">
+              <MarkedWords words={shown} marked={shown === name ? marked : undefined} />
+            </Words>
+          )}
+        </WholeWords>
         {said?.words ? <SaidLine {...said} /> : null}
         <Words kind="detail">{says}</Words>
       </View>

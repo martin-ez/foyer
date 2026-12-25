@@ -1,10 +1,11 @@
 import { type DatedItem, datesBetween, holdsOn } from "@foyer/shared";
 import { use, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { stylesFrom } from "../design/design";
+import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
-import { OutsideArrow } from "../design/marks";
+import { OutsideArrow, outsideArrow } from "../design/marks";
 import { Hatching, onlyShown } from "../design/only-shown";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { PlacePage } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
@@ -78,24 +79,35 @@ function EventRow({
   isOpen: boolean;
   onOpen: (place: string) => void;
 }) {
+  const { grow, lines, spacing } = useDesign();
   const styles = useStyles();
+  const around = 2 * (spacing.beside + lines.hair);
   return (
-    <Pressable
-      role="button"
-      aria-label={spoken}
-      aria-expanded={isOpen}
-      onPress={() => onOpen(place)}
-      style={styles.event}
+    <WholeWords
+      words={name || "No name"}
+      kind="tool"
+      isSaid
+      aside={around + grow(outsideArrow) + spacing.beside}
     >
-      <Hatching />
-      <View style={styles.arrow}>
-        <OutsideArrow tone="label" />
-      </View>
-      <View style={styles.words}>
-        <Words kind="tool">{name || "No name"}</Words>
-        <Dotted kind="detail">{says}</Dotted>
-      </View>
-    </Pressable>
+      {(shown) => (
+        <Pressable
+          role="button"
+          aria-label={spoken}
+          aria-expanded={isOpen}
+          onPress={() => onOpen(place)}
+          style={styles.event}
+        >
+          <Hatching />
+          <View style={styles.arrow}>
+            <OutsideArrow tone="label" />
+          </View>
+          <View style={styles.words}>
+            <Words kind="tool">{shown}</Words>
+            <Dotted kind="detail">{says}</Dotted>
+          </View>
+        </Pressable>
+      )}
+    </WholeWords>
   );
 }
 
