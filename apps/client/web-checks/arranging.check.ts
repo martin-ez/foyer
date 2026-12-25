@@ -86,7 +86,7 @@ test("a line held on Today stays when it's dropped on the list, and goes to anot
   await untilNothingMoves(page);
   const finger = await holdingFingerOn(page);
   const from = await middleOf(page, plumber);
-  await finger.hold(from);
+  await finger.hold(from, plumber);
   await finger.drag({ x: from.x, y: from.y - 160 }, 320);
   await finger.lift();
   const tools = page.getByRole("toolbar", { name: "Chosen lines" });
@@ -96,7 +96,7 @@ test("a line held on Today stays when it's dropped on the list, and goes to anot
   const saidOnceDropped = await page.getByRole("status").textContent();
   expect(saidOnceDropped).toBe("");
 
-  await finger.hold(await middleOf(page, plumber));
+  await finger.hold(await middleOf(page, plumber), plumber);
   await finger.lift();
   await expect(tools.getByText("1 selected")).toBeVisible();
   const other = await middleOf(page, books);
