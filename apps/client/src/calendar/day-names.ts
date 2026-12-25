@@ -31,6 +31,19 @@ export function dayNamesIn(
   return { letters: 1, isAbove: true };
 }
 
+/** What days say of how many tasks each has to do, all in the same way, with `room` for each: that
+ *  they're to do, or only how many once that doesn't fit on one of them. A day without any says
+ *  nothing. */
+export function toDoIn(
+  counts: readonly number[],
+  room: number,
+  { inWeek }: Pick<Design["text"], "inWeek">,
+): string[] {
+  const all = counts.map((count) => (count > 0 ? `${count} to do` : ""));
+  const fits = all.every((words) => widthIn(words, inWeek) <= room);
+  return fits ? all : counts.map((count) => (count > 0 ? String(count) : ""));
+}
+
 /** The number of a day in its month. */
 export function numberOf(day: string): string {
   return String(Number(day.slice(8)));

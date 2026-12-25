@@ -29,7 +29,7 @@ export function WriterChip({ writer }: { writer: Writer | null }) {
 }
 
 /** The arrow that opens the page of a row. */
-export function OpenArrow({ name, beside = false, top, onPress }: Opens) {
+export function OpenArrow({ name, byFold = null, top, onPress }: Opens) {
   const { grow } = useDesign();
   const styles = useStyles();
   return (
@@ -41,7 +41,8 @@ export function OpenArrow({ name, beside = false, top, onPress }: Opens) {
       style={[
         styles.arrow,
         usesMouse() && styles.narrowArrow,
-        beside && styles.arrowBeside,
+        byFold === "beside" && styles.arrowBeside,
+        byFold === "under" && styles.arrowUnder,
         top && { top: top.paddingTop - grow(7) },
       ]}
     >
@@ -51,6 +52,11 @@ export function OpenArrow({ name, beside = false, top, onPress }: Opens) {
     </Pressable>
   );
 }
+
+/** How tall the mark is that shows what's inside a row, and the arrow of the row when it's under
+ *  that mark, in points. */
+export const foldTall = 40;
+export const arrowUnderTall = 32;
 
 const fades = { opacity: track(0, 1) };
 
@@ -141,6 +147,7 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
     touchAction: "none",
   } as object,
   arrowBeside: { right: grow(36) },
+  arrowUnder: { right: spacing.page - grow(2), top: grow(foldTall), height: grow(arrowUnderTall) },
   writer: {
     position: "absolute",
     right: spacing.mark,

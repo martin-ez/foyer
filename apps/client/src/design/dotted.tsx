@@ -1,5 +1,5 @@
-import { Children, type ReactNode } from "react";
-import { type TextProps, View } from "react-native";
+import { Children, type ReactNode, type Ref } from "react";
+import { type HostInstance, type TextProps, View, type ViewProps } from "react-native";
 import { stylesFrom, useDesign } from "./design";
 import type { TextKind } from "./tokens";
 import { sidesClipped } from "./views";
@@ -14,19 +14,25 @@ export function Dotted({
   style,
   room = 0,
   children,
+  ...line
 }: {
   kind: Extract<TextKind, "detail" | "facts" | "besideHeading" | "underTitle">;
   tone?: Tone;
   style?: TextProps["style"];
   room?: number;
   children: ReactNode;
+  ref?: Ref<HostInstance>;
+  onLayout?: ViewProps["onLayout"];
 }) {
   const { text } = useDesign();
   const styles = useStyles();
   const words = { kind, style, ...(tone ? { tone } : {}) };
   const pieces = Children.toArray(children).filter((piece) => piece !== "");
   return (
-    <View style={[styles.line, { columnGap: (text[kind].fontSize ?? 0) * dotWidth + room }]}>
+    <View
+      {...line}
+      style={[styles.line, { columnGap: (text[kind].fontSize ?? 0) * dotWidth + room }]}
+    >
       {Children.map(pieces, (piece, index) => (
         <View style={styles.piece}>
           {index > 0 ? (

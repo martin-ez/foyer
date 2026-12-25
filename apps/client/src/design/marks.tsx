@@ -208,6 +208,9 @@ const tabs = {
   swatch: { width: 18, height: 27, round: 1.5 },
 };
 
+/** How wide the small tab in front of a space's name is, in points. */
+export const smallTab = tabs.small.width;
+
 /** How wide the small arrow of what people change outside Foyer is, in points. */
 export const outsideArrow = 11;
 

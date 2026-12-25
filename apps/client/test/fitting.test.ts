@@ -27,6 +27,11 @@ describe("widestWord", () => {
     expect(needs("a/b")).toBe(3 * letter + roundedUp);
   });
 
+  it("keeps what closes a word with it, since a line never breaks before that", () => {
+    expect(needs("“Kindergar…” is gone")).toBe(12 * letter + roundedUp);
+    expect(needs("(mother-in-law-)")).toBe(needs("(mother-"));
+  });
+
   it("counts how much closer together a title's letters are", () => {
     expect(needs("Expenses", { ...set, letterSpacing: -1 })).toBe(needs("Expenses") - 8);
   });

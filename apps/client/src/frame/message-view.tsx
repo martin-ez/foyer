@@ -6,6 +6,7 @@ import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
 import { keepsCaret, onlySpoken } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { fitOf, wideLayout } from "./columns";
 import { covered, coveredByMessage, coveredPage } from "./covered";
@@ -34,14 +35,15 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   }, [message]);
   const leaving = message === null;
   const box = useRef<HostInstance>(null);
-  useLayoutEffect(() => {
+  const cover = () => {
     const element = box.current && elementOf(box.current);
     if (!element || leaving || under === 0) return coveredByMessage.set(0);
     const { left, right } = element.getBoundingClientRect();
     const isOverUsed = !used || (left < used.left + used.width && right > used.left);
     const top = (beside?.bottom ?? under + spacing.beside) + element.offsetHeight;
     coveredByMessage.set(isOverUsed ? Math.max(0, top - under) : 0);
-  });
+  };
+  useLayoutEffect(cover);
   useLayoutEffect(() => () => coveredByMessage.set(0), []);
   return (
     <View
@@ -63,10 +65,14 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
           left={() => setDrawn(null)}
           style={beside ? styles.fits : styles.wide}
         >
-          <View ref={box} {...keepsCaret} style={styles.message}>
-            <Words kind="message" style={styles.words}>
-              {drawn.words}
-            </Words>
+          <View ref={box} onLayout={cover} {...keepsCaret} style={styles.message}>
+            <WholeWords words={drawn.words} kind="message" style={styles.words}>
+              {(shown) => (
+                <Words kind="message" style={styles.said}>
+                  {shown}
+                </Words>
+              )}
+            </WholeWords>
             {drawn.offers.map((offer) => (
               <Pressable
                 key={offer.title}
@@ -156,10 +162,10 @@ const useStyles = stylesFrom(({ beside, colours, edges, grow, radii, sizes, spac
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    paddingVertical: spacing.beside,
-    paddingRight: spacing.close,
-    marginRight: spacing.close,
+    marginTop: 0,
+    marginRight: spacing.close * 2,
   },
+  said: { paddingVertical: spacing.beside },
   offer: {
     minWidth: sizes.touch,
     height: sizes.touch,

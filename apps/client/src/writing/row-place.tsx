@@ -15,11 +15,11 @@ import { Dots, OpenArrow, type useRowParts, WriterChip } from "./row-pieces";
  *  its name. */
 export type RowViews = ReturnType<typeof useRowParts>;
 
-/** What the arrow of a row opens, called `name`. `beside` leaves room for what shows what's inside
- *  it, and `top` is how far down its words start. */
+/** What the arrow of a row opens, called `name`. In one with a mark that shows what's inside it,
+ *  the arrow is `byFold`: beside that mark, or under it. `top` is how far down its words start. */
 export type Opens = {
   name: string;
-  beside?: boolean;
+  byFold?: "beside" | "under" | null;
   top?: { paddingTop: number };
   onPress: () => void;
 };

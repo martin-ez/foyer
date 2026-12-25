@@ -107,6 +107,16 @@ test(
       expect(await isAnyInside(names, rowOf(page, long)), `${long} says its name`).toBe(true);
     }
     await saveScreenshot(page, testInfo, "week-and-day-larger-text");
+
+    await reopenWithTextOf(page, 32, today.title);
+    const row = pageOf(page, today.title).getByRole("link", { name: "Boiler service" });
+    await row.hover();
+    await expect(page.getByRole("button", { name: "Open Boiler service" })).toBeVisible();
+    await expect(page.getByText("6 to do", { exact: true })).toHaveCount(0);
+    const day = pageOf(page, today.title);
+    await expect(day.getByText("every year", { exact: true })).toBeVisible();
+    expect(await brokenWords(day)).toEqual([]);
+    await saveScreenshot(page, testInfo, "week-and-day-largest-text");
   },
 );
 

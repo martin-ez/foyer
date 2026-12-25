@@ -1,4 +1,12 @@
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type HostInstance, View, type ViewProps } from "react-native";
 import { designWithNames, OwnDesign, useDesign } from "./design";
 import { cutToFit, type Fit, fitOf, widestWord } from "./fitting";
@@ -18,32 +26,67 @@ export function WholeWords({
   style,
   children,
   ...rest
-}: Omit<ViewProps, "children" | "onLayout"> & {
+}: Omit<ViewProps, "children" | "onLayout"> &
+  Omit<SetToFitProps, "fit"> & {
+    /** How much of the room what's beside the name takes. */
+    aside?: number;
+  }) {
+  const set = useDesign().text[kind];
+  const room = useRef<HostInstance>(null);
+  const { fit, look } = useFit(room, words, kind, aside);
+  const lower = fit ? 1 - fit.size / Number(set.fontSize) : 0;
+  const middle = (Number(set.lineHeight) * lower) / 2;
+  return (
+    <View ref={room} onLayout={look} {...rest} style={[fit && { marginTop: middle }, style]}>
+      <SetToFit {...{ words, kind, fit, isTyped, isSaid }}>{children}</SetToFit>
+    </View>
+  );
+}
+
+/** How `words` are set for the widest of them to fit in `room`, beside what takes `aside` of it, or
+ *  null while they do as they are. `look` measures the room again, for when its layout changes. How
+ *  wide the room is can't depend on what's in it. */
+export function useFit(
+  room: RefObject<HostInstance | null>,
+  words: string,
+  kind: TextKind,
+  aside = 0,
+): { fit: Fit | null; look: () => void } {
+  const size = Number(useDesign().text[kind].fontSize);
+  const widest = useWidestWord(words, kind);
+  const [fit, setFit] = useState<Fit | null>(null);
+  const look = useCallback(() => {
+    if (!room.current) return;
+    const next = fitOf(widest, size, elementOf(room.current).offsetWidth - aside);
+    setFit((before) => (isSame(before, next) ? before : next));
+  }, [room, widest, size, aside]);
+  useLayoutEffect(look, [look]);
+  return { fit, look };
+}
+
+type SetToFitProps = {
   words: string;
   kind: TextKind;
+  fit: Fit | null;
   /** Whether a field lies over the name, which then is never cut, so the caret is among its letters. */
   isTyped?: boolean;
   /** Whether something else says all of it to screen readers. */
   isSaid?: boolean;
-  /** How much of the room what's beside the name takes. */
-  aside?: number;
   /** Draws the name as `shown`, with anything beside it. */
   children: (shown: string) => ReactNode;
-}) {
+};
+
+/** Words that are set as `fit` says, which `useFit` gives for the room they're in. */
+export function SetToFit({
+  words,
+  kind,
+  fit,
+  isTyped = false,
+  isSaid = false,
+  children,
+}: SetToFitProps) {
   const design = useDesign();
-  const set = design.text[kind];
-  const size = Number(set.fontSize);
-  const widest = useWidestWord(words, kind);
-  const view = useRef<HostInstance>(null);
-  const [fit, setFit] = useState<Fit | null>(null);
-  const look = () => {
-    if (!view.current) return;
-    const next = fitOf(widest, size, elementOf(view.current).offsetWidth - aside);
-    setFit((before) => (isSame(before, next) ? before : next));
-  };
-  useLayoutEffect(look, [widest, size, aside]);
   const own = fit ? designWithNames(design, kind, fit.size) : design;
-  const middle = (Number(set.lineHeight) - Number(own.text[kind].lineHeight)) / 2;
   const within = isTyped ? null : (fit?.within ?? null);
   const shown = useMemo(
     () => (within === null ? words : cutToFit(words, own.text[kind], within)),
@@ -54,11 +97,9 @@ export function WholeWords({
     [shown, words, isSaid, kind],
   );
   return (
-    <View ref={view} onLayout={look} {...rest} style={[fit && { marginTop: middle }, style]}>
-      <CutShortContext value={cut}>
-        <OwnDesign design={own}>{children(shown)}</OwnDesign>
-      </CutShortContext>
-    </View>
+    <CutShortContext value={cut}>
+      <OwnDesign design={own}>{children(shown)}</OwnDesign>
+    </CutShortContext>
   );
 }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dayNamesIn } from "../src/calendar/day-names";
+import { dayNamesIn, toDoIn } from "../src/calendar/day-names";
 
 const monday = "2026-12-21";
 const between = 7;
@@ -28,5 +28,20 @@ describe("dayNamesIn", () => {
 
   it("always says the first letter", () => {
     expect(names(1)).toEqual({ letters: 1, isAbove: true });
+  });
+});
+
+describe("toDoIn", () => {
+  const letter = 5.5;
+  const said = (counts: number[], room: number) =>
+    toDoIn(counts, room, { inWeek: { fontSize: 10 } });
+
+  it("says how many tasks each day has to do, and nothing of a day without any", () => {
+    expect(said([1, 0, 6], 7 * letter)).toEqual(["1 to do", "", "6 to do"]);
+  });
+
+  it("says only how many on every day once one of them has no room for more", () => {
+    expect(said([1, 0, 6], 7 * letter - 1)).toEqual(["1", "", "6"]);
+    expect(said([1, 0, 12], 7 * letter)).toEqual(["1", "", "12"]);
   });
 });

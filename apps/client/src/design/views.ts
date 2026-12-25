@@ -1,4 +1,4 @@
-import type { ViewProps, ViewStyle } from "react-native";
+import type { TextStyle, ViewProps, ViewStyle } from "react-native";
 import { keepsTyping } from "../ipad/taps";
 
 /** Clips what's in a view to it. */
@@ -10,6 +10,9 @@ export const sidesClipped: ViewStyle = {};
 
 /** Keeps a view laid out but out of sight. */
 export const unseen: ViewStyle = { opacity: 0 };
+
+/** Leaves out what a field says, where words drawn under it say it in its place. */
+export const wordless: TextStyle = { color: "transparent" };
 
 /** Lays a field of many lines exactly over the same words, laid out under it. */
 export function overWords(): ViewStyle {

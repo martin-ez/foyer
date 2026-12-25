@@ -7,7 +7,11 @@ import { leastName } from "./tokens";
 export type Fit = { size: number; within: number | null };
 
 const ideographs = "\\u2e80-\\u9fff\\uac00-\\ud7af\\uff00-\\uffef";
-const breaks = new RegExp(`(?<=[-–—?…\\u200b${ideographs}])|(?=[${ideographs}])`, "u");
+const closing = "\\p{Pe}\\p{Pf}\"'.,:;!?…";
+const breaks = new RegExp(
+  `(?<=[-–—?…\\u200b${ideographs}])(?![${closing}])|(?=[${ideographs}])`,
+  "u",
+);
 const spaces = /(\s+)/;
 const halves = 2;
 const partOfPoint = 1;
