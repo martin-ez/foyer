@@ -1,6 +1,6 @@
 import { equals, isMessage } from "@bufbuild/protobuf";
 import { type ChangeValue, change } from "./actions";
-import { budgetItemProblem, budgetItemValue } from "./budget-item";
+import { budgetItemProblem, budgetItemValue } from "./budget";
 import { draftedValue, undoInDraft, valuesSetIn } from "./drafting";
 import { BudgetKind } from "./gen/foyer/documents/v1/budget_pb";
 import {

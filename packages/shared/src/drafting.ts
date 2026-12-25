@@ -1,7 +1,7 @@
 import { clone, create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import { type ChangeValue, change } from "./actions";
-import { asBudgetKind, type BudgetItemValue, budgetItemValue } from "./budget-item";
+import { asBudgetKind, type BudgetItemValue, budgetItemValue } from "./budget";
 import type { PlanValue } from "./budget-plan";
 import { dueFrom, valuesOf } from "./draft";
 import {

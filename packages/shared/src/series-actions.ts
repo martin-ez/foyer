@@ -3,8 +3,14 @@ import { addDays } from "./dates";
 import type { Item, ItemCreate } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
 import { dayOf, movedTo, type WhenValue } from "./item";
-import { formatRepeat, moveDates, parseRepeat, withoutDates } from "./item-repeat";
-import { datesBefore, type SeriesRule } from "./repeat";
+import {
+  datesBefore,
+  formatRepeat,
+  moveDates,
+  parseRepeat,
+  type SeriesRule,
+  withoutDates,
+} from "./repeat";
 import { type ChangedDate, currentOccurrence, repeatsFromTick, repeatsOn } from "./series";
 
 /** Moves every date of something that repeats as one of them moves to `when`: its days, its times and

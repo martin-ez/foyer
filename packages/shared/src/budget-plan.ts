@@ -1,7 +1,6 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { DocumentRow } from "./actions";
-import { addUpBudget, type BudgetKindName, budgetKindName } from "./budget";
-import { everyBudgetKind, isPayable, monthlyAmount } from "./budget-item";
+import { everyBudgetKind, isPayable, monthlyAmount } from "./budget";
 import { type DebtWorkedOut, wasPaidOffBefore, workOutDebtBy } from "./debt";
 import { dueFrom } from "./draft";
 import { BudgetKind, type DebtStatement } from "./gen/foyer/documents/v1/budget_pb";
@@ -42,33 +41,28 @@ export function readBudget(
   const inKind = new Map<BudgetKind, DocumentRow[]>(everyBudgetKind.map((kind) => [kind, []]));
   const monthly = new Map<string, number>();
   const paidOff = new Set<string>();
-  const counted: { budgetKind: BudgetKindName; monthly: number }[] = [];
   const ofDebts = [...statements];
   for (const item of items) {
-    const budgetKind = item.budget && budgetKindName(item.budget.kind);
-    if (!item.budget || !budgetKind || item.parentId !== budgetId) continue;
-    const { id, position } = item;
-    inKind.get(item.budget.kind)?.push({ is: "item", id, position, item });
-    const worked = item.budget.kind === BudgetKind.DEBT ? workOutDebt(item, ofDebts, today) : null;
+    const { id, position, budget } = item;
+    const rows = budget && inKind.get(budget.kind);
+    if (!rows || item.parentId !== budgetId) continue;
+    rows.push({ is: "item", id, position, item });
+    const worked = budget.kind === BudgetKind.DEBT ? workOutDebt(item, ofDebts, today) : null;
     if (wasPaidOffBefore(worked, today)) paidOff.add(id);
     monthly.set(id, paidOff.has(id) || removed.has(id) ? 0 : monthlyAmount(item));
-    counted.push({ budgetKind, monthly: monthly.get(id) ?? 0 });
   }
   for (const line of lines) {
     if (line.parentId !== budgetId) continue;
     const { id, position, budgetKind } = line;
     inKind.get(budgetKind)?.push({ is: "line", id, position, line });
   }
-  const sums = addUpBudget(counted);
   const sections = everyBudgetKind.map((kind) => {
-    const name = budgetKindName(kind);
-    return {
-      kind,
-      rows: (inKind.get(kind) ?? []).sort(byPosition),
-      sum: name ? sums[name] : 0,
-    };
+    const rows = (inKind.get(kind) ?? []).sort(byPosition);
+    return { kind, rows, sum: total(rows.map(({ id }) => monthly.get(id) ?? 0)) };
   });
-  return { sections, income: sums.income, out: sums.out, monthly, paidOff };
+  const income = sections.find(({ kind }) => kind === BudgetKind.INCOME)?.sum ?? 0;
+  const out = total(sections.map(({ sum }) => sum)) - income;
+  return { sections, income, out, monthly, paidOff };
 }
 
 /** One part of a kind or of a heading: a heading with the rows under it, or a row outside one. It
@@ -203,4 +197,8 @@ function workOut(item: Debt, own: DebtStatement[], today: string): DebtWorkedOut
 function sizeOf(row: DocumentRow): number {
   if (row.is === "item") return 3;
   return row.line.kind === LineKind.HEADING ? 1 : 2;
+}
+
+function total(sums: number[]): number {
+  return sums.reduce((all, sum) => all + sum, 0);
 }

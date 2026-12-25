@@ -1,5 +1,5 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { showsOnDays } from "./budget-item";
+import { showsOnDays } from "./budget";
 import type { Item, Tick } from "./gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "./gen/foyer/documents/v1/space_pb";
 import { dayOf, lastDayOf, movedTo, timeOf, type WhenValue } from "./item";

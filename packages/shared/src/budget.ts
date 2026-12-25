@@ -1,69 +1,132 @@
 import { BudgetKind } from "./gen/foyer/documents/v1/budget_pb";
-import { formatRepeat, type RepeatRule, type SeriesRule } from "./repeat";
+import { type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
+import { hasTime, type WhenValue } from "./item";
+import { budgetRuleOf } from "./often";
+import { formatRepeat, type SeriesRule } from "./repeat";
 
-/** The name that what's worked out for the Budget, such as its sums, takes a kind of budget item by. */
-export type BudgetKindName = "income" | "expense" | "debt" | "subscription" | "budget";
-
-/** The kinds of budget item, in the order the Budget shows them. */
-export const budgetKinds: readonly BudgetKindName[] = [
-  "income",
-  "expense",
-  "debt",
-  "subscription",
-  "budget",
+/** Every kind of budget item, in the order the Budget shows them. */
+export const everyBudgetKind: readonly BudgetKind[] = [
+  BudgetKind.INCOME,
+  BudgetKind.EXPENSE,
+  BudgetKind.DEBT,
+  BudgetKind.SUBSCRIPTION,
+  BudgetKind.BUDGET,
 ];
-
-const kindsByName: Record<BudgetKindName, BudgetKind> = {
-  income: BudgetKind.INCOME,
-  expense: BudgetKind.EXPENSE,
-  debt: BudgetKind.DEBT,
-  subscription: BudgetKind.SUBSCRIPTION,
-  budget: BudgetKind.BUDGET,
-};
-
-/** The name of a kind of budget item, or null when it names none. */
-export function budgetKindName(kind: BudgetKind): BudgetKindName | null {
-  return budgetKinds.find((name) => kindsByName[name] === kind) ?? null;
-}
-
-/** The kind of budget item a name stands for. */
-export function budgetKindNamed(name: BudgetKindName): BudgetKind {
-  return kindsByName[name];
-}
 
 /** Whether a kind of budget item can be paid by hand: everything but Income, which is never paid,
  *  and a Budget, which is a limit rather than a payment. */
-export function canBePaidByHand(kind: BudgetKindName): boolean {
-  return kind !== "income" && kind !== "budget";
+export function isPayable(kind: BudgetKind): boolean {
+  return isDated(kind) && kind !== BudgetKind.INCOME;
 }
 
-/** Whether a kind of budget item has a next due date: everything but a Budget. */
-export function hasDueDate(kind: BudgetKindName): boolean {
-  return kind !== "budget";
+/** Whether a kind of budget item is due on a day: everything but a Budget. */
+export function isDated(kind: BudgetKind): boolean {
+  return everyBudgetKind.includes(kind) && kind !== BudgetKind.BUDGET;
+}
+
+/** Whether something shows on Today and the calendar: a budget item does only while it's a bill
+ *  paid by hand, and everything else always. */
+export function showsOnDays({ budget, task }: Pick<Item, "budget" | "task">): boolean {
+  return budget === undefined || task;
+}
+
+/** What a budget item comes to in a month, in its currency's minor units: a year's worth divided by
+ *  12 and rounded to a whole unit, half up, where a week is a 52nd of a year. It's 0 when nothing
+ *  can be counted, such as by a daily rule. */
+export function monthlyAmount({ budget, repeat }: Pick<Item, "budget" | "repeat">): number {
+  const rule = budgetRuleOf(repeat);
+  const perYear = rule && timesAYear(rule);
+  if (!budget || !perYear) return 0;
+  return dividedRounded(Number(budget.amount) * perYear.times, perYear.years * 12);
+}
+
+/** How many times a rule comes in how many years, such as 52 in 1 for weekly, or null for a rule a
+ *  budget item can't have. */
+export function timesAYear(rule: SeriesRule): { times: number; years: number } | null {
+  switch (rule.frequency) {
+    case "daily":
+      return null;
+    case "weekly":
+      return { times: 52 * Math.max(1, rule.days.length), years: rule.interval };
+    case "monthly":
+      return { times: rule.on && "days" in rule.on ? 24 : 12, years: rule.interval };
+    case "yearly":
+      return { times: 1, years: rule.interval };
+  }
+}
+
+/** What a budget item is, with the parts of its item that depend on its kind. */
+export type BudgetItemValue = {
+  kind: BudgetKind;
+  amount: number;
+  task: boolean;
+  when: WhenValue | null;
+  repeat: string;
+  repeatFrom: RepeatFrom;
+};
+
+/** What a budget item is now, as the rules of the Budget take it. */
+export function budgetItemValue(item: Item): BudgetItemValue {
+  return {
+    kind: item.budget?.kind ?? BudgetKind.UNSPECIFIED,
+    amount: Number(item.budget?.amount ?? 0n),
+    task: item.task,
+    when: item.when ?? null,
+    repeat: item.repeat,
+    repeatFrom: item.repeatFrom,
+  };
 }
 
 /** The largest amount a budget item can have, in the currency's minor units. */
 export const budgetAmountLimit = 10_000_000_000_000;
 
-/** Why a budget item can't have this amount, in the currency's minor units, as a sentence, or null
- *  if it can: a whole number, positive and at most `budgetAmountLimit`. */
-export function budgetAmountProblem(amount: number | bigint): string | null {
-  const value = Number(amount);
-  if (!Number.isInteger(value) || value <= 0) return "An amount must be more than nothing.";
-  if (value > budgetAmountLimit) return "An amount can't be that large.";
-  return null;
+/** Why the Budget can't hold an item like this, as a sentence, or null if it can. An amount of 0
+ *  is one nobody has given yet. */
+export function budgetItemProblem(item: BudgetItemValue): string | null {
+  const { kind, amount, task, when, repeat, repeatFrom } = item;
+  if (!everyBudgetKind.includes(kind))
+    return "A budget item is Income, an Expense, a Debt, a Subscription or a Budget.";
+  if (task && !isPayable(kind)) return "Only an Expense, a Debt or a Subscription is paid by hand.";
+  if (isDated(kind) && !when) return "A budget item needs the date it's next due.";
+  if (!isDated(kind) && when) return "A Budget has no date.";
+  if (when && (hasTime(when) || when.ends !== "")) {
+    return "A budget item is due on one day, at no time.";
+  }
+  if (repeatFrom !== RepeatFrom.SCHEDULE) return "A budget item comes on its rule's own dates.";
+  return amountProblem(amount) ?? ruleProblem(kind, budgetRuleOf(repeat));
 }
 
-/** The rule every Budget comes by: once a month. */
-export const budgetRule = "FREQ=MONTHLY";
+/** A budget item once it's another kind: Income and a Budget stop being paid by hand, and a Budget
+ *  loses its date and comes monthly. `due` is the date a Budget takes when it becomes one that has
+ *  a date. */
+export function asBudgetKind(
+  item: BudgetItemValue,
+  kind: BudgetKind,
+  due: string,
+): BudgetItemValue {
+  if (!everyBudgetKind.includes(kind)) return { ...item, kind };
+  const date = due === "" ? null : { starts: due, ends: "", timeZone: "" };
+  return {
+    ...item,
+    kind,
+    task: item.task && isPayable(kind),
+    when: isDated(kind) ? (item.when ?? date) : null,
+    repeat: isDated(kind) ? item.repeat : ruleOfABudget,
+  };
+}
 
-/** Why a budget item of this kind can't come by a rule, or null if it can: a Budget comes monthly;
- *  anything else weekly or every few weeks on its due date's weekday, monthly, twice a month, every
- *  few months up to 12, or yearly. Null is for a rule that couldn't be read. */
-export function budgetRuleProblem(kind: BudgetKindName, rule: SeriesRule | null): string | null {
+const ruleOfABudget = "FREQ=MONTHLY";
+
+function amountProblem(amount: number): string | null {
+  if (amount === 0) return null;
+  if (!Number.isInteger(amount) || amount < 0) return "An amount must be more than nothing.";
+  return amount > budgetAmountLimit ? "An amount can't be that large." : null;
+}
+
+function ruleProblem(kind: BudgetKind, rule: SeriesRule | null): string | null {
   if (!rule) return "Foyer can't count a budget item by this rule.";
-  if (kind === "budget") {
-    return formatRepeat(rule) === budgetRule ? null : "A Budget always comes monthly.";
+  if (kind === BudgetKind.BUDGET) {
+    return formatRepeat(rule) === ruleOfABudget ? null : "A Budget always comes monthly.";
   }
   const tooRarely = "Nothing in the budget comes less often than once a year.";
   switch (rule.frequency) {
@@ -79,46 +142,6 @@ export function budgetRuleProblem(kind: BudgetKindName, rule: SeriesRule | null)
       return rule.interval > 12 ? tooRarely : null;
     case "yearly":
       return rule.interval > 1 ? tooRarely : null;
-  }
-}
-
-/** What an amount that comes by a rule comes to in a month, in the same minor units: what it comes
- *  to in a year, divided by 12 and rounded to a whole unit, half up. A week is a 52nd of a year.
- *  Null for a rule a budget item can't have, such as a daily one. */
-export function monthlyAmountBy(rule: RepeatRule, amount: number | bigint): number | null {
-  const perYear = timesAYear(rule);
-  if (!perYear) return null;
-  return dividedRounded(Number(amount) * perYear.times, perYear.years * 12);
-}
-
-/** What each kind of budget item comes to in a month, and what all the money going out comes to:
- *  everything but Income. */
-export type BudgetSums = Record<BudgetKindName, number> & { out: number };
-
-/** Adds up what budget items come to in a month, by kind, as `BudgetSums` describes. */
-export function addUpBudget(
-  items: Iterable<{ budgetKind: BudgetKindName; monthly: number }>,
-): BudgetSums {
-  const sums: BudgetSums = { income: 0, expense: 0, debt: 0, subscription: 0, budget: 0, out: 0 };
-  for (const { budgetKind, monthly } of items) {
-    sums[budgetKind] += monthly;
-    if (budgetKind !== "income") sums.out += monthly;
-  }
-  return sums;
-}
-
-/** How many times a rule comes in how many years, such as 52 in 1 for weekly, or null for a rule a
- *  budget item can't have. */
-export function timesAYear(rule: RepeatRule): { times: number; years: number } | null {
-  switch (rule.frequency) {
-    case "daily":
-      return null;
-    case "weekly":
-      return { times: 52 * Math.max(1, rule.days.length), years: rule.interval };
-    case "monthly":
-      return { times: rule.on && "days" in rule.on ? 24 : 12, years: rule.interval };
-    case "yearly":
-      return { times: 1, years: rule.interval };
   }
 }
 
