@@ -53,13 +53,10 @@ describe("checkSession", () => {
     expect(answer).toEqual({ status: "signed-out" });
   });
 
-  it("says why when the backend can't be reached", async () => {
+  it("finds out nothing when the backend can't be reached", async () => {
     const answer = await checkSession(backend({ getSession: failingWith(Code.Unavailable) }));
 
-    expect(answer).toEqual({
-      status: "unreachable",
-      problem: "Couldn't reach the backend: [unavailable] No",
-    });
+    expect(answer).toEqual({ status: "unreachable" });
   });
 });
 
@@ -154,14 +151,14 @@ describe("openSession", () => {
     expect(kept.signedIn).toHaveBeenCalledWith(expect.objectContaining(sam));
   });
 
-  it("asks to sign in, or says why it can't, on a device that kept no member", async () => {
+  it("asks to sign in, or says it can't reach the backend, on a device that kept no member", async () => {
     expect(await opened(keeping(null), { getSession: failingWith(Code.Unauthenticated) })).toEqual([
       { status: "checking" },
       { status: "signed-out" },
     ]);
     expect(await opened(keeping(null), { getSession: failingWith(Code.Unavailable) })).toEqual([
       { status: "checking" },
-      { status: "unreachable", problem: "Couldn't reach the backend: [unavailable] No" },
+      { status: "unreachable" },
     ]);
   });
 });

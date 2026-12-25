@@ -72,7 +72,7 @@ import {
 } from "./search/searching";
 import { countUnits } from "./search/units";
 import type { FoundSession, Member } from "./sessions";
-import { type Account, SignIns } from "./sign-ins";
+import { type Account, type Joined, SignIns } from "./sign-ins";
 import { join, takeCurrency } from "./spaces";
 
 const minute = 60 * 1000;
@@ -221,19 +221,19 @@ export class Documents extends DurableObject<Env> {
 
   /** Lets a Google account in, as `SignIns` does, adding whoever is new to the household. Takes the
    *  household's currency from their languages if it has none. */
-  joinWith(account: Account, acceptLanguage: string | null = null): Member | null {
+  joinWith(account: Account, acceptLanguage: string | null = null): Joined {
     this.#refuseWhileRestoring();
     const member = this.#signIns.join(account, (added) => this.join(added));
-    if (member) this.#takeCurrency(acceptLanguage);
+    if (member && member !== "on-hold") this.#takeCurrency(acceptLanguage);
     return member;
   }
 
   /** Lets an email in without Google, for local development, taking the household's currency as
    *  `joinWith` does. */
-  joinWithoutGoogle(email: string, acceptLanguage: string | null = null): Member | null {
+  joinWithoutGoogle(email: string, acceptLanguage: string | null = null): Joined {
     this.#refuseWhileRestoring();
     const member = this.#signIns.joinWithoutGoogle(email, (added) => this.join(added));
-    if (member) this.#takeCurrency(acceptLanguage);
+    if (member && member !== "on-hold") this.#takeCurrency(acceptLanguage);
     return member;
   }
 

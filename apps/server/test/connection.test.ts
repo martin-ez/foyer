@@ -265,6 +265,16 @@ describe("the household's currency", () => {
     });
   });
 
+  it("isn't taken from someone signing in while the allowlist is empty", async () => {
+    const account = { subject: "alex", email: "member@example.com", name: "Alex" };
+
+    await whileMembersAre("[]", async () => {
+      await theStore().joinWith(account, "ja-JP");
+    });
+
+    expect(await currencyOn(await connectSpeaking(alex, "*"))).toBe("");
+  });
+
   it("never changes once it's taken", async () => {
     await connectSpeaking(alex, "ja-JP");
 

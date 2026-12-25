@@ -6,7 +6,7 @@ import { Computer } from "../../cli/test/computer";
 import { connectionsShare } from "../src/connections";
 import { requestBackend, requestBackendWith } from "./backend";
 import { theStore } from "./device";
-import type { SignedIn } from "./open-app";
+import { letIn, type SignedIn } from "./open-app";
 import { settings } from "./programs";
 
 const address = "https://foyer.example";
@@ -18,7 +18,7 @@ let sam: SignedIn;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: connectedAt - 5000 });
   const account = { subject: "sam", email: "housemate@example.com", name: "Sam" };
-  const memberId = (await theStore().joinWith(account))?.id ?? "";
+  const memberId = await letIn(account);
   sam = { memberId, token: await theStore().startSession(memberId) };
 });
 

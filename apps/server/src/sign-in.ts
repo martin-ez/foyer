@@ -22,7 +22,7 @@ import {
 } from "./households";
 import { isLocalAddress } from "./local";
 import { newSecret, sha256, toBase64Url } from "./secrets";
-import type { Member } from "./sessions";
+import type { Joined } from "./sign-ins";
 
 type App = "web" | "ipad";
 
@@ -171,10 +171,11 @@ function notAHouseholdName(): Response {
 async function signIn(
   url: URL,
   opener: Opener,
-  member: Member | null,
+  member: Joined,
   { household = theHouseholdName, cookies = [] }: { household?: string; cookies?: string[] } = {},
 ): Promise<Response> {
   if (!member) return returnToApp(opener, { error: "not-in-household" }, cookies);
+  if (member === "on-hold") return returnToApp(opener, { error: "failed" }, cookies);
   if (opener.app === "ipad") {
     const code = await householdNamed(household).issueSignInCode(member.id);
     return returnToApp(opener, { code }, cookies);

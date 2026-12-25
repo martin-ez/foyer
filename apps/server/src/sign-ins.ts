@@ -8,6 +8,10 @@ import { type Member, Sessions } from "./sessions";
 /** A Google account that signed in: Google's id for it, its email and its owner's first name. */
 export type Account = { subject: string; email: string; name: string };
 
+/** What signing in gives: the member let in, null for someone who isn't on the allowlist, or
+ *  `on-hold` while the allowlist is missing, malformed or empty. */
+export type Joined = Member | "on-hold" | null;
+
 const switchedKey = "switched";
 
 const people = `(SELECT members.id, members.name, sign_ins.email
@@ -38,9 +42,11 @@ export class SignIns {
   }
 
   /** Lets a Google account in when its email is on the allowlist, as the member who signed in with
-   *  it before, or as a new one, whom `add` adds to the household. Null for one not let in. */
-  join({ subject, email, name }: Account, add: (member: Member) => void): Member | null {
-    if (!isOnAllowlist(email, this.#householdId)) return null;
+   *  it before, or as a new one, whom `add` adds to the household. */
+  join({ subject, email, name }: Account, add: (member: Member) => void): Joined {
+    if (!isOnAllowlist(email, this.#householdId)) {
+      return hasLeftAllowlist(email, this.#householdId) ? null : "on-hold";
+    }
     const { sql } = this.#storage;
     const known = first<Member>(
       sql,
@@ -62,9 +68,8 @@ export class SignIns {
 
   /** Lets an email on the allowlist in without Google, for local development, as the member who
    *  signed in with it before, or as a new one named after it. */
-  joinWithoutGoogle(email: string, add: (member: Member) => void): Member | null {
+  joinWithoutGoogle(email: string, add: (member: Member) => void): Joined {
     const address = email.trim().toLowerCase();
-    if (!isOnAllowlist(address, this.#householdId)) return null;
     const known = first<{ google_subject: string }>(
       this.#storage.sql,
       "SELECT google_subject FROM sign_ins WHERE lower(email) = ? ORDER BY member_id LIMIT 1",

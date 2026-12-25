@@ -10,6 +10,7 @@ import { memoryStorage, type Storage } from "../../client/src/sync/storage";
 import { type PictureFiles, Sync, type SyncState } from "../../client/src/sync/sync";
 import { uploadsOver } from "../../client/src/sync/upload";
 import type { Writing } from "../../client/src/sync/writing";
+import type { Account } from "../src/sign-ins";
 import { type ChangeInit, change, theStore } from "./device";
 
 const backend = "https://foyer.test";
@@ -20,8 +21,20 @@ export type SignedIn = { memberId: string; token: string };
 /** Signs a member in without Google. The email must be on the tests' allowlist. */
 export async function signIn(email: string): Promise<SignedIn> {
   const member = await theStore().joinWithoutGoogle(email);
-  if (!member) throw new Error(`${email} isn't on the tests' allowlist`);
+  if (!member || member === "on-hold") throw notLetIn(email);
   return { memberId: member.id, token: await theStore().startSession(member.id) };
+}
+
+/** Lets a Google account in, and gives its member's id. Its email must be on the tests'
+ *  allowlist. */
+export async function letIn(account: Account, languages?: string): Promise<string> {
+  const member = await theStore().joinWith(account, languages);
+  if (!member || member === "on-hold") throw notLetIn(account.email);
+  return member.id;
+}
+
+function notLetIn(email: string): Error {
+  return new Error(`${email} isn't on the tests' allowlist`);
 }
 
 /** Makes a request to the backend with a session's token, or with none. */
