@@ -44,6 +44,7 @@ name: The paint follows its sliders and Shuffle, in the light and the dark
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: space-dark-ipad
+- tapOn: Settings
 - tapOn: Today
 - extendedWaitUntil:
     visible: .*Pay the plumber.*
