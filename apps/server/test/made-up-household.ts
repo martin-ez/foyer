@@ -11,7 +11,7 @@ import { fakeModels } from "../src/fake-models";
 import { indexing } from "../src/search/background";
 import { type ChangeInit, change, Device, itemCreate, jpeg, lineCreate, theStore } from "./device";
 import { Account, work as letItWork, passTime } from "./google";
-import type { SignedIn } from "./open-app";
+import { letIn, type SignedIn } from "./open-app";
 
 const { SCHEDULE } = RepeatFrom;
 
@@ -71,8 +71,8 @@ export type MadeUp = { sam: SignedIn; given: readonly (readonly [real: string, i
 export async function fillHousehold(now: number): Promise<MadeUp> {
   vi.setSystemTime(weeksBefore);
   fakeGoogle.reset();
-  const sam = await join("sam", "housemate@example.com", "Sam");
-  const alex = await join("alex", "member@example.com", "Alex");
+  const sam = await letIn({ subject: "sam", email: "housemate@example.com", name: "Sam" }, "es-ES");
+  const alex = await letIn({ subject: "alex", email: "member@example.com", name: "Alex" }, "es-ES");
   const [sams, alexes] = [new Device(sam), new Device(alex)];
   await sams.sync();
   await fillSpaces(sams);
@@ -96,12 +96,6 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
       inHelp,
     ]),
   };
-}
-
-async function join(subject: string, email: string, name: string): Promise<string> {
-  const member = await theStore().joinWith({ subject, email, name }, "es-ES");
-  if (!member) throw new Error(`${email} isn't on the tests' allowlist`);
-  return member.id;
 }
 
 async function make(device: Device, ...changes: ChangeInit[]): Promise<void> {

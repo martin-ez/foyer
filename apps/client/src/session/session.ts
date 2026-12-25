@@ -7,7 +7,7 @@ import { signInProblem } from "../sign-in-problem";
  *  in a sentence for the person. */
 export type Session =
   | { status: "checking" }
-  | { status: "unreachable"; problem: string }
+  | { status: "unreachable" }
   | { status: "signed-out"; problem?: string }
   | { status: "signed-in"; member: Member };
 
@@ -19,9 +19,8 @@ export async function checkSession(sessions: Sessions): Promise<Session> {
     const { member } = await sessions.getSession({});
     return member ? { status: "signed-in", member } : { status: "signed-out" };
   } catch (error) {
-    const reason = ConnectError.from(error);
-    if (reason.code === Code.Unauthenticated) return { status: "signed-out" };
-    return { status: "unreachable", problem: `Couldn't reach the backend: ${reason.message}` };
+    const { code } = ConnectError.from(error);
+    return { status: code === Code.Unauthenticated ? "signed-out" : "unreachable" };
   }
 }
 

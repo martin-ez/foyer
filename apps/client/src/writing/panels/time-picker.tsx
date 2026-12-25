@@ -13,7 +13,7 @@ import { Pressable, TextInput, View } from "react-native";
 import { stylesFrom, useDesign } from "../../design/design";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
-import { dayWords, lengthWords, shortDayWords, timeWords } from "../../household/date-words";
+import { dayInSentence, lengthWords, shortDayWords, timeWords } from "../../household/date-words";
 import { usesMouse } from "../desk";
 import { lengthFrom, timeFrom } from "../typed-time";
 import { Wheel } from "./wheel";
@@ -125,7 +125,7 @@ export function TimePicker({
         {isSet ? (
           <Words kind="part">
             {isOverDays
-              ? `Until ${dayWords(dayOf(until), today)}, ${timeWords(timeOf(until))}`
+              ? `Until ${dayInSentence(dayOf(until), today)}, ${timeWords(timeOf(until))}`
               : `Until ${timeWords(timeOf(until))}${isNextDay ? ", the next day" : ""}`}
           </Words>
         ) : null}

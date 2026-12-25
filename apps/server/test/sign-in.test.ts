@@ -242,6 +242,25 @@ describe("signing in with Google", () => {
       expect(log).toHaveBeenCalledWith(expect.stringContaining("Google refused the code"));
     });
 
+    it.each([
+      ["is missing", ""],
+      ["is malformed", "member@example.com"],
+      ["is empty", "[]"],
+    ])("while the allowlist %s, rather than blame the account", async (_, members) => {
+      vi.spyOn(console, "error").mockReturnValue();
+
+      const [web, ipad, withoutGoogle] = await whileMembersAre(members, async () => [
+        (await signInWithGoogle(member)).returned,
+        (await signInWithGoogle(member, { app: "ipad" })).returned,
+        await requestBackend(`${localBackendUrl}/auth/dev?email=member@example.com`),
+      ]);
+
+      expect(locationOf(web).toString()).toBe(`${backendUrl}/?sign-in-error=failed`);
+      expect(sessionCookieSetBy(web)).toBeUndefined();
+      expect(locationOf(ipad).toString()).toBe("foyer://signed-in?error=failed");
+      expect(locationOf(withoutGoogle).toString()).toBe(`${localBackendUrl}/?sign-in-error=failed`);
+    });
+
     it("when the backend has no Google client to sign in with", async () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
 

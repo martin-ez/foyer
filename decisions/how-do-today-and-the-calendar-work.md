@@ -25,7 +25,7 @@ Decided in #1033, #1043, #1252, #1392, #1400 and #1426
 - Without holding, putting several of today's tasks on another day takes opening each one.
 
 **Rejected:**
-- No week on a phone (#1043), which the calendar's boards and the rules in words still say.
+- No week on a phone (#1043).
 - A phone's week as a list of its seven days: it has no hours to drag things to.
 - Choosing things on the calendar by holding them, to delete them: nothing shows that it's possible, and a finger that moves a little moves the thing instead.
 - Only choosing by holding a line on a phone's Today, with nothing to drag: its spaces' pages do both.

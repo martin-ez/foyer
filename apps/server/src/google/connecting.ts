@@ -70,7 +70,9 @@ async function connectLocally(request: Request, url: URL): Promise<Response> {
   if (request.method !== "POST") return new Response(null, { status: 405 });
   const household = householdOf(request);
   const member = await household.joinWithoutGoogle(url.searchParams.get("email") ?? "");
-  if (!member) return new Response("Nobody in the household has that email.", { status: 400 });
+  if (!member || member === "on-hold") {
+    return new Response("Nobody in the household has that email.", { status: 400 });
+  }
   const subject = (await household.googleSubjectOf(member.id)) ?? "";
   const connected = await household.connectGoogle(member.id, {
     subject,
