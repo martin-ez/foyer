@@ -818,18 +818,12 @@ export class Editor {
     return this.#undo.make(change({ case: "spaceSetArchived", value: { spaceId, archived } }));
   }
 
-  /** Whether closing the panel goes back to typing, as when someone opened it while they typed. */
-  goesBackToTyping(): boolean {
-    const on = this.on.get();
-    return on !== null && (this.#writing !== null || this.#row?.id === on.id);
-  }
-
   /** Closes the panel, and goes back to typing if that's what it was opened from. */
   closePanel() {
     const on = this.on.get();
     if (!on?.panel) return;
     this.keepTyped();
-    if (!this.goesBackToTyping()) return this.stop();
+    if (!this.#writing && this.#row?.id !== on.id) return this.stop();
     this.on.set({ ...on, panel: null, typing: true });
     this.#keepCaret();
   }

@@ -8,7 +8,6 @@ import {
   pageOf,
   rowOf,
   stopTyping,
-  tapIn,
   titleOf,
   untilNothingMoves,
   valuesOf,
@@ -116,7 +115,9 @@ test("a panel opened for something else takes the keyboard, and gives it back th
 test("typing stays stopped once it's stopped from a panel", { tag: onlyPhone }, async ({
   page,
 }) => {
-  await tapIn(page, seeds);
+  await openAddressOf(page, seeds);
+  await titleOf(page, seeds).click();
+  await expect(page.locator("textarea:focus")).toHaveValue(seeds);
   await page.keyboard.press("Control+d");
   await expect(page.getByRole("dialog", { name: "Date" })).toBeFocused();
   await stopTyping(page);

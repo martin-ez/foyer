@@ -259,12 +259,10 @@ function PanelPlace({
   style: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const editor = useEditor();
   const { edges } = useDesign();
   const styles = useStyles();
   const place = useRef<HostInstance>(null);
-  const [fromTyping] = useState(() => editor.goesBackToTyping());
-  useFocusWhile(place, !leaving, !fromTyping);
+  useFocusWhile(place, !leaving);
   return (
     <View
       ref={place}

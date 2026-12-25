@@ -6,14 +6,14 @@ const waysBack = new Map<HTMLElement, readonly HTMLElement[]>();
 
 let lastWayBack: readonly HTMLElement[] = [];
 
-/** Puts the focus on `view` while `on`, as something that opens over the page does. Once it closes,
- *  and if it `givesBack`, the focus goes back to what had it, or if that has gone, such as a choice
- *  in a menu, to what had it before that. It stays with anything else that has taken it by then. */
-export function useFocusWhile(view: RefObject<HostInstance | null>, on = true, givesBack = true) {
+/** Puts the focus on `view` while `on`, as something that opens over the page does, and gives it
+ *  back to what had it once it closes, or if that has gone, such as a choice in a menu, to what had
+ *  it before that. It stays with anything else that has taken it by then. */
+export function useFocusWhile(view: RefObject<HostInstance | null>, on = true) {
   useLayoutEffect(() => {
     if (!on || !view.current) return;
     const element = elementOf(view.current);
-    const before = givesBack ? wayBack() : [];
+    const before = wayBack();
     waysBack.set(element, before);
     element.focus({ preventScroll: true });
     const isLeft = () => {
@@ -29,7 +29,7 @@ export function useFocusWhile(view: RefObject<HostInstance | null>, on = true, g
         if (wasLeft && isLeft()) before.find(takesFocus);
       });
     };
-  }, [view, on, givesBack]);
+  }, [view, on]);
 }
 
 function wayBack(): HTMLElement[] {
