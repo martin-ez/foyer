@@ -13,19 +13,19 @@ import { spaceChanges, spaceWords } from "./space-changes.ts";
 const list: Command = {
   name: "list",
   kind: "look",
-  does: "Lists your spaces in the order of the app's menu, and who sees each.",
+  does: "Lists your spaces in the order of the app's menu, with who sees each and its colour.",
   options: [{ name: "archived", does: "Lists the archived ones instead." }],
   examples: [
     {
       run: "foyer space list",
       answer: `019ae0f4-6c03-70d8-a2f5-7be49c10d863  ▸ Inbox · only you see it
-01a221a3-e980-7b1e-9a52-6f0c3d8e1b70  ▸ Home · everyone sees it
-01a221a3-e981-74c7-8f13-a2d95b60e4c8  ▸ Presents · only you see it
-019ae0f4-6bfe-7946-8c31-e60a5f27b9d4  ▸ Budget · everyone sees it`,
+01a221a3-e980-7b1e-9a52-6f0c3d8e1b70  ▸ Home · everyone sees it · moss
+01a221a3-e981-74c7-8f13-a2d95b60e4c8  ▸ Presents · only you see it · moss
+019ae0f4-6bfe-7946-8c31-e60a5f27b9d4  ▸ Budget · everyone sees it · sage`,
     },
     {
       run: "foyer space list --archived",
-      answer: `01a221a3-e982-70f3-b6e8-19c47d2a5f06  ▸ Old flat · everyone sees it`,
+      answer: `01a221a3-e982-70f3-b6e8-19c47d2a5f06  ▸ Old flat · everyone sees it · moss`,
     },
   ],
   refusals: [notConnected, shareUsedUp],

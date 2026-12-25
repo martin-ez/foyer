@@ -10,16 +10,25 @@ import type {
   DueDateJson,
   EarlierPlanJson,
 } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
-import type { BudgetKindJson, RowJson } from "@foyer/shared/gen/foyer/api/v1/document_pb";
+import type {
+  BudgetItemJson,
+  BudgetKindJson,
+  DebtJson,
+  ItemJson,
+  RowJson,
+} from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { dayWords, momentWords, whenWords } from "./describe-dates.ts";
 import {
   besideId,
+  costOf,
   debtWords,
   detailed,
   itemMark,
+  lineMark,
   lineWords,
   noAmount,
   noName,
+  payoffWords,
   rowsWords,
   sections,
   stateOf,
@@ -164,18 +173,77 @@ export function planWords({ id, untilDraft, until, changedBy }: EarlierPlanJson)
   );
 }
 
-/** What a draft does to one thing in the Budget. */
-export function changedWords(change: DraftChangeJson): string {
-  const { mark = "DRAFT_MARK_UNSPECIFIED", now = {}, planned, in: place, lines = [] } = change;
-  const where = place ? ` in ${place.title || noName}` : "";
-  return titled(`${markNames[mark] ?? mark}${where}`, [
-    ...(planned ? [rowOf(planned), "to"] : []),
-    rowOf(now),
-    ...lines.map((line) => lineWords(line)),
-  ]);
+/** What a draft does: what it adds, changes and removes, each under one title. Of what it changes, it
+ *  says only what differs from the plan. */
+export function draftedWords(changes: readonly DraftChangeJson[]): string {
+  const markOf = ({ mark = "DRAFT_MARK_UNSPECIFIED" }: DraftChangeJson) => mark;
+  const marks = new Set([...(Object.keys(markNames) as DraftMarkJson[]), ...changes.map(markOf)]);
+  return sections(
+    ...[...marks].map((mark) => {
+      const rows = changes.filter((change) => markOf(change) === mark).map(draftedRow);
+      return rows.length > 0 && titled((markNames[mark] ?? mark) || "Other", rows);
+    }),
+  );
 }
 
-function rowOf({ item, line }: RowJson): string {
-  if (!item) return rowsWords([line ? { line } : {}]);
-  return rowWords({ item });
+function draftedRow({ now = {}, planned, in: place, lines = [] }: DraftChangeJson): string {
+  const row = planned
+    ? besideId((now.item ?? now.line)?.id, differencesIn(now, planned))
+    : now.item
+      ? rowWords({ item: now.item })
+      : rowsWords([now]);
+  const where = place && `in ${place.title || noName}`;
+  return [detailed(row, where), ...lines.map((line) => lineWords(line))].join("\n");
+}
+
+function differencesIn({ item, line = {} }: RowJson, planned: RowJson): string {
+  const name = item ? itemMark(item) : lineMark(line);
+  const [title, titleBefore] = item
+    ? [item.title, planned.item?.title]
+    : [lineMark(line), lineMark(planned.line ?? {})];
+  const isRenamed = title !== titleBefore;
+  const facts = item && planned.item ? factsThatDiffer(item, planned.item) : [];
+  return detailed(
+    isRenamed ? `${name} (“${titleBefore || noName}” as planned)` : name,
+    ...facts,
+    !isRenamed && facts.length === 0 && "in another place",
+  );
+}
+
+function factsThatDiffer(now: ItemJson, planned: ItemJson): string[] {
+  const [budget, before] = [now.budget ?? {}, planned.budget ?? {}];
+  const [often, oftenBefore] = [now.repeat?.words, planned.repeat?.words];
+  const [debt, debtBefore] = [budget.debt ?? {}, before.debt ?? {}];
+  const isOnlyAmount = often === oftenBefore && budget.amount !== before.amount;
+  const next = ({ when }: ItemJson) => (when ? `next ${whenWords(when)}` : "");
+  const kindIn = ({ kind = "BUDGET_KIND_UNSPECIFIED" }: BudgetItemJson) => kindNames[kind] ?? kind;
+  const owes = ({ owed }: DebtJson) => (owed ? `still owes ${owed}` : "");
+  const rate = ({ rate: yearly }: DebtJson) => (yearly ? `at ${yearly}% a year` : "");
+  return [
+    ...differing(`in ${kindIn(budget)}`, `in ${kindIn(before)}`),
+    ...differing(
+      costOf(budget, often),
+      costOf(before, oftenBefore),
+      isOnlyAmount ? before.amount : undefined,
+    ),
+    ...differing(next(now) || "no date", next(planned) || "no date"),
+    ...differing(payingOf(budget), payingOf(before)),
+    ...differing(owes(debt), owes(debtBefore), debtBefore.owed),
+    ...differing(rate(debt), rate(debtBefore)),
+    ...differing(payoffWords(debt), payoffWords(debtBefore), payoffInShort(debtBefore)),
+  ];
+}
+
+function differing(now: string, planned: string, inShort = planned): string[] {
+  if (now === planned || now === "") return [];
+  return [planned === "" ? now : `${now} (${inShort || planned} as planned)`];
+}
+
+function payoffInShort({ paidOffIn, interestLeft }: DebtJson): string {
+  return paidOffIn ? `in ${paidOffIn} with ${interestLeft}` : "never";
+}
+
+function payingOf({ kind, byHand }: BudgetItemJson): string {
+  if (kind === "BUDGET_KIND_INCOME" || kind === "BUDGET_KIND_BUDGET") return "";
+  return byHand ? "paid by hand" : "paid automatically";
 }

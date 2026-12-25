@@ -104,12 +104,13 @@ export function describePlace(item: Item): MessageInitShape<typeof PlaceSchema> 
 
 /** A line, with the titles of what it links to. */
 export function describeLine(view: MemberView, line: Line): MessageInitShape<typeof LineSchema> {
-  const { id, kind, text, picture } = line;
+  const { id, kind, text, picture, words } = line;
   return {
     id,
     kind: lineKinds[kind],
     text: withTitles(view, text),
-    ...(picture ? { picture: { width: picture.width, height: picture.height } } : {}),
+    ...(picture ? { picture: { width: picture.width, height: picture.height, words } } : {}),
+    writer: view.writerOf(id),
   };
 }
 
@@ -182,6 +183,7 @@ function describeOn(
         }
       : {}),
     ...(item.budget ? { budget: describeBudgetItem(view, item) } : {}),
+    writer: view.writerOf(item.id),
   };
 }
 

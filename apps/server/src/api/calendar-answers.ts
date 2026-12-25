@@ -94,9 +94,7 @@ export const calendarAnswers: Answers<typeof CalendarService> = {
   },
 
   async disconnectGoogle(_, { google, view }) {
-    if (!connectionOf(view)) {
-      throw new CallRefusal(Code.FailedPrecondition, "Google Calendar isn't connected.");
-    }
+    refuseUnconnected(view);
     await google.turnOff();
     return {};
   },
@@ -111,7 +109,18 @@ export const calendarAnswers: Answers<typeof CalendarService> = {
     }
     return { calendar: { ...describeCalendar(calendar), shown } };
   },
+
+  async setOthersInMonth({ shown }, { google, view }) {
+    refuseUnconnected(view);
+    await google.showInMonth(shown);
+    return {};
+  },
 };
+
+function refuseUnconnected(view: MemberView): void {
+  if (connectionOf(view)) return;
+  throw new CallRefusal(Code.FailedPrecondition, "Google Calendar isn't connected.");
+}
 
 async function calendarsIn(google: GoogleOfMember): Promise<Listing[]> {
   const listed = await google.listCalendars();

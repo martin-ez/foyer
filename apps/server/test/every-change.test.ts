@@ -68,9 +68,7 @@ const everyCall: Record<string, DoneWith> = {
   "GoogleCalendarService.listOtherCalendars": withNone(readsOnly),
   "GoogleCalendarService.showOtherCalendar": withCommands("calendar google show"),
   "GoogleCalendarService.hideOtherCalendar": withCommands("calendar google hide"),
-  "GoogleCalendarService.setOthersInMonth": withNone(
-    "Only Settings has it so far. A week and a day always have the other calendars.",
-  ),
+  "GoogleCalendarService.setOthersInMonth": withCommands("calendar google month"),
   "PictureService.upload": withCommands("line add"),
   "ConnectionService.lookUpCode": withNone(readsOnly),
   "ConnectionService.approveCode": withNone(noConnectionChangesItself),

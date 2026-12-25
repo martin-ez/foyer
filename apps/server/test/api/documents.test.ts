@@ -361,6 +361,20 @@ describe("a picture", () => {
     expect(given).toEqual(file);
   });
 
+  it("comes with the words written in it, once Foyer has read them", async () => {
+    fakeModels.write(file, "BAKERY\nTotal 12.50");
+    await addPicture(home);
+    const wordsRead = async () =>
+      (await open(sam, home))?.rows.map(({ row }) =>
+        row.case === "line" ? row.value.picture?.words : undefined,
+      );
+    expect(await wordsRead()).toEqual([""]);
+
+    passTime(indexing.settlesIn);
+    await work();
+    expect(await wordsRead()).toEqual(["BAKERY\nTotal 12.50"]);
+  });
+
   it("is refused where there's none, or none the member sees", async () => {
     const [words, party] = [newId(), newId()];
     await make(alexes, lineCreate(words, home, "Words"), itemCreate(party, home));

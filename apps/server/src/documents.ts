@@ -469,7 +469,12 @@ export class Documents extends DurableObject<Env> {
     return this.#act(key, (as) =>
       answer(path, request, {
         ...as,
-        view: new MemberView(as.storage.sql, as.member.id, clockOf(as.connection.timeZone)),
+        view: new MemberView({
+          sql: as.storage.sql,
+          memberId: as.member.id,
+          clock: clockOf(as.connection.timeZone),
+          writers: () => this.#live.writers(Date.now()),
+        }),
         actions: this.#actions({
           storage: as.storage,
           connectionId: as.connection.id,
@@ -697,6 +702,7 @@ export class Documents extends DurableObject<Env> {
       listCalendars: () => this.#google.listOthers(memberId),
       showCalendar: (id) => this.#google.showOther(memberId, id),
       hideCalendar: (id) => this.#google.hideOther(memberId, id),
+      showInMonth: (shown) => this.#google.setOthersInMonth(memberId, shown),
     };
   }
 
