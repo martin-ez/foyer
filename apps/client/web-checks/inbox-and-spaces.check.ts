@@ -206,7 +206,9 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
   const finger = await fingerOn(page);
   const [from, to] = [await boxOf(last), await boxOf(first)];
   await finger.down(from.x, from.y);
-  await page.waitForTimeout(500);
+  await finger.moveTo(from.x, from.y - 4);
+  const followsFinger = async () => (await boxOf(last)).y < from.y;
+  await expect.poll(followsFinger, { intervals: [100] }).toBe(true);
   await finger.slideTo(to.x, to.y);
   await saveScreenshot(page, testInfo, "ordering-spaces");
   await finger.up();
@@ -379,6 +381,7 @@ test("a space gets an icon from its menu on a computer's screen too", {
   tag: onlyWide,
 }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole("button", { name: "Open the menu" })).toBeHidden();
   await pickIcons(page);
 });
 

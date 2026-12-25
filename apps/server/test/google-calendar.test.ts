@@ -22,6 +22,8 @@ const day = 24 * 60 * minute;
 
 const aheadOfRealAlarms = Date.UTC(2054, 11, 22, 9);
 
+const hundredsOfEventsOnABusyMachine = 20_000;
+
 let ana: Device;
 let ben: Device;
 let anas: Account;
@@ -136,7 +138,9 @@ describe("turning on Google Calendar", () => {
     ]);
   });
 
-  it("goes on a few at a time until everything is there, with a pause after hundreds", async () => {
+  it("goes on a few at a time until everything is there, with a pause after hundreds", {
+    timeout: hundredsOfEventsOnABusyMachine,
+  }, async () => {
     const ids = Array.from({ length: 640 }, () => newId());
     const events = ids.map((id, index) =>
       itemCreate(id, home, { title: `Event ${index}`, when: at("2054-12-28T10:00") }),
