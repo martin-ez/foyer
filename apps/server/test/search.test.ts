@@ -27,6 +27,7 @@ import {
 } from "./device";
 import { Account, passTime, work } from "./google";
 import { closeApps, OpenApp, signIn } from "./open-app";
+import { lastStorageChangeWithInk, startAgainFrom } from "./stored-ink";
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -732,6 +733,48 @@ describe("the words in a picture", () => {
     expect(models.read).toBe(added.length);
     expect((await theStore().ownUse()).picturesRead).toBe(3);
     expect(await wordsOn(sam, added.at(-1) ?? "")).toBe(`Sign ${added.length - 1}`);
+  });
+
+  it.each([
+    [
+      "blank lines and spare spaces",
+      "LEE VALLEY\n\n  Total      €479.00 \n",
+      "LEE VALLEY\nTotal €479.00",
+    ],
+    ["that there are none", "None.", ""],
+  ])("are kept without %s", async (_, says, kept) => {
+    const things = await write(alex, home, "Guarantees");
+    const line = await addPicture(alex, things, "a receipt", { says });
+    await settle();
+
+    expect(await wordsOn(sam, line)).toBe(kept);
+  });
+
+  it("are read in the pictures a household had before it read any", async () => {
+    const things = await write(alex, home, "Guarantees");
+    const line = await addPicture(alex, things, "a receipt", { says: receipt });
+    await startAgainFrom(lastStorageChangeWithInk);
+    await settle();
+
+    expect(await wordsOn(sam, line)).toBe(receipt);
+  });
+
+  it("wait while few free units are left, to leave some for searches", async () => {
+    await write(alex, home, "Kitten");
+    await settle();
+    const expensive = answering(pickingModel, async () => ({
+      choices: [{ message: { content: "1" } }],
+      usage: { neurons: indexing.stopsAt },
+    }));
+    await search(sam, "gato");
+    expensive.mockRestore();
+    const line = await addPicture(alex, home, "a receipt", { says: receipt });
+    const models = watchModels();
+    await settle();
+    expect(models.read).toBe(0);
+
+    for (let hours = 0; hours < 25; hours += 1) await settle();
+    expect(await wordsOn(sam, line)).toBe(receipt);
   });
 
   it.each([
