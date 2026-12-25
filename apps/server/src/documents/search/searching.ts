@@ -30,24 +30,28 @@ export type SearchFound = {
   picked: boolean;
 };
 
+/** What a search found, best first, however much it is, and whether it could go by what was typed
+ *  means, which it can't when the models don't answer, or haven't gone through anything yet. */
+export type Searching = { found: SearchFound[]; byMeaning: boolean };
+
 /** What a search needs of the store it's in. */
 export type Searched = { sql: SqlStorage; index: SearchIndex; models: Models };
 
 /** Finds what a member can see that's close in meaning to what they typed, best first, and with
- *  `withWords` what says the words, all in one list. Gives all of it, however long. */
+ *  `withWords` what says the words, all in one list. */
 export async function searchFor(
   { sql, index, models }: Searched,
   memberId: string,
   { typed, withWords }: SearchFor,
-): Promise<SearchFound[]> {
+): Promise<Searching> {
   const asked = askedIn(typed);
-  if (!asked) return [];
+  if (!asked) return { found: [], byMeaning: false };
   const until = Date.now() + answersWithin;
   const inTime = <Value>(asking: Promise<Value>) => within(until - Date.now(), asking);
   const usual = index.usualMeaning;
   const meanings = usual && (await inTime(models.meaningsOfSearches([asked.words])));
   const meaning = meanings?.[0];
-  if (!meaning && !withWords) return [];
+  if (!meaning && !withWords) return { found: [], byMeaning: false };
 
   const candidates = pagesSeenBy(sql, memberId).map((page) => candidateFrom(page, asked));
   if (usual && meaning) {
@@ -60,12 +64,15 @@ export async function searchFor(
       if (candidate) candidate.picked = index;
     }
   }
-  const found = candidates.map((candidate) => foundBy(candidate, withWords));
-  return bestFirst(found).map(({ candidate }) => ({
-    itemId: candidate.page.id,
-    ...bestPlaceIn(candidate),
-    picked: candidate.picked !== null,
-  }));
+  const found = bestFirst(candidates.map((candidate) => foundBy(candidate, withWords)));
+  return {
+    found: found.map(({ candidate }) => ({
+      itemId: candidate.page.id,
+      ...bestPlaceIn(candidate),
+      picked: candidate.picked !== null,
+    })),
+    byMeaning: Boolean(meaning),
+  };
 }
 
 type Candidate = {

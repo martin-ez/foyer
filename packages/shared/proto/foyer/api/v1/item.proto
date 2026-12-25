@@ -28,6 +28,9 @@ message SearchResponse {
   repeated SearchResult results = 1;
   // Whether there's more than the limit let it return.
   bool more = 2;
+  // Whether it only looked for the words, not for what they mean, as when the models that tell
+  // don't answer in time, or have nothing left for today.
+  bool words_only = 3;
 }
 
 // Something a search found.

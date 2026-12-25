@@ -71,7 +71,11 @@ export function documentWords(document: DocumentJson): string {
       `${doneLeftOut} done ${doneLeftOut === 1 ? "task is" : "tasks are"} left out. Add --done to see ${doneLeftOut === 1 ? "it" : "them"}.`,
     document.googleDescription &&
       titled("In Google Calendar it says", [document.googleDescription]),
-    comingUp.length > 0 && titled("Coming up", comingUp.map(itemElsewhere)),
+    comingUp.length > 0 &&
+      titled(
+        "Coming up",
+        comingUp.map((each) => itemElsewhere({ ...each, in: [] })),
+      ),
     mentionedIn.length > 0 && titled("Mentioned in", mentionedIn.map(itemElsewhere)),
   );
 }

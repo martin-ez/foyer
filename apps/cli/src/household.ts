@@ -51,6 +51,7 @@ Its currency is EUR.`,
         ...members.map(({ id, name = "" }) =>
           besideId(id, detailed(name, id === actsFor && "you, whom this command acts for")),
         ),
+        ...(members.length === 1 ? ["Nobody else has joined the household yet."] : []),
         currency ? `Its currency is ${currency}.` : "It has no currency yet.",
       ].join("\n"),
     };

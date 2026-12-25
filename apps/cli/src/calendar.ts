@@ -12,7 +12,7 @@ import type {
 import type { ItemJson, WhenJson } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { call } from "./api.ts";
 import type { Command, Example, Root } from "./command.ts";
-import { dayWords, hoursWords, isWithin, whenWords } from "./describe-dates.ts";
+import { dayWords, hoursWords, whenWords } from "./describe-dates.ts";
 import {
   besideId,
   detailed,
@@ -334,7 +334,11 @@ const googleList: Command = {
 export const calendar: Root = {
   name: "calendar",
   does: "Says what's on today, or on any day, week or month.",
-  about: `The calendar has everything with a date that you see in Foyer, whichever space it's in, and the other Google calendars you chose to show. Late tasks are only in foyer calendar today, and on the day they were for.
+  about: `The calendar has the tasks, events and pages with a date that you see in Foyer, whichever space they're in, and the other Google calendars you chose to show.
+
+Of the Budget, it only has the bills that someone pays by hand, which are tasks. Those paid by themselves, and what comes in, are in foyer budget show, with the next date of each.
+
+A late task is in foyer calendar today, and on the day it was for. What's ticked today stays in foyer calendar today until the day ends, whichever day it was for.
 
 Days are those of the time zone in foyer auth status. foyer help dates says how to write them.`,
   commands: [today, day, week, month, googleStatus, googleList],
@@ -406,10 +410,12 @@ function entryOn(day: string, { item, event = {} }: CalendarEntryJson): string {
 }
 
 function itemOn(day: string, item: ItemJson): string {
+  const isThen = isOn(day, item.when);
   return besideId(
     item.id,
     detailed(
-      `${timeOn(day, item.when)}${itemMark(item)}`,
+      `${isThen ? timeOn(day, item.when) : ""}${itemMark(item)}`,
+      !isThen && item.when && whenWords(item.when),
       ...stateOf(item),
       placeOf(item),
       !item.shared && "only you see it",
@@ -423,9 +429,12 @@ function eventOn(day: string, { title, calendar, when }: GoogleEventJson): strin
 }
 
 function timeOn(day: string, when: WhenJson = {}): string {
-  const words = isWithin(when, day) || when.starts?.startsWith(day) ? hoursWords(when) : "";
-  if (words || isWithin(when, day)) return words && `${words} `;
-  return `${whenWords(when)} `;
+  const words = isOn(day, when) ? hoursWords(when) : whenWords(when);
+  return words && `${words} `;
+}
+
+function isOn(day: string, when: WhenJson = {}): boolean {
+  return when.starts?.startsWith(day) === true;
 }
 
 const googleStates: Record<GoogleStateJson, string> = {

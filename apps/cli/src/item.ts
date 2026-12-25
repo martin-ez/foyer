@@ -6,7 +6,7 @@ import type {
 } from "@foyer/shared/gen/foyer/api/v1/item_pb";
 import { call } from "./api.ts";
 import type { Command, Root } from "./command.ts";
-import { documentWords, itemElsewhere, lineWords } from "./describe-items.ts";
+import { documentWords, itemElsewhere, lineWords, sections } from "./describe-items.ts";
 import { Failure } from "./failure.ts";
 import { notConnected, shareUsedUp } from "./refusals.ts";
 
@@ -50,21 +50,25 @@ There's more. Ask for it with a higher --limit, up to 50.`,
     const json = await call<SearchResponseJson>(on, "ItemService/Search", asked, {
       invalid_argument: "foyer item search --help",
     });
-    const { results = [], more } = json;
+    const { results = [], more, wordsOnly } = json;
     const found = results.map(({ item = {}, line }) =>
       [itemElsewhere(item), ...(line ? [lineWords(line)] : [])].join("\n"),
     );
-    const next = more ? ["There's more. Ask for it with a higher --limit, up to 50."] : [];
     return {
       json,
-      text: found.length === 0 ? "Nothing found." : [...found, ...next].join("\n\n"),
+      text: sections(
+        ...(found.length > 0 ? found : ["Nothing found."]),
+        more && "There's more. Ask for it with a higher --limit, up to 50.",
+        wordsOnly &&
+          "This time, Foyer could only look for the words themselves, not what they mean. Try other words for the same thing.",
+      ),
     };
   },
 };
 
 const show: Command = {
   name: "show",
-  does: "Opens an item, with the id of each line and item in it.",
+  does: "Opens an item: what it is, what it holds and what links to it.",
   takes: { name: "id", does: "The item's id, as other commands show it." },
   options: [],
   examples: [
@@ -140,7 +144,7 @@ export const item: Root = {
   does: "Finds and opens tasks, pages, events and bills.",
   about: `A task, a page, an event and a bill are all items. Any item can have a date, and be ticked if it's a task, and each one is a document that holds lines and other items. foyer help documents says how they read here.
 
-To find something, search for it, or open the space it's in with foyer space show.`,
+To find something, search for it, or open the space it's in with foyer space show. A search goes through everything you can see, also what's done, only yours or archived, which comes last. For about an hour after something is written, only its words find it, not what it means.`,
   commands: [search, show],
 };
 

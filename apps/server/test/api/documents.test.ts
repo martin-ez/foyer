@@ -11,6 +11,7 @@ import { LineKind as StoredLineKind } from "@foyer/shared/gen/foyer/documents/v1
 import { SpaceKind as StoredSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { indexing } from "../../src/documents/search/indexing";
+import { fakeModels } from "../../src/fake-models";
 import {
   type ChangeInit,
   change,
@@ -47,6 +48,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await reset();
 });
 
@@ -306,6 +308,22 @@ describe("searching", () => {
     expect([usual.titles.length, usual.more]).toEqual([10, true]);
     const all = await titlesFound(sam, "saxophone", 12);
     expect([all.titles.length, all.more]).toEqual([12, false]);
+  });
+
+  it("goes by what the words mean, or says that it only went by the words", async () => {
+    await make(alexes, itemCreate(newId(), home, { title: "The kitten" }));
+    await settle();
+    const found = async () => {
+      const { results, wordsOnly } = await (await programOf(sam, ItemService)).search({
+        words: "gato",
+      });
+      return { titles: results.map(({ item }) => item?.title), wordsOnly };
+    };
+
+    expect(await found()).toEqual({ titles: ["The kitten"], wordsOnly: false });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(fakeModels, "run").mockRejectedValue(new Error("4006: nothing left for today"));
+    expect(await found()).toEqual({ titles: [], wordsOnly: true });
   });
 
   it.each([

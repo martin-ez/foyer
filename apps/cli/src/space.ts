@@ -59,8 +59,8 @@ Seen by: everyone in the household
 01a221a3-e984-7639-8c5d-e07b14f6a93e  ▸ Birthday party · Sat 2026-12-05, 19:00–23:00 · holds more
 
 Coming up
-01a221a3-e986-7e4c-b07a-92f51d3e8c67  ▸ Dentist · Wed 2026-12-02, 16:30 · in Home
-01a221a3-e987-7517-8d9f-c4a80b2e76f3  ▸ Skiing · Sat 2026-12-26 to Tue 2026-12-29 · in Home`,
+01a221a3-e986-7e4c-b07a-92f51d3e8c67  ▸ Dentist · Wed 2026-12-02, 16:30
+01a221a3-e987-7517-8d9f-c4a80b2e76f3  ▸ Skiing · Sat 2026-12-26 to Tue 2026-12-29`,
     },
     {
       run: "foyer space show inbox --done",

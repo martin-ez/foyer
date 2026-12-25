@@ -54,7 +54,13 @@ import { erase } from "./places";
 import { latestSeq, pullRows } from "./rows";
 import { SearchIndex } from "./search/indexing";
 import { Models } from "./search/models";
-import { mostResults, type SearchFor, type SearchFound, searchFor } from "./search/searching";
+import {
+  mostResults,
+  type SearchFor,
+  type SearchFound,
+  type Searching,
+  searchFor,
+} from "./search/searching";
 import { countUnits } from "./search/units";
 import { type Account, SignIns } from "./sign-ins";
 import { join, takeCurrency } from "./spaces";
@@ -449,7 +455,7 @@ export class Documents extends DurableObject<Env> {
     { limit, ...asked }: SearchFor & { limit: number },
   ): Promise<SearchFound[]> {
     this.#check(memberId);
-    const found = await this.#search(this.#sql, memberId, asked);
+    const { found } = await this.#search(this.#sql, memberId, asked);
     return found.slice(0, limit > 0 ? Math.min(limit, mostResults) : mostResults);
   }
 
@@ -586,7 +592,7 @@ export class Documents extends DurableObject<Env> {
     await this.#wakeInTime();
   }
 
-  #search(sql: SqlStorage, memberId: string, asked: SearchFor): Promise<SearchFound[]> {
+  #search(sql: SqlStorage, memberId: string, asked: SearchFor): Promise<Searching> {
     const parts = { sql, index: this.#searchIndex, models: this.#models };
     return searchFor(parts, memberId, asked);
   }

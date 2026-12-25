@@ -23,7 +23,7 @@ export const itemAnswers: Answers<typeof ItemService> = {
       );
     }
     const most = limit || usualResults;
-    const found = await search({ typed: words, withWords: true });
+    const { found, byMeaning } = await search({ typed: words, withWords: true });
     return {
       results: found.slice(0, most).flatMap(({ itemId, lineId }) => {
         const item = view.item(itemId);
@@ -37,6 +37,7 @@ export const itemAnswers: Answers<typeof ItemService> = {
         ];
       }),
       more: found.length > most,
+      wordsOnly: !byMeaning,
     };
   },
 

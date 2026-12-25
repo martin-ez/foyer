@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 import { Computer } from "./computer.ts";
 
-/** A computer connected to a Foyer that gives an answer, or fails as one, to everything. */
-function answered(answer: object, status = 200) {
+function computerAnswered(answer: object, status = 200) {
   const asked: { method: string; request: unknown }[] = [];
   const computer = new Computer({
     installedFrom: "https://foyer.example",
@@ -17,7 +16,7 @@ function answered(answer: object, status = 200) {
 it.each(["foyer item search oat milk --limit 5", 'foyer item search --limit 5 "oat milk"'])(
   "takes words before or after the options: %s",
   async (line) => {
-    const { computer, asked } = answered({});
+    const { computer, asked } = computerAnswered({});
     expect((await computer.run(line)).printed).toBe("Nothing found.\n");
     expect(asked).toEqual([
       { method: "ItemService/Search", request: { words: "oat milk", limit: 5 } },
@@ -35,7 +34,7 @@ it("numbers the lines of each list, and shows what it doesn't know as a placehol
     line("LINE_KIND_FROM_THE_FUTURE", "future"),
     {},
   ];
-  const { computer } = answered({ document: { item: { title: "List" }, rows } });
+  const { computer } = computerAnswered({ document: { item: { title: "List" }, rows } });
 
   const { code, printed } = await computer.run("foyer item show 1");
 
@@ -57,7 +56,7 @@ it("says what an item is, was and will be", async () => {
     },
     ...{ occurrence: "2026-12-23", repeat: { rule: "FREQ=DAILY", words: "every day" } },
   };
-  const { computer } = answered({ document: { item } });
+  const { computer } = computerAnswered({ document: { item } });
 
   expect((await computer.run("foyer item show 1")).printed).toBe(`# No name
 Id: 1
@@ -71,8 +70,46 @@ Nothing in it.
 `);
 });
 
+it("says which day a task on Today was for when it wasn't today", async () => {
+  const task = { id: "1", title: "Post the cards", task: true, shared: true };
+  const { computer } = computerAnswered({
+    today: "2026-12-25",
+    items: [
+      { ...task, when: { starts: "2026-12-22" }, done: { by: "Sam" } },
+      { ...task, id: "2", title: "Call Alex", when: { starts: "2026-12-25T10:00" } },
+    ],
+  });
+
+  const { printed } = await computer.run("foyer calendar today");
+
+  expect(printed).toContain("- [x] Post the cards · Tue 2026-12-22 · done by Sam");
+  expect(printed).toContain("10:00 - [ ] Call Alex");
+});
+
+it("says when a member is alone in the household, and that it has no currency", async () => {
+  const { computer } = computerAnswered({ members: [{ id: "1", name: "Sam" }], actsFor: "1" });
+  const { printed } = await computer.run("foyer household show");
+  expect(printed).toContain("Nobody else has joined the household yet.");
+  expect(printed).toContain("It has no currency yet.");
+});
+
+it("says when a search could only go by the words", async () => {
+  const note = "This time, Foyer could only look for the words themselves, not what they mean.";
+  const none = await computerAnswered({ wordsOnly: true }).computer.run("foyer item search gato");
+  expect(none.printed).toBe(`Nothing found.\n\n${note} Try other words for the same thing.\n`);
+  const results = [{ item: { id: "1", title: "Gato" } }];
+  const some = await computerAnswered({ results, wordsOnly: true }).computer.run(
+    "foyer item search gato",
+  );
+  expect(some.printed).toContain(note);
+  const usual = await computerAnswered({ results }).computer.run("foyer item search gato");
+  expect(usual.printed).not.toContain(note);
+});
+
 it("says how to see the done tasks a space leaves out", async () => {
-  const { computer, asked } = answered({ document: { item: { title: "Home" }, doneLeftOut: 2 } });
+  const { computer, asked } = computerAnswered({
+    document: { item: { title: "Home" }, doneLeftOut: 2 },
+  });
   const { printed } = await computer.run("foyer space show home");
   expect(printed).toContain("2 done tasks are left out. Add --done to see them.");
   await computer.run("foyer space show home --done");
@@ -89,7 +126,7 @@ it.each([
   ["foyer budget statement list 1", "failed_precondition", 4, "foyer budget show --kind debt"],
   ["foyer budget plan show 1", "not_found", 4, "foyer budget plan list"],
 ])("gives why %s fails with %s, and what to run next", async (line, code, exitCode, next) => {
-  const { computer } = answered({ code, message: "Because of this." }, 400);
+  const { computer } = computerAnswered({ code, message: "Because of this." }, 400);
   const { written, ...ran } = await computer.run(line);
   expect({ code: ran.code, written }).toEqual({
     code: exitCode,
@@ -100,7 +137,7 @@ it.each([
 const picture = { line: { id: "1", picture: { width: 2, height: 1 } }, jpeg: btoa("jpeg") };
 
 it("saves a picture's own bytes, and never over another file", async () => {
-  const { computer } = answered(picture);
+  const { computer } = computerAnswered(picture);
 
   expect((await computer.run("foyer line download 1")).code).toBe(0);
   expect(new TextDecoder().decode(computer.saved.get("1.jpg"))).toBe("jpeg");
@@ -111,7 +148,7 @@ it("saves a picture's own bytes, and never over another file", async () => {
 });
 
 it("says why a picture couldn't be saved", async () => {
-  const { computer } = answered(picture);
+  const { computer } = computerAnswered(picture);
   computer.surroundings.saveNew = async () => {
     throw new Error("no such folder");
   };

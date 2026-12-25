@@ -420,7 +420,7 @@ export const budget: Root = {
 
 Each has an amount and how often it comes, and the sums are what it all comes to in a month. A bill with a box is paid by hand, and ticked once it is. The others are paid by themselves.
 
-A debt's statements say what it owed on a day. What it owes now is worked out from the last one and the payments since.
+A debt's statements say what it owed on a day. What it owes now is worked out from the last one and the payments since. When it will be paid off, and with how much more interest, is if the payments go on as they are and nothing new is owed.
 
 A draft tries out changes without touching the plan, until someone makes it the plan. The plan before is then kept, as an earlier plan.
 
@@ -486,7 +486,7 @@ function sumsWords(sums: BudgetSumsJson, planned?: BudgetSumsJson): string {
 }
 
 function inCurrency(currency: string | undefined): string {
-  return currency ? ` Amounts are in ${currency}.` : "";
+  return currency ? ` Amounts are in ${currency}.` : " The household has no currency yet.";
 }
 
 function draftWords({ id, name, madeBy, madeAt, changes = 0, dropped = 0 }: DraftJson): string {

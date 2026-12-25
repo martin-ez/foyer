@@ -13,14 +13,14 @@ import { type Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { Acting } from "../documents/connections";
 import type { Listing, OtherCalendarsProblem } from "../documents/google/other-calendars";
 import type { MemberView } from "../documents/member-view";
-import type { SearchFor, SearchFound } from "../documents/search/searching";
+import type { SearchFor, Searching } from "../documents/search/searching";
 import { actWithKey } from "./acting";
 
 /** What the household answers a program with: who it acts for, what they can see, and what takes more
  *  than reading that. */
 export type Answering = Acting & {
   view: MemberView;
-  search: (asked: SearchFor) => Promise<SearchFound[]>;
+  search: (asked: SearchFor) => Promise<Searching>;
   listGoogleCalendars: () => Promise<Listing[] | OtherCalendarsProblem>;
 };
 

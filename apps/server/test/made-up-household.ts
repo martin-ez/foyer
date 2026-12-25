@@ -55,7 +55,6 @@ export const ids = {
   shortDraft: idOf(0x99, "a47-b3e2-07d81f5c94a6"),
 };
 
-/** The ids that the examples have for what the store gives an id itself. */
 const idsInHelp = {
   sam: "019ae0f4-6c00-7a51-8d3e-2f9b61c07d44",
   alex: "019ae0f4-8a16-7e02-9b47-d15c3a80f6e9",

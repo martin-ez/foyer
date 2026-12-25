@@ -32,7 +32,7 @@ After an item come its details, with “·” between them. “Holds more” mea
 
 In a line, [words](item:id) links to the item with that id, and [words](https://foyer.example) to a page on the web. A link to something you can't see, or that's gone, reads “Something private”.
 
-“Coming up” lists what was put on the calendar from a document without being one of its rows. “Mentioned in” lists what links to it.
+“Coming up” lists what was put on the calendar from a document without being one of its rows. “Mentioned in” lists what links to it, and is left out when nothing does.
 
 Ids never change, even when something is moved or renamed.`,
   },

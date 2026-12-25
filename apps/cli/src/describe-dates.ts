@@ -26,11 +26,6 @@ export function hoursWords({ starts = "", ends = "" }: WhenJson): string {
   return `${from.time}–${to.day === from.day ? to.time : `${dayWords(to.day)}, ${to.time}`}`;
 }
 
-/** Whether something starts on a day and has ended by its end. */
-export function isWithin({ starts = "", ends = "" }: WhenJson, day: string): boolean {
-  return parts(starts).day === day && [day, ""].includes(parts(ends).day);
-}
-
 /** A moment, such as "Sat 2026-11-28, 10:12 UTC". */
 export function momentWords(moment: string): string {
   const { day, time } = parts(new Date(moment).toISOString());
