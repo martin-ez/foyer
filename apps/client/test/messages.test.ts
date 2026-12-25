@@ -18,6 +18,34 @@ describe("Messages", () => {
     expect(messages.shown.get()).toBeNull();
   });
 
+  it("has screen readers alone say something for as long, in place of a message", () => {
+    const messages = new Messages();
+    messages.say("It's in Home");
+    messages.speak("It moved up");
+    expect(messages.shown.get()).toBeNull();
+    expect(messages.spoken.get()?.words).toBe("It moved up");
+    vi.advanceTimersByTime(4_999);
+    expect(messages.spoken.get()?.words).toBe("It moved up");
+    vi.advanceTimersByTime(1);
+    expect(messages.spoken.get()).toBeNull();
+  });
+
+  it("says the same words again when they're spoken twice", () => {
+    const messages = new Messages();
+    messages.speak("It moved up");
+    const first = messages.spoken.get();
+    messages.speak("It moved up");
+    expect(messages.spoken.get()?.id).not.toBe(first?.id);
+  });
+
+  it("shows a message in place of what's spoken", () => {
+    const messages = new Messages();
+    messages.speak("It moved up");
+    messages.say("It's in Home");
+    expect(messages.spoken.get()).toBeNull();
+    expect(messages.shown.get()?.words).toBe("It's in Home");
+  });
+
   it("shows a new message in place of the last, for as long as any", () => {
     const messages = new Messages();
     messages.say("One");

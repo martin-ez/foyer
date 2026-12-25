@@ -61,6 +61,7 @@ import {
 import { startAt, step } from "./day-layout";
 import { EventCard } from "./event-card";
 import { type Ground, type Held, Holding } from "./holding";
+import { isOnlyCounted } from "./named-on-days";
 import { NowLine } from "./now-line";
 
 /** A day of the calendar: how many tasks it has, what's named above its hours, and what's at each of
@@ -78,7 +79,7 @@ export function DayPage({ day: opened }: { day: string }) {
     hours: null,
     firstHour: 0,
   }).current;
-  const holding = useHolding(day, ground, turning);
+  const holding = useHolding(day, ground, turning, unfolded);
   useLayoutEffect(() => turnCalendarOnceOpen(day, places), [day, places]);
   const goToday = () => {
     const by = [-1, 1].find((each) => addDays(day, each) === today);
@@ -146,13 +147,18 @@ function turnCalendarTo(day: string) {
 /** What someone holds over a day's hours, and where the shown day has them. */
 type GroundOfDay = { hours: HTMLElement | null; firstHour: number };
 
-function useHolding(day: string, of: GroundOfDay, turning: ReturnType<typeof useTurning>): Holding {
+function useHolding(
+  day: string,
+  of: GroundOfDay,
+  turning: ReturnType<typeof useTurning>,
+  showsTasks: boolean,
+): Holding {
   const household = useHousehold();
   const editor = useEditor();
   const parts = use(PagePartsContext);
   const design = useDesign();
-  const latest = useRef({ day, turning, design });
-  latest.current = { day, turning, design };
+  const latest = useRef({ day, turning, design, showsTasks });
+  latest.current = { day, turning, design, showsTasks };
   const holding = useMemo(() => {
     const ground = (): Ground | null => {
       const { day, turning, design } = latest.current;
@@ -181,7 +187,10 @@ function useHolding(day: string, of: GroundOfDay, turning: ReturnType<typeof use
       },
       dropped: (held) => {
         const when = whenHeld(held, clock.get().timeZone);
-        if (when) moveOnCalendar(household, editor, held, when, held.sized);
+        const item = household.view.get().item(held.id);
+        if (!item || !when) return;
+        const isInSight = () => latest.current.showsTasks || !isOnlyCounted(item, when);
+        moveOnCalendar(household, editor, held, when, { isInSight, ends: held.sized });
       },
     });
   }, [household, editor, parts, of]);

@@ -67,7 +67,7 @@ Build views from the app's own parts, never from React Native's or from copies o
 
 - **Words:** `Words` from `design/words.tsx`, which takes a kind of text. **Buttons:** `Button` from `design/button.tsx`, never React Native's. **Icons:** `Picture` from `design/picture.tsx`, or `ItemPicture` for one that people pick for an item or a space.
 - **Choices of which one is picked:** a `RadioGroup` of `Radio`s from `design/radio.tsx`, which a keyboard can go through.
-- **Questions,** always asked before something changes: `ask` from `frame/questions.ts`. **Messages, with their Undo:** `messages` from `frame/messages.ts`.
+- **Questions,** always asked before something changes: `ask` from `frame/questions.ts`. **Messages, with their Undo:** `messages` from `frame/messages.ts`, only for what the page can't confirm or take back (`decisions/when-does-foyer-show-a-message.md`). Its `speak` tells screen readers the rest.
 - **Today and now:** `useClock` from `household/clock.ts`, never the device's clock while drawing, or views disagree on the day once midnight has passed.
 - **What someone does** becomes changes through the rules in `@foyer/shared`, never through changes put together in a view. The changes of one thing someone does are made in one call, so the household makes all of them or none (`decisions/how-do-devices-stay-in-sync.md`).
 

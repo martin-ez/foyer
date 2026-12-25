@@ -4,11 +4,14 @@ import {
   bundleBuildTimeout,
   fingerOn,
   goTo,
+  hasColumns,
   middleOf,
   openApp,
   type PageConnection,
   pageOf,
   reopenWithTextOf,
+  rowOf,
+  stopTyping,
   titleOf,
   untilNothingMoves,
 } from "./app";
@@ -27,7 +30,7 @@ test.beforeEach(async ({ page }) => {
   await goTo(page, "Budget");
 });
 
-test("a held line of the Budget goes into the kind it's dropped in, and Undo brings it back", async ({
+test("a held line of the Budget goes into the kind it's dropped in, and Ctrl Z brings it back", async ({
   page,
 }, testInfo) => {
   const add = page.getByRole("button", { name: "Add something" });
@@ -36,9 +39,10 @@ test("a held line of the Budget goes into the kind it's dropped in, and Undo bri
     await expect(add).toBeHidden();
     await saveScreenshot(page, testInfo, "budget-held");
   });
-  await expect(page.getByRole("status")).toContainText("“Phone” is in Income");
   await expect.poll(() => inOrder(page, "Expenses", "Phone")).toEqual(["Phone", "Expenses"]);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("“Phone” is in Income")).toBeAttached();
+  await expect(page.getByRole("status")).toBeEmpty();
+  await page.keyboard.press("Control+z");
   await expect.poll(() => inOrder(page, "Expenses", "Phone")).toEqual(["Expenses", "Phone"]);
 });
 
@@ -49,7 +53,6 @@ test("a held heading of the Budget takes its lines along, and reads as moved in 
   await page.getByRole("button", { name: "Try some changes" }).click();
   await untilNothingMoves(page);
   await drag(page, "Housing", "Marta’s salary");
-  await expect(page.getByRole("status")).toContainText("4 lines are in Income");
   await expect.poll(() => inOrder(page, "Expenses", ...housing)).toEqual([...housing, "Expenses"]);
   await expect(page.getByText("Moved from Expenses")).toHaveCount(3);
   await untilNothingMoves(page);
@@ -159,9 +162,30 @@ test("chosen lines of the Budget go to the kind picked for them", async ({ page 
     ...["Income", "Expenses", "Debt", "Subscriptions", "Budgets"],
   ]);
   await kinds.getByRole("button", { name: "Expenses" }).click();
-  await expect(page.getByRole("status")).toContainText("“Salary” is in Expenses");
   const order = ["Expenses", "Phone", "Salary", "Housing"];
   await expect.poll(() => inOrder(page, ...order)).toEqual(order);
+});
+
+test("a line given another kind says so only where it leaves the page", async ({ page }) => {
+  const says = page.getByRole("status");
+  const giveKind = async (kind: string) => {
+    await page
+      .getByRole("button", { name: /^Amount of Phone/ })
+      .last()
+      .click();
+    await page.getByRole("button", { name: /^Kind: / }).click();
+    await page.getByRole("radio", { name: kind }).click();
+  };
+  await giveKind("Income");
+  await expect.poll(() => inOrder(page, "Expenses", "Phone")).toEqual(["Phone", "Expenses"]);
+  await expect(says).toBeEmpty();
+  if (hasColumns(page)) await stopTyping(page);
+
+  await goInto(page, "Income");
+  await giveKind("Expenses");
+  await expect(says).toContainText("“Phone” is in Expenses");
+  await says.getByRole("button", { name: "Undo" }).click();
+  await expect(rowOf(page, "Phone")).toBeVisible();
 });
 
 test("a tap on a heading's name puts the caret where it lands", async ({ page }, testInfo) => {

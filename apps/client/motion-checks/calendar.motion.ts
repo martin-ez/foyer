@@ -114,12 +114,12 @@ test("holds something over a day's hours", async ({ page, measure }) => {
   await expect(titleOf(page, dayTitle(2))).toBeVisible();
   const finger = await fingerOn(page);
   const sofa = page.getByRole("link", { name: /^Sofa delivery/ });
-  const undo = page.getByRole("button", { name: "Undo" });
+  const moved = page.getByRole("link", { name: /^Sofa delivery, 12:30/ });
 
   await measure("moves something over the hours of the day", {
     hold: calendarHoldTakes,
     prepare: async () => {
-      if (await undo.isVisible()) await undo.tap();
+      if (await moved.isVisible()) await page.keyboard.press("Control+z");
       await expect(page.getByRole("link", { name: /^Sofa delivery, 15:30/ })).toBeVisible();
       await sofa.scrollIntoViewIfNeeded();
     },
@@ -130,7 +130,7 @@ test("holds something over a day's hours", async ({ page, measure }) => {
       await finger.slideTo(x + 40, y - 120);
       await finger.up();
     },
-    arrived: () => expect(page.getByRole("link", { name: /^Sofa delivery, 12:30/ })).toBeVisible(),
+    arrived: () => expect(moved).toBeVisible(),
   });
 });
 

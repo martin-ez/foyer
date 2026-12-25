@@ -60,10 +60,15 @@ test(
     const bar = await startSorting(page);
     const message = messageOn(page);
     const lit = rowOf(page, "Print the train tickets");
-    for (const skipped of ["Swimming", "Return", "Ask", "Lamp", "Marta’s"]) {
+    for (const skipped of ["Swimming", "Return", "Ask", "Lamp"]) {
       await bar.getByRole("button", { name: "Skip" }).click();
-      await expect(message).toContainText(`“${skipped}`);
+      await expect(
+        page.getByText(new RegExp(`^“${skipped}.* stays in your Inbox$`)),
+      ).toBeAttached();
+      await expect(message).toHaveText("");
     }
+    await bar.getByRole("button", { name: "Delete" }).click();
+    await expect(message).toContainText(/“Marta’s.* is deleted/);
     await expect.poll(() => coveredBy(message, lit), { intervals: [100] }).toBeLessThanOrEqual(0);
     await untilNothingMoves(page);
     await saveScreenshot(page, testInfo, "message-over-sorting");

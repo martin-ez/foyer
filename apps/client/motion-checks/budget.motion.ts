@@ -57,17 +57,23 @@ test("types an amount, and the strip follows", async ({ page, measure }) => {
 
 test("drags a line into another kind", async ({ page, measure }) => {
   const finger = await holdingFingerOn(page);
-  const undo = page.getByRole("button", { name: "Undo" });
+  let isMoved = false;
   let [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
 
   await measure("drags a line into another kind of the Budget", {
     hold: holdTakes,
     prepare: async () => {
-      if (await undo.isVisible()) await undo.tap();
-      await expect(undo).toBeHidden();
+      if (isMoved) await page.keyboard.press("Control+z");
+      isMoved = false;
       await expect
-        .poll(async () => (await middleOf(page, "Phone")).y)
-        .toBeGreaterThan((await middleOf(page, "Marta’s salary")).y + 60);
+        .poll(async () => {
+          const [phone, above] = [
+            await middleOf(page, "Phone"),
+            await middleOf(page, "Marta’s salary"),
+          ];
+          return phone.y - above.y;
+        })
+        .toBeGreaterThan(60);
       [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
     },
     act: async () => {
@@ -75,7 +81,10 @@ test("drags a line into another kind", async ({ page, measure }) => {
       await finger.drag({ x: from.x, y: to.y + 20 }, 480);
       await finger.lift();
     },
-    arrived: () => expect(page.getByRole("status")).toContainText("“Phone” is in Income"),
+    arrived: async () => {
+      await expect(page.getByText("“Phone” is in Income")).toBeAttached();
+      isMoved = true;
+    },
   });
 });
 

@@ -15,14 +15,17 @@ import type { Carrying } from "./carrying";
 import type { EventNameFacts, HourFacts, NameFacts } from "./day-facts";
 import { addGround } from "./day-grounds";
 import { goesToDay, heldOnDays, lookOfHeld } from "./held-on-days";
+import { addRoom, type Room } from "./named-on-days";
 import { holdableOf } from "./use-carrying";
 
 /** Makes a view the place of a whole day, `over` which something can be held, and whose page opens
- *  from it. Gives its ref, and whether its page is open or something held would go there. */
+ *  from it, with the `room` a day of a month has for more names. Gives its ref, and whether its page
+ *  is open or something held would go there. */
 export function useDayPlace(
   day: string,
   over: "heading" | "month",
   isShown: boolean,
+  room?: Room,
 ): { view: RefObject<HostInstance | null>; isOpened: boolean; isHot: boolean } {
   const { rows } = use(PagePartsContext);
   const view = useRef<HostInstance>(null);
@@ -37,6 +40,7 @@ export function useDayPlace(
       remove();
     };
   }, [rows, day, over, isShown]);
+  useLayoutEffect(() => (isShown && room ? addRoom(day, room) : undefined), [day, room, isShown]);
   const isHot = useRead(heldOnDays, (held) => held !== null && goesToDay(held, day));
   return { view, isOpened: useIsOpened(day, day), isHot };
 }

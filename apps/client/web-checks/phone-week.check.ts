@@ -92,7 +92,8 @@ test(
     const { x } = await headingOf(page, yesterday);
     await finger.slideTo(x, from.y + hourTall);
     await finger.up();
-    await expect(page.getByRole("status")).toContainText("“Dentist” is on");
+    await expect(rowOf(page, "Dentist, 9:00 to 10:00")).toBeVisible();
+    await untilNothingMoves(page);
 
     const { width = 0 } = page.viewportSize() ?? {};
     const moved = await middleOf(rowOf(page, "Dentist, 9:00 to 10:00"));
@@ -105,7 +106,7 @@ test(
     await saveScreenshot(page, testInfo, "phone-week-held");
     await finger.up();
     await expect(rowOf(page, "Dentist, 9:00 to 10:00")).toBeInViewport();
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.keyboard.press("Control+z");
     await expect(rowOf(page, "Dentist, 9:00 to 10:00")).not.toBeInViewport();
   },
 );

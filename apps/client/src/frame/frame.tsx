@@ -16,7 +16,7 @@ import { FrameContext, type FrameParts } from "./frame-context";
 import type { Key, PageKey } from "./key";
 import type { Library } from "./library";
 import { Menu } from "./menu";
-import { MessageView } from "./message-view";
+import { MessageView, SpokenWords } from "./message-view";
 import { messages } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
 import { OverPageInUse } from "./over-page";
@@ -164,6 +164,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
         ) : null}
         <QuestionView />
         <MessageView aboveAdd={adds} />
+        <SpokenWords />
       </View>
     </FrameContext>
   );

@@ -24,7 +24,9 @@ test.beforeEach(async ({ page }) => {
   await goTo(page, "Garden");
 });
 
-test("a held line goes where it's dragged, and Undo brings it back", async ({ page }, testInfo) => {
+test("a held line goes where it's dragged, without a message, and Ctrl Z brings it back", async ({
+  page,
+}, testInfo) => {
   const finger = await holdingFingerOn(page);
   const [from, to] = [await middleOf(page, seeds), await middleOf(page, pots)];
   await finger.hold(from);
@@ -32,7 +34,9 @@ test("a held line goes where it's dragged, and Undo brings it back", async ({ pa
   await saveScreenshot(page, testInfo, "row-held");
   await finger.lift();
   await expect.poll(() => itemsInOrder(page)).toEqual([seeds, pots, beds]);
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText(`“${seeds}” moved`)).toBeAttached();
+  await expect(page.getByRole("status")).toBeEmpty();
+  await page.keyboard.press("Control+z");
   await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 

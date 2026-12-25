@@ -59,11 +59,14 @@ name: Rows and events move by holding them, and a photo is added and opened
     start: 235,690
     end: 235,591
     duration: 6000
-- assertVisible: “Sofa delivery” is on .*, 13:30
+- waitForAnimationToEnd
+- assertVisible: Sofa delivery, 13:30 to 15:00, .*
 - takeScreenshot: moved-by-the-hour-ipad
-- tapOn:
-    label: Undo it, by its point again
-    point: 774,1166
+- swipe:
+    label: Move the sofa back, two hours later
+    start: 235,591
+    end: 235,690
+    duration: 6000
 - assertVisible: Sofa delivery, 15:30 to 17:00, .*
 - waitForAnimationToEnd
 - tapOn: Garden

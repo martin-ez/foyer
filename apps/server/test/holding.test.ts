@@ -85,7 +85,8 @@ describe("rows held over another page beside", () => {
     holding.letGo(true);
     expect(page.ids()).toEqual([dinner, shopping]);
     expect(beside.page).toEqual(["Milk"]);
-    expect(page.said).toBe("“Milk” is inside “Dinner”");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("“Milk” is inside “Dinner”");
   });
 
   it("can't land on a list of a day, which only takes items on Today", async () => {
@@ -142,7 +143,8 @@ describe("rows dropped beside the pages", () => {
       holding.letGo(true);
       return page.said;
     };
-    expect(drop(page, ids[0] ?? "")).toBe("“Milk” is on Today");
+    expect(drop(page, ids[0] ?? "")).toBeNull();
+    expect(page.spoken).toBe("“Milk” is on Today");
     expect(drop(OpenEditor.onDay(phone, "2026-12-24", page), call)).toBe("“Call” is on Today");
     drop(OpenEditor.onDay(phone, "2026-12-23", page), bins);
 

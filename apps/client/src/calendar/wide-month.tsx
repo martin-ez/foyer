@@ -134,9 +134,10 @@ const Day = memo(function Day({
   const { today } = useClock();
   const { grow } = useDesign();
   const styles = useStyles();
-  const { view, isOpened, isHot } = useDayPlace(day, "month", isShown);
   const all = [...names, ...hours];
   const room = Math.floor((tall - grow(aboveBars + lanes * laneTall)) / grow(nameTall));
+  const roomForMore = showsNames && all.length < room ? "any" : "lasting";
+  const { view, isOpened, isHot } = useDayPlace(day, "month", isShown, roomForMore);
   const shown = showsNames ? namesThatFit(all.length, room) : 0;
   const more = all.length - shown;
   return (

@@ -104,7 +104,7 @@ function changesEverything(): void {
     ...changeOwed(card, rows.debtStatement.values(), { balance: 4120_00, rate: 19_90 }, today)
       .changes,
   );
-  moveTo(household, page.editor, itemOf("Gym").id, BUDGET);
+  moveTo(household, page.editor, itemOf("Gym").id, BUDGET, true);
   page.tap("Music");
   page.press(..."Music".split("").map(() => "Backspace"), "Backspace");
   page.tap("Phone");
@@ -162,7 +162,7 @@ describe("the Budget's pages", () => {
       changed("Rent", (item) => changeOften(item, "yearly", today)),
       changed("Rent", (item) => changeDue(item, "2027-01-31", today)),
       changed("Card", (item) => changeOwed(item, [], { balance: 4120_00 }, today).changes),
-      () => void moveTo(household, editor, itemOf("Gym").id, BUDGET),
+      () => void moveTo(household, editor, itemOf("Gym").id, BUDGET, true),
       typed("Rent", () => page.type(" and water")),
       typed("Music", () => editor.deleteOn(editor.on.get() as On)),
     ];
@@ -288,7 +288,8 @@ describe("a draft of the Budget", () => {
     page.takeOffer();
     await phone.sent();
 
-    expect(page.said).toBe("The plan is as it was");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("The plan is as it was");
     await phone.shows(() => expect(planOn(phone)).toEqual(before));
     expect(phone.refused).toEqual([]);
 

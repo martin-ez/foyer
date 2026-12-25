@@ -113,9 +113,9 @@ describe("adding on a day", () => {
     page.add();
     page.type("Call the vet");
     page.editor.moveTo(home);
+    expect(page.said).toBe("“Call the vet” is in Home, which everyone sees");
     page.editor.setWhen({ starts: "2026-12-23", ends: "", timeZone: "" });
     expect(page.writing).toBe("Call the vet|");
-    expect(page.said).toBeNull();
 
     page.editor.stop();
 
@@ -157,6 +157,8 @@ describe("starting something at an hour", () => {
   });
 });
 
+const outOfSight = { isInSight: () => false };
+
 describe("moving something on the calendar", () => {
   const dated = (title: string, day: string, repeat = ""): HeldDate => {
     const when = at(day, "17:00", "18:00");
@@ -166,10 +168,11 @@ describe("moving something on the calendar", () => {
     return { id, occurrence: repeat && day, when };
   };
 
-  it("says where it went, and puts it back", () => {
+  it("says where it went when that's out of sight, and puts it back", () => {
     const page = OpenEditor.onDay(phone, today);
     const sofa = dated("Sofa delivery", today);
-    moveOnCalendar(page.household, page.editor, sofa, at("2026-12-23", "15:30", "16:30"));
+    const later = at("2026-12-23", "15:30", "16:30");
+    moveOnCalendar(page.household, page.editor, sofa, later, outOfSight);
     expect(page.said).toBe("“Sofa delivery” is tomorrow, 15:30");
     expect(titlesOn(page, "2026-12-23").hours).toEqual(["Sofa delivery"]);
 
@@ -179,21 +182,25 @@ describe("moving something on the calendar", () => {
     expect(titlesOn(page, today).hours).toEqual(["Sofa delivery"]);
   });
 
-  it("says when it ends after changing how long it lasts, and nothing when nothing changed", () => {
+  it("only tells screen readers when it ends if that's in sight, and nothing if it's the same", () => {
     const page = OpenEditor.onDay(phone, today);
     const sofa = dated("Sofa delivery", today);
-    moveOnCalendar(page.household, page.editor, sofa, sofa.when);
+    const inSight = { isInSight: () => true, ends: true };
+    moveOnCalendar(page.household, page.editor, sofa, sofa.when, inSight);
+    expect(page.spoken).toBeNull();
+
+    moveOnCalendar(page.household, page.editor, sofa, at(today, "17:00", "18:30"), inSight);
+
+    expect(page.spoken).toBe("“Sofa delivery” ends at 18:30");
     expect(page.said).toBeNull();
-
-    moveOnCalendar(page.household, page.editor, sofa, at(today, "17:00", "18:30"), true);
-
-    expect(page.said).toBe("“Sofa delivery” ends at 18:30");
   });
 
-  it("moves one date of what repeats, and all of them when asked", () => {
+  it("moves one date of what repeats, and offers to move them all even in sight", () => {
     const page = OpenEditor.onDay(phone, today);
     const swimming = dated("Swimming", today, "FREQ=WEEKLY;BYDAY=TU");
-    moveOnCalendar(page.household, page.editor, swimming, at("2026-12-23", "10:00", "11:00"));
+    const later = at("2026-12-23", "10:00", "11:00");
+    const isInSight = () => true;
+    moveOnCalendar(page.household, page.editor, swimming, later, { isInSight });
     expect(page.said).toBe("“Swimming” is tomorrow, 10:00, just this once");
     expect(titlesOn(page, "2026-12-29").hours).toEqual(["Swimming"]);
 
@@ -216,7 +223,8 @@ describe("moving something on the calendar", () => {
     page.type("Buy bread");
     page.editor.stop();
     const sofa = dated("Sofa delivery", today);
-    moveOnCalendar(page.household, page.editor, sofa, at("2026-12-23", "15:30", "16:30"));
+    const later = at("2026-12-23", "15:30", "16:30");
+    moveOnCalendar(page.household, page.editor, sofa, later, outOfSight);
 
     page.editor.takeBack();
 
@@ -238,14 +246,16 @@ describe("moving something on the calendar", () => {
     page.editor.moveTo(plans);
 
     const spaceOf = () => page.household.view.get().item(sofa.id)?.spaceId;
-    expect(page.said).toBe("“Sofa delivery” is in Plans");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("“Sofa delivery” is in Plans");
     expect([spaceOf(), rowsIn(page, plans)]).toEqual([plans, []]);
-    page.takeOffer();
+    page.editor.takeBack();
     expect([spaceOf(), rowsIn(page, home)]).toEqual([home, []]);
   });
 });
 
 describe("moving a bill on the calendar", () => {
+  const inSight = { isInSight: () => true };
   const on = (day: string) => ({ starts: day, ends: "", timeZone: "" });
   const heldOn = (id: string, day: string): HeldDate => ({ id, occurrence: day, when: on(day) });
   const rentDue = (page: OpenEditor, due: string) => {
@@ -264,11 +274,17 @@ describe("moving a bill on the calendar", () => {
     return id;
   };
 
-  it("says when it's due from then on, and puts it back", () => {
+  it("says when it's due from then on even in sight, and puts it back", () => {
     const page = OpenEditor.onDay(phone, today);
     const rent = rentDue(page, "2027-01-01");
 
-    moveOnCalendar(page.household, page.editor, heldOn(rent, "2027-01-01"), on("2027-01-31"));
+    moveOnCalendar(
+      page.household,
+      page.editor,
+      heldOn(rent, "2027-01-01"),
+      on("2027-01-31"),
+      inSight,
+    );
 
     expect(page.said).toBe("“Rent” is due Sun 31 Jan, then every month");
     expect(titlesOn(page, "2027-01-01").tasks).toEqual([]);
@@ -286,7 +302,13 @@ describe("moving a bill on the calendar", () => {
     const page = OpenEditor.onDay(phone, today);
     const rent = rentDue(page, "2026-12-22");
 
-    moveOnCalendar(page.household, page.editor, heldOn(rent, "2027-01-22"), on("2027-01-23"));
+    moveOnCalendar(
+      page.household,
+      page.editor,
+      heldOn(rent, "2027-01-22"),
+      on("2027-01-23"),
+      inSight,
+    );
 
     expect(page.said).toBe("“Rent” is due tomorrow, then every month");
     expect(titlesOn(page, "2026-12-23").tasks).toEqual(["Rent"]);
@@ -298,7 +320,7 @@ describe("moving a bill on the calendar", () => {
     const rent = rentDue(page, today);
     page.household.make(changeTick(rent, today, true, today));
 
-    moveOnCalendar(page.household, page.editor, heldOn(rent, today), on("2026-12-24"));
+    moveOnCalendar(page.household, page.editor, heldOn(rent, today), on("2026-12-24"), inSight);
 
     expect(page.said).toBeNull();
     expect(titlesOn(page, today).tasks).toEqual(["Rent"]);
