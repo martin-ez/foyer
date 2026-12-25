@@ -23,7 +23,7 @@ import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
 import { useClickOnItem } from "./clicks";
 import { usesMouse } from "./desk";
-import type { At } from "./editor";
+import type { At, On } from "./editor";
 import { useCanWrite, useEditor, useOn, useTyped } from "./editor-context";
 import { typeName } from "./line-types";
 import { LineWords, useLineWords, useNamesIn } from "./line-words";
@@ -31,7 +31,6 @@ import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
 import { useRowParts } from "./row-pieces";
 import { RowPlace } from "./row-place";
-import { slashWord } from "./slash";
 import { TypingField } from "./typing-field";
 import { piecesOf } from "./words";
 import { WrittenWords } from "./written-words";
@@ -151,7 +150,7 @@ function ItemOf({
   };
   const folds = item.inside === "tasks" && unfolds && !isOpened;
   const openThis = () => (on ? editor.open() : openAlone());
-  const isTurning = useRead(editor.slash, (list) => on !== null && list !== null);
+  const isTurning = useIsTurning(on);
   const hint = item.task ? "What needs doing?" : "What is it?";
   return (
     <RowPlace
@@ -240,6 +239,10 @@ function ItemOf({
   );
 }
 
+function useIsTurning(on: On | null): boolean {
+  return useRead(useEditor().slash, (list) => on !== null && list !== null);
+}
+
 function clicksOf(clicked: (event: MouseEvent) => boolean) {
   return { onClick: clicked } as object;
 }
@@ -278,6 +281,7 @@ function LineOf({
   const parts = useRowParts(at.id);
   const now = useLineWords(at, line.text, writer, parts);
   const { on, words } = now;
+  const isTurning = useIsTurning(on);
   const kind = textKinds[line.kind] ?? "text";
   const isPlain = line.kind === LineKind.TEXT;
   const hint =
@@ -295,7 +299,7 @@ function LineOf({
       writer={writer}
       style={now.canWrite && styles.writable}
       opens={
-        words === "" || paper.onlyWords || !now.canWrite || (on && slashWord(words) !== null)
+        words === "" || paper.onlyWords || !now.canWrite || isTurning
           ? null
           : { name: words, top, onPress: () => editor.open(at) }
       }
