@@ -1,0 +1,30 @@
+name: Paint lab
+
+# Temporary: builds the iPad's painter on a Mac and paints the lab's pictures. Removed before review.
+on:
+  push:
+    branches: [claude/busy-ramanujan-6vi6e3]
+    paths: ["paint-lab/**", ".github/workflows/paint-lab.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  paint:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: paint-lab
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          swiftc -emit-library -emit-module -module-name ExpoModulesCore -static -o libExpoModulesCore.a expo/ExpoModulesCore.swift
+          mkdir -p out
+          swiftc -O -swift-version 5 -I . -L . -lExpoModulesCore main.swift ../apps/client/modules/documents/ios/Painter.swift -o lab
+          ./lab
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: paint-lab
+          path: paint-lab/out

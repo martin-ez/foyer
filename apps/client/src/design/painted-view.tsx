@@ -1,39 +1,44 @@
 import type { PaintValue } from "@foyer/shared";
-import { useLayoutEffect, useRef } from "react";
-import { type StyleProp, View, type ViewStyle } from "react-native";
-import { type Canvas, letGo, PictureCanvas, type Ready, readyToShow, show } from "./canvas";
-import { coloursIn } from "./colours";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type HostInstance,
+  PixelRatio,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
+import {
+  openStudio,
+  type PaintingToShow,
+  preparePainting,
+  PaintedView as ShownPainting,
+} from "../../modules/documents";
 import type { Painting } from "./composition";
-import { PaintQueue } from "./paint-queue";
-import { edges, watercolour } from "./tokens";
-import { colourAlong, type Picture, paint, paintInSteps } from "./watercolour";
+import { curveAt } from "./curve";
+import { metalShaders } from "./metal-shaders";
+import { elementOf } from "./moved-view";
+import { noiseTile, orderOf, sideOfTile } from "./paint-order";
+import { valueNames } from "./paint-shaders";
+import { paces } from "./tokens";
 
-type Painted = { ready: Ready; top: string };
+type Size = { width: number; height: number };
 
-type Wanted = { painting: Painting; mix: PaintValue };
+const framesOfSoaking = Math.ceil((paces.soak.duration * 60) / 1000);
+const soaking = Array.from({ length: framesOfSoaking + 1 }, (_, frame) =>
+  curveAt(paces.soak.curve, frame / framesOfSoaking),
+);
 
-const { band, dab, under } = watercolour;
-const shareOverScreen = (under - edges.top) / band.height;
-const mostPainted = 60;
+let lastBand: Size | null = null;
 
-const painted = new Map<string, Painted>();
-const followers = new Set<() => void>();
+openStudio({ shaders: metalShaders, soaking, appearing: paces.fade.duration }, noiseTile());
 
-const repaints = new PaintQueue<Canvas, Wanted, Painted>({
-  *begin(wanted) {
-    return (
-      painted.get(keyOf(wanted)) ??
-      keep(wanted, yield* paintInSteps(sized(wanted.painting), wanted.mix))
-    );
-  },
-  show: (canvas, { ready }) => show(canvas, ready),
-});
-
-/** A view that shows a painting stretched over the room its `style` gives it. On the web it also
- *  soaks in. */
+/** A view that shows a painting as large as its `style` says. The paint soaks in when it's shuffled,
+ *  or as `soaks` turns true. */
 export function PaintedView({
   painting,
   mix,
+  soaks = false,
   style,
 }: {
   painting: Painting;
@@ -42,69 +47,58 @@ export function PaintedView({
   soaks?: boolean;
   style: StyleProp<ViewStyle>;
 }) {
-  const canvas = useRef<Canvas>(null);
-  const shown = useRef("");
+  const view = useRef<HostInstance>(null);
+  const [size, setSize] = useState<Size | null>(null);
+  const measure = useCallback(() => {
+    if (!view.current) return;
+    const { clientWidth: width, clientHeight: height } = elementOf(view.current);
+    if (width === 0 || height === 0) return;
+    setSize((last) => (last?.width === width && last.height === height ? last : { width, height }));
+  }, []);
+  useLayoutEffect(measure, [measure]);
   const what = JSON.stringify(painting);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
+  const shown = useMemo(() => size && mix && toShow(painting, mix, size), [what, mix, size]);
+  const isBand = !painting.dab && !painting.look;
   useLayoutEffect(() => {
-    const to = canvas.current;
-    if (!to || !mix) return;
-    if (shown.current === what) return repaints.ask(to, { painting, mix });
-    repaints.forget(to);
-    show(to, pictureOf({ painting, mix }).ready);
-    shown.current = what;
-  }, [what, mix]);
-  useLayoutEffect(() => {
-    const to = canvas.current;
-    return () => {
-      if (to) repaints.forget(to);
-    };
-  }, []);
+    if (isBand && size) lastBand = size;
+  }, [isBand, size]);
   return (
-    <View aria-hidden style={style}>
-      <PictureCanvas ref={canvas} />
+    <View ref={view} aria-hidden onLayout={measure} style={style}>
+      <ShownPainting painting={shown} soaks={soaks} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
 
-/** Paints the band of a place before it's shown. */
+/** Paints the band of a place before it's shown, as large as the last one that was. */
 export function prepareBand(painting: Painting, mix: PaintValue): void {
-  pictureOf({ painting, mix });
+  if (lastBand) preparePainting(toShow(painting, mix, lastBand));
 }
 
-/** The colour a band has where a device keeps the screen for its status bar, or null until it's
- *  painted. */
-export function topOf(painting: Painting, mix: PaintValue): string | null {
-  return painted.get(keyOf({ painting, mix }))?.top ?? null;
+/** Nothing on the iPad, whose pages go on under its status bar. */
+export function topOf(_painting: Painting, _mix: PaintValue): string | null {
+  return null;
 }
 
-/** Calls `changed` as another picture is painted, until what it gives is called. */
-export function followTops(changed: () => void): () => void {
-  followers.add(changed);
-  return () => followers.delete(changed);
+/** Follows nothing on the iPad, where `topOf` never changes. */
+export function followTops(_changed: () => void): () => void {
+  return () => {};
 }
 
-function pictureOf(wanted: Wanted): Painted {
-  return painted.get(keyOf(wanted)) ?? keep(wanted, paint(sized(wanted.painting), wanted.mix));
-}
-
-function keep(wanted: Wanted, picture: Picture): Painted {
-  const { paper } = coloursIn(wanted.painting.dark);
-  const made = { ready: readyToShow(picture), top: colourAlong(picture, shareOverScreen, paper) };
-  const [oldest] = painted;
-  if (oldest !== undefined && painted.size >= mostPainted) {
-    painted.delete(oldest[0]);
-    letGo(oldest[1].ready);
-  }
-  painted.set(keyOf(wanted), made);
-  for (const follower of [...followers]) follower();
-  return made;
-}
-
-function sized(painting: Painting) {
-  return { ...painting, ...(painting.dab ? dab : band) };
-}
-
-function keyOf(wanted: Wanted): string {
-  return JSON.stringify(wanted);
+function toShow(painting: Painting, mix: PaintValue, points: Size): PaintingToShow {
+  const density = PixelRatio.get();
+  const width = Math.ceil(points.width * density);
+  const height = Math.ceil(points.height * density);
+  const size = { width, height, density };
+  const { values, coats } = orderOf(painting, mix, size);
+  const place = JSON.stringify([painting, size]);
+  return {
+    ...size,
+    place,
+    key: `${place}${JSON.stringify(mix)}`,
+    shuffle: mix.shuffle,
+    tile: sideOfTile(density),
+    values: valueNames.map((name) => values[name]),
+    coats,
+  };
 }
