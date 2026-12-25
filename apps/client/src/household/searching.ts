@@ -4,6 +4,7 @@ import {
   type FoundBy,
   foldWords,
   inDocument,
+  onOneLine,
   placeOfWords,
   plainText,
   type WordsPlace,
@@ -39,9 +40,9 @@ export function searchFor(
   };
 }
 
-/** What has the words someone typed, and what the household found by their meaning, best first, each
- *  page once. Accents and capitals make no difference to the words. What's done comes after the
- *  rest, and what's archived last. */
+/** What has the words someone typed, in its pictures too, and what the household found by their
+ *  meaning, best first, each page once. Accents and capitals make no difference to the words. What's
+ *  done comes after the rest, and what's archived last. */
 export function searchIn(
   view: HouseholdView,
   clock: Clock,
@@ -85,13 +86,14 @@ function matchesOfWords(view: HouseholdView, asked: string): Map<string, Match> 
   for (const line of view.rows.line.values()) {
     const words = wordsOf(view, line);
     const at = placeOfWords(foldedOf(line, words), asked);
-    if (!at) continue;
-    if (line.budgetKind) add({ id: line.id, inName: stretchOf(words, at, asked) }, at.rank);
+    if (!at && !isInPicture(line, asked)) continue;
+    if (at && line.budgetKind) add({ id: line.id, inName: stretchOf(words, at, asked) }, at.rank);
     else inside.set(line.parentId, [...(inside.get(line.parentId) ?? []), line]);
   }
   for (const [id, lines] of inside) {
     const line = firstOf(view, id, lines);
-    const said = line && !matches.has(id) && saidIn([wordsOf(view, line)], asked);
+    const said =
+      line && !matches.has(id) && saidIn([wordsOf(view, line), onOneLine(line.words)], asked);
     if (said) add({ id, line: { id: line.id, ...said } }, inDocument);
   }
   for (const { id, googleDescription } of view.items) {
@@ -130,9 +132,17 @@ function wordsOf(view: HouseholdView, { text }: Line): string {
   return shownIn(piecesOf(text, (id) => linkedName(view, id)));
 }
 
-const folded = new WeakMap<Item | Line, { words: string; folded: string }>();
+function isInPicture(line: Line, asked: string): boolean {
+  if (line.words === "") return false;
+  return placeOfWords(foldedOf(line, onOneLine(line.words), foldedInPicture), asked) !== null;
+}
 
-function foldedOf(row: Item | Line, words: string): string {
+type Folded = WeakMap<Item | Line, { words: string; folded: string }>;
+
+const foldedInRow: Folded = new WeakMap();
+const foldedInPicture: Folded = new WeakMap();
+
+function foldedOf(row: Item | Line, words: string, folded = foldedInRow): string {
   const known = folded.get(row);
   if (known?.words === words) return known.folded;
   const now = { words, folded: foldWords(words) };

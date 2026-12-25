@@ -310,6 +310,7 @@ const sources: readonly Source[] = [
     picture_id: string | null;
     width: number;
     height: number;
+    words: string | null;
     budget_kind: BudgetKind;
     created_by: string;
     created_at: number;
@@ -318,8 +319,8 @@ const sources: readonly Source[] = [
     table: "lines",
     from: "lines JOIN spaces AS home ON home.item_id = lines.space_id",
     columns: `lines.id, lines.parent_id, lines.space_id, lines.position, lines.kind, lines.text,
-      lines.picture_id, lines.width, lines.height, lines.budget_kind, lines.created_by,
-      lines.created_at, lines.deleted_by`,
+      lines.picture_id, lines.width, lines.height, lines.words, lines.budget_kind,
+      lines.created_by, lines.created_at, lines.deleted_by`,
     seen: seenHome,
     inSpace: "lines.space_id",
     live: "lines.deleted_at IS NULL",
@@ -347,6 +348,7 @@ const sources: readonly Source[] = [
               budgetKind: line.budget_kind,
               createdBy: line.created_by,
               createdAt: timestampFromMs(line.created_at),
+              words: line.words ?? "",
             }),
           },
   }),

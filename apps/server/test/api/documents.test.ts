@@ -11,7 +11,7 @@ import { LineKind as StoredLineKind } from "@foyer/shared/gen/foyer/documents/v1
 import { SpaceKind as StoredSpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeModels } from "../../src/fake-models";
-import { indexing } from "../../src/search/indexing";
+import { indexing } from "../../src/search/background";
 import {
   type ChangeInit,
   change,

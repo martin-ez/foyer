@@ -473,6 +473,7 @@ export const migrations: readonly Migration[] = [
    END`,
 
   "CREATE INDEX lines_with_links ON lines (space_id) WHERE instr(text, '](item:') > 0",
+
   `CREATE TABLE connection_actions (
      id TEXT PRIMARY KEY,
      connection_id TEXT NOT NULL,
@@ -484,6 +485,13 @@ export const migrations: readonly Migration[] = [
    CREATE INDEX connection_actions_in_order ON connection_actions (connection_id, at);
    CREATE TRIGGER connection_erased AFTER DELETE ON connections BEGIN
      DELETE FROM connection_actions WHERE connection_id = old.id;
+   END`,
+
+  `ALTER TABLE lines ADD COLUMN words TEXT;
+   CREATE INDEX lines_to_read ON lines (picture_id) WHERE picture_id IS NOT NULL AND words IS NULL;
+   CREATE TRIGGER search_picture_read AFTER UPDATE OF words ON lines WHEN new.words != '' BEGIN
+     INSERT INTO search_waiting (item_id, first_at, last_at) VALUES (new.parent_id, 0, 0)
+     ON CONFLICT DO NOTHING;
    END`,
 ];
 

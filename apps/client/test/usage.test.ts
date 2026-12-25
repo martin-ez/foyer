@@ -33,6 +33,7 @@ function usage(changed: Usage["limits"] = {}): Usage {
       saves: { used: 9_400, limit: 100_000 },
       reads: { used: 640_000, limit: 5_000_000 },
       connections: { used: 640, limit: 5_000 },
+      picturesRead: { used: 12, limit: 200 },
       storage: { used: 620_000_000, limit: 5_000_000_000 },
       pictures: { used: 90_000_000, limit: 1_500_000_000 },
       ...changed,
@@ -41,8 +42,11 @@ function usage(changed: Usage["limits"] = {}): Usage {
 }
 
 describe("today's syncing", () => {
-  it("never goes by the part of connected apps, which stops only them", () => {
-    const spent = usage({ connections: { used: 5_000, limit: 5_000 } });
+  it.each([
+    ["the part of connected apps, which stops only them", "connections"],
+    ["the pictures whose words were read, which only search waits for", "picturesRead"],
+  ])("never goes by %s", (_, limit) => {
+    const spent = usage({ [limit]: { used: 200, limit: 200 } });
     expect(syncingToday(spent, false, morning)).toMatchObject({ says: "31%", close: false });
     expect(syncingWords(spent, false, morning)).toBeNull();
   });
@@ -178,6 +182,7 @@ describe("all limits", () => {
       "Saves: 9,400 of 100,000",
       "Reads: 640,000 of 5,000,000",
       "Connected apps: 640 of 5,000",
+      "Words in pictures: 12 of 200 pictures",
       "Storage: 620 MB of 5 GB",
       "Pictures: 90 MB of 1.5 GB",
     ]);
@@ -207,6 +212,7 @@ describe("the backend's answer", () => {
       saves: { used: 9_400n, limit: 100_000n },
       reads: { used: 640_000n, limit: 5_000_000n },
       connections: { used: 640n, limit: 5_000n },
+      picturesRead: { used: 12n, limit: 200n },
       storage: { used: 620_000_000n, limit: 5_000_000_000n },
       pictures: { used: 90_000_000n, limit: 1_500_000_000n },
       liveUpdates: { used: 6_900n, limit: 33_333n },

@@ -40,7 +40,7 @@ When it changes what the models are asked, such as how a page is cut into pieces
 CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… pnpm --filter @foyer/server record-search
 ```
 
-It asks the real models only for what isn't recorded, drops what's no longer asked, and keeps the new figures. The token has to be one that can run Workers AI. Each search asked again takes about 5 of the account's 10,000 free units over 24 hours, which the household's own search uses too, and each picture 3.3. Meaning costs next to nothing.
+It asks the real models only for what isn't recorded, drops what's no longer asked, and keeps the new figures. The token has to be one that can run Workers AI. Each search asked again takes about 6 of the account's 10,000 free units over 24 hours, which the household's own search uses too, and each picture 3.3 to describe and about 4 to read. Meaning costs next to nothing.
 
 With 62 searches wanting something in each half, a difference of three or four between two ways of searching can be chance. Look at which searches changed, not only at how many.
 

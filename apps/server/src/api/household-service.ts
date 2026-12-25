@@ -21,6 +21,7 @@ export const householdService: ServiceImpl<typeof HouseholdService> = {
       { limit: Limit.SAVES, use: used.saves },
       { limit: Limit.READS, use: used.reads },
       { limit: Limit.CONNECTIONS, use: used.connections },
+      { limit: Limit.PICTURES_READ, use: used.picturesRead },
       { limit: Limit.STORAGE, use: used.storage },
       { limit: Limit.PICTURES, use: used.pictures },
     ];

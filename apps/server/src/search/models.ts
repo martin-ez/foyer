@@ -57,6 +57,14 @@ export class Models {
     return this.#say([{ type: "text", text: describing }, imageOf(jpeg)], 60);
   }
 
+  /** The words in a picture, from a JPEG of it, with a line break between its lines, or none. */
+  async read(jpeg: Uint8Array): Promise<string> {
+    const said = await this.#say([{ type: "text", text: reading }, imageOf(jpeg)], 1_500);
+    if (/^\W*none\W*$/i.test(said)) return "";
+    const lines = said.split("\n").map((line) => line.trim().replace(/\s+/g, " "));
+    return lines.filter((line) => line !== "").join("\n");
+  }
+
   /** The places, from 0, of the things in a list that are what someone looks for, best first. */
   async pick(typed: string, things: readonly string[]): Promise<number[]> {
     const list = things.map((thing, index) => `${index + 1}. ${thing}`).join("\n");
@@ -111,6 +119,9 @@ const dimensions = 768;
 
 const describing =
   "Say in one short sentence, of at most 15 words, what this picture from a family's planner shows. Name the main things in it.";
+
+const reading =
+  "Copy all the text you can read in this picture, exactly as written, line by line. Don't translate, describe or add anything. If there is no text to read, answer NONE.";
 
 function askingToPick(typed: string, list: string): string {
   return `A family searches its own planner of tasks and notes, in English and Spanish. Someone typed: "${typed}"

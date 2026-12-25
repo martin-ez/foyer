@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { askedIn, bestFirst, type FoundBy, foldWords, inDocument, placeOfWords } from "../src";
+import {
+  askedIn,
+  bestFirst,
+  type FoundBy,
+  foldWords,
+  inDocument,
+  onOneLine,
+  placeOfWords,
+} from "../src";
 
 describe("askedIn", () => {
   it("gives what was typed without spare spaces, and as it's looked for", () => {
@@ -27,6 +35,13 @@ describe("foldWords", () => {
 
   it("takes curly quotes for the straight ones a keyboard types", () => {
     expect(foldWords("Ana’s “big” ‘do’")).toBe("ana's \"big\" 'do'");
+  });
+});
+
+describe("onOneLine", () => {
+  it("lets a search find what goes from a line to the next", () => {
+    const words = foldWords(onOneLine("Lee Valley\nElectrical\nTOTAL"));
+    expect(placeOfWords(words, "valley electrical")).toEqual({ at: 4, rank: 1 });
   });
 });
 

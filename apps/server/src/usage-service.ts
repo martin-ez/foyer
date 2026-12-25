@@ -5,12 +5,13 @@ import type { UsageService } from "@foyer/shared/gen/foyer/documents/v1/usage_pb
 import { connectionsShare, type ShareUsed } from "./connections";
 import type { Documents } from "./documents";
 import { dailyLiveLimit } from "./live";
+import { mostReadInADay } from "./search/reading";
 import { householdOfCall, signedInMember } from "./signed-in";
 import { type AccountUsage, freePlanLimits, readAccountUsage } from "./usage";
 
 /** Tells any member how much of the free plan is used: the household's own counts of live updates,
- *  of what its pictures take and of what its connections used of their share, and the whole
- *  account's other numbers, when the backend can read them. */
+ *  of what its pictures take, of what its connections used of their share and of the pictures it
+ *  read, and the whole account's other numbers, when the backend can read them. */
 export const usageService: ServiceImpl<typeof UsageService> = {
   async getUsage(_, context) {
     await signedInMember(context);
@@ -38,6 +39,7 @@ export function limitsUsed(own: ReturnType<Documents["ownUse"]>, account: Accoun
     pictures: useOf(own.pictures, pictureStorageLimit),
     liveUpdates: useOf(own.liveUpdates, dailyLiveLimit),
     connections: closestToItsLimit(own.connections),
+    picturesRead: useOf(own.picturesRead, mostReadInADay),
   };
 }
 

@@ -33,6 +33,9 @@ message GetUsageResponse {
   // The household's connections' use of their share of the day: requests, rows written or rows read,
   // whichever is closest to its limit. It counts towards the account's too.
   LimitUse connections = 9;
+  // The pictures whose words the household read today, for search, against the most it reads in a
+  // day. The rest wait for the next.
+  LimitUse pictures_read = 10;
 }
 
 // How much of one of the free plan's limits is used.

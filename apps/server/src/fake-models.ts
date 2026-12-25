@@ -1,4 +1,4 @@
-import { fromBase64, toBase64 } from "./backups";
+import { toBase64 } from "./backups";
 
 /** Stands in for Workers AI, so agents, web checks and tests search by meaning without it. Words it
  *  has listed as alike mean the same to it, and any other word only itself. */
@@ -12,10 +12,16 @@ export class FakeModels {
     ["doctor", "medico", "appointment"],
   ];
   readonly #pictures = new Map<string, string>();
+  readonly #written = new Map<string, string>();
 
   /** Has it see something in a picture, by the bytes of either of its files. */
   show(jpeg: Uint8Array, seen: string): void {
     this.#pictures.set(toBase64(jpeg), seen);
+  }
+
+  /** Has it read words in a picture, by the bytes of its file. It reads none in any other. */
+  write(jpeg: Uint8Array, words: string): void {
+    this.#written.set(toBase64(jpeg), words);
   }
 
   /** Answers as Workers AI does, for each of the models search uses. */
@@ -24,7 +30,9 @@ export class FakeModels {
     if (texts) return this.#meanings(texts);
     const content = messages?.[0]?.content ?? "";
     if (typeof content === "string") return saying(this.#pickFrom(content));
-    const seen = this.#seenIn(content);
+    const jpeg = jpegIn(content);
+    if (asksForWords(content)) return saying(this.#written.get(jpeg) ?? "NONE");
+    const seen = this.#pictures.get(jpeg) ?? "A picture";
     return content.length > 1 ? saying(seen) : this.#meanings([seen]);
   }
 
@@ -50,12 +58,6 @@ export class FakeModels {
     return picked.map(({ number }) => number).join(", ") || "NONE";
   }
 
-  #seenIn(content: readonly Content[]): string {
-    const url = content.find(({ image_url }) => image_url)?.image_url?.url ?? "";
-    const jpeg = fromBase64(url.split(",")[1] ?? "");
-    return this.#pictures.get(toBase64(jpeg)) ?? "A picture";
-  }
-
   #meant(text: string): Set<number> {
     const said = text.replace(/^title: none|^title:|\| text:|^task: search result \| query:/g, "");
     const words = (fold(said).match(/[a-z0-9]{3,}/g) ?? []).filter((word) => !little.has(word));
@@ -72,9 +74,19 @@ const little = new Set(["and", "for", "picture", "the", "with"]);
 /** The stand-in every household on this backend asks. */
 export const fakeModels = new FakeModels();
 
-type Content = { image_url?: { url: string } };
+type Content = { text?: string; image_url?: { url: string } };
 
 type Input = { input?: string[]; messages?: { content: string | Content[] }[] };
+
+/** Whether what a model is asked about a picture is the words in it. */
+export function asksForWords(content: readonly Content[]): boolean {
+  return content.some(({ text }) => text?.includes("text to read"));
+}
+
+function jpegIn(content: readonly Content[]): string {
+  const url = content.find(({ image_url }) => image_url)?.image_url?.url ?? "";
+  return url.split(",")[1] ?? "";
+}
 
 function saying(content: string): unknown {
   return { choices: [{ message: { content } }], usage: { neurons: 5 } };

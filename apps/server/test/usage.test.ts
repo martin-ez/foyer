@@ -98,6 +98,7 @@ describe("the free plan's usage", () => {
 
     expect(numbers(usage.liveUpdates)).toEqual([0n, 33_333n]);
     expect(numbers(usage.pictures)).toEqual([0n, 1_500_000_000n]);
+    expect(numbers(usage.picturesRead)).toEqual([0n, 200n]);
     for (const left of [usage.requests, usage.saves, usage.reads, usage.storage]) {
       expect(left).toBeUndefined();
     }

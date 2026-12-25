@@ -43,7 +43,9 @@ test("Settings says who is in the household, and its own pages open from their r
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(titleOf(page, "All limits")).toBeVisible();
   await expect(page.getByText(/^[\d,]+ of 33,333$/)).toBeVisible();
-  await expect(page.getByRole("meter", { name: "Pictures" })).toContainText("0 KB of 1.5 GB");
+  await expect(page.getByRole("meter", { name: "Pictures", exact: true })).toContainText(
+    "0 KB of 1.5 GB",
+  );
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "limits");
 });
@@ -65,6 +67,8 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
         storage: { used: "1540000000", limit: "5000000000" },
         pictures: { used: "1260000000", limit: "1500000000" },
         liveUpdates: { used: "6900", limit: "33333" },
+        connections: { used: "640", limit: "5000" },
+        picturesRead: { used: "12", limit: "200" },
         readAt: new Date().toISOString(),
         limitsLiftAt: nextMidnight.toISOString(),
       },
@@ -88,6 +92,7 @@ test("near a daily limit and the pictures' own, the bars turn red, and the gear 
 
   await page.getByRole("link", { name: "All limits" }).click();
   await expect(page.getByText("92,400 of 100,000")).toBeVisible();
+  await expect(page.getByText("12 of 200 pictures")).toBeVisible();
   await expect(page.getByText("1.3 GB of 1.5 GB")).toBeVisible();
   await expect(page.getByText(/^Read at \d+:\d\d, a few minutes behind\./)).toBeVisible();
   await untilNothingMoves(page);

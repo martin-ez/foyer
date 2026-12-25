@@ -222,6 +222,7 @@ export {
   type FoundBy,
   foldWords,
   inDocument,
+  onOneLine,
   placeOfWords,
   type WordsPlace,
 } from "./searching";

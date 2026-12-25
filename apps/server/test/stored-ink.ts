@@ -70,9 +70,11 @@ function dropWhatCameLater(sql: SqlStorage): void {
     .exec<{ type: string; name: string }>(
       `SELECT type, name FROM sqlite_master
        WHERE type = 'trigger' OR (type = 'table' AND name LIKE 'search_%')
-         OR name IN ('connection_actions', 'lines_with_pictures', 'lines_with_links')
+         OR name IN ('connection_actions', 'lines_with_pictures', 'lines_with_links',
+           'lines_to_read')
        ORDER BY type DESC`,
     )
     .toArray();
   for (const { type, name } of kept) sql.exec(`DROP ${type} ${name}`);
+  sql.exec("ALTER TABLE lines DROP COLUMN words");
 }

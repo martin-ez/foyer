@@ -40,6 +40,14 @@ function write(parentId: string, text: string): string {
   return lineId;
 }
 
+function addPicture(parentId: string, caption: string, words: string): string {
+  const lineId = newId();
+  const picture = { pictureId: newId(), width: 1200, height: 1600 };
+  const value = { id: lineId, parentId, spaceId: device.home, position: "a5", text: caption };
+  device.send({ case: "line", value: { ...value, kind: LineKind.PICTURE, picture, words } });
+  return lineId;
+}
+
 function writeHeading(name: string): string {
   const lineId = newId();
   const place = { parentId: device.budget, position: "a1", kind: LineKind.HEADING };
@@ -188,6 +196,43 @@ describe("a match in the words of a page", () => {
 
     expect(find("ask leo").map(shown)).toEqual(["[Ask Leo], or see House manual"]);
     expect(find("manual").map(shown)).toContain("Ask Leo, or see House [manual]");
+  });
+});
+
+describe("a match in the words of a picture", () => {
+  const receipt = "FERRETERÍA LÓPEZ\nCafetera italiana 14,95 €\nTOTAL 14,95 €";
+
+  it("shows the picture's page with what it says around the match, also with no connection", () => {
+    const things = add("Guarantees");
+    const line = addPicture(things, "The new pot", receipt);
+    device.drop();
+
+    const found = find("cafetera");
+    expect(found).toMatchObject([{ id: things, line: { id: line } }]);
+    expect(found.map(shown)).toEqual([
+      "FERRETERÍA LÓPEZ [Cafetera] italiana 14,95 € TOTAL 14,95 €",
+    ]);
+  });
+
+  it("goes on from one line of it to the next", () => {
+    addPicture(add("Guarantees"), "", receipt);
+
+    expect(find("lopez cafe").map(shown)).toEqual([
+      "FERRETERÍA [LÓPEZ Cafe]tera italiana 14,95 € TOTAL 14,95 €",
+    ]);
+  });
+
+  it("shows the caption instead when that says it too", () => {
+    addPicture(add("Guarantees"), "Cafetera de Marta", receipt);
+
+    expect(find("cafetera").map(shown)).toEqual(["[Cafetera] de Marta"]);
+  });
+
+  it("comes after names that say it, with the lines that do", () => {
+    add("Order a cafetera");
+    addPicture(add("Guarantees"), "", receipt);
+
+    expect(names("cafetera")).toEqual(["Order a cafetera", "Guarantees"]);
   });
 });
 
