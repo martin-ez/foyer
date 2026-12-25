@@ -2,8 +2,8 @@ import { createClient } from "@connectrpc/connect";
 import { SessionService } from "@foyer/shared/gen/foyer/session/v1/session_pb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { backendTransport } from "./backend";
+import { followNetwork } from "./frame/network";
 import { followSight } from "./frame/sight";
-import { wholePage } from "./frame/whole-page";
 import { forgetSignIn, keptLeaving, keptSignIn } from "./kept-sign-in";
 import { Leaving } from "./leaving";
 import { openSession, type Session } from "./session/session";
@@ -46,12 +46,13 @@ export function useSession(): {
   useEffect(() => {
     check();
     const finish = () => leaving.finish();
-    const page = wholePage();
-    page?.addEventListener("online", finish);
-    const stop = followSight(finish);
+    const leaveSight = followSight(finish);
+    const leaveNetwork = followNetwork((isOnline) => {
+      if (isOnline) finish();
+    });
     return () => {
-      page?.removeEventListener("online", finish);
-      stop();
+      leaveNetwork();
+      leaveSight();
     };
   }, [check]);
   const signIn = useCallback(async (way: () => Promise<Session>) => {

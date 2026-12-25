@@ -49,6 +49,7 @@ The app's code is in `src/`, with its tests in `test/` and its checks in `web-ch
 - **What shared code asks of a browser** reaches the iPad through a few parts:
   - `src/ipad/elements.ts` gives the iPad's views what the shared code asks of a browser's elements: to use more of them, add it there.
   - Shared code reaches the window only through `wholePage()` from `frame/whole-page`, which is null on the iPad, and follows a finger across it with `followPointers` from `frame/page-pointers`.
+  - It hears the device lose its network and get it back through `followNetwork` from `frame/network`, never through the window's `online` and `offline`.
   - It hears a keyboard's keys through `followKeys` from `frame/page-keys`, never through the window. iPadOS only tells the app of the shortcuts in `ipad/shortcuts.ts`, so add there each one that shared code hears.
 - **On the iPad, what React draws and what's written on a view can show a frame apart.** Call `keepStill` from `design/still-screen` before a change that does both at once, such as the start of a move that also draws a page, or the iPad flashes.
 - **What the iPad keeps** goes under a name from `keptAs` in `src/session/kept-as.ts`, or in `localStorage`, which does so itself. An app installed to try a preview then never shares it with one that calls the household.
