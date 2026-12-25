@@ -1,6 +1,6 @@
 import { aboutTools, type Tool, tools, useTool } from "@foyer/cli/tools";
 import { createMcpHandler, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
-import { handleDocumentsCall } from "../documents-calls";
+import { handleCall } from "../calls";
 import { householdOf } from "../households";
 import { connectorPath, keysPath, resourcePath, signInPath } from "./addresses";
 import { describeResource, describeSignIn, giveKeys } from "./sign-in";
@@ -74,7 +74,7 @@ async function askFoyer(
     ...init,
     headers: cookie ? { ...init.headers, Cookie: cookie } : init.headers,
   });
-  return (await handleDocumentsCall(call)) ?? new Response(null, { status: 404 });
+  return (await handleCall(call)) ?? new Response(null, { status: 404 });
 }
 
 const words = {
