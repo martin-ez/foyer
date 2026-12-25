@@ -14,9 +14,13 @@ export async function openApp(page: Page): Promise<PageConnection> {
   await signIn(page, member);
   await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
   await addMadeUpPages(page);
-  const waiting = () => page.evaluate(() => globalThis.foyerDocuments?.sync.state.waiting.count);
-  await expect.poll(waiting, { timeout: 20_000 }).toBe(0);
+  await expect.poll(() => changesWaiting(page), { timeout: 20_000 }).toBe(0);
   return connection;
+}
+
+/** How many changes wait on the page's device to be sent. */
+export function changesWaiting(page: Page): Promise<number | undefined> {
+  return page.evaluate(() => globalThis.foyerDocuments?.sync.state.waiting.count);
 }
 
 /** Fills the household with the made-up pages, from Today and back to it. */

@@ -44,6 +44,9 @@ export type SyncState = {
   writers: ReadonlyMap<string, Writer>;
   /** The line this device's person is writing in, and what it says. */
   writing: { id: string; text: string } | null;
+  /** The id of the line or the item they were writing in when the connection was lost, while they
+   *  can still go on there. */
+  staysOpen: string | null;
   /** The pictures that aren't in the household yet, by picture id. */
   pictures: ReadonlyMap<string, PictureState>;
 };
@@ -67,6 +70,8 @@ export type SyncOptions = {
 
 /** How long the app is out of sight before its connection rests, in milliseconds. */
 export const restAfter = 60_000;
+
+const staysOpenFor = 10_000;
 
 type Asking = { for: "push" } | { for: "pull"; spaceId: string; cursor: number };
 
@@ -98,6 +103,8 @@ export class Sync {
   #writersTimer: ReturnType<typeof setTimeout> | undefined;
   #restTimer: ReturnType<typeof setTimeout> | undefined;
   #writing: Writing | null = null;
+  #staysOpen: string | null = null;
+  #closeTimer: ReturnType<typeof setTimeout> | undefined;
   #held: string | null = null;
   #letsGo = false;
   #stopped = false;
@@ -109,6 +116,7 @@ export class Sync {
     waiting: { count: 0, since: null },
     writers: new Map(),
     writing: null,
+    staysOpen: null,
     pictures: new Map(),
   };
 
@@ -161,9 +169,7 @@ export class Sync {
     const inPlan = (id: string) =>
       item.get(id)?.budget !== undefined || (line.get(id)?.budgetKind ?? 0) !== 0;
     const refused = changes.some((change) =>
-      needsConnection(change, inPlan)
-        ? !this.#isOnline()
-        : this.#isLost() && this.#changesWordsThere(change),
+      needsConnection(change, inPlan) ? !this.#isOnline() : this.#changesClosedWords(change),
     );
     if (refused) return false;
     this.#put(changes.map((change) => this.#sayingWhatItReplaces(change)));
@@ -193,10 +199,10 @@ export class Sync {
   }
 
   /** Whether this device's person can write in a line or an item's title now. They can't where
-   *  someone else is writing, nor, once the connection is lost, in words that were already there. */
+   *  someone else is writing, nor, once the connection is lost, in words that were already there,
+   *  but for a short while in those they were writing then. */
   canWrite(id: string): boolean {
-    if (this.#writers.has(id)) return false;
-    return !this.#isLost() || this.#outbox.isMaking(id);
+    return !this.#writers.has(id) && !this.#isClosed(id);
   }
 
   /** Starts writing in a line, or in an item's title, leaving the one written in before. Gives null
@@ -262,6 +268,7 @@ export class Sync {
     this.#writing?.leave();
     clearTimeout(this.#restTimer);
     clearTimeout(this.#writersTimer);
+    clearTimeout(this.#closeTimer);
     this.#listeners.clear();
     this.#connection.end();
     await this.#storage.close();
@@ -271,11 +278,26 @@ export class Sync {
     return this.#connection.state === "open" && this.#welcomed;
   }
 
-  #isLost(): boolean {
-    return this.#connection.state !== "open" && this.#connection.state !== "opening";
+  #isClosed(id: string): boolean {
+    const isLost = isLostIn(this.#connection.state);
+    return isLost && id !== this.#staysOpen && !this.#outbox.isMaking(id);
+  }
+
+  #keepOpen(id: string | null): void {
+    clearTimeout(this.#closeTimer);
+    this.#staysOpen = id;
+    if (id === null) return;
+    this.#closeTimer = setTimeout(() => {
+      this.#staysOpen = null;
+      this.#publish();
+    }, staysOpenFor);
   }
 
   #connectionChanged(state: ConnectionState): void {
+    const isLost = isLostIn(state);
+    if (isLost !== isLostIn(this.#state.connection)) {
+      this.#keepOpen(isLost ? (this.#writing?.id ?? null) : null);
+    }
     if (state !== "open") {
       this.#welcomed = false;
       this.#caughtUp = false;
@@ -507,9 +529,9 @@ export class Sync {
     this.#outbox.restore(changes, (change) => !this.#isReady(change));
   }
 
-  #changesWordsThere(change: ChangeValue): boolean {
-    if (change.case === "lineSetText") return !this.#outbox.isMaking(change.value.lineId);
-    return change.case === "itemSetTitle" && !this.#outbox.isMaking(change.value.itemId);
+  #changesClosedWords(change: ChangeValue): boolean {
+    if (change.case === "lineSetText") return this.#isClosed(change.value.lineId);
+    return change.case === "itemSetTitle" && this.#isClosed(change.value.itemId);
   }
 
   #sayingWhatItReplaces(change: ChangeValue): ChangeValue {
@@ -657,9 +679,14 @@ export class Sync {
       writers: this.#writers,
       pictures: new Map(this.#pictures),
       writing: writing && { id: writing.id, text: writing.text },
+      staysOpen: this.#staysOpen,
       ...changed,
     };
     writing?.refresh();
     for (const listener of [...this.#listeners]) listener();
   }
+}
+
+function isLostIn(state: ConnectionState): boolean {
+  return state !== "open" && state !== "opening";
 }

@@ -14,7 +14,6 @@ import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { DetailsLine } from "../frame/item-row";
 import { useIsOpened } from "../frame/parts";
-import { useStore } from "../frame/store";
 import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { isSame, useHousehold, useRead, useView } from "../household/household-context";
@@ -25,7 +24,7 @@ import type { Writer } from "../sync/sync";
 import { useClickOnItem } from "./clicks";
 import { usesMouse } from "./desk";
 import type { At } from "./editor";
-import { useEditor, useOn, useTyped } from "./editor-context";
+import { useCanWrite, useEditor, useOn, useTyped } from "./editor-context";
 import { typeName } from "./line-types";
 import { LineWords, useLineWords, useNamesIn } from "./line-words";
 import { LinkedItem } from "./linked-item";
@@ -135,9 +134,7 @@ function ItemOf({
   const isListed = paper.day !== null;
   const isTypingHere = useRead(editor.on, (now) => now?.paper === paper);
   const isTyping = isListed ? on !== null : isTypingHere;
-  const isOnline = useStore(household.connection.online);
-  const canWrite =
-    isTyping && (writer === null || on !== null) && (isOnline || editor.canWrite(id));
+  const canWrite = useCanWrite(id, on !== null, writer) && isTyping;
   const pen = item.tickedBy === null ? null : household.penOf(item.tickedBy);
   const ticking = useTicking(pen !== null);
   const parts = useRowParts(id, place);

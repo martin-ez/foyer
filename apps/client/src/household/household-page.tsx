@@ -13,7 +13,6 @@ import { useColumn } from "../frame/column";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
-import { useStore } from "../frame/store";
 import { SortAll } from "../moving/sort-all";
 import { ItemMenu } from "../page-menu/item-menu";
 import { SpaceMenu } from "../page-menu/space-menu";
@@ -27,7 +26,7 @@ import { PaintPage } from "../settings/paint-page";
 import { SettingsPage } from "../settings/settings-page";
 import { ShortcutPage } from "../settings/shortcut-page";
 import { Document } from "../writing/document";
-import { useEditor, useOn, useTyped } from "../writing/editor-context";
+import { useCanWrite, useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { useClock } from "./clock";
@@ -154,13 +153,12 @@ function OneItem({ paper }: { paper: Paper }) {
   const isOn = useOn({ paper, id, isTitle: true }) !== null;
   const typed = useTyped(id);
   const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
-  const isOnline = useStore(household.connection.online);
+  const canWrite = useCanWrite(id, isOn, writer) && found !== null;
   const item = last.current;
   if (!item) return null;
   const { hue, mark, task, occurrence, space } = item;
   const at = { paper, id, parentId: item.parentId, isTitle: true };
   const name = typed ?? writer?.typed?.text ?? item.name;
-  const canWrite = found !== null && (isOn || writer === null) && (isOnline || editor.canWrite(id));
   return (
     <ItemPage
       id={id}

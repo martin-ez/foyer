@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
 import { ItemPage } from "../frame/paper-page";
-import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
 import { itemFacts } from "../household/item-facts";
 import { Document } from "../writing/document";
-import { useEditor, useOn, useTyped } from "../writing/editor-context";
+import { useCanWrite, useEditor, useOn, useTyped } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
 import { ItemSentence } from "./item-sentence";
@@ -41,13 +40,12 @@ export function BudgetItemPage({ id }: { id: string }) {
   const isOn = useOn({ paper, id, isTitle: true }) !== null;
   const typed = useTyped(id);
   const writer = useRead(household.writers, () => household.writerOf(id));
-  const isOnline = useStore(household.connection.online);
+  const canWrite = useCanWrite(id, isOn, writer) && found !== null;
   const item = last.current;
   if (!item) return null;
   const { mark, hue, tickedBy, occurrence, sentence, mayTick, isNew } = item;
   const at = { paper, id, parentId: item.parentId, isTitle: true };
   const name = typed ?? writer?.typed?.text ?? item.name;
-  const canWrite = found !== null && (isOn || writer === null) && (isOnline || editor.canWrite(id));
   return (
     <ItemPage
       id={id}
