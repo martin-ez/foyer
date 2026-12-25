@@ -1,17 +1,16 @@
 name: iPad app
 
-# Tries a pull request in the iPad app, on the simulator of one of GitHub's Macs, when it gets the
-# label `check: ipad`. The label is removed when it's done, so adding it again checks again.
+# Tries a branch in the iPad app, on the simulator of one of GitHub's Macs. It runs only when someone
+# starts it, never for a pull request on its own: it's slow, and most changes don't need it.
 on:
-  pull_request:
-    types: [labeled]
+  workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: ipad-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  group: ipad-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -21,9 +20,6 @@ defaults:
 jobs:
   check:
     name: Run the flows on the simulator
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.label.name == 'check: ipad'
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -166,19 +162,15 @@ jobs:
           overwrite: true
 
   report:
-    name: Say how it went, and remove the label
+    name: Say how it went
     needs: check
-    if: always() && needs.check.result != 'skipped'
+    if: always()
     runs-on: ubuntu-latest
     permissions:
       actions: read
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
-      NUMBER: ${{ github.event.pull_request.number }}
-      BRANCH: ${{ github.event.pull_request.head.ref }}
-      COMMIT: ${{ github.event.pull_request.head.sha }}
-      LABEL: ${{ github.event.label.name }}
       IPADOS: ${{ needs.check.outputs.ipados }}
       FLOWS: ${{ needs.check.outputs.flows }}
       PICTURES: ${{ needs.check.outputs.pictures }}
@@ -188,28 +180,32 @@ jobs:
         id: run
         run: |
           newer=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ipad.yml/runs" \
-            -f event=pull_request -f branch="$BRANCH" \
+            -f event=workflow_dispatch -f branch="$GITHUB_REF_NAME" \
             --jq "any(.workflow_runs[]; .run_number > $GITHUB_RUN_NUMBER and .status != \"completed\")")
           got_a_mac=$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
             --jq 'any(.jobs[]; (.labels | index("macos-26")) and .runner_id != 0)')
           echo "newer=$newer" >> "$GITHUB_OUTPUT"
           echo "got-a-mac=$got_a_mac" >> "$GITHUB_OUTPUT"
-      - name: Comment on the pull request, and remove the label
+      - name: Say it on the run's page, and on the branch's pull request if it has one open
         if: steps.run.outputs.newer == 'false'
         env:
           GOT_A_MAC: ${{ steps.run.outputs.got-a-mac }}
         run: |
           if [ "$GOT_A_MAC" = false ]; then
-            body="GitHub had no Mac free to try $COMMIT in the iPad app on. Add the \`$LABEL\` label again to ask for one once more."
+            body="GitHub had no Mac free to try $GITHUB_SHA in the iPad app on. Start the iPad app workflow again to ask for one once more."
           elif [ -z "$FLOWS" ]; then
-            body="Trying $COMMIT in the iPad app stopped before its flows were done. [The workflow's run]($RUN) says why."
+            body="Trying $GITHUB_SHA in the iPad app stopped before its flows were done. [The workflow's run]($RUN) says why."
           else
-            body="Tried $COMMIT in the iPad app, on the simulator with iPadOS $IPADOS:
+            body="Tried $GITHUB_SHA in the iPad app, on the simulator with iPadOS $IPADOS:
 
           $FLOWS
 
           [Its pictures and logs]($PICTURES) are kept for two weeks, and [the workflow's run]($RUN) shows each step."
           fi
-          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body" --silent
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/$(jq -rn --arg l "$LABEL" '$l|@uri')" --silent
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
+            -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" --silent
+          fi
