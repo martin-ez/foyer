@@ -22,7 +22,7 @@ export function CopyViews() {
 }
 
 /** Copies of what's on a page, laid over the pages in `cover` where it is on the screen, to move
- *  while the page itself stays as it is. */
+ *  while the page itself stays as it is. They're there once `show` is called. */
 export class PageCopies {
   readonly #free: HTMLElement[];
   readonly #copies: ViewCopy[] = [];
@@ -54,6 +54,11 @@ export class PageCopies {
     return this.#copy(words, { left: 0, top: 0, from: 0, to: height, line: null });
   }
 
+  /** Shows the copies made so far. */
+  show(): void {
+    setTimeout(() => copyViews([...this.#copies]));
+  }
+
   /** Takes them all away. */
   remove(): void {
     const empty = this.#copies.splice(0).map(({ into }) => ({ into }));
@@ -68,7 +73,6 @@ export class PageCopies {
     const shown = this.#free.shift() as HTMLElement;
     if (!view) return shown;
     for (const each of [view, ...without]) drawAsItsOwnView(each);
-    if (this.#copies.length === 0) setTimeout(() => copyViews([...this.#copies]));
     const [into, of] = [tagOf(shown), tagOf(view)];
     this.#copies.push({ into, of, ...copy, without: without.map(tagOf) });
     return shown;

@@ -12,14 +12,19 @@ export function CopyViews(): null {
 }
 
 /** Copies of what's on a page, laid over the pages in `cover` where it is on the screen, to move
- *  while the page itself stays as it is. */
+ *  while the page itself stays as it is. They're there once `show` is called, all at once, so that
+ *  measuring for one never lays out another. */
 export class PageCopies {
   readonly #cover: HTMLElement;
   readonly #top: number;
+  readonly #width: number;
+  readonly #copies: HTMLElement[] = [];
+  readonly #scrolled: { copy: Element; to: number }[] = [];
 
   constructor(cover: HTMLElement) {
     this.#cover = cover;
     this.#top = cover.getBoundingClientRect().top;
+    this.#width = cover.offsetWidth;
   }
 
   /** A `part` of a page as it's scrolled, with a line of `edgeColour` where the rest of it goes on.
@@ -40,8 +45,8 @@ export class PageCopies {
     lay(copy, { top: -part.from, left: 0, width, height });
     copy.style.visibility = "visible";
     window.append(copy);
-    const scrolled = scroll && sameIn(copy, page, scroll);
-    if (scrolled) scrolled.scrollTop = scroll.scrollTop;
+    const scrolled = scroll && scroll.scrollTop > 0 && sameIn(copy, page, scroll);
+    if (scrolled) this.#scrolled.push({ copy: scrolled, to: scroll.scrollTop });
     return window;
   }
 
@@ -65,8 +70,14 @@ export class PageCopies {
     const copy = copyOf(words, []);
     lay(copy, { top: 0, left: 0, width, height });
     copy.style.transformOrigin = "0 0";
-    this.#cover.append(copy);
+    this.#copies.push(copy);
     return copy;
+  }
+
+  /** Shows the copies made so far. */
+  show(): void {
+    this.#cover.append(...this.#copies);
+    for (const { copy, to } of this.#scrolled) copy.scrollTop = to;
   }
 
   /** Takes them all away. */
@@ -84,9 +95,9 @@ export class PageCopies {
   #window({ from, to }: Part): HTMLElement {
     const window = document.createElement("div");
     const height = Math.max(0, to - from);
-    lay(window, { top: from, left: 0, width: this.#cover.offsetWidth, height });
+    lay(window, { top: from, left: 0, width: this.#width, height });
     window.style.overflow = "clip";
-    this.#cover.append(window);
+    this.#copies.push(window);
     return window;
   }
 }

@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { elementUnder, followPointers } from "../../src/frame/page-pointers";
+import { elementUnder, followDown, followPointers } from "../../src/frame/page-pointers";
 import { leavesTaps, leaveTaps, takeFinger } from "../../src/frame/taken-finger";
 import { completePointerEvents, hearsPointers } from "../../src/ipad/pointers";
 import { followTogether } from "../../src/pictures/fingers-together";
@@ -39,6 +39,12 @@ describe("a finger on the iPad's screen", () => {
       [2, 300, 9],
     ]);
     expect(ends).toEqual([1, 2]);
+  });
+
+  it("is down whenever something hears that it's pressed", () => {
+    const told: boolean[] = [];
+    followDown((isDown) => told.push(isDown));
+    expect(told).toEqual([true]);
   });
 
   it("isn't followed any longer by what let go of it, even while it's told", () => {

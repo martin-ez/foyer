@@ -27,17 +27,6 @@ export function openingStage(setting: Setting): Stage {
   const times = up ? whenGoing : whenComing;
   const glide = far ? null : glideBetween(screen, row, above.title);
   const drop = glide?.drop ?? Math.min(120, place.top * 0.3);
-  const releases = [motion.bind(moved, { translateY: track(drop, 0) })];
-  const fades = [...above.fading];
-  if (glide) {
-    releases.push(motion.bind(glide.title, glide.titleLook));
-    if (glide.mark) releases.push(motion.bind(glide.mark, glide.markLook));
-    else if (above.title.mark) fades.push(above.title.mark);
-  } else {
-    fades.push(...[above.title.mark, above.title.name].filter((part) => part !== null));
-  }
-  for (const part of fades) releases.push(motion.bind(part, { opacity: times.pageShows }));
-
   const copies = new PageCopies(cover);
   const upper = copies.ofPage(below, { from: 0, to: place.top }, edgeColour);
   const lower = copies.ofPage(below, { from: place.bottom, to: screen.height }, edgeColour);
@@ -47,15 +36,25 @@ export function openingStage(setting: Setting): Stage {
     { from: place.top, to: place.bottom },
     glide ? [row.name, row.mark] : [],
   );
-  releases.push(
+  const name = glide && row.name && copies.ofWords(row.name, boxIn(screen, row.name));
+
+  const releases = [
+    motion.bind(moved, { translateY: track(drop, 0) }),
     motion.bind(upper, { translateY: track(0, -place.top - 2) }),
     motion.bind(lower, { translateY: track(0, screen.height - place.bottom + 2) }),
     motion.bind(middle, { opacity: times.rowShows }),
-  );
-  if (glide && row.name) {
-    const name = copies.ofWords(row.name, boxIn(screen, row.name));
-    releases.push(motion.bind(name, glide.nameLook));
+  ];
+  const fades = [...above.fading];
+  if (glide) {
+    if (name) releases.push(motion.bind(name, glide.nameLook));
+    releases.push(motion.bind(glide.title, glide.titleLook));
+    if (glide.mark) releases.push(motion.bind(glide.mark, glide.markLook));
+    else if (above.title.mark) fades.push(above.title.mark);
+  } else {
+    fades.push(...[above.title.mark, above.title.name].filter((part) => part !== null));
   }
+  for (const part of fades) releases.push(motion.bind(part, { opacity: times.pageShows }));
+  copies.show();
   releases.push(() => copies.remove());
   return stageOf(motion, open, back, releases);
 }

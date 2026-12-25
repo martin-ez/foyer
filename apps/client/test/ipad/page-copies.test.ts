@@ -38,6 +38,7 @@ describe("copies of what's on a page of the iPad", () => {
     const parts = { ...emptyParts(), page: asElement(page) };
     const above = copies.ofPage(parts, { from: 0, to: 300 }, "#ddd");
     const below = copies.ofPage(parts, { from: 340, to: 800 }, "#ddd");
+    copies.show();
     await vi.runAllTimersAsync();
 
     const whole = { of: page.__nativeTag, left: 0, top: 0, without: [] };
@@ -64,6 +65,7 @@ describe("copies of what's on a page of the iPad", () => {
       asElement(mark),
     ]);
     const words = copies.ofWords(asElement(name), box);
+    copies.show();
     await vi.runAllTimersAsync();
 
     expect(shownIn(middle)).toMatchObject({
@@ -80,6 +82,7 @@ describe("copies of what's on a page of the iPad", () => {
   it("are gone once they're taken away", async () => {
     const copies = pageCopies();
     copies.ofWords(asElement(name), box);
+    copies.show();
     await vi.runAllTimersAsync();
     expect(iPad.copies.size).toBe(1);
 
