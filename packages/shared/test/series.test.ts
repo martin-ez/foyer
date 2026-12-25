@@ -446,6 +446,18 @@ describe("a repeating task once it's ticked", () => {
     expect(goesTo({ ...plants, repeat: "FREQ=WEEKLY;UNTIL=20261216" }, "2026-12-10")).toBe(null);
   });
 
+  it("counts from the day it's ticked when that's early too", () => {
+    const plants = { ...bins, repeatFrom: TICK };
+
+    expect(goesTo(plants, "2026-11-20")).toEqual(["2026-11-27T09:00", "FREQ=WEEKLY"]);
+  });
+
+  it("never goes to the date just ticked", () => {
+    const plants = { ...bins, repeatFrom: TICK };
+
+    expect(goesTo(plants, "2026-11-24")).toEqual(["2026-12-08T09:00", "FREQ=WEEKLY"]);
+  });
+
   it.each([
     [SCHEDULE, "FREQ=WEEKLY", "2026-12-10"],
     [SCHEDULE, "FREQ=WEEKLY;COUNT=5", "2026-12-10"],

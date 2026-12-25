@@ -54,6 +54,28 @@ How to add a package depends on whether its version has to fit the app's Expo SD
 
 When Expo's SDK also names a version of a package in the catalog, as it does for TypeScript, add the package to `expo.install.exclude` in `apps/client/package.json`, so that `expo install --check` doesn't ask for the SDK's version instead of the catalog's.
 
+### Updating Expo's packages
+
+`expo install --fix` moves the packages in the app's `package.json` to the versions Expo names. Run `pnpm peers check` last, as CI does, since it can leave behind a package that only another one asks for:
+
+```bash
+pnpm --filter @foyer/client exec expo install --fix
+pnpm peers check
+```
+
+When it names `@react-native/metro-config`, that package is still at the old React Native's version. `pnpm update` would take it to the newest one, which can belong to another React Native. To move it to the right one:
+
+1. Add an override to `pnpm-workspace.yaml`, with the version of `react-native` in `apps/client/package.json`:
+
+   ```yaml
+   overrides:
+     '@react-native/metro-config': 0.88.2
+   ```
+
+2. Run `pnpm install`.
+3. Take `overrides` out of `pnpm-workspace.yaml` and `pnpm-lock.yaml` together, without installing in between, which would move the package to the newest version.
+4. Run `pnpm install --frozen-lockfile`, then `pnpm peers check` again.
+
 ## Checking the app
 
 The tests check pieces of code on their own. More checks look at the app as a whole, to check your work before asking for review. CI runs none of them: they're tools to use when a change calls for one, as `AGENTS.md` and [the web checks' README](../apps/client/web-checks/README.md) say.
