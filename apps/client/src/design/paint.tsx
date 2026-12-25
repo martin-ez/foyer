@@ -91,7 +91,9 @@ export function OpeningPaint({ hue = "today", top = false }: { hue?: Hue; top?: 
   );
 }
 
-/** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. */
+/** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. Where the
+ *  device draws a plain colour above the page, it starts at the page's top, so that more of it shows
+ *  than its faint edge. */
 export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boolean }) {
   const { colours, dark, edges, grow } = useDesign();
   const mix = use(MixContext);
@@ -99,7 +101,8 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
   rich.current ??= new Motion(done ? 1 : 0);
   useLayoutEffect(() => rich.current?.to(done ? 1 : 0, paces.richer), [done]);
   const of = { seed, colour: pigmentOf(hue), dark };
-  const place = { left: 0, top: edges.paint, width: grow(dab.width), height: grow(dab.height) };
+  const top = edges.isPlainAbove ? 0 : edges.paint;
+  const place = { left: 0, top, width: grow(dab.width), height: grow(dab.height) };
   const style: StyleProp<ViewStyle> = [styles.paint, place];
   return (
     <>

@@ -10,15 +10,16 @@ import {
   type WhenValue,
   writtenAs,
 } from "@foyer/shared";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { type HostInstance, View } from "react-native";
+import { ChoiceGroup } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
 import { useClock } from "../../household/clock";
 import { shortDayWords, timeWords } from "../../household/date-words";
 import { useView } from "../../household/household-context";
 import { shortRepeatWords } from "../../household/repeat-words";
-import { useEditor } from "../editor-context";
+import { useEditor, useOpenInPanel } from "../editor-context";
 import { FieldTab } from "./field-tab";
 import { MonthPicker } from "./month-picker";
 import { Repeats } from "./repeats";
@@ -33,7 +34,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
   const editor = useEditor();
   const { today, timeZone } = useClock();
   const styles = useStyles();
-  const [picked, setPicked] = useState<Field>("date");
+  const [picked, setPicked] = useOpenInPanel<Field>("field", "date");
   const panel = useRef<HostInstance>(null);
   const closesList = useRef<(() => void) | null>(null);
   const { repeating, mayRepeat } = useView((view) => {
@@ -80,7 +81,7 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
       style={styles.panel}
     >
       <View style={styles.open}>
-        <View role="tablist" style={styles.fields}>
+        <ChoiceGroup role="tablist" style={styles.fields}>
           {fields.map(({ id, name, value, isSet }) => (
             <FieldTab
               key={id}
@@ -89,10 +90,10 @@ export function DatePanel({ id: of, when, hue }: { id: string; when: WhenValue |
               isSet={isSet}
               isOpen={open === id}
               hue={hue}
-              onPress={() => setPicked(id)}
+              onOpen={() => setPicked(id)}
             />
           ))}
-        </View>
+        </ChoiceGroup>
         {open === "date" ? (
           <MonthPicker
             first={first}

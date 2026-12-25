@@ -38,7 +38,13 @@ export function followHolds(host: HoldHost): () => void {
   if (!page) return () => {};
   hosts.add(host);
   holding.papers.add(host.paper);
-  let pressed: { id: string; at: Point; pointer: number; byDots: boolean } | null = null;
+  let pressed: {
+    id: string;
+    at: Point;
+    pointer: number;
+    byDots: boolean;
+    byMouse: boolean;
+  } | null = null;
   let point: Point = { x: 0, y: 0 };
   let wasMoved = false;
   let swallows = false;
@@ -70,7 +76,7 @@ export function followHolds(host: HoldHost): () => void {
     tapFinger();
     const isStill = holdMoving();
     const giveBack = takeFinger();
-    const stop = follow(host, pressed.at, () => point);
+    const stop = follow(host, pressed, () => point);
     stopFollowing = () => {
       stop();
       giveBack();
@@ -82,11 +88,12 @@ export function followHolds(host: HoldHost): () => void {
     swallows = false;
     if (!event.isPrimary || event.button !== 0 || pressed) return;
     const byDots = isDots(event.target);
-    const isForWords = !byDots && host.isBeside && event.pointerType === "mouse";
+    const byMouse = event.pointerType === "mouse";
+    const isForWords = !byDots && host.isBeside && byMouse;
     const id = isForWords || !isAllowed(byDots) ? null : rowAt(event.target);
     if (id === null) return;
     point = { x: event.clientX, y: event.clientY };
-    pressed = { id, at: point, pointer: event.pointerId, byDots };
+    pressed = { id, at: point, pointer: event.pointerId, byDots, byMouse };
     if (!byDots) timer = setTimeout(lift, holdTakes);
   };
   const move = (event: PointerEvent) => {
@@ -172,9 +179,15 @@ export function followHolds(host: HoldHost): () => void {
   };
 }
 
-function follow(host: HoldHost, from: Point, pointer: () => Point): () => void {
+function follow(
+  host: HoldHost,
+  { at, byMouse }: { at: Point; byMouse: boolean },
+  pointer: () => Point,
+): () => void {
   const { holding, scale } = host;
-  const carried = host.isBeside ? carriedAcross(host, from, hosts) : carriedOnPage(host, from);
+  const carried = host.isBeside
+    ? carriedAcross(host, at, { pages: hosts, byMouse })
+    : carriedOnPage(host, at);
   let frame = 0;
   let before = performance.now();
   let looked = "";

@@ -12,7 +12,8 @@ message Space {
   // When it was shared: the number of the change that shared it, or 0 if it never was. A device
   // whose last pull ended before then has none of what's in it, and pulls the whole space.
   int64 shared_seq = 4;
-  // The name of its colour, such as "sage". Empty for an Inbox.
+  // The name of its colour, such as "sage". Empty for an Inbox. Not read for the Budget, which is
+  // always ochre.
   string colour = 5;
   // Whether it's archived: nothing in it can change until it's restored.
   bool archived = 6;
@@ -60,7 +61,7 @@ message SpaceSetShared {
 }
 
 // Changes a space's colour, for everyone who sees it. The change made last wins. Refused for an
-// Inbox, which has none.
+// Inbox, which has none, and the Budget, which is always ochre.
 message SpaceSetColour {
   string space_id = 1;
   string colour = 2;

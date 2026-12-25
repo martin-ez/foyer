@@ -1,8 +1,10 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   amountWords,
+  budgetColour,
   type DatedItem,
   dayOf,
+  isIsoDate,
   isSpaceColour,
   movedTo,
   oftenWords,
@@ -108,6 +110,12 @@ export function placeOf(itemId: string, occurrence: string): string {
   return occurrence === "" ? itemId : `${itemId} ${occurrence}`;
 }
 
+/** Which date of an item its place in a list tells, or empty when that's not one of its dates. */
+export function occurrenceAt(itemId: string, place: string): string {
+  const occurrence = place.slice(itemId.length + 1);
+  return isIsoDate(occurrence) && place === placeOf(itemId, occurrence) ? occurrence : "";
+}
+
 function unchangingFacts(view: HouseholdView, item: Item) {
   const rows = view.rowsIn(item.id);
   const hasTasks = rows.some((row) => row.is === "item" && row.item.task);
@@ -126,7 +134,7 @@ function unchangingFacts(view: HouseholdView, item: Item) {
 /** The colour a space is known by. */
 export function hueOf(view: HouseholdView, spaceId: string): Hue {
   const { kind, colour = "" } = view.item(spaceId)?.space ?? {};
-  if (kind === SpaceKind.BUDGET) return "ochre";
+  if (kind === SpaceKind.BUDGET) return budgetColour;
   return isSpaceColour(colour) ? colour : "inbox";
 }
 

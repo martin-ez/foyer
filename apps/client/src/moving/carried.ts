@@ -3,6 +3,7 @@ import { placeAt } from "../calendar/day-grounds";
 import { clearOfSides } from "../frame/clear-of-sides";
 import { spotOf } from "../frame/drop-spots";
 import { elementUnder } from "../frame/page-pointers";
+import { cardHeight } from "./card-height";
 import type { HoldHost } from "./hold";
 import type { Over } from "./holding";
 import { type PageRows, placeUnder } from "./place-under";
@@ -48,19 +49,25 @@ export function carriedOnPage(host: HoldHost, from: Point): Carried {
   };
 }
 
-const across = { left: -26, below: 10, goesInside: 90, top: 90, bottom: 70 };
+const across = { left: -26, goesInside: 90, top: 90, bottom: 70 };
 
 /** Rows carried over the `pages` that show side by side on a wide screen, the days of the calendar,
- *  the blocks of the levels above and the menu. */
-export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<PageRows>): Carried {
+ *  the blocks of the levels above and the menu, by a mouse or by a finger. */
+export function carriedAcross(
+  host: HoldHost,
+  from: Point,
+  { pages, byMouse }: { pages: ReadonlySet<PageRows>; byMouse: boolean },
+): Carried {
   const { holding, scale } = host;
+  const downAt = cardHeight(byMouse, scale);
   const leftOf = ({ parts }: PageRows) => parts.page?.getBoundingClientRect().left ?? 0;
   const startedAt = leftOf(host);
   let under: PageRows | null = null;
   return {
     placeCard: (card, { x, y }) => {
       const sizes = { width: card.offsetWidth, screen: windowWidth() };
-      show(card, clearOfSides(x + across.left * scale, sizes), y + across.below * scale);
+      const down = downAt(y, { card: card.offsetHeight, screen: windowHeight() });
+      show(card, clearOfSides(x + across.left * scale, sizes), down);
     },
     scrolls: ({ y }) => {
       const isLow = y > windowHeight() - across.bottom * scale;

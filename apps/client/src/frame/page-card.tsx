@@ -19,6 +19,7 @@ import { track } from "../design/moved-look";
 import { paces } from "../design/tokens";
 import { useColumn } from "./column";
 import { PageTrailContext } from "./frame-context";
+import { messages } from "./messages";
 import { useOpenThing } from "./open-things";
 import { OverPage, PageUnderContext } from "./over-page";
 import { Store, useStore } from "./store";
@@ -43,16 +44,19 @@ type Open = { card: ReactNode; page: string | null; design: Design; onClose: () 
 
 const open = new Store<Open | null>(null);
 
-/** A card over the page and the button that adds, under the bar or at the foot of the screen, where
- *  `style` puts it to the sides. On a wide screen that's over the column it's from. What doesn't fit
- *  there scrolls in it. It closes with a tap beside it, with Back and with Escape. */
+/** A card over the page and the button that adds, in place of any message, under the bar or at the
+ *  foot, where `style` puts it to the sides. On a wide screen that's over the column it's from. What
+ *  doesn't fit scrolls in it. It closes with a tap beside it, with Back and with Escape. */
 export function PageCard(props: CardProps) {
   const design = useDesign();
   const { id } = lastOf(use(PageTrailContext));
   const page = useColumn() ? id : null;
   const { onClose } = props;
   useLayoutEffect(() => open.set({ card: <OpenCard {...props} />, page, design, onClose }));
-  useLayoutEffect(() => () => open.set(null), []);
+  useLayoutEffect(() => {
+    messages.drop();
+    return () => open.set(null);
+  }, []);
   return null;
 }
 

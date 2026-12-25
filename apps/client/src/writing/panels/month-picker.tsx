@@ -1,12 +1,13 @@
 import { addDays, addMonths, daysIn } from "@foyer/shared";
 import { memo, useRef, useState } from "react";
-import { Pressable, type Role, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Choice, ChoiceGroup } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom, useDesign } from "../../design/design";
 import { MovedView } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
 import { useAround, useTurning } from "../../design/turning";
-import { clipped, inertWhen, keepsCaret, scrollsDown } from "../../design/views";
+import { clipped, inertWhen, keepsCaret, ringed, scrollsDown } from "../../design/views";
 import { Words } from "../../design/words";
 import { longDayWords, monthWords } from "../../household/date-words";
 
@@ -143,7 +144,7 @@ const Month = memo(function Month({
   const weeks = weeksOf(month);
   const open = { backgroundColor: colours.hues[hue].open };
   return (
-    <View role="grid" aria-label={monthWords(month)}>
+    <ChoiceGroup role="grid" name={monthWords(month)}>
       <View aria-hidden style={styles.week}>
         {weekdays.map((name, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: weekdays never move.
@@ -161,14 +162,15 @@ const Month = memo(function Month({
             const isTooEarly = day < least;
             const isIn = first !== null && last !== null && day >= first && day <= last;
             return (
-              <Pressable
+              <Choice
                 key={day}
-                role={"gridcell" as Role}
-                aria-label={longDayWords(day)}
-                aria-selected={isEnd || isIn}
-                disabled={isTooEarly}
                 {...keepsCaret}
-                onPress={() => onPick(day)}
+                role="gridcell"
+                aria-label={longDayWords(day)}
+                aria-current={day === today ? "date" : undefined}
+                isPicked={isEnd || isIn}
+                disabled={isTooEarly}
+                onPick={() => onPick(day)}
                 style={[styles.day, weeks.length > 5 && styles.closeDay]}
               >
                 {isIn && first !== last ? (
@@ -181,7 +183,7 @@ const Month = memo(function Month({
                     ]}
                   />
                 ) : null}
-                <View style={[styles.circle, isEnd && styles.chosen]}>
+                <View {...ringed({ close: true })} style={[styles.circle, isEnd && styles.chosen]}>
                   <Words
                     kind={isEnd || day === today ? "dayChosen" : "day"}
                     tone={
@@ -197,12 +199,12 @@ const Month = memo(function Month({
                     {Number(day.slice(8))}
                   </Words>
                 </View>
-              </Pressable>
+              </Choice>
             );
           })}
         </View>
       ))}
-    </View>
+    </ChoiceGroup>
   );
 });
 
@@ -226,27 +228,27 @@ function Months({ month, onPick }: { month: string; onPick: (month: string) => v
         ))}
         <Words kind="month">{year}</Words>
       </View>
-      <View role={"listbox" as Role} aria-label="Month" style={styles.months}>
+      <ChoiceGroup role="listbox" name="Month" style={styles.months}>
         {Array.from({ length: 12 }, (_, index) => {
           const each = `${year}-${String(index + 1).padStart(2, "0")}-01`;
           const isChosen = each === month;
           return (
-            <Pressable
+            <Choice
               key={each}
+              {...keepsCaret}
               role="option"
               aria-label={monthWords(each)}
-              aria-selected={isChosen}
-              {...keepsCaret}
-              onPress={() => onPick(each)}
+              isPicked={isChosen}
+              onPick={() => onPick(each)}
               style={[styles.month, isChosen && styles.chosen]}
             >
               <Words kind="choice" tone={isChosen ? "onInk" : "ink"}>
                 {monthWords(each).slice(0, 3)}
               </Words>
-            </Pressable>
+            </Choice>
           );
         })}
-      </View>
+      </ChoiceGroup>
     </View>
   );
 }

@@ -3,14 +3,21 @@ import {
   type ChangeValue,
   type DocumentRow,
   documentRows,
+  holdsOf,
   isId,
+  newId,
   newRow,
   titleAndRest,
   turnIntoItem,
   turnsIntoText,
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import { type Item, ItemSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import {
+  type Item,
+  ItemSchema,
+  type Tick,
+  TickSchema,
+} from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { describe, expect, it } from "vitest";
@@ -135,6 +142,39 @@ describe("turning a line into an item", () => {
     expect(turnIntoItem(text, true)).toMatchObject([
       { case: "lineTurnIntoItem", value: { title: "Trip. Book the train", task: true } },
     ]);
+  });
+});
+
+describe("what an item holds", () => {
+  const [page, other] = [newId(), newId()];
+  const nothing = { rows: false, ticks: false, links: false };
+  const byId = <Row extends { id: string }>(rows: Row[]) =>
+    new Map(rows.map((row) => [row.id, row]));
+  const among = (items: Item[], lines: Line[] = [], ticks: Tick[] = []) => ({
+    item: byId([item(page, "A"), ...items]),
+    line: byId(lines),
+    tick: byId(ticks),
+  });
+  const inside = create(LineSchema, { id: other, parentId: page, text: "Dig" });
+  const linksTo = (id: string) => line(other, "B", LineKind.TEXT, `See [](item:${id})`);
+  const tickOf = (itemId: string) => create(TickSchema, { id: other, itemId });
+
+  it("is its lines, its items, its ticks and the links to it", () => {
+    const itemInside = create(ItemSchema, { id: other, parentId: page });
+    expect(holdsOf(among([], [inside]), page)).toEqual({ ...nothing, rows: true });
+    expect(holdsOf(among([itemInside]), page)).toEqual({ ...nothing, rows: true });
+    expect(holdsOf(among([], [], [tickOf(page)]), page)).toEqual({ ...nothing, ticks: true });
+    expect(holdsOf(among([], [linksTo(page)]), page)).toEqual({ ...nothing, links: true });
+  });
+
+  it("is nothing of what's beside it, or about something else", () => {
+    const beside = among([item("b", "B")], [linksTo(newId())], [tickOf("b")]);
+    expect(holdsOf(beside, page)).toEqual(nothing);
+  });
+
+  it("leaves out the lines it's told to", () => {
+    expect(holdsOf(among([], [inside]), page, new Set([other]))).toEqual(nothing);
+    expect(holdsOf(among([], [linksTo(page)]), page, new Set([other]))).toEqual(nothing);
   });
 });
 

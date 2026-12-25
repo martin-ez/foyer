@@ -2,15 +2,18 @@ import { expect, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
   goTo,
+  openAddress,
   openAddressOf,
   openApp,
   titleOf,
   untilNothingMoves,
 } from "./app";
-import { oneViewport, onlyWide } from "./browser";
+import { oneViewport, onlyPhone, onlyWide } from "./browser";
 import { apart, apartFrom, stillTopOf, topOf, untilGrainIsSharp, visible } from "./painted";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
+
+const aroundDab = { width: 120, height: 80 };
 
 test.beforeEach(() => {
   test.setTimeout(bundleBuildTimeout + 60_000);
@@ -32,6 +35,61 @@ test("ticking an item makes its paint richer, and unticking makes it pale again"
   await page.getByRole("button", { name: "Untick Order the goose" }).last().click();
   await expect.poll(() => apartFrom(page, pale, dab)).toBe(0);
 });
+
+test("the richer paint of a ticked item soaks in as time goes by", async ({ page }) => {
+  await page.clock.install();
+  await openApp(page);
+  await openAddressOf(page, "Order the goose");
+  await untilNothingMoves(page);
+  await untilGrainIsSharp(page);
+  const pale = await stillTopOf(page, aroundDab);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await page.getByRole("button", { name: "Tick Order the goose" }).last().click();
+  await expect.poll(() => apartFrom(page, pale, aroundDab)).toBeGreaterThan(0);
+  await page.clock.runFor(100);
+  const wet = await stillTopOf(page, aroundDab);
+  await page.clock.runFor(2_000);
+  await expect.poll(() => apartFrom(page, wet, aroundDab)).toBeGreaterThan(visible);
+});
+
+test("a ticked item's paint is richer at once with Reduce Motion", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page);
+  await openAddressOf(page, "Order the goose");
+  await untilNothingMoves(page);
+  await untilGrainIsSharp(page);
+  const pale = await stillTopOf(page, aroundDab);
+  await page.getByRole("button", { name: "Tick Order the goose" }).last().click();
+  await expect
+    .poll(() => apartFrom(page, pale, aroundDab), { intervals: [0] })
+    .toBeGreaterThan(visible);
+  const first = await topOf(page, aroundDab);
+  await stillTopOf(page, aroundDab);
+  expect(await apartFrom(page, first, aroundDab)).toBeLessThan(visible);
+});
+
+test(
+  "the paint of a page with a dab can be seen in a phone's browser",
+  {
+    tag: onlyPhone,
+  },
+  async ({ page }, testInfo) => {
+    await openApp(page);
+    await openAddress(page, "new-key");
+    await expect(titleOf(page, "New key")).toBeVisible();
+    await stillTopOf(page);
+    const aboveWords = async (x: number) => {
+      const clip = { x, y: 6, width: 100, height: 22 };
+      return (await page.screenshot({ clip })).toString("base64");
+    };
+    const paper = await aboveWords(290);
+    expect(await apart(page, paper, await aboveWords(180))).toBeLessThan(visible);
+    expect(await apart(page, paper, await aboveWords(20))).toBeGreaterThan(visible);
+    await saveScreenshot(page, testInfo, "dab");
+  },
+);
 
 test("shuffled paint is there at once with Reduce Motion", { tag: oneViewport }, async ({
   page,

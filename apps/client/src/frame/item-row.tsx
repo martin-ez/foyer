@@ -7,7 +7,7 @@ import type { ItemIcon } from "../design/item-icons";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { MarkedWords } from "../design/marked-words";
-import { ItemMark, SpaceMark, SpaceTab } from "../design/marks";
+import { ItemMark, SpaceMarkInRow, SpaceTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
@@ -181,9 +181,7 @@ export function SpaceRow({
   const styles = useStyles();
   return (
     <Pressable role="link" onPress={onOpen} {...opensWithEnter(onOpen)} style={styles.row}>
-      <View style={styles.tab}>
-        <SpaceMark icon={icon} hue={hue} />
-      </View>
+      <SpaceMarkInRow icon={icon} hue={hue} />
       <View style={styles.words}>
         <WholeWords words={name} kind="item">
           {(shown) => (
@@ -238,19 +236,13 @@ export function DetailsLine({ when, often, late = false, space, spaceFirst = fal
   );
 }
 
-const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
+const useStyles = stylesFrom(({ grow, spacing }) => ({
   row: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: spacing.mark,
     paddingVertical: spacing.row,
     paddingHorizontal: spacing.page,
-  },
-  tab: {
-    width: sizes.mark,
-    height: sizes.mark,
-    alignItems: "center",
-    justifyContent: "center",
   },
   words: { flex: 1, minWidth: 0 },
   space: {

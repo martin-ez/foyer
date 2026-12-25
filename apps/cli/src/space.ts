@@ -21,7 +21,7 @@ const list: Command = {
       answer: `019ae0f4-6c03-70d8-a2f5-7be49c10d863  ▸ Inbox · only you see it
 01a221a3-e980-7b1e-9a52-6f0c3d8e1b70  ▸ Home · everyone sees it · moss
 01a221a3-e981-74c7-8f13-a2d95b60e4c8  ▸ Presents · only you see it · moss
-019ae0f4-6bfe-7946-8c31-e60a5f27b9d4  ▸ Budget · everyone sees it · sage`,
+019ae0f4-6bfe-7946-8c31-e60a5f27b9d4  ▸ Budget · everyone sees it · ochre`,
     },
     {
       run: "foyer space list --archived",
@@ -99,7 +99,7 @@ export const space: Root = {
   does: "Opens, makes and changes spaces, which hold everything else.",
   about: `Everything in Foyer is in a space. Each is shared with everyone in the household or seen only by whoever made it, and so is all that's in it. A new one is yours alone. foyer help sharing says how to share it, and what can't be taken back.
 
-Your Inbox, which only you see, is where what you capture lands. The Budget is a space too, and opens with foyer budget show. Both are always there, so neither can be renamed, moved, shared or archived.
+Your Inbox, which only you see, is where what you capture lands. The Budget is a space too, and opens with foyer budget show. Both are always there, so neither can be renamed, given another colour, moved, shared or archived.
 
 A space that nobody needs any more is archived, not deleted. It can still be read, but nothing in it changes until it's restored. Meanwhile what was coming up in it leaves Google Calendar, and what people added there, such as guests and places, doesn't come back with it.`,
   commands: [list, show, ...spaceChanges],

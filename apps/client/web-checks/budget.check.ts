@@ -99,6 +99,18 @@ test("a draft that's kept says in the list who made it and how much it changes",
   await expect(kept).toBeVisible();
 });
 
+test("opening the drafts takes away the message that would lie over them", async ({
+  page,
+}, testInfo) => {
+  await tryAnotherAmount(page);
+  await page.getByRole("button", { name: "Make this the plan" }).click();
+  await expect(page.getByRole("status")).toContainText("“New draft” is the plan now");
+  await draftsButton(page).click();
+  await expect(page.getByRole("button", { name: /^Before “New draft”/ })).toBeVisible();
+  await expect(page.getByRole("status")).toBeEmpty({ timeout: 2000 });
+  await saveScreenshot(page, testInfo, "budget-drafts-after-message");
+});
+
 test("a draft's name pasted over two lines goes on one, and Enter keeps it", {
   tag: oneViewport,
 }, async ({ page }) => {

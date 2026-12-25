@@ -20,7 +20,7 @@ import type { Doing, Done } from "../connection-actions";
 import type { MemberView } from "../member-view";
 import { actionIdOf, describeAction } from "./action-answers";
 import { type Answers, CallRefusal } from "./answering";
-import { describeItem, titleOf } from "./describing";
+import { colourOf, describeItem, titleOf } from "./describing";
 import { spaceWith } from "./finding";
 import { quoted } from "./naming";
 
@@ -34,7 +34,7 @@ export const spaceWriting: Writing = {
     if (asked.colour !== "") checkColour(asked.colour);
     const done = actions.do(actionIdOf(asked.actionId), (doing) => {
       const { spaces, budget } = doing.view;
-      const used = [...spaces, budget].map(({ space }) => space?.colour ?? "");
+      const used = [...spaces, budget].map(({ space }) => (space ? colourOf(space) : ""));
       const colour = asked.colour || defaultSpaceColour(used);
       const spaceId = newId();
       doing.make([change({ case: "spaceCreate", value: { spaceId, name, colour } })]);
@@ -127,7 +127,7 @@ function setSpace(
   if (title !== undefined && title !== was) {
     doing.make([change({ case: "itemSetTitle", value: { itemId: id, title } })]);
   }
-  if (colour !== undefined && colour !== space?.colour) {
+  if (colour !== undefined && space && colour !== colourOf(space)) {
     doing.make([change({ case: "spaceSetColour", value: { spaceId: id, colour } })]);
   }
   if (wanted !== undefined && wanted !== icon) doing.make([changeIcon(id, wanted)]);

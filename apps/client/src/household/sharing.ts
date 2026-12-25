@@ -1,6 +1,6 @@
+import { holdsOf } from "@foyer/shared";
 import { messages, named } from "../frame/messages";
 import { ask } from "../frame/questions";
-import { holdsOf } from "../sync/rows";
 import type { Editor } from "../writing/editor";
 import type { Household } from "./household";
 import { spaceName } from "./item-facts";

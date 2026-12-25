@@ -4,6 +4,7 @@ import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { Dotted } from "../design/dotted";
 import { SpaceTab } from "../design/marks";
+import { ringed } from "../design/views";
 import { Words } from "../design/words";
 
 /** The line under an item's title, which says when it is and the space it's in. "in" stays with the
@@ -37,14 +38,16 @@ export function FactsButton({
   const styles = useStyles();
   return (
     <Pressable role="button" onPress={onPress} style={[styles.button, tab && styles.withTab]}>
-      {tab ? (
-        <View style={styles.tab}>
-          <SpaceTab hue={tab} />
-        </View>
-      ) : null}
-      <Dotted kind="facts" style={styles.underlined}>
-        {children}
-      </Dotted>
+      <View {...ringed()} style={styles.says}>
+        {tab ? (
+          <View style={styles.tab}>
+            <SpaceTab hue={tab} />
+          </View>
+        ) : null}
+        <Dotted kind="facts" style={styles.underlined}>
+          {children}
+        </Dotted>
+      </View>
     </Pressable>
   );
 }
@@ -72,11 +75,17 @@ const useStyles = stylesFrom(({ colours, grow, spacing, text }) => ({
     flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.close,
     minHeight: grow(36),
     paddingHorizontal: spacing.close + 2,
   },
   withTab: { alignItems: "flex-start", paddingVertical: grow(6) },
+  says: {
+    maxWidth: "100%",
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.close,
+  },
   tab: { height: text.facts.lineHeight, justifyContent: "center" },
   underlined: {
     textDecorationLine: "underline",

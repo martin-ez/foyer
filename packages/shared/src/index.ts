@@ -3,6 +3,7 @@ export {
   change,
   type DocumentRow,
   documentRows,
+  holdsOf,
   type ItemHolds,
   newRow,
   placeAfter,
@@ -58,7 +59,14 @@ export {
   connectionNameProblem,
 } from "./connection";
 export { addDays, addMonths, daysBetween, daysIn, isIsoDate, monthOf } from "./dates";
-export { changeIcon, changeRepeat, changesOneDate, changeTick, changeWhen } from "./dating";
+export {
+  changeIcon,
+  changeRepeat,
+  changesOneDate,
+  changeTick,
+  changeWhen,
+  skipDate,
+} from "./dating";
 export {
   type Clock,
   comingUp,
@@ -231,6 +239,7 @@ export {
   currentOccurrence,
   type OccurrenceValue,
   occurrenceOf,
+  occurrenceStillOn,
   occurrencesAfter,
   occurrencesBetween,
   repeatProblem,
@@ -241,6 +250,7 @@ export {
 } from "./series";
 export { changeLaterOnes, makeTask, moveAll, ownItem } from "./series-actions";
 export {
+  budgetColour,
   defaultSpaceColour,
   isSpaceColour,
   type SpaceColour,
@@ -284,7 +294,7 @@ export {
 } from "./text";
 export { dayIn, isTimeOfDay, minutesIntoDay, minutesOf, timeOfDay } from "./time";
 export { shownIn, writtenAs } from "./time-zone";
-export { type Things, takesBack, type Undoing } from "./undoing";
+export { hasOnlyWhatTheyGave, type Things, takesBack, type Undoing } from "./undoing";
 export { takesBackInDraft } from "./undoing-drafts";
 export {
   endingOn,

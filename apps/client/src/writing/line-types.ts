@@ -1,7 +1,6 @@
-import { linkAlone, type RowKind, turnsIntoText } from "@foyer/shared";
+import { holdsOf, linkAlone, type RowKind, turnsIntoText } from "@foyer/shared";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import type { HouseholdView } from "../household/view";
-import { holdsOf } from "../sync/rows";
 import type { On } from "./editor";
 
 /** What a row is, which is one thing at a time: a kind of line, a task, a link and nothing else, or

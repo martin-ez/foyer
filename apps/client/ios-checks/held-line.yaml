@@ -1,0 +1,25 @@
+appId: io.github.martin-ez.foyer
+name: The line someone types stays where it is while many lines come above it
+onFlowComplete:
+  - runScript: steps/take-away.js
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Garden
+- waitForAnimationToEnd
+- tapOn: .*Nothing much until February.*
+- waitForAnimationToEnd
+- takeScreenshot: line-before-ipad
+- runScript:
+    file: steps/add-above.js
+    env:
+      IN: Garden
+      WORDS: Nothing much until February
+      NAME: Seed
+      COUNT: 60
+- extendedWaitUntil:
+    label: Wait for the last line that came, right above the one being typed
+    visible: .*Seed 60.*
+    timeout: 15000
+- assertVisible: .*Nothing much until February.*
+- waitForAnimationToEnd
+- takeScreenshot: line-held-ipad

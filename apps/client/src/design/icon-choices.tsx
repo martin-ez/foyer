@@ -22,7 +22,7 @@ import { useKeyboardHeight } from "./keyboard";
 import { ItemPicture } from "./picture";
 import { Radio, RadioGroup } from "./radio";
 import { SearchField } from "./search-field";
-import { keepsCaret } from "./views";
+import { keepsCaret, ringed } from "./views";
 import { Words } from "./words";
 
 const drawnAtFirst = 42;
@@ -100,7 +100,7 @@ export function IconChoices({
         ref={list}
         keyboardShouldPersistTaps="handled"
         style={styles.list}
-        contentContainerStyle={{ paddingBottom: foot }}
+        contentContainerStyle={[styles.inList, { paddingBottom: foot }]}
       >
         {asked !== "" && found.length === 0 ? (
           <Words kind="text" tone="label" role="status" style={styles.nothing}>
@@ -227,15 +227,23 @@ function Choice({
       onPick={() => onPick(icon)}
       style={room}
     >
-      <View style={[styles.icon, isPicked && styles.picked]}>{children}</View>
+      <View {...ringed({ close: true })} style={[styles.icon, isPicked && styles.picked]}>
+        {children}
+      </View>
     </Radio>
   );
 }
 
-const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
+const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   choices: { flexShrink: 1, minHeight: 0 },
   field: { flexShrink: 0, marginBottom: spacing.close },
-  list: { flexGrow: 0, flexShrink: 1 },
+  list: {
+    flexGrow: 0,
+    flexShrink: 1,
+    marginTop: -lines.focus,
+    marginHorizontal: -lines.focus,
+  },
+  inList: { paddingTop: lines.focus, paddingHorizontal: lines.focus },
   title: { paddingTop: spacing.beside, paddingBottom: spacing.names, paddingHorizontal: grow(4) },
   icons: { flexDirection: "row", flexWrap: "wrap" },
   icon: {

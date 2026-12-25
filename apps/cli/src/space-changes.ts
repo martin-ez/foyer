@@ -142,8 +142,8 @@ Nothing changed, since it was like that already.`,
       whatToDo: "Choose another. Nothing was changed.",
     },
     {
-      when: "It's the Inbox, or it's the Budget and more than its colour would change",
-      whatToDo: "Leave it. The two are always there, under their own names.",
+      when: "It's the Inbox or the Budget",
+      whatToDo: "Leave it. Neither can change, and the Budget is always ochre.",
     },
     {
       when: "It's archived",

@@ -11,8 +11,8 @@ import {
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { useState } from "react";
 import { View } from "react-native";
+import { ChoiceGroup } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
 import { Radio, RadioGroup } from "../../design/radio";
@@ -21,7 +21,7 @@ import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { dayWords } from "../../household/date-words";
 import { upperFirst } from "../../household/repeat-words";
-import { useEditor } from "../../writing/editor-context";
+import { useEditor, useOpenInPanel } from "../../writing/editor-context";
 import { FieldTab } from "../../writing/panels/field-tab";
 import { MonthPicker } from "../../writing/panels/month-picker";
 import { oftenChoice } from "../budget-words";
@@ -35,7 +35,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
   const editor = useEditor();
   const { today } = useClock();
   const styles = useStyles();
-  const [open, setOpen] = useState(field);
+  const [open, setOpen] = useOpenInPanel("field", field);
   const isIncome = item.budget?.kind === BudgetKind.INCOME;
   const often = oftenOf(item.repeat);
   const due = nextDue(item, today);
@@ -59,7 +59,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
   ];
   return (
     <View style={styles.panel}>
-      <View role="tablist" style={styles.fields}>
+      <ChoiceGroup role="tablist" style={styles.fields}>
         {fields.map(({ id, name, value }) => (
           <FieldTab
             key={id}
@@ -68,10 +68,10 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
             isSet
             isOpen={open === id}
             hue={hue}
-            onPress={() => setOpen(id)}
+            onOpen={() => setOpen(id)}
           />
         ))}
-      </View>
+      </ChoiceGroup>
       {open === "often" ? (
         <RadioGroup name={fields[0]?.name} style={styles.choices}>
           {budgetOftens.map((each) => (

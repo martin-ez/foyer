@@ -34,10 +34,12 @@ export function withOpened(trail: Trail, step: Step): Trail {
 }
 
 /** `trail` after opening `step` from its page at `index`, which closes what was open after that
- *  page, unless it's what's there already. */
+ *  page, unless it's what's there already. That then goes by the row it was opened from last. */
 export function openedFrom(trail: Trail, index: number, step: Step): Trail {
-  if (trail[index + 1]?.id === step.id) return trail;
-  return withOpened(upTo(trail, index), step);
+  const open = trail[index + 1];
+  if (open?.id !== step.id) return withOpened(upTo(trail, index), step);
+  if (step.row === undefined || step.row === open.row) return trail;
+  return [...upTo(trail, index), step, ...trail.slice(index + 2)];
 }
 
 /** How many levels inside its space the page at `index` is. A link leads somewhere else, so the

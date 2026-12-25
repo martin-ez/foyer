@@ -71,8 +71,8 @@ export function opensWithEnter(open: () => void): Pick<ViewProps, "onKeyDown"> {
   };
 }
 
-/** Turns with Space what has the role of a switch or a radio. React Native for Web leaves the key to
- *  the browser there, which scrolls the page. */
+/** Turns with Space what has another role than a button's, such as a switch's or a choice's. React
+ *  Native for Web leaves the key to the browser there, which scrolls the page. */
 export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
   return {
     onKeyDown: (event) => {
@@ -81,6 +81,12 @@ export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
       if (!(event.nativeEvent as unknown as KeyboardEvent).repeat) turn();
     },
   };
+}
+
+/** Has the ring around what the keyboard is on go around this part of it instead, and touch it when
+ *  it's `close` to others. It has to be right inside what takes the focus. */
+export function ringed({ close = false } = {}): ViewProps {
+  return { dataSet: { ringed: close ? "close" : "" } } as ViewProps;
 }
 
 /** Takes a finger from what it pressed once a swipe holds it, which a browser does by the swipe's
