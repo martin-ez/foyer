@@ -1893,6 +1893,25 @@ describe("the message about something that's taken back", () => {
       expect(whenOf(rake)).toBe(today);
     });
 
+    it("takes back all its dates that moved with one of them", () => {
+      const rake = leaveWith(thursday);
+      device.editor.setRepeat({
+        rule: { frequency: "weekly", interval: 1, days: [] },
+        fromTick: false,
+      });
+      device.editor.setWhen(on(friday));
+      expect(said()).toContain("just this once");
+      messages.take();
+      expect(whenOf(rake)).toBe(friday);
+      device.editor.stop();
+
+      messages.take();
+
+      expect(device.found(rake)).toMatchObject({ title: "Rake it", repeat: "" });
+      expect(whenOf(rake)).toBe(today);
+      expect(said()).toBeUndefined();
+    });
+
     it("takes back only the ones that Ctrl Z hasn't", () => {
       const rake = leaveWith(thursday, friday);
       device.editor.takeBack();

@@ -4,6 +4,7 @@ import {
   change,
   changeAmount,
   changeTick,
+  hasOnlyWhatTheyGave,
   newId,
   type Things,
   takesBack,
@@ -588,5 +589,31 @@ describe("whether what someone did is undone already", () => {
     const adds = back(things([]), things([line()]), made);
     expect(adds.isAsBefore(things([]))).toBe(true);
     expect(adds.isAsBefore(things([line()]))).toBe(false);
+  });
+});
+
+describe("whether something someone added has only what they gave it", () => {
+  const given = item({ task: true, when });
+  const hasOnly = hasOnlyWhatTheyGave([id], things([given]));
+
+  it("is so whatever it's called and wherever it is", () => {
+    expect(hasOnly(things([given]))).toBe(true);
+    const renamed = item({ task: true, when, title: "Two geese", parentId: other, position: "D" });
+    expect(hasOnly(things([renamed]))).toBe(true);
+  });
+
+  it("isn't so once it has another date, a tick or words inside, or is gone", () => {
+    const later = create(WhenSchema, { starts: "2026-12-30" });
+    expect(hasOnly(things([item({ task: true, when: later })]))).toBe(false);
+    expect(hasOnly(things([given], [], [], [tick()]))).toBe(false);
+    expect(hasOnly(things([given, line({ id: other, parentId: id })]))).toBe(false);
+    expect(hasOnly(things([]))).toBe(false);
+  });
+
+  it("isn't so once a line with nothing in it was made something in turn", () => {
+    const blank = line({ id: other, parentId: id, text: "" });
+    expect(hasOnly(things([given, blank]))).toBe(true);
+    const words = line({ id: newId(), parentId: other, text: "Goose fat" });
+    expect(hasOnly(things([given, blank, words]))).toBe(false);
   });
 });
