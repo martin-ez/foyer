@@ -8,6 +8,7 @@ import { useColumn } from "../frame/column";
 import { EmptyPlace } from "../frame/empty-place";
 import { PlacePage } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
+import { useSaidAsItChanges } from "../frame/said-as-it-changes";
 import { useHolds } from "../moving/use-holds";
 import { CaretInSight } from "../writing/caret-in-sight";
 import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
@@ -40,12 +41,14 @@ export function TodayPage() {
   }, [isBeside, parts, today]);
   const tasks = rows.filter(({ task }) => task);
   const allDone = tasks.length > 0 && tasks.every(({ tickedBy }) => tickedBy !== null);
+  const done = allDone ? "Everything for today is done" : null;
+  const said = useSaidAsItChanges(done);
   return (
     <PlacePage seed="today" name="Today" hue="today" beside={longDayWords(today)}>
       <DatedRows paper={paper} rows={rows} />
       {rows.length === 0 ? <EmptyPlace place="today" /> : null}
-      <View aria-live="polite" style={onlySpoken}>
-        {allDone ? <Words kind="detail">Everything for today is done</Words> : null}
+      <View {...said} style={onlySpoken}>
+        {done ? <Words kind="detail">{done}</Words> : null}
       </View>
       <CaretInSight paper={paper} parts={parts} />
     </PlacePage>

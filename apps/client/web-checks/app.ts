@@ -179,6 +179,16 @@ export async function stopTyping(page: Page) {
   await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
 }
 
+/** Moves the caret to the start or the end of the words of a line, with the keys that do so where the
+ *  check runs. */
+export async function moveCaretTo(page: Page, end: "start" | "end") {
+  const isMac = process.platform === "darwin";
+  const keys = isMac
+    ? { start: "Meta+ArrowUp", end: "Meta+ArrowDown" }
+    : { start: "Control+Home", end: "Control+End" };
+  await page.keyboard.press(keys[end]);
+}
+
 /** Opens the menu, unless it's beside the pages with all its names. */
 export async function openMenu(page: Page) {
   const open = page.getByRole("button", { name: "Open the menu" });

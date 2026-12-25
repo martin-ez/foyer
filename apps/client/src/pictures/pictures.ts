@@ -71,11 +71,12 @@ export class Pictures {
   async add(spot: Spot, files: readonly PickedFile[]) {
     const lines: string[] = [];
     const wrong: string[] = [];
+    const inCloud: string[] = [];
     let done: Done | null = null;
     for (const file of files) {
       const photo = await this.#photos.prepare(file);
-      if (!photo) {
-        wrong.push(file.name);
+      if (photo === null || photo === "inCloud") {
+        (photo ? inCloud : wrong).push(file.name);
         continue;
       }
       const { picture, thumbnail, width, height } = photo;
@@ -91,7 +92,8 @@ export class Pictures {
     if (id && lines.length === 1) {
       this.#editor.writeCaption({ paper: spot.paper, id, parentId: spot.parentId, isTitle: false });
     }
-    if (wrong.length > 0) messages.say(whyNot(wrong));
+    const why = [whyWrong(wrong), whyInCloud(inCloud)].filter(Boolean);
+    if (why.length > 0) messages.say(why.join(". "));
   }
 
   /** Opens a picture to see it large. */
@@ -152,8 +154,20 @@ export class Pictures {
   }
 }
 
-function whyNot([first = "", second, ...others]: string[]): string {
-  if (second === undefined) return `${named(first)} can’t be added. It’s too big, or not a picture`;
-  const rest = others.length === 0 ? named(second) : `${others.length + 1} others`;
-  return `${named(first)} and ${rest} can’t be added. They’re too big, or not pictures`;
+function whyWrong(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  const why =
+    names.length === 1 ? "It’s too big, or not a picture" : "They’re too big, or not pictures";
+  return `${allNamed(names)} can’t be added. ${why}`;
+}
+
+function whyInCloud(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  const they = names.length === 1 ? "it’s" : "they’re";
+  return `${allNamed(names)} can’t be added now, because ${they} still in iCloud. Try again once you’re online`;
+}
+
+function allNamed([first = "", second, ...others]: readonly string[]): string {
+  if (second === undefined) return named(first);
+  return `${named(first)} and ${others.length === 0 ? named(second) : `${others.length + 1} others`}`;
 }

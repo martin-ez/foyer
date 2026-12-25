@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type HostInstance, Pressable, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
@@ -11,6 +11,7 @@ import { fitOf, wideLayout } from "./columns";
 import { covered, coveredByMessage, coveredPage } from "./covered";
 import { useFrame } from "./frame-context";
 import { type Message, messages } from "./messages";
+import { useSaidAsItChanges } from "./said-as-it-changes";
 import { useStore } from "./store";
 import { companionOf, type Trail } from "./trail";
 
@@ -23,6 +24,7 @@ const fading = { opacity: track(0, 1) };
 export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   const message = useStore(messages.shown);
   const [drawn, setDrawn] = useState<Message | null>(message);
+  const said = useSaidAsItChanges(useMemo(() => message && { words: allOf(message) }, [message]));
   const { spacing } = useDesign();
   const styles = useStyles();
   const under = useStore(covered);
@@ -44,7 +46,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
   return (
     <View
       role="status"
-      aria-live="polite"
+      {...said}
       style={[
         styles.place,
         aboveAdd && styles.aboveAdd,
@@ -87,8 +89,9 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
 /** Has screen readers say what the page shows already, out of sight. */
 export function SpokenWords() {
   const spoken = useStore(messages.spoken);
+  const said = useSaidAsItChanges(spoken);
   return (
-    <View aria-live="polite" style={onlySpoken}>
+    <View {...said} style={onlySpoken}>
       {spoken ? (
         <Words key={spoken.id} kind="detail">
           {spoken.words}
@@ -96,6 +99,10 @@ export function SpokenWords() {
       ) : null}
     </View>
   );
+}
+
+function allOf({ words, offers }: Message): string {
+  return [words, ...offers.map(({ title }) => title)].join(". ");
 }
 
 function usePlaceOnWideScreen(under: number) {

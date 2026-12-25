@@ -9,6 +9,7 @@ import { dayWords } from "../household/date-words";
 import { waitingWords } from "./connection";
 import { useFrame } from "./frame-context";
 import { PageCard } from "./page-card";
+import { useSaidAsItChanges } from "./said-as-it-changes";
 import { useStore } from "./store";
 
 const narrowestTablet = 600;
@@ -67,6 +68,8 @@ export function OfflineCard({
   const limited = useStore(connection.limited);
   const trying = useStore(connection.trying);
   const title = limited ? "Today’s limit is reached" : "You’re offline";
+  const again = trying ? "Trying…" : "Try again";
+  const said = useSaidAsItChanges(again);
   return (
     <PageCard
       role="dialog"
@@ -86,12 +89,8 @@ export function OfflineCard({
           dayWords(dayAt(at), clock.get().today),
         )}
       </Words>
-      <View aria-live="polite" style={styles.again}>
-        <Button
-          title={trying ? "Trying…" : "Try again"}
-          main
-          onPress={() => connection.tryAgain()}
-        />
+      <View {...said} style={styles.again}>
+        <Button title={again} main onPress={() => connection.tryAgain()} />
       </View>
     </PageCard>
   );

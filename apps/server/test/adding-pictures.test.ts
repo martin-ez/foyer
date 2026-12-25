@@ -63,6 +63,22 @@ describe("adding pictures", () => {
     );
   });
 
+  it("says which are still in iCloud, apart from those it can never add", async () => {
+    const page = await pageWith("The garden");
+    page.tap("The garden");
+    await page.addPictures("bed.jpg", "beach.icloud");
+    expect(page.page).toEqual(["The garden", "(picture) "]);
+    expect(page.said).toBe(
+      "“beach.icloud” can’t be added now, because it’s still in iCloud. Try again once you’re online",
+    );
+
+    page.tap("The garden");
+    await page.addPictures("beach.icloud", "notes.txt", "wall.icloud");
+    expect(page.said).toBe(
+      "“notes.txt” can’t be added. It’s too big, or not a picture. “beach.icloud” and “wall.icloud” can’t be added now, because they’re still in iCloud. Try again once you’re online",
+    );
+  });
+
   it("takes back all that were added at once, and sends none of them", async () => {
     const page = await pageWith("The garden");
     phone.goOffline();

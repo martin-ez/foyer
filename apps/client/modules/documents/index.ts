@@ -101,7 +101,7 @@ const native = requireNativeModule<{
   preparePainting(painting: PaintingToShow): void;
   drawGrain(isDark: boolean, side: number, density: number): Promise<boolean>;
   pickPhotos(): Promise<PickedPhoto[]>;
-  makePicture(key: string, options: PictureOptions): Promise<MadePicture | null>;
+  makePicture(key: string, options: PictureOptions): Promise<MadePicture | "inCloud" | null>;
   addListener(event: "onNetworks", told: (networks: { isOnline: boolean }) => void): void;
 }>("FoyerDocuments");
 
@@ -197,9 +197,13 @@ export function pickPhotos(): Promise<PickedPhoto[]> {
   return native.pickPhotos();
 }
 
-/** Makes the photo picked under `key` a picture, upright and with nothing but its pixels, or gives
- *  null when it can't be read or made small enough. */
-export function makePicture(key: string, options: PictureOptions): Promise<MadePicture | null> {
+/** Makes the photo picked under `key` a picture, upright and with nothing but its pixels. Gives
+ *  "inCloud" when the iPad couldn't download it from iCloud, which it can take minutes to say, or
+ *  null when it isn't a picture or can't be made small enough. */
+export function makePicture(
+  key: string,
+  options: PictureOptions,
+): Promise<MadePicture | "inCloud" | null> {
   return native.makePicture(key, options);
 }
 

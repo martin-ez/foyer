@@ -2,7 +2,7 @@ import { memo, useDeferredValue } from "react";
 import { Pressable, View } from "react-native";
 import { ChartPart } from "../design/chart-part";
 import { stylesFrom } from "../design/design";
-import { opensWithEnter } from "../design/views";
+import { opensWithEnter, saidAsPicture } from "../design/views";
 import { useFrame } from "../frame/frame-context";
 import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
@@ -57,8 +57,7 @@ const DrawnStrip = memo(function DrawnStrip({
           {rest > 0 ? <View style={{ flexBasis: 0, flexGrow: rest * whole }} /> : null}
           {incomeEnds === null ? null : (
             <View
-              role="img"
-              aria-label="What comes in ends here"
+              {...saidAsPicture("What comes in ends here")}
               style={[styles.incomeEnds, { left: `${incomeEnds * whole}%` }]}
             />
           )}

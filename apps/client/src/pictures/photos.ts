@@ -16,9 +16,9 @@ export const qualities = [0.85, 0.75, 0.6, 0.45, 0.3];
 export type Photos = {
   /** Lets someone pick pictures, and gives the files they picked, or none. */
   pick: () => Promise<PickedFile[]>;
-  /** Makes a file a picture the household keeps, or gives null when it isn't one or it's too
-   *  big. */
-  prepare(file: PickedFile): Promise<Photo | null>;
+  /** Makes a file a picture the household keeps. Gives "inCloud" when the device has yet to download
+   *  it from iCloud and can't now, or null when it isn't a picture or it's too big. */
+  prepare(file: PickedFile): Promise<Photo | "inCloud" | null>;
   /** The address a picture's file shows from, until `hide` is called with it. */
   show: (file: Uint8Array) => string;
   hide: (address: string) => void;

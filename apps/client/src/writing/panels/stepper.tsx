@@ -5,6 +5,7 @@ import { Picture } from "../../design/picture";
 import { running } from "../../design/tokens";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
+import { useSaidAsItChanges } from "../../frame/said-as-it-changes";
 import { usesMouse } from "../desk";
 
 /** A number with a button to lower it and one to raise it, from `least` to `most`. Holding one runs
@@ -29,6 +30,7 @@ export function Stepper({
   const styles = useStyles();
   const [typing, setTyping] = useState<string | null>(null);
   const [isHeld, setIsHeld] = useState(false);
+  const said = useSaidAsItChanges(String(value));
   const from = useRef(value);
   const at = useRef(value);
   const runs = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -93,7 +95,7 @@ export function Stepper({
           style={[text.stepped, styles.number, styles.typed]}
         />
       ) : (
-        <Words kind="stepped" aria-live="polite" style={styles.number}>
+        <Words kind="stepped" {...said} style={styles.number}>
           {value}
         </Words>
       )}

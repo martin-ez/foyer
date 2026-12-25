@@ -18,6 +18,7 @@ import { coveredWhole } from "../frame/covered";
 import type { PageKey } from "../frame/key";
 import { useOpenThing } from "../frame/open-things";
 import { followKeys } from "../frame/page-keys";
+import { useSaidAsItChanges } from "../frame/said-as-it-changes";
 import { useStore } from "../frame/store";
 import { useView } from "../household/household-context";
 import { spaceName } from "../household/item-facts";
@@ -73,6 +74,8 @@ function Opened({ at, leaving, left }: { at: At; leaving: boolean; left: () => v
   if (!leaving) last.current = found ?? last.current;
   const { name, all } = last.current ?? { name: "", all: [] };
   const index = all.findIndex(({ id }) => id === at.id);
+  const counted = all.length > 1 ? `${index + 1} of ${all.length}` : null;
+  const said = useSaidAsItChanges(counted);
   const shown = all[index];
   if (!shown) return null;
   return (
@@ -96,8 +99,10 @@ function Opened({ at, leaving, left }: { at: At; leaving: boolean; left: () => v
           <Words kind="button" numberOfLines={1} style={styles.name}>
             {name}
           </Words>
-          {all.length > 1 ? (
-            <Words kind="facts" aria-live="polite">{`${index + 1} of ${all.length}`}</Words>
+          {counted ? (
+            <Words kind="facts" {...said}>
+              {counted}
+            </Words>
           ) : null}
           <PictureButton label="Delete the picture" onPress={() => pictures.delete()}>
             <Picture icon="delete" size={20} line="strong" />

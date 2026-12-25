@@ -52,6 +52,7 @@ The app's code is in `src/`, with its tests in `test/` and its checks in `web-ch
   - It hears the device lose its network and get it back through `followNetwork` from `frame/network`, never through the window's `online` and `offline`.
   - It hears a keyboard's keys through `followKeys` from `frame/page-keys`, never through the window. iPadOS only tells the app of the shortcuts in `ipad/shortcuts.ts`, so add there each one that shared code hears.
 - **On the iPad, what React draws and what's written on a view can show a frame apart.** Call `keepStill` from `design/still-screen` before a change that does both at once, such as the start of a move that also draws a page, or the iPad flashes.
+- **Words that screen readers say as they change,** such as a count, go through `useSaidAsItChanges` from `frame/said-as-it-changes`, never `aria-live`, which nothing on the iPad reads.
 - **What the iPad keeps** goes under a name from `keptAs` in `src/session/kept-as.ts`, or in `localStorage`, which does so itself. An app installed to try a preview then never shares it with one that calls the household.
 - **`modules/documents/`** is the iPad's native module. What it does that React Native can't goes there, behind a part the web has too.
 - **It imports from the shared package** through `@foyer/shared`, which also passes on the shared parts it needs.

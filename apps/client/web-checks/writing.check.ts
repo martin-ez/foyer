@@ -7,6 +7,7 @@ import {
   goTo,
   menuOf,
   middleOf,
+  moveCaretTo,
   openAddressOf,
   openApp,
   openMenu,
@@ -40,11 +41,11 @@ test("a tap puts the caret in the words, and what's typed goes there and on", as
 }, testInfo) => {
   await goTo(page, "Garden");
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Rake the leaves");
   await turnInto(page, "Task");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Oil the shears");
   await untilNothingMoves(page);
@@ -462,7 +463,7 @@ test("an item's page is written in from its title down, and its mark gives it an
   await expect(titleOf(page, "Dinner menu")).toBeVisible();
   await untilNothingMoves(page);
   await tapIn(page, "Dinner menu");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await page.keyboard.type(" for six");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Ask about the wine.");
@@ -523,7 +524,7 @@ test("two people write in one document at once, and see each other's words and c
   await goTo(other, "Garden");
 
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+Home");
+  await moveCaretTo(page, "start");
   await page.keyboard.type("For now: ");
   await expect(other.getByText("For now: Nothing much")).toBeVisible();
   await expect(other.getByRole("img", { name: "you is writing here" })).toBeVisible();
@@ -547,7 +548,7 @@ test("someone goes on typing while a program adds a long list above their line, 
   const key = await connectProgram(page);
   await goTo(page, "Garden");
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+Home");
+  await moveCaretTo(page, "start");
   await page.keyboard.type("For now: ");
   await untilNothingMoves(page);
   const top = await topOf(await fieldOf(page, "For now: "));
@@ -610,7 +611,7 @@ test("typing goes on in a line while the connection drops and comes back", {
 }, async ({ page }) => {
   await goTo(page, "Garden");
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await page.keyboard.type(" Or");
   await connection.goOffline();
   await page.keyboard.type(" the lemon");
@@ -629,7 +630,7 @@ test("a line closes once the connection has been lost for 10 seconds, and keeps 
 }, async ({ page }) => {
   await goTo(page, "Garden");
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   await connection.goOffline();
   await page.keyboard.type(" Or the lemon tree.");
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
@@ -709,7 +710,7 @@ test("a long document fills in, and goes on being quick to type in", {
   const linesDrawn = async () => (await valuesOf(fields)).length;
   await expect.poll(linesDrawn, { timeout: 15_000 }).toBeGreaterThan(400);
   await tapIn(page, "Nothing much");
-  await page.keyboard.press("Control+End");
+  await moveCaretTo(page, "end");
   const started = Date.now();
   await page.keyboard.type("Fifty letters typed one after another, all at once");
   expect(Date.now() - started).toBeLessThan(2500);

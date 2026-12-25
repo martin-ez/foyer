@@ -12,7 +12,7 @@ import { Picture } from "./picture";
 import { Revealed } from "./revealed";
 import { tickDrawn } from "./ticking";
 import { families, lines, paces, sizes } from "./tokens";
-import { fromCorner } from "./views";
+import { fromCorner, saidAsPicture } from "./views";
 import { Words } from "./words";
 
 /** Says there's something on an item's page, at the end of its row. */
@@ -20,7 +20,7 @@ export function MoreInside() {
   const { colours, grow } = useDesign();
   const styles = useStyles();
   return (
-    <View role="img" aria-label="More inside" style={styles.more}>
+    <View {...saidAsPicture("More inside")} style={styles.more}>
       <Drawing width={grow(13)} height={grow(10)} box={[13, 10]}>
         <Path d="M1 1.5h11M1 5h11M1 8.5h6" stroke={colours.label} strokeWidth={lines.moreInside} />
       </Drawing>
@@ -121,8 +121,7 @@ export function WriterMark({ name, pen }: { name: string; pen: Pen }) {
   const styles = useStyles();
   return (
     <View
-      role="img"
-      aria-label={`${name} is writing here`}
+      {...saidAsPicture(`${name} is writing here`)}
       style={[styles.writer, { backgroundColor: colours.pens[pen] }]}
     >
       <Words kind="writerInitial">{name.charAt(0).toUpperCase()}</Words>
