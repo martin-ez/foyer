@@ -2,7 +2,7 @@ import { deviceParameter, isId, syncCloseCodes } from "@foyer/shared";
 import { connectionHeaders } from "./documents";
 import { householdOf } from "./households";
 import { isDailyLimit } from "./limits";
-import { sessionIn, takesCookiesFrom } from "./signed-in";
+import { cannotBeReached, sessionIn, takesCookiesFrom } from "./signed-in";
 
 /** Opens a device's sync connection once its request carries a live session, taking the web app's
  *  cookie only from the backend's own site. Without a session, or while a daily limit is reached,
@@ -19,6 +19,7 @@ export async function handleDocumentsSync(request: Request): Promise<Response> {
   try {
     const session = await sessionIn(request);
     if (!session) return closedAtOnce(syncCloseCodes.signedOut, "Nobody is signed in.");
+    if (session === "on-hold") return new Response(cannotBeReached, { status: 503 });
     const opened = await householdOf(request).fetch(
       new Request(url, {
         headers: {
@@ -38,7 +39,7 @@ export async function handleDocumentsSync(request: Request): Promise<Response> {
       return closedAtOnce(syncCloseCodes.limitReached, "A daily limit is reached.");
     }
     console.error(`Opening a sync connection failed: ${error}`);
-    return new Response("The household can't be reached right now.", { status: 503 });
+    return new Response(cannotBeReached, { status: 503 });
   }
 }
 

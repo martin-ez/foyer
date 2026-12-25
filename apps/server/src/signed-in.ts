@@ -28,12 +28,17 @@ export function householdOfCall(
   return householdOf({ headers: context.requestHeader, url: context.url });
 }
 
+/** What someone is told while the household can't answer them, though their session goes on. */
+export const cannotBeReached = "The household can't be reached right now.";
+
 /** The member who made a call. Fails as unauthenticated when the call carries no session, or one
- *  that has ended. Renewing a web session renews its cookie too. */
+ *  that has ended, and as unavailable while the session is on hold, so that apps go on as they do
+ *  without a connection. Renewing a web session renews its cookie too. */
 export async function signedInMember(context: HandlerContext): Promise<Member> {
   const carried = sessionTokenOf(context);
   const session = carried && (await householdOfCall(context).sessionFor(carried.token));
   if (!carried || !session) throw new ConnectError("Nobody is signed in", Code.Unauthenticated);
+  if (session === "on-hold") throw new ConnectError(cannotBeReached, Code.Unavailable);
   if (session.renewed && carried.inCookie) {
     context.responseHeader.append("Set-Cookie", sessionCookie(carried.token, new URL(context.url)));
   }
@@ -41,13 +46,14 @@ export async function signedInMember(context: HandlerContext): Promise<Member> {
 }
 
 /** The live session a request carries, with the cookie that renews it in the web app's browser when
- *  this use did, or null without one. */
+ *  this use did, null without one, or `on-hold` while nobody is let in. */
 export async function sessionIn(
   request: Pick<Request, "headers" | "url">,
-): Promise<{ sessionId: string; member: Member; cookie: string | null } | null> {
+): Promise<{ sessionId: string; member: Member; cookie: string | null } | "on-hold" | null> {
   const carried = sessionTokenIn(request.headers);
   const session = carried && (await householdOf(request).sessionFor(carried.token));
   if (!carried || !session) return null;
+  if (session === "on-hold") return session;
   const { sessionId, member, renewed } = session;
   return {
     sessionId,

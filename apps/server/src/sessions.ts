@@ -1,5 +1,5 @@
 import { newId } from "@foyer/shared";
-import { isOnAllowlist } from "./allowlist";
+import { hasLeftAllowlist, isOnAllowlist } from "./allowlist";
 import { hashSecret, newSecret } from "./secrets";
 
 /** What every member sees of a member. */
@@ -15,6 +15,10 @@ export const signInCodeLifetime = 60 * 1000;
 
 /** A session that hasn't ended, and whether this use moved its last use forward. */
 export type LiveSession = { sessionId: string; member: Member; renewed: boolean };
+
+/** What a session's token gives: the session, null once it has ended, or `on-hold` while the
+ *  allowlist is missing, malformed or empty, which lets nobody in but ends no session. */
+export type FoundSession = LiveSession | "on-hold" | null;
 
 type SignInCode = { memberId: string; expiresAt: number };
 
@@ -79,10 +83,10 @@ export class Sessions {
     return { id: member.id, name: member.name };
   }
 
-  /** The session a token belongs to, or null once it has ended. A session ends after 90 days
-   *  without use, or once its member's email leaves the allowlist. Using a session moves its last
-   *  use forward at most once a day, and `renewed` says when this use did. */
-  async withToken(token: string): Promise<LiveSession | null> {
+  /** The session a token belongs to. It ends after 90 days without use, or once its member's email
+   *  leaves the allowlist, and is on hold while nobody is let in. Using it moves its last use forward
+   *  at most once a day, and `renewed` says when this use did. */
+  async withToken(token: string): Promise<FoundSession> {
     const [session] = this.#sql
       .exec<{ id: string; last_used_at: number; member_id: string; name: string; email: string }>(
         `SELECT sessions.id, sessions.last_used_at, people.id AS member_id, people.name, people.email
@@ -99,6 +103,7 @@ export class Sessions {
       return null;
     }
     if (!isOnAllowlist(session.email, this.#householdId)) {
+      if (!hasLeftAllowlist(session.email, this.#householdId)) return "on-hold";
       this.endAllOf(session.member_id);
       return null;
     }

@@ -33,6 +33,21 @@ export async function requestBackendWith(
   )) as Response;
 }
 
+/** Does something while the whole backend, the household included, has another list of members in
+ *  `HOUSEHOLD_MEMBERS`. */
+export async function whileMembersAre<Result>(
+  members: string,
+  act: () => Promise<Result>,
+): Promise<Result> {
+  const before = env.HOUSEHOLD_MEMBERS;
+  env.HOUSEHOLD_MEMBERS = members;
+  try {
+    return await act();
+  } finally {
+    env.HOUSEHOLD_MEMBERS = before;
+  }
+}
+
 /** Where a test calls the backend: at the deployed backend's address unless `baseUrl` gives
  *  another, with some of the Worker's settings changed in `settings`. */
 export type CalledAt = { baseUrl?: string; settings?: Partial<Cloudflare.Env> };

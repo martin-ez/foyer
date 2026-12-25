@@ -31,9 +31,10 @@ export async function handlePictureFiles(request: Request): Promise<Response | n
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   }
   const session = await sessionIn(request);
-  if (!session) return notThere(401);
+  if (!session) return noPicture(401);
+  if (session === "on-hold") return noPicture(503);
   const bytes = await householdOf(request).picture(session.member.id, asked.pictureId, asked.file);
-  if (!bytes) return notThere(404);
+  if (!bytes) return noPicture(404);
   const headers = new Headers({
     "Content-Type": "image/jpeg",
     "Content-Length": String(bytes.length),
@@ -44,6 +45,6 @@ export async function handlePictureFiles(request: Request): Promise<Response | n
   return new Response(request.method === "HEAD" ? null : bytes, { headers });
 }
 
-function notThere(status: number): Response {
+function noPicture(status: number): Response {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 }
