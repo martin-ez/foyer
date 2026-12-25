@@ -171,6 +171,23 @@ describe("a photo that takes long to come", () => {
     expect(page()).toEqual(["The garden", "(coming)", "The wall"]);
   });
 
+  it("goes last once the line it was picked from and the one above have gone", async () => {
+    const garden = write("The garden");
+    const gate = write("The gate");
+    write("The wall");
+    device.tap(paper, gate);
+    pick("bed");
+    device.editor.stop();
+    device.make(
+      change({ case: "delete", value: { id: gate } }),
+      change({ case: "delete", value: { id: garden } }),
+    );
+    await passes(aWhile);
+    expect(page()).toEqual(["The wall", "(coming)"]);
+    await comes("bed");
+    expect(page()).toEqual(["The wall", "(picture)"]);
+  });
+
   it("goes first when it was picked from the title", async () => {
     write("The garden");
     device.editor.goToRow(paper, null, 0);
