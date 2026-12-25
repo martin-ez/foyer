@@ -159,6 +159,99 @@ describe("the plan", () => {
   });
 });
 
+describe("what's due between two days", () => {
+  const due = async (asked: Parameters<Awaited<ReturnType<typeof budget>>["listDue"]>[0]) => {
+    const { dates, ...rest } = await (await budget()).listDue(asked);
+    return { ...rest, on: dates.map(({ item }) => [item?.when?.starts, item?.title]), dates };
+  };
+
+  it("is what goes out in the next two weeks, each time it does", async () => {
+    await make(
+      itemCreate(newId(), budgetId, {
+        ...{ title: "Cleaning", task: true, repeat: "FREQ=WEEKLY" },
+        repeatFrom: RepeatFrom.SCHEDULE,
+        when: { starts: "2054-12-21" },
+        budget: { kind: StoredBudgetKind.EXPENSE, amount: 40_50n },
+      }),
+    );
+
+    expect(await due({})).toMatchObject({
+      ...{ from: "2054-12-22", to: "2055-01-05", sum: "81" },
+      on: [
+        ["2054-12-28", "Cleaning"],
+        ["2055-01-04", "Cleaning"],
+      ],
+    });
+    const { dates } = await due({ from: "2054-12-21", to: "2054-12-22" });
+    expect(dates).toMatchObject([{ item: { late: true, budget: { byHand: true } } }]);
+  });
+
+  it("is what the plan has, whatever a draft changes, from one day to the other", async () => {
+    await draftOf("Without the card");
+
+    expect(await due({ from: "2055-01-01", to: "2055-01-31" })).toMatchObject({
+      on: [
+        ["2055-01-15", "Rent"],
+        ["2055-01-15", "Insurance"],
+        ["2055-01-15", "Credit card"],
+      ],
+      sum: "1220.50",
+    });
+  });
+
+  it("has a tick once it's paid", async () => {
+    const occurrence = "2055-01-15";
+    await make(
+      change("itemTick", { tickId: newId(), itemId: rent, occurrence, today: "2054-12-22" }),
+    );
+
+    const { on, dates } = await due({
+      ...{ from: "2055-01-01", to: "2055-02-20" },
+      kind: BudgetKind.EXPENSE,
+    });
+
+    expect(on.filter(([, title]) => title === "Rent")).toEqual([
+      ["2055-01-15", "Rent"],
+      ["2055-02-15", "Rent"],
+    ]);
+    expect(dates.map(({ item }) => item?.done?.by)).toEqual(["member", undefined, undefined]);
+  });
+
+  it("is of one kind when that's asked for", async () => {
+    expect(await due({ from: "2055-01-10", kind: BudgetKind.INCOME })).toMatchObject({
+      ...{ on: [["2055-01-15", "Salary"]], sum: "3000", to: "2055-01-24" },
+    });
+    expect((await due({ from: "2055-01-10", kind: BudgetKind.BUDGET })).on).toEqual([]);
+  });
+
+  it("marks a debt that's paid off, which it keeps while it's paid by hand", async () => {
+    await make(change("itemSetTask", { itemId: card, task: true }));
+
+    const { dates, sum } = await due({
+      ...{ from: "2055-05-01", to: "2055-07-31" },
+      kind: BudgetKind.DEBT,
+    });
+
+    expect(dates.at(-1)).toMatchObject({ paidOff: true, item: { budget: { amount: "200" } } });
+    expect(Number(sum)).toBe(200 * dates.filter(({ paidOff }) => !paidOff).length);
+  });
+
+  it("takes only days, in order, and up to a year of them", async () => {
+    const refusalFor = async (from: string, to: string) =>
+      refusalOf((await budget()).listDue({ from, to }));
+
+    for (const [from, to] of [
+      ["tomorrow", ""],
+      ["", "2055-02-30"],
+      ["2055-01-02", "2055-01-01"],
+      ["2055-01-01", "2056-01-02"],
+    ] as const) {
+      expect((await refusalFor(from, to))?.code).toBe(Code.InvalidArgument);
+    }
+    expect(await refusalFor("2055-01-01", "2056-01-01")).toBeNull();
+  });
+});
+
 describe("a debt", () => {
   it("lists its statements, the latest first, with what it still owes", async () => {
     const { debt, statements } = await (await budget()).listStatements({ itemId: card });
@@ -273,6 +366,7 @@ it("answers nobody without a key", async () => {
   const program = programWithoutKey(BudgetService);
   const calls = [
     program.get({}),
+    program.listDue({}),
     program.listStatements({ itemId: card }),
     program.listDrafts({}),
     program.getDraft({ id: newId() }),

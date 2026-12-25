@@ -123,6 +123,7 @@ it.each([
   ["foyer calendar day --date tomorrow", "invalid_argument", 2, "foyer calendar day --help"],
   ["foyer calendar google list", "failed_precondition", 4, "foyer calendar google status"],
   ["foyer budget show --draft 1", "not_found", 4, "foyer budget draft list"],
+  ["foyer budget due --from tomorrow", "invalid_argument", 2, "foyer budget due --help"],
   ["foyer budget statement list 1", "failed_precondition", 4, "foyer budget show --kind debt"],
   ["foyer budget plan show 1", "not_found", 4, "foyer budget plan list"],
 ])("gives why %s fails with %s, and what to run next", async (line, code, exitCode, next) => {
@@ -203,4 +204,60 @@ it("says that Google Calendar is off, and nothing of the calendars it would show
   expect((await computer.run("foyer calendar google status")).printed).toBe(
     "Google Calendar isn't connected. You can turn it on in Foyer's Settings.\n",
   );
+});
+
+const bill = (title: string, amount: string, budget: object = {}) => ({
+  title,
+  when: { starts: "2026-12-28" },
+  budget: { kind: "BUDGET_KIND_EXPENSE", amount, ...budget },
+});
+
+it("lists what's due in columns, with what became of each", async () => {
+  const long = "The painter who did the hall and is coming back for the stairs";
+  const byHand = { byHand: true };
+  const { computer } = computerAnswered({
+    ...{ from: "2026-12-25", to: "2027-01-08", currency: "EUR", sum: "1072.50" },
+    dates: [
+      { item: { ...bill("Rent", "980", byHand), late: true } },
+      { item: { ...bill("Water", "92.50", byHand), done: { by: "Alex" } } },
+      { item: bill("Loan", "150", byHand), paidOff: true },
+      { item: bill(long, "") },
+      { item: bill("", "") },
+    ],
+  });
+
+  expect((await computer.run("foyer budget due")).printed.split("\n").slice(2)).toEqual([
+    `Mon 2026-12-28  ${"Rent".padEnd(40)}  980           by hand · late`,
+    `Mon 2026-12-28  ${"Water".padEnd(40)}  92.50         by hand · done by Alex`,
+    `Mon 2026-12-28  ${"Loan".padEnd(40)}  150           by hand · paid off, so not in the sum`,
+    `Mon 2026-12-28  ${long}  no price yet  automatic`,
+    `Mon 2026-12-28  ${"No name".padEnd(40)}  no price yet  automatic`,
+    ...["", "Goes out: 1072.50", ""],
+  ]);
+});
+
+it("says what comes in, and not how it's paid", async () => {
+  const pay = bill("Pay", "2400", { kind: "BUDGET_KIND_INCOME" });
+  const { computer, asked } = computerAnswered({
+    ...{ from: "2026-12-25", to: "2026-12-31", currency: "EUR", sum: "2400" },
+    dates: [{ item: pay }],
+  });
+
+  const { printed } = await computer.run(
+    "foyer budget due --from 2026-12-25 --to 2026-12-31 --kind income",
+  );
+
+  expect(printed).toContain("\nMon 2026-12-28  Pay  2400\n\nComes in: 2400\n");
+  expect(asked[0]).toEqual({
+    method: "BudgetService/ListDue",
+    request: { from: "2026-12-25", to: "2026-12-31", kind: "BUDGET_KIND_INCOME" },
+  });
+});
+
+it.each([
+  ["foyer budget due", "Nothing goes out then."],
+  ["foyer budget due --kind income", "Nothing comes in then."],
+])("says when nothing is due, for %s", async (line, said) => {
+  const { computer } = computerAnswered({ from: "2026-12-25", to: "2027-01-08", sum: "0" });
+  expect((await computer.run(line)).printed.split("\n\n")[1]).toBe(`${said}\n`);
 });

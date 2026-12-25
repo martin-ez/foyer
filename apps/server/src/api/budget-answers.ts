@@ -2,12 +2,16 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import {
+  addDays,
+  addMonths,
   amountDecimal,
   type BudgetReading,
   type DocumentRow,
   type DraftMark as Drafted,
   dayIn,
   documentRows,
+  dueBetween,
+  everyBudgetKind,
   type LaidDraft,
   layDraft,
   openDrafts,
@@ -35,8 +39,10 @@ import type {
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import type { BudgetHeld, MemberView } from "../member-view";
 import { type Answers, CallRefusal } from "./answering";
+import { checkDay } from "./asked-dates";
 import {
   budgetKinds,
+  describeDated,
   describeItem,
   describeLine,
   describePlace,
@@ -54,6 +60,22 @@ export const budgetAnswers: Answers<typeof BudgetService> = {
       budget: describeBudget(drafted, reading, { kind, marks: laid.marks }),
       draft: describeDraft(view, draft, laid),
       planned: sumsOf(view, readPlan(view)),
+    };
+  },
+
+  listDue({ from: first, to: last, kind }, { view }) {
+    const { from, to } = daysAsked(first || view.clock.today, last);
+    const { dates, sum } = dueBetween(
+      view.inside(view.budget.id),
+      view.read("debtStatement"),
+      view.clock,
+      { from, to, kind: everyBudgetKind.find((each) => budgetKinds[each] === kind) },
+    );
+    return {
+      ...{ from, to },
+      currency: view.currency,
+      dates: dates.map((date) => ({ item: describeDated(view, date), paidOff: date.isPaidOff })),
+      sum: amountDecimal(sum, view.currency),
     };
   },
 
@@ -125,6 +147,24 @@ const marksOf: Record<Drafted, DraftMark> = {
   changed: DraftMark.CHANGED,
   removed: DraftMark.REMOVED,
 };
+
+function daysAsked(from: string, last: string): { from: string; to: string } {
+  for (const day of [from, last]) if (day !== "") checkDay(day);
+  const to = last || addDays(from, 14);
+  if (to < from) {
+    throw new CallRefusal(
+      Code.InvalidArgument,
+      `The last day, ${to}, is before the first, ${from}.`,
+    );
+  }
+  if (to > addMonths(from, 12)) {
+    throw new CallRefusal(
+      Code.InvalidArgument,
+      `From ${from} to ${to} is more than a year. Ask for a year or less at a time.`,
+    );
+  }
+  return { from, to };
+}
 
 function readPlan(view: MemberView): BudgetReading {
   return readBudget(view.budget.id, view.budgetHeld, view.clock.today);

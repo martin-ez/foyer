@@ -27,6 +27,7 @@ export {
   newBudgetHeading,
   newBudgetItem,
 } from "./budget-actions";
+export { type DueDate, dueBetween } from "./budget-due";
 export {
   asBudgetKind,
   type BudgetItemValue,

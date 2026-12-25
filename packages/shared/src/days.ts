@@ -59,7 +59,7 @@ export function datesBetween(
 ): DatedItem[] {
   const rank = spaceRank(household);
   return datedItems(household)
-    .flatMap((item) => datesOf(household, clock, item, from, to))
+    .flatMap((item) => datesOfItem(household, clock, item, from, to))
     .sort(
       (one, other) =>
         compare(one.first, other.first) ||
@@ -155,7 +155,9 @@ function datedItems(household: DatedHousehold): Item[] {
   });
 }
 
-function datesOf(
+/** Every date an item is on from a day to another, with those a repeating task was ticked for, in no
+ *  order. */
+export function datesOfItem(
   household: DatedHousehold,
   clock: Clock,
   item: Item,
@@ -181,7 +183,7 @@ function todayOf(household: DatedHousehold, clock: Clock, item: Item): DatedItem
     return at >= 0 && at < wholeDay;
   };
   const stays = ({ tick }: DatedItem) => tick === null || isToday(tick);
-  const on = datesOf(household, clock, item, today, today).filter(stays);
+  const on = datesOfItem(household, clock, item, today, today).filter(stays);
   if (!item.task) return on;
   const current = currentOf(household, clock, item);
   const past = [...(current ? [current] : []), ...tickedDates(household, item)]

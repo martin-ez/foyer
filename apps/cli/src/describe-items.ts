@@ -151,9 +151,14 @@ export function debtWords({
   return pieces.filter(Boolean).join(", ");
 }
 
-function costOf({ amount, monthly, kind }: BudgetItemJson, often = ""): string {
-  const isMoneyIn = kind === "BUDGET_KIND_INCOME";
-  if (!amount) return `no ${isMoneyIn ? "amount" : "price"} yet`;
+/** What stands for an amount that nobody has given yet. */
+export function noAmount({ kind }: BudgetItemJson): string {
+  return `no ${kind === "BUDGET_KIND_INCOME" ? "amount" : "price"} yet`;
+}
+
+function costOf(budget: BudgetItemJson, often = ""): string {
+  const { amount, monthly } = budget;
+  if (!amount) return noAmount(budget);
   return `${amount} ${often}${monthly === amount ? "" : `, ${monthly} a month`}`;
 }
 

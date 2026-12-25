@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046, #1087, #1107 and #1053
+Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046, #1087, #1107, #1053 and #1329
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -35,6 +35,9 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #
 - **The monthly amount is never stored.** `monthlyAmount` in `@foyer/shared` works it out from the amount and the rule: what it comes to in a year, divided by 12, rounded half up to a whole minor unit. A week is a 52nd of a year, so a weekly amount comes to 52 ÷ 12 of itself. Twice a month comes 24 times a year. `budgetSums` adds each kind's monthly amounts, and what goes out: every kind but Income. A kind's share of what goes out is its sum divided by that.
   - A Debt paid off before the month counts as nothing: `paidOffBefore` says so when its last payment, as `workOutDebt` works it out, is due in an earlier month than the day the sums are for. That day is today for the plan and a draft, and the day it was made the plan for an earlier plan. A Debt nothing can be worked out for counts as it comes.
   - Its row reads Paid off in its amount's place, and its document reads Paid off.
+- **What comes due between two days** is a list for programs, `ListDue`, worked out by `dueBetween` in `@foyer/shared` and never stored. It has each date of what goes out in the plan, or of one kind, by date, with its amount, then the sum:
+  - A bill paid by hand is there as on the calendar: a late one on the day it was due, and one that's paid with its tick.
+  - Once a Debt is paid off, as the monthly sums count it, its later dates aren't there when it's paid automatically. Paid by hand, it keeps coming due there, and adds nothing to the sum.
 - **A Debt's balance and rate come from statements,** rows, `DebtStatement`, as a lender's statement gives them:
   - `id`, made by the device; `item_id`, the Debt; `on`, the day the balance was true, as a plain ISO 8601 date, with that day's payment already taken off; `balance`, what was owed in minor units, from 0 to 10,000,000,000,000; `rate`, the yearly rate from that day on, in hundredths of a percent, from 0 to 100,000, or empty to keep the rate of the statement before; and `set_at` and `set_by`.
   - Every statement is kept, and none is ever changed: statements are only added and deleted, so none conflicts. Of two on the same day, the one set later counts, then the one with the larger id.

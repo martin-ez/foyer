@@ -234,6 +234,10 @@ describe("something mistyped", () => {
       "foyer budget show --kind bills",
       '--kind is one of income, expense, debt, subscription, budget, and "bills" isn\'t.',
     ],
+    [
+      "foyer budget due --kind budget",
+      '--kind is one of income, expense, debt, subscription, and "budget" isn\'t.',
+    ],
     ["foyer history list --limit 0", '--limit is a number from 1 to 500, and "0" isn\'t.'],
     ["foyer item tick", "Say which id: foyer item tick <id>."],
     ["foyer item set 1 --title A", "--title needs --was, with the title as you read it."],
