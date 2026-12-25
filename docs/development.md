@@ -8,7 +8,7 @@ Foyer is a pnpm workspace with apps in `apps/` and shared code in `packages/`:
 - `packages/shared`: code they share, including the contracts between them. The contracts are Protocol Buffers in `proto/`. The TypeScript for them is generated into `src/gen/` when the dependencies are installed, and git ignores it.
 - `packages/search-benchmark`: a made-up household with searches for it, which measures how well search finds things, as [its README](../packages/search-benchmark/README.md) explains.
 
-Foyer is built around documents, as [its decision record](../decisions/how-is-foyer-being-rebuilt-around-documents.md) explains.
+Foyer is built around documents, as [its decision record](../decisions/what-is-an-item.md) explains.
 
 A household starts empty: **Settings > Add made-up pages** fills it with something to look at and write in. Settings shows it only at a local address, such as `http://localhost:8787`, never on a deployed Foyer or a preview.
 
