@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { bundleBuildTimeout, titleOf, untilNothingMoves } from "./app";
+import { callWith, startLogin } from "./programs";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 
@@ -52,20 +53,6 @@ test("an app connects once someone signs in and says yes, with what it did, unti
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("alert")).toContainText("That code doesn’t work any more");
 });
-
-type Started = { key: string; code: string; address: string; addressWithCode: string };
-
-async function startLogin(page: Page, name: string): Promise<Started> {
-  const answer = await page.request.post("/foyer.api.v1.AuthService/StartLogin", {
-    data: { name },
-  });
-  return answer.json();
-}
-
-function callWith(page: Page, key: string, method: string, data: object) {
-  const headers = { Authorization: `Bearer ${key}` };
-  return page.request.post(`/foyer.api.v1.${method}`, { headers, data });
-}
 
 async function statusWith(page: Page, key: string): Promise<number> {
   return (await callWith(page, key, "AuthService/GetStatus", {})).status();

@@ -268,7 +268,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const move: Command = {
   name: "move",
-  does: "Moves a line up or down, or to another document, and a heading with what's under it.",
+  does: "Moves a line up or down, or to another document, and a heading with all that's under it, smaller headings too.",
   takes: { ...several, does: `${several.does} They go one after another, in this order.` },
   options: placeOptions,
   examples: [

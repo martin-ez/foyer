@@ -28,7 +28,7 @@ const atATime = 120;
 const belowNeeded = 20;
 
 /** The rows of a page, which people write in where they are. A long page shows its first rows at
- *  once and the rest once nothing moves. */
+ *  once, with the one someone is typing in, and the rest once nothing moves. */
 export function Document({ paper }: { paper: Paper }) {
   const editor = useEditor();
   const household = useHousehold();
@@ -48,7 +48,8 @@ export function Document({ paper }: { paper: Paper }) {
   const wanted = useRead(editor.wanted, (caret) => caret?.id ?? null);
   const sorted = useSorts(paper, parts);
   const found = useFinds(paper, parts);
-  const needed = [wanted, sorted, found];
+  const typedIn = editor.on.get()?.id ?? null;
+  const needed = [wanted, typedIn, sorted, found];
   const neededAt = rows.findLastIndex(({ id }) => needed.includes(id));
   const shown = Math.max(count, neededAt < 0 ? 0 : neededAt + 1 + belowNeeded);
   if (shown > count) setCount(shown);

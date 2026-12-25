@@ -21,7 +21,8 @@ export const notSeen: Refusal = {
 /** That someone is writing where a command would change the words. */
 export const beingWritten: Refusal = {
   when: "Someone is writing there now, whom it names, and who may be your own member",
-  whatToDo: "Leave it to them, and try again in a minute. It can still be ticked and moved.",
+  whatToDo:
+    "Leave it to them, and add a line beside it, or try again later: they count as writing until a minute after their last letter. It can still be ticked and moved.",
 };
 
 /** That the words a command would change aren't those that were read. */

@@ -13,7 +13,7 @@ export const topics: readonly Topic[] = [
 - What your member can't see answers as if it didn't exist, and a link to it reads “Something private”. Say you didn't find it, not that it's hidden.
 - What you write, change or tick shows to the others as your member's own doing. Do what you were asked, and ask before you go further, above all before deleting something you didn't make.
 - Check where something goes before you write it. What's in a shared space is seen by everyone at once, and every answer to adding or moving something says who sees it.
-- People may be writing in the same document. Change the lines you mean to, rather than deleting and writing a document again. When someone is writing in a line, leave it to them.
+- People may be writing in the same document. Change the lines you mean to, rather than deleting and writing a document again. When someone is writing in a line, leave it to them. Words that stop halfway may be theirs, still being written: add a line beside them, rather than finish them.
 - To make several things, add them together: foyer line add --file writes a whole Markdown text, with its tasks, as one action that can be undone at once.
 - If something went wrong, foyer history undo takes it back. Say so to whoever asked you.
 - Say which day you mean. foyer calendar today says what day it is for the household, which may not be the day where you run.
@@ -39,7 +39,7 @@ In a line, [words](item:id) links to the item with that id, and [words](https://
 
 “Coming up” lists what was put on the calendar from a document without being one of its rows. “Mentioned in” lists what links to it, and is left out when nothing does.
 
-You write the same Markdown that you read, without the ids: foyer line add takes one line or a whole text. Each line of the text is a line of its own, blank lines are left out, and a “- [ ]” line becomes a task. In a line, **bold**, *italic* and links are kept. Tables, code and quotes aren't anything here, so write them as plain lines.
+You write the same Markdown that you read, without the ids: foyer line add takes one line or a whole text. Each line of the text is a line of its own, blank lines are left out, and a “- [ ]” line becomes a task, or a “- [x]” one that's done. In a line, **bold**, *italic* and links are kept. Tables, code and quotes aren't anything here, so write them as plain lines. Nor are dates: what answers show after a “·” isn't part of the text. Give the tasks theirs afterwards, with foyer item set and the ids of all those on the same day.
 
 To change something, name it by its id: a task, a page or an event with foyer item set, and a line with foyer line set. New words need the ones you read, in --was, so that nobody's change since is lost.
 
@@ -58,6 +58,8 @@ Dates only ever go in an option, such as --date 2026-12-24. Foyer never reads on
 - --time is when it starts, as in 19:00, and --end-time when it ends. Without an end it lasts an hour. An end before the start is on the next day.
 - --last-day is for what lasts several days, such as a trip. --end-time is then on that day.
 - --no-time makes it take the whole day, and --no-date takes it off the calendar.
+
+Foyer doesn't remind anyone or send notifications. Something with a date is in Today and on the calendar on that day, and that's how people see it.
 
 Answers have the weekday too, as in Thu 2026-12-24, 19:00–20:30, and times go from 00:00 to 23:59. In JSON the same is "starts": "2026-12-24T19:00" and "ends": "2026-12-24T20:30", and something that takes the whole day has no time.
 
