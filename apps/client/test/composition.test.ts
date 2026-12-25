@@ -92,6 +92,13 @@ describe("compose", () => {
       }
     }
   });
+
+  it("fades the edge of an item's dab as far as it's told to", () => {
+    for (const soft of [-0.1, 0.2]) {
+      const { coats } = compose({ ...xmas, dab: { ...open, soft } }, mix, phone);
+      expect(new Set(coats.map((coat) => coat.soft))).toEqual(new Set([soft]));
+    }
+  });
 });
 
 describe("lookFor", () => {
