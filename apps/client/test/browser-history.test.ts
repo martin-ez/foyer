@@ -4,6 +4,7 @@ import {
   entriesGoingTo,
   entriesGoingUp,
   entriesOpening,
+  entriesReopening,
   entriesTo,
   entriesWithLayers,
   nextChange,
@@ -66,6 +67,18 @@ describe("entries", () => {
 
   it("put the page in place of the one left when no entry showed it", () => {
     expect(entriesGoingUp([page(inbox), page(tin)], goose)).toEqual([page(inbox), page(goose)]);
+  });
+
+  it("go by the row a page was opened from last, where they lead to it", () => {
+    const from = (row: string): Trail => [...today, { id: "goose", way: "listed", row }];
+    const deeper = (row: string): Trail => [...from(row), { id: "tin", way: "row" }];
+    const entries = [page(inbox), page(today), page(from("tue")), page(deeper("tue"), 1)];
+    expect(entriesReopening(entries, deeper("fri"))).toEqual([
+      page(inbox),
+      page(today),
+      page(from("fri")),
+      page(deeper("fri"), 1),
+    ]);
   });
 
   it("have one more for each thing open over the page", () => {

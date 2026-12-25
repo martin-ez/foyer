@@ -1,5 +1,12 @@
 import { reset } from "cloudflare:test";
-import { changeLaterOnes, moveAll, newId, ownItem } from "@foyer/shared";
+import {
+  changeLaterOnes,
+  currentOccurrence,
+  moveAll,
+  newId,
+  ownItem,
+  skipDate,
+} from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
@@ -294,6 +301,26 @@ describe("the changes an app makes to something that repeats", () => {
       occurrence: "2027-01-12",
       starts: "",
       skipped: true,
+    });
+  });
+
+  it("skip a date a task was ticked for, which leaves it on the next one", async () => {
+    const [chore, tickId] = [newId(), newId()];
+    const value = { tickId, itemId: chore, occurrence: "2026-12-22", today: "2026-12-22" };
+    await alex.make(itemCreate(chore, home, { ...weekly, task: true }), change("itemTick", value));
+    await syncBoth();
+    const next = { when: { starts: "2026-12-29T18:00", ends: "2026-12-29T19:00" } };
+    expect(itemIn(sam, chore)).toMatchObject(next);
+
+    const changes = skipDate(chore, "2026-12-22", { ticked: ["2026-12-22"] }, "2026-12-22");
+    expect(await sam.makeTogether(...changes)).toEqual([null, null]);
+
+    await syncBoth();
+    expect(alex.ticks.size).toBe(0);
+    expect(dates(alex)).toMatchObject([{ occurrence: "2026-12-22", skipped: true }]);
+    const changed = alex.occurrences.values();
+    expect(currentOccurrence(itemIn(alex, chore), { changed }, "2026-12-22", "")).toMatchObject({
+      occurrence: "2026-12-29",
     });
   });
 

@@ -4,6 +4,7 @@ import {
   type ChangedDate,
   currentOccurrence,
   occurrenceOf,
+  occurrenceStillOn,
   occurrencesAfter,
   occurrencesBetween,
   repeatProblem,
@@ -319,6 +320,36 @@ describe("the date something is on now", () => {
         madrid,
       ),
     ).toEqual({ occurrence: "2026-12-01", when: at("2026-12-03") });
+  });
+});
+
+describe("the date a day names", () => {
+  const weekly = event(at("2026-12-01T17:00", "2026-12-01T18:00"), "FREQ=WEEKLY;BYDAY=TU");
+
+  it("is at its times, or where it was moved", () => {
+    const usual = at("2026-12-22T17:00", "2026-12-22T18:00");
+    expect(occurrenceStillOn(weekly, {}, "2026-12-22")).toEqual({
+      occurrence: "2026-12-22",
+      when: usual,
+    });
+    const changed = [moved("2026-12-22", at("2026-12-24"))];
+    expect(occurrenceStillOn(weekly, { changed }, "2026-12-22")).toEqual({
+      occurrence: "2026-12-22",
+      when: at("2026-12-24"),
+    });
+  });
+
+  it("is none when the rule doesn't fall there, or it's skipped", () => {
+    expect(occurrenceStillOn(weekly, {}, "2026-12-23")).toBe(null);
+    expect(occurrenceStillOn(weekly, {}, "")).toBe(null);
+    const changed = [skipped("2026-12-22")];
+    expect(occurrenceStillOn(weekly, { changed }, "2026-12-22")).toBe(null);
+  });
+
+  it("is none once a task is ticked for it, even its last", () => {
+    const last = task(at("2026-12-22"), "FREQ=DAILY;COUNT=1");
+    expect(occurrenceStillOn(last, {}, "2026-12-22")).not.toBe(null);
+    expect(occurrenceStillOn(last, { ticked: ["2026-12-22"] }, "2026-12-22")).toBe(null);
   });
 });
 

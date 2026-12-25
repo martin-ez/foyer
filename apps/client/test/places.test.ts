@@ -92,6 +92,44 @@ describe("Places", () => {
     expect(at()).toEqual(["today"]);
   });
 
+  it("goes by the last row that opened a page beside, in the browser's history and a reload too", async () => {
+    const { browser, places, at } = opened("/");
+    places.fits(3);
+    const [tuesday, friday] = ["goose 2026-12-22", "goose 2026-12-25"];
+    const rowOfGoose = (from = places) =>
+      from.place.get().trail.find(({ id }) => id === "goose")?.row;
+    places.open("goose", "listed", tuesday, "today");
+    places.open("tin", "row");
+    await settled();
+
+    places.open("goose", "listed", friday, "today");
+    await settled();
+
+    expect(at()).toEqual(["today", "goose", "tin"]);
+    expect(rowOfGoose()).toBe(friday);
+    expect(places.inUse.get()).toBe("goose");
+    browser.go(-1);
+    expect(at()).toEqual(["today", "goose"]);
+    expect(rowOfGoose()).toBe(friday);
+    const again = opened("/", browser);
+    expect(rowOfGoose(again.places)).toBe(friday);
+    browser.go(-1);
+    expect(again.at()).toEqual(["today"]);
+  });
+
+  it("goes by the last row even when another opened the page in the same touch", async () => {
+    const { browser, places } = opened("/");
+    places.fits(3);
+    places.open("goose", "listed", "goose 2026-12-22", "today");
+    places.open("goose", "listed", "goose 2026-12-25", "today");
+    places.open("tin", "row");
+    await settled();
+
+    browser.go(-1);
+
+    expect(places.place.get().trail.at(-1)?.row).toBe("goose 2026-12-25");
+  });
+
   it("goes up to any page above", async () => {
     const { browser, places, at } = opened("/");
     places.open("goose", "row");

@@ -5,6 +5,7 @@ import {
   entriesGoingTo,
   entriesGoingUp,
   entriesOpening,
+  entriesReopening,
   entriesTurning,
   entriesWithLayers,
   nextChange,
@@ -116,6 +117,11 @@ export class Places {
     const next = openedFrom(trail, index, step);
     const used = stays ? (trail[index]?.id ?? id) : id;
     if (next === trail) return this.use(used);
+    if (keyOf(next) === keyOf(trail)) {
+      this.#wanted = entriesReopening(this.#wanted, next);
+      this.#entries = entriesReopening(this.#entries, next);
+      return this.#show(next, { instant: true, used });
+    }
     if (next.length <= index + 1) return this.#goUp(next);
     const above = index < trail.length - 1 ? this.#entriesUpTo(index) : this.#wanted;
     this.#wanted = entriesOpening(above, next);

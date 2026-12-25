@@ -1,6 +1,7 @@
 import {
   type ChangeValue,
   change,
+  changesOneDate,
   changeWhen,
   type DatedItem,
   type DocumentRow,
@@ -19,6 +20,7 @@ import {
   onToday,
   putInside,
   putOn,
+  skipDate,
   startingOn,
   stepRows,
   takeOut,
@@ -34,7 +36,8 @@ import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
 import type { Household } from "../household/household";
 import { hueOf, placeOf, spaceName } from "../household/item-facts";
-import { moveOnCalendar } from "../household/moving";
+import { type HeldDate, moveOnCalendar } from "../household/moving";
+import { skipOne } from "../household/skipping";
 import type { HouseholdView } from "../household/view";
 import type { MovedRows, Paper } from "./paper";
 import type { Done } from "./undo";
@@ -182,6 +185,16 @@ export class Moves {
     return this.#do(changes, `${names} ${theirs}`, { isInSight });
   }
 
+  #datesToSkip(paper: Paper, ids: readonly string[]): Map<string, HeldDate> {
+    const dates = new Map<string, HeldDate>();
+    for (const id of paper.day === null ? [] : ids) {
+      const item = this.#view.item(id);
+      const date = item && changesOneDate(item) ? this.#heldDate(paper, item) : null;
+      if (date) dates.set(id, { id, ...date });
+    }
+    return dates;
+  }
+
   #heldDate(paper: Paper, item: Item): OccurrenceValue | null {
     const listed = this.#listedOn(paper).find((date) => date.item.id === item.id);
     const current = listed ?? this.#view.currentOf(item, clock.get());
@@ -269,20 +282,32 @@ export class Moves {
     if (!this.canSend(ids)) messages.say("What’s in the Budget stays in the Budget");
   }
 
-  /** Deletes rows. Calls `deleted` once they are, and `undone` once someone undoes it. */
+  /** Deletes rows. On a page `from` that lists what's on a day, something that repeats only loses the
+   *  date it's there for. Calls `deleted` once they are, and `undone` once someone undoes it. */
   delete(
     ids: readonly string[],
-    { deleted, undone }: { deleted?: () => void; undone?: () => void } = {},
+    { from, deleted, undone }: { from?: Paper; deleted?: () => void; undone?: () => void } = {},
   ) {
     const rows = this.#outermost(ids);
+    const dates = from ? this.#datesToSkip(from, rows) : new Map<string, HeldDate>();
+    const [only] = rows.length === 1 ? dates.values() : [];
+    if (only) {
+      if (skipOne(this.#household, this.#doing, only, { undone })) deleted?.();
+      return;
+    }
     const names = this.#namesOf(rows);
     const isPicture = rows.length === 1 && this.#isPicture(rows[0]);
     const words = isPicture
       ? "The picture is deleted"
       : rows.length === 1
         ? `${names} is deleted`
-        : `${names} deleted`;
-    const changes = rows.map((id) => change({ case: "delete", value: { id } }));
+        : `${names} deleted${onceWords(dates.size, rows.length)}`;
+    const { today } = clock.get();
+    const changes = rows.flatMap((id) => {
+      const date = dates.get(id);
+      if (!date) return [change({ case: "delete", value: { id } })];
+      return skipDate(id, date.occurrence, this.#view.historyOf(id), today);
+    });
     if (this.#do(changes, words, { undone })) deleted?.();
   }
 
@@ -435,5 +460,8 @@ type Saying = { isInSight?: () => boolean; undone?: (() => void) | undefined };
 const justMoved: NowIn = { words: "moved", changesWhoSees: false };
 
 const noneMoved: MovedRows = { ids: [], changes: [], into: null };
+
+const onceWords = (skipped: number, all: number) =>
+  skipped === 0 ? "" : skipped === all ? ", just this once" : `, ${skipped} of them just this once`;
 
 const are = (rows: readonly string[]) => (rows.length === 1 ? "is" : "are");

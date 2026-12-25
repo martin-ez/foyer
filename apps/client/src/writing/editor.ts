@@ -876,15 +876,16 @@ export class Editor {
   }
 
   /** Opens the page of a row, or of what someone is on. A line of text opens too, with its first
-   *  sentence as the title, and stays text if nothing is written there. */
-  open(at: At | null = this.on.get()) {
+   *  sentence as the title, and stays text if nothing is written there. On a list of a day, `place`
+   *  is the row's there, which tells the date it's for. */
+  open(at: At | null = this.on.get(), place?: string) {
     if (!at) return;
     const { id, paper } = at;
     this.#save();
     const row = this.row(at);
     this.stop();
     if (row?.is !== "line" || paper.rules) {
-      this.#places.open(id, paper.day === null ? "row" : "listed", undefined, paper.pageId);
+      this.#places.open(id, paper.day === null ? "row" : "listed", place, paper.pageId);
       return;
     }
     if (!this.canWrite(id)) return this.sayWhyNot(id);

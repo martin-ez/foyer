@@ -116,8 +116,12 @@ export function Pages({
   const change = useCallback(
     ({ trail, instant }: Place) => {
       const from = shown.current;
-      if (keyOf(from) === keyOf(trail)) return;
+      if (from === trail) return;
       shown.current = trail;
+      if (keyOf(from) === keyOf(trail)) {
+        setDrawn((before) => ({ ...before, trail }));
+        return;
+      }
       pulling.current = null;
       if (isWide) {
         runningBeside.current?.finish();
