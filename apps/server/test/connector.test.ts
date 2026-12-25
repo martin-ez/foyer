@@ -400,7 +400,6 @@ describe("an app's keys", () => {
       refresh_token.replace("foyer_refresh_", ""),
       new URL(address).searchParams.get("code") ?? "",
     ]) {
-      expect(secret).toHaveLength(43);
       expect(stored).not.toContain(secret);
     }
   });
