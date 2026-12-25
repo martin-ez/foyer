@@ -7,7 +7,7 @@ import { BlockRing, OutsideArrow, outsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { Hatching, onlyShown } from "../design/only-shown";
 import { useTicking } from "../design/ticking";
-import { clipped, keepsCaret, opensWithEnter, unseen } from "../design/views";
+import { clipped, clippedWhole, keepsCaret, opensWithEnter, unseen } from "../design/views";
 import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
@@ -105,8 +105,7 @@ export const BlockOf = memo(function BlockOf({
         : {})}
       style={[
         styles.block,
-        clipped,
-        small && styles.small,
+        small ? [clippedWhole, styles.small] : clipped,
         {
           top,
           height: isNamed ? undefined : height,
@@ -221,8 +220,7 @@ export const EventBlock = memo(function EventBlock({
       onPress={() => onOpen(place)}
       style={[
         styles.block,
-        clipped,
-        small && styles.small,
+        small ? [clippedWhole, styles.small] : clipped,
         styles.onlyShown,
         { top, height, ...lies },
         overlaps && styles.over,
@@ -365,7 +363,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     columnGap: spacing.beside,
     pointerEvents: "box-none",
   },
-  smallFlow: { flexDirection: "row", columnGap: spacing.close },
+  smallFlow: { height: "auto", flexDirection: "row", columnGap: spacing.close },
   named: {
     zIndex: 1,
     userSelect: "auto",

@@ -7,6 +7,10 @@ export const clipped = { overflow: "clip" } as unknown as ViewStyle;
 /** Clips what's in a view at its sides alone. */
 export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
 
+/** Clips what's in a view to it, and lays out words in it as tall as they are even so, as browsers
+ *  do by themselves. */
+export const clippedWhole: ViewStyle = clipped;
+
 /** Keeps a view laid out but out of sight. */
 export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
 

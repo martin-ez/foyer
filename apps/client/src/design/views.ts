@@ -8,6 +8,10 @@ export const clipped: ViewStyle = { overflow: "hidden" };
  *  them. */
 export const sidesClipped: ViewStyle = {};
 
+/** Clips what's in a view to it, and lays out words in it as tall as they are even so. Within a
+ *  height of its own, iPadOS lays out only the lines that fit, and cuts the last between letters. */
+export const clippedWhole: ViewStyle = { overflow: "scroll" };
+
 /** Keeps a view laid out but out of sight. */
 export const unseen: ViewStyle = { opacity: 0 };
 
