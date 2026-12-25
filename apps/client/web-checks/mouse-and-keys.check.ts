@@ -3,14 +3,16 @@ import {
   bundleBuildTimeout,
   fingerOn,
   goTo,
+  openAddressOf,
   openApp,
   pageOf,
   rowOf,
+  stopTyping,
   titleOf,
   untilNothingMoves,
   valuesOf,
 } from "./app";
-import { onlyWide } from "./browser";
+import { onlyPhone, onlyWide } from "./browser";
 import { dayFromNow } from "./days";
 import { saveScreenshot } from "./screenshot";
 import { openCalendar } from "./week";
@@ -55,6 +57,73 @@ test("the keyboard goes from line to line, and moves, opens, dates and finds thi
   await expect(search.getByText("Order the goose").first()).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(titleOf(page, "Order the goose")).toBeVisible();
+});
+
+test("closing a panel gives the keyboard back to what opened it", async ({ page }) => {
+  await openAddressOf(page, seeds);
+  const addDate = page.getByRole("button", { name: "Add a date" });
+  const date = page.getByRole("dialog", { name: "Date" });
+  const space = page.getByRole("dialog", { name: "Space" });
+
+  await addDate.press("Enter");
+  await expect(date).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(date).toBeHidden();
+  await expect(addDate).toBeFocused();
+
+  await addDate.press("Enter");
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  await tools.getByRole("button", { name: "Space: Garden" }).press("Enter");
+  await expect(space).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(addDate).toBeFocused();
+
+  const menu = page.getByRole("button", { name: "More for this page" });
+  await menu.press("Enter");
+  await page.getByRole("button", { name: "Space: Garden" }).press("Enter");
+  await expect(space).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+});
+
+test("Enter is done with an amount, and gives the keyboard back to it", async ({ page }) => {
+  await goTo(page, "Budget");
+  const amount = page.getByRole("button", { name: /^Amount of Phone/ });
+  const panel = page.getByRole("dialog", { name: "Amount" });
+  await amount.press("Enter");
+  await expect(panel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(amount).toBeFocused();
+});
+
+test("a panel opened for something else takes the keyboard, and gives it back there", async ({
+  page,
+}) => {
+  await goTo(page, "Budget");
+  const panel = page.getByRole("dialog", { name: "Amount" });
+  const salary = page.getByRole("button", { name: /^Amount of Salary/ });
+  await page.getByRole("button", { name: /^Amount of Phone/ }).press("Enter");
+  await expect(panel).toBeFocused();
+  await salary.press("Enter");
+  await expect(panel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(salary).toBeFocused();
+});
+
+test("typing stays stopped once it's stopped from a panel", { tag: onlyPhone }, async ({
+  page,
+}) => {
+  await openAddressOf(page, seeds);
+  await titleOf(page, seeds).click();
+  await expect(page.locator("textarea:focus")).toHaveValue(seeds);
+  await page.keyboard.press("Control+d");
+  await expect(page.getByRole("dialog", { name: "Date" })).toBeFocused();
+  await stopTyping(page);
+  await untilNothingMoves(page);
+  await expect(page.locator("textarea:focus")).toHaveCount(0);
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
 });
 
 test(

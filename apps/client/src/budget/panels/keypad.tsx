@@ -22,7 +22,10 @@ export function Keypad({ hasPoint, onKey }: { hasPoint: boolean; onKey: (key: Ke
     const pressed = (event: PageKey) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const onButton = event.target instanceof Element && event.target.closest("[role=button]");
-      if (event.key === "Enter" && !onButton) return editor.closePanel();
+      if (event.key === "Enter" && !onButton) {
+        event.preventDefault();
+        return editor.closePanel();
+      }
       const key = keyOf(event.key);
       if (!key) return;
       event.preventDefault();
