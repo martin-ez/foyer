@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
+  changesWaiting,
   goTo,
   hasColumns,
   menuOf,
@@ -11,7 +12,6 @@ import {
   titleOf,
   untilNothingMoves,
 } from "./app";
-import { onlyPhone } from "./browser";
 import { holdingFingerOn, type Place } from "./fingers";
 import { saveScreenshot } from "./screenshot";
 
@@ -78,42 +78,48 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
   await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 
-test(
-  "a line held on a phone's Today stays when it's dropped on the list, and goes to another day from the bar",
-  {
-    tag: onlyPhone,
-  },
-  async ({ page }, testInfo) => {
-    const [plumber, books] = ["Pay the plumber", "Take back the library books"];
-    await goTo(page, "Today");
-    await untilNothingMoves(page);
-    const finger = await holdingFingerOn(page);
-    const from = await middleOf(page, plumber);
-    await finger.hold(from);
-    await finger.drag({ x: from.x, y: from.y - 160 }, 320);
-    await finger.lift();
-    const tools = page.getByRole("toolbar", { name: "Chosen lines" });
-    await expect(tools).toBeHidden();
+test("a line held on Today stays when it's dropped on the list, and goes to another day from the bar", async ({
+  page,
+}, testInfo) => {
+  const [plumber, books] = ["Pay the plumber", "Take back the library books"];
+  await goTo(page, "Today");
+  await untilNothingMoves(page);
+  const finger = await holdingFingerOn(page);
+  const from = await middleOf(page, plumber);
+  await finger.hold(from);
+  await finger.drag({ x: from.x, y: from.y - 160 }, 320);
+  await finger.lift();
+  const tools = page.getByRole("toolbar", { name: "Chosen lines" });
+  await expect(tools).toBeHidden();
+  await expect.poll(() => changesWaiting(page)).toBe(0);
+  await untilNothingMoves(page);
+  const saidOnceDropped = await page.getByRole("status").textContent();
+  expect(saidOnceDropped).toBe("");
 
-    await finger.hold(await middleOf(page, plumber));
-    await finger.lift();
-    await expect(tools.getByText("1 selected")).toBeVisible();
-    const other = await middleOf(page, books);
-    await page.touchscreen.tap(other.x, other.y);
-    await tools.getByRole("button", { name: "Another day" }).tap();
-    await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "another-day");
-    await tools.getByRole("button", { name: /pick another month/ }).tap();
-    await tools.getByRole("button", { name: "The year after" }).tap();
-    await tools.getByRole("option", { name: /^January/ }).tap();
-    await tools.getByRole("gridcell", { name: /\b15 January/ }).tap();
-    await expect(page.getByRole("status")).toContainText("2 lines are on");
-    await expect(rowOf(page, plumber)).toHaveCount(0);
-    await page.getByRole("button", { name: "Undo" }).tap();
-    await expect(rowOf(page, plumber)).toBeVisible();
-    await expect(rowOf(page, books)).toBeVisible();
-  },
-);
+  await finger.hold(await middleOf(page, plumber));
+  await finger.lift();
+  await expect(tools.getByText("1 selected")).toBeVisible();
+  const other = await middleOf(page, books);
+  await page.touchscreen.tap(other.x, other.y);
+  const anotherDay = tools.getByRole("button", { name: "Another day" });
+  await anotherDay.tap();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "another-day");
+  await page.keyboard.press("Escape");
+  await expect(tools.getByRole("grid")).toHaveCount(0);
+  await expect(tools.getByText("2 selected")).toBeVisible();
+
+  await anotherDay.tap();
+  await tools.getByRole("button", { name: /pick another month/ }).tap();
+  await tools.getByRole("button", { name: "The year after" }).tap();
+  await tools.getByRole("option", { name: /^January/ }).tap();
+  await tools.getByRole("gridcell", { name: /\b15 January/ }).tap();
+  await expect(page.getByRole("status")).toContainText("2 lines are on");
+  await expect(rowOf(page, plumber)).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).tap();
+  await expect(rowOf(page, plumber)).toBeVisible();
+  await expect(rowOf(page, books)).toBeVisible();
+});
 
 test("Ctrl Z takes back what was typed, then the line moved before it", async ({ page }) => {
   const finger = await holdingFingerOn(page);

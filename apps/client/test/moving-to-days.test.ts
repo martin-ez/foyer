@@ -267,4 +267,26 @@ describe("rows chosen on a day's list and put on another day", () => {
     holding.toggle(late);
     expect(holding.days).toBeNull();
   });
+
+  it("have no day while one of them has no date", () => {
+    choose(add("Fix the shelf"));
+
+    expect(holding.days).toBeNull();
+  });
+
+  it("no longer show a month once they went, or once others are chosen", () => {
+    const [bread, shelf] = [
+      add("Bake bread", { when: on(today) }),
+      add("Fix", { when: on(today) }),
+    ];
+    choose(bread);
+    holding.dating.set(true);
+
+    holding.toggle(shelf);
+    expect(holding.dating.get()).toBe(false);
+
+    holding.dating.set(true);
+    holding.putOn(thursday);
+    expect(holding.dating.get()).toBe(false);
+  });
 });
