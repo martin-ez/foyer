@@ -13,6 +13,7 @@ import {
   pageOf,
   rowOf,
   titleOf,
+  turnInto,
   untilNothingMoves,
 } from "./app";
 import { oneViewport, onlyPhone, onlyWide } from "./browser";
@@ -250,6 +251,16 @@ async function bringRefusal(page: Page) {
   await expect(messageOn(page)).toContainText("can't change");
 }
 
+async function hideDoneTasksOfHome(page: Page) {
+  await goTo(page, "Home");
+  await page.getByRole("button", { name: "Tick Take back the library books" }).click();
+  await expect(
+    page.getByRole("button", { name: "Untick Take back the library books" }),
+  ).toBeVisible();
+  await moreFor(page, "space").click();
+  await page.getByRole("button", { name: "Hide done tasks" }).click();
+}
+
 async function sharedSpacesInMenu(page: Page): Promise<string[]> {
   const names = ["Home", "Christmas", "Garden"];
   const rows = await menuOf(page).getByRole("button").allInnerTexts();
@@ -258,18 +269,67 @@ async function sharedSpacesInMenu(page: Page): Promise<string[]> {
 
 test("a space hides its done tasks from its menu, and shows them again", async ({ page }) => {
   const done = page.getByRole("button", { name: "Untick Take back the library books" });
-  await goTo(page, "Home");
-  await page.getByRole("button", { name: "Tick Take back the library books" }).click();
-  await expect(done).toBeVisible();
-
-  await moreFor(page, "space").click();
-  await page.getByRole("button", { name: "Hide done tasks" }).click();
+  await hideDoneTasksOfHome(page);
   await expect(done).toBeHidden();
   await expect(page.getByRole("button", { name: "Tick Take the bins out" })).toBeVisible();
 
   await moreFor(page, "space").click();
   await page.getByRole("button", { name: "Show done tasks" }).click();
   await expect(done).toBeVisible();
+  await expect(page.getByRole("button", { name: /^\d+ done/ })).toBeHidden();
+});
+
+test("someone looks at the done tasks a space hides, until they leave its page", async ({
+  page,
+}, testInfo) => {
+  const done = page.getByRole("button", { name: "Untick Take back the library books" });
+  const line = page.getByRole("button", { name: /^\d+ done/ });
+  await hideDoneTasksOfHome(page);
+  await expect(line).toHaveAccessibleName(/^\d+ done, hidden · Show$/);
+  await line.scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "done-hidden");
+
+  await line.click();
+  await expect(done).toBeVisible();
+  await expect(line).toHaveAccessibleName(/^\d+ done · Hide$/);
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "done-looked-at");
+  await line.click();
+  await expect(done).toBeHidden();
+
+  await line.click();
+  await rowOf(page, "Take back the library books").tap();
+  await expect(titleOf(page, "Take back the library books")).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, "Take back the library books")).toBeHidden();
+  await expect(done).toBeVisible();
+
+  await goTo(page, "Garden");
+  await goTo(page, "Home");
+  await expect(line).toHaveAccessibleName(/hidden · Show$/);
+  await expect(done).toBeHidden();
+});
+
+test("a space whose tasks are all done and hidden says so", { tag: oneViewport }, async ({
+  page,
+}) => {
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "New space" }).click();
+  await expect(page.getByRole("textbox", { name: "Name of this space" })).toBeFocused();
+  await page.keyboard.type("Allotment");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Seeds to order");
+  await turnInto(page, "Task");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Tick Seeds to order" }).click();
+  await moreFor(page, "space").click();
+  await page.getByRole("button", { name: "Hide done tasks" }).click();
+  await expect(page.getByText("All done", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "1 done, hidden · Show" }).click();
+  await expect(page.getByRole("button", { name: "Untick Seeds to order" })).toBeVisible();
+  await expect(page.getByText("All done", { exact: true })).toBeHidden();
 });
 
 test("a space gets another colour from its menu, which Ctrl Z takes back", async ({
