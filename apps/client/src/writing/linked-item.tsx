@@ -2,7 +2,7 @@ import type { Ref } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
-import { ItemMark, SpaceMark } from "../design/marks";
+import { ItemMark, SpaceMarkInRow } from "../design/marks";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
@@ -58,9 +58,7 @@ export function LinkedItem({
     <View>
       <View style={styles.item}>
         {item.isSpace ? (
-          <View style={styles.tab}>
-            <SpaceMark icon={item.icon} hue={item.hue} />
-          </View>
+          <SpaceMarkInRow icon={item.icon} hue={item.hue} />
         ) : (
           <ItemMark mark={item.mark} hue={item.hue} ticking={ticking.motion} {...ticked} />
         )}
@@ -105,7 +103,6 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     paddingVertical: spacing.row,
     paddingHorizontal: spacing.page,
   },
-  tab: { width: sizes.mark, height: sizes.mark, alignItems: "center", justifyContent: "center" },
   words: { flex: 1, minWidth: 0 },
   tick: {
     position: "absolute",

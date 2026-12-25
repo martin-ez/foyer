@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
+import { fingerHolds } from "../frame/finger";
 import { useFingerOn } from "./finger-on";
 import { leftEdge } from "./left-edge";
 import { Motion } from "./motion";
@@ -59,6 +60,14 @@ export function useTurning(
     const waiting: number[] = [];
     let rolled = { by: 0, at: 0, hasTurned: false };
     let swiped = false;
+    const takeHold = () => {
+      finger.landed();
+      fingerHolds.set("sheet");
+    };
+    const lifted = () => {
+      finger.lifted();
+      if (fingerHolds.get() === "sheet") fingerHolds.set(null);
+    };
     const land = () => {
       const by = going;
       if (by === null) return;
@@ -85,11 +94,12 @@ export function useTurning(
       const { width, past } = latest.current;
       if (isFlick || Math.abs(moved) > width * past) turn(moved < 0 ? 1 : -1);
       else motion.to(0, paces.turn);
-      finger.lifted();
+      lifted();
     };
     const swipes = {
       ...takesFinger(() => pull?.holds === true),
       onPointerDown: ({ nativeEvent: { pageX, pointerType }, timeStamp }) => {
+        if (pull?.holds) return;
         swiped = false;
         const isElsewhere = pageX < leftEdge;
         const isMouse = latest.current.byTouch && pointerType === "mouse";
@@ -104,7 +114,7 @@ export function useTurning(
         if (!pull.holds) {
           pull.holds = true;
           swiped = true;
-          finger.landed();
+          takeHold();
           land();
           if (view.current) elementOf(view.current).setPointerCapture(pointerId);
         }
@@ -148,7 +158,7 @@ export function useTurning(
     };
     const drop = () => {
       pull = null;
-      finger.lifted();
+      lifted();
       if (going === null) motion.set(0);
     };
     const landed = () => {
@@ -157,8 +167,9 @@ export function useTurning(
       const by = waiting.shift();
       if (by !== undefined) turn(by);
     };
-    return { follow, swipes, turn, drop, landed };
+    return { follow, swipes, turn, drop, landed, lifted };
   }, [motion, finger]);
+  useEffect(() => acts.lifted, [acts]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another one starts in its place.
   useLayoutEffect(() => acts.landed(), [acts, at]);
   const look = { translateX: { at: [-1, 1], is: [-width, width] } };

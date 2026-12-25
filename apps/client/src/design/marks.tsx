@@ -156,6 +156,17 @@ export function SpaceMark({
   );
 }
 
+/** What stands for a space in a row, with as much room as an item's mark, so that the names of both
+ *  line up. */
+export function SpaceMarkInRow({ icon, hue }: { icon: ItemIcon | null; hue: Hue }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.box}>
+      <SpaceMark icon={icon} hue={hue} />
+    </View>
+  );
+}
+
 const spaceIcons = { strip: 22, tall: 20, large: 24 };
 
 /** The tab of a space, in its colour, as large as where it's used: beside a detail, in the menu, on a

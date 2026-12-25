@@ -60,6 +60,34 @@ test(
   },
 );
 
+test("a swipe on the month lets go of the page of the day it started on", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await goToCalendar(page, dayFromNow(0).month);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const dayTitles = page.getByRole("heading", {
+    level: 1,
+    name: /^[A-Z][a-z]+day \d+$/,
+    includeHidden: true,
+  });
+  const finger = await fingerOn(page);
+
+  await finger.down(width - 60, height / 2);
+  await expect(dayTitles).not.toHaveCount(0);
+  await finger.slideTo(60, height / 2);
+  await expect(dayTitles).toHaveCount(0);
+  await finger.up();
+  await expect(titleOf(page, monthFromNow(1))).toBeVisible();
+  await untilNothingMoves(page);
+
+  await finger.down(width - 60, height / 2);
+  await finger.slideTo(60, height / 2);
+  await finger.up();
+  await expect(titleOf(page, monthFromNow(2))).toBeVisible();
+  await untilNothingMoves(page);
+  await expect(dayTitles).toHaveCount(0);
+});
+
 test("a day of the next month turns the month once it's opened, not when it's only touched", {
   tag: onlyPhone,
 }, async ({ page }) => {
@@ -314,6 +342,11 @@ async function goToCalendar(page: Page, month: string) {
   await menuOf(page).getByRole("button", { name: "Calendar" }).click();
   await expect(titleOf(page, month)).toBeVisible();
   await untilNothingMoves(page);
+}
+
+function monthFromNow(away: number): string {
+  const now = new Date();
+  return wordsOf(new Date(now.getFullYear(), now.getMonth() + away, 1)).month;
 }
 
 async function middleOf(block: Locator) {
