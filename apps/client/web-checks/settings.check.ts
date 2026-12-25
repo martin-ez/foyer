@@ -185,10 +185,35 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
   await page.mouse.up();
   await expect.poll(() => apartFrom(page, shown)).toBeLessThan(visible);
-  await goTo(other, "Settings");
-  await other.getByRole("link", { name: "Paint" }).click();
-  await other.getByRole("button", { name: "Shuffle" }).click();
+  await page.getByRole("button", { name: "Shuffle" }).click();
   await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
+});
+
+test("a slider put back where it was goes on following the household's paint", {
+  tag: oneViewport,
+}, async ({ page, browser }) => {
+  await openApp(page);
+  const other = await browser.newPage();
+  await signIn(other, housemate);
+  await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  for (const each of [page, other]) {
+    await goTo(each, "Settings");
+    await each.getByRole("link", { name: "Paint" }).click();
+    await expect(titleOf(each, "Paint")).toBeVisible();
+  }
+  await untilNothingMoves(page);
+  const slider = page.getByRole("slider", { name: "Blooms" });
+  const { x, y, width, height } = await boxOf(slider);
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
+  await expect(slider).toHaveValue("1");
+  await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
+  await expect(slider).toHaveValue("0.5");
+  await page.mouse.up();
+
+  await other.getByRole("slider", { name: "Blooms" }).press("Home");
+  await expect(slider).toHaveValue("0");
 });
 
 test(
