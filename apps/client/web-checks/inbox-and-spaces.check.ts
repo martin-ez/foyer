@@ -137,6 +137,8 @@ test(
     await page.getByRole("radio", { name: /^Everyone/ }).click();
     await page.getByRole("button", { name: "Share it" }).click();
     await expect(page.getByRole("radio", { name: /^Only you/ })).toBeDisabled();
+    await page.getByRole("radio", { name: /^Everyone/ }).press("ArrowUp");
+    await expect(page.getByRole("radio", { name: /^Everyone/ })).toBeFocused();
     await expect(page.getByText("Once shared, a space stays shared.")).toBeVisible();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
@@ -410,6 +412,13 @@ test("the arrow keys and Space alone pick a space's icon, and Tab stops at the i
   await page.keyboard.press("Space");
   await expect(focused).toBeChecked();
   await expect(focused).not.toHaveAccessibleName("Flower");
+
+  await find.fill("camp");
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio").first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(focused).toBeChecked();
 });
 
 async function pickIcons(page: Page) {
@@ -477,7 +486,10 @@ test("an item's menu gives it an icon and another space", async ({ page }, testI
 
   await openMenuOfItem();
   await page.getByRole("button", { name: "Space: Christmas" }).click();
-  await page.getByRole("dialog", { name: "Space" }).getByRole("radio", { name: "Garden" }).click();
+  await page
+    .getByRole("dialog", { name: "Space" })
+    .getByRole("radio", { name: "Garden" })
+    .press("Space");
   await openMenuOfItem();
   await expect(page.getByRole("button", { name: "Space: Garden" })).toBeVisible();
 });

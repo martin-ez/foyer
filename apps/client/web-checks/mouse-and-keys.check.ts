@@ -175,7 +175,7 @@ test("a number key sends the line being sorted to that space", { tag: onlyWide }
   await expect(page.getByText(`is in ${name}`)).toBeVisible();
 });
 
-test("Space picks how something repeats, and from the lists of Custom", {
+test("the arrow keys and Space pick how something repeats, and Space from the lists of Custom", {
   tag: onlyWide,
 }, async ({ page }) => {
   await clickIn(page, seeds);
@@ -185,7 +185,10 @@ test("Space picks how something repeats, and from the lists of Custom", {
 
   await panel.getByRole("radio", { name: "Every weekday" }).press("Space");
   await expect(panel.getByRole("radio", { name: "Every weekday" })).toBeChecked();
-  await panel.getByRole("button", { name: "Custom" }).press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.getByRole("button", { name: "Custom" })).toBeFocused();
+  await page.keyboard.press("Space");
   await panel.getByRole("button", { name: "Unit: week" }).press("Space");
   await panel.getByRole("option", { name: "Year" }).press("Space");
 
