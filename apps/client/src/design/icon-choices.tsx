@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import {
-  Pressable,
   ScrollView,
   type ScrollViewInstance,
   type StyleProp,
@@ -21,8 +20,9 @@ import { iconsFor, suggestedIcons } from "./finding-icons";
 import { type ItemIcon, iconGroups, itemIcons } from "./item-icons";
 import { useKeyboardHeight } from "./keyboard";
 import { ItemPicture } from "./picture";
+import { Radio, RadioGroup } from "./radio";
 import { SearchField } from "./search-field";
-import { keepsCaret, turnsWithSpace } from "./views";
+import { keepsCaret } from "./views";
 import { Words } from "./words";
 
 const drawnAtFirst = 42;
@@ -107,13 +107,13 @@ export function IconChoices({
             No icon for that
           </Words>
         ) : (
-          <View role="radiogroup" aria-label="Icon">
+          <RadioGroup name="Icon">
             {asked === "" ? (
               <Groups suggested={suggested} first={noIcon} {...each} />
             ) : (
               <Found icons={found} {...each} />
             )}
-          </View>
+          </RadioGroup>
         )}
       </ScrollView>
     </View>
@@ -219,19 +219,16 @@ function Choice({
   children,
 }: Pickable<ItemIcon | null> & { label: string; children: ReactNode }) {
   const styles = useStyles();
-  const pick = () => onPick(icon);
   return (
-    <Pressable
-      role="radio"
+    <Radio
       aria-label={label}
-      aria-checked={isPicked}
       {...keepsCaret}
-      {...turnsWithSpace(pick)}
-      onPress={pick}
+      isPicked={isPicked}
+      onPick={() => onPick(icon)}
       style={room}
     >
       <View style={[styles.icon, isPicked && styles.picked]}>{children}</View>
-    </Pressable>
+    </Radio>
   );
 }
 

@@ -1,11 +1,12 @@
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { stylesFrom, useDesign } from "../../design/design";
 import { Circle, Drawing } from "../../design/drawing";
 import { ItemOutline } from "../../design/marks";
 import { Picture } from "../../design/picture";
+import { Radio, RadioGroup } from "../../design/radio";
 import { lines, type TextKind } from "../../design/tokens";
-import { keepsCaret, turnsWithSpace } from "../../design/views";
+import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useView } from "../../household/household-context";
 import type { On } from "../editor";
@@ -29,31 +30,28 @@ export function TypePanel({ on, type }: { on: On; type: LineType }) {
   const styles = useStyles();
   const types = useView((view) => typesFor(view, on));
   return (
-    <View role="radiogroup" aria-label="Type" style={styles.types}>
+    <RadioGroup name="Type" style={styles.types}>
       {types.map((each) => {
         const isChosen = each === type;
         const tone = isChosen ? "onInk" : "ink";
-        const choose = () => (isChosen ? editor.closePanel() : editor.turnInto(each));
         return (
-          <Pressable
+          <Radio
             key={each}
-            role="radio"
-            aria-checked={isChosen}
             aria-label={typeName(each)}
             {...keepsCaret}
-            onPress={choose}
-            {...turnsWithSpace(choose)}
+            isPicked={isChosen}
+            onPick={() => (isChosen ? editor.closePanel() : editor.turnInto(each))}
             style={[styles.type, styles.card, isChosen && styles.chosen]}
           >
             <Mark type={each} tone={tone} />
             <Words kind={looks[each] ?? "choice"} tone={tone}>
               {typeName(each)}
             </Words>
-          </Pressable>
+          </Radio>
         );
       })}
       {types.length % 2 === 1 ? <View style={styles.type} /> : null}
-    </View>
+    </RadioGroup>
   );
 }
 

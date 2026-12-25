@@ -137,6 +137,8 @@ test(
     await page.getByRole("radio", { name: /^Everyone/ }).click();
     await page.getByRole("button", { name: "Share it" }).click();
     await expect(page.getByRole("radio", { name: /^Only you/ })).toBeDisabled();
+    await page.getByRole("radio", { name: /^Everyone/ }).press("ArrowUp");
+    await expect(page.getByRole("radio", { name: /^Everyone/ })).toBeFocused();
     await expect(page.getByText("Once shared, a space stays shared.")).toBeVisible();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.getByRole("button", { name: "Who sees it: Shared" })).toBeVisible();
@@ -375,6 +377,50 @@ test("a space gets an icon from its menu on a computer's screen too", {
   await pickIcons(page);
 });
 
+test("the arrow keys and Space alone pick a space's icon, and Tab stops at the icons once", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  await moreFor(page, "space").click();
+  await page.getByRole("button", { name: "Icon", exact: true }).click();
+  const find = page.getByRole("textbox", { name: "Find an icon" });
+  const focused = page.getByRole("radio").and(page.locator(":focus"));
+  const middle = async () => {
+    const { x = 0, y = 0, width = 0 } = (await focused.boundingBox()) ?? {};
+    return { x: x + width / 2, y };
+  };
+  await find.focus();
+  await page.keyboard.press("Tab");
+  await expect(focused).toHaveAccessibleName("Flower");
+  await expect(focused).toBeChecked();
+
+  const flower = await middle();
+  await page.keyboard.press("ArrowDown");
+  await expect(focused).not.toHaveAccessibleName("Flower");
+  const below = await middle();
+  expect(below.x).toBeCloseTo(flower.x, 0);
+  expect(below.y).toBeGreaterThan(flower.y);
+  await page.keyboard.press("ArrowRight");
+  expect((await middle()).x).toBeGreaterThan(below.x);
+  await expect(focused).not.toBeChecked();
+  await page.keyboard.press("Shift+Tab");
+  await expect(find).toBeFocused();
+
+  await page.keyboard.press("Tab");
+  await expect(focused).toHaveAccessibleName("Flower");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(focused).toBeChecked();
+  await expect(focused).not.toHaveAccessibleName("Flower");
+
+  await find.fill("camp");
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio").first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(focused).toBeChecked();
+});
+
 async function pickIcons(page: Page) {
   const icon = (name: string) => page.getByRole("radio", { name, exact: true }).first();
   const openIcons = async () => {
@@ -440,7 +486,10 @@ test("an item's menu gives it an icon and another space", async ({ page }, testI
 
   await openMenuOfItem();
   await page.getByRole("button", { name: "Space: Christmas" }).click();
-  await page.getByRole("dialog", { name: "Space" }).getByRole("radio", { name: "Garden" }).click();
+  await page
+    .getByRole("dialog", { name: "Space" })
+    .getByRole("radio", { name: "Garden" })
+    .press("Space");
   await openMenuOfItem();
   await expect(page.getByRole("button", { name: "Space: Garden" })).toBeVisible();
 });

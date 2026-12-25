@@ -66,6 +66,7 @@ Views follow the design's boards, which the root `AGENTS.md` says where to find.
 Build views from the app's own parts, never from React Native's or from copies of your own. When the boards need something one of them can't do, extend it:
 
 - **Words:** `Words` from `design/words.tsx`, which takes a kind of text. **Buttons:** `Button` from `design/button.tsx`, never React Native's. **Icons:** `Picture` from `design/picture.tsx`, or `ItemPicture` for one that people pick for an item or a space.
+- **Choices of which one is picked:** a `RadioGroup` of `Radio`s from `design/radio.tsx`, which a keyboard can go through.
 - **Questions,** always asked before something changes: `ask` from `frame/questions.ts`. **Messages, with their Undo:** `messages` from `frame/messages.ts`.
 - **Today and now:** `useClock` from `household/clock.ts`, never the device's clock while drawing, or views disagree on the day once midnight has passed.
 - **What someone does** becomes changes through the rules in `@foyer/shared`, never through changes put together in a view. The changes of one thing someone does are made in one call, so the household makes all of them or none (`decisions/how-do-devices-stay-in-sync.md`).

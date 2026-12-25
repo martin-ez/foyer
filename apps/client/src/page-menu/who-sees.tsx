@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { type HostInstance, Pressable, View } from "react-native";
+import { type HostInstance, View } from "react-native";
 import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
 import { useFocusWhile } from "../design/focus";
 import type { Icon } from "../design/icons";
 import { Picture } from "../design/picture";
-import { turnsWithSpace } from "../design/views";
+import { Radio, RadioGroup } from "../design/radio";
 import { Words } from "../design/words";
 import { useHousehold, useView } from "../household/household-context";
 import { spaceName } from "../household/item-facts";
@@ -42,7 +42,7 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
     <>
       <MenuPart title="Who sees it" isHidden={isAsking} onBack={onBack}>
         <MenuList>
-          <View role="radiogroup" aria-label="Who sees it">
+          <RadioGroup name="Who sees it">
             <Choice
               name="Only you"
               words="Nobody else sees it"
@@ -62,7 +62,7 @@ export function WhoSees({ spaceId, onBack }: { spaceId: string; onBack: () => vo
                 else share();
               }}
             />
-          </View>
+          </RadioGroup>
           {staysShared ? (
             <Words kind="explanation" style={styles.stays}>
               {holds
@@ -103,15 +103,7 @@ function Choice({
 }) {
   const styles = useStyles();
   return (
-    <Pressable
-      role="radio"
-      aria-checked={isChosen}
-      aria-disabled={!can}
-      disabled={!can}
-      onPress={onPress}
-      {...turnsWithSpace(() => can && onPress())}
-      style={styles.choice}
-    >
+    <Radio isPicked={isChosen} disabled={!can} onPick={onPress} style={styles.choice}>
       <View style={styles.mark}>
         <Picture icon={icon} size={20} line="strong" />
       </View>
@@ -120,7 +112,7 @@ function Choice({
         <Words kind="explanation">{words}</Words>
       </View>
       {isChosen ? <Picture icon="chosen" size={20} line="strong" /> : null}
-    </Pressable>
+    </Radio>
   );
 }
 

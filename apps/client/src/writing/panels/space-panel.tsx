@@ -1,7 +1,8 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { stylesFrom } from "../../design/design";
 import { SpaceMark } from "../../design/marks";
 import { Picture } from "../../design/picture";
+import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useView } from "../../household/household-context";
@@ -22,14 +23,13 @@ export function SpacePanel({ spaceId }: { spaceId: string }) {
     })),
   );
   return (
-    <View role="radiogroup" aria-label="Space" style={styles.spaces}>
+    <RadioGroup name="Space" style={styles.spaces}>
       {spaces.map(({ id, name, hue, icon, isMine }) => (
-        <Pressable
+        <Radio
           key={id}
-          role="radio"
-          aria-checked={id === spaceId}
           {...keepsCaret}
-          onPress={() => (id === spaceId ? editor.closePanel() : editor.moveTo(id))}
+          isPicked={id === spaceId}
+          onPick={() => (id === spaceId ? editor.closePanel() : editor.moveTo(id))}
           style={styles.space}
         >
           <View style={styles.mark}>
@@ -40,9 +40,9 @@ export function SpacePanel({ spaceId }: { spaceId: string }) {
           </Words>
           {isMine ? <Words kind="detail">Only you</Words> : null}
           {id === spaceId ? <Picture icon="chosen" size={20} line="strong" /> : null}
-        </Pressable>
+        </Radio>
       ))}
-    </View>
+    </RadioGroup>
   );
 }
 
