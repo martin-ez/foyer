@@ -146,7 +146,7 @@ export type Linking = {
 
 type Draft = { id: string; changes: ChangeValue[] };
 
-type Redated = { id: string } & Pick<Item, "when" | "repeat" | "repeatFrom">;
+type Redated = { id: string; done: Done | null } & Pick<Item, "when" | "repeat" | "repeatFrom">;
 
 type LineToLink = { id: string; since: number };
 
@@ -639,7 +639,8 @@ export class Editor {
     if (!item || !when || !current || !changesOneDate(item)) return;
     const { changed = [] } = this.#view.historyOf(item.id);
     const words = whenWords(when, { today, timeZone });
-    messages.say(`${named(item.title || "No name")} is now ${words}, just this once`, {
+    const done = this.lastDoneTo(item.id);
+    messages.sayAbout(done, `${named(item.title || "No name")} is now ${words}, just this once`, {
       title: "Move them all",
       go: () => this.#make(...moveAll(item, changed, current.occurrence, when)),
     });
@@ -957,6 +958,11 @@ export class Editor {
     this.timesTakenBack.set(this.timesTakenBack.get() + 1);
   }
 
+  /** The last thing someone did to a row, or null when none of it can be taken back. */
+  lastDoneTo(id: string): Done | null {
+    return this.#undo.lastDoneTo(id);
+  }
+
   #takeBackStored(done?: Done) {
     this.#saveWords();
     const before = this.on.get();
@@ -1181,9 +1187,10 @@ export class Editor {
   }
 
   #sayIfArchived(spaceId: string) {
-    if (!this.#household.isArchived(spaceId)) return messages.drop();
+    if (!this.#household.isArchived(spaceId)) return messages.dropAbout(spaceId);
+    const words = archivedWords(this.#household, spaceId);
     const bringBack = () => this.setSpaceArchived(spaceId, false);
-    messages.say(archivedWords(this.#household, spaceId), { title: "Bring back", go: bringBack });
+    messages.sayAbout(spaceId, words, { title: "Bring back", go: bringBack });
   }
 
   #leaveEmptyRowIn(itemId: string) {
@@ -1861,9 +1868,10 @@ export class Editor {
     const moves = changes.some((each) => each.case === "itemSetWhen");
     if (moves && on.paper.day !== null && this.#redated?.id !== on.id) {
       const { when, repeat = "", repeatFrom = RepeatFrom.UNSPECIFIED } = item ?? {};
-      this.#redated = { id: on.id, when, repeat, repeatFrom };
+      this.#redated = { id: on.id, done: null, when, repeat, repeatFrom };
     }
     if (!this.#make(...changes)) return false;
+    if (moves && this.#redated?.id === on.id) this.#redated.done = this.lastDoneTo(on.id);
     this.#goOnAs(on.id);
     return true;
   }
@@ -1894,7 +1902,7 @@ export class Editor {
     const words = when
       ? movedWords(when, { today, timeZone })
       : `is in ${spaceName(this.#view, item.spaceId)}, without a date`;
-    messages.say(`${name} ${words}`, () => {
+    messages.sayAbout(redated.done, `${name} ${words}`, () => {
       const { when: before, repeat, repeatFrom } = redated;
       const back = [
         change({ case: "itemSetWhen", value: { itemId: id, ...(before ? { when: before } : {}) } }),
@@ -1911,8 +1919,10 @@ export class Editor {
   #leaveLine(id: string) {
     const line = this.#view.rows.line.get(id);
     if (line?.text === "") this.#follow(change({ case: "delete", value: { id } }));
-    else if (line)
-      messages.say(`${named(shownIn(piecesOf(line.text, this.nameOf)))} is in your Inbox`);
+    else if (line) {
+      const name = named(shownIn(piecesOf(line.text, this.nameOf)));
+      messages.sayAbout(this.lastDoneTo(id), `${name} is in your Inbox`);
+    }
   }
 
   #leaveBudgetRow(on: On) {

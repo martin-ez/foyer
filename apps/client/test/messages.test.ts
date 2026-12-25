@@ -63,6 +63,20 @@ describe("Messages", () => {
     expect(messages.shown.get()).toBeNull();
     expect(undo).not.toHaveBeenCalled();
   });
+
+  it("goes away with what it's about, and stays with anything else", () => {
+    const messages = new Messages();
+    const [moved, deleted] = [{ id: 1 }, { id: 2 }];
+    messages.sayAbout(moved, "It's in Home", () => {});
+    messages.dropAbout(deleted);
+    expect(messages.shown.get()?.words).toBe("It's in Home");
+    messages.dropAbout(moved);
+    expect(messages.shown.get()).toBeNull();
+
+    messages.say("The link is copied");
+    messages.dropAbout(moved);
+    expect(messages.shown.get()?.words).toBe("The link is copied");
+  });
 });
 
 describe("named", () => {
