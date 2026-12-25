@@ -269,6 +269,8 @@ describe("something mistyped", () => {
     ["foyer budget move 1", "Say where it goes with --kind, --before or --after."],
     ["foyer budget draft rename 1", "Say what to call it with --name."],
     ["foyer budget draft revert 1", "Say which change with --change."],
+    ["foyer calendar google month", "Say which with --show or --hide."],
+    ["foyer calendar google month --show --hide", "--show and --hide can't go together."],
     ["foyer household paint set", "Say what to change, such as --strength 60."],
     [
       "foyer household paint set --grain 0.5",

@@ -199,7 +199,7 @@ Tue 2027-01-26
 
 Nothing is on the other days.
 
-Your other Google calendars aren't here, since Settings leaves them out of the month. foyer calendar week has them.`,
+Your other Google calendars aren't here, since you left them out of the month. foyer calendar week has them, and foyer calendar google month --show puts them here too.`,
     },
     {
       run: "foyer calendar month",
@@ -232,7 +232,7 @@ Tue 2026-12-29
 
 Nothing is on the other days.
 
-Your other Google calendars aren't here, since Settings leaves them out of the month. foyer calendar week has them.`,
+Your other Google calendars aren't here, since you left them out of the month. foyer calendar week has them, and foyer calendar google month --show puts them here too.`,
     },
   ],
 });
@@ -309,7 +309,7 @@ function rangeWords(json: GetRangeResponseJson): string {
       ? `Nothing${lasting.length > 0 ? " else" : ""} is on.`
       : full.length < days.length && "Nothing is on the other days.",
     leavesOutGoogle &&
-      "Your other Google calendars aren't here, since Settings leaves them out of the month. foyer calendar week has them.",
+      "Your other Google calendars aren't here, since you left them out of the month. foyer calendar week has them, and foyer calendar google month --show puts them here too.",
   );
 }
 

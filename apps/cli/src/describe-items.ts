@@ -51,14 +51,20 @@ export function placeOf({ in: places = [] }: ItemJson): string {
 }
 
 /** What to know about an item besides when it is and where. */
-export function stateOf({ late, done, repeat, budget, holdsMore }: ItemJson): string[] {
+export function stateOf({ late, done, repeat, budget, holdsMore, writer }: ItemJson): string[] {
   return [
     late ? "late" : "",
     done ? `done by ${done.by}` : "",
     repeat?.words && !budget ? `repeats ${repeat.words}` : "",
     budget ? costOf(budget, repeat?.words) : "",
     holdsMore ? "holds more" : "",
+    writingWords(writer),
   ];
+}
+
+/** An item where it's away from what it's in, once it was added or changed: also with its icon. */
+export function itemChanged(item: ItemJson): string {
+  return detailed(itemElsewhere(item), item.icon && `icon ${item.icon}`);
 }
 
 /** An opened item: what it is, then each of its rows with its id beside it. */
@@ -97,7 +103,7 @@ export function rowsWords(rows: readonly RowJson[]): string {
 
 /** A line as Markdown with its id beside it, and its place among the numbered lines around it. */
 export function lineWords(line: LineJson, numbered = 1): string {
-  return besideId(line.id, lineMark(line, numbered));
+  return besideId(line.id, detailed(lineMark(line, numbered), writingWords(line.writer)));
 }
 
 /** Parts one below another with a blank line between, without the empty ones. */
@@ -115,12 +121,15 @@ const unknownLine =
 
 function headOf(item: ItemJson): string {
   const { id, title, in: places = [], shared, archived, when, repeat, budget, space } = item;
+  const { icon, writer } = item;
   const { debt } = budget ?? {};
   const fields: [string, string | false | undefined][] = [
     ["Id", id],
     ["In", wayOf(places)],
     ["Seen by", shared ? "everyone in the household" : "only you"],
     ["Archived", archived && "yes, so nothing in it can change"],
+    ["Writing now", writer && `${writer}, in its title`],
+    ["Icon", icon],
     ["Task", item.task && taskState(item)],
     ["When", when && fixedWhen(item)],
     ["Repeats", repeat && repeatOf(item)],
@@ -136,20 +145,19 @@ function headOf(item: ItemJson): string {
 }
 
 /** What a debt owes and until when, such as "816.58, at 19.9% a year, paid off in 2027-05". */
-export function debtWords({
-  owed = "",
-  rate,
+export function debtWords(debt: NonNullable<BudgetItemJson["debt"]>): string {
+  const { owed, rate } = debt;
+  return [owed, rate && `at ${rate}% a year`, payoffWords(debt)].filter(Boolean).join(", ");
+}
+
+/** Until when a debt is paid, or empty when that can't be told. */
+export function payoffWords({
   paidOffIn,
   interestLeft,
   neverPaidOff,
 }: NonNullable<BudgetItemJson["debt"]>): string {
-  const pieces = [
-    owed,
-    rate && `at ${rate}% a year`,
-    paidOffIn && `paid off in ${paidOffIn} with ${interestLeft} more in interest`,
-    neverPaidOff && "never paid off, since the payments are less than its interest",
-  ];
-  return pieces.filter(Boolean).join(", ");
+  if (neverPaidOff) return "never paid off, since the payments are less than its interest";
+  return paidOffIn ? `paid off in ${paidOffIn} with ${interestLeft} more in interest` : "";
 }
 
 /** What stands for an amount that nobody has given yet. */
@@ -157,7 +165,8 @@ export function noAmount({ kind }: BudgetItemJson): string {
   return `no ${kind === "BUDGET_KIND_INCOME" ? "amount" : "price"} yet`;
 }
 
-function costOf(budget: BudgetItemJson, often = ""): string {
+/** What something in the Budget comes to each time, how often, and in a month. */
+export function costOf(budget: BudgetItemJson, often = ""): string {
   const { amount, monthly } = budget;
   if (!amount) return noAmount(budget);
   return `${amount} ${often}${monthly === amount ? "" : `, ${monthly} a month`}`;
@@ -183,11 +192,16 @@ function repeatOf({ repeat: { words = "", rule = "" } = {} }: ItemJson): string 
   return words || rule;
 }
 
+function writingWords(writer: string | undefined): string {
+  return writer ? `${writer} is writing here now` : "";
+}
+
 function wayOf(places: readonly PlaceJson[]): string {
   return places.map(({ title }) => title || noName).join(" › ");
 }
 
-function lineMark({ kind, text = "", picture }: LineJson, numbered: number): string {
+/** A line as Markdown, with its place among the numbered lines around it. */
+export function lineMark({ kind, text = "", picture }: LineJson, numbered = 1): string {
   switch (kind) {
     case "LINE_KIND_TEXT":
       return text;
@@ -200,7 +214,11 @@ function lineMark({ kind, text = "", picture }: LineJson, numbered: number): str
     case "LINE_KIND_NUMBER":
       return `${numbered}. ${text}`;
     case "LINE_KIND_PICTURE":
-      return detailed(`![${text}]`, `picture of ${picture?.width} × ${picture?.height}`);
+      return detailed(
+        `![${text}]`,
+        `picture of ${picture?.width} × ${picture?.height}`,
+        picture?.words && `words in the picture: “${picture.words.split("\n").join(" / ")}”`,
+      );
     default:
       return text ? `${unknownLine} ${text}` : unknownLine;
   }

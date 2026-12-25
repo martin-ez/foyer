@@ -184,11 +184,21 @@ describe("the calendar", () => {
     });
     expect((await daysOf(sam, MONTH)).leavesOutGoogle).toBe(false);
 
-    await theStore().setOthersInMonth(alex.memberId, true);
+    const mine = await calendarOf(alex);
+    await mine.setOthersInMonth({ shown: true });
     expect(await daysOf(alex, MONTH)).toMatchObject({
       on: { [day]: ["Dentist", "Review", "Lunch"] },
       leavesOutGoogle: false,
     });
+    expect((await mine.getGoogle({})).othersInMonth).toBe(true);
+
+    await mine.setOthersInMonth({ shown: false });
+    expect((await daysOf(alex, MONTH)).leavesOutGoogle).toBe(true);
+  });
+
+  it("has no other calendars to show in the month until Google Calendar is connected", async () => {
+    const refused = await refusalOf((await calendarOf(sam)).setOthersInMonth({ shown: true }));
+    expect(refused?.code).toBe(Code.FailedPrecondition);
   });
 
   it.each([
@@ -315,6 +325,7 @@ it("answers nobody without a key", async () => {
     calendar.connectGoogle({}),
     calendar.disconnectGoogle({}),
     calendar.setOther({ calendar: "Work" }),
+    calendar.setOthersInMonth({ shown: true }),
   ];
   const refused = await Promise.all(calls.map(refusalOf));
   expect(refused.every((why) => why?.code === Code.Unauthenticated)).toBe(true);

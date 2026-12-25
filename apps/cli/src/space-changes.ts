@@ -182,8 +182,8 @@ const move: Command = {
   examples: [
     {
       run: "foyer space move Presents --before Home",
-      answer: `01a221a3-e981-74c7-8f13-a2d95b60e4c8  ▸ Presents · only you see it
-01a221a3-e980-7b1e-9a52-6f0c3d8e1b70  ▸ Home · everyone sees it
+      answer: `01a221a3-e981-74c7-8f13-a2d95b60e4c8  ▸ Presents · only you see it · moss
+01a221a3-e980-7b1e-9a52-6f0c3d8e1b70  ▸ Home · everyone sees it · moss
 
 Moved the space “Presents” before “Home”.
 Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
@@ -394,19 +394,17 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 /** The commands that make and change spaces. */
 export const spaceChanges: readonly Command[] = [add, set, move, share, archive, restore];
 
-/** A space with its id beside it, and who sees it. */
-export function spaceWords({ id, title, shared, archived }: ItemJson): string {
+/** A space with its id beside it, who sees it, and its colour. */
+export function spaceWords({ id, title, shared, archived, space }: ItemJson): string {
   const seenBy = shared ? "everyone sees it" : "only you see it";
-  return besideId(id, detailed(`▸ ${title}`, seenBy, archived && "archived"));
+  return besideId(id, detailed(`▸ ${title}`, seenBy, archived && "archived", space?.colour));
 }
 
 function changedSpace(space: ItemJson = {}): string {
-  const { colour, hidesDone } = space.space ?? {};
   return detailed(
     spaceWords(space),
-    colour,
     space.icon && `icon ${space.icon}`,
-    hidesDone && "leaves out its done tasks",
+    space.space?.hidesDone && "leaves out its done tasks",
   );
 }
 

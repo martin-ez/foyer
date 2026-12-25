@@ -205,7 +205,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     },
     {
       run: 'foyer line set 01a221a3-e993-7db6-a2f8-5c097be41d36 --caption "Last year’s cake, by Alex" --was "Last year’s cake"',
-      answer: `01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake, by Alex] · picture of 1600 × 1200
+      answer: `01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake, by Alex] · picture of 1600 × 1200 · words in the picture: “Happy birthday / Alex”
 
 Changed “Last year’s cake”.
 Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
@@ -334,7 +334,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     {
       run: "foyer line move 01a221a3-e992-7492-b7d4-81e6f03c9a5d 01a221a3-e993-7db6-a2f8-5c097be41d36 --in Presents",
       answer: `01a221a3-e992-7492-b7d4-81e6f03c9a5d  Bring the [Blue scarf](item:01a221a3-e989-7f06-9b84-0d3c6ea7f251)
-01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake] · picture of 1600 × 1200
+01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake] · picture of 1600 × 1200 · words in the picture: “Happy birthday / Alex”
 
 Moved 2 lines to Presents. Seen only by you.
 Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
@@ -355,7 +355,8 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
         "text": "Last year’s cake",
         "picture": {
           "width": 1600,
-          "height": 1200
+          "height": 1200,
+          "words": "Happy birthday\\nAlex"
         }
       }
     }

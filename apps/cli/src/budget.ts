@@ -18,7 +18,7 @@ import { draftChanges } from "./budget-drafts.ts";
 import type { Command, Root } from "./command.ts";
 import {
   budgetWords,
-  changedWords,
+  draftedWords,
   draftWords,
   dueWords,
   inCurrency,
@@ -350,9 +350,7 @@ What the Budget comes to in a month with it. Amounts are in EUR.
 In 2400 · Out 1280 (1142.50 as planned) · Left 1120 (1257.50 as planned)
 
 Changes
-01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 150 every month · next Tue 2026-12-15 · still owes 900, at 19.9% a year, paid off in 2027-06 with 56.13 more in interest
-to
-01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 300 every month · next Tue 2026-12-15 · still owes 900, at 19.9% a year, paid off in 2027-03 with 31.03 more in interest
+01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 300 every month (150 as planned) · paid off in 2027-03 with 31.03 more in interest (in 2027-06 with 56.13 as planned)
 
 Removes
 01a221a3-e98e-7a63-b8c9-e10f5d72364b  ▸ Films · 12.50 every month · next Sun 2026-12-20`,
@@ -365,9 +363,7 @@ What the Budget comes to in a month with it. Amounts are in EUR.
 In 2400 · Out 1165.83 (1142.50 as planned) · Left 1234.17 (1257.50 as planned)
 
 Changes
-01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 150 every month · next Tue 2026-12-15 · still owes 900, at 19.9% a year, paid off in 2027-06 with 56.13 more in interest
-to
-01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 40 every week, 173.33 a month · next Tue 2026-12-15 · still owes 826.74, at 19.9% a year, paid off in 2027-05 with 36.19 more in interest`,
+01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 40 every week, 173.33 a month (150 every month as planned) · still owes 826.74 (900 as planned) · paid off in 2027-05 with 36.19 more in interest (in 2027-06 with 56.13 as planned)`,
     },
   ],
   refusals: [noDraft, notConnected, shareUsedUp],
@@ -385,7 +381,7 @@ to
         titled(`What the Budget comes to in a month with it.${inCurrency(currency)}`, [
           sumsWords(sums, planned),
         ]),
-        ...changes.map(changedWords),
+        draftedWords(changes),
         changes.length === 0 && "It changes nothing.",
       ),
     };

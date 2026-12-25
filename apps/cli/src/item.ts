@@ -29,7 +29,7 @@ const search: Command = {
       answer: `01a221a3-e988-72bd-a6c3-7f19e5d04b8a  - [ ] Order the cake · Thu 2026-12-03 · in Home › Birthday party
 
 01a221a3-e984-7639-8c5d-e07b14f6a93e  ▸ Birthday party · Sat 2026-12-05, 19:00–23:00 · holds more · in Home
-01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake] · picture of 1600 × 1200`,
+01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake] · picture of 1600 × 1200 · words in the picture: “Happy birthday / Alex”`,
     },
     {
       run: "foyer item search party --limit 1",
@@ -88,7 +88,7 @@ When: Sat 2026-12-05, 19:00–23:00
 01a221a3-e988-72bd-a6c3-7f19e5d04b8a  - [ ] Order the cake · Thu 2026-12-03
 01a221a3-e991-7e87-9c10-4fb2a58d63e1  - Something **without nuts** for Alex
 01a221a3-e992-7492-b7d4-81e6f03c9a5d  Bring the [Blue scarf](item:01a221a3-e989-7f06-9b84-0d3c6ea7f251)
-01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake] · picture of 1600 × 1200`,
+01a221a3-e993-7db6-a2f8-5c097be41d36  ![Last year’s cake] · picture of 1600 × 1200 · words in the picture: “Happy birthday / Alex”`,
     },
     {
       run: "foyer item show 01a221a3-e983-7d28-a4b1-58e37c0f9d12 --json",
