@@ -137,9 +137,9 @@ describe("what's said of a connected app", () => {
   });
 
   it("is until when it stays once it's removed", () => {
-    expect(rowWords(removed, now)).toBe("Removed. It stays here until 21 January");
+    expect(rowWords(removed, now)).toBe("Removed. What it did stays until 21 January");
     expect(appWords(removed, now)).toBe(
-      "Connected on 2 December. Removed just now. It stays in the list until 21 January.",
+      "Connected on 2 December. Removed just now. What it did stays until 21 January.",
     );
   });
 

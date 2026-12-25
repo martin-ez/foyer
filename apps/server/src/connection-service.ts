@@ -74,7 +74,8 @@ export const connectionService: ServiceImpl<typeof ConnectionService> = {
     const { store, memberId } = await signedIn(context);
     const undone = await store.undoAction(memberId, connectionId, actionId);
     if (!undone) throw new ConnectError("There's no such action to undo.", Code.NotFound);
-    return { stays: "stays" in undone ? undone.stays.replace(/\.$/, "") : "" };
+    if (!("stays" in undone)) return {};
+    return { stays: undone.stays.replace(/\.$/, ""), onlyForNow: undone.onlyForNow };
   },
 };
 

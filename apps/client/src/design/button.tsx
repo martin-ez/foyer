@@ -46,6 +46,32 @@ export function Button({
   );
 }
 
+/** A button in a row of a list, whose underlined words say what it does. `label` also says to screen
+ *  readers what it does it to. */
+export function UnderlinedButton({
+  title,
+  label,
+  onPress,
+}: {
+  title: string;
+  label: string;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  return (
+    <Pressable
+      role="button"
+      aria-label={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.inRow, pressed && styles.pressed]}
+    >
+      <Words kind="button" style={styles.underlined}>
+        {title}
+      </Words>
+    </Pressable>
+  );
+}
+
 /** A button that shows a picture instead of words, which `label` says to screen readers. It's as
  *  large as a finger needs, whatever the picture's size. */
 export function PictureButton({
@@ -100,5 +126,12 @@ const useStyles = stylesFrom(({ colours, lines, radii, sizes, spacing }) => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  inRow: {
+    minWidth: sizes.touch,
+    height: sizes.touch,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  underlined: { textDecorationLine: "underline", textUnderlineOffset: 3 } as object,
   pressed: { opacity: 0.6 },
 }));

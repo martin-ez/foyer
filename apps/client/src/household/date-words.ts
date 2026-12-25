@@ -77,6 +77,13 @@ export function longDayWords(day: string): string {
   return inWords(day, words.wholeDay).replace(",", "");
 }
 
+/** A day that has passed in all its words, such as "Today", "Yesterday" or "Sunday 20 December". */
+export function pastDayWords(day: string, today: string): string {
+  const away = daysBetween(day, today);
+  if (away === 0) return "Today";
+  return away === 1 ? "Yesterday" : longDayWords(day);
+}
+
 /** A day in the words of its page's title, such as "Monday 21". */
 export function dayTitle(day: string): string {
   return `${inWords(day, words.weekday)} ${dayNumber(day)}`;

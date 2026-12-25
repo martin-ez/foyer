@@ -49,8 +49,9 @@ export type Did = { what: string; about: readonly string[] };
  *  since. */
 export type Done = { action: Action | null; about: readonly string[]; view: MemberView };
 
-/** What came of undoing an action: the action as undone, or why it stays as it is. */
-export type Undone = { action: Action } | { stays: string };
+/** What came of undoing an action: the action as undone, or why it stays as it is, and whether that's
+ *  only for now. */
+export type Undone = { action: Action } | { stays: string; onlyForNow: boolean };
 
 /** Whom a connection acts for, the days it goes by, and who reads what's said of its actions. */
 export type ConnectionActing = {
@@ -157,7 +158,9 @@ export class ConnectionActions {
         }),
       );
     } catch (error) {
-      if (error instanceof Refusal) return { stays: error.message };
+      if (error instanceof Refusal) {
+        return { stays: error.message, onlyForNow: error instanceof OnlyForNow };
+      }
       throw error;
     }
     this.#household.changed(since, making.ids);
@@ -201,9 +204,10 @@ export class ConnectionActions {
       const view = this.#view();
       const writer = this.#household.writers().get(error.lineId) ?? "";
       const name = nameOfThing(view, error.lineId);
+      const cannot = this.#as.readBy === "member" ? "can’t" : "can't";
       making.forget();
-      return refuse(
-        `${this.#who(writer, "is")} writing in ${name} now, so it can't change. Try again in a minute.`,
+      throw new OnlyForNow(
+        `${this.#who(writer, "is")} writing in ${name} now, so it ${cannot} change. Try again in a minute.`,
       );
     }
   }
@@ -216,7 +220,7 @@ export class ConnectionActions {
     const undoing = takesBack(thingsIn(was), thingsIn(left), values, today);
     const now = touched(making.view, values);
     if (!isAsLeft(was, left, now, making.view) || !undoing.isAsLeft(thingsIn(now))) {
-      refuse(this.#whyItStays(action, left, now, values));
+      throw this.#whyItStays(action, left, now, values);
     }
     making.make(undoing.changes);
     const back = touched(making.view, values);
@@ -226,22 +230,26 @@ export class ConnectionActions {
     if (!isBack) refuse(changedSince);
   }
 
-  #whyItStays(action: StoredAction, left: Touched, now: Touched, values: ChangeValue[]): string {
+  #whyItStays(action: StoredAction, left: Touched, now: Touched, values: ChangeValue[]): Refusal {
     const gone = [...left.keys()].find((key) => isThing(key) && !now.has(key));
     if (gone !== undefined) {
       const deletedBy = this.#deleterOf(gone);
-      if (deletedBy) return `${this.#who(deletedBy, "has")} deleted it since, so it stays.`;
+      if (deletedBy) {
+        return new Refusal(`${this.#who(deletedBy, "has")} deleted it since, so it stays.`);
+      }
     }
     const later = this.#laterOn(action, new Set(values.flatMap(idsChangedBy)));
     if (later) {
       const named = this.#as.readBy === "member" ? later.what : `${later.what} (${later.id})`;
-      return `It has changed since with a later action: ${named}. Undo that one first.`;
+      return new OnlyForNow(
+        `It has changed since with a later action: ${named}. Undo that one first.`,
+      );
     }
     for (const [key, row] of now) {
       if (row.case !== "tick" || isSame(row, left.get(key))) continue;
-      return `${this.#who(row.value.doneBy, "has")} ticked it since, so it stays.`;
+      return new Refusal(`${this.#who(row.value.doneBy, "has")} ticked it since, so it stays.`);
     }
-    return changedSince;
+    return new Refusal(changedSince);
   }
 
   #deleterOf(id: string): string | null {
@@ -276,6 +284,8 @@ export class ConnectionActions {
     return `${this.#view().nameOf(memberId) || "Someone"} ${does}`;
   }
 }
+
+class OnlyForNow extends Refusal {}
 
 const changedSince = "It has changed since, so it stays.";
 

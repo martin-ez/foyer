@@ -131,6 +131,8 @@ message UndoActionRequest {
 message UndoActionResponse {
   // Why it stays as it is, such as "Ana has deleted it since, so it stays", or empty once it's undone.
   string stays = 1;
+  // Whether it stays only for now, such as while someone writes there, so undoing it later could work.
+  bool only_for_now = 2;
 }
 
 // How to take back something a connection did, as the household keeps it. It's never sent.

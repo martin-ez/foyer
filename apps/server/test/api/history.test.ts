@@ -271,6 +271,18 @@ describe("an action that someone changed since", () => {
     expect(await undoLast()).toBe("member has deleted it since, so it stays.");
   });
 
+  it("says in Settings whether it stays for good", async () => {
+    const { program, sam, alexes } = household;
+    const { bread } = await party();
+    const [action] = (await program.history.list({})).actions;
+    await make(alexes, change("delete", { id: bread }));
+    const asked = { connectionId: program.connectionId, actionId: action?.id ?? "" };
+    expect(await settings(sam.token).undoAction(asked)).toMatchObject({
+      stays: "member has deleted it since, so it stays",
+      onlyForNow: false,
+    });
+  });
+
   it("goes back in part when only something else about it changed", async () => {
     const { program, alexes, sams } = household;
     const { milk } = await party();
@@ -316,7 +328,11 @@ describe("an action that someone changed since", () => {
     const { action } = await program.lines.set({ ids: [bread], text: "Rye", was: "Bread" });
     const [alexs, samsOwn] = [await OpenApp.open(alex), await OpenApp.open(sam)];
     const asked = { connectionId: program.connectionId, actionId: action?.id ?? "" };
-    const stays = async () => (await settings(sam.token).undoAction(asked)).stays;
+    const stays = async () => {
+      const { stays: why, onlyForNow } = await settings(sam.token).undoAction(asked);
+      expect(onlyForNow).toBe(true);
+      return why;
+    };
     const writing = alexs.write(bread);
     writing.type("Rye", 3);
     await vi.waitFor(async () => {
