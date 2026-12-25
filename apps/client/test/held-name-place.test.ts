@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { placeOfName, widestOn } from "../src/calendar/held-name-place";
+import { placeOfName } from "../src/calendar/held-name-place";
+import { widestOn } from "../src/frame/clear-of-sides";
 
 const screen = 390;
 const width = 180;
