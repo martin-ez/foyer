@@ -333,6 +333,41 @@ describe("undoing in a draft", () => {
     });
   });
 
+  describe("something typed with its amount, which is done in two parts", () => {
+    const typeWater = () => {
+      start("Tighter");
+      device.editor.add(device.paper("expenses"));
+      device.type("Water 30");
+      vi.advanceTimersByTime(2_000);
+      device.editor.stop();
+      const water = [...device.view.items].find(({ title }) => title === "Water");
+      expect(Number(water?.budget?.amount)).toBe(30_00);
+      return water?.id ?? "";
+    };
+
+    it("takes away all of it, and nothing else in the draft", () => {
+      start("Looser");
+      const water = typeWater();
+      device.make(...changeAmount(phone, 60_00));
+
+      device.editor.takeBack();
+
+      expect(device.found(water)).toBeUndefined();
+      expect(amountOf(phone)).toBe(60_00);
+      expect(said()).toBeUndefined();
+    });
+
+    it("changes nothing, and says so, once someone else changed its amount", () => {
+      const water = typeWater();
+      device.make(...changeAmount(water, 45_00));
+
+      device.editor.takeBack();
+
+      expect(device.found(water)).toMatchObject({ title: "Water", budget: { amount: 45_00n } });
+      expect(said()).toContain("changed since");
+    });
+  });
+
   describe("that Marta makes the plan while something moves", () => {
     let stopMoving: () => void;
 

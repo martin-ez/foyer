@@ -625,7 +625,7 @@ test("typing goes on in a line while the connection drops and comes back", {
   await expect.poll(() => changesWaiting(page), { intervals: [100] }).toBe(0);
 });
 
-test("a line closes once the connection has been lost for 10 seconds, and keeps its words", {
+test("a line closes with its toolbar once offline for 10 seconds, and keeps its words", {
   tag: oneViewport,
 }, async ({ page }) => {
   await goTo(page, "Garden");
@@ -637,6 +637,7 @@ test("a line closes once the connection has been lost for 10 seconds, and keeps 
 
   const whyNot = page.getByRole("button", { name: "Why this can’t change now" }).first();
   await expect(whyNot).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
   await whyNot.click();
   await expect(page.getByRole("status")).toContainText("You’re offline");
   await expect(page.getByText("except the pots. Or the lemon tree.")).toBeVisible();

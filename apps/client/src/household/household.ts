@@ -5,12 +5,13 @@ import { afterMoves } from "../design/stillness";
 import { Connection } from "../frame/connection";
 import { messages, named, withCurlyApostrophes } from "../frame/messages";
 import { Store } from "../frame/store";
-import { foresee } from "../sync/foresee";
 import type { Rows } from "../sync/rows";
 import type { PictureFiles, Sync, SyncState, Writer } from "../sync/sync";
 import { clock } from "./clock";
 import { changesInDraft, changesPlan, rowsWithDraft } from "./drafted";
 import { HouseholdView } from "./view";
+
+type Typed = { changes: readonly ChangeValue[]; at: number };
 
 /** The household as the pages show it, in step with `sync`. What the person does shows at once, and
  *  what comes from elsewhere waits for a move that's running, which it would make stutter. */
@@ -38,7 +39,7 @@ export class Household {
   readonly draft = new Store<string | null>(null);
   readonly #sync: Sync;
   readonly #gone = new Map<string, string>();
-  #typed: { changes: readonly ChangeValue[]; at: number } | null = null;
+  #typed: Typed | null = null;
   #bringBack: ((spaceId: string) => void) | null = null;
   #acts = 0;
   #hasNews = false;
@@ -97,16 +98,39 @@ export class Household {
    *  so and gives false, as it does for a change in an archived space. */
   make(...changes: ChangeValue[]): boolean {
     if (changes.length === 0) return true;
-    const archived = this.#archivedIn(changes);
+    if (!this.canMake(changes)) return false;
+    const all = changesFrom(this.view.get(), changes);
+    return all.length === 0 || this.act(() => this.#sync.make(...all));
+  }
+
+  /** Whether `make` would make these changes, once the household shows `view`. When it wouldn't, it
+   *  says why. */
+  canMake(changes: readonly ChangeValue[], view = this.view.get()): boolean {
+    const archived = this.#archivedIn(changes, view);
     if (archived) {
       this.#sayArchived(archived);
       return false;
     }
-    const view = this.view.get();
-    const all = view.draft ? changesInDraft(view, view.draft.id, changes) : changes;
-    const made = all.length === 0 || this.act(() => this.#sync.make(...all));
-    if (!made) messages.say(this.#offlineWords(changes));
-    return made;
+    if (this.#sync.canMake(...changesFrom(view, changes))) return true;
+    messages.say(this.#offlineWords(changes, view));
+    return false;
+  }
+
+  /** Tries changes out without making any. The function it gives takes some at a time, and says what
+   *  the household would show after those and all it took before. */
+  tryOut(): (...changes: ChangeValue[]) => HouseholdView {
+    const at = Date.now();
+    let { rows } = this.#sync.state;
+    let over = this.#typed?.changes ?? [];
+    let view = this.view.get();
+    return (...changes) => {
+      const all = changesFrom(view, changes);
+      const isOfDraft = ({ case: does }: ChangeValue) => does?.startsWith("draft") === true;
+      rows = this.#sync.foresee(rows, all.filter(isOfDraft), at);
+      over = [...over, ...all.filter((each) => !isOfDraft(each))];
+      view = this.#viewOf(rows, { changes: over, at });
+      return view;
+    };
   }
 
   /** Makes changes that add a line for a picture, whose files are sent first. */
@@ -226,8 +250,7 @@ export class Household {
   };
 
   #show() {
-    const { rows, loaded, complete, connection, waiting } = this.#sync.state;
-    const { writers, staysOpen, pictures } = this.#sync.state;
+    const { rows, loaded, complete } = this.#sync.state;
     const typed = this.#typed;
     const [draftId, { today }] = [this.draft.get(), clock.get()];
     const before = this.#shown;
@@ -236,24 +259,22 @@ export class Household {
     this.#hasNews = false;
     if (!isSame || before.today !== today) {
       this.#shown = { rows, typed, draftId, today };
-      this.view.set(this.#viewOf(rows, draftId, today));
+      this.view.set(this.#viewOf(rows, typed));
       if (draftId !== null && !this.view.get().draft) this.#draftGone(draftId);
     }
-    this.staysOpen.set(staysOpen);
-    this.connection.take(connection, waiting);
-    this.writers.set(writers);
-    this.pictures.set(pictures);
+    this.staysOpen.set(this.#sync.state.staysOpen);
+    this.connection.take(this.#sync.state.connection, this.#sync.state.waiting);
+    this.writers.set(this.#sync.state.writers);
+    this.pictures.set(this.#sync.state.pictures);
     if (!loaded) return;
     if (complete || !this.connection.online.get()) this.complete.set(true);
     if (this.complete.get() || rows.item.size > 0) this.ready.set(true);
   }
 
-  #viewOf(rows: Rows, draftId: string | null, today: string): HouseholdView {
-    const last = this.view.get();
-    const typed = this.#typed;
-    const changes = typed?.changes.map((change) => ({ change, at: typed.at })) ?? [];
+  #viewOf(rows: Rows, typed: Typed | null): HouseholdView {
+    const [last, draftId, { today }] = [this.view.get(), this.draft.get(), clock.get()];
     const laid = draftId === null ? null : rowsWithDraft(rows, draftId, today);
-    const shown = foresee(laid?.rows ?? rows, changes, this.memberId);
+    const shown = this.#sync.foresee(laid?.rows ?? rows, typed?.changes ?? [], typed?.at);
     if (!laid || draftId === null) return new HouseholdView(shown, last);
     const { marks, changes: count, dropped } = laid;
     const plan = new HouseholdView(rows, last.asPlanned);
@@ -268,19 +289,18 @@ export class Household {
     );
   }
 
-  #archivedSpaceOf(id: string): Item | null {
-    const { rows } = this.view.get();
+  #archivedSpaceOf(id: string, { rows } = this.view.get()): Item | null {
     const { spaceId = "" } = rows.item.get(id) ?? rows.line.get(id) ?? {};
     const space = rows.item.get(spaceId);
     return space?.space?.archived ? space : null;
   }
 
-  #archivedIn(changes: readonly ChangeValue[]): Item | null {
+  #archivedIn(changes: readonly ChangeValue[], view: HouseholdView): Item | null {
     for (const change of changes) {
       if (change.case === "spaceSetArchived" || change.case === "spaceSetPosition") continue;
       const { parentId = "" } = (change.value ?? {}) as { parentId?: string };
       for (const id of [parentId, ...idsChangedBy(change)]) {
-        const space = this.#archivedSpaceOf(id);
+        const space = this.#archivedSpaceOf(id, view);
         if (space) return space;
       }
     }
@@ -294,8 +314,7 @@ export class Household {
     });
   }
 
-  #offlineWords(changes: readonly ChangeValue[]): string {
-    const view = this.view.get();
+  #offlineWords(changes: readonly ChangeValue[], view: HouseholdView): string {
     if (changes.some((each) => each.case === "spaceSetShared")) return offlineSharingWords;
     return changes.some((each) => isOfBudget(each) || changesPlan(view, each))
       ? offlineBudgetWords
@@ -311,6 +330,10 @@ export const offlineBudgetWords = "You’re offline. The Budget can change once 
 /** What's said when words that are already there can't change. */
 export const offlineWords =
   "You’re offline. You can add lines, but not change the words already here";
+
+function changesFrom(view: HouseholdView, changes: readonly ChangeValue[]): ChangeValue[] {
+  return view.draft ? changesInDraft(view, view.draft.id, changes) : [...changes];
+}
 
 function isOfBudget({ case: does }: ChangeValue): boolean {
   return /^(budget|debt|draft)/.test(does ?? "");

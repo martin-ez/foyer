@@ -165,15 +165,25 @@ export class Sync {
    *  soon as they can be. Gives false, and makes none, for what needs a connection while there's
    *  none: words that were already there, the Budget's plan, and sharing a space. */
   make(...changes: ChangeValue[]): boolean {
+    if (!this.canMake(...changes)) return false;
+    this.#put(changes.map((change) => this.#sayingWhatItReplaces(change)));
+    return true;
+  }
+
+  /** Whether `make` would make these changes now. */
+  canMake(...changes: ChangeValue[]): boolean {
     const { item, line } = this.#state.rows;
     const inPlan = (id: string) =>
       item.get(id)?.budget !== undefined || (line.get(id)?.budgetKind ?? 0) !== 0;
-    const refused = changes.some((change) =>
+    return !changes.some((change) =>
       needsConnection(change, inPlan) ? !this.#isOnline() : this.#changesClosedWords(change),
     );
-    if (refused) return false;
-    this.#put(changes.map((change) => this.#sayingWhatItReplaces(change)));
-    return true;
+  }
+
+  /** What `rows` would be once these changes were made, without making them. */
+  foresee(rows: Rows, changes: readonly ChangeValue[], at = Date.now()): Rows {
+    const foreseen = changes.map((change) => ({ change, at }));
+    return foresee(rows, foreseen, this.memberId, this.#deleted);
   }
 
   /** Makes changes that add a line for a picture, whose files are sent first. */

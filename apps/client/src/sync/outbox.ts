@@ -156,8 +156,10 @@ export class Outbox {
     });
   }
 
-  /** Whether something was made on this device and the household hasn't said it has it. */
+  /** Whether something was made on this device and the household hasn't said it has it. One that was
+   *  deleted before it was sent counts, since it's made afresh when it's brought back. */
   isMaking(id: string): boolean {
+    if (this.#neverMade.has(id)) return true;
     return this.#unanswered().some(({ change: { change } }) => makes(change, id));
   }
 
