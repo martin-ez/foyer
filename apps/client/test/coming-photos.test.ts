@@ -197,6 +197,253 @@ describe("a photo that takes long to come", () => {
   });
 });
 
+describe("someone typing as a photo comes", () => {
+  const typed = () => {
+    const { text, from, typing } = device.editor.on.get() ?? {};
+    return typing && text !== undefined ? `${text.slice(0, from)}|${text.slice(from)}` : null;
+  };
+
+  it("goes on in the line they picked it from, once that has words", async () => {
+    write("The garden");
+    device.editor.add(paper);
+    pick("bed");
+    device.type("By the");
+    await comes("bed");
+    expect(typed()).toBe("By the|");
+    device.type(" wall");
+    device.editor.stop();
+    expect(page()).toEqual(["The garden", "By the wall", "(picture)"]);
+  });
+
+  it("goes on in a line that was there without words, and loses none of them", async () => {
+    write("The garden");
+    device.tap(paper, write(""));
+    pick("bed");
+    device.type("By");
+    await comes("bed");
+    expect(typed()).toBe("By|");
+    device.editor.stop();
+    expect(page()).toEqual(["The garden", "By", "(picture)"]);
+  });
+
+  it("goes on in a line that had words before they picked it", async () => {
+    device.tap(paper, write("The garden"));
+    pick("bed");
+    await comes("bed");
+    expect(typed()).toBe("The garden|");
+  });
+
+  it("goes to its caption when the line they picked it from is empty", async () => {
+    write("The garden");
+    device.editor.add(paper);
+    pick("bed");
+    await comes("bed");
+    expect(typed()).toBe("|");
+    device.type("June");
+    device.editor.stop();
+    expect(device.view.rowsIn(device.home).at(-1)).toMatchObject({ line: { text: "June" } });
+    expect(page()).toEqual(["The garden", "(picture)"]);
+  });
+
+  it("goes on in the caption of one that came before it", async () => {
+    device.tap(paper, write("The garden"));
+    pick("bed", "pots");
+    await comes("bed");
+    const bed = device.view.rowsIn(device.home).at(-1)?.id ?? "";
+    device.tap(paper, bed);
+    await comes("pots");
+    expect(device.editor.on.get()).toMatchObject({ id: bed, typing: true });
+    expect(page()).toEqual(["The garden", "(picture)", "(picture)"]);
+  });
+});
+
+describe("a page someone leaves before its photo comes", () => {
+  const goHome = () => device.places.goTo([{ id: device.home, way: "place" }]);
+  let line: string;
+
+  beforeEach(() => {
+    goHome();
+    line = write("The shed. By the wall");
+  });
+
+  function open(id: string): Paper {
+    device.editor.open({ paper, id, parentId: device.home, isTitle: false });
+    const opened = new Paper(id, id);
+    device.editor.shown(opened);
+    return opened;
+  }
+
+  async function leave(left: Paper) {
+    goHome();
+    device.editor.left(left);
+    await passes(aWhile);
+  }
+
+  it("stays a page, with the photo in it, when it was opened from a line", async () => {
+    const shed = open(line);
+    pick("bed");
+    await leave(shed);
+    expect(device.found(line)?.title).toBe("The shed.");
+    await comes("bed");
+    await passes(aWhile);
+    expect(page(shed)).toEqual(["By the wall", "(picture)"]);
+    expect(page()).toEqual(["The shed."]);
+    expect(messages.shown.get()).toBeNull();
+  });
+
+  it("is the line it was once the photo can't be added", async () => {
+    const shed = open(line);
+    pick("bed");
+    await leave(shed);
+    const { waiting } = device;
+    await comes("bed", "inCloud");
+    await passes(aWhile);
+    expect(device.found(line)).toBeUndefined();
+    expect(page()).toEqual(["The shed. By the wall"]);
+    expect(device.waiting).toBe(waiting);
+  });
+
+  it("stays while any of several photos can still come", async () => {
+    const shed = open(line);
+    pick("bed", "pots");
+    await leave(shed);
+    await comes("bed", null);
+    await passes(aWhile);
+    expect(device.found(line)).toBeDefined();
+    await comes("pots");
+    await passes(aWhile);
+    expect(page(shed)).toEqual(["By the wall", "(picture)"]);
+  });
+
+  it("stays when they open another line meanwhile", async () => {
+    const gate = write("The gate");
+    const shed = open(line);
+    pick("bed");
+    await leave(shed);
+    await leave(open(gate));
+    expect(page()).toEqual(["The shed.", "The gate"]);
+    await comes("bed");
+    expect(page(shed)).toEqual(["By the wall", "(picture)"]);
+  });
+
+  it("stays when they take back something else meanwhile", async () => {
+    device.tap(paper, line);
+    device.type(" gate");
+    device.editor.stop();
+    const shed = open(line);
+    device.type("Nails");
+    await passes(aWhile);
+    device.editor.takeBack();
+    pick("bed");
+    await leave(shed);
+    device.tap(paper, write("The wall"));
+    device.type("s");
+    device.editor.takeBack();
+    await passes(aWhile);
+    await comes("bed");
+    await passes(aWhile);
+    expect(page(shed)).toEqual(["By the wall gate", "(picture)"]);
+  });
+
+  describe("when nothing is left of what was in it", () => {
+    let shed: string;
+    let opened: Paper;
+
+    beforeEach(async () => {
+      shed = newId();
+      const value = { itemId: shed, parentId: device.home, position: place(), title: "Tools" };
+      device.make(change({ case: "itemCreate", value }));
+      opened = open(shed);
+      device.editor.add(opened);
+      device.type("Saw");
+      device.editor.type(device.editor.on.get()?.id ?? "", "", 0);
+      pick("bed");
+      await leave(opened);
+    });
+
+    it("stays a page, with the photo in it", async () => {
+      expect(device.found(shed)?.title).toBe("Tools");
+      await comes("bed");
+      await passes(aWhile);
+      expect(page(opened)).toEqual(["(picture)"]);
+    });
+
+    it("stays one when its row is left too", async () => {
+      device.tap(paper, shed);
+      device.editor.stop();
+      await comes("bed");
+      expect(page(opened)).toEqual(["(picture)"]);
+    });
+
+    it("stays one when it's a task no longer", async () => {
+      device.tap(paper, shed);
+      device.editor.makeTask(true);
+      device.editor.makeTask(false);
+      device.editor.stop();
+      await comes("bed");
+      expect(page(opened)).toEqual(["(picture)"]);
+    });
+
+    it("is text once the photo can't be added", async () => {
+      await comes("bed", null);
+      await passes(aWhile);
+      expect(device.found(shed)).toBeUndefined();
+      expect(device.line(shed)?.text).toBe("Tools");
+    });
+  });
+
+  it("stays when it's a space without a name, and goes once the photo can't be added", async () => {
+    const start = () => {
+      device.editor.addSpace();
+      const { id = "" } = device.places.place.get().trail.at(-1) ?? {};
+      const space = new Paper(id, id);
+      device.editor.shown(space);
+      return space;
+    };
+    const first = start();
+    pick("bed");
+    await leave(first);
+    await comes("bed");
+    await passes(aWhile);
+    expect(page(first)).toEqual(["(picture)"]);
+
+    const second = start();
+    pick("pots");
+    await leave(second);
+    expect(device.found(second.id)).toBeDefined();
+    await comes("pots", null);
+    await passes(aWhile);
+    expect(device.found(second.id)).toBeUndefined();
+
+    const third = start();
+    pick("gate");
+    start();
+    await comes("gate");
+    expect(page(third)).toEqual(["(picture)"]);
+  });
+
+  it("says that its photos weren't added once it's deleted", async () => {
+    const shed = open(line);
+    pick("bed", "pots", "gate");
+    await comes("bed");
+    await leave(shed);
+    device.make(change({ case: "delete", value: { id: line } }));
+    await comes("pots");
+    expect(messages.shown.get()?.words).toBe(
+      "“pots” and “gate” weren’t added, because their page is gone",
+    );
+
+    const gate = write("The gate");
+    const opened = open(gate);
+    pick("wall");
+    await leave(opened);
+    device.editor.moves.delete([gate]);
+    await comes("wall");
+    expect(messages.shown.get()?.words).toBe("“wall” wasn’t added, because its page is gone");
+    expect(page()).toEqual([]);
+  });
+});
+
 describe("several photos that take long to come", () => {
   it("each have a place, which each photo takes as it's ready", async () => {
     device.tap(paper, write("The garden"));

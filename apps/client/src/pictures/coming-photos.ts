@@ -40,6 +40,11 @@ export class ComingPhotos {
     return this.all.get().find((coming) => coming.id === id)?.spot ?? null;
   }
 
+  /** Whether any photo is on its way to this document. */
+  areFor(parentId: string): boolean {
+    return this.all.get().some(({ spot }) => spot.parentId === parentId);
+  }
+
   /** Notes the line a photo is on now. The next one goes after it, and so do those picked later for
    *  the same place. */
   landed(id: string, lineId: string) {

@@ -77,15 +77,16 @@ export class Pictures {
     if (spot) await this.add(spot, await this.#photos.pick());
   }
 
-  /** Adds the pictures in some files, each as soon as it's ready, and says which of them can't be
-   *  added. Once one takes longer than one that's on the device, the page shows where it and those
-   *  after it will be. The caret goes to the caption of one that's added alone. */
+  /** Adds the pictures in some files, each as soon as it's ready, and says which can't be added. The
+   *  page shows where those that take long will be. The caret goes to the caption of one that's added
+   *  alone, unless someone is typing by then. */
   async add(spot: Spot, files: readonly PickedFile[]) {
     const coming = this.coming.start(spot, files.length);
     try {
       await this.#addAll(coming, spot, files);
     } finally {
       this.coming.end(coming);
+      this.#editor.photosCame(spot.parentId);
     }
   }
 
@@ -93,10 +94,15 @@ export class Pictures {
     const lines: string[] = [];
     const wrong: string[] = [];
     const inCloud: string[] = [];
+    const pageless: string[] = [];
     let done: Done | null = null;
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
       const photo = await this.#prepare(coming, file);
       this.coming.next(coming);
+      if (!this.#household.view.get().item(spot.parentId)) {
+        pageless.push(...files.slice(index).map(({ name }) => name));
+        break;
+      }
       if (photo === null || photo === "inCloud") {
         (photo ? inCloud : wrong).push(file.name);
         continue;
@@ -115,7 +121,7 @@ export class Pictures {
     if (id && lines.length === 1) {
       this.#editor.writeCaption({ paper: spot.paper, id, parentId: spot.parentId, isTitle: false });
     }
-    const why = [whyWrong(wrong), whyInCloud(inCloud)].filter(Boolean);
+    const why = [whyWrong(wrong), whyInCloud(inCloud), whyPageless(pageless)].filter(Boolean);
     if (why.length > 0) messages.say(why.join(". "));
   }
 
@@ -197,6 +203,12 @@ function whyInCloud(names: readonly string[]): string {
   if (names.length === 0) return "";
   const they = names.length === 1 ? "it’s" : "they’re";
   return `${allNamed(names)} can’t be added now, because ${they} still in iCloud. Try again once you’re online`;
+}
+
+function whyPageless(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  const why = names.length === 1 ? "wasn’t added, because its" : "weren’t added, because their";
+  return `${allNamed(names)} ${why} page is gone`;
 }
 
 function allNamed([first = "", second, ...others]: readonly string[]): string {

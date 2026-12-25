@@ -48,7 +48,7 @@ final class PhotoPicker: NSObject, PHPickerViewControllerDelegate,
     guard let picked else { return }
     self.picked = nil
     let keyed = found.map { (key: UUID().uuidString, photo: $0) }
-    photos = Dictionary(uniqueKeysWithValues: keyed.map { ($0.key, $0.photo) })
+    for (key, photo) in keyed { photos[key] = photo }
     picked(keyed.map { ["key": $0.key, "name": $0.photo.suggestedName ?? "Photo"] })
   }
 }

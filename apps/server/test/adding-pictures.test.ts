@@ -32,11 +32,19 @@ describe("adding pictures", () => {
     expect(page.page).toEqual(["The garden", "(picture) The bed in June", "The wall"]);
   });
 
-  it("puts several after a line with words, in order, and stops typing", async () => {
+  it("puts several after a line with words, in order, and typing goes on there", async () => {
     const page = await pageWith("The garden", "The wall");
     page.tap("The garden");
     await page.addPictures("bed.jpg", "pots.jpg");
     expect(page.page).toEqual(["The garden", "(picture) ", "(picture) ", "The wall"]);
+    expect(page.writing).toBe("The garden|");
+  });
+
+  it("puts several in place of an empty line, and stops typing", async () => {
+    const page = await pageWith("The garden");
+    page.add();
+    await page.addPictures("bed.jpg", "pots.jpg");
+    expect(page.page).toEqual(["The garden", "(picture) ", "(picture) "]);
     expect(page.writing).toBeNull();
   });
 
@@ -111,7 +119,7 @@ describe("adding pictures", () => {
 describe("a picture's caption", () => {
   it("starts a line of text with Return, with what's after the caret", async () => {
     const page = await pageWith("The garden");
-    page.tap("The garden");
+    page.add();
     await page.addPictures("bed.jpg");
     page.type("The bed. Dig it over");
     page.editor.stop();
@@ -122,7 +130,7 @@ describe("a picture's caption", () => {
 
   it("keeps its picture whatever is erased", async () => {
     const page = await pageWith("The garden");
-    page.tap("The garden");
+    page.add();
     await page.addPictures("bed.jpg");
     page.type("A");
     page.press("Backspace", "Backspace");
