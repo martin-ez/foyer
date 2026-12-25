@@ -1,5 +1,6 @@
 import { Dimensions } from "react-native";
 import { placeAt } from "../calendar/day-grounds";
+import { clearOfSides } from "../frame/clear-of-sides";
 import { spotOf } from "../frame/drop-spots";
 import { elementUnder } from "../frame/page-pointers";
 import type { HoldHost } from "./hold";
@@ -57,7 +58,10 @@ export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<Pa
   const startedAt = leftOf(host);
   let under: PageRows | null = null;
   return {
-    placeCard: (card, { x, y }) => show(card, x + across.left * scale, y + across.below * scale),
+    placeCard: (card, { x, y }) => {
+      const sizes = { width: card.offsetWidth, screen: windowWidth() };
+      show(card, clearOfSides(x + across.left * scale, sizes), y + across.below * scale);
+    },
     scrolls: ({ y }) => {
       const isLow = y > windowHeight() - across.bottom * scale;
       return {
@@ -90,6 +94,7 @@ export function carriedAcross(host: HoldHost, from: Point, pages: ReadonlySet<Pa
 }
 
 const windowHeight = () => Dimensions.get("window").height;
+const windowWidth = () => Dimensions.get("window").width;
 
 function show(card: HTMLElement, left: number, down: number) {
   card.style.transform = `translate(${left}px, ${down}px) rotate(${leans}deg)`;

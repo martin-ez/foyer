@@ -3,9 +3,10 @@ import { type HostInstance, useWindowDimensions, View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { Words } from "../design/words";
+import { widestOn } from "../frame/clear-of-sides";
 import { useRead } from "../household/household-context";
 import type { Point } from "./grip";
-import { placeOfName, widestOn } from "./held-name-place";
+import { placeOfName } from "./held-name-place";
 import { heldOnDays, isOverDays } from "./held-on-days";
 
 let shown: { element: HTMLElement; width: number; screen: number } | null = null;
