@@ -267,6 +267,62 @@ test("the arrow keys and Space pick how something repeats, and Space from the li
   await expect(panel.getByRole("radio", { name: /^Yearly on / })).toBeChecked();
 });
 
+test("the arrow keys and Space pick a field, a day and a month of the date", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const { panel, month } = await openMonthOfDate(page);
+  await panel.getByRole("tab", { name: /^Date: / }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(panel.getByRole("tab", { name: /^Time: / })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Space");
+
+  const days = month.getByRole("gridcell");
+  await panel.getByRole("button", { name: "No date" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(month.getByRole("gridcell", { name: dayFromNow(0).long })).toBeFocused();
+  await days.nth(10).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(days.nth(18)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(days.nth(18)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Shift+Tab");
+  await expect(panel.getByRole("button", { name: "No date" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(days.nth(18)).toBeFocused();
+
+  await panel.getByRole("button", { name: /pick another month$/ }).press("Enter");
+  const months = panel.getByRole("option");
+  const below = (await months.nth(6).getAttribute("aria-label")) ?? "";
+  await months.nth(2).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(months.nth(6)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(month).toHaveAccessibleName(below);
+});
+
+test("the date stays on its field when a mouse takes over from a finger", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await openAddressOf(page, seeds);
+  await page.getByRole("button", { name: "Add a date" }).tap();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  await panel.getByRole("tab", { name: "Repeats: Never" }).tap();
+  await panel.getByRole("button", { name: "Custom" }).tap();
+  const typedWithMouse = panel.getByRole("textbox", { name: "How many weeks" });
+  await expect(panel.getByRole("button", { name: "Unit: week" })).toBeVisible();
+  await expect(typedWithMouse).toBeHidden();
+
+  await page.mouse.move(300, 300);
+  await page.mouse.move(320, 310);
+  await expect(typedWithMouse).toBeVisible();
+});
+
 test.describe("with a mouse and no touch", () => {
   test.use({ hasTouch: false, isMobile: false });
 

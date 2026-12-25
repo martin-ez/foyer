@@ -7,15 +7,15 @@ import {
   minorDigits,
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
+import { Choice, ChoiceGroup } from "../../design/choices";
 import { stylesFrom } from "../../design/design";
 import { keepsCaret } from "../../design/views";
 import { WordButton } from "../../design/word-button";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { useHousehold, useView } from "../../household/household-context";
-import { useEditor, useTypedInPanel } from "../../writing/editor-context";
+import { useEditor, useOpenInPanel, useTypedInPanel } from "../../writing/editor-context";
 import { debtOf, statementToTakeBack } from "../budget-now";
 import { rateTyped, statementDay } from "../budget-words";
 import { amountIn, amountSoFar, type Key, rateIn, rateSoFar, typedWith } from "../keypad";
@@ -44,7 +44,7 @@ export function OwedPanel({ item, currency, box }: { item: Item; currency: strin
     toTakeBack: statementToTakeBack(household.view.get(), item, today),
     all: [...household.view.get().rows.debtStatement.values()],
   }));
-  const [open, setOpen] = useState(box);
+  const [open, setOpen] = useOpenInPanel("box", box);
   const digits = minorDigits(currency);
   const press = (key: Key) => {
     const was = open === "owed" ? amountTyped(before.owed ?? 0, currency) : ratesWas(before.rate);
@@ -85,22 +85,22 @@ export function OwedPanel({ item, currency, box }: { item: Item; currency: strin
   ];
   return (
     <View style={styles.panel}>
-      <View role="tablist" style={styles.boxes}>
+      <ChoiceGroup role="tablist" style={styles.boxes}>
         {boxes.map(({ id, name, value }) => (
-          <Pressable
+          <Choice
             key={id}
-            role="tab"
-            aria-selected={open === id}
-            aria-label={`${name}: ${value}`}
             {...keepsCaret}
-            onPress={() => setOpen(id)}
+            role="tab"
+            isPicked={open === id}
+            aria-label={`${name}: ${value}`}
+            onPick={() => setOpen(id)}
             style={[styles.box, open === id && styles.openBox]}
           >
             <Words kind="detail">{name}</Words>
             <Words kind="typedOwed">{value}</Words>
-          </Pressable>
+          </Choice>
         ))}
-      </View>
+      </ChoiceGroup>
       <Keypad hasPoint={open === "rate" || digits > 0} onKey={press} />
       {before.toTakeBack ? (
         <Words kind="detail" style={styles.takeBack}>
