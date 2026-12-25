@@ -1,8 +1,8 @@
 import { headingToItem, itemToHeading } from "@foyer/shared";
 import type { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import { Pressable, View } from "react-native";
 import { stylesFrom } from "../../design/design";
 import { KindSquare } from "../../design/marks";
+import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
@@ -49,39 +49,37 @@ export function BudgetKindPanel({
   };
   const mayBeHeading = isHeading || (!hasAmount && editor.on.get()?.isTitle === false);
   return (
-    <View role="radiogroup" aria-label="Kind" style={styles.kinds}>
+    <RadioGroup name="Kind" style={styles.kinds}>
       {everyKind.map((each) => {
         const isChosen = !isHeading && each.kind === kind;
         return (
-          <Pressable
+          <Radio
             key={each.id}
-            role="radio"
-            aria-checked={isChosen}
             {...keepsCaret}
-            onPress={() => choose(each.kind)}
+            isPicked={isChosen}
+            onPick={() => choose(each.kind)}
             style={[styles.kind, isChosen && styles.chosen]}
           >
             <KindSquare hue={each.hue} size={15} />
             <Words kind="choice" tone={isChosen ? "onInk" : "ink"}>
               {each.name}
             </Words>
-          </Pressable>
+          </Radio>
         );
       })}
       {mayBeHeading ? (
-        <Pressable
-          role="radio"
-          aria-checked={isHeading}
+        <Radio
           {...keepsCaret}
-          onPress={isHeading ? () => editor.closePanel() : makeHeading}
+          isPicked={isHeading}
+          onPick={isHeading ? () => editor.closePanel() : makeHeading}
           style={[styles.kind, isHeading && styles.chosen]}
         >
           <Words kind="smallHeading" tone={isHeading ? "onInk" : "ink"}>
             Heading
           </Words>
-        </Pressable>
+        </Radio>
       ) : null}
-    </View>
+    </RadioGroup>
   );
 }
 

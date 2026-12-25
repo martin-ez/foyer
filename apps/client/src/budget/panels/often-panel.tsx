@@ -12,9 +12,10 @@ import {
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
+import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
@@ -72,7 +73,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
         ))}
       </View>
       {open === "often" ? (
-        <View role="radiogroup" aria-label={fields[0]?.name} style={styles.choices}>
+        <RadioGroup name={fields[0]?.name} style={styles.choices}>
           {budgetOftens.map((each) => (
             <Choice
               key={each}
@@ -81,7 +82,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
               onPress={() => change((now) => changeOften(now, each, today))}
             />
           ))}
-        </View>
+        </RadioGroup>
       ) : null}
       {open === "due" ? (
         <MonthPicker
@@ -94,7 +95,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
         />
       ) : null}
       {open === "paid" ? (
-        <View role="radiogroup" aria-label="Paid" style={styles.ways}>
+        <RadioGroup name="Paid" style={styles.ways}>
           <Choice
             title="By hand"
             says="It shows on Today when it’s due, and you tick it"
@@ -107,7 +108,7 @@ export function OftenPanel({ item, field, hue }: { item: Item; field: OftenField
             isChosen={!byHand}
             onPress={() => change((now) => changePaidByHand(now, false, today))}
           />
-        </View>
+        </RadioGroup>
       ) : null}
     </View>
   );
@@ -127,11 +128,10 @@ function Choice({
   const styles = useStyles();
   const tone = isChosen ? "onInk" : "ink";
   return (
-    <Pressable
-      role="radio"
-      aria-checked={isChosen}
+    <Radio
       {...keepsCaret}
-      onPress={() => isChosen || onPress()}
+      isPicked={isChosen}
+      onPick={() => isChosen || onPress()}
       style={[says ? styles.way : styles.choice, isChosen && styles.chosen]}
     >
       <Words kind={says ? "choice" : "smallChoice"} tone={tone}>
@@ -142,7 +142,7 @@ function Choice({
           {says}
         </Words>
       ) : null}
-    </Pressable>
+    </Radio>
   );
 }
 

@@ -1,9 +1,9 @@
 import { spaceColours } from "@foyer/shared";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { SpaceTab } from "../design/marks";
-import { turnsWithSpace } from "../design/views";
+import { Radio, RadioGroup } from "../design/radio";
 import { Words } from "../design/words";
 import { useEditor } from "../writing/editor-context";
 
@@ -17,27 +17,22 @@ export function ColourChoices({ spaceId, colour }: { spaceId: string; colour: Hu
   const editor = useEditor();
   const styles = useStyles();
   return (
-    <View role="radiogroup" aria-label="Colour" style={styles.colours}>
-      {spaceColours.map((each) => {
-        const choose = () => editor.setSpaceColour(spaceId, each);
-        return (
-          <Pressable
-            key={each}
-            role="radio"
-            aria-checked={each === colour}
-            onPress={choose}
-            {...turnsWithSpace(choose)}
-            style={styles.colour}
-          >
-            {each === colour ? <View style={styles.ring} /> : null}
-            <SpaceTab hue={each} size="swatch" />
-            <Words kind="underMark" numberOfLines={1}>
-              {colourName(each)}
-            </Words>
-          </Pressable>
-        );
-      })}
-    </View>
+    <RadioGroup name="Colour" style={styles.colours}>
+      {spaceColours.map((each) => (
+        <Radio
+          key={each}
+          isPicked={each === colour}
+          onPick={() => editor.setSpaceColour(spaceId, each)}
+          style={styles.colour}
+        >
+          {each === colour ? <View style={styles.ring} /> : null}
+          <SpaceTab hue={each} size="swatch" />
+          <Words kind="underMark" numberOfLines={1}>
+            {colourName(each)}
+          </Words>
+        </Radio>
+      ))}
+    </RadioGroup>
   );
 }
 

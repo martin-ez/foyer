@@ -156,7 +156,7 @@ test("a line turns into every type and back, with one tool that says which it is
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
 });
 
-test("the keyboard alone picks a type with Tab and Space, and typing goes on in the line", {
+test("the keyboard alone picks a type with an arrow and Space, and typing goes on in the line", {
   tag: oneViewport,
 }, async ({ page }) => {
   await goTo(page, "Garden");
@@ -165,7 +165,8 @@ test("the keyboard alone picks a type with Tab and Space, and typing goes on in 
   await page.getByRole("button", { name: "Type: Text" }).click();
   await expect(page.getByRole("dialog", { name: "Type" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  await expect(page.getByRole("radio", { name: "Text", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Heading", exact: true })).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: "Type: Heading" })).toBeVisible();

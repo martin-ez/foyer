@@ -8,12 +8,13 @@ import {
   ruleWords,
 } from "@foyer/shared";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
-import { type HostInstance, Pressable, View } from "react-native";
+import { type HostInstance, Pressable } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
 import { focusOn, hasFocusIn } from "../../design/focus";
 import { elementOf } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
+import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret, turnsWithSpace } from "../../design/views";
 import { Words } from "../../design/words";
 import { useOpenThing } from "../../frame/open-things";
@@ -131,26 +132,21 @@ function Choices({
   const isOwn = repeating !== null && !ready.some(({ isChosen }) => isChosen);
   const own = isOwn ? ruleWords(repeating) + endingWords(repeating.rule, today) : "custom";
   return (
-    <View role="radiogroup" aria-label="Repeats" style={styles.choices}>
+    <RadioGroup name="Repeats" style={styles.choices}>
       {[{ says: "Never", isChosen: !repeating, picked: null }, ...ready].map(
-        ({ says, isChosen, picked }) => {
-          const choose = () => isChosen || onPick(picked);
-          return (
-            <Pressable
-              key={says}
-              role="radio"
-              aria-checked={isChosen}
-              {...keepsCaret}
-              onPress={choose}
-              {...turnsWithSpace(choose)}
-              style={[styles.choice, isChosen && styles.chosen]}
-            >
-              <Words kind="button" tone={isChosen ? "onInk" : "ink"}>
-                {says}
-              </Words>
-            </Pressable>
-          );
-        },
+        ({ says, isChosen, picked }) => (
+          <Radio
+            key={says}
+            {...keepsCaret}
+            isPicked={isChosen}
+            onPick={() => isChosen || onPick(picked)}
+            style={[styles.choice, isChosen && styles.chosen]}
+          >
+            <Words kind="button" tone={isChosen ? "onInk" : "ink"}>
+              {says}
+            </Words>
+          </Radio>
+        ),
       )}
       <Pressable
         {...(isOwn
@@ -170,7 +166,7 @@ function Choices({
         </Words>
         <Picture icon="next" size={16} line="strong" tone={isOwn ? "onInk" : "ink"} />
       </Pressable>
-    </View>
+    </RadioGroup>
   );
 }
 
