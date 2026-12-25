@@ -89,11 +89,10 @@ export function hang(canvas: HTMLCanvasElement, what: Hung, soaks = false): void
 /** Takes the painting on `canvas` down, and keeps it for a while in case it's hung again. */
 export function takeDown(canvas: HTMLCanvasElement): void {
   if (canvas.parentElement) sizes?.unobserve(canvas.parentElement);
-  const isWhole = hung.get(canvas)?.only === undefined;
-  const key = isUnsharp(canvas) ? undefined : painted.get(canvas);
+  const key = keyToKeep(canvas);
   hung.delete(canvas);
   forget(canvas);
-  if (!key || !isWhole) return;
+  if (!key) return;
   shelf.keep(key, canvas);
   queueMicrotask(() => {
     if (!canvas.isConnected) canvas.remove();
@@ -189,8 +188,21 @@ function showAt(view: Element, points: { width: number; height: number }): void 
     density: pixels,
   };
   if (placeOf(before) === placeOf(wanted)) return;
+  keepForSizeItHas(canvas);
   hung.set(canvas, wanted);
   showNow(canvas, wanted);
+}
+
+function keepForSizeItHas(canvas: HTMLCanvasElement): void {
+  const key = keyToKeep(canvas);
+  if (!key) return;
+  const kept = shelf.look(key);
+  if (!kept || kept.width < canvas.width) shelf.keep(key, copyOf(canvas));
+}
+
+function keyToKeep(canvas: HTMLCanvasElement): string | undefined {
+  const isWhole = hung.get(canvas)?.only === undefined;
+  return isWhole && !isUnsharp(canvas) ? painted.get(canvas) : undefined;
 }
 
 function density(): number {
@@ -317,11 +329,7 @@ function paintFirstAndAlike(
 
 function soak(canvas: HTMLCanvasElement, overBefore: boolean): void {
   stopSoaking(canvas);
-  let before: HTMLCanvasElement | null = null;
-  if (overBefore && canvas.width > 0) {
-    before = document.createElement("canvas");
-    copy(wholeOf(canvas), before, { ...wholeOf(canvas), density: 1 });
-  }
+  const before = overBefore && canvas.width > 0 ? copyOf(canvas) : null;
   const still = holdMoving();
   setTimeout(still, paces.soak.duration);
   soaking.set(canvas, { since: performance.now(), before, still });
@@ -409,6 +417,12 @@ function paintTo(
 
 function wholeOf(canvas: HTMLCanvasElement): PartOfCanvas {
   return { canvas, top: 0, width: canvas.width, height: canvas.height };
+}
+
+function copyOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const copied = document.createElement("canvas");
+  copy(wholeOf(canvas), copied, { ...wholeOf(canvas), density: 1 });
+  return copied;
 }
 
 function copy(

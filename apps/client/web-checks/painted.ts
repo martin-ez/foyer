@@ -5,6 +5,8 @@ import { edgesOf } from "./app";
  *  GPU may paint the same picture more or less sharply. */
 export const visible = 10;
 
+const longestToPaint = 20_000;
+
 type Part = { width?: number; height?: number };
 
 /** A picture of the top of the page someone is on, or of a part of it from its left. */
@@ -16,11 +18,17 @@ export async function topOf(page: Page, { width, height = 80 }: Part = {}): Prom
 
 /** Waits until there's paint wherever the page has room for it. */
 export async function untilPainted(page: Page) {
-  await page.waitForFunction(() => {
-    const blank = document.createElement("canvas").toDataURL();
+  const isAllPainted = () => {
     const canvases = [...document.querySelectorAll("canvas")];
-    return canvases.length > 0 && canvases.every((canvas) => canvas.toDataURL() !== blank);
-  });
+    const isPainted = (canvas: HTMLCanvasElement) => {
+      const blank = document.createElement("canvas");
+      blank.width = canvas.width;
+      blank.height = canvas.height;
+      return canvas.toDataURL() !== blank.toDataURL();
+    };
+    return canvases.length > 0 && canvases.every(isPainted);
+  };
+  await page.waitForFunction(isAllPainted, undefined, { timeout: longestToPaint });
 }
 
 /** Waits until the grain of the paper is as sharp as the screen, in place of what Foyer opens with. */
