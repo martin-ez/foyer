@@ -12,7 +12,7 @@ export const topics: readonly Topic[] = [
 - Check who sees something before you repeat it. “Only you see it” means the others in the household don't, and may not be meant to, as with a present.
 - What your member can't see answers as if it didn't exist, and a link to it reads “Something private”. Say you didn't find it, not that it's hidden.
 - What you write, change or tick shows to the others as your member's own doing. Do what you were asked, and ask before you go further, above all before deleting something you didn't make.
-- Check where something goes before you write it. What's in a shared space is seen by everyone at once, and every answer to adding or moving something says who sees it.
+- Check where something goes before you write it. What's in a shared space or in the Budget is seen by everyone at once. The answer to adding or moving an item, a line or a space says who sees it.
 - People may be writing in the same document. Change the lines you mean to, rather than deleting and writing a document again. When someone is writing in a line, leave it to them. Words that stop halfway may be theirs, still being written: add a line beside them, rather than finish them.
 - The Budget's plan counts for everyone, so try changes out in a draft, and leave it to people to make it the plan: foyer budget says how.
 - You can't share a space by yourself. foyer space share gives a link where your member confirms it: hand it over, and don't open it for them.

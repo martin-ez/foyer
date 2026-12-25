@@ -6,10 +6,9 @@ import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 import "google/protobuf/timestamp.proto";
 
-// Works with the Budget: what the household earns, spends and owes, which everyone in it sees and
-// changes. Amounts are in the household's currency, as decimals such as "1250" or "12.50". Its calls
-// take a connection's key and fail as AuthService says. Those that change something are actions, as
-// Action says. Those with a `draft_id` do it in that open draft, and leave the plan as it is.
+// Works with the Budget: what the household earns, spends and owes. Amounts are decimals in its
+// currency, such as "12.50". Calls take a connection's key, fail as AuthService says and make changes
+// as Action says. Those with a `draft_id` make them in that open draft, and leave the plan as it is.
 service BudgetService {
   // Returns the plan as it is today, or with a draft laid over it. Fails as not found for a draft
   // that doesn't exist or isn't open any more.
@@ -458,7 +457,10 @@ message RevertDraftChangeRequest {
 
 message RevertDraftChangeResponse {
   Action action = 1;
-  BudgetNow budget = 2;
+  // The item or heading it was about, as the draft has it now. None when only the draft had it, or
+  // when it was a line inside an item.
+  BudgetRow row = 2;
+  BudgetNow budget = 3;
 }
 
 message ApplyDraftRequest {

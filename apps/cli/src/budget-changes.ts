@@ -220,7 +220,11 @@ const set: Command = {
     { name: "name", value: "name", does: "What to call it. It needs --was." },
     { name: "was", value: "name", does: "Its name when you read it, with --name." },
     kindOption,
-    ...valueOptions,
+    ...valueOptions.map((option) =>
+      option.name === "every"
+        ? { ...option, does: `${option.does} The amount stays unless you give a new one.` }
+        : option,
+    ),
     inDraft,
   ],
   examples: [

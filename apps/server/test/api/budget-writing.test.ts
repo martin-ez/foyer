@@ -362,7 +362,8 @@ describe("a draft of the Budget", () => {
     });
     expect(kept.action?.what).toBe("Took the statement of “Card” out of the draft “Cheaper”");
     expect(kept.budget?.draft?.changes).toBe(2);
-    const { budget: now } = await budget.revertDraftChange({ id: draftId, targetId: rent });
+    const { budget: now, row } = await budget.revertDraftChange({ id: draftId, targetId: rent });
+    expect(row).toMatchObject({ monthly: "900" });
     expect(now?.draft?.changes).toBe(1);
     expect(sumsIn(now).out).toBe("1200");
 
@@ -419,50 +420,77 @@ describe("a draft of the Budget", () => {
       return { plan: await plan(), open };
     };
 
-    it("puts back whatever an action did to the plan or a draft", async () => {
-      const fun = await added({ name: "Fun", kind: EXPENSE, heading: true });
-      await added({ name: "Films", amount: "12", beside: { case: "after", value: fun } });
-      const gym = await added({ name: "Gym", kind: EXPENSE, amount: "30", draftId });
-      await budget.set({ id: rent, amount: "850", draftId });
-      await budget.addStatement({ itemId: card, balance: "700", draftId });
-      pass(1000);
-      const [statement] = (await budget.listStatements({ itemId: card })).statements;
-      const things = [
-        () => budget.add({ name: "Water", kind: EXPENSE, amount: "9", byHand: true }),
-        () => budget.set({ id: rent, amount: "1", kind: BUDGET, name: "Flat", was: "Rent" }),
-        () => budget.set({ id: rent, often: BudgetOften.YEARLY, due: "2055-02-03", byHand: true }),
-        () => budget.move({ ids: [fun], kind: SUBSCRIPTION }),
-        () => budget.delete({ ids: [fun, card] }),
-        () => budget.addStatement({ itemId: card, balance: "5" }),
-        () => budget.deleteStatement({ id: statement?.id ?? "" }),
-        () => budget.add({ name: "Water", kind: EXPENSE, amount: "9", draftId }),
-        () => budget.set({ id: gym, amount: "1", draftId }),
-        () => budget.set({ id: rent, amount: "", name: "Flat", was: "Rent", draftId }),
-        () => budget.move({ ids: [fun], kind: SUBSCRIPTION, draftId }),
-        () => budget.delete({ ids: [gym, salary, rent], draftId }),
-        () => budget.addStatement({ itemId: card, balance: "5", draftId }),
-        () => budget.revertDraftChange({ id: draftId, targetId: rent }),
-        () => budget.revertDraftChange({ id: draftId, targetId: card, onlyStatement: true }),
-        () => budget.renameDraft({ id: draftId, name: "Leaner" }),
-        () => budget.createDraft({ name: "Another" }),
+    describe("an action", () => {
+      let fun: string;
+      let gym: string;
+      let statement: string;
+
+      beforeEach(async () => {
+        fun = await added({ name: "Fun", kind: EXPENSE, heading: true });
+        await added({ name: "Films", amount: "12", beside: { case: "after", value: fun } });
+        gym = await added({ name: "Gym", kind: EXPENSE, amount: "30", draftId });
+        await budget.set({ id: rent, amount: "850", draftId });
+        await budget.addStatement({ itemId: card, balance: "700", draftId });
+        statement = (await budget.listStatements({ itemId: card })).statements[0]?.id ?? "";
+        pass(1000);
+      });
+
+      const seen = async () => {
+        const { plan: now, open } = await everything();
+        return {
+          sums: now?.sums,
+          rows: now?.sections.flatMap(({ rows }) => rows.map(wordsOf)),
+          drafts: open.map(({ name, sums }) => ({ name, sums })),
+        };
+      };
+
+      const water = { name: "Water", kind: EXPENSE, amount: "9" };
+      const flat = { name: "Flat", was: "Rent" };
+      const acts: [string, () => Promise<{ action?: object | undefined }>][] = [
+        ["adds to the plan", () => budget.add({ ...water, byHand: true })],
+        [
+          "makes a bill a budget",
+          () => budget.set({ id: rent, amount: "1", kind: BUDGET, ...flat }),
+        ],
+        [
+          "changes when a bill comes",
+          () =>
+            budget.set({ id: rent, often: BudgetOften.YEARLY, due: "2055-02-03", byHand: true }),
+        ],
+        ["moves a heading", () => budget.move({ ids: [fun], kind: SUBSCRIPTION })],
+        ["deletes from the plan", () => budget.delete({ ids: [fun, card] })],
+        ["adds a statement", () => budget.addStatement({ itemId: card, balance: "5" })],
+        ["deletes a statement", () => budget.deleteStatement({ id: statement })],
+        ["adds to a draft", () => budget.add({ ...water, draftId })],
+        ["changes what a draft adds", () => budget.set({ id: gym, amount: "1", draftId })],
+        ["renames in a draft", () => budget.set({ id: rent, amount: "", ...flat, draftId })],
+        ["moves in a draft", () => budget.move({ ids: [fun], kind: SUBSCRIPTION, draftId })],
+        ["deletes in a draft", () => budget.delete({ ids: [gym, salary, rent], draftId })],
+        [
+          "adds a statement to a draft",
+          () => budget.addStatement({ itemId: card, balance: "5", draftId }),
+        ],
+        [
+          "takes a change out of a draft",
+          () => budget.revertDraftChange({ id: draftId, targetId: rent }),
+        ],
+        [
+          "takes a statement out of a draft",
+          () => budget.revertDraftChange({ id: draftId, targetId: card, onlyStatement: true }),
+        ],
+        ["renames a draft", () => budget.renameDraft({ id: draftId, name: "Leaner" })],
+        ["starts a draft", () => budget.createDraft({ name: "Another" })],
       ];
-      const before = await everything();
-      for (const [index, act] of things.entries()) {
+
+      it.each(acts)("that %s is put back", async (_, act) => {
+        const [before, beforeSeen] = [await everything(), await seen()];
+        expect((await act()).action).toBeDefined();
+        expect(await everything()).not.toEqual(before);
         pass(1000);
-        expect((await act()).action, `action ${index}`).toBeDefined();
-        expect(await everything(), `after action ${index}`).not.toEqual(before);
-        pass(1000);
-        expect(await undoLast(program), `undoing action ${index}`).toBeNull();
-        const { open, plan: now } = await everything();
-        expect(now?.sums, `the plan's sums after action ${index}`).toEqual(before.plan?.sums);
-        expect(
-          now?.sections.flatMap(({ rows }) => rows.map(wordsOf)),
-          `after undoing action ${index}`,
-        ).toEqual(before.plan?.sections.flatMap(({ rows }) => rows.map(wordsOf)));
-        expect(open.map(({ name, sums }) => ({ name, sums }))).toEqual(
-          before.open.map(({ name, sums }) => ({ name, sums })),
-        );
-      }
+
+        expect(await undoLast(program)).toBeNull();
+        expect(await seen()).toEqual(beforeSeen);
+      });
     });
 
     it("brings back a draft that was thrown away", async () => {

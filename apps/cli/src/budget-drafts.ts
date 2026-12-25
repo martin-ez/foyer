@@ -12,7 +12,7 @@ import type {
 } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
 import { act, changeWords } from "./changing.ts";
 import type { Command, Taken } from "./command.ts";
-import { draftWords, nowWords, planWords } from "./describe-budget.ts";
+import { draftWords, nowWords, planWords, rowWords } from "./describe-budget.ts";
 import { sections, titled } from "./describe-items.ts";
 import { mistyped, said, textIn } from "./options.ts";
 import { noDraft, notConnected, shareUsedUp } from "./refusals.ts";
@@ -41,7 +41,7 @@ const create: Command = {
 What a month comes to with the draft “A cheaper month”, which changes nothing yet. Amounts are in EUR.
 In 2400 · Out 1142.50 · Left 1257.50
 
-Started the draft “A cheaper month”.
+Started the draft “A cheaper month”. Seen by everyone in the household.
 Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
     },
     {
@@ -51,7 +51,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
 What a month comes to with the draft “Back to before”, which now makes 1 change. Amounts are in EUR.
 In 2400 · Out 1112.50 (1142.50 as planned) · Left 1287.50 (1257.50 as planned)
 
-Started the draft “Back to before”.
+Started the draft “Back to before”. Seen by everyone in the household.
 Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
     },
   ],
@@ -76,7 +76,9 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
     const { draft = {} } = json.budget ?? {};
     return {
       json,
-      text: changeWords(sections(draftWords(draft), nowWords(json.budget)), json.action),
+      text: changeWords(sections(draftWords(draft), nowWords(json.budget)), json.action, {
+        shared: true,
+      }),
     };
   },
 };
@@ -145,7 +147,9 @@ const revert: Command = {
   examples: [
     {
       run: "foyer budget draft revert 01a221a3-e997-7b25-8c07-6e94d1a3f50b --change 01a221a3-e98e-7a63-b8c9-e10f5d72364b",
-      answer: `What a month comes to with the draft “Pay the card off sooner”, which now makes 1 change. Amounts are in EUR.
+      answer: `01a221a3-e98e-7a63-b8c9-e10f5d72364b  ▸ Films · 12.50 every month · next Sun 2026-12-20
+
+What a month comes to with the draft “Pay the card off sooner”, which now makes 1 change. Amounts are in EUR.
 In 2400 · Out 1292.50 (1142.50 as planned) · Left 1107.50 (1257.50 as planned)
 
 Took the change to “Films” out of the draft “Pay the card off sooner”.
@@ -153,7 +157,9 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     },
     {
       run: "foyer budget draft revert 01a221a3-e999-7a47-b3e2-07d81f5c94a6 --change 01a221a3-e98d-77f1-9d06-2ce84b7fa539 --statement",
-      answer: `What a month comes to with the draft “Pay the card every week”, which now makes 1 change. Amounts are in EUR.
+      answer: `01a221a3-e98d-77f1-9d06-2ce84b7fa539  ▸ Credit card · 40 every week, 173.33 a month · next Tue 2026-12-15 · still owes 826.74, at 19.9% a year, paid off in 2027-05 with 36.19 more in interest · the draft changes it
+
+What a month comes to with the draft “Pay the card every week”, which now makes 1 change. Amounts are in EUR.
 In 2400 · Out 1165.83 (1142.50 as planned) · Left 1234.17 (1257.50 as planned)
 
 Took the statement of “Credit card” out of the draft “Pay the card every week”.
@@ -184,7 +190,8 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     const json = await act<RevertDraftChangeResponseJson>(on, method, asked, {
       not_found: "foyer budget draft show --help",
     });
-    return { json, text: changeWords(nowWords(json.budget), json.action) };
+    const now = json.row && rowWords(json.row);
+    return { json, text: changeWords(sections(now, nowWords(json.budget)), json.action) };
   },
 };
 

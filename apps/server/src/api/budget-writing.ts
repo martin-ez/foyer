@@ -57,7 +57,7 @@ import { counted, nameOf, quoted } from "./naming";
 
 type Writing = Omit<
   Answers<typeof BudgetService>,
-  "get" | "listStatements" | "listDrafts" | "getDraft" | "listPlans" | "getPlan"
+  "get" | "listDue" | "listStatements" | "listDrafts" | "getDraft" | "listPlans" | "getPlan"
 >;
 
 /** How the household answers the calls of `BudgetService` that change something. */
@@ -280,7 +280,7 @@ export const budgetWriting: Writing = {
       const took = onlyStatement ? `the statement of ${name}` : `the change to ${name}`;
       return { what: `Took ${took} out of the draft ${quoted(draft.name)}`, about: [draftId] };
     });
-    return { ...describeAction(action), ...rowAndBudget(view, draftId, []) };
+    return { ...describeAction(action), ...rowAndBudget(view, draftId, [targetId]) };
   },
 
   applyDraft({ actionId, id: draftId }, { actions }) {

@@ -5,10 +5,9 @@ package foyer.api.v1;
 import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 
-// Works with spaces, the places at the top that hold everything else. Its calls take a connection's
-// key and fail as AuthService says. Those that change something are actions, as Action says. Those
-// that name a space take it as SpaceServiceGetRequest.space says, and fail as Get does. The Inbox and
-// the Budget can't change, but for the Budget's colour.
+// Works with spaces, which hold everything else. Calls take a connection's key, fail as AuthService
+// says and make changes as Action says. They name a space as SpaceServiceGetRequest.space says, and
+// fail as Get does. The Inbox and the Budget can't change, but for the Budget's colour.
 service SpaceService {
   // Returns the member's spaces: the Inbox, those people made in the member's own order, and the
   // Budget, or only the archived ones.

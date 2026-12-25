@@ -55,7 +55,7 @@ const add: Command = {
       answer: `01a221a3-fd21-7b94-9d0e-58c3f6a17e42  ▸ Garden · only you see it · terracotta
 
 Made the space “Garden”. Seen only by you.
-Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
+It can't be undone, since a space is never deleted. Put it away with foyer space archive.`,
     },
     {
       run: 'foyer space add "Summer trip" --colour teal --icon tent --json',
@@ -94,7 +94,8 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
     const json = await act<SpaceServiceAddResponseJson>(on, "SpaceService/Add", asked, {
       invalid_argument: "foyer space add --help",
     });
-    return { json, text: changeWords(changedSpace(json.space), json.action, json.space ?? {}) };
+    const made = `${json.action?.what}. Seen only by you.\nIt can't be undone, since a space is never deleted. Put it away with foyer space archive.`;
+    return { json, text: sections(changedSpace(json.space), made) };
   },
 };
 
@@ -244,13 +245,13 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 
 const share: Command = {
   name: "share",
-  does: "Asks to share a space with everyone in the household, which you then confirm in Foyer.",
+  does: "Asks to share a space with everyone in the household, for good, which you then confirm in Foyer.",
   takes: taken,
   options: [],
   examples: [
     {
       run: "foyer space share Presents",
-      answer: `Nobody else sees “Presents” yet. Foyer asks its owner here whether to share it:
+      answer: `Nobody else sees “Presents” yet. Its owner can share it here, and once shared, it stays shared:
 https://foyer.example/01a221a3-e981-74c7-8f13-a2d95b60e4c8?share`,
     },
     {
@@ -286,7 +287,7 @@ https://foyer.example/01a221a3-e981-74c7-8f13-a2d95b60e4c8?share`,
     const { title } = json.space ?? {};
     return {
       json,
-      text: `Nobody else sees “${title}” yet. Foyer asks its owner here whether to share it:\n${json.address}`,
+      text: `Nobody else sees “${title}” yet. Its owner can share it here, and once shared, it stays shared:\n${json.address}`,
     };
   },
 };
