@@ -7,12 +7,15 @@ import type {
   DraftChangeJson,
   DraftJson,
   DraftMarkJson,
+  DueDateJson,
   EarlierPlanJson,
   GetDraftRequestJson,
   GetDraftResponseJson,
   GetPlanRequestJson,
   GetPlanResponseJson,
   ListDraftsResponseJson,
+  ListDueRequestJson,
+  ListDueResponseJson,
   ListPlansResponseJson,
   ListStatementsRequestJson,
   ListStatementsResponseJson,
@@ -27,6 +30,7 @@ import {
   detailed,
   itemMark,
   lineWords,
+  noAmount,
   noName,
   rowsWords,
   sections,
@@ -108,6 +112,117 @@ Subscriptions: 0 a month
     const { budget = {}, draft: laid, planned } = json;
     const over = laid && `With the draft “${laid.name}” over the plan, which it hasn't changed.`;
     return { json, text: sections(over, budgetWords(budget, planned)) };
+  },
+};
+
+const due: Command = {
+  name: "due",
+  does: "Lists what the plan has going out between two days, by date, and what it comes to.",
+  options: [
+    {
+      name: "from",
+      value: "day",
+      does: "The first day, as in 2026-12-24. It's today if left out.",
+    },
+    {
+      name: "to",
+      value: "day",
+      does: "The last day, at most a year after the first, and 14 days after it if left out.",
+    },
+    {
+      name: "kind",
+      value: "kind",
+      oneOf: Object.keys(kinds).filter((kind) => kind !== "budget"),
+      does: "Lists only one kind: expense, debt or subscription, or income, for what comes in.",
+    },
+  ],
+  examples: [
+    {
+      run: "foyer budget due",
+      answer: `Due from Wed 2026-12-02 to Wed 2026-12-16. Amounts are in EUR.
+
+Sat 2026-12-05  Rent         980  by hand
+Tue 2026-12-15  Credit card  150  automatic
+
+Goes out: 1130`,
+    },
+    {
+      run: "foyer budget due --from 2026-12-20 --to 2027-01-20",
+      answer: `Due from Sun 2026-12-20 to Wed 2027-01-20. Amounts are in EUR.
+
+Sun 2026-12-20  Films        12.50  automatic
+Tue 2027-01-05  Rent         980    by hand
+Fri 2027-01-15  Credit card  150    automatic
+Wed 2027-01-20  Films        12.50  automatic
+
+Goes out: 1155`,
+    },
+    {
+      run: "foyer budget due --kind income --from 2026-12-20 --json",
+      answer: `{
+  "from": "2026-12-20",
+  "to": "2027-01-03",
+  "currency": "EUR",
+  "dates": [
+    {
+      "item": {
+        "id": "01a221a3-e98b-7c9a-a15e-46d80f3b7e29",
+        "title": "Pay",
+        "in": [
+          {
+            "id": "019ae0f4-6bfe-7946-8c31-e60a5f27b9d4",
+            "title": "Budget"
+          }
+        ],
+        "shared": true,
+        "when": {
+          "starts": "2026-12-31"
+        },
+        "repeat": {
+          "rule": "FREQ=MONTHLY",
+          "words": "every month"
+        },
+        "occurrence": "2026-12-31",
+        "budget": {
+          "kind": "BUDGET_KIND_INCOME",
+          "amount": "2400",
+          "monthly": "2400"
+        }
+      }
+    }
+  ],
+  "sum": "2400"
+}`,
+    },
+  ],
+  refusals: [
+    {
+      when: "A day isn't one, the last is before the first, or they're more than a year apart",
+      whatToDo: "Write each as in 2026-12-24. foyer calendar today says which day it is.",
+    },
+    notConnected,
+    shareUsedUp,
+  ],
+  related: ["budget show", "calendar today", "item tick"],
+  async run({ from, to, kind }, on) {
+    const asked = {
+      from: typeof from === "string" ? from : "",
+      to: typeof to === "string" ? to : "",
+      kind: kinds[kind as keyof typeof kinds] ?? "BUDGET_KIND_UNSPECIFIED",
+    } satisfies ListDueRequestJson;
+    const json = await call<ListDueResponseJson>(on, "BudgetService/ListDue", asked, {
+      invalid_argument: "foyer budget due --help",
+    });
+    const { from: first = "", to: last = "", currency, dates = [], sum } = json;
+    const isIncome = kind === "income";
+    return {
+      json,
+      text: sections(
+        `Due from ${dayWords(first)} to ${dayWords(last)}.${inCurrency(currency)}`,
+        dates.length > 0 ? dueWords(dates) : `Nothing ${isIncome ? "comes in" : "goes out"} then.`,
+        dates.length > 0 && `${isIncome ? "Comes in" : "Goes out"}: ${sum}`,
+      ),
+    };
   },
 };
 
@@ -420,6 +535,8 @@ export const budget: Root = {
 
 Each has an amount and how often it comes, and the sums are what it all comes to in a month. A bill with a box is paid by hand, and ticked once it is. The others are paid by themselves.
 
+foyer budget due lists each time something goes out between two days, by date, and with --kind income, what comes in. It goes by the plan as it is now, for days gone by too. Budgets have no date, so they're never there. A bill paid by hand stays on the day it was due until it's ticked, so a late one shows only if you ask from that day or before. A debt that's paid off shows only if it's paid by hand, and isn't in the sum. With --json, each has its id, which foyer item tick takes.
+
 A debt's statements say what it owed on a day. What it owes now is worked out from the last one and the payments since. When it will be paid off, and with how much more interest, is if the payments go on as they are and nothing new is owed.
 
 A draft tries out changes without touching the plan, until someone makes it the plan. The plan before is then kept, as an earlier plan.
@@ -427,7 +544,7 @@ A draft tries out changes without touching the plan, until someone makes it the 
 The usual order: see the plan with foyer budget show, then what's being tried out with foyer budget draft list and foyer budget draft show, and what it would come to with foyer budget show --draft <id>.
 
 Everything in it is also an item, so foyer item show <id> opens what someone wrote about it.`,
-  commands: [show, statementList, draftList, draftShow, planList, planShow],
+  commands: [show, due, statementList, draftList, draftShow, planList, planShow],
 };
 
 const kindNames: Record<BudgetKindJson, string> = {
@@ -474,6 +591,28 @@ function rowWords({ item, heading, monthly, mark }: BudgetRowJson): string {
     ),
   );
 }
+
+function dueWords(dates: readonly DueDateJson[]): string {
+  const rows = dates.map(({ item = {}, paidOff }) => {
+    const { title, when, late, done, budget = {} } = item;
+    const how = detailed(
+      budget.kind !== "BUDGET_KIND_INCOME" && (budget.byHand ? "by hand" : "automatic"),
+      late && "late",
+      done && `done by ${done.by}`,
+      paidOff && "paid off, so not in the sum",
+    );
+    return [dayWords(when?.starts ?? ""), title || noName, budget.amount || noAmount(budget), how];
+  });
+  const widthOf = (column: number) => Math.max(...rows.map((row) => row[column]?.length ?? 0));
+  const [days, titles, amounts] = [widthOf(0), Math.min(widthOf(1), longestTitle), widthOf(2)];
+  return rows
+    .map(([day = "", title = "", amount = "", how = ""]) =>
+      [day.padEnd(days), title.padEnd(titles), amount.padEnd(amounts), how].join("  ").trimEnd(),
+    )
+    .join("\n");
+}
+
+const longestTitle = 40;
 
 function sumsWords(sums: BudgetSumsJson, planned?: BudgetSumsJson): string {
   const each = (name: string, sum = "", before = sum) =>

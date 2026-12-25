@@ -12,6 +12,9 @@ service BudgetService {
   // Returns the plan as it is today, or with a draft laid over it. Fails as not found for a draft
   // that doesn't exist or isn't open any more.
   rpc Get(BudgetServiceGetRequest) returns (BudgetServiceGetResponse);
+  // Returns each time something in the plan is due from a day to another, and what that comes to. Fails
+  // as an invalid argument for a day that isn't one, a last day before the first, or more than a year.
+  rpc ListDue(ListDueRequest) returns (ListDueResponse);
   // Returns what a debt owes, and its statements. Fails as not found for something that isn't there,
   // and as a failed precondition for something that isn't a debt.
   rpc ListStatements(ListStatementsRequest) returns (ListStatementsResponse);
@@ -104,6 +107,38 @@ message Draft {
   int32 changes = 5;
   // How many of its changes do nothing any more, because what they were to is gone from the plan.
   int32 dropped = 6;
+}
+
+message ListDueRequest {
+  // The first day, such as "2026-12-22", or empty for today.
+  string from = 1;
+  // The last day, at most a year after the first, or empty for two weeks after it.
+  string to = 2;
+  // The one kind to return, or unspecified for all that goes out: every kind but income. A budget has
+  // no date, so it's never due.
+  BudgetKind kind = 3;
+}
+
+message ListDueResponse {
+  // The first day and the last.
+  string from = 1;
+  string to = 2;
+  // The household's currency, as Budget.currency describes.
+  string currency = 3;
+  // By date, and on the same day in the order the Budget shows them. Something that comes several
+  // times is there for each.
+  repeated DueDate dates = 4;
+  // What they come to together.
+  string sum = 5;
+}
+
+// A date that something in the Budget is due on.
+message DueDate {
+  // The item on that date, with its tick once it's paid by hand.
+  Item item = 1;
+  // Whether it's a debt that's paid off before that month, which adds nothing to the sum. One that's
+  // paid automatically isn't returned any more then.
+  bool paid_off = 2;
 }
 
 message ListStatementsRequest {

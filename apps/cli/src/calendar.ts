@@ -336,7 +336,7 @@ export const calendar: Root = {
   does: "Says what's on today, or on any day, week or month.",
   about: `The calendar has the tasks, events and pages with a date that you see in Foyer, whichever space they're in, and the other Google calendars you chose to show.
 
-Of the Budget, it only has the bills that someone pays by hand, which are tasks. Those paid by themselves, and what comes in, are in foyer budget show, with the next date of each.
+Of the Budget, it only has the bills that someone pays by hand, which are tasks. Those paid by themselves are in foyer budget due too, by date, and with --kind income, so is what comes in.
 
 A late task is in foyer calendar today, and on the day it was for. What's ticked today stays in foyer calendar today until the day ends, whichever day it was for.
 
