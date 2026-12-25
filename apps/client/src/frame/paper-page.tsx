@@ -1,4 +1,4 @@
-import { type ReactNode, use, useCallback, useRef, useState } from "react";
+import { type ReactNode, use, useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   type HostInstance,
   type NativeScrollEvent,
@@ -24,7 +24,7 @@ import { Bar } from "./bar";
 import { useColumn } from "./column";
 import { useCovered, useCoveredByMessage } from "./covered";
 import { PagePartsContext, useFading, usePart } from "./parts";
-import { Store } from "./store";
+import { Store, useStore } from "./store";
 import { TickButton } from "./tick-button";
 import { TopOfPage } from "./top-of-page";
 
@@ -279,9 +279,18 @@ export function Page({
     [parts],
   );
   const goneAfter = grow(column ? titleGoneAfter.onColumn : titleGoneAfter.onPhone);
-  const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) =>
-    titleGone.set(nativeEvent.contentOffset.y > goneAfter);
+  const reach = useStore(parts.reach);
+  useLayoutEffect(() => () => parts.reach.set(0), [parts]);
+  const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    titleGone.set(contentOffset.y > goneAfter);
+    const end = contentOffset.y + layoutMeasurement.height;
+    if (end > reach - 1) return;
+    const isNeeded = contentOffset.y > 0 && contentSize.height < reach + 1;
+    parts.reach.set(isNeeded ? end : 0);
+  };
   const paper = {
+    minHeight: reach,
     paddingTop: edges.top + sizes.bar + sizes.underBar,
     ...(isStill ? places.still : { flexGrow: 1, paddingBottom: edges.bottom + spacing.pageEnd }),
   };

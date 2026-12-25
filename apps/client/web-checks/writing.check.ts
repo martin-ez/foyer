@@ -5,8 +5,11 @@ import {
   changesWaiting,
   fieldOf,
   goTo,
+  menuOf,
+  middleOf,
   openAddressOf,
   openApp,
+  openMenu,
   type PageConnection,
   rowOf,
   stopTyping,
@@ -73,6 +76,12 @@ test("the line someone types stays between the bar and the toolbar, over the key
   for (let row = 0; row < 3; row++) await page.keyboard.press("ArrowDown");
   const link = list.getByRole("option", { name: "Link", selected: true });
   await expect(link).toBeInViewport({ ratio: 0.9 });
+
+  const opens = page.getByRole("button", { name: "Open /" });
+  await expect(opens).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(opens).toBeVisible();
 });
 
 test("the line someone types stays over a message, and where it is once the message goes", async ({
@@ -532,7 +541,7 @@ test("two people write in one document at once, and see each other's words and c
   await context.close();
 });
 
-test("someone goes on typing while a program adds a long list above their line", {
+test("someone goes on typing while a program adds a long list above their line, which stays put", {
   tag: oneViewport,
 }, async ({ page }) => {
   const key = await connectProgram(page);
@@ -540,15 +549,60 @@ test("someone goes on typing while a program adds a long list above their line",
   await tapIn(page, "Nothing much");
   await page.keyboard.press("Control+Home");
   await page.keyboard.type("For now: ");
-  const before = await page.evaluate(() => {
-    const lines = globalThis.foyerDocuments?.sync.state.rows.line.values() ?? [];
-    return [...lines].find(({ text }) => text.includes("Nothing much"))?.id;
-  });
-  const markdown = Array.from({ length: 60 }, (_, index) => `- [ ] Seed ${index}`).join("\n");
-  expect((await callWith(page, key, "LineService/Add", { before, markdown })).ok()).toBe(true);
-  await fieldOf(page, "Seed 59");
+  await untilNothingMoves(page);
+  const top = await topOf(await fieldOf(page, "For now: "));
+  await addSeedsAbove(page, key, "Nothing much", 60);
+  expect(await topOf(await fieldOf(page, "For now: "))).toBe(top);
+  await untilNothingMoves(page);
+  expect(await topOf(await fieldOf(page, "For now: "))).toBe(top);
   await page.keyboard.type("only the pots. ");
   await expect(await fieldOf(page, "For now: only the pots. Nothing much")).toBeFocused();
+});
+
+test("a line stays put on a page too short to scroll, whose room at its end goes on the way up", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const key = await connectProgram(page);
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await untilNothingMoves(page);
+  const topOfLine = async () => topOf(await fieldOf(page, "Nothing much"));
+  const top = await topOfLine();
+  await addSeedsAbove(page, key, "Nothing much", 3);
+  await stopTyping(page);
+  await untilNothingMoves(page);
+  expect(await topOfLine()).toBe(top);
+
+  const { x, y } = await middleOf(titleOf(page, "Garden"));
+  await page.mouse.move(x, y + top);
+  await page.mouse.wheel(0, -500);
+  await expect.poll(topOfLine).toBeGreaterThan(top);
+  await untilNothingMoves(page);
+  const topAtRest = await topOfLine();
+  await page.mouse.wheel(0, 500);
+  await untilNothingMoves(page);
+  expect(await topOfLine()).toBe(topAtRest);
+});
+
+test("a line stays put while a done task above it is put away", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const key = await connectProgram(page);
+  await goTo(page, "Garden");
+  await page.getByRole("button", { name: "More for this space" }).click();
+  await page.getByRole("button", { name: "Hide done tasks" }).click();
+  await page.keyboard.press("Escape");
+  await tapIn(page, "Nothing much");
+  await untilNothingMoves(page);
+  const top = await topOf(await fieldOf(page, "Nothing much"));
+  const [id] = await addSeedsAbove(page, key, "Nothing much", 3);
+  expect((await callWith(page, key, "ItemService/Tick", { ids: [id] })).ok()).toBe(true);
+  const done = page.getByRole("button", { name: "Untick Seed 0" });
+  await expect(done).toBeVisible();
+  await expect(done).toBeHidden({ timeout: 10_000 });
+  const line = await fieldOf(page, "Nothing much");
+  expect(await topOf(line)).toBe(top);
+  await expect(line).toBeFocused();
 });
 
 test("typing goes on in a line while the connection drops and comes back", {
@@ -588,6 +642,27 @@ test("a line closes once the connection has been lost for 10 seconds, and keeps 
   expect(await changesWaiting(page)).toBe(1);
   await connection.comeBack();
   await expect.poll(() => changesWaiting(page), { intervals: [100] }).toBe(0);
+});
+
+test("a space's name closes offline, while a new space can still get one", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  const name = page.getByRole("textbox", { name: "Name of this space" });
+  await expect(name).toBeVisible();
+  await connection.goOffline();
+  await expect(name).toBeHidden({ timeout: 15_000 });
+  await expect(titleOf(page, "Garden")).toBeVisible();
+
+  await openMenu(page);
+  await menuOf(page).getByRole("button", { name: "New space" }).click();
+  await expect(name).toBeFocused();
+  await page.keyboard.type("Attic");
+  await page.keyboard.press("Enter");
+  await connection.comeBack();
+  await expect.poll(() => changesWaiting(page), { intervals: [100] }).toBe(0);
+  await page.reload();
+  await expect(titleOf(page, "Attic")).toBeVisible();
 });
 
 test("Escape closes the panel, then stops typing, then leaves the page", {
@@ -675,6 +750,24 @@ async function writeEightLines(page: Page) {
     await page.keyboard.type(`Line ${line}`);
     await page.keyboard.press("Enter");
   }
+}
+
+async function addSeedsAbove(
+  page: Page,
+  key: string,
+  words: string,
+  count: number,
+): Promise<string[]> {
+  const before = await page.evaluate((words) => {
+    const lines = globalThis.foyerDocuments?.sync.state.rows.line.values() ?? [];
+    return [...lines].find(({ text }) => text.includes(words))?.id;
+  }, words);
+  const markdown = Array.from({ length: count }, (_, index) => `- [ ] Seed ${index}`).join("\n");
+  const added = await callWith(page, key, "LineService/Add", { before, markdown });
+  expect(added.ok()).toBe(true);
+  await fieldOf(page, `Seed ${count - 1}`);
+  const { rows }: { rows: { item: { id: string } }[] } = await added.json();
+  return rows.map(({ item }) => item.id);
 }
 
 async function topOf(thing: Locator): Promise<number> {

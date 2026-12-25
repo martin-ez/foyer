@@ -3,6 +3,7 @@ export {
   change,
   type DocumentRow,
   documentRows,
+  holdsOf,
   type ItemHolds,
   newRow,
   placeAfter,
@@ -293,7 +294,7 @@ export {
 } from "./text";
 export { dayIn, isTimeOfDay, minutesIntoDay, minutesOf, timeOfDay } from "./time";
 export { shownIn, writtenAs } from "./time-zone";
-export { type Things, takesBack, type Undoing } from "./undoing";
+export { hasOnlyWhatTheyGave, type Things, takesBack, type Undoing } from "./undoing";
 export { takesBackInDraft } from "./undoing-drafts";
 export {
   endingOn,

@@ -104,6 +104,7 @@ function SpacePage({ paper }: { paper: Paper }) {
   const at = { paper, id, parentId: "", isTitle: true };
   const typed = useTyped(id);
   const writer = useRead(household.writers, (writers) => writers.get(id) ?? null);
+  const canWrite = useCanWrite(id, useOn(at) !== null, writer) && !space.isInbox;
   const name = typed ?? writer?.typed?.text ?? space.name;
   const waitsForName = editor.isNewSpace(id) && name.trim() === "";
   const hasMenu = !space.isInbox && !space.isArchived && !waitsForName;
@@ -115,9 +116,9 @@ function SpacePage({ paper }: { paper: Paper }) {
       nameless="Name this space"
       end={hasMenu ? <SpaceMenu spaceId={id} /> : undefined}
       field={
-        space.isInbox ? undefined : (
+        canWrite ? (
           <TypingField at={at} shown={name} kind="placeTitle" label="Name of this space" />
-        )
+        ) : undefined
       }
     >
       {space.isInbox ? <SortAll paper={paper} /> : null}

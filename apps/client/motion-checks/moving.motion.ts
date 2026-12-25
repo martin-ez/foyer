@@ -164,6 +164,23 @@ test("ticks an item", async ({ page, measure }) => {
   });
 });
 
+test("ticks an item on its own page", async ({ page, measure }) => {
+  const goose = titleOf(page, "Order the goose");
+  await rowOf(page, "Order the goose").tap();
+  await expect(goose).toBeVisible();
+  const tick = page.getByRole("button", { name: "Tick Order the goose" }).last();
+  const untick = page.getByRole("button", { name: "Untick Order the goose" }).last();
+
+  await measure("ticks an item on its own page", {
+    prepare: async () => {
+      if (await untick.isVisible()) await untick.tap();
+      await expect(tick).toBeVisible();
+    },
+    act: () => tick.tap(),
+    arrived: () => expect(untick).toBeVisible(),
+  });
+});
+
 test("opens Settings' paint and mixes it", async ({ page, measure }) => {
   const paint = titleOf(page, "Paint");
   await goTo(page, "Settings");

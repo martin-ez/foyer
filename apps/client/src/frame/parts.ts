@@ -40,6 +40,9 @@ export type PageParts = {
   left: HTMLElement | null;
   /** What scrolls. */
   scroll: HTMLElement | null;
+  /** How tall what scrolls is at least, in points, for the page to scroll past the end of what's on
+   *  it. */
+  reach: Store<number>;
   /** The bar along the top. */
   bar: HTMLElement | null;
   /** The page's title, and whether it has a field to write in. */
@@ -69,6 +72,7 @@ export function emptyParts(): PageParts {
     joined: null,
     left: null,
     scroll: null,
+    reach: new Store(0),
     bar: null,
     title: { mark: null, name: null, isWritten: false },
     heading: null,

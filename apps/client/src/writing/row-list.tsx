@@ -3,7 +3,6 @@ import { type HostInstance, View } from "react-native";
 import type { PageParts } from "../frame/parts";
 import { LandingMark } from "../moving/landing-mark";
 import { useHolds } from "../moving/use-holds";
-import { useEditor } from "./editor-context";
 import { Gliding } from "./gliding";
 import type { Paper } from "./paper";
 import { useFieldsAtRest } from "./typing-field";
@@ -21,14 +20,13 @@ export function RowList({
   rowIds: readonly string[];
   children: ReactNode;
 }) {
-  const editor = useEditor();
   const list = useRef<HostInstance>(null);
   useHolds(paper, parts);
   useFieldsAtRest(list);
   return (
     <View ref={list} style={styles.rows}>
       <LandingMark paper={paper} parts={parts} />
-      <Gliding rowIds={rowIds} parts={parts} rowBeingTyped={() => editor.on.get()?.id ?? null}>
+      <Gliding paper={paper} rowIds={rowIds} parts={parts}>
         {children}
       </Gliding>
     </View>

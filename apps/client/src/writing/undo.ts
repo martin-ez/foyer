@@ -2,6 +2,7 @@ import {
   type ChangeValue,
   change,
   idsChangedBy,
+  type Things,
   takesBack,
   takesBackInDraft,
   type Undoing,
@@ -22,6 +23,9 @@ export type Typed<Place extends { id: string }> = {
   after: string;
   from: number;
   to: number;
+  /** Whether the row that these words made still has only what it was made with, for words that made
+   *  one. */
+  hasNoMore?: (now: Things) => boolean;
 };
 
 /** Where words are typed and changes are made, for taking them back. */
@@ -34,6 +38,9 @@ export type Pages<Place extends { id: string }> = {
   make(...changes: ChangeValue[]): boolean;
   /** Makes the changes that take something back. False when they can't be made, which it says. */
   makeBack(...changes: ChangeValue[]): boolean;
+  /** Leaves the row without words that someone is in, inside one of these. False when they're in
+   *  none. */
+  leaveEmptyRowIn(ids: readonly string[]): boolean;
 };
 
 /** One thing someone did, which can be taken back as a whole. */
@@ -52,6 +59,8 @@ type Entry<Place extends { id: string }> = Done & {
   ids: Set<string>;
   typedAt: number;
 };
+
+const nothingBack: Back = { changes: [], newIds: new Map() };
 
 const mostKept = 50;
 
@@ -94,9 +103,10 @@ export class Undo<Place extends { id: string }> {
   }
 
   /** Makes changes that follow from the last thing someone did, such as tidying what they left, and
-   *  go with it when it's taken back. Nothing follows from how a space is set, such as its colour. */
+   *  go with it when it's taken back, unless they're undone by then. Nothing follows from how a
+   *  space is set, such as its colour. */
   follow(...changes: ChangeValue[]): boolean {
-    const undoing = this.#changed(changes);
+    const undoing = this.#changed(changes, { follows: true });
     const last = this.#together ?? this.#entries.findLast(({ ids }) => ids.size > 0);
     const ids = changes.flatMap(idsChangedBy);
     if (undoing && last && ids.some((id) => last.ids.has(id))) last.parts.push({ undoing, ids });
@@ -142,6 +152,17 @@ export class Undo<Place extends { id: string }> {
     return this.#last;
   }
 
+  /** Whether something someone did can still be taken back. */
+  has(done: Done): boolean {
+    return this.#entries.some(({ id }) => id === done.id);
+  }
+
+  /** Makes several things someone did one, which is taken back at once, of those that still can be.
+   *  Null when none can. */
+  join(all: readonly Done[]): Done | null {
+    return this.#join(this.#entries.filter(({ id }) => all.some((done) => done.id === id)));
+  }
+
   /** Makes everything done to a row since `last` one thing, which is taken back at once, under
    *  whichever ids the row had. */
   joinSince(last: number, id: string) {
@@ -152,12 +173,7 @@ export class Undo<Place extends { id: string }> {
       for (const changed of each.ids) ids.add(changed);
       joined.unshift(each);
     }
-    const [first] = joined;
-    if (!first) return;
-    const parts = joined.flatMap((each) => each.parts);
-    const others = this.#entries.filter((each) => each === first || !joined.includes(each));
-    this.#entries.splice(0, this.#entries.length, ...others);
-    Object.assign(first, { parts, ids, typedAt: 0 });
+    this.#join(joined);
   }
 
   /** Takes back one thing someone did, or the last one, and closes the message about it. False when
@@ -174,7 +190,8 @@ export class Undo<Place extends { id: string }> {
     for (const part of [...entry.parts].reverse()) {
       const isOfUnmade = "undoing" in part && part.ids.some((id) => unmade.has(id));
       if (isOfUnmade) continue;
-      const putBack = this.#puttingBack(part);
+      const isInTheWay = () => "undoing" in part && this.#pages.leaveEmptyRowIn(part.ids);
+      const putBack = this.#puttingBack(part) ?? (isInTheWay() ? this.#puttingBack(part) : null);
       if (!putBack) {
         messages.say("It has changed since, so it can’t be undone");
         return true;
@@ -216,6 +233,16 @@ export class Undo<Place extends { id: string }> {
     );
   }
 
+  #join(entries: readonly Entry<Place>[]): Entry<Place> | null {
+    const [first] = entries;
+    if (!first) return null;
+    const parts = entries.flatMap((each) => each.parts);
+    const ids = new Set(entries.flatMap((each) => [...each.ids]));
+    const others = this.#entries.filter((each) => each === first || !entries.includes(each));
+    this.#entries.splice(0, this.#entries.length, ...others);
+    return Object.assign(first, { parts, ids, typedAt: 0 });
+  }
+
   #puttingBack(part: Part<Place>): (() => boolean) | null {
     if ("typed" in part) {
       const { typed } = part;
@@ -242,13 +269,17 @@ export class Undo<Place extends { id: string }> {
     return newId === undefined ? id : this.#idNow(newId);
   }
 
-  #changed(changes: readonly ChangeValue[]): ChangesBack | null {
+  #changed(changes: readonly ChangeValue[], { follows = false } = {}): ChangesBack | null {
     if (changes.length === 0) return null;
     const shown = this.#household.view.get();
     let isMade = true;
-    const undoing = this.#changedBy(changes, () => {
-      isMade = !this.#wereForClosedDraft(changes, shown) && this.#pages.make(...changes);
-    });
+    const undoing = this.#changedBy(
+      changes,
+      () => {
+        isMade = !this.#wereForClosedDraft(changes, shown) && this.#pages.make(...changes);
+      },
+      follows,
+    );
     return isMade ? undoing : null;
   }
 
@@ -257,7 +288,7 @@ export class Undo<Place extends { id: string }> {
     return isClosed && changesDrafted(shown, changes).length > 0;
   }
 
-  #changedBy(changes: readonly ChangeValue[], make: () => void): ChangesBack {
+  #changedBy(changes: readonly ChangeValue[], make: () => void, follows = false): ChangesBack {
     this.#household.showArrived();
     const before = this.#household.view.get();
     make();
@@ -267,7 +298,10 @@ export class Undo<Place extends { id: string }> {
     const idNow = (id: string) => this.#idNow(id);
     if (!draft) {
       const undoing = takesBack(before.rows, after.rows, changes, today);
-      return (now) => (undoing.isAsLeft(now.rows, idNow) ? undoing : null);
+      return (now) => {
+        if (follows && undoing.isAsBefore(now.rows)) return nothingBack;
+        return undoing.isAsLeft(now.rows, idNow) ? undoing : null;
+      };
     }
     const drafted = changesDrafted(before, changes);
     const ids = idsDrafted(before, drafted).filter((id) => before.has(id) || after.has(id));

@@ -59,7 +59,6 @@ export function useDatedRows(
 
 /** The rows of a list of a day, each with the tasks inside it under it once it's unfolded. */
 export function DatedRows({ paper, rows }: { paper: Paper; rows: readonly DatedFacts[] }) {
-  const editor = useEditor();
   const parts = use(PagePartsContext);
   const unfolded = useStore(paper.unfolded);
   const inside = useView((view) =>
@@ -75,12 +74,12 @@ export function DatedRows({ paper, rows }: { paper: Paper; rows: readonly DatedF
   }));
   return (
     <Gliding
+      paper={paper}
       rowIds={drawn.flatMap(({ item, inside }) => [
         item.place,
         ...inside.map(({ place }) => place),
       ])}
       parts={parts}
-      rowBeingTyped={() => editor.on.get()?.id ?? null}
     >
       {drawn.flatMap(({ item, inside }) => [
         <DatedRow key={item.place} paper={paper} item={item} />,

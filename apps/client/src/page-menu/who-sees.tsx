@@ -1,3 +1,4 @@
+import { holdsOf } from "@foyer/shared";
 import { useRef, useState } from "react";
 import { type HostInstance, View } from "react-native";
 import { Button } from "../design/button";
@@ -10,7 +11,6 @@ import { Words } from "../design/words";
 import { useHousehold, useView } from "../household/household-context";
 import { joinedNames } from "../household/people";
 import { sharingWords } from "../household/sharing";
-import { holdsOf } from "../sync/rows";
 import { useEditor } from "../writing/editor-context";
 import { MenuList, MenuPart } from "./page-menu";
 

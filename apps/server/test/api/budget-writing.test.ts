@@ -493,6 +493,17 @@ describe("a draft of the Budget", () => {
       });
     });
 
+    it("leaves a statement deleted once someone else deleted its debt", async () => {
+      await budget.addStatement({ itemId: card, balance: "700" });
+      pass(1000);
+      const { statements } = await budget.listStatements({ itemId: card });
+      await budget.deleteStatement({ id: statements[0]?.id ?? "" });
+      pass(1000);
+      await make(household.alexes, change("delete", { id: card }));
+
+      expect(await undoLast(program)).toBe("It has changed since, so it stays.");
+    });
+
     it("brings back a draft that was thrown away", async () => {
       await budget.set({ id: rent, amount: "850", draftId });
       await added({ name: "Gym", kind: EXPENSE, amount: "30", draftId });
