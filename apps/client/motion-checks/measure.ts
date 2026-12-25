@@ -44,6 +44,10 @@ export const gapBudget = 50;
  *  made: past it, a tap no longer feels answered. */
 export const responseBudget = 200;
 
+/** How long a finger rests on what it holds, in milliseconds: longer than the app waits before it
+ *  takes hold of it. A move can't ask the page whether it has, since that would be measured too. */
+export const restsToHold = 450;
+
 /** One measured move, as `motionsFile` keeps it, with the worst gap and the response it may have,
  *  and what drew it: the renderer WebGL reports, such as the computer's GPU, or SwiftShader drawing
  *  in software. */

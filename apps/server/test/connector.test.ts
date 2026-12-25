@@ -395,8 +395,12 @@ describe("an app's keys", () => {
       ),
     );
     expect(stored).toContain(claude.client_id);
-    for (const secret of [access_token, refresh_token, new URL(address).searchParams.get("code")]) {
-      expect(stored).not.toContain(secret?.split("_").at(-1));
+    for (const secret of [
+      access_token.replace("foyer_", ""),
+      refresh_token.replace("foyer_refresh_", ""),
+      new URL(address).searchParams.get("code") ?? "",
+    ]) {
+      expect(stored).not.toContain(secret);
     }
   });
 

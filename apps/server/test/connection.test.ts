@@ -28,6 +28,8 @@ import { request, type SignedIn, signIn } from "./open-app";
 
 const minute = 60 * 1000;
 
+const everyUpdateOnABusyMachine = { timeout: 4_000 };
+
 let alex: SignedIn;
 let sam: SignedIn;
 
@@ -355,7 +357,10 @@ describe("live updates", () => {
     phone.send({ case: "hold", value: { lineId } });
 
     const today = uncountedLimit + 6;
-    await vi.waitFor(async () => expect((await theStore().ownUse()).liveUpdates).toBe(today));
+    await vi.waitFor(
+      async () => expect((await theStore().ownUse()).liveUpdates).toBe(today),
+      everyUpdateOnABusyMachine,
+    );
     phone.close();
     await vi.waitFor(async () => expect((await theStore().ownUse()).liveUpdates).toBe(today));
 
