@@ -37,6 +37,7 @@ import { Words } from "../design/words";
 import { covered } from "../frame/covered";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext } from "../frame/parts";
+import type { Places } from "../frame/places";
 import { pressedAt } from "../frame/press-point";
 import { TurnButtons, TurningPage } from "../frame/turning-page";
 import { calendarAt, calendarShows, showCalendarAt, showMonthOf } from "../household/calendar-at";
@@ -78,15 +79,7 @@ export function DayPage({ day: opened }: { day: string }) {
     firstHour: 0,
   }).current;
   const holding = useHolding(day, ground, turning);
-  useLayoutEffect(
-    () =>
-      afterMoves(() => {
-        const { today } = clock.get();
-        if (calendarShows.get() === "week") showCalendarAt(day, today, calendarAt.get().from);
-        else showMonthOf(day, today);
-      }),
-    [day],
-  );
+  useLayoutEffect(() => calendarFollows(day, places), [day, places]);
   const goToday = () => {
     const by = [-1, 1].find((each) => addDays(day, each) === today);
     if (by) turning.turn(by);
@@ -125,6 +118,31 @@ export function DayPage({ day: opened }: { day: string }) {
       )}
     </TurningPage>
   );
+}
+
+/** Turns the calendar under a day's page to that day once the page is open and nothing moves, until
+ *  what it gives is called. A page that's only prepared leaves the calendar as it is. */
+function calendarFollows(day: string, places: Places): () => void {
+  let isOpen = false;
+  let drop = () => {};
+  const look = () => {
+    if (places.isShown(day) === isOpen) return;
+    isOpen = !isOpen;
+    drop();
+    drop = isOpen ? afterMoves(() => turnCalendarTo(day)) : () => {};
+  };
+  look();
+  const stop = places.place.follow(look);
+  return () => {
+    stop();
+    drop();
+  };
+}
+
+function turnCalendarTo(day: string) {
+  const { today } = clock.get();
+  if (calendarShows.get() === "week") showCalendarAt(day, today, calendarAt.get().from);
+  else showMonthOf(day, today);
 }
 
 /** What someone holds over a day's hours, and where the shown day has them. */

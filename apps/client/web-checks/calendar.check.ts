@@ -55,6 +55,33 @@ test(
   },
 );
 
+test("a day of the next month turns the month once it's opened, not when it's only touched", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await goToCalendar(page, dayFromNow(0).month);
+  const { month, turns, next } = monthThatEndsMidweek();
+  for (let turn = 0; turn < turns; turn += 1) {
+    await page.getByRole("button", { name: "The month after" }).click();
+    await untilNothingMoves(page);
+  }
+  await expect(titleOf(page, month)).toBeVisible();
+  const day = page.getByRole("link", { name: new RegExp(`^${next.long}`) });
+  await expect(day).toBeVisible();
+
+  const { x = 0, y = 0 } = (await day.boundingBox()) ?? {};
+  const finger = await fingerOn(page);
+  await finger.down(x + 20, y + 40);
+  await finger.slideTo(x + 20, y - 40);
+  await finger.up();
+  await page.waitForTimeout(500);
+  await expect(titleOf(page, month)).toBeVisible();
+
+  await day.click();
+  await expect(titleOf(page, next.title)).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, next.month)).toBeVisible();
+});
+
 test(
   "something held goes with the finger, to the next day too, and once when it repeats",
   { tag: onlyPhone },
@@ -245,6 +272,17 @@ async function goToCalendar(page: Page, month: string) {
 async function middleOf(block: Locator) {
   const { x = 0, y = 0, height = 0 } = (await block.boundingBox()) ?? {};
   return { x: x + 80, y: y + height / 3 };
+}
+
+/** The first month from this one whose last week goes on into the next month, which it shows the
+ *  first day of, and how many turns away it is. */
+function monthThatEndsMidweek() {
+  const now = new Date();
+  const firstAfter = (turns: number) => new Date(now.getFullYear(), now.getMonth() + turns + 1, 1);
+  const monday = 1;
+  const turns = [0, 1].find((each) => firstAfter(each).getDay() !== monday) ?? 0;
+  const shown = new Date(now.getFullYear(), now.getMonth() + turns, 1);
+  return { month: wordsOf(shown).month, turns, next: wordsOf(firstAfter(turns)) };
 }
 
 function rentDay(daysAfter: number, monthsAfter = 0) {

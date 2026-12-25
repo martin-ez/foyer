@@ -1,12 +1,15 @@
 import {
   type RefObject,
+  startTransition,
   useDeferredValue,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
+import { useFingerOn } from "./finger-on";
 import { leftEdge } from "./left-edge";
 import { Motion } from "./motion";
 import type { MovedLook } from "./moved-look";
@@ -44,6 +47,7 @@ export function useTurning(
 ): Turning {
   const view = useRef<HostInstance>(null);
   const [motion] = useState(() => new Motion(0));
+  const finger = useFingerOn();
   const [width, setWidth] = useState(0);
   const latest = useRef({ onTurned, width, past, byWheel, byTouch });
   latest.current = { onTurned, width, past, byWheel, byTouch };
@@ -81,6 +85,7 @@ export function useTurning(
       const { width, past } = latest.current;
       if (isFlick || Math.abs(moved) > width * past) turn(moved < 0 ? 1 : -1);
       else motion.to(0, paces.turn);
+      finger.lifted();
     };
     const swipes = {
       ...takesFinger(() => pull?.holds === true),
@@ -99,6 +104,7 @@ export function useTurning(
         if (!pull.holds) {
           pull.holds = true;
           swiped = true;
+          finger.landed();
           land();
           if (view.current) elementOf(view.current).setPointerCapture(pointerId);
         }
@@ -142,6 +148,7 @@ export function useTurning(
     };
     const drop = () => {
       pull = null;
+      finger.lifted();
       if (going === null) motion.set(0);
     };
     const landed = () => {
@@ -151,7 +158,7 @@ export function useTurning(
       if (by !== undefined) turn(by);
     };
     return { follow, swipes, turn, drop, landed };
-  }, [motion]);
+  }, [motion, finger]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another one starts in its place.
   useLayoutEffect(() => acts.landed(), [acts, at]);
   const look = { translateX: { at: [-1, 1], is: [-width, width] } };
@@ -174,4 +181,16 @@ export function useAround(at: string, beside: (at: string, by: number) => string
   const around = [-1, 0, 1].map((by) => beside(at, by));
   const ready = [-1, 0, 1].map((by) => beside(readyAround, by));
   return around.filter((each) => each === at || ready.includes(each));
+}
+
+/** How many of the `all` parts of something that turns to draw, such as the weeks of a month: all of
+ *  them on the one shown, and one more at a time on those beside it, so that no frame waits for the
+ *  whole of one. */
+export function usePartByPart(all: number, isShown: boolean): number {
+  const [count, setCount] = useState(isShown ? all : 1);
+  if (isShown && count < all) setCount(all);
+  useEffect(() => {
+    if (count < all) startTransition(() => setCount(count + 1));
+  }, [count, all]);
+  return isShown ? all : Math.min(count, all);
 }

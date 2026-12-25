@@ -3,6 +3,7 @@ import { type HostInstance, Pressable, useWindowDimensions, View } from "react-n
 import { stylesFrom, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
 import { dashedEdge, Hatching, hatched, onlyShown } from "../design/only-shown";
+import { usePartByPart } from "../design/turning";
 import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
@@ -22,9 +23,12 @@ const largeText = 1.2;
 /** A month that fills a phone's screen, with what's on each of its days. A tap on a day opens it. */
 export const PhoneMonth = memo(function PhoneMonth({
   month,
+  isShown,
   underTitle,
 }: {
   month: string;
+  /** Whether it's the month shown, rather than one beside it. */
+  isShown: boolean;
   /** How much room there is between the title and it. */
   underTitle: number;
 }) {
@@ -35,6 +39,7 @@ export const PhoneMonth = memo(function PhoneMonth({
   const weeks = useViewInSight(
     useCallback(({ asPlanned }) => monthFacts(asPlanned, clock, month), [clock, month]),
   );
+  const drawn = usePartByPart(weeks.length, isShown);
   const name = Number(text.placeTitle.lineHeight) + underTitle;
   const title = edges.top + sizes.bar + sizes.underBar + name;
   const top = title + spacing.heading - grow(aboveWeekdays) + grow(weekdaysTall);
@@ -50,7 +55,7 @@ export const PhoneMonth = memo(function PhoneMonth({
           </Words>
         ))}
       </View>
-      {weeks.map((week) => (
+      {weeks.slice(0, drawn).map((week) => (
         <Week
           key={week.days[0]?.day}
           week={week}
@@ -149,7 +154,7 @@ function Day({
         </Words>
         {day === today ? <TodayCircle /> : null}
       </View>
-      <View style={{ height: grow(lanes * laneTall) }} />
+      {lanes > 0 ? <View style={{ height: grow(lanes * laneTall) }} /> : null}
       {names.slice(0, shown).map((named) => (
         <NameIn key={named.place} named={named} />
       ))}
