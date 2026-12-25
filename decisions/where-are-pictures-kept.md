@@ -1,5 +1,5 @@
 # Where are pictures kept, and how large may they be?
-Decided in #917, #1032, #1036, #1041, #1072 and #1053
+Decided in #917, #1032, #1036, #1041, #1072, #1053 and #1062
 
 **Applies when:** making, uploading, storing, serving or deleting the files of a picture, or changing their sizes.
 
@@ -11,6 +11,7 @@ Decided in #917, #1032, #1036, #1041, #1072 and #1053
 - **Uploading** is a call, `foyer.documents.v1.PictureService.Upload {picture_id, picture, thumbnail}`, sent as binary Protocol Buffers, never JSON.
   - The household refuses it, with a reason, unless both files are JPEG of the same shape within their limits, and pictures stay within 1.5 GB.
   - Uploading a picture again has no effect, so a device can retry.
+  - A connected program uploads with `foyer.api.v1.LineService.UploadPicture`, in binary too and with the same limits and refusals, then adds the line with `AddPicture` (`how-does-the-command-line-work.md`).
   - A device uploads a picture's files once connected, then sends the change that adds its line, keeping both until then (`what-do-devices-keep-offline.md`).
 - **A document shows a picture's thumbnail first,** then the picture itself where it's drawn larger than the thumbnail, as on most phones. Devices fetch them from the household's web addresses for them (`how-do-the-apps-and-the-backend-talk.md`).
 - **Whoever sees a line that shows a picture** can fetch its files, and nobody else.

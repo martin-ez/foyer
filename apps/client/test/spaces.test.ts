@@ -4,11 +4,13 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dayFacts } from "../src/calendar/day-facts";
 import { messages } from "../src/frame/messages";
+import { question } from "../src/frame/questions";
 import { archiveSpace, bringBack } from "../src/household/archiving";
 import { clock } from "../src/household/clock";
 import { followPages } from "../src/household/follow-pages";
 import { spaceName } from "../src/household/item-facts";
 import { menuContentsIn } from "../src/household/menu-contents";
+import { askToShare } from "../src/household/sharing";
 import { orderSpace } from "../src/household/space-order";
 import { Paper } from "../src/writing/paper";
 import { PretendDevice, today } from "./pretend-device";
@@ -24,6 +26,7 @@ beforeEach(async () => {
 afterEach(async () => {
   stop();
   messages.drop();
+  question.set(null);
   await device.close();
   vi.useRealTimers();
 });
@@ -209,6 +212,45 @@ describe("who sees a space", () => {
 
     expect(spaceOf(garden)?.shared).toBe(false);
     expect(said()).toContain("offline");
+  });
+});
+
+describe("an address that asks whether to share a space", () => {
+  const asked = () => question.get();
+  const open = (id: string) => askToShare(device.household, device.editor, id);
+
+  it("shares it only once its owner says so", () => {
+    const garden = make("Garden");
+    add(garden, "Prune");
+
+    open(garden);
+    expect(asked()).toMatchObject({
+      title: "Marta will see everything in “Garden”",
+      words: "After that, it can’t be made private again.",
+    });
+    expect(spaceOf(garden)?.shared).toBe(false);
+
+    asked()?.go.onPress();
+    expect(spaceOf(garden)?.shared).toBe(true);
+    expect(said()).toBe("“Garden” is shared with Marta");
+  });
+
+  it("asks for an empty one too, which can still be private again", () => {
+    open(make("Garden"));
+
+    expect(asked()?.words).toBe("Once something is in it, it can’t be made private again.");
+  });
+
+  it("asks nothing of one that's shared, archived, someone else's or not there", () => {
+    const old = make("Old flat");
+    device.make(change({ case: "spaceSetArchived", value: { spaceId: old, archived: true } }));
+    const space = { kind: SpaceKind.ORDINARY, colour: "sage", ownerId: device.marta };
+    const theirs = newId();
+    device.send({ case: "item", value: { id: theirs, spaceId: theirs, title: "Theirs", space } });
+
+    for (const id of [make("Garden", true), old, theirs, newId(), "today"]) open(id);
+
+    expect(asked()).toBeNull();
   });
 });
 
