@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Computer } from "./computer.ts";
 
 function computerAnswered(answer: object, status = 200) {
@@ -71,6 +71,38 @@ Repeats: every day
 
 Nothing in it.
 `);
+});
+
+it("says who is writing in a line or a title, since neither can change until they stop", async () => {
+  const [when, shared, writer] = [{ starts: "2026-12-24" }, true, "Ana"];
+  const wine = { id: "2", kind: "LINE_KIND_BULLET", text: "Wine: two bott", writer };
+  const cheese = { id: "3", title: "Che", task: true, shared, when, writer };
+  const document = {
+    item: { id: "1", title: "Par", shared, writer },
+    rows: [{ line: wine }, { item: cheese }],
+  };
+  const opened = await computerAnswered({ document }).computer.run("foyer item show 1");
+  expect(opened.printed).toContain("\nWriting now: Ana, in its title\n");
+  expect(opened.printed).toMatch(/\n2 +- Wine: two bott · Ana is writing here now\n/);
+  expect(opened.printed).toMatch(/\n3 +- \[ \] Che · Thu 2026-12-24 · Ana is writing here now\n/);
+
+  const results = [{ item: { ...cheese, in: [{ id: "1", title: "Party" }] } }];
+  const found = await computerAnswered({ results }).computer.run("foyer item search cheese");
+  expect(found.printed).toContain("· Ana is writing here now · in Party");
+});
+
+it("shows an item's icon, and the words in a picture as the picture's own", async () => {
+  const picture = { width: 2, height: 1, words: "BAKERY\nTotal 12.50" };
+  const line = { id: "2", kind: "LINE_KIND_PICTURE", text: "Receipt", picture };
+  const document = { item: { id: "1", title: "Milk", icon: "milk" }, rows: [{ line }] };
+  const { computer } = computerAnswered({ document });
+
+  const { printed } = await computer.run("foyer item show 1");
+
+  expect(printed).toContain("\nIcon: milk\n");
+  expect(printed).toContain(
+    "![Receipt] · picture of 2 × 1 · words in the picture: “BAKERY / Total 12.50”\n",
+  );
 });
 
 it("says which day a task on Today was for when it wasn't today", async () => {
@@ -213,6 +245,90 @@ const bill = (title: string, amount: string, budget: object = {}) => ({
   title,
   when: { starts: "2026-12-28" },
   budget: { kind: "BUDGET_KIND_EXPENSE", amount, ...budget },
+});
+
+describe("what a draft changes", () => {
+  const gym = {
+    ...{ id: "1", title: "Gym", when: { starts: "2026-12-28" }, repeat: { words: "every month" } },
+    budget: { kind: "BUDGET_KIND_SUBSCRIPTION", amount: "36.99", monthly: "36.99" },
+  };
+  const changedTo = (now: object, planned: object = gym) => ({
+    ...{ mark: "DRAFT_MARK_CHANGED", now: { item: now }, planned: { item: planned } },
+  });
+
+  async function shown(...changes: object[]): Promise<string> {
+    const { computer } = computerAnswered({ draft: { id: "7", name: "Cheaper" }, changes });
+    const { printed } = await computer.run("foyer budget draft show 7");
+    return printed.split("\n\n").slice(2).join("\n\n");
+  }
+
+  const budget = (changed: object) => ({ ...gym, budget: { ...gym.budget, ...changed } });
+
+  it("is under one title for each thing it does, a row each", async () => {
+    const line = (text: string) => ({ line: { id: "3", kind: "LINE_KIND_TEXT", text } });
+    const changes = [
+      changedTo(budget({ amount: "29.50", monthly: "29.50" })),
+      { mark: "DRAFT_MARK_REMOVED", now: { item: { ...gym, id: "2", title: "Films" } } },
+      {
+        ...{ mark: "DRAFT_MARK_CHANGED", now: line("Ends in May"), planned: line("Ends in June") },
+        in: { id: "1", title: "Gym" },
+      },
+      {
+        ...{ mark: "DRAFT_MARK_ADDED", now: { item: { ...gym, id: "4", title: "Pool" } } },
+        lines: [{ id: "5", kind: "LINE_KIND_TEXT", text: "On Mondays" }],
+      },
+    ];
+    expect((await shown(...changes)).replaceAll(/^(\d) +/gm, "$1 ")).toBe(`Adds
+4 ▸ Pool · 36.99 every month · next Mon 2026-12-28
+5 On Mondays
+
+Changes
+1 ▸ Gym · 29.50 every month (36.99 as planned)
+3 Ends in May (“Ends in June” as planned) · in Gym
+
+Removes
+2 ▸ Films · 36.99 every month · next Mon 2026-12-28
+`);
+  });
+
+  it.each([
+    [
+      "how often",
+      { ...budget({ monthly: "160.29" }), repeat: { words: "every week" } },
+      "▸ Gym · 36.99 every week, 160.29 a month (36.99 every month as planned)",
+    ],
+    ["its name", { ...gym, title: "Pool" }, "▸ Pool (“Gym” as planned)"],
+    [
+      "when it's next due",
+      { ...gym, when: { starts: "2026-12-30" } },
+      "▸ Gym · next Wed 2026-12-30 (next Mon 2026-12-28 as planned)",
+    ],
+    [
+      "who pays it",
+      { ...budget({ byHand: true }), task: true },
+      "- [ ] Gym · paid by hand (paid automatically as planned)",
+    ],
+    [
+      "what kind it is",
+      budget({ kind: "BUDGET_KIND_EXPENSE" }),
+      "▸ Gym · in Expenses (in Subscriptions as planned)",
+    ],
+    ["its price, now unknown", budget({ amount: "" }), "▸ Gym · no price yet (36.99 as planned)"],
+    ["only its place", gym, "▸ Gym · in another place"],
+  ])("says only what differs from the plan: %s", async (_, now, said) => {
+    expect(await shown(changedTo(now))).toMatch(/^Changes\n1 +/);
+    expect(await shown(changedTo(now))).toContain(`  ${said}\n`);
+  });
+
+  it("says what changes for a debt", async () => {
+    const debt = (owed: string, more: object) =>
+      budget({ kind: "BUDGET_KIND_DEBT", debt: { owed, rate: "19.9", ...more } });
+    const planned = debt("900", { neverPaidOff: true });
+    const now = debt("800", { paidOffIn: "2027-05", interestLeft: "36.19" });
+    expect(await shown(changedTo(now, planned))).toContain(
+      "▸ Gym · still owes 800 (900 as planned) · paid off in 2027-05 with 36.19 more in interest (never as planned)\n",
+    );
+  });
 });
 
 it("lists what's due in columns, with what became of each", async () => {

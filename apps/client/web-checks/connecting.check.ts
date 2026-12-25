@@ -36,6 +36,8 @@ test("an app connects once someone signs in and says yes, with what it did, unti
   await callWith(page, key, "ItemService/Add", { title: "Buy candles" });
 
   await page.getByRole("button", { name: "Open Connected apps" }).click();
+  const connectorAddress = new URL("/mcp", page.url()).href;
+  await expect(page.getByText(connectorAddress, { exact: true })).toBeVisible();
   await page.getByRole("link", { name: /Sam’s laptop.*Used just now/ }).click();
   await expect(titleOf(page, "Sam’s laptop")).toBeVisible();
   await page.getByRole("button", { name: "Undo: Added “Buy candles” to Inbox" }).click();

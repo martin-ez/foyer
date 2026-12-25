@@ -9,12 +9,18 @@ import { PageRow } from "../frame/page-row";
 import { PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
 import { rowWords } from "./connected-apps";
-import { connectCommand, connectedApps, installCommand } from "./connected-apps-of-household";
+import {
+  connectCommand,
+  connectedApps,
+  connectorAddress,
+  installCommand,
+} from "./connected-apps-of-household";
 import { Problem } from "./google-calendar-part";
 import { connectionPageId, settingsIds } from "./pages";
 
 /** The agents and scripts that use Foyer as whoever is signed in, each with a page of its own, and
- *  how to connect another: with a command on a computer, or with a key anywhere else. */
+ *  how to connect another: Claude with an address, a computer with a command, or anything else with
+ *  a key. */
 export function ConnectedAppsPage() {
   const { apps, failed } = useStore(connectedApps.known);
   const { open } = useFrame();
@@ -43,6 +49,13 @@ export function ConnectedAppsPage() {
         />
       ) : null}
       <View style={styles.ways}>
+        <View style={styles.way}>
+          <Words kind="text">
+            To ask Claude about your household on the web or a phone, add this address to its
+            connectors:
+          </Words>
+          <ExactWords line name="Address for Claude’s connectors" words={connectorAddress} />
+        </View>
         <View style={styles.way}>
           <Words kind="text">To connect a computer, run this on it:</Words>
           <ExactWords line name="Command that connects it" words={connectCommand} />

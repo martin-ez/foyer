@@ -35,7 +35,8 @@ const download: Command = {
     "text": "Last year’s cake",
     "picture": {
       "width": 1600,
-      "height": 1200
+      "height": 1200,
+      "words": "Happy birthday\\nAlex"
     }
   }
 }`,

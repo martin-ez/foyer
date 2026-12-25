@@ -15,6 +15,9 @@ const service = createClient(ConnectionService, backendTransport());
 export const installCommand = `npm install -g ${backendUrl()}/cli.tgz`;
 export const connectCommand = "foyer auth login";
 
+/** Where Claude reaches Foyer's tools from the web or a phone, to add to its connectors. */
+export const connectorAddress = `${backendUrl()}/mcp`;
+
 /** The apps that use Foyer as whoever is signed in on this device. */
 export const connectedApps = new ConnectedApps({
   list: async () => (await service.listConnections({})).connections.map(appOf),

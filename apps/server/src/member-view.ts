@@ -22,6 +22,15 @@ import { type RowKindSent, type RowSent, rowsOfItem, rowsSeenBy } from "./rows";
 /** What the Budget holds instead of what's stored, such as with a draft laid over it. */
 export type BudgetHeld = { items: Item[]; lines: Line[]; statements: DebtStatement[] };
 
+/** Whose view of the household it is, where that's stored, the day it is for them, and who is writing
+ *  in which line or title: members' ids, by the thing's. */
+export type Viewing = {
+  sql: SqlStorage;
+  memberId: string;
+  clock: Clock;
+  writers: () => ReadonlyMap<string, string>;
+};
+
 /** The day it is now in a time zone, and that zone, or UTC for an empty one. */
 export function clockOf(timeZone: string): Clock {
   const known = timeZone || "UTC";
@@ -33,6 +42,7 @@ export function clockOf(timeZone: string): Clock {
 export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehold {
   readonly memberId: string;
   readonly clock: Clock;
+  readonly #viewing: Viewing;
   readonly #sql: SqlStorage;
   readonly #held: BudgetHeld | null;
   readonly #items = new Map<string, Item | null>();
@@ -42,18 +52,20 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
   readonly #names = new Map<string, string>();
   #everySpace: readonly Item[] | undefined;
   #currency: string | undefined;
+  #writers: ReadonlyMap<string, string> | undefined;
 
-  constructor(sql: SqlStorage, memberId: string, clock: Clock, held: BudgetHeld | null = null) {
-    this.#sql = sql;
-    this.memberId = memberId;
-    this.clock = clock;
+  constructor(viewing: Viewing, held: BudgetHeld | null = null) {
+    this.#viewing = viewing;
+    this.#sql = viewing.sql;
+    this.memberId = viewing.memberId;
+    this.clock = viewing.clock;
     this.#held = held;
     for (const item of held?.items ?? []) this.#items.set(item.id, item);
   }
 
   /** The same household on a day, with the Budget holding something else. */
   withBudget(held: BudgetHeld, today = this.clock.today): MemberView {
-    return new MemberView(this.#sql, this.memberId, { ...this.clock, today }, held);
+    return new MemberView({ ...this.#viewing, clock: { ...this.clock, today } }, held);
   }
 
   /** The rows of a kind that the member sees and `where` holds for, as `rowsSeenBy` takes it. */
@@ -124,6 +136,13 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
       for (const { id, name } of this.read("member")) this.#names.set(id, name);
     }
     return this.#names.get(memberId) ?? "";
+  }
+
+  /** The name of whoever is writing in a line or an item's title now, or empty. */
+  writerOf(id: string): string {
+    this.#writers ??= this.#viewing.writers();
+    const memberId = this.#writers.get(id);
+    return memberId === undefined ? "" : this.nameOf(memberId) || "Someone";
   }
 
   /** Everything with a date, for a calendar. */
