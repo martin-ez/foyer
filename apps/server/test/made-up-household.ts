@@ -7,8 +7,10 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { expect, vi } from "vitest";
 import { fakeGoogle } from "../src/fake-google";
+import { fakeModels } from "../src/fake-models";
+import { indexing } from "../src/search/background";
 import { type ChangeInit, change, Device, itemCreate, jpeg, lineCreate, theStore } from "./device";
-import { Account, work as letItWork } from "./google";
+import { Account, work as letItWork, passTime } from "./google";
 import type { SignedIn } from "./open-app";
 
 const { SCHEDULE } = RepeatFrom;
@@ -73,6 +75,7 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
   await sams.sync();
   await fillSpaces(sams);
   await fillBudget(sams, alexes);
+  passTime(indexing.settlesIn);
   await letItWork();
   vi.setSystemTime(now);
   const [work, football] = await connectGoogle(sams);
@@ -145,6 +148,7 @@ async function fillSpaces(sams: Device): Promise<void> {
     itemCreate(ids.milk, sams.space(SpaceKind.INBOX), { title: "Buy milk", task: true }),
   );
   const files = { picture: jpeg(1600, 1200, 480_000), thumbnail: jpeg(512, 384) };
+  fakeModels.write(files.picture, "Happy birthday\nAlex");
   expect(await theStore().keepPicture(sams.memberId, { pictureId, ...files })).toBe("uploaded");
 }
 

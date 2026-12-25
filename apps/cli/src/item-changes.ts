@@ -18,7 +18,7 @@ import type {
 import type { Next } from "./api.ts";
 import { act, changeWords } from "./changing.ts";
 import type { Command, Option, Taken } from "./command.ts";
-import { itemElsewhere, lineWords } from "./describe-items.ts";
+import { itemChanged, itemElsewhere, lineWords } from "./describe-items.ts";
 import {
   dateOptions,
   datingIn,
@@ -81,7 +81,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
     },
     {
       run: "foyer item add Carol concert --page --in Home --icon music --date 2026-12-20 --time 18:00 --end-time 19:30",
-      answer: `01a221a3-fd21-7b94-9d0e-58c3f6a17e42  ▸ Carol concert · Sun 2026-12-20, 18:00–19:30 · in Home
+      answer: `01a221a3-fd21-7b94-9d0e-58c3f6a17e42  ▸ Carol concert · Sun 2026-12-20, 18:00–19:30 · in Home · icon music
 
 Added “Carol concert” to Home. Seen by everyone in the household.
 Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
@@ -146,7 +146,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
       invalid_argument: "foyer item add --help",
     });
     const { item = {}, action } = json;
-    return { json, text: changeWords(itemElsewhere(item), action, item) };
+    return { json, text: changeWords(itemChanged(item), action, item) };
   },
 };
 
@@ -216,7 +216,7 @@ Take it back with foyer history undo 01a221a3-fd24-7e15-8b72-c49a0d6f3518`,
     },
     {
       run: 'foyer item set 01a221a3-e98a-7385-8e6b-b5f27a91d0c4 --icon milk --date 2026-12-03 --repeat "FREQ=WEEKLY" --after-tick',
-      answer: `01a221a3-e98a-7385-8e6b-b5f27a91d0c4  - [ ] Buy milk · Thu 2026-12-03 · repeats every week after it’s ticked · in Inbox · only you see it
+      answer: `01a221a3-e98a-7385-8e6b-b5f27a91d0c4  - [ ] Buy milk · Thu 2026-12-03 · repeats every week after it’s ticked · in Inbox · only you see it · icon milk
 
 Changed “Buy milk”.
 Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
@@ -630,5 +630,5 @@ function itemsWords({ items = [] }: Pick<TickResponseJson, "items">): string {
 }
 
 function rowElsewhere({ item, line }: RowJson): string {
-  return line ? lineWords(line) : itemElsewhere(item ?? {});
+  return line ? lineWords(line) : itemChanged(item ?? {});
 }

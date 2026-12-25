@@ -164,7 +164,12 @@ export class ConnectionActions {
   }
 
   #view(): MemberView {
-    return new MemberView(this.#sql, this.#as.memberId, clockOf(this.#as.timeZone));
+    return new MemberView({
+      sql: this.#sql,
+      memberId: this.#as.memberId,
+      clock: clockOf(this.#as.timeZone),
+      writers: this.#household.writers,
+    });
   }
 
   #making(): Making {

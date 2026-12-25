@@ -6,11 +6,14 @@ import type {
   ListOthersResponseJson,
   SetOtherRequestJson,
   SetOtherResponseJson,
+  SetOthersInMonthRequestJson,
+  SetOthersInMonthResponseJson,
 } from "@foyer/shared/gen/foyer/api/v1/calendar_pb";
 import { call } from "./api.ts";
 import { tryAgain } from "./changing.ts";
 import type { Answer, Command, Refusal, Taken } from "./command.ts";
 import { detailed } from "./describe-items.ts";
+import { eitherOf, mistyped } from "./options.ts";
 import { notConnected, shareUsedUp } from "./refusals.ts";
 import type { Surroundings } from "./surroundings.ts";
 
@@ -57,7 +60,7 @@ Foyer also shows Work, but not in the month.`,
     },
   ],
   refusals: [notConnected, shareUsedUp],
-  related: ["calendar google list", "calendar google connect", "calendar week"],
+  related: ["calendar google list", "calendar google connect", "calendar google month"],
   async run(_, on) {
     const json = await call<GetGoogleResponseJson>(on, "CalendarService/GetGoogle", {});
     const { state = "GOOGLE_STATE_UNSPECIFIED", showing = [], othersInMonth } = json;
@@ -239,6 +242,50 @@ const hide: Command = {
   run: ({ calendar }, on) => setOther({ calendar: String(calendar), shown: false }, on),
 };
 
+const month: Command = {
+  name: "google month",
+  kind: "change",
+  does: "Shows your other Google calendars in the month too, or leaves them out of it.",
+  options: [
+    { name: "show", does: "Shows them in the month, as in days and weeks." },
+    { name: "hide", does: "Leaves them out of the month. Days and weeks still have them." },
+  ],
+  examples: [
+    {
+      run: "foyer calendar google month --show",
+      answer: `The month has the other Google calendars that Foyer shows you.
+foyer calendar google month --hide leaves them out again.`,
+    },
+    { run: "foyer calendar google month --hide --json", answer: `{}` },
+  ],
+  refusals: [
+    {
+      when: "Google Calendar isn't connected",
+      whatToDo:
+        "Connect it with foyer calendar google connect. There's nothing to show until then.",
+    },
+    notConnected,
+    shareUsedUp,
+  ],
+  related: ["calendar month", "calendar google show", "calendar google status"],
+  async run(given, on) {
+    const shown = eitherOf(given, "show", "hide", "calendar google month");
+    if (shown === undefined) {
+      throw mistyped("Say which with --show or --hide.", "calendar google month");
+    }
+    const asked = { shown } satisfies SetOthersInMonthRequestJson;
+    const json = await tryAgain(on, () =>
+      call<SetOthersInMonthResponseJson>(on, "CalendarService/SetOthersInMonth", asked, off),
+    );
+    return {
+      json,
+      text: shown
+        ? "The month has the other Google calendars that Foyer shows you.\nfoyer calendar google month --hide leaves them out again."
+        : "The month leaves out your other Google calendars. Days and weeks still have them.\nfoyer calendar google month --show puts them back.",
+    };
+  },
+};
+
 /** The commands about the member's Google Calendar. */
 export const googleCalendar: readonly Command[] = [
   googleStatus,
@@ -247,6 +294,7 @@ export const googleCalendar: readonly Command[] = [
   disconnect,
   show,
   hide,
+  month,
 ];
 
 const off = { failed_precondition: "foyer calendar google status" };

@@ -102,6 +102,10 @@ describe("a command that changes something", () => {
     ["foyer budget draft apply 7", "failed_precondition", 4, "foyer budget draft show 7"],
     ["foyer calendar google show Work", "not_found", 4, "foyer calendar google list"],
     ["foyer calendar google connect", "failed_precondition", 4, "foyer calendar google status"],
+    [
+      ...(["foyer calendar google month --show", "failed_precondition"] as const),
+      ...([4, "foyer calendar google status"] as const),
+    ],
     ["foyer history undo 1", "not_found", 4, "foyer history list"],
     ["foyer history undo 1", "failed_precondition", 4, "foyer help undo"],
   ])("gives why %s fails with %s, and what to run next", async (line, code, exitCode, next) => {
@@ -142,6 +146,8 @@ describe("what a command asks for", () => {
     ["foyer space archive Old flat", oldFlat],
     ["foyer space restore Old flat", oldFlat],
     ["foyer calendar google hide My team", { calendar: "My team", shown: false }],
+    ["foyer calendar google month --show", { shown: true }],
+    ["foyer calendar google month --hide", { shown: false }],
     [
       "foyer budget add Rent --kind expense --every half-month --by-hand --draft 7",
       {

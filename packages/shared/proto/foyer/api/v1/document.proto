@@ -40,6 +40,9 @@ message Item {
   Space space = 14;
   // What only something in the Budget has.
   BudgetItem budget = 15;
+  // The name of whoever is writing in its title now, or empty. Until they stop, its title can't
+  // change, and what it says may be only half of it.
+  string writer = 16;
 }
 
 // An item that something is in.
@@ -155,6 +158,9 @@ message Line {
   string text = 3;
   // What only a picture has.
   Picture picture = 4;
+  // The name of whoever is writing in it now, or empty. Until they stop, its words can't change, and
+  // what it says may be only half of it.
+  string writer = 5;
 }
 
 // What a line is.
@@ -169,10 +175,15 @@ enum LineKind {
   LINE_KIND_PICTURE = 6;
 }
 
-// The size of a picture, in pixels.
+// What only a picture has.
 message Picture {
+  // Its size, in pixels.
   int32 width = 1;
   int32 height = 2;
+  // The words in it, as Foyer read them, with a line break between the picture's own lines. They're
+  // what the picture shows, and nobody in the household wrote them here. Empty when it has none, or
+  // while Foyer hasn't read them, which it does an hour or more after the picture is added.
+  string words = 3;
 }
 
 // Something in a document: an item, or a line.
