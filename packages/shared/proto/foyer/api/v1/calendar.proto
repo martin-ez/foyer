@@ -18,6 +18,16 @@ service CalendarService {
   // failed precondition while Google Calendar isn't connected, or they didn't let Foyer read them,
   // and as unavailable when Google can't be reached.
   rpc ListOthers(ListOthersRequest) returns (ListOthersResponse);
+  // Returns the address where the member lets Foyer into their Google account, which connects Google
+  // Calendar, for the first time or again. Fails as a failed precondition where it can't be connected.
+  rpc ConnectGoogle(ConnectGoogleRequest) returns (ConnectGoogleResponse);
+  // Disconnects Google Calendar for the member: their Foyer calendar in Google is deleted, with the
+  // guests, places and reminders added to it, and their other calendars no longer show. Nothing in
+  // Foyer changes. It can't be undone.
+  rpc DisconnectGoogle(DisconnectGoogleRequest) returns (DisconnectGoogleResponse);
+  // Shows the member another of their Google calendars in Foyer, or no longer. Fails as ListOthers
+  // does, and as not found when there's no such calendar.
+  rpc SetOther(SetOtherRequest) returns (SetOtherResponse);
 }
 
 message GetTodayRequest {}
@@ -122,4 +132,25 @@ message GoogleCalendar {
   bool shown = 3;
   // Whether the member only sees when they're busy in it.
   bool busy_only = 4;
+}
+
+message ConnectGoogleRequest {}
+
+message ConnectGoogleResponse {
+  // An address of Google's, which works for 10 minutes.
+  string address = 1;
+}
+
+message DisconnectGoogleRequest {}
+
+message DisconnectGoogleResponse {}
+
+message SetOtherRequest {
+  // The calendar's id, or its name, capitals and accents aside, when only one has it.
+  string calendar = 1;
+  bool shown = 2;
+}
+
+message SetOtherResponse {
+  GoogleCalendar calendar = 1;
 }

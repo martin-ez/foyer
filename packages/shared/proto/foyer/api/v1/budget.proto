@@ -2,12 +2,14 @@ syntax = "proto3";
 
 package foyer.api.v1;
 
+import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 import "google/protobuf/timestamp.proto";
 
-// Reads the Budget: what the household earns, spends and owes, which everyone in it sees. Amounts are
-// in the household's currency, as decimals such as "1250" or "12.50". Its calls take a connection's
-// key and fail as AuthService says.
+// Works with the Budget: what the household earns, spends and owes, which everyone in it sees and
+// changes. Amounts are in the household's currency, as decimals such as "1250" or "12.50". Its calls
+// take a connection's key and fail as AuthService says. Those that change something are actions, as
+// Action says. Those with a `draft_id` do it in that open draft, and leave the plan as it is.
 service BudgetService {
   // Returns the plan as it is today, or with a draft laid over it. Fails as not found for a draft
   // that doesn't exist or isn't open any more.
@@ -27,6 +29,32 @@ service BudgetService {
   // Returns an earlier plan, as it was on its last day. Fails as not found when there's none with its
   // id.
   rpc GetPlan(GetPlanRequest) returns (GetPlanResponse);
+  // Adds an item or a heading to the section of its kind.
+  rpc Add(BudgetServiceAddRequest) returns (BudgetServiceAddResponse);
+  // Changes an item, or what a heading says. What its kind can't have is refused, such as a due date
+  // for a Budget, which counts for each whole month.
+  rpc Set(BudgetServiceSetRequest) returns (BudgetServiceSetResponse);
+  // Moves items and headings within their kind, or to another. A heading takes what's under it.
+  rpc Move(BudgetServiceMoveRequest) returns (BudgetServiceMoveResponse);
+  // Deletes items, with their documents and statements, and headings, without what's under them.
+  rpc Delete(BudgetServiceDeleteRequest) returns (BudgetServiceDeleteResponse);
+  // Says what a debt owed on a day, or its yearly rate from then on, as a new statement. Fails as
+  // ListStatements does.
+  rpc AddStatement(AddStatementRequest) returns (AddStatementResponse);
+  // Deletes a debt's statement, so what it owes is worked out from the one before. Fails as not found
+  // for one that isn't there.
+  rpc DeleteStatement(DeleteStatementRequest) returns (DeleteStatementResponse);
+  // Starts a draft over the plan, with no changes, or with those that put an earlier plan back.
+  rpc CreateDraft(CreateDraftRequest) returns (CreateDraftResponse);
+  // Renames an open draft.
+  rpc RenameDraft(RenameDraftRequest) returns (RenameDraftResponse);
+  // Takes what an open draft does to one item or line out of it. Fails as not found when it does
+  // nothing to it.
+  rpc RevertDraftChange(RevertDraftChangeRequest) returns (RevertDraftChangeResponse);
+  // Makes an open draft the plan, and keeps the plan before as an earlier plan.
+  rpc ApplyDraft(ApplyDraftRequest) returns (ApplyDraftResponse);
+  // Throws an open draft away, whoever made it.
+  rpc DiscardDraft(DiscardDraftRequest) returns (DiscardDraftResponse);
 }
 
 message BudgetServiceGetRequest {
@@ -227,4 +255,232 @@ message GetPlanRequest {
 message GetPlanResponse {
   EarlierPlan plan = 1;
   Budget budget = 2;
+}
+
+// How often something in the Budget comes, counted from when it's next due. What `Repeat` says can be
+// another rule, which the app or an older plan gave it.
+enum BudgetOften {
+  BUDGET_OFTEN_UNSPECIFIED = 0;
+  BUDGET_OFTEN_WEEKLY = 1;
+  // Every 2 weeks.
+  BUDGET_OFTEN_FORTNIGHTLY = 2;
+  // On two days of each month, 14 days apart.
+  BUDGET_OFTEN_TWICE_MONTHLY = 3;
+  BUDGET_OFTEN_MONTHLY = 4;
+  // Every 3 months.
+  BUDGET_OFTEN_QUARTERLY = 5;
+  BUDGET_OFTEN_YEARLY = 6;
+}
+
+// The Budget after a change: the plan, or an open draft over it.
+message BudgetNow {
+  // The household's currency, as Budget.currency describes.
+  string currency = 1;
+  // What it comes to: for a draft, with it.
+  BudgetSums sums = 2;
+  // The draft that was changed, and what the Budget comes to without it.
+  Draft draft = 3;
+  BudgetSums planned = 4;
+}
+
+message BudgetServiceAddRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // An item's title, as plain text, or what a heading says, as Line.text describes.
+  string name = 2;
+  // Whether to add a heading, which has nothing but its name and its place.
+  bool heading = 3;
+  // Its kind. It can be left out with `beside`.
+  BudgetKind kind = 4;
+  // How much it comes to each time, or empty for not saying yet.
+  string amount = 5;
+  // How often it comes, or unspecified for monthly.
+  BudgetOften often = 6;
+  // When it's next due, such as "2026-12-05", or empty for the next first of a month.
+  string due = 7;
+  // Whether someone pays it by hand and ticks it. Only an expense, a debt or a subscription can be.
+  bool by_hand = 8;
+  // The item or heading to put it beside. Without one, an item goes after the last one that's under
+  // no heading, and a heading at the end.
+  oneof beside {
+    string after = 9;
+    string before = 10;
+  }
+  string draft_id = 11;
+}
+
+message BudgetServiceAddResponse {
+  Action action = 1;
+  BudgetRow row = 2;
+  BudgetNow budget = 3;
+}
+
+// Changes only what's set. A heading has only a name.
+message BudgetServiceSetRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The item or the heading.
+  string id = 2;
+  // What to call it in place of `was`, as BudgetServiceAddRequest.name says.
+  optional string name = 3;
+  // The name as the caller read it. A name can't change without it.
+  optional string was = 4;
+  // Another kind to make it, or unspecified to leave that.
+  BudgetKind kind = 5;
+  // How much it comes to each time, or empty to clear it.
+  optional string amount = 6;
+  // How often it comes, or unspecified to leave that.
+  BudgetOften often = 7;
+  // When it's next due, and from then on, not only once, or empty to leave that.
+  string due = 8;
+  // Whether someone pays it by hand, as BudgetServiceAddRequest.by_hand says.
+  optional bool by_hand = 9;
+  string draft_id = 10;
+}
+
+message BudgetServiceSetResponse {
+  // Unset when everything was so already, so nothing changed.
+  Action action = 1;
+  BudgetRow row = 2;
+  BudgetNow budget = 3;
+}
+
+message BudgetServiceMoveRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The items and headings, which go one after another in this order.
+  repeated string ids = 2;
+  // The kind to move them to. It can be left out with `beside`.
+  BudgetKind kind = 3;
+  // The item or heading to put them beside. Without one, they go after the last item that's under no
+  // heading.
+  oneof beside {
+    string after = 4;
+    string before = 5;
+  }
+  string draft_id = 6;
+}
+
+message BudgetServiceMoveResponse {
+  // Unset when they were there already.
+  Action action = 1;
+  // What moved, with what went along under a heading, in order. A heading that changes kind has a new
+  // id.
+  repeated BudgetRow rows = 2;
+  BudgetNow budget = 3;
+}
+
+message BudgetServiceDeleteRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  string draft_id = 3;
+}
+
+message BudgetServiceDeleteResponse {
+  Action action = 1;
+  BudgetNow budget = 2;
+}
+
+message AddStatementRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The debt.
+  string item_id = 2;
+  // What was owed at the end of the day, with that day's payment taken off, or empty to keep what
+  // Foyer works out for it.
+  string balance = 3;
+  // The yearly rate from then on, as a percentage such as "19.9", or empty when it stays the same.
+  string rate = 4;
+  // The day, such as "2026-12-01", or empty for today.
+  string on = 5;
+  // A draft has one statement at most for each debt, which takes the place of the one before.
+  string draft_id = 6;
+}
+
+message AddStatementResponse {
+  Action action = 1;
+  // The debt, with what it owes now.
+  BudgetRow debt = 2;
+  // The statement, without an id while it's only in a draft.
+  DebtStatement statement = 3;
+  BudgetNow budget = 4;
+}
+
+message DeleteStatementRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string id = 2;
+}
+
+message DeleteStatementResponse {
+  Action action = 1;
+  // The debt, with what it owes now.
+  BudgetRow debt = 2;
+  BudgetNow budget = 3;
+}
+
+message CreateDraftRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string name = 2;
+  // The earlier plan to put back in it, or empty to start without changes.
+  string plan_id = 3;
+}
+
+message CreateDraftResponse {
+  Action action = 1;
+  BudgetNow budget = 2;
+}
+
+message RenameDraftRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string id = 2;
+  string name = 3;
+}
+
+message RenameDraftResponse {
+  // Unset when it was called that already.
+  Action action = 1;
+  Draft draft = 2;
+}
+
+message RevertDraftChangeRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string id = 2;
+  // The item or line to leave as the plan has it. One that the draft adds goes away.
+  string target_id = 3;
+  // Whether to take out only the statement that the draft adds to a debt, and keep the rest.
+  bool only_statement = 4;
+}
+
+message RevertDraftChangeResponse {
+  Action action = 1;
+  BudgetNow budget = 2;
+}
+
+message ApplyDraftRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string id = 2;
+}
+
+message ApplyDraftResponse {
+  Action action = 1;
+  // The plan now, without a draft.
+  BudgetNow budget = 2;
+  // The plan until now.
+  EarlierPlan before = 3;
+}
+
+message DiscardDraftRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string id = 2;
+}
+
+message DiscardDraftResponse {
+  Action action = 1;
 }

@@ -1,4 +1,10 @@
-import { isId, type PictureFile, pictureFilesProblem, pictureStorageLimit } from "@foyer/shared";
+import {
+  isId,
+  jpegSize,
+  type PictureFile,
+  pictureFilesProblem,
+  pictureStorageLimit,
+} from "@foyer/shared";
 import { finds, first, insert } from "./act";
 import { deletedLifetime } from "./places";
 
@@ -8,6 +14,10 @@ export type PictureUpload = { pictureId: string } & Record<PictureFile, Uint8Arr
 /** What became of an upload: kept, refused with the reason, or refused because the household's
  *  pictures would take more than they may. */
 export type Uploaded = "uploaded" | "full" | { refused: string };
+
+/** Why a picture isn't kept when the household's would take more than they may. */
+export const noRoomForPictures =
+  "Pictures already take all the room the household keeps for them. Deleted ones give their room back after 30 days.";
 
 /** Keeps a picture's files, before or after the line that shows it arrives. Keeping one again has
  *  no effect. */
@@ -39,6 +49,18 @@ export function picturesSize(sql: SqlStorage): number {
       "SELECT coalesce(sum(length(picture) + length(thumbnail)), 0) AS size FROM pictures",
     )
     .one().size;
+}
+
+/** The size in pixels of a picture that a member uploaded, or null when they uploaded none with this
+ *  id. */
+export function uploadedSize(
+  sql: SqlStorage,
+  memberId: string,
+  pictureId: string,
+): { width: number; height: number } | null {
+  const query = "SELECT picture AS bytes FROM pictures WHERE id = ? AND uploaded_by = ?";
+  const found = first<{ bytes: ArrayBuffer }>(sql, query, pictureId, memberId);
+  return found && jpegSize(new Uint8Array(found.bytes));
 }
 
 /** One of a picture's files, for a member who sees a line that shows it, or null for anyone else

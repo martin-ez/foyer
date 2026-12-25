@@ -15,6 +15,7 @@ import {
   pass,
   startHousehold,
   tuesday,
+  undoLast,
   wordsIn,
 } from "./program-writing";
 
@@ -37,11 +38,7 @@ const storedActions = () =>
     sql.exec("SELECT id FROM connection_actions").toArray(),
   );
 
-async function whyLastStaysOnUndo(): Promise<string | null> {
-  const { history } = household.program;
-  const [last] = (await history.list({ limit: 1 })).actions;
-  return (await refusalOf(history.undo({ actionId: last?.id ?? "" })))?.message ?? null;
-}
+const whyLastStaysOnUndo = () => undoLast(household.program);
 
 describe("what a connection did", () => {
   it("is listed newest first, to its member alone, for 30 days", async () => {
@@ -212,6 +209,29 @@ describe("undoing an action", () => {
       expect(await whyLastStaysOnUndo(), `undoing action ${index}`).toBeNull();
       expect(await seen(), `after action ${index}`).toEqual(before);
     }
+  });
+
+  it("mixes the paint as it was, unless someone mixed it since", async () => {
+    const { program, alexes } = household;
+    const paint = async () => (await program.household.getPaint({})).paint;
+    const before = await paint();
+    await program.household.setPaint({ strength: 1, rims: 0 });
+    pass(1000);
+    await program.household.shufflePaint({});
+    expect(await whyLastStaysOnUndo()).toBeNull();
+    expect(await paint()).toMatchObject({ strength: 1, shuffle: before?.shuffle });
+    pass(1000);
+    const [, mixed] = (await program.history.list({})).actions;
+    await program.history.undo({ actionId: mixed?.id ?? "" });
+    expect(await paint()).toEqual(before);
+
+    pass(1000);
+    await program.household.setPaint({ strength: 1 });
+    pass(1000);
+    const { $typeName: _, ...now } = (await paint()) ?? {};
+    await make(alexes, change("paintSet", { paint: { ...now, strength: 0.2 } }));
+    expect(await whyLastStaysOnUndo()).toBe("It has changed since, so it stays.");
+    expect(await paint()).toMatchObject({ strength: 0.2 });
   });
 
   it("shows on the household's devices at once", async () => {

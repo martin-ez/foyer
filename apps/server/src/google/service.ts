@@ -7,7 +7,7 @@ import {
 import { holdsCopy } from "../backups";
 import { householdOfCall, signedInMember } from "../signed-in";
 import { checkTimeZone } from "../time-zone";
-import { type ConnectingApp, startConnecting } from "./connecting";
+import { type ConnectingApp, cannotConnect, startConnecting } from "./connecting";
 import type { OtherCalendarsProblem } from "./other-calendars";
 
 const apps: Partial<Record<App, ConnectingApp>> = { [App.WEB]: "web", [App.IPAD]: "ipad" };
@@ -18,10 +18,7 @@ export const googleCalendarService: ServiceImpl<typeof GoogleCalendarService> = 
   async startConnecting({ app, timeZone }, context) {
     const { store, memberId } = await signedIn(context);
     if (holdsCopy(env)) {
-      throw new ConnectError(
-        "This preview holds a copy of the household's data, so it doesn't connect to Google.",
-        Code.PermissionDenied,
-      );
+      throw new ConnectError(cannotConnect.copy, Code.PermissionDenied);
     }
     const returnTo = apps[app];
     if (!returnTo) throw new ConnectError("Say which app is connecting.", Code.InvalidArgument);
@@ -30,10 +27,7 @@ export const googleCalendarService: ServiceImpl<typeof GoogleCalendarService> = 
     const from = { memberId, app: returnTo, timeZone };
     const address = await startConnecting(new URL(context.url), account, from);
     if (address) return { address };
-    throw new ConnectError(
-      "Google isn't set up on this backend, so Google Calendar can't be turned on.",
-      Code.FailedPrecondition,
-    );
+    throw new ConnectError(cannotConnect.notSetUp, Code.FailedPrecondition);
   },
 
   async turnOff(_, context) {

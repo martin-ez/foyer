@@ -2,10 +2,13 @@ syntax = "proto3";
 
 package foyer.api.v1;
 
+import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 
-// Lists and opens spaces, the places at the top that hold everything else. Its calls take a
-// connection's key and fail as AuthService says.
+// Works with spaces, the places at the top that hold everything else. Its calls take a connection's
+// key and fail as AuthService says. Those that change something are actions, as Action says. Those
+// that name a space take it as SpaceServiceGetRequest.space says, and fail as Get does. The Inbox and
+// the Budget can't change, but for the Budget's colour.
 service SpaceService {
   // Returns the member's spaces: the Inbox, those people made in the member's own order, and the
   // Budget, or only the archived ones.
@@ -13,6 +16,21 @@ service SpaceService {
   // Opens a space. Fails as not found when the member sees none with that name or id, and as a failed
   // precondition for the Budget, which BudgetService opens.
   rpc Get(SpaceServiceGetRequest) returns (SpaceServiceGetResponse);
+  // Makes a space, which only the member sees until they share it. A name that another space they
+  // see has is numbered, as in "Garden 2".
+  rpc Add(SpaceServiceAddRequest) returns (SpaceServiceAddResponse);
+  // Changes a space, for everyone who sees it. A name that another space the member sees has is
+  // refused.
+  rpc Set(SpaceServiceSetRequest) returns (SpaceServiceSetResponse);
+  // Changes where a space is in the member's own order.
+  rpc Move(SpaceServiceMoveRequest) returns (SpaceServiceMoveResponse);
+  // Returns the address where the member can share a space with everyone. It changes nothing: Foyer
+  // asks the member there. Refused for a space that everyone sees already.
+  rpc RequestShare(RequestShareRequest) returns (RequestShareResponse);
+  // Archives a space for everyone who sees it. Nothing in it can change until it's restored.
+  rpc Archive(ArchiveRequest) returns (ArchiveResponse);
+  // Brings an archived space back, with everything in it.
+  rpc Restore(RestoreRequest) returns (RestoreResponse);
 }
 
 message SpaceServiceListRequest {
@@ -34,4 +52,94 @@ message SpaceServiceGetRequest {
 
 message SpaceServiceGetResponse {
   Document document = 1;
+}
+
+message SpaceServiceAddRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string name = 2;
+  // Its colour, as Space.colour gives it, or empty for the first that none of the member's spaces
+  // has.
+  string colour = 3;
+  // The name of its icon, such as "bicycle", or empty for none.
+  string icon = 4;
+}
+
+message SpaceServiceAddResponse {
+  Action action = 1;
+  Item space = 2;
+}
+
+// Changes only what's set.
+message SpaceServiceSetRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string space = 2;
+  optional string name = 3;
+  optional string colour = 4;
+  // The name of its icon, or empty to take it away.
+  optional string icon = 5;
+  // Whether its document shows the tasks that are done.
+  optional bool show_done = 6;
+}
+
+message SpaceServiceSetResponse {
+  // Unset when everything was so already, so nothing changed.
+  Action action = 1;
+  Item space = 2;
+}
+
+message SpaceServiceMoveRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string space = 2;
+  // The space to put it beside.
+  oneof beside {
+    string after = 3;
+    string before = 4;
+  }
+}
+
+message SpaceServiceMoveResponse {
+  // Unset when it was there already.
+  Action action = 1;
+  // The spaces people made, without the archived ones, in the member's order.
+  repeated Item spaces = 2;
+}
+
+message RequestShareRequest {
+  string space = 1;
+}
+
+message RequestShareResponse {
+  Item space = 1;
+  // Where Foyer asks the member whether to share it, once they're signed in.
+  string address = 2;
+}
+
+message ArchiveRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string space = 2;
+}
+
+message ArchiveResponse {
+  // Unset when it was archived already.
+  Action action = 1;
+  Item space = 2;
+  // Whether something in it that was still to come left the member's Google Calendar. Restoring the
+  // space puts it back there without the guests, places and reminders that were added to it.
+  bool left_google = 3;
+}
+
+message RestoreRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  string space = 2;
+}
+
+message RestoreResponse {
+  // Unset when it wasn't archived.
+  Action action = 1;
+  Item space = 2;
 }

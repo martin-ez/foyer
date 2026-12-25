@@ -15,6 +15,7 @@ import type { ConnectionActions } from "../connection-actions";
 import type { Acting } from "../connections";
 import type { Listing, OtherCalendarsProblem } from "../google/other-calendars";
 import type { MemberView } from "../member-view";
+import type { PictureUpload, Uploaded } from "../pictures";
 import type { SearchFor, Searching } from "../search/searching";
 import { actWithKey } from "./acting";
 
@@ -24,7 +25,19 @@ export type Answering = Acting & {
   view: MemberView;
   actions: ConnectionActions;
   search: (asked: SearchFor) => Promise<Searching>;
-  listGoogleCalendars: () => Promise<Listing[] | OtherCalendarsProblem>;
+  google: GoogleOfMember;
+  keepPicture: (upload: PictureUpload) => Uploaded;
+  /** The origin of the household's address, such as "https://foyer.example". */
+  origin: string;
+};
+
+/** What the household does in the member's Google account. */
+export type GoogleOfMember = {
+  addressToConnect: () => Promise<string | { refused: string }>;
+  turnOff: () => Promise<void>;
+  listCalendars: () => Promise<Listing[] | OtherCalendarsProblem>;
+  showCalendar: (googleCalendarId: string) => Promise<{ id: string } | OtherCalendarsProblem>;
+  hideCalendar: (otherCalendarId: string) => Promise<void>;
 };
 
 /** What became of a call: its encoded answer, or why it's refused, with the code it fails with. */
@@ -104,7 +117,11 @@ export function answeredByHousehold<Service extends DescService>(
     async (request: MessageShape<DescMessage>, context: Parameters<typeof actWithKey>[0]) => {
       const encoded = toBinary(method.input, request);
       const answered = await actWithKey(context, (store, key) =>
-        store.answerProgram(key, pathOf(method), encoded),
+        store.answerProgram(key, {
+          path: pathOf(method),
+          request: encoded,
+          origin: new URL(context.url).origin,
+        }),
       );
       if (answered.is === "refused") throw new ConnectError(answered.why, answered.code);
       return fromBinary(method.output, answered.answer);

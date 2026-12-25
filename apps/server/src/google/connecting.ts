@@ -14,6 +14,12 @@ import type { Connected } from "./access";
 /** The app a person connects Google Calendar from, which they return to. */
 export type ConnectingApp = "web" | "ipad";
 
+/** Why a backend can't connect anyone to Google: it holds a copy, or Google isn't set up on it. */
+export const cannotConnect = {
+  copy: "This preview holds a copy of the household's data, so it doesn't connect to Google.",
+  notSetUp: "Google isn't set up on this backend, so Google Calendar can't be turned on.",
+};
+
 const statePrefix = "foyer-calendar.";
 const allScopes = ["openid", calendarScope, ...otherCalendarsScopes].join(" ");
 const lifetime = 10 * 60 * 1000;
