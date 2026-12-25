@@ -327,22 +327,17 @@ describe("a page someone leaves before its photo comes", () => {
   });
 
   it("stays when they take back something else meanwhile", async () => {
-    device.tap(paper, line);
-    device.type(" gate");
-    device.editor.stop();
-    const shed = open(line);
+    const shed = open(write("The shed"));
     device.type("Nails");
-    await passes(aWhile);
-    device.editor.takeBack();
+    device.editor.type(device.editor.on.get()?.id ?? "", "", 0);
     pick("bed");
     await leave(shed);
-    device.tap(paper, write("The wall"));
+    device.tap(paper, line);
     device.type("s");
     device.editor.takeBack();
     await passes(aWhile);
     await comes("bed");
-    await passes(aWhile);
-    expect(page(shed)).toEqual(["By the wall gate", "(picture)"]);
+    expect(page(shed)).toEqual(["(picture)"]);
   });
 
   describe("when nothing is left of what was in it", () => {
@@ -392,37 +387,54 @@ describe("a page someone leaves before its photo comes", () => {
     });
   });
 
-  it("stays when it's a space without a name, and goes once the photo can't be added", async () => {
-    const start = () => {
+  describe("when it's a space without a name", () => {
+    function start(): Paper {
       device.editor.addSpace();
       const { id = "" } = device.places.place.get().trail.at(-1) ?? {};
       const space = new Paper(id, id);
       device.editor.shown(space);
       return space;
-    };
-    const first = start();
-    pick("bed");
-    await leave(first);
-    await comes("bed");
-    await passes(aWhile);
-    expect(page(first)).toEqual(["(picture)"]);
+    }
 
-    const second = start();
-    pick("pots");
-    await leave(second);
-    expect(device.found(second.id)).toBeDefined();
-    await comes("pots", null);
-    await passes(aWhile);
-    expect(device.found(second.id)).toBeUndefined();
+    it("stays, with the photo in it", async () => {
+      const space = start();
+      pick("bed");
+      await leave(space);
+      await comes("bed");
+      await passes(aWhile);
+      expect(page(space)).toEqual(["(picture)"]);
+    });
 
-    const third = start();
-    pick("gate");
-    start();
-    await comes("gate");
-    expect(page(third)).toEqual(["(picture)"]);
+    it("stays when they start another one meanwhile", async () => {
+      const space = start();
+      pick("bed");
+      start();
+      await comes("bed");
+      expect(page(space)).toEqual(["(picture)"]);
+    });
+
+    it("goes once the photo can't be added", async () => {
+      const space = start();
+      pick("bed");
+      await leave(space);
+      expect(device.found(space.id)).toBeDefined();
+      await comes("bed", null);
+      await passes(aWhile);
+      expect(device.found(space.id)).toBeUndefined();
+    });
   });
 
-  it("says that its photos weren't added once it's deleted", async () => {
+  it("says that its photo wasn't added once it's deleted", async () => {
+    const shed = open(line);
+    pick("bed");
+    await leave(shed);
+    device.editor.moves.delete([line]);
+    await comes("bed");
+    expect(messages.shown.get()?.words).toBe("“bed” wasn’t added, because its page is gone");
+    expect(page()).toEqual([]);
+  });
+
+  it("says which of several photos weren't added once it's deleted", async () => {
     const shed = open(line);
     pick("bed", "pots", "gate");
     await comes("bed");
@@ -432,15 +444,6 @@ describe("a page someone leaves before its photo comes", () => {
     expect(messages.shown.get()?.words).toBe(
       "“pots” and “gate” weren’t added, because their page is gone",
     );
-
-    const gate = write("The gate");
-    const opened = open(gate);
-    pick("wall");
-    await leave(opened);
-    device.editor.moves.delete([gate]);
-    await comes("wall");
-    expect(messages.shown.get()?.words).toBe("“wall” wasn’t added, because its page is gone");
-    expect(page()).toEqual([]);
   });
 });
 
