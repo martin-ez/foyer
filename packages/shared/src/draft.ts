@@ -24,6 +24,12 @@ export function draftNameProblem(name: string): string | null {
   return `A draft's name can't be longer than ${draftNameLimit} characters.`;
 }
 
+/** What to call the draft that puts the plan back as it was before `name` was made the plan. */
+export function undoneDraftName(name: string): string {
+  const undone = ", undone";
+  return `${[...name].slice(0, draftNameLimit - undone.length).join("")}${undone}`;
+}
+
 /** A due date moved on by its rule to the first one on or after `from`, or as it is when it's
  *  empty, already on or after `from`, or its rule can't count it. */
 export function dueFrom(due: string, repeat: string, from: string): string {

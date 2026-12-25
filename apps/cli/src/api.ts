@@ -59,12 +59,35 @@ export async function callWith<Answer>(
   method: string,
   request: object,
   key: string | null,
-  next: Next = {},
+  next?: Next,
 ): Promise<Answer> {
+  const body = JSON.stringify(request);
+  return (await send(on, method, { type: "application/json", body }, key, next)) as Answer;
+}
+
+/** Makes a call to Foyer with a request that is written in Protocol Buffers already, for what JSON
+ *  would make too big. What it answers is left out. */
+export async function callInBinary(
+  on: Surroundings,
+  method: string,
+  request: Uint8Array,
+  next?: Next,
+): Promise<void> {
+  const key = await keyFor(addressOf(on), on);
+  await send(on, method, { type: "application/proto", body: request }, key, next);
+}
+
+async function send(
+  on: Surroundings,
+  method: string,
+  request: { type: "application/json" | "application/proto"; body: string | Uint8Array },
+  key: string | null,
+  next: Next = {},
+): Promise<object | null> {
   const address = addressOf(on);
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = { "Content-Type": request.type };
   if (key) headers.Authorization = `Bearer ${key}`;
-  const init = { method: "POST", headers, body: JSON.stringify(request) };
+  const init = { method: "POST", headers, body: request.body };
   let status: number;
   let body: Record<string, unknown> | null;
   let retryAfter: string | null;
@@ -72,11 +95,12 @@ export async function callWith<Answer>(
     const answered = await on.fetch(`${address}/foyer.api.v1.${method}`, init);
     status = answered.status;
     retryAfter = answered.headers.get("Retry-After");
+    if (status === 200 && request.type === "application/proto") return null;
     body = read(await answered.text());
   } catch {
     throw unreachable(address);
   }
-  if (status === 200 && body) return body as Answer;
+  if (status === 200 && body) return body;
   if (typeof body?.code === "string") {
     const message = String(body.message || `Foyer answered "${body.code}" and gave no reason.`);
     throw failureFor(body.code, message, retryAfter !== null, on, next[body.code]);
@@ -111,8 +135,9 @@ function failureFor(
   message: string,
   startsAgain: boolean,
   on: Surroundings,
-  next = "foyer help",
+  asked: string | undefined,
 ): ApiFailure {
+  const next = asked ?? "foyer help";
   switch (code) {
     case "unauthenticated":
       return on.environment.FOYER_KEY
@@ -136,7 +161,7 @@ function failureFor(
             `${message} Don't try again before then.`,
             "foyer auth status",
           )
-        : new ApiFailure(code, "refused", message, "foyer auth status");
+        : new ApiFailure(code, "refused", message, asked ?? "foyer auth status");
     case "unavailable":
     case "deadline_exceeded":
       return new ApiFailure(code, "unreachable", message, "foyer auth status");

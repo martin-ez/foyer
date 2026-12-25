@@ -1,14 +1,6 @@
 import type {
-  BudgetJson,
-  BudgetRowJson,
   BudgetServiceGetRequestJson,
   BudgetServiceGetResponseJson,
-  BudgetSumsJson,
-  DraftChangeJson,
-  DraftJson,
-  DraftMarkJson,
-  DueDateJson,
-  EarlierPlanJson,
   GetDraftRequestJson,
   GetDraftResponseJson,
   GetPlanRequestJson,
@@ -20,37 +12,23 @@ import type {
   ListStatementsRequestJson,
   ListStatementsResponseJson,
 } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
-import type { BudgetKindJson, RowJson } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { call } from "./api.ts";
+import { budgetChanges, kindNamed, kinds, statementChanges } from "./budget-changes.ts";
+import { draftChanges } from "./budget-drafts.ts";
 import type { Command, Root } from "./command.ts";
-import { dayWords, momentWords, whenWords } from "./describe-dates.ts";
 import {
-  besideId,
-  debtWords,
-  detailed,
-  itemMark,
-  lineWords,
-  noAmount,
-  noName,
-  rowsWords,
-  sections,
-  stateOf,
-  titled,
-} from "./describe-items.ts";
-import { notConnected, shareUsedUp } from "./refusals.ts";
-
-const kinds = {
-  income: "BUDGET_KIND_INCOME",
-  expense: "BUDGET_KIND_EXPENSE",
-  debt: "BUDGET_KIND_DEBT",
-  subscription: "BUDGET_KIND_SUBSCRIPTION",
-  budget: "BUDGET_KIND_BUDGET",
-} as const;
-
-const noDraft = {
-  when: "No open draft has that id",
-  whatToDo: "See the open ones with foyer budget draft list. One that became the plan is closed.",
-};
+  budgetWords,
+  changedWords,
+  draftWords,
+  dueWords,
+  inCurrency,
+  planWords,
+  statementWords,
+  sumsWords,
+} from "./describe-budget.ts";
+import { dayWords } from "./describe-dates.ts";
+import { debtWords, noName, sections, titled } from "./describe-items.ts";
+import { noDraft, notConnected, shareUsedUp } from "./refusals.ts";
 
 const show: Command = {
   name: "show",
@@ -59,7 +37,7 @@ const show: Command = {
     {
       name: "kind",
       value: "kind",
-      oneOf: Object.keys(kinds),
+      oneOf: kinds,
       does: "Shows only one kind: income, expense, debt, subscription or budget.",
     },
     {
@@ -100,10 +78,10 @@ Subscriptions: 0 a month
     },
   ],
   refusals: [noDraft, notConnected, shareUsedUp],
-  related: ["budget draft list", "budget statement list", "item show"],
+  related: ["budget add", "budget set", "budget draft list", "item show"],
   async run({ kind, draft }, on) {
     const asked = {
-      kind: kinds[kind as keyof typeof kinds] ?? "BUDGET_KIND_UNSPECIFIED",
+      kind: kindNamed(kind) ?? "BUDGET_KIND_UNSPECIFIED",
       draftId: typeof draft === "string" ? draft : "",
     } satisfies BudgetServiceGetRequestJson;
     const json = await call<BudgetServiceGetResponseJson>(on, "BudgetService/Get", asked, {
@@ -132,7 +110,7 @@ const due: Command = {
     {
       name: "kind",
       value: "kind",
-      oneOf: Object.keys(kinds).filter((kind) => kind !== "budget"),
+      oneOf: kinds.filter((kind) => kind !== "budget"),
       does: "Lists only one kind: expense, debt or subscription, or income, for what comes in.",
     },
   ],
@@ -208,7 +186,7 @@ Goes out: 1155`,
     const asked = {
       from: typeof from === "string" ? from : "",
       to: typeof to === "string" ? to : "",
-      kind: kinds[kind as keyof typeof kinds] ?? "BUDGET_KIND_UNSPECIFIED",
+      kind: kindNamed(kind) ?? "BUDGET_KIND_UNSPECIFIED",
     } satisfies ListDueRequestJson;
     const json = await call<ListDueResponseJson>(on, "BudgetService/ListDue", asked, {
       invalid_argument: "foyer budget due --help",
@@ -294,7 +272,7 @@ Statements
     notConnected,
     shareUsedUp,
   ],
-  related: ["budget show", "item show"],
+  related: ["budget statement add", "budget show"],
   async run({ id }, on) {
     const asked = { itemId: String(id) } satisfies ListStatementsRequestJson;
     const json = await call<ListStatementsResponseJson>(on, "BudgetService/ListStatements", asked, {
@@ -303,21 +281,11 @@ Statements
     });
     const { debt = {}, currency, statements = [] } = json;
     const owes = debt.budget?.debt;
-    const listed = statements.map(({ id, on: day = "", balance, rate, setBy }) =>
-      besideId(
-        id,
-        detailed(
-          `${dayWords(day)}: ${balance}`,
-          rate ? `${rate}% a year from then on` : "the same rate as before",
-          `added by ${setBy}`,
-        ),
-      ),
-    );
     return {
       json,
       text: sections(
         `${debt.title || noName} ${owes ? `still owes ${debtWords(owes)}` : "has no statement yet, so what it owes isn't known"}.${inCurrency(currency)}`,
-        listed.length > 0 && titled("Statements", listed),
+        statements.length > 0 && titled("Statements", statements.map(statementWords)),
       ),
     };
   },
@@ -356,7 +324,7 @@ const draftList: Command = {
     },
   ],
   refusals: [notConnected, shareUsedUp],
-  related: ["budget draft show", "budget show"],
+  related: ["budget draft show", "budget draft create"],
   async run(_, on) {
     const json = await call<ListDraftsResponseJson>(on, "BudgetService/ListDrafts", {});
     return { json, text: (json.drafts ?? []).map(draftWords).join("\n") || "No draft is open." };
@@ -398,7 +366,7 @@ to
     },
   ],
   refusals: [noDraft, notConnected, shareUsedUp],
-  related: ["budget draft list", "budget show"],
+  related: ["budget draft apply", "budget draft revert", "budget draft list"],
   async run({ id }, on) {
     const asked = { id: String(id) } satisfies GetDraftRequestJson;
     const json = await call<GetDraftResponseJson>(on, "BudgetService/GetDraft", asked, {
@@ -412,7 +380,7 @@ to
         titled(`What the Budget comes to in a month with it.${inCurrency(currency)}`, [
           sumsWords(sums, planned),
         ]),
-        ...changes.map(changeWords),
+        ...changes.map(changedWords),
         changes.length === 0 && "It changes nothing.",
       ),
     };
@@ -510,7 +478,7 @@ Subscriptions: 15.99 a month
     notConnected,
     shareUsedUp,
   ],
-  related: ["budget plan list", "budget show"],
+  related: ["budget draft create", "budget plan list"],
   async run({ id }, on) {
     const asked = { id: String(id) } satisfies GetPlanRequestJson;
     const json = await call<GetPlanResponseJson>(on, "BudgetService/GetPlan", asked, {
@@ -524,7 +492,7 @@ Subscriptions: 15.99 a month
 /** What the household earns, spends and owes. */
 export const budget: Root = {
   name: "budget",
-  does: "Shows what the household earns, spends and owes each month.",
+  does: "Plans what the household earns, spends and owes each month.",
   about: `The Budget is one plan that everyone in the household sees. It has five kinds of thing:
 
 - income: money coming in, such as pay.
@@ -539,125 +507,28 @@ foyer budget due lists each time something goes out between two days, by date, a
 
 A debt's statements say what it owed on a day. What it owes now is worked out from the last one and the payments since. When it will be paid off, and with how much more interest, is if the payments go on as they are and nothing new is owed.
 
-A draft tries out changes without touching the plan, until someone makes it the plan. The plan before is then kept, as an earlier plan.
+An amount is written as 1250 or 12.50, in the household's currency. Only an expense, a debt or a subscription can be paid by hand. A budget has no due date, since it counts for each whole month, and what it puts aside counts as going out, savings too.
 
-The usual order: see the plan with foyer budget show, then what's being tried out with foyer budget draft list and foyer budget draft show, and what it would come to with foyer budget show --draft <id>.
+A draft tries out changes without touching the plan, until someone makes it the plan. Its changes then all count from that day, whatever their due dates. The plan before is then kept, as an earlier plan. Everyone in the household sees the plan and the drafts, and what you change in the plan counts for all of them at once. So unless you were asked to change the plan itself, make a draft, and leave it to people to make it the plan.
 
-Everything in it is also an item, so foyer item show <id> opens what someone wrote about it.`,
-  commands: [show, due, statementList, draftList, draftShow, planList, planShow],
+The usual order:
+
+- See the plan with foyer budget show, and what's being tried out already with foyer budget draft list.
+- Start a draft with foyer budget draft create, which gives its id.
+- Change it with foyer budget add, set, move and delete and --draft, and see what it comes to with foyer budget draft show.
+- When you're asked to, make it the plan with foyer budget draft apply, or throw it away with foyer budget draft discard.
+
+Everything in it is also an item, so foyer item show opens what someone wrote about it, and foyer item tick ticks a bill once it's paid.`,
+  commands: [
+    show,
+    due,
+    ...budgetChanges,
+    statementList,
+    ...statementChanges,
+    draftList,
+    draftShow,
+    ...draftChanges,
+    planList,
+    planShow,
+  ],
 };
-
-const kindNames: Record<BudgetKindJson, string> = {
-  BUDGET_KIND_UNSPECIFIED: "Other",
-  BUDGET_KIND_INCOME: "Income",
-  BUDGET_KIND_EXPENSE: "Expenses",
-  BUDGET_KIND_DEBT: "Debts",
-  BUDGET_KIND_SUBSCRIPTION: "Subscriptions",
-  BUDGET_KIND_BUDGET: "Budgets",
-};
-
-const markNames: Record<DraftMarkJson, string> = {
-  DRAFT_MARK_UNSPECIFIED: "",
-  DRAFT_MARK_ADDED: "Adds",
-  DRAFT_MARK_CHANGED: "Changes",
-  DRAFT_MARK_REMOVED: "Removes",
-};
-
-function budgetWords(budget: BudgetJson, planned?: BudgetSumsJson): string {
-  const { on = "", currency, sums = {}, sections: all = [] } = budget;
-  const full = all.filter(({ rows = [] }) => rows.length > 0);
-  return sections(
-    `The Budget on ${dayWords(on)}, for a month.${inCurrency(currency)}`,
-    sumsWords(sums, planned),
-    ...full.map(({ kind = "BUDGET_KIND_UNSPECIFIED", monthly, rows = [] }) =>
-      titled(`${kindNames[kind] ?? kind}: ${monthly} a month`, rows.map(rowWords)),
-    ),
-    full.length === 0 && "Nothing is in it.",
-  );
-}
-
-function rowWords({ item, heading, monthly, mark }: BudgetRowJson): string {
-  const change = mark && `the draft ${(markNames[mark] ?? mark).toLowerCase()} it`;
-  if (heading) return detailed(lineWords(heading), `${monthly} a month`, change);
-  const { id, when, budget } = item ?? {};
-  return besideId(
-    id,
-    detailed(
-      itemMark(item ?? {}),
-      ...stateOf(item ?? {}),
-      when && `next ${whenWords(when)}`,
-      budget?.debt && `still owes ${debtWords(budget.debt)}`,
-      change,
-    ),
-  );
-}
-
-function dueWords(dates: readonly DueDateJson[]): string {
-  const rows = dates.map(({ item = {}, paidOff }) => {
-    const { title, when, late, done, budget = {} } = item;
-    const how = detailed(
-      budget.kind !== "BUDGET_KIND_INCOME" && (budget.byHand ? "by hand" : "automatic"),
-      late && "late",
-      done && `done by ${done.by}`,
-      paidOff && "paid off, so not in the sum",
-    );
-    return [dayWords(when?.starts ?? ""), title || noName, budget.amount || noAmount(budget), how];
-  });
-  const widthOf = (column: number) => Math.max(...rows.map((row) => row[column]?.length ?? 0));
-  const [days, titles, amounts] = [widthOf(0), Math.min(widthOf(1), longestTitle), widthOf(2)];
-  return rows
-    .map(([day = "", title = "", amount = "", how = ""]) =>
-      [day.padEnd(days), title.padEnd(titles), amount.padEnd(amounts), how].join("  ").trimEnd(),
-    )
-    .join("\n");
-}
-
-const longestTitle = 40;
-
-function sumsWords(sums: BudgetSumsJson, planned?: BudgetSumsJson): string {
-  const each = (name: string, sum = "", before = sum) =>
-    `${name} ${sum}${before === sum ? "" : ` (${before} as planned)`}`;
-  return detailed(
-    each("In", sums.income, planned?.income),
-    each("Out", sums.out, planned?.out),
-    each("Left", sums.left, planned?.left),
-  );
-}
-
-function inCurrency(currency: string | undefined): string {
-  return currency ? ` Amounts are in ${currency}.` : " The household has no currency yet.";
-}
-
-function draftWords({ id, name, madeBy, madeAt, changes = 0, dropped = 0 }: DraftJson): string {
-  return besideId(
-    id,
-    detailed(
-      `▸ ${name}`,
-      changes === 1 ? "1 change" : `${changes} changes`,
-      dropped > 0 && `${dropped} to something that's gone from the plan`,
-      `made by ${madeBy}${madeAt ? ` on ${momentWords(madeAt)}` : ""}`,
-    ),
-  );
-}
-
-function planWords({ id, untilDraft, until, changedBy }: EarlierPlanJson): string {
-  return besideId(
-    id,
-    `▸ The plan until ${until ? momentWords(until) : "a draft"}, when ${changedBy} made “${untilDraft}” the plan`,
-  );
-}
-
-function changeWords(change: DraftChangeJson): string {
-  const { mark = "DRAFT_MARK_UNSPECIFIED", now = {}, planned, in: place, lines = [] } = change;
-  const where = place ? ` in ${place.title || noName}` : "";
-  return titled(`${markNames[mark] ?? mark}${where}`, [
-    ...(planned ? [changedWords(planned), "to"] : []),
-    changedWords(now),
-    ...lines.map((line) => lineWords(line)),
-  ]);
-}
-
-function changedWords({ item, line }: RowJson): string {
-  if (!item) return rowsWords([line ? { line } : {}]);
-  return rowWords({ item });
-}

@@ -14,6 +14,12 @@ service LineService {
   rpc GetPicture(GetPictureRequest) returns (GetPictureResponse);
   // Writes in a document. What's written is there whole at once.
   rpc Add(LineServiceAddRequest) returns (LineServiceAddResponse);
+  // Keeps the files of a picture, for AddPicture to put in a document, sent in binary. Fails as an
+  // invalid argument, with the reason, for files it refuses, and as resource exhausted once pictures
+  // would take more than they may. Sending the same picture again has no effect.
+  rpc UploadPicture(UploadPictureRequest) returns (UploadPictureResponse);
+  // Adds a picture that the member uploaded to a document.
+  rpc AddPicture(AddPictureRequest) returns (AddPictureResponse);
   // Changes what a line says, or what kind lines are. Words are refused when they have changed since
   // the caller read them, or while someone is writing there.
   rpc Set(LineServiceSetRequest) returns (LineServiceSetResponse);
@@ -64,12 +70,50 @@ message LineServiceAddResponse {
   bool shared = 4;
 }
 
+message UploadPictureRequest {
+  // A new UUID version 7.
+  string picture_id = 1;
+  // The picture, as a JPEG at most 1,920 pixels on its longest side and 1.5 MB.
+  bytes picture = 2;
+  // The picture in small, as a JPEG of the same shape, at most 512 pixels on its longest side and
+  // 150 KB.
+  bytes thumbnail = 3;
+}
+
+message UploadPictureResponse {}
+
+message AddPictureRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // The document to put it in, as ItemServiceAddRequest.in says. It can be left out with `beside`.
+  string in = 2;
+  // The row to put it beside. Without one, it goes at the end.
+  oneof beside {
+    string after = 3;
+    string before = 4;
+  }
+  // The id it was uploaded with.
+  string picture_id = 5;
+  // What to say under it, as Line.text describes, or empty for nothing.
+  string caption = 6;
+}
+
+message AddPictureResponse {
+  Action action = 1;
+  Line line = 2;
+  // The document it's in.
+  Place in = 3;
+  // Whether everyone in the household sees it there, or only the member.
+  bool shared = 4;
+}
+
 message LineServiceSetRequest {
   // The action's id, as Action says.
   string action_id = 1;
   // The lines to change, or only one with a text.
   repeated string ids = 2;
-  // What to say in place of `was`, as Line.text describes, without a mark for the kind.
+  // What to say in place of `was`, as Line.text describes, without a mark for the kind. Only a
+  // picture's caption can be empty.
   optional string text = 3;
   // The text as the caller read it. A text can't change without it.
   optional string was = 4;

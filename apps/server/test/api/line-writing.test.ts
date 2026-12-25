@@ -5,10 +5,18 @@ import { LineKind } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { LineKind as StoredLineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { itemCreate, lineCreate } from "../device";
+import { itemCreate, jpeg, lineCreate } from "../device";
 import { closeApps, OpenApp } from "../open-app";
 import { refusalOf } from "../programs";
-import { type Household, idsOf, make, startHousehold, wordsIn } from "./program-writing";
+import {
+  connect,
+  type Household,
+  idsOf,
+  make,
+  startHousehold,
+  undoLast,
+  wordsIn,
+} from "./program-writing";
 
 let household: Household;
 let party: string;
@@ -252,5 +260,74 @@ describe("converting, moving and deleting lines", () => {
 
     expect((await program.lines.delete({ ids })).action?.what).toBe("Deleted 2 lines from Party");
     expect(await wordsIn(sams, party)).toEqual([]);
+  });
+});
+
+describe("a picture", () => {
+  const small = { picture: jpeg(1200, 800, 5000), thumbnail: jpeg(300, 200) };
+
+  async function uploaded(): Promise<string> {
+    const pictureId = newId();
+    await household.program.lines.uploadPicture({ pictureId, ...small });
+    return pictureId;
+  }
+
+  it("goes in a document with its caption, for everyone who sees it", async () => {
+    const { program, alexes } = household;
+    const [guests = ""] = await idsOfLinesWritten("Guests");
+    const pictureId = await uploaded();
+
+    const added = await program.lines.addPicture({
+      ...{ pictureId, caption: "The **leak**", beside: { case: "before", value: guests } },
+    });
+
+    expect(added.action?.what).toBe("Added a picture to Party");
+    expect(added).toMatchObject({ in: { id: party }, shared: true });
+    expect(added.line).toMatchObject({
+      ...{ kind: LineKind.PICTURE, text: "The **leak**" },
+      picture: { width: 1200, height: 800 },
+    });
+    const { jpeg: kept } = await program.lines.getPicture({ lineId: added.line?.id ?? "" });
+    expect(kept).toEqual(small.picture);
+    expect(await wordsIn(alexes, party)).toEqual(["The **leak**", "Guests"]);
+    expect(await undoLast(program)).toBeNull();
+    expect(await wordsIn(alexes, party)).toEqual(["Guests"]);
+  });
+
+  it("gets another caption, or none", async () => {
+    const { program } = household;
+    const { line } = await program.lines.addPicture({ in: party, pictureId: await uploaded() });
+    const ids = [line?.id ?? ""];
+    expect(line?.text).toBe("");
+
+    const set = await program.lines.set({ ids, text: "The leak", was: "" });
+    expect(set.lines[0]).toMatchObject({ text: "The leak", kind: LineKind.PICTURE });
+    expect((await refusalOf(program.lines.set({ ids, text: "A leak", was: "" })))?.message).toBe(
+      "It has changed since you read it. Now it says: The leak",
+    );
+    expect((await program.lines.set({ ids, text: "", was: "The leak" })).lines[0]?.text).toBe("");
+    expect((await refusalOf(program.lines.set({ ids, kind: LineKind.BULLET })))?.code).toBe(
+      Code.FailedPrecondition,
+    );
+  });
+
+  it("is refused past the limits, or when someone else uploaded it", async () => {
+    const { program, alex } = household;
+    const wide = { pictureId: newId(), ...small, picture: jpeg(2000, 1000) };
+    expect(await refusalOf(program.lines.uploadPicture(wide))).toEqual({
+      code: Code.InvalidArgument,
+      message: "A picture can't be more than 1920 pixels on its longest side.",
+    });
+    const alexs = (await connect(alex)).lines;
+    const pictureId = await uploaded();
+    for (const each of [
+      alexs.addPicture({ in: party, pictureId }),
+      program.lines.addPicture({ in: party, pictureId: newId() }),
+    ]) {
+      expect((await refusalOf(each))?.code).toBe(Code.NotFound);
+    }
+    expect((await refusalOf(program.lines.addPicture({ in: "Budget", pictureId })))?.code).toBe(
+      Code.FailedPrecondition,
+    );
   });
 });

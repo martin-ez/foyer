@@ -198,17 +198,30 @@ export function addRows(
 /** Adds a picture to a document, on a line of its own: in place of the row `at` when it's text
  *  without words, after it otherwise, and first when there's none. */
 export function addPicture(
-  { id: parentId, rows }: DocumentRows,
+  document: DocumentRows,
   at: string | null,
   picture: PictureValue,
 ): Written {
-  const row = rows.find(({ id }) => id === at);
+  const row = document.rows.find(({ id }) => id === at);
   const isReplaced = row?.is === "line" && row.line.kind === LineKind.TEXT && row.line.text === "";
+  const { id, changes } = addPictureAfter(document, { picture, caption: "" }, row?.id ?? null);
+  return { id, changes: [...(isReplaced ? [deletes(row.id)] : []), ...changes] };
+}
+
+/** Adds a picture to a document with what it says under it, on a line of its own placed as
+ *  `addRows` places its rows. */
+export function addPictureAfter(
+  { id: parentId, rows }: DocumentRows,
+  { picture, caption }: { picture: PictureValue; caption: string },
+  after: string | null = rows.findLast(hasWords)?.id ?? null,
+): Written {
   const id = newId();
-  const { position, changes } = placeAfter(parentId, rows, id, row?.id ?? null);
-  const value = { lineId: id, parentId, position, kind: LineKind.PICTURE, picture };
-  const added = change({ case: "lineCreate", value });
-  return { id, changes: [...changes, ...(isReplaced ? [deletes(row.id)] : []), added] };
+  const { position, changes } = placeAfter(parentId, rows, id, after);
+  const value = { parentId, position, kind: LineKind.PICTURE, picture, text: caption };
+  return {
+    id,
+    changes: [...changes, change({ case: "lineCreate", value: { lineId: id, ...value } })],
+  };
 }
 
 /** Opens a line of text as a document to write in: its first sentence is the title, the rest goes

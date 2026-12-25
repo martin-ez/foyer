@@ -1,5 +1,5 @@
-/** An id for something a command does: a UUID version 7, of a moment in milliseconds. */
-export function newActionId(now: number): string {
+/** An id for something new, such as an action: a UUID version 7, of a moment in milliseconds. */
+export function newId(now: number): string {
   const random = crypto.getRandomValues(new Uint8Array(10));
   const [version = 0, , variant = 0] = random;
   random[0] = (version & 0x0f) | 0x70;

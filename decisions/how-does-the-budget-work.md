@@ -1,5 +1,5 @@
 # How does the budget work?
-Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046, #1087, #1107, #1053 and #1329
+Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #1046, #1087, #1107, #1053, #1329 and #1062
 
 **Applies when:** storing, syncing or changing the Budget space, budget items, their amounts, kinds and rules, a Debt's balance and rate, the household's currency, or drafts and earlier plans of the budget, or working out what a budget item comes to in a month or what a Debt owes.
 
@@ -66,6 +66,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #959, #967, #1032, #1036, #
   - What the plan no longer has is added again, with new ids; what it has that the earlier plan didn't is removed; and what both have but differs is changed.
   - A Debt's statements record what a lender said, so they're put back only with a Debt added again.
   - Due dates move on as bills are paid, so a due date differs only if the earlier plan's, moved on by its rule to the device's today, isn't the plan's now. An item paid automatically now that the earlier plan paid by hand is due again from its rule's first date on or after the device's today, as when it's made paid by hand.
+  - Undoing what a program did when it made a draft the plan (`how-does-the-command-line-work.md`) puts the plan before back the same way, as a draft that's made the plan at once. It's only done while the plan is as that draft left it, and both plans stay among the earlier ones.
 - **The household's currency:** one, an ISO 4217 code in `Household.currency`, with no setting and no way to change it.
   - The household takes it, once, from the languages the browser or app asks for (`Accept-Language`), at the first sign-in or sync connection whose languages name a region with a currency of its own. A language without a region, such as `fr`, counts as the region it's most used in.
   - It's empty until it's taken. It gives everyone the same symbol and the number of digits in a minor unit.

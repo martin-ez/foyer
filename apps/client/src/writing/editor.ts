@@ -791,9 +791,10 @@ export class Editor {
     this.#undo.make(changeIcon(spaceId, picked));
   }
 
-  /** Shares a space with everyone, or while it holds nothing, makes it private again. */
-  setSpaceShared(spaceId: string, shared: boolean) {
-    this.#undo.make(change({ case: "spaceSetShared", value: { spaceId, shared } }));
+  /** Shares a space with everyone, or while it holds nothing, makes it private again. Null when it
+   *  can't be, which it says. */
+  setSpaceShared(spaceId: string, shared: boolean): Done | null {
+    return this.#undo.make(change({ case: "spaceSetShared", value: { spaceId, shared } }));
   }
 
   /** Shows a space's done tasks on its page, or hides them, for everyone who sees it. */

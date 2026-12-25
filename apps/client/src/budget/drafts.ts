@@ -6,6 +6,7 @@ import {
   newId,
   openDrafts,
   undoInDraft,
+  undoneDraftName,
 } from "@foyer/shared";
 import type { BudgetVersion } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import { afterMoves } from "../design/stillness";
@@ -147,16 +148,13 @@ function putPlanBack(household: Household, appliedId: string, name: string) {
   if (!version) return messages.say("The plan before is in Drafts, once this is saved");
   const { today } = clock.get();
   const draftId = newId();
-  const undone = `${[...name].slice(0, draftNameLimit - undoneWords.length).join("")}${undoneWords}`;
-  const value = { draftId, versionId: version.id, name: undone, today };
+  const value = { draftId, versionId: version.id, name: undoneDraftName(name), today };
   const made = household.make(
     change({ case: "draftFromVersion", value }),
     change({ case: "draftApply", value: { draftId, today } }),
   );
   if (made) messages.say("The plan is as it was");
 }
-
-const undoneWords = ", undone";
 
 function leave(household: Household): boolean {
   const { draft, rows } = household.view.get();

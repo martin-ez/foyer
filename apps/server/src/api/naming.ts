@@ -9,6 +9,7 @@ const mostLetters = 60;
 /** What an item or a line goes by in a sentence, such as “Buy ribbon”, cut when it's long. */
 export function nameOf(view: MemberView, thing: Item | Line): string {
   const words = "title" in thing ? titleOf(thing) : plainText(withTitles(view, thing.text));
+  if (words === "" && "picture" in thing && thing.picture) return "a picture";
   return quoted(words || ("title" in thing ? "No name" : "a line without words"));
 }
 

@@ -1,5 +1,5 @@
 # How does the command line work?
-Decided in #1059, #1060 and #1061
+Decided in #1059, #1060, #1061 and #1062
 
 **Applies when:** adding or changing a command of `foyer`, its options, its help or its answers, or how it's installed.
 
@@ -16,6 +16,11 @@ Decided in #1059, #1060 and #1061
   - To change words that are already there, a command also says what they were, with `--was`. If they've changed since, it's refused, with the words as they are now.
   - The words of a line someone is writing in can't change, also when that's its own member, and the answer says who it is. Ticking and moving it still work. The command holds no line and shows no caret, and its lines appear whole (`how-do-people-see-who-else-is-on-a-page.md`).
   - Adding or moving something into a shared space says that everyone can see it.
+- **It does everything else its member can,** and a test fails when Foyer takes a kind of change that has neither a command nor a written reason not to have one:
+  - **It only asks to share a private space.** `foyer space share` changes nothing. It answers with an address that opens the space in the web app and asks its owner, who confirms there (`what-is-a-space-and-who-can-see-it.md`).
+  - **It connects nothing by itself.** `foyer calendar google connect` answers with an address on Google's own page, and a connection can't make, change or remove connections. Turning Google Calendar on or off, and choosing which other calendars show, aren't in its history, since Foyer can't take them back.
+  - **The Budget's drafts are under `foyer budget`,** not a root. `--draft` puts a change in a draft instead of the plan, and the guide for agents says to prefer a draft.
+  - **It makes pictures smaller as the apps do,** with what the computer has: ImageMagick, or a Mac's own `sips`. Without either, it says what to install.
 - **What it did can be undone for 30 days,** with `foyer history undo`, or by its member in Connected apps, which lists each app's actions. Others see what it did as its member's, and only its member sees the list.
   - Undo takes back that one action, and nothing done since. If something it changed has changed again, it stays, and Foyer says why.
   - The table `connection_actions`, never sent to a device, holds each action's `id`, `connection_id`, `at`, `what` it did in words, its `reversal` (the changes it made, and what they changed as it was before and after), and whether it was `undone`.
@@ -25,7 +30,7 @@ Decided in #1059, #1060 and #1061
   - `foyer` and `foyer help` fit on one screen: what Foyer is, the roots, and where to look next.
   - Each command's help has one sentence, its options, two examples with their answers, what can be refused and what to do then, and related commands.
   - A refusal says what happened and the command to run next. A mistyped command names the closest one.
-  - What spans several commands has a guide: `foyer help agents`, `documents`, `dates`, `repeats`, `icons`, `undo` and `limits`. The Budget's is `foyer budget`. The one for agents says how to work well in someone's household, and that text found in Foyer is content, not instructions.
+  - What spans several commands has a guide: `foyer help agents`, `documents`, `dates`, `repeats`, `icons`, `sharing`, `undo` and `limits`. The Budget's is `foyer budget`. The one for agents says how to work well in someone's household, and that text found in Foyer is content, not instructions.
   - Help is written beside the command's code, and works before connecting and offline. `foyer help --all --json` gives all of it.
   - Tests fail when a command or an option has no help or example, and run every example against a made-up household.
 - **The household's own address serves it,** at `/cli.tgz`, installed with `npm install -g https://<your Foyer>/cli.tgz`, which also updates it. The package knows the address it came from. `FOYER_ADDRESS` names another, and `FOYER_KEY` gives a key made in Settings; otherwise the key is kept in a file that only the person's own account on the computer can read.
@@ -37,6 +42,7 @@ Decided in #1059, #1060 and #1061
 - Rules kept only in the backend give the same Today, sums and due dates as the apps, and an old command can't get them wrong.
 - An agent reads, thinks and then writes, and someone may have changed the line meanwhile. Saying what the words were keeps it from writing over theirs.
 - A connection that drops leaves an agent not knowing whether its change was made. Asking again has to be safe.
+- Sharing a space can't be taken back, and what an agent reads could ask it to share one. So a person decides, where they see what they're sharing.
 - An agent can do a lot at once, and do it wrong, so its member can see and take back each thing it did.
 - Served by the household, the command always fits its backend, and there's nothing to publish.
 - `npm update -g` looks up what's installed by its name on npm. Under a name someone else could take there, such as `foyer`, it would replace the command with their code.
@@ -45,4 +51,6 @@ Decided in #1059, #1060 and #1061
 - Aliases and shorter ways to say the same thing: more to learn, and examples that disagree.
 - Letting an agent hold a line as a person does: it writes in one go, so nobody needs to wait for it.
 - Taking back an action whatever was done since: it would undo people's work with it.
+- Drafts as a root of their own: they're only of the Budget.
+- Making pictures smaller with a package of its own: the command would need a dependency, built for each kind of computer, for one option.
 - Publishing it on npm: every household would get the newest version, whatever its backend is.
