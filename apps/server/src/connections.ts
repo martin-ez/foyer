@@ -1,6 +1,7 @@
 import { connectionCodeFrom, connectionCodeLetters, limitsLiftAt, newId } from "@foyer/shared";
 import { first, insert } from "./act";
 import { hasLeftAllowlist, isOnAllowlist } from "./allowlist";
+import { actionKept, actionLifetime } from "./connection-actions";
 import { utcDay } from "./days";
 import { isDailyLimit } from "./limits";
 import { metered, type RowsUsed } from "./metered";
@@ -256,6 +257,25 @@ export class Connections {
     }
   }
 
+  /** One of a member's connections, removed or not, and the time zone its days are in, or null when
+   *  they have none with this id. */
+  ownedBy(memberId: string, id: string): { id: string; timeZone: string } | null {
+    this.erase(Date.now());
+    const found = first<ConnectionRow>(
+      this.#storage.sql,
+      `SELECT ${columns} FROM connections WHERE id = ? AND member_id = ?`,
+      id,
+      memberId,
+    );
+    return found && { id: found.id, timeZone: found.time_zone };
+  }
+
+  /** Notes that a connection did something, which is erased in time too. */
+  didSomething(now: number): void {
+    if (this.#nextAt === undefined) return;
+    this.#nextAt = Math.min(this.#nextAt ?? Number.POSITIVE_INFINITY, now + actionKept);
+  }
+
   /** What connections used of their share today, by UTC. */
   usedToday(now: number, sql = this.#storage.sql): ShareUsed {
     const used = first<ShareUsed>(
@@ -275,6 +295,9 @@ export class Connections {
           `SELECT min(at) AS at FROM (
              SELECT min(expires_at) AS at FROM connection_requests
              UNION ALL SELECT min(${erasedAt}) FROM connections
+             UNION ALL SELECT at + ${actionKept} FROM (
+               SELECT at FROM connection_actions ORDER BY rowid LIMIT 1
+             )
            )`,
         )
         .one();
@@ -283,14 +306,15 @@ export class Connections {
     return this.#nextAt;
   }
 
-  /** Erases the codes that no longer work, the connections unused for too long, and those removed
-   *  long enough ago. */
+  /** Erases the codes that no longer work, the connections unused for too long, those removed long
+   *  enough ago, and what was done too long ago to undo. */
   erase(now: number): void {
     const next = this.nextAt();
     if (next === null || next > now) return;
     const { sql } = this.#storage;
     sql.exec("DELETE FROM connection_requests WHERE expires_at <= ?", now);
     sql.exec(`DELETE FROM connections WHERE ${erasedAt} <= ?`, now);
+    sql.exec("DELETE FROM connection_actions WHERE at <= ?", now - actionLifetime);
     this.#nextAt = undefined;
   }
 

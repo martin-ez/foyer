@@ -132,6 +132,7 @@ export {
 } from "./item-repeat";
 export { jpegSize } from "./jpeg";
 export { linkAlone, linkChoices, mentionsOf } from "./links";
+export { type MarkdownRow, rowsFromMarkdown, textFromMarkdown } from "./markdown";
 export {
   amountDecimal,
   amountTyped,
@@ -299,11 +300,13 @@ export {
 export {
   addPicture,
   addRow,
+  addRows,
   addTask,
   type DocumentRows,
   holdsWords,
   joinToAbove,
   leaveRow,
+  type NewRow,
   openLine,
   type PictureValue,
   putInside,

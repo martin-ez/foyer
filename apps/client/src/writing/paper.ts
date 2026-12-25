@@ -58,6 +58,9 @@ export class Paper {
   /** When what's done was last put away on the page of a space that hides its done tasks, in
    *  milliseconds since 1970. What's done later stays in sight until the next time. */
   readonly putAwayAt = new Store(this.since);
+  /** Whether the one who has the page open looks at the done tasks its space hides, until they leave
+   *  the page. */
+  readonly looksAtDone = new Store(false);
   /** The items whose rows show under them. */
   readonly unfolded = new Store<ReadonlySet<string>>(new Set());
   /** The rows typed or moved here since the page opened, by their ids. */
@@ -115,7 +118,8 @@ export class Paper {
 
   /** Whether the page leaves out something because it's done and was put away. */
   leavesOut(view: HouseholdView, id: string): boolean {
-    const item = this.hidesDone(view) ? view.item(id) : undefined;
+    const leaves = this.hidesDone(view) && !this.looksAtDone.get();
+    const item = leaves ? view.item(id) : undefined;
     return item !== undefined && isDoneBy(view, item, clock.get(), this.putAwayAt.get());
   }
 
@@ -135,6 +139,25 @@ export class Paper {
   /** Puts away what's done, for a space that hides its done tasks. */
   putAway(view: HouseholdView) {
     this.putAwayAt.set(this.lastDone(view) ?? this.putAwayAt.get());
+  }
+
+  /** How many done tasks the page leaves out, on it and in its items, or while someone looks at them,
+   *  how many it would. What's inside one of them isn't counted. */
+  hiddenDone(view: HouseholdView): number {
+    if (!this.hidesDone(view)) return 0;
+    const by = this.looksAtDone.get() ? Number.POSITIVE_INFINITY : this.putAwayAt.get();
+    const isHidden = (row: DocumentRow) =>
+      row.is === "item" && isDoneBy(view, row.item, clock.get(), by);
+    return view
+      .rowsIn(this.id)
+      .flatMap((row) => (row.is === "line" || isHidden(row) ? [row] : view.rowsIn(row.id)))
+      .filter(isHidden).length;
+  }
+
+  /** Shows the done tasks its space hides, or puts them all away again. */
+  lookAtDone(view: HouseholdView, looks: boolean) {
+    if (!looks) this.putAway(view);
+    this.looksAtDone.set(looks);
   }
 
   /** The rows as the page shows them. Under an unfolded item are the items in it, and the lines

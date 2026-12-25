@@ -89,7 +89,7 @@ On the same two phones, in "Release checks". Wait until neither has anything wai
   - **Passes when** Foyer opens at once with everything it had, takes the tick, the line and the photo, says that words already there can't change, and says how many changes are waiting on the phone.
 - **Back online:** B closes Foyer, turns airplane mode off and opens it again.
   - **Passes when** A sees the tick, the line and the photo within half a minute, each once.
-- **The same words, apart:** B types in the middle of a line that's already there, turns on airplane mode mid-sentence, and goes on typing until Foyer notices, which closes the line. A waits until Foyer lets them write in it, up to a minute or two, and changes it too. Then B turns airplane mode off.
+- **The same words, apart:** B types in the middle of a line that's already there, turns on airplane mode mid-sentence, and goes on typing until the line closes, 10 seconds after Foyer notices. A waits until Foyer lets them write in it, up to a minute or two, and changes it too. Then B turns airplane mode off.
   - **Passes when** both see A's words in the line, and everything B typed until it closed in a line of its own right under it.
 
 ### 7. The iPad

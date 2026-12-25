@@ -10,8 +10,8 @@ import { type Connection, erasedWhen } from "./connections";
 import { householdOfCall, signedInMember } from "./signed-in";
 import { checkTimeZone } from "./time-zone";
 
-/** Lets the member signed in connect programs to Foyer as themselves, and see and remove those they
- *  connected. */
+/** Lets the member signed in connect programs to Foyer as themselves, see and remove those they
+ *  connected, and take back what those did. */
 export const connectionService: ServiceImpl<typeof ConnectionService> = {
   async lookUpCode({ code }, context) {
     const { store } = await signedIn(context);
@@ -60,7 +60,26 @@ export const connectionService: ServiceImpl<typeof ConnectionService> = {
     if (await store.restoreConnection(memberId, id)) return {};
     throw new ConnectError("That connection has ended for good. Connect it again.", Code.NotFound);
   },
+
+  async listActions({ connectionId }, context) {
+    const { store, memberId } = await signedIn(context);
+    const actions = await store.actionsOf(memberId, connectionId, mostActions);
+    if (!actions) throw new ConnectError("There's no such connection.", Code.NotFound);
+    return {
+      actions: actions.map(({ at, ...action }) => ({ ...action, at: timestampFromMs(at) })),
+    };
+  },
+
+  async undoAction({ connectionId, actionId }, context) {
+    const { store, memberId } = await signedIn(context);
+    const undone = await store.undoAction(memberId, connectionId, actionId);
+    if (!undone) throw new ConnectError("There's no such action to undo.", Code.NotFound);
+    if (!("stays" in undone)) return {};
+    return { stays: undone.stays.replace(/\.$/, ""), onlyForNow: undone.onlyForNow };
+  },
 };
+
+const mostActions = 500;
 
 /** The name a connection asks for, trimmed. Fails as an invalid argument when it can't have it. */
 export function connectionNameOf(asked: string): string {

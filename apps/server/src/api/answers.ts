@@ -1,9 +1,11 @@
 import { BudgetService } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
 import { CalendarService } from "@foyer/shared/gen/foyer/api/v1/calendar_pb";
+import { HistoryService } from "@foyer/shared/gen/foyer/api/v1/history_pb";
 import { HouseholdService } from "@foyer/shared/gen/foyer/api/v1/household_pb";
 import { ItemService } from "@foyer/shared/gen/foyer/api/v1/item_pb";
 import { LineService } from "@foyer/shared/gen/foyer/api/v1/line_pb";
 import { SpaceService } from "@foyer/shared/gen/foyer/api/v1/space_pb";
+import { historyAnswers } from "./action-answers";
 import { type Answered, type Answering, answerCall, callsOf } from "./answering";
 import { budgetAnswers } from "./budget-answers";
 import { calendarAnswers } from "./calendar-answers";
@@ -15,6 +17,7 @@ import { spaceAnswers } from "./space-answers";
 const calls = new Map([
   ...callsOf(BudgetService, budgetAnswers),
   ...callsOf(CalendarService, calendarAnswers),
+  ...callsOf(HistoryService, historyAnswers),
   ...callsOf(HouseholdService, householdAnswers),
   ...callsOf(ItemService, itemAnswers),
   ...callsOf(LineService, lineAnswers),

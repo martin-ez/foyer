@@ -70,7 +70,8 @@ function dropWhatCameLater(sql: SqlStorage): void {
     .exec<{ type: string; name: string }>(
       `SELECT type, name FROM sqlite_master
        WHERE type = 'trigger' OR (type = 'table' AND name LIKE 'search_%')
-         OR name IN ('lines_with_pictures', 'lines_with_links', 'lines_to_read')
+         OR name IN ('connection_actions', 'lines_with_pictures', 'lines_with_links',
+           'lines_to_read')
        ORDER BY type DESC`,
     )
     .toArray();

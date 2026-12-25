@@ -247,7 +247,8 @@ function hidesDone({ space }: Item): boolean {
   return space?.kind === StoredSpaceKind.ORDINARY && !space.showDone;
 }
 
-function withTitles(view: MemberView, text: string): string {
+/** What a line says, with the titles of what it links to. */
+export function withTitles(view: MemberView, text: string): string {
   if (!text.includes("](item:")) return text;
   return writeText(
     readText(text).map((run) => {

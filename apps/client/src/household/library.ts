@@ -1,4 +1,4 @@
-import { askedIn, isIsoDate, plainText } from "@foyer/shared";
+import { isIsoDate, plainText } from "@foyer/shared";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
@@ -21,7 +21,7 @@ import { findByMeaning } from "./meaning-of-household";
 import { menuContentsIn } from "./menu-contents";
 import type { OpenedLately } from "./opened-lately";
 import { PageMark } from "./page-mark";
-import { searchIn } from "./searching";
+import { searchFor } from "./searching";
 import { orderSpace } from "./space-order";
 import type { HouseholdView } from "./view";
 
@@ -57,15 +57,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     },
     orderSpace: (id, after) => orderSpace(household, id, after),
     opened: () => opened.in(view.get()).map((id) => ({ id })),
-    search: (typed) => {
-      if (!askedIn(typed)) return null;
-      const [then, today] = [view.get(), clock.get()];
-      return {
-        byWords: searchIn(then, today, typed),
-        withMeaning: async (signal) =>
-          searchIn(then, today, typed, await findByMeaning(typed, signal)),
-      };
-    },
+    search: (typed) => searchFor(typed, view, findByMeaning),
     tintLine,
     Tools,
     Across: ToolsAcross,

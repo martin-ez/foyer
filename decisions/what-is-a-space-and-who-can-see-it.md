@@ -1,7 +1,7 @@
 # What is a space, and who can see what?
-Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053, #1273, #1283, #1311 and #1249
+Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044, #1081, #1190, #1251, #1053, #1273, #1283, #1311, #1249 and #1266
 
-**Applies when:** creating, renaming, colouring, sharing, archiving or restoring a space, giving one an icon, showing or hiding its done tasks, moving an item between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
+**Applies when:** creating, renaming, colouring, sharing, archiving or restoring a space, giving one an icon, showing, hiding or looking at its done tasks, moving an item between spaces, deciding which devices receive a change, or designing anything about sharing or privacy.
 
 **Answer:**
 - **Spaces decide who sees what.** Every item lives in exactly one space, and every member who can see a space can see and edit its items. There are no rules for single items. Moving an item to another space changes who sees it.
@@ -33,6 +33,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
   - **An icon that was once offered stays,** under the name it's kept by, even where the library it's from renames it or drops it, so nobody loses one they picked.
 - **Done tasks:** each space shows its done tasks on its page, or hides them, the same for everyone who sees it, shown by default. The Inbox and the Budget always show them.
   - **A space that hides its done tasks** leaves them out of its own page, and out of what unfolds there, for everyone who sees it. A done task stays while something inside it is still to do, or isn't a task. Text, headings, pictures and items that aren't tasks always show. Everywhere else, such as an item's own page, Today, the calendar and Search, done tasks show as in any space. The menu on the space's page changes it, beside its colour. One ticked on the page stays until nobody has done anything there for a few seconds, so a slip can be unticked.
+  - **Anyone can look at them for a moment:** a line at the foot of the page says how many it hides, those inside the items on it included, such as "3 done, hidden · Show". Show puts them back where they were, only for whoever presses it, until they hide them again or leave the page. Nothing is stored or sent.
 - **The order of spaces** is each person's own, kept in the household so it's the same on all their devices.
 - **In the menu,** the shared spaces come first and then the private ones, apart, each in that order. The Budget isn't among them: it has a place of its own, after the Inbox.
 - **A link to something a member can't see** stays in the line's text. The household never says what it leads to, and refuses changes to it as it does for something that doesn't exist.
@@ -44,7 +45,7 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
 - Unique names keep spaces apart in every list. Checking them only among what each person sees keeps private names private, and sharing always works, as making a space does, so nobody sees two spaces with one name because of it.
 - A colour tells spaces apart where their items meet, such as on Today. Storing a name lets the palette change without conversion.
 - An icon tells spaces apart in the menu, above all on the iPad's strip, which has no names, where the tab's colour was all there was.
-- Done tasks are shown or hidden for a whole space, so everyone who shares it sees the same page, and a long list of chores can stay short without losing the record of what got done.
+- Done tasks are shown or hidden for a whole space, so everyone who shares it sees the same page, and a long list of chores can stay short without losing the record of what got done. The line keeps an old one within reach, to check it or untick it, without changing the page for the others.
 - Archiving tidies the menu without loss, and can be undone. Read-only keeps a restore exact, and counting archived names means restoring never renames.
 
 **Rejected:**
@@ -58,5 +59,6 @@ Decided in #10, #13, #30, #72, #98, #328, #753, #876, #959, #1032, #1036, #1044,
 - Checking a new name against every member's private spaces, or refusing to share a space whose name is taken: both say that a private name exists.
 - A space called "Personal" for each person that can't be shared: one more kind of space, with rules of its own, whose name clashes most.
 - Deleting a space for good: it cannot be undone. It can come later, beside archiving.
+- Looking at hidden done tasks from the space's menu, beside what hides them for everyone: nothing on the page would say that some are hidden, or how many.
 - An archived space that can still change: changes nobody sees in any list.
 - Colours worked out from the space's id: nobody could choose them, and neighbours could match.

@@ -5,6 +5,8 @@ import {
   ConnectionService,
 } from "@foyer/shared/gen/foyer/documents/v1/connection_pb";
 import { backendTransport, backendUrl } from "../backend";
+import { afterMoves } from "../design/stillness";
+import { AppHistories } from "./app-history";
 import { type ConnectedApp, ConnectedApps } from "./connected-apps";
 
 const service = createClient(ConnectionService, backendTransport());
@@ -26,6 +28,21 @@ export const connectedApps = new ConnectedApps({
   },
   restore: async (id) => {
     await service.restoreConnection({ id });
+  },
+});
+
+/** What each of those apps did in the last 30 days. */
+export const appHistories = new AppHistories({
+  list: async (connectionId) => {
+    const { actions } = await service.listActions({ connectionId });
+    await new Promise<void>((resolve) => afterMoves(resolve));
+    return actions.map(({ id, at, what, undone }) => {
+      return { id, at: at ? timestampMs(at) : 0, what, undone };
+    });
+  },
+  undo: async (connectionId, actionId) => {
+    const { stays, onlyForNow } = await service.undoAction({ connectionId, actionId });
+    return stays === "" ? null : { words: stays, onlyForNow };
   },
 });
 

@@ -50,7 +50,8 @@ export async function refusalOf(
   }
 }
 
-function transportWith(secret: string | undefined) {
+/** How a program or a page reaches the backend, with a key, a session's token, or neither. */
+export function transportWith(secret: string | undefined) {
   const carry: Interceptor = (next) => (request) => {
     if (secret) request.header.set("Authorization", `Bearer ${secret}`);
     return next(request);

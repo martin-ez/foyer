@@ -27,7 +27,7 @@ type PartOfCanvas = { canvas: HTMLCanvasElement; top: number; width: number; hei
 
 type Work = (painter: Painter | null) => void;
 
-const { band, dab, under } = watercolour;
+const { band, under } = watercolour;
 const mostBytesKept = 24 * 1024 * 1024;
 const mostTopsKnown = 200;
 const mostDense = 3;
@@ -370,8 +370,7 @@ function paintTo(
   const height = Math.ceil(wanted.height * share);
   if (isNew) {
     const { painting, mix } = wanted;
-    const scale = height / (painting.dab ? dab : band).height;
-    const size = { width, height, scale, density: wanted.density * share };
+    const size = { width, height, density: wanted.density * share };
     if (share < 1) ready.shrinkTo(width, height);
     ready.paint(painting, mix, size, soaked);
     onEasel = key;

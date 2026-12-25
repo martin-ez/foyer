@@ -5,6 +5,7 @@ import type {
 import { call } from "./api.ts";
 import type { Command, Root } from "./command.ts";
 import { Failure } from "./failure.ts";
+import { lineChanges } from "./line-changes.ts";
 import { notConnected, shareUsedUp } from "./refusals.ts";
 
 const download: Command = {
@@ -86,11 +87,13 @@ const download: Command = {
 /** The lines of documents that aren't items. */
 export const line: Root = {
   name: "line",
-  does: "Works with one line of a document, such as a picture.",
-  about: `Documents are made of lines: text, headings, bullets, numbers and pictures. Each has an id, which foyer item show and foyer space show give beside it.
+  does: "Writes, changes and moves the lines of documents.",
+  about: `Documents are made of lines: text, headings, bullets, numbers and pictures. Each has an id, which foyer item show and foyer space show give beside it. foyer help documents says how to write them.
 
-What a line says is in its document, so only a picture needs a command of its own.`,
-  commands: [download],
+One person writes in a line at a time. While someone does, the line's words can't be changed from here, and the refusal says who it is. What you write appears whole, and never keeps anyone from a line.
+
+A task or a page is an item, which foyer item set changes.`,
+  commands: [...lineChanges, download],
 };
 
 function notSaved(message: string): Failure {

@@ -1,7 +1,12 @@
-import { Image, StyleSheet, View, type ViewStyle } from "react-native";
+import { Image, PixelRatio, StyleSheet, View, type ViewStyle } from "react-native";
+import { drawGrain, GrainView } from "../../modules/documents";
+import { Store, useStore } from "../frame/store";
+import { sideOfTile } from "./paint-order";
 import { clipped } from "./views";
 
 const paper = require("../../assets/paper-grain.png");
+
+const isDrawn = new Store(false);
 
 /** The grain of paper, over the colour of a page or of the desk under it. On the iPad a view's own
  *  styles can't repeat a picture, so its `Grain` draws it. */
@@ -12,13 +17,22 @@ export const grain: ViewStyle = {};
 export function Grain({ corners }: { corners?: ViewStyle }) {
   return (
     <View style={[StyleSheet.absoluteFill, clipped, styles.passes, corners]}>
-      <Image source={paper} resizeMode="repeat" accessible={false} style={styles.grain} />
+      {useStore(isDrawn) ? (
+        <GrainView style={styles.grain} />
+      ) : (
+        <Image source={paper} resizeMode="repeat" accessible={false} style={styles.grain} />
+      )}
     </View>
   );
 }
 
-/** Does nothing on the iPad, whose grain is a picture. */
-export function sharpenGrain(_isDark: boolean): () => void {
+/** Draws the grain again as sharp as the screen, for the light or the dark, in place of the picture
+ *  Foyer opens with. */
+export function sharpenGrain(isDark: boolean): () => void {
+  const density = PixelRatio.get();
+  drawGrain(isDark, sideOfTile(density), density).then((isShown) => {
+    if (isShown) isDrawn.set(true);
+  });
   return () => {};
 }
 

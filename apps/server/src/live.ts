@@ -154,6 +154,16 @@ export class Live {
     return new Set(held.filter((lineId) => lineId !== null));
   }
 
+  /** Who is writing in each of the lines held by any device: their ids, by the line's. */
+  writers(now: number): Map<string, string> {
+    return new Map(
+      this.#devices().flatMap(({ connection }) => {
+        const lineId = heldBy(connection, now);
+        return lineId === null ? [] : [[lineId, connection.memberId]];
+      }),
+    );
+  }
+
   /** Closes a connection for a reason the device is told by its code. */
   close(socket: WebSocket, code: number, reason: string, now: number): void {
     const device = this.#device(socket);

@@ -13,9 +13,11 @@ export function askedIn(typed: string): Asked | null {
   return folded.length < fewestLetters ? null : { words, folded };
 }
 
-/** Words without accents or capitals, which make no difference to a search. */
+/** Words without accents or capitals, and with straight quotes, since none of them makes a difference
+ *  to a search. */
 export function foldWords(words: string): string {
-  return words.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const plain = words.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  return plain.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
 }
 
 /** Words on one line, as a search looks at them, so that it finds what goes from a line to the

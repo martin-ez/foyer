@@ -257,9 +257,10 @@ export class Undo<Place extends { id: string }> {
     const after = this.#household.view.get();
     const { today } = clock.get();
     const { draft } = before;
+    const idNow = (id: string) => this.#idNow(id);
     if (!draft) {
       const undoing = takesBack(before.rows, after.rows, changes, today);
-      return (now) => (undoing.isAsLeft(now.rows) ? undoing : null);
+      return (now) => (undoing.isAsLeft(now.rows, idNow) ? undoing : null);
     }
     const drafted = changesDrafted(before, changes);
     const ids = idsDrafted(before, drafted).filter((id) => before.has(id) || after.has(id));
@@ -268,7 +269,7 @@ export class Undo<Place extends { id: string }> {
     const inDraft = takesBackInDraft(draft.id, ids, draftedIn(before), draftedIn(after));
     return (now) => {
       const back = inDraft(draftedIn(now), now.asPlanned.rows.item);
-      if (!back || !planned.isAsLeft(now.rows)) return null;
+      if (!back || !planned.isAsLeft(now.rows, idNow)) return null;
       return { changes: [...planned.changes, ...back], newIds: planned.newIds };
     };
   }

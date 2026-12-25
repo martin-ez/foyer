@@ -796,8 +796,17 @@ export class Editor {
 
   /** Shows a space's done tasks on its page, or hides them, for everyone who sees it. */
   setSpaceShowDone(spaceId: string, showDone: boolean) {
-    for (const paper of this.#papers) if (paper.id === spaceId) paper.putAway(this.#view);
+    for (const paper of this.#papers) {
+      if (paper.id === spaceId) paper.lookAtDone(this.#view, false);
+    }
     this.#undo.make(change({ case: "spaceSetShowDone", value: { spaceId, showDone } }));
+  }
+
+  /** Shows the done tasks a space hides on its page to whoever has it open, or hides them again.
+   *  Nobody else sees a difference, and nothing is kept. */
+  lookAtDone(paper: Paper, looks: boolean) {
+    if (!looks) this.stop();
+    paper.lookAtDone(this.#view, looks);
   }
 
   /** Archives a space, or brings it back. Null when it can't be, which it says, or it already is. */

@@ -811,6 +811,59 @@ describe("without a connection", () => {
     await phone.sent();
     await samePageOnLaptop(["Milk", "Bread", "Butter"]);
   });
+
+  it("goes on in the line someone was writing in, and back to it for a moment", async () => {
+    const page = await pageWith("Milk", "Eggs");
+    page.tap("Milk");
+    phone.goOffline();
+    page.type(", two");
+    page.press("Enter");
+    page.type("Bread");
+    page.press("Enter", "Backspace");
+    page.type(" and butter");
+    page.tap("Milk");
+    page.type(" litres");
+    expect(page.writing).toBe("Milk, two litres|");
+
+    page.tap("Eggs");
+    expect(page.said).toContain("offline");
+    page.editor.stop();
+    phone.goOnline();
+    await phone.sent();
+    await samePageOnLaptop(["Milk, two litres", "Bread and butter", "Eggs"]);
+  });
+
+  it("goes on in a line of its own when someone else changed the line meanwhile", async () => {
+    const page = await pageWith("Milk", "Eggs");
+    const theirs = await samePageOnLaptop(["Milk", "Eggs"]);
+    page.tap("Milk");
+    phone.goOffline();
+    page.type(", two");
+    await laptop.shows(({ writers }) => expect(writers.size).toBe(0));
+    theirs.tap("Milk");
+    theirs.type(" and cream");
+    theirs.editor.stop();
+    await laptop.sent();
+
+    phone.goOnline();
+    await page.shows(phone, ["Milk and cream", "Milk, two", "Eggs"]);
+    expect(page.writing).toBe("Milk, two|");
+    page.type(" litres");
+    page.editor.stop();
+    await theirs.shows(laptop, ["Milk and cream", "Milk, two litres", "Eggs"]);
+  });
+
+  it("puts back a title someone cleared as the connection was lost", async () => {
+    const page = await pageWith("[ ] Shop");
+    page.tap("Shop");
+    const shop = page.open();
+    const title = { paper: shop.paper, id: shop.paper.id, parentId: home, isTitle: true };
+    shop.editor.goTo(title, 4);
+    phone.goOffline();
+    shop.press(...Array(4).fill("Backspace"));
+    shop.editor.stop();
+    expect(shop.household.view.get().item(shop.paper.id)?.title).toBe("Shop");
+  });
 });
 
 describe("deleting", () => {

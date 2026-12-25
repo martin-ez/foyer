@@ -12,14 +12,33 @@ import {
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import type { SearchResult } from "@foyer/shared/gen/foyer/search/v1/search_pb";
-import type { Found, Stretch } from "../frame/library";
+import type { Finds, Found, Stretch } from "../frame/library";
+import type { Store } from "../frame/store";
 import { piecesOf, shownIn } from "../writing/words";
+import { clock } from "./clock";
 import { descriptionOver } from "./from-google";
 import { linkedName, spaceName } from "./item-facts";
 import type { Clock, HouseholdView } from "./view";
 
 /** Something the household found by what it means, with its line or picture that matches best. */
 export type FoundByMeaning = Pick<SearchResult, "itemId" | "lineId" | "picked">;
+
+/** Searches the household for what someone typed, and has `findByMeaning` find what's close to its
+ *  meaning, or gives null when that's too short to look for. */
+export function searchFor(
+  typed: string,
+  view: Store<HouseholdView>,
+  findByMeaning: (typed: string, signal: AbortSignal) => Promise<readonly FoundByMeaning[]>,
+): Finds | null {
+  if (!askedIn(typed)) return null;
+  return {
+    byWords: () => searchIn(view.get(), clock.get(), typed),
+    withMeaning: async (signal) => {
+      const byMeaning = await findByMeaning(typed, signal);
+      return () => searchIn(view.get(), clock.get(), typed, byMeaning);
+    },
+  };
+}
 
 /** What has the words someone typed, in its pictures too, and what the household found by their
  *  meaning, best first, each page once. Accents and capitals make no difference to the words. What's

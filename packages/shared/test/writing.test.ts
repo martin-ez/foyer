@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import {
   addPicture,
   addRow,
+  addRows,
   addTask,
   type ChangeValue,
   type DocumentRow,
@@ -282,6 +283,53 @@ describe("adding a task", () => {
     expect(added(line("a")) > (first ?? "")).toBe(true);
     expect(added(...rows) > (first ?? "")).toBe(true);
     expect(added(...rows) < (empty ?? "")).toBe(true);
+  });
+});
+
+describe("rows added together", () => {
+  const added = (rows: Row[], after?: string | null) => {
+    const made = addRows(
+      { id: home, rows: rowsOf(...rows) },
+      [
+        { kind: HEADING, text: "Food" },
+        { kind: "task", text: "Buy [cheese](https://foyer.example)" },
+        { kind: "page", text: "Ideas" },
+      ],
+      after,
+    );
+    const placed = rowsOf(...rows).map(({ id, position }) => ({ id, position }));
+    for (const { case: kind, value } of made.changes) {
+      if (kind === "itemCreate" && value.parentId === home) {
+        placed.push({ id: value.itemId, position: value.position });
+      }
+      if (kind === "lineCreate" && value.parentId === home) {
+        placed.push({ id: value.lineId, position: value.position });
+      }
+    }
+    const names = new Map(made.ids.map((id, index) => [id, String(index + 1)]));
+    const order = placed.sort((a, b) => (a.position < b.position ? -1 : 1));
+    return { ...made, order: order.map(({ id }) => names.get(id) ?? id).join(" ") };
+  };
+
+  it("go one after another, after a row, at the start or at the end", () => {
+    const rows = [line("a"), line("b"), line("c", { text: "" })];
+    expect(added(rows, "a").order).toBe("a 1 2 3 b c");
+    expect(added(rows, null).order).toBe("1 2 3 a b c");
+    expect(added(rows).order).toBe("a b 1 2 3 c");
+    expect(added([]).order).toBe("1 2 3");
+  });
+
+  it("are what each of them is, with what a title can't hold inside", () => {
+    const { ids, changes } = added([]);
+    expect(changes).toMatchObject([
+      { case: "lineCreate", value: { lineId: ids[0], kind: HEADING, text: "Food" } },
+      { case: "itemCreate", value: { itemId: ids[1], title: "Buy cheese", task: true } },
+      {
+        case: "lineCreate",
+        value: { parentId: ids[1], text: "Buy [cheese](https://foyer.example)" },
+      },
+      { case: "itemCreate", value: { itemId: ids[2], title: "Ideas", task: false } },
+    ]);
   });
 });
 

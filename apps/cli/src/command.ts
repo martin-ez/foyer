@@ -5,8 +5,8 @@ import type { Surroundings } from "./surroundings.ts";
 export type Option = { name: string; value?: string; does: string; oneOf?: readonly string[] };
 
 /** What a command takes after its name without an option, such as the id in `foyer item show <id>`.
- *  With `many`, it's every word that's typed. */
-export type Taken = { name: string; does: string; many?: true };
+ *  With `many`, it's every word that's typed, and with `optional`, it can be left out. */
+export type Taken = { name: string; does: string; many?: true; optional?: true };
 
 /** A command as someone runs it, and everything it then writes. A test runs each one against a
  *  made-up household. */

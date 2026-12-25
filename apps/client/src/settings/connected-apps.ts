@@ -108,7 +108,7 @@ export function isWorking({ removedAt }: ConnectedApp): boolean {
 
 /** What the row of an app says under its name. */
 export function rowWords(app: ConnectedApp, now: number): string {
-  if (!isWorking(app)) return staysWords("Removed. It stays here until", app, now) ?? "Removed";
+  if (!isWorking(app)) return staysWords("Removed. What it did stays until", app, now) ?? "Removed";
   return app.lastUsedAt === null ? "Not used yet" : `Used ${agoWords(app.lastUsedAt, now)}`;
 }
 
@@ -116,7 +116,7 @@ export function rowWords(app: ConnectedApp, now: number): string {
 export function appWords(app: ConnectedApp, now: number): string {
   const connected = `Connected ${agoWords(app.connectedAt, now)}.`;
   if (app.removedAt !== null) {
-    const stays = staysWords(" It stays in the list until", app, now);
+    const stays = staysWords(" What it did stays until", app, now);
     return `${connected} Removed ${agoWords(app.removedAt, now)}.${stays ? `${stays}.` : ""}`;
   }
   const used =
