@@ -388,7 +388,7 @@ export class Moves {
     if (changes.length === 0) return false;
     const done = this.#doing.make(...changes);
     if (!done) return false;
-    messages.say(words, () => {
+    messages.sayAbout(done, words, () => {
       this.#doing.takeBack(done);
       undone?.();
     });

@@ -2,6 +2,7 @@ import { change, newId } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { budgetOf, rowFacts } from "../src/budget/budget-now";
+import { moveTo } from "../src/budget/moving";
 import { messages } from "../src/frame/messages";
 import { Holding } from "../src/moving/holding";
 import { Paper } from "../src/writing/paper";
@@ -90,6 +91,19 @@ describe("a held line of the Budget", () => {
     messages.take();
     expect(kindOf(phone)).toBe(EXPENSE);
     expect(device.names("expenses")).toEqual(["Phone", "# Housing", "Rent", "Water"]);
+  });
+
+  it("is said to be in its new kind only until that's taken back", () => {
+    drag(phone, salary);
+    device.editor.takeBack();
+    expect(kindOf(phone)).toBe(EXPENSE);
+    expect(said()).toBeUndefined();
+
+    moveTo(device.household, device.editor, phone, INCOME);
+    expect(said()).toBe("“Phone” is in Income");
+    device.editor.takeBack();
+    expect(kindOf(phone)).toBe(EXPENSE);
+    expect(said()).toBeUndefined();
   });
 
   it("gets the due date that its new kind needs, or loses it", () => {

@@ -98,7 +98,9 @@ export class Sorting {
     const done = this.#editor.make(...changeWhen(rowOf(item), when, current));
     const words = when ? movedWords(when, clock.get()) : "has no date now";
     if (done) {
-      messages.say(`${named(item.title || "No name")} ${words}`, () => this.#editor.takeBack(done));
+      messages.sayAbout(done, `${named(item.title || "No name")} ${words}`, () =>
+        this.#editor.takeBack(done),
+      );
     }
   }
 

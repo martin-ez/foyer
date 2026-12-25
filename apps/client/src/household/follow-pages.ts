@@ -24,7 +24,7 @@ export function followPages(
     inSpace = space ? { id, archived: space.archived } : null;
     if (!isJust) return false;
     places.goTo([{ id: "today", way: "place" }]);
-    messages.say(`${named(view.get().item(id)?.title ?? "")} was archived`);
+    messages.sayAbout(id, `${named(view.get().item(id)?.title ?? "")} was archived`);
     return true;
   };
   const isThere = (id: string) =>

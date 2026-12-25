@@ -160,8 +160,8 @@ export class Undo<Place extends { id: string }> {
     Object.assign(first, { parts, ids, typedAt: 0 });
   }
 
-  /** Takes back one thing someone did, or the last one. False when there's nothing left of it to
-   *  take back. When it can't be, it says why. */
+  /** Takes back one thing someone did, or the last one, and closes the message about it. False when
+   *  there's nothing left of it to take back. When it can't be, it says why. */
   takeBack(done?: Done): boolean {
     this.#household.showArrived();
     const at = done
@@ -169,6 +169,7 @@ export class Undo<Place extends { id: string }> {
       : this.#entries.length - 1;
     const entry = this.#drop(at);
     if (!entry) return false;
+    messages.dropAbout(entry);
     const unmade = new Set<string>();
     for (const part of [...entry.parts].reverse()) {
       const isOfUnmade = "undoing" in part && part.ids.some((id) => unmade.has(id));
@@ -200,6 +201,12 @@ export class Undo<Place extends { id: string }> {
     const others = this.#entries.filter(({ parts }) => !parts.some(isAbout));
     this.#entries.splice(0, this.#entries.length, ...others);
     this.canTakeBack.set(others.length > 0);
+  }
+
+  /** The last thing someone did to a row, or null when none of it can be taken back. */
+  lastDoneTo(id: string): Done | null {
+    const entries = this.#together ? [...this.#entries, this.#together] : this.#entries;
+    return entries.findLast(({ ids }) => ids.has(id)) ?? null;
   }
 
   /** Whether words someone typed there can still come back. */
