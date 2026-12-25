@@ -925,7 +925,7 @@ export class Editor {
     if (!item || item.space || item.budget || !this.#changedPages.delete(paper.id)) return;
     whenStill(() => {
       const row = this.#rowsIn(item.parentId).find(({ id }) => id === item.id);
-      if (row && !this.#isOpen(item.id)) {
+      if (row && !this.#isOpen(item.id) && this.on.get()?.id !== item.id) {
         this.#follow(
           ...leaveRow(this.#rowsIn(item.parentId), row.id, new Set(), this.#holds(row.id)),
         );
@@ -1052,6 +1052,10 @@ export class Editor {
     if (this.isNewSpace(id)) {
       const text = this.#newSpace?.name ?? "";
       return new WritingInDraft({ id, text, isItem: true }, (does) => this.#changeNewSpace(does));
+    }
+    if (this.#opened?.id === id) {
+      const text = this.#view.item(id)?.title ?? "";
+      return new WritingInDraft({ id, text, isItem: true }, () => false);
     }
     if (!this.#household.isDrafted(id)) return this.#household.act(() => this.#sync.write(id));
     const { item, line } = this.#view.rows;
@@ -1249,11 +1253,8 @@ export class Editor {
 
   #isAsTyped({ at, after }: Typed<At>): boolean {
     const on = this.on.get();
-    const { item, line } = this.#view.rows;
-    if (on?.id === at.id) return on.text === after;
-    return item.has(at.id)
-      ? item.get(at.id)?.title === after.trim()
-      : line.get(at.id)?.text === after;
+    const says = on?.id === at.id ? on.text : this.#storedAt(at);
+    return this.#view.rows.item.has(at.id) ? says.trim() === after.trim() : says === after;
   }
 
   #putBack({ at, before, from, to }: Typed<At>): boolean {
@@ -1319,6 +1320,7 @@ export class Editor {
   #sayQuietly(text: string, caret: number) {
     const on = this.on.get();
     if (!on) return;
+    if (this.#opened?.id === on.id && text !== on.text) this.#keepOpened();
     if (this.#row?.id === on.id) {
       if (text === "" || slashWord(text) !== null) {
         this.#row = { ...this.#row, changes: withWords(this.#row, text) };
@@ -1335,6 +1337,17 @@ export class Editor {
     this.#writing?.type(text, this.#storedPlace(now, caret));
     now.paper.noteTyped(now.id);
     this.#changedPages.add(now.paper.id);
+  }
+
+  #keepOpened() {
+    const opened = this.#opened;
+    if (!opened) return;
+    this.#opened = null;
+    if (this.#household.make(...opened.changes)) {
+      this.#changedPages.add(opened.id);
+      this.#writing = this.#write(opened.id);
+    } else this.#opened = opened;
+    this.#showDrafts();
   }
 
   #commit(text: string) {
@@ -1828,8 +1841,12 @@ export class Editor {
     const last = rows.at(-1);
     const id = draft && on.text === "" ? (last && this.#made.has(last.id) ? last.id : null) : on.id;
     if (id === null || (!wrote && !draft) || !rows.some((row) => row.id === id)) return;
+    const isOpen = this.#isOpen(id);
+    if (isOpen) this.#changedPages.add(id);
     const changes = leaveRow(rows, id, this.#made, this.#holds(id)).filter(
-      (change) => next === null || !buildsOn(change, new Set([next])),
+      (change) =>
+        (next === null || !buildsOn(change, new Set([next]))) &&
+        !(isOpen && change.case === "itemTurnIntoText"),
     );
     for (const each of changes) if (each.case === "delete") this.#forgetWordless(each.value.id);
     this.#follow(...changes);

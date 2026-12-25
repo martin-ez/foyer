@@ -1043,6 +1043,113 @@ describe("taking back archiving a space, and bringing one back", () => {
   });
 });
 
+describe("taking back a new name after ticking a task", () => {
+  const doc = newId();
+  const task = newId();
+  const isTicked = () => [...device.view.rows.tick.values()].some(({ itemId }) => itemId === task);
+  const wordsIn = (id: string) =>
+    device.view.rowsIn(id).map((row) => (row.is === "item" ? row.item.title : row.line.text));
+
+  beforeEach(() => {
+    const place = { parentId: device.home, position: "a0" };
+    const value = { itemId: task, title: "Rake", task: true, ...place };
+    device.make(change({ case: "itemCreate", value }));
+    device.editor.tick(task, "", true);
+  });
+
+  const makePage = () => {
+    const place = { parentId: device.home, position: "a1" };
+    device.make(change({ case: "itemCreate", value: { itemId: doc, title: "Garden", ...place } }));
+  };
+  const makeLine = (text: string) => {
+    const place = { parentId: device.home, position: "a1", kind: LineKind.TEXT };
+    device.make(change({ case: "lineCreate", value: { lineId: doc, text, ...place } }));
+  };
+  const openPage = () => {
+    device.editor.open({ paper, id: doc, parentId: device.home, isTitle: false });
+    const page = new Paper(doc, doc);
+    device.editor.shown(page);
+    return page;
+  };
+  const closePage = (page: Paper) => {
+    device.places.goTo([{ id: device.home, way: "place" }]);
+    device.editor.left(page);
+    vi.advanceTimersByTime(pause);
+  };
+  const goToTitle = (page: Paper) => {
+    const { length } = device.found(doc)?.title ?? "";
+    device.editor.goTo({ paper: page, id: doc, parentId: device.home, isTitle: true }, length);
+  };
+
+  it("puts back the name of a page opened from a line, and keeps the tick", () => {
+    makeLine("Garden");
+    goToTitle(openPage());
+    device.type(" plan");
+    device.editor.stop();
+    expect(device.found(doc)?.title).toBe("Garden plan");
+
+    device.editor.takeBack();
+
+    expect(device.found(doc)?.title).toBe("Garden");
+    expect(messages.shown.get()).toBeNull();
+    expect(isTicked()).toBe(true);
+  });
+
+  it("keeps the new name of a page opened from a line, and the rest of the line inside", () => {
+    makeLine("Garden. Then the shed");
+    goToTitle(openPage());
+    device.type(" Plan");
+    device.editor.press("Enter", false);
+    device.type("Dig");
+    device.editor.stop();
+
+    expect(device.found(doc)?.title).toBe("Garden. Plan");
+    expect(wordsIn(doc)).toEqual(["Dig", "Then the shed"]);
+  });
+
+  it("makes a page opened from a line text again, with its new name, when it's left empty", () => {
+    makeLine("Garden");
+    const page = openPage();
+    goToTitle(page);
+    device.type(" plan");
+    closePage(page);
+    expect(names()).toEqual(["task Rake", "Garden plan"]);
+
+    device.editor.takeBack();
+
+    expect(names()).toEqual(["task Rake", "task Garden"]);
+    expect(isTicked()).toBe(true);
+  });
+
+  it("puts back a name that ends in a space, from another place that shows it", () => {
+    makePage();
+    const page = openPage();
+    device.tap(paper, doc);
+    device.type("s ");
+    goToTitle(page);
+    device.editor.takeBack();
+
+    expect(typing()).toBe("Garden");
+    expect(messages.shown.get()).toBeNull();
+    expect(isTicked()).toBe(true);
+  });
+
+  it("puts back the name given in a row while its page is open beside it, and written in", () => {
+    makePage();
+    const page = openPage();
+    device.tap(paper, doc);
+    device.type("s");
+    device.editor.add(page);
+    expect(device.found(doc)?.title).toBe("Gardens");
+
+    device.editor.takeBack();
+
+    expect(device.found(doc)?.title).toBe("Garden");
+    expect(messages.shown.get()).toBeNull();
+    expect(isTicked()).toBe(true);
+  });
+});
+
 describe("deleting an item from its own page", () => {
   const shed = newId();
   const roof = newId();
