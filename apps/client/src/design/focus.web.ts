@@ -2,9 +2,9 @@ import { type RefObject, useLayoutEffect } from "react";
 import type { HostInstance, TextInputInstance } from "react-native";
 import { elementOf } from "./moved-view";
 
-const backFrom = new Map<HTMLElement, readonly HTMLElement[]>();
+const waysBack = new Map<HTMLElement, readonly HTMLElement[]>();
 
-let backFromLast: readonly HTMLElement[] = [];
+let lastWayBack: readonly HTMLElement[] = [];
 
 /** Puts the focus on `view` while `on`, as something that opens over the page does. Once it closes,
  *  and if it `givesBack`, the focus goes back to what had it, or if that has gone, such as a choice
@@ -14,7 +14,7 @@ export function useFocusWhile(view: RefObject<HostInstance | null>, on = true, g
     if (!on || !view.current) return;
     const element = elementOf(view.current);
     const before = givesBack ? wayBack() : [];
-    backFrom.set(element, before);
+    waysBack.set(element, before);
     element.focus({ preventScroll: true });
     const isLeft = () => {
       const at = document.activeElement;
@@ -22,10 +22,10 @@ export function useFocusWhile(view: RefObject<HostInstance | null>, on = true, g
     };
     return () => {
       const wasLeft = isLeft();
-      backFrom.delete(element);
-      backFromLast = before;
+      waysBack.delete(element);
+      lastWayBack = before;
       queueMicrotask(() => {
-        backFromLast = [];
+        lastWayBack = [];
         if (wasLeft && isLeft()) before.find(takesFocus);
       });
     };
@@ -34,9 +34,9 @@ export function useFocusWhile(view: RefObject<HostInstance | null>, on = true, g
 
 function wayBack(): HTMLElement[] {
   const at = document.activeElement;
-  if (!(at instanceof HTMLElement) || at === document.body) return [...backFromLast];
-  const around = [...backFrom].findLast(([view]) => view.contains(at));
-  return [at, ...(around?.[1] ?? []), ...backFromLast];
+  if (!(at instanceof HTMLElement) || at === document.body) return [...lastWayBack];
+  const around = [...waysBack].findLast(([view]) => view.contains(at));
+  return [at, ...(around?.[1] ?? []), ...lastWayBack];
 }
 
 function takesFocus(element: HTMLElement): boolean {

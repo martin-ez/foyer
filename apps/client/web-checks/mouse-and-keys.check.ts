@@ -7,11 +7,13 @@ import {
   openApp,
   pageOf,
   rowOf,
+  stopTyping,
+  tapIn,
   titleOf,
   untilNothingMoves,
   valuesOf,
 } from "./app";
-import { onlyWide } from "./browser";
+import { onlyPhone, onlyWide } from "./browser";
 import { dayFromNow } from "./days";
 import { saveScreenshot } from "./screenshot";
 import { openCalendar } from "./week";
@@ -94,6 +96,33 @@ test("Enter is done with an amount, and gives the keyboard back to it", async ({
   await page.keyboard.press("Enter");
   await expect(panel).toBeHidden();
   await expect(amount).toBeFocused();
+});
+
+test("a panel opened for something else takes the keyboard, and gives it back there", async ({
+  page,
+}) => {
+  await goTo(page, "Budget");
+  const panel = page.getByRole("dialog", { name: "Amount" });
+  const salary = page.getByRole("button", { name: /^Amount of Salary/ });
+  await page.getByRole("button", { name: /^Amount of Phone/ }).press("Enter");
+  await expect(panel).toBeFocused();
+  await salary.press("Enter");
+  await expect(panel).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(salary).toBeFocused();
+});
+
+test("typing stays stopped once it's stopped from a panel", { tag: onlyPhone }, async ({
+  page,
+}) => {
+  await tapIn(page, seeds);
+  await page.keyboard.press("Control+d");
+  await expect(page.getByRole("dialog", { name: "Date" })).toBeFocused();
+  await stopTyping(page);
+  await untilNothingMoves(page);
+  await expect(page.locator("textarea:focus")).toHaveCount(0);
+  await expect(page.getByRole("toolbar", { name: "Tools" })).toBeHidden();
 });
 
 test(
