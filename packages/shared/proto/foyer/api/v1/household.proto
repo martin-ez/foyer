@@ -81,4 +81,10 @@ message Paint {
   double variety = 4;
   // Which way everything is painted: any number.
   uint32 shuffle = 5;
+  // How much of it settles in the paper.
+  double grain = 6;
+  // How dark its edges dry.
+  double rims = 7;
+  // How often water pushes it back into a pale patch.
+  double blooms = 8;
 }

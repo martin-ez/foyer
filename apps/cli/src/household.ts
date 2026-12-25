@@ -144,6 +144,9 @@ const paintShow: Command = {
 Edges     40%, how far they bleed
 Colours   40%, how many it mixes, from one
 Variety   100%, how much one thing's paint differs from another's
+Grain     50%, how much of it settles in the paper
+Rims      50%, how dark its edges dry
+Blooms    50%, how often water pushes it back into a pale patch
 Shuffle   0, which way everything is painted`,
     },
     {
@@ -153,7 +156,10 @@ Shuffle   0, which way everything is painted`,
     "strength": 0.35,
     "edges": 0.4,
     "colours": 0.4,
-    "variety": 1
+    "variety": 1,
+    "grain": 0.5,
+    "rims": 0.5,
+    "blooms": 0.5
   }
 }`,
     },
@@ -162,7 +168,8 @@ Shuffle   0, which way everything is painted`,
   related: ["household show"],
   async run(_, on) {
     const json = await call<GetPaintResponseJson>(on, "HouseholdService/GetPaint", {});
-    const { strength = 0, edges = 0, colours = 0, variety = 0, shuffle = 0 } = json.paint ?? {};
+    const { strength = 0, edges = 0, colours = 0, variety = 0 } = json.paint ?? {};
+    const { grain = 0, rims = 0, blooms = 0, shuffle = 0 } = json.paint ?? {};
     const percent = (share: number | string) => `${Math.round(Number(share) * 100)}%`;
     return {
       json,
@@ -170,6 +177,9 @@ Shuffle   0, which way everything is painted`,
 Edges     ${percent(edges)}, how far they bleed
 Colours   ${percent(colours)}, how many it mixes, from one
 Variety   ${percent(variety)}, how much one thing's paint differs from another's
+Grain     ${percent(grain)}, how much of it settles in the paper
+Rims      ${percent(rims)}, how dark its edges dry
+Blooms    ${percent(blooms)}, how often water pushes it back into a pale patch
 Shuffle   ${shuffle}, which way everything is painted`,
     };
   },

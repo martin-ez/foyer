@@ -1,3 +1,4 @@
+import { defaultPaint, wholePaint } from "@foyer/shared/documents";
 import type { HouseholdService } from "@foyer/shared/gen/foyer/api/v1/household_pb";
 import type { Answers } from "./answering";
 
@@ -14,7 +15,7 @@ export const householdAnswers: Omit<Answers<typeof HouseholdService>, "getUsage"
   },
 
   getPaint(_, { view }) {
-    const { strength, edges, colours, variety, shuffle } = view.read("household")[0]?.paint ?? {};
-    return { paint: { strength, edges, colours, variety, shuffle } };
+    const paint = view.read("household")[0]?.paint;
+    return { paint: paint ? wholePaint(paint) : defaultPaint };
   },
 };

@@ -49,7 +49,10 @@ it("says how much of the free plan is used, but for what it can't read", async (
 });
 
 it("gives the paint everyone sees", async () => {
-  const paint = { strength: 0.5, edges: 0.25, colours: 1, variety: 0, shuffle: 7 };
+  const paint = {
+    ...{ strength: 0.5, edges: 0.25, colours: 1, variety: 0, shuffle: 7 },
+    ...{ grain: 0.75, rims: 0.1, blooms: 0 },
+  };
   expect(await new Device(alex.memberId).make(change("paintSet", { paint }))).toEqual([null]);
 
   expect((await (await household()).getPaint({})).paint).toMatchObject(paint);
