@@ -14,17 +14,17 @@ name: The paint follows its sliders and Shuffle, in the light and the dark
 - waitForAnimationToEnd
 - takeScreenshot: paint-ipad
 - swipe:
-    label: Slide Grain all the way up
+    label: Slide Grain up
     from: Grain
     direction: RIGHT
     duration: 2000
 - swipe:
-    label: Slide Rims all the way up
+    label: Slide Rims up
     from: Rims
     direction: RIGHT
     duration: 2000
 - swipe:
-    label: Slide Blooms all the way up
+    label: Slide Blooms up
     from: Blooms
     direction: RIGHT
     duration: 2000
@@ -38,15 +38,15 @@ name: The paint follows its sliders and Shuffle, in the light and the dark
 - tapOn: Blooms
 - tapOn: Settings
 - tapOn: Dark
-- tapOn: Today
-- extendedWaitUntil:
-    visible: .*Pay the plumber.*
-    timeout: 10000
-- waitForAnimationToEnd
-- takeScreenshot: today-dark-ipad
 - tapOn: Christmas
 - extendedWaitUntil:
     visible: .*Dinner menu.*
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: space-dark-ipad
+- tapOn: Today
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: today-dark-ipad
