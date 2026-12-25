@@ -187,6 +187,7 @@ export class Editor {
   #lineToLink: LineToLink | null = null;
   #beforeSlash = 0;
   #typesOn = false;
+  #madeBack: readonly ChangeValue[] = [];
   #typing: readonly ChangeValue[] = [];
   #becomes: string | null = null;
   #isMakingSpace = false;
@@ -961,6 +962,7 @@ export class Editor {
     const before = this.on.get();
     const rows = before ? this.#rowsIn(before.parentId) : [];
     this.#typesOn = before?.typing === true;
+    this.#madeBack = [];
     this.#undo.takeBack(done);
     this.#typesOn = false;
     this.#saveWords();
@@ -1167,6 +1169,7 @@ export class Editor {
     const archives = changes.find((each) => each.case === "spaceSetArchived");
     if (archives) this.#stopIn(archives.value.spaceId);
     const made = this.#makeOrKeep(...changes);
+    if (made) this.#madeBack = [...this.#madeBack, ...changes];
     if (made && archives) this.#sayIfArchived(archives.value.spaceId);
     return made;
   }
@@ -1391,18 +1394,24 @@ export class Editor {
     this.#lookForLists();
   }
 
-  #goOnInPlaceOf({ paper, id, parentId, isTitle }: On, before: readonly DocumentRow[]) {
+  #goOnInPlaceOf({ paper, id, isTitle, ...on }: On, before: readonly DocumentRow[]) {
     const { item, line } = this.#view.rows;
     const hasGone = !item.has(id) && !line.has(id);
+    const moved = placeMovedTo(id, this.#madeBack);
+    const parentId = moved?.parentId ?? on.parentId;
     if (!hasGone || isTitle || paper.rules || paper.day !== null || !item.has(parentId)) return;
     if (this.#household.isArchived(parentId)) return;
     const rows = this.#rowsIn(parentId);
     const isThere = (row: DocumentRow) => rows.some((other) => other.id === row.id);
     const at = before.findIndex((row) => row.id === id);
-    const above = before.slice(0, Math.max(0, at)).findLast(isThere);
+    const above = moved
+      ? rows.findLast((row) => row.position < moved.position)
+      : before.slice(0, Math.max(0, at)).findLast(isThere);
     const madeId = newId();
     const { position, changes } = placeAfter(parentId, rows, madeId, above?.id ?? null);
-    const made = draftOf({ id: madeId, parentId, position, kind: LineKind.TEXT });
+    const kind = kindTurnedInto(id, this.#madeBack) ?? LineKind.TEXT;
+    const made = draftOf({ id: madeId, parentId, position, kind });
+    paper.noteTyped(madeId);
     this.#startRow(paper, parentId, { id: madeId, changes: [...changes, made] });
   }
 
@@ -1410,21 +1419,27 @@ export class Editor {
     const row = this.row(on);
     const isKind = row?.is === "line" ? row.line.kind === kind : kind === "task";
     if (!isKind) this.#undo.make(turnsInto(on.id, kind));
-    const now = this.on.get();
-    if (!now) return;
-    this.on.set({ ...now, panel: null, typing: true });
+    this.#goOnInNewRow();
+  }
+
+  #goOnInNewRow() {
+    const on = this.on.get();
+    if (!on) return;
+    this.on.set({ ...on, panel: null, typing: true });
     this.#keepCaret();
     this.#lookForLists();
   }
 
   #changeNewRow(changes: readonly ChangeValue[]): boolean {
     const row = this.#row;
-    const kind = row && kindTurnedInto(row.id, changes);
-    const create = row?.changes.at(-1);
-    if (!row || kind === null) return false;
-    if (create?.case !== "lineCreate" && create?.case !== "itemCreate") return false;
-    const { parentId, position } = create.value;
-    const made = draftOf({ id: row.id, parentId, position, kind });
+    const before = row && startOf(row);
+    if (!row || !before) return false;
+    const kind = kindTurnedInto(row.id, changes);
+    const place = placeMovedTo(row.id, changes);
+    if (kind === null && place === null) return false;
+    const others = changes.filter((each) => !idsChangedBy(each).includes(row.id));
+    if (others.length > 0 && !this.#household.make(...others)) return false;
+    const made = draftOf({ ...before, ...place, kind: kind ?? before.kind });
     this.#row = { ...row, changes: [...row.changes.slice(0, -1), made] };
     this.#showDrafts();
     if (this.on.get()?.typing) this.#keepCaret();
@@ -1676,9 +1691,16 @@ export class Editor {
   #takeDraftOut(on: On) {
     const outer = this.#view.item(on.parentId)?.parentId;
     if (outer === undefined) return;
-    this.#dropNewRow();
-    this.on.set(null);
-    this.#startRow(on.paper, outer, newRow(outer, this.#rowsIn(outer), on.parentId, ""));
+    const after = newRow(outer, this.#rowsIn(outer), on.parentId, "");
+    const start = startOf(after);
+    if (!start) return;
+    const { parentId, position, kind } = start;
+    this.#undo.make(
+      ...after.changes.slice(0, -1),
+      change({ case: "move", value: { id: on.id, parentId, position } }),
+      turnsInto(on.id, kind),
+    );
+    this.#goOnInNewRow();
   }
 
   #backspace(on: On, isRepeated: boolean): boolean {
@@ -2008,17 +2030,17 @@ function isNamedOn({ day, around }: Paper, when: WhenValue, timeZone: string): b
   return isAtHour && !isOnDays && dayOf(shown.starts) === day;
 }
 
-function draftOf({
-  id,
-  parentId,
-  position,
-  kind,
-}: {
-  id: string;
-  parentId: string;
-  position: string;
-  kind: RowKind;
-}): ChangeValue {
+type Start = { id: string; parentId: string; position: string; kind: RowKind };
+
+function startOf({ id, changes }: Draft): Start | null {
+  const create = changes.at(-1);
+  if (create?.case !== "lineCreate" && create?.case !== "itemCreate") return null;
+  const { parentId, position } = create.value;
+  const kind = create.case === "itemCreate" ? "task" : (create.value.kind as RowKind);
+  return { id, parentId, position, kind };
+}
+
+function draftOf({ id, parentId, position, kind }: Start): ChangeValue {
   return kind === "task"
     ? change({ case: "itemCreate", value: { itemId: id, parentId, position, task: true } })
     : change({ case: "lineCreate", value: { lineId: id, parentId, position, kind } });
@@ -2038,6 +2060,17 @@ function kindTurnedInto(id: string, changes: readonly ChangeValue[]): RowKind | 
     return each.case === "itemTurnIntoText" ? [LineKind.TEXT] : [];
   });
   return kinds.at(-1) ?? null;
+}
+
+function placeMovedTo(
+  id: string,
+  changes: readonly ChangeValue[],
+): Pick<Start, "parentId" | "position"> | null {
+  const moves = changes.flatMap((each) =>
+    each.case === "move" && each.value.id === id ? [each.value] : [],
+  );
+  const { parentId, position } = moves.at(-1) ?? {};
+  return parentId === undefined || position === undefined ? null : { parentId, position };
 }
 
 function withWords({ id, changes }: Draft, text: string): ChangeValue[] {

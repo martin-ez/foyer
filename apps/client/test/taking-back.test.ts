@@ -334,6 +334,21 @@ describe("taking back what was done", () => {
       expect(names()).toEqual([]);
     });
 
+    it("makes a task a bullet again once the words typed in it were taken away", () => {
+      write("Rake");
+      device.editor.press("Enter", false);
+      pick(BULLET);
+      device.editor.makeTask(true);
+      device.type("Oil");
+      vi.advanceTimersByTime(pause);
+      expect(names()).toEqual(["Rake", "task Oil"]);
+
+      device.editor.takeBack();
+      device.editor.takeBack();
+      expect(looks()).toEqual(["TEXT Rake", "BULLET "]);
+      expect(typing()).toBe("");
+    });
+
     it("makes it text again before it takes away a / that was there already", () => {
       write("Rake");
       device.editor.press("Enter", false);
@@ -402,6 +417,136 @@ describe("taking back what was done", () => {
 
       expect(messages.shown.get()).toBeNull();
       expect(names()).toEqual([]);
+    });
+  });
+
+  describe("with an empty line that went out of an item", () => {
+    const { TEXT, BULLET, NUMBER } = LineKind;
+
+    function look(parentId = device.home): unknown[] {
+      return device.view
+        .rowsIn(parentId)
+        .map((row) =>
+          row.is === "line"
+            ? `${LineKind[row.line.kind]} ${row.line.text}`
+            : [`task ${row.item.title}`, ...look(row.id)],
+        );
+    }
+    function writeInside(kind: LineKind.TEXT | LineKind.BULLET | LineKind.NUMBER = TEXT) {
+      write("Rake");
+      device.editor.makeTask(true);
+      device.editor.press("Enter", false);
+      device.editor.makeTask(false);
+      device.type("Oil");
+      vi.advanceTimersByTime(pause);
+      if (kind !== TEXT) device.editor.turn(kind);
+      device.editor.putInside();
+      device.editor.press("Enter", false);
+    }
+
+    it("puts it back inside first, and typing goes on there", () => {
+      writeInside();
+      device.editor.press("Enter", false);
+      expect(look()).toEqual([["task Rake", "TEXT Oil"], ["task "]]);
+
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", "TEXT Oil", "TEXT "]]);
+      expect(typing()).toBe("");
+      device.type("Sweep");
+      device.editor.stop();
+      expect(look()).toEqual([["task Rake", "TEXT Oil", "TEXT Sweep"]]);
+    });
+
+    it.each([
+      ["Enter", BULLET, "BULLET"],
+      ["Backspace", BULLET, "BULLET"],
+      ["Enter", NUMBER, "NUMBER"],
+      ["Backspace", NUMBER, "NUMBER"],
+    ] as const)("makes it what it was after %s took out kind %i", (key, kind, name) => {
+      writeInside(kind);
+      device.editor.press(key, false);
+      expect(look()).toEqual([["task Rake", `${name} Oil`], ["task "]]);
+
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", `${name} Oil`, `${name} `]]);
+      expect(typing()).toBe("");
+    });
+
+    it("then takes back what was done before it", () => {
+      writeInside();
+      device.editor.press("Enter", false);
+      device.editor.takeBack();
+      device.editor.takeBack();
+      device.editor.stop();
+
+      expect(look()).toEqual([["task Rake"], "TEXT Oil"]);
+    });
+
+    it("takes the words typed in it away first", () => {
+      writeInside(BULLET);
+      device.editor.press("Enter", false);
+      device.type("Sweep");
+      vi.advanceTimersByTime(pause);
+      expect(look()).toEqual([["task Rake", "BULLET Oil"], ["task Sweep"]]);
+
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", "BULLET Oil"], ["task "]]);
+      device.editor.takeBack();
+      expect(look()).toEqual([["task Rake", "BULLET Oil", "BULLET "]]);
+      expect(typing()).toBe("");
+      const { id } = device.editor.on.get() ?? {};
+      expect(paper.rows(device.view)[0]?.inside.map(({ row }) => row.id)).toContain(id);
+      device.type("Mow");
+      device.editor.stop();
+      expect(look()).toEqual([["task Rake", "BULLET Oil", "BULLET Mow"]]);
+    });
+
+    it("goes between two rows that share a position, and back inside", () => {
+      writeInside();
+      const place = { parentId: device.home, position: "z" };
+      const { parentId: rake = "" } = device.editor.on.get() ?? {};
+      device.make(
+        change({
+          case: "itemCreate",
+          value: { itemId: newId(), title: "Mow", task: true, ...place },
+        }),
+        change({
+          case: "itemCreate",
+          value: { itemId: newId(), title: "Dig", task: true, ...place },
+        }),
+        change({ case: "move", value: { id: rake, ...place } }),
+      );
+      const before = look();
+      device.editor.press("Enter", false);
+      const names = look().map((row) => (Array.isArray(row) ? row[0] : row));
+      expect(names[names.indexOf("task Rake") + 1]).toBe("task ");
+
+      device.editor.takeBack();
+      expect(look()).toEqual(before);
+      expect(typing()).toBe("");
+    });
+
+    it("sends nothing", () => {
+      writeInside();
+      const { waiting } = device;
+      device.editor.press("Enter", false);
+      device.editor.takeBack();
+      device.editor.press("Enter", false);
+      device.editor.stop();
+
+      expect(device.waiting).toBe(waiting);
+    });
+
+    it("forgets it once the line is left without words", () => {
+      writeInside();
+      device.editor.press("Enter", false);
+      device.editor.stop();
+      expect(look()).toEqual([["task Rake", "TEXT Oil"]]);
+      messages.drop();
+
+      device.editor.takeBack();
+      expect(messages.shown.get()).toBeNull();
+      expect(look()).toEqual([["task Rake"], "TEXT Oil"]);
     });
   });
 
