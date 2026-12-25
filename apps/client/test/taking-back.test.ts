@@ -1,4 +1,4 @@
-import { change, newId } from "@foyer/shared";
+import { change, moveAll, newId, occurrencesBetween } from "@foyer/shared";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -805,6 +805,83 @@ describe("taking back a date or how often something comes", () => {
 
     device.editor.takeBack();
     expect(now()).toEqual(["2026-12-30", weekly]);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  describe("once someone else moved one of its dates on its own", () => {
+    const days = () => {
+      const item = device.found(task);
+      const range = { from: today, to: "2027-01-06", timeZone: "Europe/Madrid" };
+      const dates = item ? occurrencesBetween(item, device.view.historyOf(task), range) : [];
+      return dates.map(({ when }) => when.starts);
+    };
+    const martaMoves = (occurrence: string, starts: string) =>
+      device.make(
+        change({ case: "occurrenceSet", value: { itemId: task, occurrence, when: { starts } } }),
+      );
+
+    it("leaves it as it is, and says so, when that date would be gone", () => {
+      device.editor.make(comes(weekly));
+      martaMoves("2026-12-29", "2026-12-30");
+      const { waiting } = device;
+
+      device.editor.takeBack();
+      expect(days()).toEqual([today, "2026-12-30", "2027-01-05"]);
+      expect(device.waiting).toBe(waiting);
+      expect(messages.shown.get()?.words).toContain("changed since");
+    });
+
+    it("puts back how often it came when that date stays", () => {
+      device.editor.make(comes(weekly));
+      martaMoves(today, "2026-12-23");
+
+      device.editor.takeBack();
+      expect(now()).toEqual([today, monthly]);
+      expect(days()).toEqual(["2026-12-23"]);
+      expect(messages.shown.get()).toBeNull();
+    });
+
+    it("leaves all its dates where someone moved them together", () => {
+      device.make(comes("FREQ=WEEKLY;BYDAY=TU"));
+      const item = device.found(task);
+      if (!item) throw new Error("There's no task.");
+      const wednesday = { starts: "2026-12-23", ends: "", timeZone: "" };
+      device.editor.make(...moveAll(item, [], today, wednesday));
+      martaMoves("2026-12-30", "2026-12-31");
+
+      device.editor.takeBack();
+      expect(days()).toEqual(["2026-12-23", "2026-12-31", "2027-01-06"]);
+      expect(messages.shown.get()?.words).toContain("changed since");
+    });
+  });
+});
+
+describe("taking back making a line a task", () => {
+  let swim: string;
+
+  beforeEach(() => {
+    swim = newId();
+    const place = { parentId: device.home, position: "a5" };
+    const line = { lineId: swim, kind: LineKind.TEXT, text: "Swim", ...place };
+    device.make(change({ case: "lineCreate", value: line }));
+    device.editor.make(
+      change({ case: "lineTurnIntoItem", value: { lineId: swim, title: "Swim", task: true } }),
+    );
+  });
+
+  it("makes it the line it was", () => {
+    device.editor.takeBack();
+    expect(names()).toEqual(["Swim"]);
+  });
+
+  it("leaves the task as it is, and says so, once someone else gave it a date", () => {
+    const when = { starts: "2026-12-30" };
+    device.make(change({ case: "itemSetWhen", value: { itemId: swim, when } }));
+    const { waiting } = device;
+
+    device.editor.takeBack();
+    expect(device.found(swim)).toMatchObject({ title: "Swim", task: true, when });
+    expect(device.waiting).toBe(waiting);
     expect(messages.shown.get()?.words).toContain("changed since");
   });
 });

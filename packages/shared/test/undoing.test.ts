@@ -274,6 +274,8 @@ describe("taking back what someone did in the Budget", () => {
       { case: "debtDeleteStatement", value: { statementId: other } },
     ]);
     expect(undoing.newIds.size).toBe(0);
+    expect(undoing.isAsLeft(after)).toBe(true);
+    expect(undoing.isAsLeft(before)).toBe(false);
 
     const deletes = change({ case: "debtDeleteStatement", value: { statementId: other } });
     const { changes, newIds } = back(after, before, deletes);
@@ -285,6 +287,10 @@ describe("taking back what someone did in the Budget", () => {
     expect(newIds.get(other)).not.toBe(other);
     expect(again?.value).toMatchObject({ statementId: newIds.get(other) });
     expect(more).toEqual([]);
+
+    const idNow = (was: string) => newIds.get(was) ?? was;
+    const returned = things([item()], [], [statement({ id: idNow(other), rate: 19_90 })]);
+    expect(undoing.isAsLeft(returned, idNow)).toBe(true);
   });
 });
 
@@ -303,6 +309,64 @@ describe("whether something is still as someone left it", () => {
     const added = back(things([]), things([line()]), made);
     expect(added.isAsLeft(things([line({ position: "D" })]))).toBe(true);
     expect(added.isAsLeft(things([line({ text: "Two geese" })]))).toBe(false);
+  });
+
+  describe("when they made a line an item", () => {
+    const turns = (task: boolean) =>
+      change({ case: "lineTurnIntoItem", value: { lineId: id, title: "Goose", task } });
+    const made = back(things([line()]), things([item({ task: true })]), turns(true));
+
+    it("is so wherever someone moved it since", () => {
+      expect(made.isAsLeft(things([item({ task: true })]))).toBe(true);
+      expect(made.isAsLeft(things([item({ task: true, position: "D" })]))).toBe(true);
+    });
+
+    it.each<[string, Partial<Item>]>([
+      ["gave it a date", { when }],
+      ["made it repeat", { when, repeat: "FREQ=WEEKLY", repeatFrom: RepeatFrom.SCHEDULE }],
+      ["picked its icon", { icon: "wine" }],
+      ["renamed it", { title: "Two geese" }],
+      ["made it something other than a task", { task: false }],
+    ])("isn't so once someone %s", (_, since) => {
+      expect(made.isAsLeft(things([item({ task: true, ...since })]))).toBe(false);
+    });
+
+    it("isn't so once someone made it a task", () => {
+      const setsWhen = change({ case: "itemSetWhen", value: { itemId: id, when } });
+      const dated = back(things([line()]), things([item({ when })]), turns(false), setsWhen);
+      expect(dated.isAsLeft(things([item({ when })]))).toBe(true);
+      expect(dated.isAsLeft(things([item({ when, task: true })]))).toBe(false);
+    });
+
+    it("isn't so once someone moved one of its dates", () => {
+      const repeats = { repeat: "FREQ=WEEKLY", repeatFrom: RepeatFrom.SCHEDULE };
+      const weekly = item({ when, ...repeats });
+      const sets = [
+        change({ case: "itemSetWhen", value: { itemId: id, when } }),
+        change({ case: "itemSetRepeat", value: { itemId: id, ...repeats } }),
+      ];
+      const { isAsLeft } = back(things([line()]), things([weekly]), turns(false), ...sets);
+      const moved = { itemId: id, occurrence: "2026-12-29", when: { starts: "2026-12-30" } };
+      expect(isAsLeft(things([weekly]))).toBe(true);
+      expect(isAsLeft(things([weekly], [create(OccurrenceSchema, moved)]))).toBe(false);
+    });
+  });
+
+  it("isn't so for one date of something that repeats once someone moved or skipped it", () => {
+    const occurrence = "2026-12-29";
+    const row = (starts: string) =>
+      create(OccurrenceSchema, { itemId: id, occurrence, when: { starts } });
+    const weekly = item({ when, repeat: "FREQ=WEEKLY", repeatFrom: RepeatFrom.SCHEDULE });
+    const [moved, skipped] = [
+      row("2026-12-30"),
+      create(OccurrenceSchema, { itemId: id, occurrence, skipped: true }),
+    ];
+    const { when: value } = moved;
+    const moves = change({ case: "occurrenceSet", value: { itemId: id, occurrence, when: value } });
+    const { isAsLeft } = back(things([weekly]), things([weekly], [moved]), moves);
+    expect(isAsLeft(things([item({ ...weekly, title: "Two geese" })], [moved]))).toBe(true);
+    expect(isAsLeft(things([weekly], [row("2026-12-31")]))).toBe(false);
+    expect(isAsLeft(things([weekly], [skipped]))).toBe(false);
   });
 
   describe("when they changed a date or how often it comes", () => {
@@ -336,6 +400,50 @@ describe("whether something is still as someone left it", () => {
       expect(undoing.isAsLeft(comes(stopped))).toBe(true);
       expect(undoing.isAsLeft(comes({ ...stopped, when: later }))).toBe(false);
       expect(undoing.isAsLeft(comes({ ...stopped, when: undefined }))).toBe(false);
+    });
+
+    describe("and someone moved one of its dates since", () => {
+      const moved = (occurrence: string, starts: string) =>
+        create(OccurrenceSchema, { itemId: id, occurrence, when: { starts } });
+      const withDates = ({ item: items }: Things, ...occurrences: Occurrence[]) =>
+        things([...items.values()], occurrences);
+      const [first, second] = [moved(today, "2026-12-23"), moved("2026-12-29", "2026-12-30")];
+      const undoing = back(comes(), comes({ repeat: weekly }), setsRepeat(weekly));
+
+      it("isn't so when it didn't come on that day before", () => {
+        expect(undoing.isAsLeft(withDates(comes({ repeat: weekly }), second))).toBe(false);
+      });
+
+      it("is so when it came on that day before too, so the date stays", () => {
+        expect(undoing.isAsLeft(withDates(comes({ repeat: weekly }), first))).toBe(true);
+      });
+
+      it("is so when that date is only skipped", () => {
+        const skipped = { itemId: id, occurrence: "2026-12-29", skipped: true };
+        const now = withDates(comes({ repeat: weekly }), create(OccurrenceSchema, skipped));
+        expect(undoing.isAsLeft(now)).toBe(true);
+      });
+
+      it("is so when the date had moved before they changed how often it comes", () => {
+        const [before, after] = [comes(), comes({ repeat: weekly })].map((each) =>
+          withDates(each, second),
+        ) as [Things, Things];
+        expect(back(before, after, setsRepeat(weekly)).isAsLeft(after)).toBe(true);
+      });
+
+      it("isn't so when it didn't repeat before", () => {
+        const once = comes({ repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED });
+        const { isAsLeft } = back(once, comes({ repeat: weekly }), setsRepeat(weekly));
+        expect(isAsLeft(withDates(comes({ repeat: weekly }), first))).toBe(false);
+      });
+
+      it("is so for the date it's on alone when the next one came from its tick before", () => {
+        const fromTick = comes({ task: true, repeat: "FREQ=DAILY", repeatFrom: TICK });
+        const now = comes({ task: true, repeat: weekly });
+        const { isAsLeft } = back(fromTick, now, setsRepeat(weekly));
+        expect(isAsLeft(withDates(now, first))).toBe(true);
+        expect(isAsLeft(withDates(now, second))).toBe(false);
+      });
     });
   });
 });
