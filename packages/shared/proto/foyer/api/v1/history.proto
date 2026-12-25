@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/action.proto";
+
+// What the connection did in the last 30 days, and how to take it back. Its calls take a
+// connection's key and fail as AuthService says.
+service HistoryService {
+  // Returns the connection's own actions, newest first.
+  rpc List(HistoryServiceListRequest) returns (HistoryServiceListResponse);
+  // Takes back one action, and nothing that was done since. Undoing one again changes nothing. Fails
+  // as not found when the connection has no such action, and as a failed precondition, which says
+  // why, when it can't be undone, such as when someone changed the same thing since.
+  rpc Undo(UndoRequest) returns (UndoResponse);
+}
+
+message HistoryServiceListRequest {
+  // The most actions to return, up to 500, or 0 for 50.
+  int32 limit = 1;
+}
+
+message HistoryServiceListResponse {
+  repeated Action actions = 1;
+  // Whether there's more than the limit let it return.
+  bool more = 2;
+}
+
+message UndoRequest {
+  string action_id = 1;
+}
+
+message UndoResponse {
+  // The action, as undone.
+  Action action = 1;
+}

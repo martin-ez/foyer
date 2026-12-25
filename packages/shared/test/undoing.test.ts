@@ -156,6 +156,22 @@ describe("taking back what someone did", () => {
   });
 });
 
+describe("taking back a date that became an item of its own", () => {
+  it("deletes the item, and gives its series the date again", () => {
+    const series = "0199c000-0000-7000-8000-00000000aaaa";
+    const value = { itemId: id, parentId: home, seriesId: series, occurrence: today };
+    const { changes } = back(
+      things([item({ id: series })]),
+      things([item({ id: series }), item()]),
+      change({ case: "itemCreate", value }),
+    );
+    expect(changes).toMatchObject([
+      { case: "delete", value: { id } },
+      { case: "occurrenceSet", value: { itemId: series, occurrence: today, skipped: false } },
+    ]);
+  });
+});
+
 describe("taking back a change to a space", () => {
   type Values = {
     colour?: string;

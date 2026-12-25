@@ -99,7 +99,8 @@ export function turnsIntoText(
   return !(holds.rows || holds.ticks || holds.links);
 }
 
-function textInside(parentId: string, text: string): ChangeValue[] {
+/** The change that puts text inside an item as its first line, or none for no text. */
+export function textInside(parentId: string, text: string): ChangeValue[] {
   if (text === "") return [];
   const value = { lineId: newId(), parentId, kind: LineKind.TEXT, text };
   return [change({ case: "lineCreate", value })];

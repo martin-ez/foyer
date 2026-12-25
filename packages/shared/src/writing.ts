@@ -5,6 +5,8 @@ import {
   type ItemHolds,
   newRow,
   placeAfter,
+  textInside,
+  titleAndRest,
   turnIntoItem,
   turnsIntoText,
 } from "./actions";
@@ -154,6 +156,43 @@ export function addTask({ id: parentId, rows }: DocumentRows, title: string): Wr
   const { position, changes } = placeAfter(parentId, rows, id, last?.id ?? null);
   const value = { itemId: id, parentId, position, title: limitTitle(title), task: true };
   return { id, changes: [...changes, change({ case: "itemCreate", value })] };
+}
+
+/** A row to write in a document: what it is, "page" being an item that isn't a task, and its words, as
+ *  a line stores them. */
+export type NewRow = { kind: RowKind | "page"; text: string };
+
+/** Adds rows to a document, one after another in the order given: after one of its rows, at its start
+ *  for null, or when that's left out, at its end, before the line without words that may be its
+ *  last. What the title of an item can't hold goes inside it. */
+export function addRows(
+  { id: parentId, rows }: DocumentRows,
+  added: readonly NewRow[],
+  after: string | null = rows.findLast(hasWords)?.id ?? null,
+): { ids: string[]; changes: ChangeValue[] } {
+  const ids = added.map(() => newId());
+  const places = moveRows({ id: parentId, rows }, ids, after);
+  const positions = new Map(
+    places.flatMap((each) => (each.case === "move" ? [[each.value.id, each.value.position]] : [])),
+  );
+  const makes = added.flatMap(({ kind, text }, index): ChangeValue[] => {
+    const id = ids[index] ?? "";
+    const place = { parentId, position: positions.get(id) ?? "" };
+    if (kind !== "task" && kind !== "page") {
+      return [change({ case: "lineCreate", value: { lineId: id, ...place, kind, text } })];
+    }
+    const { title, inside } = titleAndRest(text, "all");
+    const value = { itemId: id, ...place, title, task: kind === "task" };
+    return [change({ case: "itemCreate", value }), ...textInside(id, inside)];
+  });
+  const isNew = new Set(ids);
+  return {
+    ids,
+    changes: [
+      ...places.filter((each) => each.case !== "move" || !isNew.has(each.value.id)),
+      ...makes,
+    ],
+  };
 }
 
 /** Adds a picture to a document, on a line of its own: in place of the row `at` when it's text

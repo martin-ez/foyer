@@ -21,6 +21,12 @@ import { type AskedCopy, Backups, copyBuckets, holdsCopy } from "./backups";
 import { captureTask } from "./capture";
 import type { Captured, CaptureKey } from "./capture-keys";
 import { applyChanges } from "./changes";
+import {
+  type Action,
+  type ConnectionActing,
+  ConnectionActions,
+  type Undone,
+} from "./connection-actions";
 import type {
   Acted,
   Acting,
@@ -388,6 +394,24 @@ export class Documents extends DurableObject<Env> {
     return this.#signIns.connections.restore(memberId, connectionId);
   }
 
+  /** The last things one of a member's connections did, newest first, `most` at most, or null when
+   *  they have no such connection. */
+  actionsOf(memberId: string, connectionId: string, most: number): Action[] | null {
+    return this.#actionsFor(memberId, connectionId)?.list(most).actions ?? null;
+  }
+
+  /** Takes back one thing that one of a member's connections did, or null when there's no such
+   *  thing. */
+  async undoAction(
+    memberId: string,
+    connectionId: string,
+    actionId: string,
+  ): Promise<Undone | null> {
+    const undone = this.#actionsFor(memberId, connectionId)?.undo(actionId) ?? null;
+    await this.#wakeInTime();
+    return undone;
+  }
+
   /** Who a connection's key acts for, and as which connection. */
   connectionStatus(key: string): Promise<Acted<Omit<Acting, "storage">>> {
     return this.#act(key, ({ member, connection }) => ({ member, connection }));
@@ -408,6 +432,13 @@ export class Documents extends DurableObject<Env> {
       answer(path, request, {
         ...as,
         view: new MemberView(as.storage.sql, as.member.id, clockOf(as.connection.timeZone)),
+        actions: this.#actions({
+          storage: as.storage,
+          connectionId: as.connection.id,
+          memberId: as.member.id,
+          timeZone: as.connection.timeZone,
+          readBy: "program",
+        }),
         search: (asked) => this.#search(as.storage.sql, as.member.id, asked),
         listGoogleCalendars: () => this.#google.listOthers(as.member.id),
       }),
@@ -590,6 +621,29 @@ export class Documents extends DurableObject<Env> {
     await this.#backups.work();
     await this.#searchIndex.run();
     await this.#wakeInTime();
+  }
+
+  #actionsFor(memberId: string, connectionId: string): ConnectionActions | null {
+    this.#check(memberId);
+    const found = this.#signIns.connections.ownedBy(memberId, connectionId);
+    if (!found) return null;
+    const { storage } = this.ctx;
+    return this.#actions({
+      ...{ storage, connectionId, memberId },
+      ...{ timeZone: found.timeZone, readBy: "member" },
+    });
+  }
+
+  #actions(as: ConnectionActing): ConnectionActions {
+    return new ConnectionActions(as, {
+      writers: () => this.#live.writers(Date.now()),
+      changed: (since, ids) => {
+        const now = Date.now();
+        this.#signIns.connections.didSomething(now);
+        this.#sendUpdates(since);
+        this.#live.changed(null, ids, now);
+      },
+    });
   }
 
   #search(sql: SqlStorage, memberId: string, asked: SearchFor): Promise<Searching> {

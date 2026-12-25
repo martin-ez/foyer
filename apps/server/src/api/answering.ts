@@ -9,17 +9,20 @@ import {
   type MessageShape,
   toBinary,
 } from "@bufbuild/protobuf";
-import { type Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
+import { Refusal } from "../act";
+import type { ConnectionActions } from "../connection-actions";
 import type { Acting } from "../connections";
 import type { Listing, OtherCalendarsProblem } from "../google/other-calendars";
 import type { MemberView } from "../member-view";
 import type { SearchFor, Searching } from "../search/searching";
 import { actWithKey } from "./acting";
 
-/** What the household answers a program with: who it acts for, what they can see, and what takes more
- *  than reading that. */
+/** What the household answers a program with: who it acts for, what they can see, what the program
+ *  does there, and what takes more than reading that. */
 export type Answering = Acting & {
   view: MemberView;
+  actions: ConnectionActions;
   search: (asked: SearchFor) => Promise<Searching>;
   listGoogleCalendars: () => Promise<Listing[] | OtherCalendarsProblem>;
 };
@@ -82,8 +85,12 @@ export async function answerCall(
     const made = await answer(fromBinary(method.input, request) as never, asked);
     return { is: "answered", answer: toBinary(method.output, create(method.output, made)) };
   } catch (error) {
-    if (error instanceof CallRefusal)
+    if (error instanceof CallRefusal) {
       return { is: "refused", code: error.code, why: error.message };
+    }
+    if (error instanceof Refusal) {
+      return { is: "refused", code: Code.FailedPrecondition, why: error.message };
+    }
     throw error;
   }
 }

@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Something a connection did. A call that changes something is one action: all of it is done, or
+// none, and it's undone as a whole. It shows as the member's to the others in the household.
+message Action {
+  // A UUID version 7: the one the call carried, or one Foyer made for it.
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // What it did, such as "Added 6 tasks to Christmas".
+  string what = 3;
+  // Whether it was undone since.
+  bool undone = 4;
+}

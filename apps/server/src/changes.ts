@@ -2,8 +2,10 @@ import { create } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   buildsOn,
+  type ChangeValue,
   idsChangedBy,
   isId,
+  newId,
   paintProblem,
   type SomePaint,
   wholePaint,
@@ -90,6 +92,18 @@ export function applyChanges(
       );
     }
   });
+}
+
+/** Makes changes in order, now, that no device sends again, so what became of them isn't remembered.
+ *  The first that can't be made throws its `Refusal` or `HeldElsewhere`, and the caller's transaction
+ *  has to undo the others. */
+export function makeChanges(
+  changes: readonly ChangeValue[],
+  from: Pick<Act, "sql" | "memberId" | "now" | "heldElsewhere">,
+): void {
+  for (const change of changes) {
+    applyValue({ ...from, at: from.now, changeId: newId(), seq: nextSeq(from.sql) }, change);
+  }
 }
 
 function actionsIn(changes: readonly Change[]): Change[][] {

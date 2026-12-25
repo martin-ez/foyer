@@ -2,9 +2,12 @@ syntax = "proto3";
 
 package foyer.documents.v1;
 
+import "foyer/documents/v1/change.proto";
+import "foyer/documents/v1/row.proto";
 import "google/protobuf/timestamp.proto";
 
-// Lets members connect programs to Foyer as themselves, and see and remove those they connected.
+// Lets members connect programs to Foyer as themselves, see and remove those they connected, and
+// take back what those did.
 // Every call carries the member's session: a connection's key can't make or remove connections.
 service ConnectionService {
   // Returns who's asking with a code. Fails as not found when the code doesn't work any more, as do
@@ -23,6 +26,12 @@ service ConnectionService {
   rpc RemoveConnection(RemoveConnectionRequest) returns (RemoveConnectionResponse);
   // Has a connection the member removed work again. Fails as not found once it's erased.
   rpc RestoreConnection(RestoreConnectionRequest) returns (RestoreConnectionResponse);
+  // Returns what one of the member's connections did in the last 30 days, newest first, up to 500
+  // actions. One that was removed still has them, until it's erased.
+  rpc ListActions(ListActionsRequest) returns (ListActionsResponse);
+  // Takes back one of those actions, and nothing that was done since. Undoing one again changes
+  // nothing. Fails as not found when there's no such action.
+  rpc UndoAction(UndoActionRequest) returns (UndoActionResponse);
 }
 
 // A program that acts in Foyer as a member. Only that member sees it.
@@ -94,3 +103,45 @@ message RestoreConnectionRequest {
 }
 
 message RestoreConnectionResponse {}
+
+// Something a connection did, undone as a whole. Only the connection's member sees it.
+message ConnectionAction {
+  // A UUID version 7.
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // What it did, such as "Added 6 tasks to Christmas".
+  string what = 3;
+  // Whether it was undone since.
+  bool undone = 4;
+}
+
+message ListActionsRequest {
+  string connection_id = 1;
+}
+
+message ListActionsResponse {
+  repeated ConnectionAction actions = 1;
+}
+
+message UndoActionRequest {
+  string connection_id = 1;
+  string action_id = 2;
+}
+
+message UndoActionResponse {
+  // Why it stays as it is, such as "Ana has deleted it since, so it stays", or empty once it's undone.
+  string stays = 1;
+}
+
+// How to take back something a connection did, as the household keeps it. It's never sent.
+message ActionReversal {
+  // The changes it made, in order.
+  repeated Change changes = 1;
+  // The items, lines, occurrences and ticks it changed, as they were before it, without those it
+  // made.
+  repeated Row before = 2;
+  // The same ones as it left them, without those it deleted.
+  repeated Row after = 3;
+  // The ids of what it was about, which its answer tells how it is now.
+  repeated string about = 4;
+}

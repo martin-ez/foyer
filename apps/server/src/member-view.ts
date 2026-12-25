@@ -13,7 +13,7 @@ import {
   type TickedHousehold,
 } from "@foyer/shared";
 import type { DebtStatement } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Item, Occurrence, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { finds } from "./act";
@@ -148,6 +148,16 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return rows;
   }
 
+  /** The ids of everything whose parent an item is, whether or not it's a row of its document. */
+  idsInside(itemId: string): string[] {
+    const inside = (table: string) =>
+      `SELECT id FROM ${table} WHERE parent_id = ?1 AND deleted_at IS NULL`;
+    return this.#sql
+      .exec<{ id: string }>(`${inside("items")} UNION ALL ${inside("lines")}`, itemId)
+      .toArray()
+      .map(({ id }) => id);
+  }
+
   /** Whether an item's document holds anything. */
   holdsMore({ id, googleDescription }: Item): boolean {
     if (googleDescription !== "") return true;
@@ -196,12 +206,17 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     const repeats = (this.item(itemId)?.repeat ?? "") !== "";
     const history = repeats
       ? {
-          changed: rowsOfItem(this.#sql, itemId, "occurrence"),
+          changed: this.changedDatesOf(itemId),
           ticked: this.ticksOf(itemId).map(({ occurrence }) => occurrence),
         }
       : {};
     this.#histories.set(itemId, history);
     return history;
+  }
+
+  /** The dates of something that repeats that were moved or skipped on their own. */
+  changedDatesOf(itemId: string): Occurrence[] {
+    return rowsOfItem(this.#sql, itemId, "occurrence");
   }
 
   /** The date an item is on now, or null without one. */
