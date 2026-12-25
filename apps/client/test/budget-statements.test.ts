@@ -113,3 +113,18 @@ describe("undoing a Debt's statement that someone else took back since", () => {
     expect(messages.shown.get()?.words).toContain("changed since");
   });
 });
+
+describe("undoing taking back a statement once someone else deleted its Debt", () => {
+  it("changes nothing, and says so", () => {
+    sets(4000_00);
+    takesBackStatement();
+    device.make(change({ case: "delete", value: { id: card } }));
+    const { waiting } = device;
+
+    device.editor.takeBack();
+
+    expect(kept()).toBe(0);
+    expect(device.waiting).toBe(waiting);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+});

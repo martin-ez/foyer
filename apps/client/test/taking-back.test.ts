@@ -1,4 +1,4 @@
-import { change, moveAll, newId, occurrencesBetween } from "@foyer/shared";
+import { change, changeIcon, changeTick, moveAll, newId, occurrencesBetween } from "@foyer/shared";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,6 +47,11 @@ function write(...lines: string[]) {
     device.type(line);
     vi.advanceTimersByTime(pause);
   }
+}
+
+function writeIn(parentId: string, text: string) {
+  const value = { lineId: newId(), parentId, position: "z", kind: LineKind.TEXT, text };
+  device.make(change({ case: "lineCreate", value }));
 }
 
 describe("taking back what was done", () => {
@@ -1031,6 +1036,193 @@ describe("taking back making a line a task", () => {
     expect(device.waiting).toBe(waiting);
     expect(messages.shown.get()?.words).toContain("changed since");
   });
+
+  it.each<[string, () => void]>([
+    ["ticked it", () => device.make(changeTick(swim, "", true, today))],
+    ["wrote in it", () => writeIn(swim, "Towel")],
+    ["linked to it", () => writeIn(device.home, `See [](item:${swim})`)],
+  ])("leaves the task as it is, and says so, once someone else %s", (_, change) => {
+    change();
+    const { waiting } = device;
+
+    device.editor.takeBack();
+
+    expect(device.found(swim)).toMatchObject({ title: "Swim", task: true });
+    expect(device.waiting).toBe(waiting);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it("makes it the line it was from the new line inside it that nobody wrote in", () => {
+    const page = new Paper(swim, swim);
+    device.editor.shown(page);
+    device.editor.add(page);
+
+    device.editor.takeBack();
+    device.editor.stop();
+
+    expect(device.line(swim)?.text).toBe("Swim");
+    expect(messages.shown.get()).toBeNull();
+  });
+});
+
+describe("taking back something they added", () => {
+  const added = () => device.view.rowsIn(device.home)[0]?.id ?? "";
+  const itsWhen = () => ({ itemId: added(), when: { starts: "2026-12-30" } });
+  const weekly = { repeat: "FREQ=WEEKLY", repeatFrom: RepeatFrom.SCHEDULE };
+  const changes: [string, () => void][] = [
+    ["gave it a date", () => device.make(change({ case: "itemSetWhen", value: itsWhen() }))],
+    [
+      "made it repeat",
+      () => device.make(change({ case: "itemSetRepeat", value: { itemId: added(), ...weekly } })),
+    ],
+    ["gave it an icon", () => device.make(changeIcon(added(), "wine"))],
+    ["ticked it", () => device.make(changeTick(added(), "", true, today))],
+    ["wrote in it", () => writeIn(added(), "Towel")],
+  ];
+  const typeTask = () => {
+    device.editor.add(paper);
+    device.editor.turn("task");
+    device.type("Swim");
+    vi.advanceTimersByTime(pause);
+  };
+
+  it.each(changes)("leaves what they typed, and says so, once someone else %s", (_, change) => {
+    typeTask();
+    device.editor.stop();
+    change();
+    const { waiting } = device;
+
+    device.editor.takeBack();
+
+    expect(device.found(added())?.title).toBe("Swim");
+    expect(device.waiting).toBe(waiting);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it.each(changes)("leaves it with the caret still in it once someone else %s", (_, change) => {
+    typeTask();
+    change();
+
+    device.editor.takeBack();
+
+    expect(typing()).toBe("Swim");
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it.each(changes)("leaves what they added in one go once someone else %s", (_, changes) => {
+    const place = { parentId: device.home, position: "a5" };
+    const value = { itemId: newId(), title: "Swim", task: true, ...place };
+    device.editor.make(change({ case: "itemCreate", value }));
+    changes();
+
+    device.editor.takeBack();
+
+    expect(device.found(added())?.title).toBe("Swim");
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it("takes it away after what they did to it themselves, one thing at a time", () => {
+    typeTask();
+    const id = added();
+    device.editor.setWhen({ starts: "2026-12-30", ends: "", timeZone: "" });
+    device.editor.setIcon("wine");
+    device.editor.tick(id, "", true);
+    device.editor.tick(id, "", false);
+    device.editor.stop();
+    for (let done = 0; done < 5; done += 1) device.editor.takeBack();
+
+    expect(names()).toEqual([]);
+    expect(messages.shown.get()).toBeNull();
+  });
+
+  it("takes it away after the words they typed inside it", () => {
+    typeTask();
+    device.editor.goInto();
+    const page = new Paper(added(), added());
+    device.editor.shown(page);
+    device.type("Towel");
+    vi.advanceTimersByTime(pause);
+
+    device.editor.takeBack();
+    device.editor.takeBack();
+    device.editor.stop();
+
+    expect(names()).toEqual([]);
+    expect(messages.shown.get()).toBeNull();
+  });
+});
+
+describe("taking back a tick", () => {
+  let rake: string;
+  const isTicked = () => [...device.view.rows.tick.values()].some(({ itemId }) => itemId === rake);
+  const byOthers = (ticked: boolean) => device.make(changeTick(rake, "", ticked, today));
+
+  beforeEach(() => {
+    rake = newId();
+    const place = { parentId: device.home, position: "a5" };
+    const value = { itemId: rake, title: "Rake", task: true, ...place };
+    device.make(change({ case: "itemCreate", value }));
+  });
+
+  it("changes nothing, and says so, once someone else took it away", () => {
+    device.editor.tick(rake, "", true);
+    byOthers(false);
+    const { waiting } = device;
+
+    device.editor.takeBack();
+
+    expect(isTicked()).toBe(false);
+    expect(device.waiting).toBe(waiting);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it("leaves the tick of someone else who ticked it again", () => {
+    device.editor.tick(rake, "", true);
+    byOthers(false);
+    byOthers(true);
+
+    device.editor.takeBack();
+
+    expect(isTicked()).toBe(true);
+    expect(messages.shown.get()?.words).toContain("changed since");
+  });
+
+  it("goes back through ticking it and taking the tick away", () => {
+    device.editor.tick(rake, "", true);
+    device.editor.tick(rake, "", false);
+
+    device.editor.takeBack();
+    expect(isTicked()).toBe(true);
+    device.editor.takeBack();
+
+    expect(isTicked()).toBe(false);
+    expect(messages.shown.get()).toBeNull();
+  });
+});
+
+describe("taking back turning a task without a name into something else", () => {
+  it.each([LineKind.HEADING, LineKind.BULLET, LineKind.TEXT] as const)(
+    "puts the caret back in the task, and leaves no other line, after kind %i",
+    (kind) => {
+      write("Rake", "Oil", "Sweep");
+      const [, oil] = device.view.rowsIn(device.home);
+      const id = oil?.id ?? "";
+      device.tap(paper, id);
+      device.editor.type(id, "", 0);
+      device.editor.makeTask(true);
+      vi.advanceTimersByTime(pause);
+      device.editor.turn(kind);
+      expect(device.found(id)).toBeUndefined();
+
+      device.editor.takeBack();
+
+      expect(names()).toEqual(["Rake", "task ", "Sweep"]);
+      expect(device.editor.on.get()).toMatchObject({ id, text: "", typing: true });
+      device.type("Mow");
+      device.editor.stop();
+      expect(names()).toEqual(["Rake", "task Mow", "Sweep"]);
+    },
+  );
 });
 
 describe("taking back archiving a space, and bringing one back", () => {
@@ -1321,8 +1513,118 @@ describe("taking back a new name after ticking a task", () => {
 
     device.editor.takeBack();
 
-    expect(names()).toEqual(["task Rake", "task Garden"]);
+    expect(names()).toEqual(["task Rake", "Garden"]);
     expect(isTicked()).toBe(true);
+  });
+
+  describe("when the page was opened from a line and left empty", () => {
+    const rename = (words: string, page = openPage()) => {
+      goToTitle(page);
+      device.type(words);
+      vi.advanceTimersByTime(pause);
+      return page;
+    };
+    const makeBullet = () => {
+      const place = { parentId: device.home, position: "a1", kind: LineKind.BULLET };
+      device.make(change({ case: "lineCreate", value: { lineId: doc, text: "Garden", ...place } }));
+    };
+    const title = () => device.found(doc)?.title;
+    const isOpen = () => device.places.isShown(doc);
+    let stop: () => void;
+
+    beforeEach(() => {
+      stop = followPages(device.household, device.places, device.opened);
+      makeBullet();
+    });
+    afterEach(() => stop());
+
+    it("leaves the line it was, once the page is closed", () => {
+      closePage(rename(" plan"));
+
+      device.editor.takeBack();
+
+      expect(device.line(doc)).toMatchObject({ text: "Garden", kind: LineKind.BULLET });
+      expect(messages.shown.get()).toBeNull();
+      expect(isTicked()).toBe(true);
+    });
+
+    it("puts the name back from the title of the page, once it's open again", () => {
+      closePage(rename(" plan"));
+      goToTitle(openPage());
+
+      device.editor.takeBack();
+
+      expect(typing()).toBe("Garden");
+      expect(isOpen()).toBe(true);
+      expect(messages.shown.get()).toBeNull();
+      device.type("er");
+      vi.advanceTimersByTime(pause);
+      expect(title()).toBe("Gardener");
+    });
+
+    it("puts the name back from the page's first line, once it's open again", () => {
+      closePage(rename(" plan"));
+      const page = openPage();
+
+      device.editor.takeBack();
+
+      expect(title()).toBe("Garden");
+      expect(typing()).toBe("");
+      expect(messages.shown.get()).toBeNull();
+      device.type("Dig");
+      closePage(page);
+      expect(wordsIn(doc)).toEqual(["Dig"]);
+      expect(title()).toBe("Garden");
+    });
+
+    it.each([true, false])("leaves the line it was, with the page still open: %s", (stays) => {
+      let page = rename(" plan");
+      if (!stays) {
+        closePage(page);
+        page = openPage();
+      }
+
+      device.editor.takeBack();
+      expect(isOpen()).toBe(true);
+      closePage(page);
+
+      expect(device.line(doc)).toMatchObject({ text: "Garden", kind: LineKind.BULLET });
+    });
+
+    it("goes back one name at a time, and never leaves an empty page", () => {
+      closePage(rename("er", rename(" plan")));
+      expect(device.line(doc)?.text).toBe("Garden planer");
+
+      device.editor.takeBack();
+      expect(device.line(doc)?.text).toBe("Garden plan");
+      device.editor.takeBack();
+
+      expect(device.line(doc)).toMatchObject({ text: "Garden", kind: LineKind.BULLET });
+      expect(messages.shown.get()).toBeNull();
+    });
+
+    it("puts the name back and keeps what someone else wrote on the page since", () => {
+      closePage(rename(" plan"));
+      writeIn(doc, "Dig");
+      expect(title()).toBe("Garden plan");
+
+      device.editor.takeBack();
+
+      expect(title()).toBe("Garden");
+      expect(wordsIn(doc)).toEqual(["Dig"]);
+      expect(messages.shown.get()).toBeNull();
+    });
+
+    it("leaves it, and says so, once someone else made the line a task", () => {
+      closePage(rename(" plan"));
+      const value = { lineId: doc, title: "Garden plan", task: true };
+      device.make(change({ case: "lineTurnIntoItem", value }));
+
+      device.editor.takeBack();
+
+      expect(device.found(doc)).toMatchObject({ title: "Garden plan", task: true });
+      expect(messages.shown.get()?.words).toContain("changed since");
+    });
   });
 
   it("makes an empty page named in its row text again only once the page is closed", () => {
@@ -1548,6 +1850,86 @@ describe("the message about something that's taken back", () => {
 
     expect(whenOf(rake)).toBe(thursday);
     expect(said()).toBeUndefined();
+  });
+
+  describe("with an Undo for the dates given on a day's page", () => {
+    const leaveWith = (...days: string[]) => {
+      const rake = add("Rake");
+      device.tap(daily, rake);
+      device.editor.type(rake, "Rake it", 7);
+      vi.advanceTimersByTime(pause);
+      for (const day of days) device.editor.setWhen(on(day));
+      return rake;
+    };
+
+    it.each([[[thursday]], [[thursday, friday]]])(
+      "takes back all of them, and then what came before: %j",
+      (days) => {
+        const rake = leaveWith(...days);
+        device.editor.stop();
+        messages.take();
+        expect(whenOf(rake)).toBe(today);
+
+        device.editor.takeBack();
+
+        expect(whenOf(rake)).toBe(today);
+        expect(device.found(rake)?.title).toBe("Rake");
+        expect(canTakeBack()).toBe(false);
+      },
+    );
+
+    it("takes back how often it comes too, and not a name typed in between", () => {
+      const rake = leaveWith(thursday);
+      device.editor.type(rake, "Rake it all", 11);
+      device.editor.setRepeat({
+        rule: { frequency: "weekly", interval: 1, days: [] },
+        fromTick: false,
+      });
+      device.editor.stop();
+
+      messages.take();
+
+      expect(device.found(rake)).toMatchObject({ title: "Rake it all", repeat: "" });
+      expect(whenOf(rake)).toBe(today);
+    });
+
+    it("takes back only the ones that Ctrl Z hasn't", () => {
+      const rake = leaveWith(thursday, friday);
+      device.editor.takeBack();
+      device.editor.stop();
+      expect(said()).toBe("“Rake it” is on Thu 24 Dec");
+
+      messages.take();
+
+      expect(whenOf(rake)).toBe(today);
+      device.editor.takeBack();
+      expect(device.found(rake)?.title).toBe("Rake");
+    });
+
+    it("goes away once Ctrl Z took back the one it's about", () => {
+      const rake = leaveWith(thursday, friday);
+      device.editor.takeBack();
+      device.editor.stop();
+
+      device.editor.takeBack();
+
+      expect(whenOf(rake)).toBe(today);
+      expect(said()).toBeUndefined();
+    });
+
+    it("leaves the date someone else gave it since, and says so", () => {
+      const rake = leaveWith(thursday);
+      device.editor.stop();
+      const { shown } = messages;
+      const offer = shown.get()?.offers[0];
+      device.make(change({ case: "itemSetWhen", value: { itemId: rake, when: on(friday) } }));
+      expect(offer).toBeDefined();
+
+      messages.take();
+
+      expect(whenOf(rake)).toBe(friday);
+      expect(said()).toContain("changed since");
+    });
   });
 
   it("goes away with a task of a day that became a line of the Inbox", () => {

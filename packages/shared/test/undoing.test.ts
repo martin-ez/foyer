@@ -20,6 +20,8 @@ import {
   type Occurrence,
   OccurrenceSchema,
   RepeatFrom,
+  type Tick,
+  TickSchema,
   WhenSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
@@ -44,16 +46,21 @@ const statement = (values: Partial<DebtStatement> = {}) =>
     values,
   );
 
+const tick = (tickId = other) => create(TickSchema, { id: tickId, itemId: id });
+const moved = { itemId: id, occurrence: today, when: { starts: "2026-12-30" } };
+
 function things(
   rows: (Item | Line)[],
   occurrences: Occurrence[] = [],
   statements: DebtStatement[] = [],
+  ticks: Tick[] = [],
 ): Things {
   const items = rows.filter((row): row is Item => "title" in row);
   const lines = rows.filter((row): row is Line => "text" in row);
   return {
     item: new Map(items.map((row) => [row.id, row])),
     line: new Map(lines.map((row) => [row.id, row])),
+    tick: new Map(ticks.map((row) => [row.id, row])),
     occurrence: new Map(occurrences.map((row) => [row.occurrence, row])),
     debtStatement: new Map(statements.map((row) => [row.id, row])),
   };
@@ -380,6 +387,92 @@ describe("whether something is still as someone left it", () => {
     });
   });
 
+  it.each<[string, Things]>([
+    ["ticked it", things([item({ task: true })], [], [], [tick()])],
+    ["wrote in it", things([item({ task: true }), line({ id: other, parentId: id })])],
+    ["put an item in it", things([item({ task: true }), item({ id: other, parentId: id })])],
+    [
+      "linked to it",
+      things([item({ task: true }), line({ id: other, text: `See [](item:${id})` })]),
+    ],
+  ])("isn't so for a line they made a task once someone %s", (_, now) => {
+    const value = { lineId: id, title: "Goose", task: true };
+    const after = things([item({ task: true })]);
+    const { isAsLeft } = back(things([line()]), after, change({ case: "lineTurnIntoItem", value }));
+    expect(isAsLeft(after)).toBe(true);
+    expect(isAsLeft(now)).toBe(false);
+  });
+
+  it("is so for a line they opened, with only what they wrote in it", () => {
+    const [mine, theirs] = [newId(), newId()];
+    const written = line({ id: mine, parentId: id, text: "Goose fat" });
+    const after = things([item(), written]);
+    const { isAsLeft } = back(
+      things([line()]),
+      after,
+      change({ case: "lineTurnIntoItem", value: { lineId: id, title: "Goose" } }),
+      change({ case: "lineCreate", value: { lineId: mine, parentId: id, text: "Goose fat" } }),
+    );
+    expect(isAsLeft(after)).toBe(true);
+    expect(isAsLeft(things([item(), written, line({ id: theirs, parentId: id })]))).toBe(false);
+  });
+
+  describe("when they added something", () => {
+    const task = (values: Partial<Item> = {}) => item({ task: true, ...values });
+    const added = back(
+      things([]),
+      things([task()]),
+      change({ case: "itemCreate", value: { itemId: id, parentId: home, title: "Goose" } }),
+    );
+    const inside = (values: Partial<Line> = {}) =>
+      line({ id: other, parentId: id, text: "", ...values });
+
+    it("is so wherever someone moved it since, also with an empty line in it", () => {
+      expect(added.isAsLeft(things([task({ position: "D" })]))).toBe(true);
+      expect(added.isAsLeft(things([task(), inside()]))).toBe(true);
+    });
+
+    it.each<[string, Things]>([
+      ["gave it a date", things([task({ when })])],
+      ["made it repeat", things([task({ repeat: "FREQ=WEEKLY" })])],
+      ["picked its icon", things([task({ icon: "wine" })])],
+      ["made it something other than a task", things([item()])],
+      ["ticked it", things([task()], [], [], [tick()])],
+      ["wrote in it", things([task(), inside({ text: "Goose fat" })])],
+      ["put a picture in it", things([task(), inside({ kind: LineKind.PICTURE })])],
+      ["moved one of its dates", things([task()], [create(OccurrenceSchema, { ...moved })])],
+      ["gave it a statement", things([task()], [], [statement()])],
+      ["deleted it", things([])],
+    ])("isn't so once someone %s", (_, now) => {
+      expect(added.isAsLeft(now)).toBe(false);
+    });
+  });
+
+  it("is so for a tick until someone else takes it away, or ticks it again", () => {
+    const [before, after] = [things([item()]), things([item()], [], [], [tick()])];
+    const ticks = back(before, after, changeTick(id, "", true, today));
+    expect(ticks.isAsLeft(after)).toBe(true);
+    expect(ticks.isAsLeft(before)).toBe(false);
+    expect(ticks.isAsLeft(things([item()], [], [], [tick(newId())]))).toBe(false);
+  });
+
+  it("is so for a tick that came back with a new id", () => {
+    const [before, after] = [things([item()]), things([item()], [], [], [tick()])];
+    const ticks = back(before, after, changeTick(id, "", true, today));
+    const unticks = back(after, before, changeTick(id, "", false, today));
+    const [again] = unticks.changes;
+    const tickId = again?.case === "itemTick" ? again.value.tickId : "";
+    const idNow = (was: string) => unticks.newIds.get(was) ?? was;
+    expect(ticks.isAsLeft(things([item()], [], [], [tick(tickId)]), idNow)).toBe(true);
+  });
+
+  it("isn't so for a statement they deleted once its Debt is gone", () => {
+    const deletes = change({ case: "debtDeleteStatement", value: { statementId: other } });
+    const { isAsLeft } = back(things([item()], [], [statement()]), things([item()]), deletes);
+    expect(isAsLeft(things([item()]))).toBe(true);
+    expect(isAsLeft(things([]))).toBe(false);
+  });
+
   it("isn't so for one date of something that repeats once someone moved or skipped it", () => {
     const occurrence = "2026-12-29";
     const row = (starts: string) =>
@@ -473,5 +566,27 @@ describe("whether something is still as someone left it", () => {
         expect(isAsLeft(withDates(now, second))).toBe(false);
       });
     });
+  });
+});
+
+describe("whether what someone did is undone already", () => {
+  it("is once a line they turned into an item is that line again", () => {
+    const turns = change({ case: "lineTurnIntoItem", value: { lineId: id, title: "Goose" } });
+    const { isAsBefore } = back(things([line()]), things([item()]), turns);
+    expect(isAsBefore(things([line({ position: "D" })]))).toBe(true);
+    expect(isAsBefore(things([line({ text: "Two geese" })]))).toBe(false);
+    expect(isAsBefore(things([item()]))).toBe(false);
+    expect(isAsBefore(things([]))).toBe(false);
+  });
+
+  it("is once what they deleted is back, or what they added is gone", () => {
+    const deletes = back(things([line()]), things([]), change({ case: "delete", value: { id } }));
+    expect(deletes.isAsBefore(things([line()]))).toBe(true);
+    expect(deletes.isAsBefore(things([]))).toBe(false);
+
+    const made = change({ case: "lineCreate", value: { lineId: id, parentId: home } });
+    const adds = back(things([]), things([line()]), made);
+    expect(adds.isAsBefore(things([]))).toBe(true);
+    expect(adds.isAsBefore(things([line()]))).toBe(false);
   });
 });
