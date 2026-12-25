@@ -11,7 +11,7 @@ import { PlacePaint } from "../design/paint";
 import { Picture } from "../design/picture";
 import { paces } from "../design/tokens";
 import { clipped, fromCorner } from "../design/views";
-import { Words } from "../design/words";
+import { WordsOnLine } from "../design/whole-words";
 import { useColumn } from "./column";
 import { PageTrailContext, useFrame } from "./frame-context";
 import { NamesAbove } from "./names-above";
@@ -81,9 +81,7 @@ export function Bar({
             onPress={onTop}
             style={styles.toTop}
           >
-            <Words kind="barTitle" numberOfLines={1}>
-              {name}
-            </Words>
+            <WordsOnLine kind="barTitle" words={name} />
           </Pressable>
         </MovedView>
       </View>

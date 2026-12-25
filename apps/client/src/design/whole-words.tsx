@@ -9,10 +9,10 @@ import {
 } from "react";
 import { type HostInstance, View, type ViewProps } from "react-native";
 import { designWithNames, OwnDesign, useDesign } from "./design";
-import { cutToFit, type Fit, fitOf, widestWord } from "./fitting";
+import { cutToFit, type Fit, fitOf, wholeLine, widestWord } from "./fitting";
 import { elementOf } from "./moved-view";
 import type { TextKind } from "./tokens";
-import { CutShortContext } from "./words";
+import { CutShortContext, Words } from "./words";
 
 /** The room of a name that breaks only between words: when its widest word doesn't fit, `children`
  *  draws it in smaller letters, and then cut short, while screen readers still say all of it. How
@@ -43,6 +43,25 @@ export function WholeWords({
   );
 }
 
+/** Words that stay on one line: when it's too narrow for them, they're set in smaller letters, and
+ *  then cut short. How wide the line is can't depend on what's in it. */
+export function WordsOnLine({ words, kind }: { words: string; kind: TextKind }) {
+  const design = useDesign();
+  const set = design.text[kind];
+  const line = useRef<HostInstance>(null);
+  const needs = useMemo(() => wholeLine(words, set), [words, set]);
+  const { fit, look } = useFitOf(line, needs, kind);
+  return (
+    <View ref={line} onLayout={look}>
+      <OwnDesign design={fit ? designWithNames(design, kind, fit.size) : design}>
+        <Words kind={kind} numberOfLines={1}>
+          {words}
+        </Words>
+      </OwnDesign>
+    </View>
+  );
+}
+
 /** How `words` are set for the widest of them to fit in `room`, beside what takes `aside` of it, or
  *  null while they do as they are. `look` measures the room again, for when its layout changes. How
  *  wide the room is can't depend on what's in it. */
@@ -52,8 +71,16 @@ export function useFit(
   kind: TextKind,
   aside = 0,
 ): { fit: Fit | null; look: () => void } {
+  return useFitOf(room, useWidestWord(words, kind), kind, aside);
+}
+
+function useFitOf(
+  room: RefObject<HostInstance | null>,
+  widest: number,
+  kind: TextKind,
+  aside = 0,
+): { fit: Fit | null; look: () => void } {
   const size = Number(useDesign().text[kind].fontSize);
-  const widest = useWidestWord(words, kind);
   const [fit, setFit] = useState<Fit | null>(null);
   const look = useCallback(() => {
     if (!room.current) return;

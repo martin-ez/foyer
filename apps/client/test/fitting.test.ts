@@ -1,6 +1,6 @@
 import type { TextStyle } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cutToFit, fitOf, widestWord } from "../src/design/fitting";
+import { cutToFit, fitOf, wholeLine, widestWord } from "../src/design/fitting";
 import { leastName } from "../src/design/tokens";
 
 const set: TextStyle = { fontFamily: "Gabarito", fontSize: 20, fontWeight: 600 };
@@ -34,6 +34,12 @@ describe("widestWord", () => {
 
   it("counts how much closer together a title's letters are", () => {
     expect(needs("Expenses", { ...set, letterSpacing: -1 })).toBe(needs("Expenses") - 8);
+  });
+});
+
+describe("wholeLine", () => {
+  it("needs room for all the words and the spaces between them", () => {
+    expect(wholeLine("Sunday 3", set)).toBe(8 * letter + roundedUp);
   });
 });
 

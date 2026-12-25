@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { stylesFrom, useDesign } from "../../design/design";
 import { keepsCaret } from "../../design/views";
+import { useWidestWord } from "../../design/whole-words";
 import { Words } from "../../design/words";
 import { dayInSentence, lengthWords, shortDayWords, timeWords } from "../../household/date-words";
 import { usesMouse } from "../desk";
@@ -60,6 +61,7 @@ export function TimePicker({
       <View style={styles.halves}>
         <Half
           title="Starts"
+          hasNarrowField={isOverDays}
           typed={isSet ? timeWords(start) : ""}
           takesTyped={(typed) => {
             const time = timeFrom(typed);
@@ -72,6 +74,7 @@ export function TimePicker({
         {isOverDays ? (
           <Half
             title={`Ends, ${shortDayWords(lastDay, today)}`}
+            hasNarrowField
             typed={isSet ? timeWords(end) : ""}
             takesTyped={(typed) => {
               const time = timeFrom(typed);
@@ -173,17 +176,20 @@ function TimeWheels({
 
 function Half({
   title,
+  hasNarrowField = false,
   typed,
   takesTyped,
   children,
 }: {
   title: string;
+  hasNarrowField?: boolean;
   typed: string;
   takesTyped: (typed: string) => boolean;
   children: ReactNode;
 }) {
   const { text } = useDesign();
   const styles = useStyles();
+  const widest = useWidestWord(title, "part");
   const [typing, setTyping] = useState<string | null>(null);
   const done = () => {
     if (typing !== null && typing.trim() !== "") takesTyped(typing);
@@ -192,7 +198,9 @@ function Half({
   return (
     <View style={styles.half}>
       <View style={styles.title}>
-        <Words kind="part">{title}</Words>
+        <Words kind="part" style={[styles.about, { flexBasis: widest }]}>
+          {title}
+        </Words>
         {usesMouse() ? (
           <TextInput
             aria-label={`${title}, typed`}
@@ -200,7 +208,7 @@ function Half({
             onChangeText={setTyping}
             onBlur={done}
             onSubmitEditing={done}
-            style={[text.field, styles.typed]}
+            style={[text.field, styles.typed, hasNarrowField && styles.narrow]}
           />
         ) : null}
       </View>
@@ -229,15 +237,21 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
   halves: { flexDirection: "row", gap: spacing.beside },
   half: { flex: 1, minWidth: 0 },
   title: {
+    flexGrow: 1,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    height: grow(30),
+    alignContent: "center",
+    justifyContent: "flex-end",
+    columnGap: spacing.close,
     paddingHorizontal: grow(8),
   },
+  about: { flexGrow: 1, flexShrink: 1, marginVertical: grow(5) },
   typed: {
     width: grow(92),
+    maxWidth: "100%",
     height: grow(28),
+    marginVertical: grow(1),
     paddingHorizontal: grow(8),
     borderWidth: lines.hair,
     borderColor: colours.edge,
@@ -245,6 +259,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     backgroundColor: colours.card,
     textAlign: "right",
   },
+  narrow: { width: grow(80) },
   wheels: {
     flexDirection: "row",
     borderRadius: grow(13),

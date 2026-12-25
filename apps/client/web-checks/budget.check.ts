@@ -176,10 +176,17 @@ test(
 );
 
 test(
-  "in the largest text on a phone, titles and names break only between words",
+  "in the largest text on a phone, titles and names break only between words, and the bar says all of a title",
   { tag: onlyPhone },
   async ({ page }, testInfo) => {
     await reopenWithTextOf(page, 32, "Budget");
+    await rowOf(page, "Water").scrollIntoViewIfNeeded();
+    const toTop = page.getByRole("button", { name: "Budget, to the top" });
+    await expect(toTop).toBeVisible();
+    expect(await wordsPast(toTop.getByText("Budget"))).toBe(0);
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "budget-largest-text-bar");
+
     await goInto(page, "Expenses");
     expect(await brokenWords(titleOf(page, "Expenses"))).toEqual([]);
     const names = page.getByRole("heading", { level: 3 });

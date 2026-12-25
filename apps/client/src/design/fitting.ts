@@ -24,6 +24,11 @@ export function widestWord(words: string, set: TextStyle): number {
   return Math.ceil(Math.max(0, ...parts.map((part) => widthIn(part.trim(), set)))) + partOfPoint;
 }
 
+/** How much room `words` need to stay on one line, set as `set` says, in whole points. */
+export function wholeLine(words: string, set: TextStyle): number {
+  return Math.ceil(widthIn(words, set)) + partOfPoint;
+}
+
 /** How a name whose widest word needs `widest` points, in letters of `size`, fits in `room`, or null
  *  when it does as it is. */
 export function fitOf(widest: number, size: number, room: number): Fit | null {
