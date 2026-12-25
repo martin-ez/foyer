@@ -36,7 +36,10 @@ test(
     await finger.down(width - 60, middle);
     await finger.slideTo(60, middle);
     await finger.up();
-    await expect(titleOf(page, today.month)).toBeHidden();
+    const now = new Date();
+    const last = wordsOf(new Date(now.getFullYear(), now.getMonth() + 2, 0));
+    await expect(titleOf(page, last.month)).toBeVisible();
+    await expect(page.getByRole("link", { name: new RegExp(`^${last.long}`) })).toBeVisible();
     await page.getByRole("button", { name: "Today", exact: true }).click();
     await expect(titleOf(page, today.month)).toBeVisible();
     await untilNothingMoves(page);
@@ -59,13 +62,13 @@ test("a day of the next month turns the month once it's opened, not when it's on
   tag: onlyPhone,
 }, async ({ page }) => {
   await goToCalendar(page, dayFromNow(0).month);
-  const { month, turns, next } = monthThatEndsMidweek();
+  const { month, turns, firstOfNext } = nearestMonthEndingMidweek();
   for (let turn = 0; turn < turns; turn += 1) {
     await page.getByRole("button", { name: "The month after" }).click();
     await untilNothingMoves(page);
   }
   await expect(titleOf(page, month)).toBeVisible();
-  const day = page.getByRole("link", { name: new RegExp(`^${next.long}`) });
+  const day = page.getByRole("link", { name: new RegExp(`^${firstOfNext.long}`) });
   await expect(day).toBeVisible();
 
   const { x = 0, y = 0 } = (await day.boundingBox()) ?? {};
@@ -77,9 +80,9 @@ test("a day of the next month turns the month once it's opened, not when it's on
   await expect(titleOf(page, month)).toBeVisible();
 
   await day.click();
-  await expect(titleOf(page, next.title)).toBeVisible();
+  await expect(titleOf(page, firstOfNext.title)).toBeVisible();
   await page.goBack();
-  await expect(titleOf(page, next.month)).toBeVisible();
+  await expect(titleOf(page, firstOfNext.month)).toBeVisible();
 });
 
 test(
@@ -274,15 +277,13 @@ async function middleOf(block: Locator) {
   return { x: x + 80, y: y + height / 3 };
 }
 
-/** The first month from this one whose last week goes on into the next month, which it shows the
- *  first day of, and how many turns away it is. */
-function monthThatEndsMidweek() {
+function nearestMonthEndingMidweek() {
   const now = new Date();
   const firstAfter = (turns: number) => new Date(now.getFullYear(), now.getMonth() + turns + 1, 1);
   const monday = 1;
   const turns = [0, 1].find((each) => firstAfter(each).getDay() !== monday) ?? 0;
   const shown = new Date(now.getFullYear(), now.getMonth() + turns, 1);
-  return { month: wordsOf(shown).month, turns, next: wordsOf(firstAfter(turns)) };
+  return { month: wordsOf(shown).month, turns, firstOfNext: wordsOf(firstAfter(turns)) };
 }
 
 function rentDay(daysAfter: number, monthsAfter = 0) {

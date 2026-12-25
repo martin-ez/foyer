@@ -79,7 +79,7 @@ export function DayPage({ day: opened }: { day: string }) {
     firstHour: 0,
   }).current;
   const holding = useHolding(day, ground, turning);
-  useLayoutEffect(() => calendarFollows(day, places), [day, places]);
+  useLayoutEffect(() => turnCalendarOnceOpen(day, places), [day, places]);
   const goToday = () => {
     const by = [-1, 1].find((each) => addDays(day, each) === today);
     if (by) turning.turn(by);
@@ -120,9 +120,7 @@ export function DayPage({ day: opened }: { day: string }) {
   );
 }
 
-/** Turns the calendar under a day's page to that day once the page is open and nothing moves, until
- *  what it gives is called. A page that's only prepared leaves the calendar as it is. */
-function calendarFollows(day: string, places: Places): () => void {
+function turnCalendarOnceOpen(day: string, places: Places): () => void {
   let isOpen = false;
   let drop = () => {};
   const look = () => {
