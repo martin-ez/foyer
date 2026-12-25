@@ -67,7 +67,7 @@ function PaintSlider({
       value={value}
       onSlide={(next) => trying.set({ ...households, [part]: next })}
       onSet={(next) => {
-        household.make(mixPaint({ ...households, [part]: next }));
+        if (next !== households[part]) household.make(mixPaint({ ...households, [part]: next }));
         trying.set(null);
       }}
     />

@@ -185,7 +185,9 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
   await page.mouse.up();
   await expect.poll(() => apartFrom(page, shown)).toBeLessThan(visible);
-  await page.getByRole("button", { name: "Shuffle" }).click();
+  await goTo(other, "Settings");
+  await other.getByRole("link", { name: "Paint" }).click();
+  await other.getByRole("button", { name: "Shuffle" }).click();
   await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
 });
 
