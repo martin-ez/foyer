@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
+  closeMenuOf,
   fingerOn,
   menuOf,
   openAddress,
@@ -86,6 +87,31 @@ test("a swipe on the month lets go of the page of the day it started on", {
   await expect(titleOf(page, monthFromNow(2))).toBeVisible();
   await untilNothingMoves(page);
   await expect(dayTitles).toHaveCount(0);
+});
+
+test("a swipe still opens the menu after a second finger lands while the first turns the month", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await goToCalendar(page, dayFromNow(0).month);
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: object[]) =>
+    session.send("Input.dispatchTouchEvent", { type, touchPoints } as never);
+  const { height } = page.viewportSize() ?? { height: 0 };
+  const first = (x: number) => ({ id: 1, x, y: height / 2 });
+  const second = { id: 2, x: 200, y: height / 2 + 100 };
+
+  await touch("touchStart", first(330));
+  for (const x of [300, 270, 240]) await touch("touchMove", first(x));
+  await touch("touchStart", first(240), second);
+  await touch("touchEnd", first(240));
+  await touch("touchEnd");
+  await untilNothingMoves(page);
+
+  const finger = await fingerOn(page);
+  await finger.down(10, height / 2);
+  await finger.slideTo(300, height / 2);
+  await finger.up();
+  await expect(closeMenuOf(page)).toBeVisible();
 });
 
 test("a day of the next month turns the month once it's opened, not when it's only touched", {
