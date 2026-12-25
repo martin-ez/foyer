@@ -1,4 +1,4 @@
-import type { ViewProps, ViewStyle } from "react-native";
+import type { TextStyle, ViewProps, ViewStyle } from "react-native";
 import { keepsTyping } from "../ipad/taps";
 
 /** Clips what's in a view to it. */
@@ -8,8 +8,15 @@ export const clipped: ViewStyle = { overflow: "hidden" };
  *  them. */
 export const sidesClipped: ViewStyle = {};
 
+/** Clips what's in a view to it, and lays out words in it as tall as they are even so. Within a
+ *  height of its own, iPadOS lays out only the lines that fit, and cuts the last between letters. */
+export const clippedWhole: ViewStyle = { overflow: "scroll" };
+
 /** Keeps a view laid out but out of sight. */
 export const unseen: ViewStyle = { opacity: 0 };
+
+/** Leaves out what a field says, where words drawn under it say it in its place. */
+export const wordless: TextStyle = { color: "transparent" };
 
 /** Lays a field of many lines exactly over the same words, laid out under it. */
 export function overWords(): ViewStyle {

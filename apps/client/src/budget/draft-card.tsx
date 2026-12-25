@@ -5,7 +5,8 @@ import { stylesFrom, useDesign } from "../design/design";
 import { Dotted } from "../design/dotted";
 import { typeIn } from "../design/focus";
 import { Picture } from "../design/picture";
-import { overWords, unseen } from "../design/views";
+import { overWords, unseen, wordless } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useKeysIn } from "../frame/page-keys";
 import { useClock } from "../household/clock";
@@ -69,11 +70,38 @@ export function DraftCard() {
 }
 
 function NameField({ draftId, name }: { draftId: string; name: string }) {
+  const styles = useStyles();
+  const [typed, setTyped] = useState<string | null>(null);
+  const [isTyping, setTyping] = useState(false);
+  const words = typed ?? name;
+  return (
+    <View style={styles.name}>
+      <WholeWords words={words} kind="draftName" isTyped={isTyping} isSaid>
+        {(fitted) => <FieldOfName {...{ draftId, words, fitted, typed, setTyped, setTyping }} />}
+      </WholeWords>
+    </View>
+  );
+}
+
+function FieldOfName({
+  draftId,
+  words,
+  fitted,
+  typed,
+  setTyped,
+  setTyping,
+}: {
+  draftId: string;
+  words: string;
+  fitted: string;
+  typed: string | null;
+  setTyped: (words: string | null) => void;
+  setTyping: (isTyping: boolean) => void;
+}) {
   const household = useHousehold();
   const { text } = useDesign();
   const styles = useStyles();
   const field = useRef<TextInputInstance>(null);
-  const [typed, setTyped] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (justStarted.get() !== draftId) return;
     justStarted.set(null);
@@ -82,17 +110,18 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
   const keep = () => {
     if (typed !== null) rename(household, typed);
     setTyped(null);
+    setTyping(false);
   };
   const keys = useKeysIn(field, ({ key, isComposing }) => {
     const isDone = key === "Escape" || (key === "Enter" && !isComposing);
     if (isDone) field.current?.blur();
     return isDone;
   });
-  const shown = typed ?? name;
+  const isCut = fitted !== words;
   return (
-    <View style={styles.name}>
-      <Words kind="draftName" aria-hidden style={unseen}>
-        {shown || " "}
+    <>
+      <Words kind="draftName" aria-hidden style={!isCut && unseen}>
+        {fitted || " "}
       </Words>
       <TextInput
         ref={field}
@@ -101,13 +130,14 @@ function NameField({ draftId, name }: { draftId: string; name: string }) {
         scrollEnabled={false}
         enterKeyHint="done"
         submitBehavior="blurAndSubmit"
-        value={shown}
-        onChangeText={(words) => setTyped(words.replace(/[\r\n]+/g, " "))}
+        value={words}
+        onChangeText={(now) => setTyped(now.replace(/[\r\n]+/g, " "))}
+        onFocus={() => setTyping(true)}
         onBlur={keep}
         {...keys}
-        style={[text.draftName, overWords(), styles.field]}
+        style={[text.draftName, overWords(), styles.field, isCut && wordless]}
       />
-    </View>
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { StyleSheet, type ViewProps, type ViewStyle } from "react-native";
+import { StyleSheet, type TextStyle, type ViewProps, type ViewStyle } from "react-native";
 
 /** Clips what's in a view to it. Unlike "hidden", nothing can scroll a view with it, not even the
  *  browser bringing something inside it into sight. */
@@ -7,8 +7,15 @@ export const clipped = { overflow: "clip" } as unknown as ViewStyle;
 /** Clips what's in a view at its sides alone. */
 export const sidesClipped = { overflowX: "clip" } as unknown as ViewStyle;
 
+/** Clips what's in a view to it, and lays out words in it as tall as they are even so, as browsers
+ *  do by themselves. */
+export const clippedWhole: ViewStyle = clipped;
+
 /** Keeps a view laid out but out of sight. */
 export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
+
+/** Leaves out what a field says, where words drawn under it say it in its place. */
+export const wordless: TextStyle = { color: "transparent" };
 
 /** Lays a field of many lines exactly over the same words, laid out under it. Apple's browsers keep a
  *  little room at the sides of a field's words, so it reaches out by as much. */

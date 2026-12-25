@@ -1,16 +1,22 @@
 import { holdsWords, linkAlone, type PictureValue, type RowKind } from "@foyer/shared";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { memo } from "react";
-import { type GestureResponderEvent, Pressable, StyleSheet, View } from "react-native";
+import { memo, useRef } from "react";
+import {
+  type GestureResponderEvent,
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { Money } from "../budget/money";
-import { stylesFrom } from "../design/design";
+import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { ItemMark, MoreInside, UnfoldMark } from "../design/marks";
 import { Picture } from "../design/picture";
 import { useTicking } from "../design/ticking";
 import type { TextKind } from "../design/tokens";
 import { keepsCaret, opensWithEnter } from "../design/views";
-import { WholeWords } from "../design/whole-words";
+import { useFit, WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { DetailsLine } from "../frame/item-row";
@@ -30,7 +36,7 @@ import { typeName } from "./line-types";
 import { LineWords, useLineWords, useNamesIn } from "./line-words";
 import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
-import { useRowParts } from "./row-pieces";
+import { arrowUnderTall, foldTall, useRowParts } from "./row-pieces";
 import { RowPlace } from "./row-place";
 import { TypingField } from "./typing-field";
 import { piecesOf } from "./words";
@@ -127,6 +133,7 @@ function ItemOf({
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
+  const { grow } = useDesign();
   const styles = useStyles();
   const on = useOn(at);
   const typed = useTyped(id);
@@ -150,6 +157,10 @@ function ItemOf({
     else openAlone();
   };
   const folds = item.inside === "tasks" && unfolds && !isOpened;
+  const words = useRef<HostInstance>(null);
+  const besideArrow = useFit(words, name, "item", folds ? grow(arrowWide) : 0);
+  const byFold = folds ? (besideArrow.fit ? "under" : "beside") : null;
+  const hasArrow = on !== null || usesMouse();
   const openThis = () => (on ? editor.open(on, place) : openAlone());
   const isTurning = useIsTurning(on);
   const hint = item.task ? "What needs doing?" : "What is it?";
@@ -160,7 +171,7 @@ function ItemOf({
       parts={parts}
       writer={writer}
       isInner={isInner}
-      opens={name === "" || isTurning ? null : { name: spoken, beside: folds, onPress: openThis }}
+      opens={name === "" || isTurning ? null : { name: spoken, byFold, onPress: openThis }}
       {...clicksOf(clicked)}
     >
       <View style={styles.item}>
@@ -171,7 +182,15 @@ function ItemOf({
           ticking={ticking.motion}
           {...(pen ? { tickedBy: pen } : {})}
         />
-        <View style={[styles.words, folds && (on || usesMouse()) && styles.besideArrow]}>
+        <View
+          ref={words}
+          onLayout={besideArrow.look}
+          style={[
+            styles.words,
+            hasArrow && byFold === "beside" && styles.besideArrow,
+            hasArrow && byFold === "under" && styles.overArrow,
+          ]}
+        >
           <WholeWords words={name} kind="item" isTyped={canWrite}>
             {(shown) => (
               <>
@@ -379,6 +398,8 @@ function UnknownLine({ at, line, writer }: { at: At; line: LineFacts; writer: Wr
   );
 }
 
+const arrowWide = 22;
+
 const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
   writable: { cursor: "text" } as object,
   item: {
@@ -389,7 +410,8 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     paddingHorizontal: spacing.page,
   },
   words: { flex: 1, minWidth: 0 },
-  besideArrow: { paddingRight: grow(22) },
+  besideArrow: { paddingRight: grow(arrowWide) },
+  overArrow: { minHeight: grow(foldTall + arrowUnderTall) - 2 * spacing.row },
   drawn: { zIndex: 1, pointerEvents: "none" },
   tickPlace: {
     position: "absolute",
@@ -405,7 +427,7 @@ const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
     right: spacing.page - grow(13),
     top: 0,
     width: sizes.touch,
-    height: grow(40),
+    height: grow(foldTall),
     alignItems: "center",
     justifyContent: "center",
   },

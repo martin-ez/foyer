@@ -137,6 +137,13 @@ test(
 
     await tryAnotherAmount(page);
     const name = page.getByRole("textbox", { name: "The draft’s name" });
+    const card = page.getByRole("region", { name: "New draft" });
+    await name.fill("Rindfleischetikettierungsüberwachungsgesetz");
+    await expect(card.getByText(/^Rindfleisch.*…$/)).toHaveCount(0);
+    await name.press("Enter");
+    await expect(page.getByText(/^Rindfleisch.*…$/)).toBeVisible();
+    await expect(name).toHaveValue("Rindfleischetikettierungsüberwachungsgesetz");
+    await saveScreenshot(page, testInfo, "budget-largest-text-long-draft");
     await name.fill("If Marta works less");
     await name.press("Enter");
     await expect(name).not.toBeFocused();
@@ -145,6 +152,9 @@ test(
     await saveScreenshot(page, testInfo, "budget-largest-text-draft");
 
     await page.getByRole("button", { name: "Back to the plan" }).click();
+    const message = page.getByRole("status").filter({ hasText: "is kept in Drafts" });
+    await expect(message).toBeVisible();
+    expect(await brokenWords(message)).toEqual([]);
     await draftsButton(page).click();
     await untilNothingMoves(page);
     const kept = page.getByRole("button", { name: "If Marta works less By you · 1 change" });

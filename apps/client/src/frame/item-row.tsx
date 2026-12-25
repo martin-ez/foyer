@@ -7,11 +7,11 @@ import type { ItemIcon } from "../design/item-icons";
 import { ItemName } from "../design/item-name";
 import type { Mark } from "../design/mark";
 import { MarkedWords } from "../design/marked-words";
-import { ItemMark, SpaceMarkInRow, SpaceTab } from "../design/marks";
+import { ItemMark, SpaceMarkInRow, SpaceTab, smallTab } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { useTicking } from "../design/ticking";
 import { opensWithEnter } from "../design/views";
-import { WholeWords } from "../design/whole-words";
+import { SetToFit, useFit, WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import type { Details } from "./details";
 import { useFrame } from "./frame-context";
@@ -208,28 +208,49 @@ function SaidLine({ words, at }: Said) {
   );
 }
 
-/** The line under an item's name, or nothing when there's nothing to say. */
+/** The line under an item's name, or nothing when there's nothing to say. When it is and where it
+ *  lives each break only between words, in letters small enough for that. */
 export function DetailsLine({ when, often, late = false, space, spaceFirst = false }: Details) {
-  const { spacing } = useDesign();
+  const { grow, spacing } = useDesign();
   const styles = useStyles();
-  const hasDate = when || often;
-  if (!hasDate && !space) return null;
-  const date = hasDate ? (
-    <Dotted kind="detail" tone={late ? "red" : "label"}>
-      {when}
-      {often}
-    </Dotted>
-  ) : null;
+  const line = useRef<HostInstance>(null);
+  const dates = [when, often].flatMap((words) => (words ? [words] : []));
+  const ofDates = useFit(line, dates.join(" "), "detail");
+  const ofSpace = useFit(line, space?.name ?? "", "detail", grow(smallTab) + spacing.close);
+  if (dates.length === 0 && !space) return null;
+  const look = () => {
+    ofDates.look();
+    ofSpace.look();
+  };
+  const tone = late ? "red" : "label";
+  const date =
+    dates.length > 0 ? (
+      <Dotted kind="detail" tone={tone}>
+        {dates.map((words) => (
+          <SetToFit key={words} words={words} kind="detail" fit={ofDates.fit}>
+            {(shown) => (
+              <Words kind="detail" tone={tone}>
+                {shown}
+              </Words>
+            )}
+          </SetToFit>
+        ))}
+      </Dotted>
+    ) : null;
   const lives = space ? (
     <View style={styles.space}>
       <SpaceTab hue={space.hue} />
-      <Words kind="detail" numberOfLines={1} style={styles.spaceName}>
-        {space.name}
-      </Words>
+      <SetToFit words={space.name} kind="detail" fit={ofSpace.fit}>
+        {(shown) => (
+          <Words kind="detail" numberOfLines={1} style={styles.spaceName}>
+            {shown}
+          </Words>
+        )}
+      </SetToFit>
     </View>
   ) : null;
   return (
-    <Dotted kind="detail" room={spacing.close}>
+    <Dotted ref={line} onLayout={look} kind="detail" room={spacing.close}>
       {spaceFirst ? lives : date}
       {spaceFirst ? date : lives}
     </Dotted>

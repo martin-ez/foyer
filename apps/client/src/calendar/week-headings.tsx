@@ -13,7 +13,7 @@ import { isSame } from "../household/household-context";
 import type { Paper } from "../writing/paper";
 import type { Carrying } from "./carrying";
 import type { DaysFacts } from "./day-facts";
-import { type DayNames, dayNamesIn, numberOf } from "./day-names";
+import { type DayNames, dayNamesIn, numberOf, toDoIn } from "./day-names";
 import { EventInDay, OpensDay, OwnInDay, useDayPlace } from "./day-parts";
 import { LongBar } from "./long-bar";
 import { useLongLanes } from "./long-lanes";
@@ -46,7 +46,7 @@ export const WeekHeadings = memo(function WeekHeadings({
     days.map(({ day }) => day),
     lasting,
   );
-  const names = useDayNames(days);
+  const { names, toDo } = useDayWords(days);
   const from = barsFrom + (names.isAbove ? nameTall : 0);
   return (
     <View style={styles.headings}>
@@ -58,6 +58,7 @@ export const WeekHeadings = memo(function WeekHeadings({
           key={day.day}
           facts={day}
           names={names}
+          toDo={toDo[index] ?? ""}
           lanes={lanesOver(index, lanes)}
           {...rest}
         />
@@ -80,16 +81,19 @@ export const WeekHeadings = memo(function WeekHeadings({
   );
 }, isSame);
 
-function useDayNames(days: DaysFacts["days"]): DayNames {
+function useDayWords(days: DaysFacts["days"]): { names: DayNames; toDo: string[] } {
   const { width: window } = useWindowDimensions();
   const width = useColumn()?.width ?? window;
   const { grow, spacing, text } = useDesign();
-  const [first] = days;
   return useMemo(() => {
     const across = width - spacing.close - spacing.edge - grow(besideDays);
     const room = across / days.length - grow(beforeDay + afterDay);
-    return dayNamesIn(first?.day ?? "", room, grow(besideNumber), text);
-  }, [first?.day, days.length, width, grow, spacing, text]);
+    const counts = days.map(({ toDo }) => toDo);
+    return {
+      names: dayNamesIn(days[0]?.day ?? "", room, grow(besideNumber), text),
+      toDo: toDoIn(counts, room, text),
+    };
+  }, [days, width, grow, spacing, text]);
 }
 
 /** Opens the hours of a day before the first one that shows. */
@@ -103,8 +107,9 @@ export function ShowBefore({ onPress }: { onPress: () => void }) {
 }
 
 const Heading = memo(function Heading({
-  facts: { day, names, hours, toDo },
+  facts: { day, names, hours, toDo: tasks },
   names: { letters, isAbove },
+  toDo,
   lanes,
   isShown,
   carrying,
@@ -113,6 +118,7 @@ const Heading = memo(function Heading({
 }: HeadingProps & {
   facts: DaysFacts["days"][number];
   names: DayNames;
+  toDo: string;
   lanes: number;
 }) {
   const { today } = useClock();
@@ -128,7 +134,7 @@ const Heading = memo(function Heading({
         day={day}
         isToday={day === today}
         events={names.length + hours.length}
-        toDo={toDo}
+        toDo={tasks}
         carrying={carrying}
       />
       <OnSpot isOver={isHot}>
@@ -144,8 +150,10 @@ const Heading = memo(function Heading({
           </Words>
         </View>
         <View style={{ height: grow(lanes * laneTall) }} />
-        {toDo > 0 ? (
-          <Words kind="inWeek" numberOfLines={1} style={styles.toDo}>{`${toDo} to do`}</Words>
+        {toDo ? (
+          <Words kind="inWeek" aria-hidden numberOfLines={1} style={styles.toDo}>
+            {toDo}
+          </Words>
         ) : null}
         {names.map((name) =>
           "calendar" in name ? (

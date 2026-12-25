@@ -27,6 +27,11 @@ describe("widestWord", () => {
     expect(needs("a/b")).toBe(3 * letter + roundedUp);
   });
 
+  it("keeps what closes a word with it, since a line never breaks before that", () => {
+    expect(needs("“Kindergar…” is gone")).toBe(12 * letter + roundedUp);
+    expect(needs("(mother-in-law-)")).toBe(needs("(mother-"));
+  });
+
   it("counts how much closer together a title's letters are", () => {
     expect(needs("Expenses", { ...set, letterSpacing: -1 })).toBe(needs("Expenses") - 8);
   });
@@ -66,6 +71,12 @@ describe("cutToFit", () => {
 
   it("cuts a word with hyphens at the first part that's too wide", () => {
     expect(cut("see well-documented-things", 6)).toBe("see well-docum…");
+  });
+
+  it("closes the quotes or the brackets around a word it cuts", () => {
+    expect(cut("“Kindergarten” is gone", 7)).toBe("“Kind…” is gone");
+    expect(cut("“Kindergar…” is gone", 7)).toBe("“Kind…” is gone");
+    expect(cut("Ticket (Kindergarten)", 7)).toBe("Ticket (Kind…)");
   });
 
   it("leaves only the dots where not even a letter fits", () => {
