@@ -30,14 +30,14 @@ export function BudgetKindPanel({
   const choose = (chosen: BudgetKind) => {
     const on = editor.on.get();
     if (!on) return;
+    const showsEveryKind = on.isTitle || on.paper.pageId === budgetPageId;
     if (isHeading) {
       editor.change((view, id) => {
         const [now, heading] = [budgetOf(view, today), view.rows.line.get(id)];
         return now && heading ? headingToItem(heading, rowsOfKind(now, chosen), today) : null;
       });
-    } else if (chosen !== kind) moveTo(household, editor, on.id, chosen);
-    const staysOnPage = on.isTitle || on.paper.pageId === budgetPageId || chosen === kind;
-    if (staysOnPage) editor.closePanel();
+    } else if (chosen !== kind) moveTo(household, editor, on.id, chosen, showsEveryKind);
+    if (showsEveryKind || chosen === kind) editor.closePanel();
     else editor.stop();
   };
   const makeHeading = () => {

@@ -153,7 +153,7 @@ function putPlanBack(household: Household, appliedId: string, name: string) {
     change({ case: "draftFromVersion", value }),
     change({ case: "draftApply", value: { draftId, today } }),
   );
-  if (made) messages.say("The plan is as it was");
+  if (made) messages.speak("The plan is as it was");
 }
 
 function leave(household: Household): boolean {

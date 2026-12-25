@@ -51,7 +51,7 @@ describe.each([
     expect(holding.can).toEqual({ up: true, down: false, inside: false, out: false, send: false });
     holding.step("up");
     expect(words()).toEqual(["Opening hours", "Card number"]);
-    messages.take();
+    device.editor.takeBack();
     expect(words()).toEqual(["Card number", "Opening hours"]);
 
     holding.delete();

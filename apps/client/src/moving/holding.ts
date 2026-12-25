@@ -219,7 +219,7 @@ export class Holding {
     if (!chosen) return;
     const { paper, ids } = chosen;
     const { moves } = this.#editor;
-    if (paper.rules) moves.sendWithin(paper.rules, ids, placeId);
+    if (paper.rules) moves.sendWithin(paper, ids, placeId);
     else moves.send(ids, placeId, { from: paper });
   }
 
@@ -242,7 +242,7 @@ export class Holding {
   #dropOn({ kind, id }: DropSpot, { paper, ids }: Held) {
     const { moves } = this.#editor;
     if (kind === "level") return moves.putAtEnd(paper, ids, id);
-    if (id === "today") return moves.putOnToday(ids);
+    if (id === "today") return moves.putOnToday(paper, ids);
     const spaceId = this.#spaceAt(id);
     return spaceId !== null && moves.send(ids, spaceId, { from: paper });
   }

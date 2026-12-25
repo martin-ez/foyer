@@ -5,7 +5,7 @@ import { Entering } from "../design/entering";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { paces } from "../design/tokens";
-import { keepsCaret } from "../design/views";
+import { keepsCaret, onlySpoken } from "../design/views";
 import { Words } from "../design/words";
 import { fitOf, wideLayout } from "./columns";
 import { covered, coveredByMessage, coveredPage } from "./covered";
@@ -79,6 +79,20 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
             ))}
           </View>
         </Entering>
+      ) : null}
+    </View>
+  );
+}
+
+/** Has screen readers say what the page shows already, out of sight. */
+export function SpokenWords() {
+  const spoken = useStore(messages.spoken);
+  return (
+    <View aria-live="polite" style={onlySpoken}>
+      {spoken ? (
+        <Words key={spoken.id} kind="detail">
+          {spoken.words}
+        </Words>
       ) : null}
     </View>
   );

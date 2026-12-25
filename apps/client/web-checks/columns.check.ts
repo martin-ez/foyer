@@ -154,8 +154,12 @@ test(
     await openFrom(page, "Christmas", "Dinner menu");
     const goose = pageOf(page, "Dinner menu").getByRole("link", { name: "Roast goose" });
     await dragByDots(page, "Wrap the small presents", goose);
-    await expect(says).toContainText("“Wrap the small presents” is inside “Roast goose”");
-    await undo.click();
+    await expect(
+      page.getByText("“Wrap the small presents” is inside “Roast goose”"),
+    ).toBeAttached();
+    await expect(says).toBeEmpty();
+    await page.keyboard.press("Control+z");
+    await expect(rowOf(page, "Wrap the small presents")).toBeVisible();
     await openFrom(page, "Christmas", "Order the goose");
 
     const strip = menuOf(page);
@@ -166,7 +170,9 @@ test(
     await undo.click();
     await expect(rowOf(page, shelf)).toBeVisible();
     await dragByDots(page, shelf, strip.getByRole("button", { name: "Today" }));
-    await expect(says).toContainText(/“Clear a shelf.*” is on Today/);
+    await expect(page.getByText(/^“Clear a shelf.*” is on Today$/)).toBeAttached();
+    await expect(says).toBeEmpty();
+    await expect(rowOf(page, shelf)).toBeVisible();
   },
 );
 

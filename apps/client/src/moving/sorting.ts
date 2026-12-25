@@ -79,7 +79,7 @@ export class Sorting {
     const lit = this.lit.get();
     if (!lit) return;
     const name = named(this.#editor.moves.nameOf(lit.id));
-    messages.say(`${name} stays in your Inbox`, () => this.#lightAgain(lit));
+    messages.speak(`${name} stays in your Inbox`);
     this.#lightNext();
   }
 
@@ -93,15 +93,12 @@ export class Sorting {
     const when = day === null ? null : startingOn(before, day);
     if (current && when) {
       const date = { id: item.id, occurrence: current.occurrence, when: current.when };
-      return moveOnCalendar(this.#household, this.#editor, date, when);
+      const isInSight = () => true;
+      return moveOnCalendar(this.#household, this.#editor, date, when, { isInSight });
     }
-    const done = this.#editor.make(...changeWhen(rowOf(item), when, current));
+    if (!this.#editor.make(...changeWhen(rowOf(item), when, current))) return;
     const words = when ? movedWords(when, clock.get()) : "has no date now";
-    if (done) {
-      messages.sayAbout(done, `${named(item.title || "No name")} ${words}`, () =>
-        this.#editor.takeBack(done),
-      );
-    }
+    messages.speak(`${named(item.title || "No name")} ${words}`);
   }
 
   /** Goes back to the Inbox as it was before sorting. */

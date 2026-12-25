@@ -8,7 +8,9 @@ import {
   openApp,
   openMenu,
   rowOf,
+  stopTyping,
   titleOf,
+  turnInto,
   untilNothingMoves,
 } from "./app";
 import { onlyPhone } from "./browser";
@@ -213,8 +215,49 @@ test("a task carried to the next day goes there without a time, let go above its
   await finger.slideTo(x, aboveHours.y);
   await finger.up();
 
-  await expect(page.getByRole("status")).toContainText("“Pay the plumber” is tomorrow");
   await expect(page.getByRole("button", { name: "Tick Pay the plumber" })).toBeVisible();
+});
+
+test("a task that loses its time says where it is only while the day's tasks are folded", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  const day = dayFromNow(3);
+  await openAddress(page, day.iso);
+  await expect(titleOf(page, day.title)).toBeVisible();
+  await untilNothingMoves(page);
+  const hours = page.getByRole("button", { name: "Add something at an hour" }).first();
+  const box = await hours.boundingBox();
+  await page.touchscreen.tap((box?.x ?? 0) + 120, (box?.y ?? 0) + 150);
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.type("Ring the bank");
+  await turnInto(page, "Task");
+  await stopTyping(page);
+  const atHour = rowOf(page, "Ring the bank, 10:00 to 11:00");
+  await expect(atHour).toBeVisible();
+
+  const finger = await fingerOn(page);
+  const takeItsTime = async () => {
+    await untilNothingMoves(page);
+    const { x, y } = await middleOf(atHour);
+    await finger.down(x, y);
+    await page.waitForTimeout(400);
+    await finger.slideTo(x, (await middleOf(titleOf(page, day.title))).y + 60);
+    await finger.up();
+    await expect(atHour).toHaveCount(0);
+  };
+  const says = page.getByRole("status");
+  await takeItsTime();
+  await expect(says).toContainText("“Ring the bank” is on");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(atHour).toBeVisible();
+
+  await page
+    .getByRole("button", { name: /^(\d+|Nothing) to do$/ })
+    .first()
+    .click();
+  await takeItsTime();
+  await expect(page.getByRole("button", { name: "Tick Ring the bank" })).toBeVisible();
+  await expect(says).toBeEmpty();
 });
 
 test(

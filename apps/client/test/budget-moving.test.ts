@@ -43,6 +43,7 @@ afterEach(async () => {
 });
 
 const said = () => messages.shown.get()?.words;
+const spoken = () => messages.spoken.get()?.words;
 const landingIds = (pageId?: string) =>
   device
     .paper(pageId)
@@ -79,27 +80,30 @@ describe("a held line of the Budget", () => {
   it("goes elsewhere in its kind", () => {
     drag(phone, rent);
     expect(device.names("expenses")).toEqual(["# Housing", "Rent", "Phone", "Water"]);
-    expect(said()).toBe("“Phone” moved");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Phone” moved");
   });
 
-  it("changes its kind when it's dropped in another, and Undo puts it back", () => {
+  it("changes its kind when it's dropped in another, which the page shows", () => {
     drag(phone, salary);
     expect(kindOf(phone)).toBe(INCOME);
     expect(device.names("income")).toEqual(["Salary", "Phone"]);
-    expect(said()).toBe("“Phone” is in Income");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Phone” is in Income");
 
-    messages.take();
+    device.editor.takeBack();
     expect(kindOf(phone)).toBe(EXPENSE);
     expect(device.names("expenses")).toEqual(["Phone", "# Housing", "Rent", "Water"]);
   });
 
-  it("is said to be in its new kind only until that's taken back", () => {
-    drag(phone, salary);
+  it("is said to be in its new kind when it leaves the page, only until that's taken back", () => {
+    moveTo(device.household, device.editor, phone, INCOME, true);
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Phone” is in Income");
     device.editor.takeBack();
     expect(kindOf(phone)).toBe(EXPENSE);
-    expect(said()).toBeUndefined();
 
-    moveTo(device.household, device.editor, phone, INCOME);
+    moveTo(device.household, device.editor, phone, INCOME, false);
     expect(said()).toBe("“Phone” is in Income");
     device.editor.takeBack();
     expect(kindOf(phone)).toBe(EXPENSE);
@@ -170,11 +174,14 @@ describe("a held heading of the Budget", () => {
 
     drag(housing, "expenses");
     expect(device.names("expenses")).toEqual(["# Housing", "Rent", "Water", "Phone"]);
-    expect(said()).toBe("3 lines moved");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("3 lines moved");
   });
 
   it("takes them into another kind, and Undo puts them all back", () => {
-    drag(housing, gym);
+    holding.lift(device.paper("expenses"), housing);
+    holding.letGo(false);
+    holding.send("subscriptions");
     expect(device.names("subscriptions")).toEqual(["Gym", "# Housing", "Rent", "Water"]);
     expect([rent, water].map(kindOf)).toEqual([SUBSCRIPTION, SUBSCRIPTION]);
     expect(device.names("expenses")).toEqual(["Phone"]);
@@ -212,7 +219,8 @@ describe("chosen lines of the Budget", () => {
     expect(holding.can).toEqual({ up: false, down: true, inside: false, out: false, send: true });
     holding.step("down");
     expect(device.names("expenses")).toEqual(["# Housing", "Phone", "Rent", "Water"]);
-    expect(said()).toBe("“Phone” moved down");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("“Phone” moved down");
 
     choose(water);
     expect(holding.can).toMatchObject({ up: true, down: false });
@@ -236,7 +244,8 @@ describe("chosen lines of the Budget", () => {
       ...["Phone", "Salary", "Gym"],
       ...["# Housing", "Rent", "Water"],
     ]);
-    expect(said()).toBe("2 lines are in Expenses");
+    expect(said()).toBeUndefined();
+    expect(spoken()).toBe("2 lines are in Expenses");
     expect(holding.chosen.get()).toBeNull();
   });
 

@@ -18,15 +18,15 @@ import { movedAllWords } from "./repeat-words";
 /** A date of an item: the occurrence it is, and when that's on. */
 export type HeldDate = { id: string; occurrence: string; when: WhenValue };
 
-/** Moves one date of an item to `when`, or changes only when it `ends`, and says so, with a way to
- *  put it back, and to move all the dates of something that repeats. A bill is due from then on by
- *  the day it moved to, so it says when it's due next. */
+/** Moves one date of an item to `when`, or changes only when it `ends`. A message says so, with an
+ *  Undo, unless it's `isInSight` there. That of something that repeats always shows, and offers to
+ *  move all its dates. So does a bill's, which is due from then on by the day it moved to. */
 export function moveOnCalendar(
   household: Household,
   doing: Doing,
   { id, occurrence, when: before }: HeldDate,
   when: WhenValue,
-  ends = false,
+  { isInSight, ends = false }: { isInSight: () => boolean; ends?: boolean },
 ) {
   const view = household.view.get();
   const item = view.item(id);
@@ -41,7 +41,10 @@ export function moveOnCalendar(
       ? endWords(when, clock.get(), isOnDays(before))
       : movedWords(when, clock.get());
   const undo = () => doing.takeBack(done);
-  if (!changesOneDate(item)) return messages.sayAbout(done, `${name} ${words}`, undo);
+  if (!changesOneDate(item)) {
+    if (!moved.budget && isInSight()) return messages.speak(`${name} ${words}`);
+    return messages.sayAbout(done, `${name} ${words}`, undo);
+  }
   const moveThemAll = () => {
     const now = household.view.get();
     const series = now.item(id);

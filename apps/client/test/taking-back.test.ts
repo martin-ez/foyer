@@ -1452,8 +1452,20 @@ describe("the message about something that's taken back", () => {
 
   function moveTo(id: string, day: string) {
     const date = { id, occurrence: device.found(id)?.repeat ? today : "", when: on(today) };
-    moveOnCalendar(device.household, device.editor, date, on(day));
+    const isInSight = () => false;
+    moveOnCalendar(device.household, device.editor, date, on(day), { isInSight });
   }
+
+  it("goes away with a move to a day that's out of sight", () => {
+    const rake = add("Rake");
+    moveTo(rake, thursday);
+    expect(said()).toBe("“Rake” is on Thu 24 Dec");
+
+    device.editor.takeBack();
+
+    expect(whenOf(rake)).toBe(today);
+    expect(said()).toBeUndefined();
+  });
 
   it("goes away with a row that's deleted", () => {
     const rake = add("Rake");
@@ -1484,17 +1496,6 @@ describe("the message about something that's taken back", () => {
     device.editor.takeBack();
 
     expect(device.view.rowsIn(device.inbox)).toEqual([]);
-    expect(said()).toBeUndefined();
-  });
-
-  it("goes away with a move on the calendar", () => {
-    const rake = add("Rake");
-    moveTo(rake, thursday);
-    expect(said()).toBe("“Rake” is on Thu 24 Dec");
-
-    device.editor.takeBack();
-
-    expect(whenOf(rake)).toBe(today);
     expect(said()).toBeUndefined();
   });
 

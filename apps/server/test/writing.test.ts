@@ -680,16 +680,19 @@ describe("taking back", () => {
 });
 
 describe("moving rows", () => {
-  it("puts one past the row above it or below, with an undo in the message", async () => {
+  it("puts one past the row above it, where it's in sight, and back with Undo", async () => {
     const page = await pageWith("Milk", "Bread", "Eggs");
     page.tap("Bread");
     page.editor.step("up");
     expect(page.page).toEqual(["Bread", "Milk", "Eggs"]);
-    expect(page.said).toBe("“Bread” moved up");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("“Bread” moved up");
     page.type(" rolls");
-    page.takeOffer();
-    expect(page.page).toEqual(["Milk", "Bread rolls", "Eggs"]);
-    expect(page.writing).toBe("Bread rolls|");
+    page.editor.takeBack();
+    expect(page.page).toEqual(["Bread", "Milk", "Eggs"]);
+    page.editor.takeBack();
+    expect(page.page).toEqual(["Milk", "Bread", "Eggs"]);
+    expect(page.writing).toBe("Bread|");
   });
 
   it("takes a heading's lines along with it", async () => {
@@ -697,7 +700,8 @@ describe("moving rows", () => {
     page.tap("Trip");
     page.editor.step("up");
     expect(page.page).toEqual(["# Trip", "Tickets", "Milk", "# Later"]);
-    expect(page.said).toBe("2 lines moved up");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("2 lines moved up");
   });
 
   it("sends several to a space together, and brings them back in order", async () => {
@@ -716,10 +720,12 @@ describe("moving rows", () => {
     const ids = page.ids().slice(1);
     page.editor.moves.putInside(page.paper, ids);
     expect(page.page).toEqual(["[ ] Shopping", "  Milk", "  Bread"]);
-    expect(page.said).toBe("2 lines are inside “Shopping”");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("2 lines are inside “Shopping”");
     page.editor.moves.takeOut(ids);
     expect(page.page).toEqual(["[ ] Shopping", "Milk", "Bread"]);
-    expect(page.said).toBe("2 lines are out of “Shopping”");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("2 lines are out of “Shopping”");
   });
 
   it("lands rows where they're dropped, inside an item or between rows", async () => {
@@ -727,10 +733,12 @@ describe("moving rows", () => {
     const [shopping = "", milk = "", bread = ""] = page.ids();
     page.editor.moves.land(page.paper, [bread], { parentId: shopping, after: null });
     expect(page.page).toEqual(["[ ] Shopping", "  Bread", "Milk"]);
-    expect(page.said).toBe("“Bread” is inside “Shopping”");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("“Bread” is inside “Shopping”");
     page.editor.moves.land(page.paper, [bread], { parentId: page.paper.id, after: milk });
     expect(page.page).toEqual(["[ ] Shopping", "Milk", "Bread"]);
-    expect(page.said).toBe("“Bread” moved");
+    expect(page.said).toBeNull();
+    expect(page.spoken).toBe("“Bread” moved");
   });
 
   it("changes and says nothing when they're there already", async () => {
