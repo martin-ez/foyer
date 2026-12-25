@@ -1,6 +1,12 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import { changesBackTo, draftNameProblem, dueFrom, latestStatements } from "@foyer/shared";
+import {
+  changesBackTo,
+  draftNameProblem,
+  dueFrom,
+  latestStatements,
+  undoneDraftName,
+} from "@foyer/shared";
 import { BudgetKind, DebtStatementSchema } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import {
   BudgetDraftChangeKind,
@@ -152,5 +158,14 @@ describe("the changes back to an earlier plan", () => {
       },
       { targetId: "other", change: REMOVE },
     ]);
+  });
+});
+
+describe("the name of a draft that puts the plan back", () => {
+  it("says which draft it undoes, and is never too long for a draft", () => {
+    expect(undoneDraftName("Cheaper")).toBe("Cheaper, undone");
+    const longest = undoneDraftName("🏡".repeat(100));
+    expect(longest).toMatch(/🏡, undone$/u);
+    expect(draftNameProblem(longest)).toBeNull();
   });
 });
