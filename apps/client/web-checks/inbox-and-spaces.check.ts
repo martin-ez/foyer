@@ -276,6 +276,7 @@ test("a space hides its done tasks from its menu, and shows them again", async (
   await moreFor(page, "space").click();
   await page.getByRole("button", { name: "Show done tasks" }).click();
   await expect(done).toBeVisible();
+  await expect(page.getByRole("button", { name: /^\d+ done/ })).toBeHidden();
 });
 
 test("someone looks at the done tasks a space hides, until they leave its page", async ({
