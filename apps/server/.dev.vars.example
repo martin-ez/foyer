@@ -11,7 +11,7 @@ GOOGLE_CLIENT_SECRET=
 
 # Cloudflare's analytics, which Usage in Settings reads the account's numbers from: a token
 # with only the "Account Analytics: Read" permission, and the account's id. Without them, Usage shows
-# only the household's real-time updates.
+# only the household's own counts.
 CLOUDFLARE_ANALYTICS_TOKEN=
 CLOUDFLARE_ACCOUNT_ID=
 

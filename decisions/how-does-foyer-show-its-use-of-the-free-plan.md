@@ -1,5 +1,5 @@
 # How does Foyer show how much of Cloudflare's free plan it uses?
-Decided in #367, #1045, #1059, #1057, #1091 and #1322
+Decided in #367, #1045, #1059, #1057, #1091, #1322 and #1229
 
 **Applies when:** changing what Settings says of the free plan's limits, where its numbers come from or who sees it, or adding a limit Foyer could reach.
 
@@ -13,7 +13,7 @@ Decided in #367, #1045, #1059, #1057, #1091 and #1322
   | Saves | 100,000 rows written a day | The same |
   | Reads | 5 million rows read a day | The same |
   | Real-time updates | 33,333 a day | Others see words only once they're saved |
-  | Storage | 5 GB | Pictures can't be added, though this may stop every save (#1403) |
+  | Storage | 5 GB | Nothing new can be saved |
   | Pictures | 1.5 GB | Pictures can't be added |
   | Connected apps | Their share of the day (`how-do-programs-connect-to-foyer.md`) | Only they stop |
   | Words in pictures | 200 pictures a day | The rest are read the next day |

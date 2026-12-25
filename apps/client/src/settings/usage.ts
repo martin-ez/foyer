@@ -132,13 +132,17 @@ export function syncingWords(usage: Usage | null, stopped: boolean, now: number)
 export function storageWords(usage: Usage | null): string | null {
   const closest = usage && closestOf(lasting, usage);
   if (!closest || closest.share < closeFrom) return null;
-  const ofPictures = closest.limit === "pictures";
-  const what = ofPictures ? "The storage for pictures" : "The storage";
-  if (closest.share < 1) {
-    return `${what} is nearly full. Once it is, pictures can’t be added. Everything else works.`;
+  const isFull = closest.share >= 1;
+  if (closest.limit === "storage") {
+    return isFull
+      ? "The storage is full. Nothing new can be saved."
+      : "The storage is nearly full. Once it is, nothing new can be saved.";
   }
-  const back = ofPictures ? " Deleted ones give their room back after 30 days." : "";
-  return `${what} is full. Pictures can’t be added.${back} Everything else works.`;
+  const added = isFull
+    ? "is full. Pictures can’t be added."
+    : "is nearly full. Once it is, pictures can’t be added.";
+  const rest = "Deleted ones give their room back after 30 days. Everything else works.";
+  return `The storage for pictures ${added} ${rest}`;
 }
 
 /** When the limits were read, and when the daily ones start again, in the device's own time. */
