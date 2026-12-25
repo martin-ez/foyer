@@ -625,6 +625,6 @@ export const watercolour = {
   /** How far down a page the colour that the device draws above it reaches, ever paler. */
   meets: 32,
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
-  open: { boost: 0.5, core: 0 },
-  ticked: { boost: 0.75, core: 0.13 },
+  open: { boost: 0.5, core: 0, soft: 0 },
+  ticked: { boost: 0.6, core: 0.2, soft: -0.28 },
 } as const;
