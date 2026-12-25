@@ -136,23 +136,28 @@ export function whenWords(when: WhenValue, clock: Clock, ends = false): string {
   return `${first || dayWords(day, today)}${at} to ${end}${until && `, ${until}`}`;
 }
 
+/** When something is, in the middle of a sentence: "today, 10:00", "Tue 29 Dec" or "tomorrow to
+ *  Mon 28 Dec". */
+export function whenInSentence(when: WhenValue, clock: Clock): string {
+  const words = whenWords(when, clock);
+  const startsSoon = isSoon(partsOf(when, clock).day, clock.today);
+  return startsSoon ? words.charAt(0).toLowerCase() + words.slice(1) : words;
+}
+
 /** The days something is on, in the middle of a sentence and without its times: "today",
  *  "Tue 29 Dec" or "Sat 26 to Mon 28 Dec". */
 export function daysInSentence(when: WhenValue, clock: Clock): string {
   const { day, last } = partsOf(when, clock);
-  const words = whenWords({ starts: day, ends: last === day ? "" : last, timeZone: "" }, clock);
-  return isSoon(day, clock.today) ? words.charAt(0).toLowerCase() + words.slice(1) : words;
+  return whenInSentence({ starts: day, ends: last === day ? "" : last, timeZone: "" }, clock);
 }
 
 /** Where something went once it moved, to follow its name: "is on Sat 26 Dec, 10:00" on one day,
  *  or "is now Sat 26 to Mon 28 Dec" over several. */
 export function movedWords(when: WhenValue, clock: Clock): string {
   const { day, last } = partsOf(when, clock);
-  const words = whenWords(when, clock);
+  const words = whenInSentence(when, clock);
   if (last !== day) return `is now ${words}`;
-  return isSoon(day, clock.today)
-    ? `is ${words.charAt(0).toLowerCase()}${words.slice(1)}`
-    : `is on ${words}`;
+  return isSoon(day, clock.today) ? `is ${words}` : `is on ${words}`;
 }
 
 /** When something ends once that changed, to follow its name: "ends at 17:30", or when it was on

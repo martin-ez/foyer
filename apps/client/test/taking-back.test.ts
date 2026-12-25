@@ -1827,7 +1827,7 @@ describe("the message about something that's taken back", () => {
     const water = add("Water", "FREQ=WEEKLY;BYDAY=TU");
     device.tap(paper, water);
     device.editor.setWhen(on(thursday));
-    expect(said()).toContain("just this once");
+    expect(said()).toBe("“Water” is on Thu 24 Dec, just this once");
 
     device.editor.takeBack();
 

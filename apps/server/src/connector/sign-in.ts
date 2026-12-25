@@ -1,4 +1,4 @@
-import { hourlyKeyLifetime } from "../connection-keys";
+import { type AppKeys, hourlyKeyLifetime } from "../connection-keys";
 import type { Acted } from "../connections";
 import { householdOf } from "../households";
 import { sha256, toBase64Url } from "../secrets";
@@ -55,11 +55,10 @@ export async function giveKeys(request: Request): Promise<Response> {
       });
       return keys ? keysAnswer(keys) : refused("invalid_grant");
     }
-    case "refresh_token": {
-      const acted = await household.refreshAppKeys(given("refresh_token"), given("client_id"));
-      if (acted.is === "limited") return waitUntil(acted);
-      return acted.is === "done" ? keysAnswer(acted.answer) : refused("invalid_grant");
-    }
+    case "refresh_token":
+      return refreshAnswer(
+        await household.refreshAppKeys(given("refresh_token"), given("client_id")),
+      );
     case "":
       return refused("invalid_request");
     default:
@@ -67,12 +66,29 @@ export async function giveKeys(request: Request): Promise<Response> {
   }
 }
 
+function refreshAnswer(acted: Acted<AppKeys>): Response {
+  switch (acted.is) {
+    case "done":
+      return keysAnswer(acted.answer);
+    case "unauthenticated":
+      return refused("invalid_grant");
+    case "on-hold":
+      return notNow(503);
+    case "limited":
+      return waitUntil(acted);
+  }
+}
+
 /** Answers that a daily limit is reached, and in how many seconds it starts again. */
 export function waitUntil({ until }: Extract<Acted<never>, { is: "limited" }>): Response {
   const seconds = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  return notNow(429, { "Retry-After": String(seconds) });
+}
+
+function notNow(status: number, headers: Record<string, string> = {}): Response {
   return Response.json(
     { error: "temporarily_unavailable" },
-    { status: 429, headers: { ...neverKept, "Retry-After": String(seconds) } },
+    { status, headers: { ...neverKept, ...headers } },
   );
 }
 

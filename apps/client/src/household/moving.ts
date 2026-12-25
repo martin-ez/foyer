@@ -30,7 +30,7 @@ export function moveOnCalendar(
 ) {
   const view = household.view.get();
   const item = view.item(id);
-  if (!item || isSame(before, when)) return;
+  if (!item || isSameWhen(before, when)) return;
   const done = doing.make(...moveDate(item, { occurrence, when: before }, when));
   if (!done) return;
   const name = named(item.title || "No name");
@@ -70,7 +70,8 @@ function isOnDays(when: WhenValue): boolean {
   return lastDayOf(shown) !== dayOf(shown.starts);
 }
 
-function isSame(one: WhenValue, other: WhenValue): boolean {
+/** Whether two times are the same one here, however each is written. */
+export function isSameWhen(one: WhenValue, other: WhenValue): boolean {
   const { timeZone } = clock.get();
   const [mine, its] = [shownIn(one, timeZone), shownIn(other, timeZone)];
   return mine.starts === its.starts && mine.ends === its.ends;

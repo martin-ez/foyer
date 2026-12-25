@@ -181,7 +181,6 @@ export {
   formatRepeat,
   type MonthlyOn,
   moveDates,
-  nextDate,
   occurrenceAfter,
   parseRepeat,
   repeatCountLimit,

@@ -3,7 +3,7 @@ import { Code } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { everyCommand } from "../../cli/src/roots";
 import { connectionsShare } from "../src/connections";
-import { backendUrl, requestBackend } from "./backend";
+import { backendUrl, requestBackend, whileMembersAre } from "./backend";
 import {
   answerOf,
   askForKeys,
@@ -366,6 +366,34 @@ describe("an app's keys", () => {
     expect((await refresh(refresh_token)).status).toBe(200);
   });
 
+  it("wait while the allowlist can't be read, and work again once it's right", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const { access_token, refresh_token } = await connectApp(alex);
+
+    await whileMembersAre("member@example.com", async () => {
+      expect(await errorIn(await refresh(refresh_token))).toEqual([503, "temporarily_unavailable"]);
+      expect(await works(access_token)).toBe(true);
+      expect(await use(access_token, "look", ["calendar", "today"])).toMatchObject({
+        failed: true,
+        written: expect.stringContaining("The household can't be reached right now."),
+      });
+    });
+
+    expect((await use(access_token, "look", ["calendar", "today"])).failed).toBe(false);
+    expect((await refresh(refresh_token)).status).toBe(200);
+  });
+
+  it("stop for good when the member's email leaves the allowlist", async () => {
+    const { access_token, refresh_token } = await connectApp(alex);
+
+    await whileMembersAre('["housemate@example.com"]', async () => {
+      expect(await errorIn(await refresh(refresh_token))).toEqual(invalidGrant);
+      expect(await works(access_token)).toBe(false);
+    });
+
+    expect(await errorIn(await refresh(refresh_token))).toEqual(invalidGrant);
+  });
+
   it("stop after 90 days without use", async () => {
     const { refresh_token } = await connectApp(alex);
     later(90 * day);
@@ -395,8 +423,12 @@ describe("an app's keys", () => {
       ),
     );
     expect(stored).toContain(claude.client_id);
-    for (const secret of [access_token, refresh_token, new URL(address).searchParams.get("code")]) {
-      expect(stored).not.toContain(secret?.split("_").at(-1));
+    for (const secret of [
+      access_token.replace("foyer_", ""),
+      refresh_token.replace("foyer_refresh_", ""),
+      new URL(address).searchParams.get("code") ?? "",
+    ]) {
+      expect(stored).not.toContain(secret);
     }
   });
 

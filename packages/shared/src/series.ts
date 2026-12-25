@@ -5,7 +5,7 @@ import {
   datesBefore,
   datesOf,
   formatRepeat,
-  nextDate,
+  nextDateFromTick,
   parseRepeat,
   type SeriesRule,
 } from "./repeat";
@@ -179,7 +179,7 @@ export function afterTick(
   });
   if (repeatsFromTick(item)) {
     const used = datesBefore(rule, dayOf(when.starts), addDays(occurrence, 1));
-    const next = nextDate({ ...rule, orLastDay: true }, "completion", occurrence, today);
+    const next = nextDateFromTick({ ...rule, orLastDay: true }, occurrence, today);
     const isLast = rule.count !== undefined && used >= rule.count;
     if (next === null || isLast || next > (rule.until ?? next)) return null;
     return goTo(next, used);

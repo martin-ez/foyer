@@ -73,9 +73,9 @@ export type SigningIn = {
   codeChallenge: string;
 };
 
-/** What became of a code: nobody has answered yet, a member turned it down, or whom the program
- *  now acts for. */
-export type LoggedIn = "waiting" | "declined" | { member: Member };
+/** What became of a code: nobody has answered yet, a member turned it down, whom the program now
+ *  acts for, or `on-hold` when that's while the allowlist is missing, malformed or empty. */
+export type LoggedIn = "waiting" | "declined" | "on-hold" | { member: Member };
 
 /** Who a call acts for, and the storage it uses, which counts what it takes of the connections'
  *  share. */
@@ -85,11 +85,13 @@ export type Acting = {
   connection: { id: string; name: string; timeZone: string; createdAt: number };
 };
 
-/** What came of a call made with a key: what it answers, or that the key doesn't work, or that a
- *  daily limit is reached, the connections' share or the household's own, and until when. */
+/** What came of a call made with a key: what it answers, that the key doesn't work, that it's on
+ *  hold while the allowlist is missing, malformed or empty, or that a daily limit is reached, the
+ *  connections' share or the household's own, and until when. */
 export type Acted<Answer> =
   | { is: "done"; answer: Answer }
   | { is: "unauthenticated" }
+  | { is: "on-hold" }
   | { is: "limited"; whose: "connections" | "household"; until: number; timeZone: string };
 
 type ConnectionRow = {
@@ -197,7 +199,7 @@ export class Connections {
     }
     if (asking) return "waiting";
     const found = this.#withKey(this.#storage.sql, keyHash, ["lasting"], Date.now());
-    return found && { member: found.member };
+    return found === "on-hold" ? found : found && { member: found.member };
   }
 
   /** Keeps a member's yes to an app that signs in, whose days are those of a checked time zone, and
@@ -479,6 +481,7 @@ export class Connections {
     try {
       const found = this.#withKey(storage.sql, keyHash, kinds, now);
       if (!found) return { is: "unauthenticated" };
+      if (found === "on-hold") return { is: "on-hold" };
       timeZone = found.connection.timeZone;
       if (isSpent(this.usedToday(now, storage.sql))) return limited("connections");
       try {
@@ -492,7 +495,12 @@ export class Connections {
     }
   }
 
-  #withKey(sql: SqlStorage, keyHash: string, kinds: KeyKind[], now: number): FoundByKey | null {
+  #withKey(
+    sql: SqlStorage,
+    keyHash: string,
+    kinds: KeyKind[],
+    now: number,
+  ): FoundByKey | "on-hold" | null {
     const found = first<
       ConnectionRow & {
         member_name: string;
@@ -512,7 +520,8 @@ export class Connections {
     );
     if (!found) return null;
     if (!isOnAllowlist(found.email, this.#householdId)) {
-      if (hasLeftAllowlist(found.email, this.#householdId)) this.#endAllOf(found.member_id);
+      if (!hasLeftAllowlist(found.email, this.#householdId)) return "on-hold";
+      this.#endAllOf(found.member_id);
       return null;
     }
     return {

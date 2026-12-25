@@ -3,7 +3,7 @@ import { holdTakes } from "../src/frame/finger";
 import { addMadeUpPages, goTo, rowOf, titleOf, wayBackFrom } from "../web-checks/app";
 import { holdingFingerOn, type Place } from "../web-checks/fingers";
 import { signIn } from "../web-checks/sign-in";
-import { test } from "./measure";
+import { restsToHold, test } from "./measure";
 
 test.beforeEach(async ({ page }) => {
   await signIn(page);
@@ -77,7 +77,8 @@ test("drags a line into another kind", async ({ page, measure }) => {
       [from, to] = [await middleOf(page, "Phone"), await middleOf(page, "Salary")];
     },
     act: async () => {
-      await finger.hold(from);
+      await finger.press(from);
+      await page.waitForTimeout(restsToHold);
       await finger.drag({ x: from.x, y: to.y + 20 }, 480);
       await finger.lift();
     },

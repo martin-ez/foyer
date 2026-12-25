@@ -26,7 +26,7 @@ export function TodayPage() {
   const paper = useMemo(() => new Paper("today", "today", { day: today }), [today]);
   useAddsHere(paper);
   const isBeside = useColumn() !== null;
-  useHolds(paper, parts, isBeside);
+  useHolds(paper, parts);
   const editor = useEditor();
   const named = useRead(editor.on, (on) => (on && editor.isAtHour(on.id) ? on.id : null));
   const read = useCallback(
