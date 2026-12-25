@@ -71,7 +71,7 @@ import {
   searchFor,
 } from "./search/searching";
 import { countUnits } from "./search/units";
-import type { LiveSession, Member } from "./sessions";
+import type { FoundSession, Member } from "./sessions";
 import { type Account, SignIns } from "./sign-ins";
 import { join, takeCurrency } from "./spaces";
 
@@ -291,8 +291,8 @@ export class Documents extends DurableObject<Env> {
     return member && { token: await this.#signIns.sessions.start(member.id), member };
   }
 
-  /** The session a token belongs to, or null once it has ended. */
-  async sessionFor(token: string): Promise<LiveSession | null> {
+  /** The session a token belongs to, null once it has ended, or `on-hold` while nobody is let in. */
+  async sessionFor(token: string): Promise<FoundSession> {
     this.#refuseWhileRestoring();
     return this.#signIns.sessions.withToken(token);
   }

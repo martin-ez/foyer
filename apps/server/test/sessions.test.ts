@@ -11,6 +11,7 @@ import {
   requestBackend,
   sessionClient,
   sessionCookieSetBy,
+  whileMembersAre,
 } from "./backend";
 
 const day = 24 * 60 * 60 * 1000;
@@ -201,12 +202,28 @@ describe("a session", () => {
   it("ends once its member's email leaves the allowlist, even if it's added back", async () => {
     const token = await signInOnTheIpad();
 
-    const whileRemoved = await runInDurableObject(theHousehold(), (household) =>
-      withEnv({ ...env, HOUSEHOLD_MEMBERS: "[]" }, () => household.sessionFor(token)),
+    const whileRemoved = await whileMembersAre('["housemate@example.com"]', () =>
+      codeOf(sessionClient().getSession({}, bearer(token))),
     );
+    const addedBack = await codeOf(sessionClient().getSession({}, bearer(token)));
 
-    expect(whileRemoved).toBeNull();
-    expect(await codeOf(sessionClient().getSession({}, bearer(token)))).toBe(Code.Unauthenticated);
+    expect([whileRemoved, addedBack]).toEqual([Code.Unauthenticated, Code.Unauthenticated]);
+  });
+
+  it.each([
+    ["is missing", ""],
+    ["is malformed", "member@example.com"],
+    ["is empty", "[]"],
+  ])("can't be used while the allowlist %s, and goes on once it's right", async (_, members) => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const token = await signInOnTheIpad();
+
+    const meanwhile = await whileMembersAre(members, () =>
+      codeOf(sessionClient().getSession({}, bearer(token))),
+    );
+    const onceRight = await codeOf(sessionClient().getSession({}, bearer(token)));
+
+    expect([meanwhile, onceRight]).toEqual([Code.Unavailable, undefined]);
   });
 
   it("is stored only as a hash of its token", async () => {
