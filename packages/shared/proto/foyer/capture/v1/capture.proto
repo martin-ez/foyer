@@ -7,9 +7,9 @@ import "google/protobuf/timestamp.proto";
 // Captures tasks from outside the app, such as an iOS Shortcut, which has no sync connection to
 // push changes through. Capture takes a capture key; the other calls carry the member's session.
 service CaptureService {
-  // Adds a task to the key's member's Inbox, as if their device pushed it. Takes only the key, as
-  // `Authorization: Bearer <key>`. Fails as unauthenticated for a key that doesn't work now, and as
-  // an invalid argument for a refused title. Sending the same capture twice makes two tasks.
+  // Adds a task to the Inbox of the key's member, and another if it's sent again. Takes only the key,
+  // as `Authorization: Bearer <key>`. Fails as unauthenticated if it doesn't work now, as unavailable
+  // if the household can't be reached, and as an invalid argument for a refused title.
   rpc Capture(CaptureRequest) returns (CaptureResponse);
   // Makes a capture key for the signed-in member, replacing any key they had. The key is only ever
   // shown in this answer.
