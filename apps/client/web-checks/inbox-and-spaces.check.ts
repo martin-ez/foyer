@@ -257,7 +257,7 @@ async function bringRefusal(page: Page) {
     const spaceId = items.find(({ space }) => space?.kind === inbox)?.id ?? "";
     sync?.make({ case: "spaceSetShowDone", value: { spaceId, showDone: false } } as never);
   }, SpaceKind.INBOX);
-  await expect(messageOn(page)).toContainText("can't change");
+  await expect(messageOn(page)).toContainText("can’t change");
 }
 
 async function hideDoneTasksOfHome(page: Page) {
