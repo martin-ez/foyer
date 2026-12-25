@@ -1107,6 +1107,17 @@ describe("taking back a new name after ticking a task", () => {
     expect(wordsIn(doc)).toEqual(["Dig", "Then the shed"]);
   });
 
+  it("keeps the rest of a line whose name changes in its row while its page is open", () => {
+    makeLine("Garden. Then the shed");
+    openPage();
+    device.tap(paper, doc);
+    device.type(" Plan");
+    device.editor.stop();
+
+    expect(device.found(doc)?.title).toBe("Garden. Plan");
+    expect(wordsIn(doc)).toEqual(["Then the shed"]);
+  });
+
   it("makes a page opened from a line text again, with its new name, when it's left empty", () => {
     makeLine("Garden");
     const page = openPage();
@@ -1119,6 +1130,36 @@ describe("taking back a new name after ticking a task", () => {
 
     expect(names()).toEqual(["task Rake", "task Garden"]);
     expect(isTicked()).toBe(true);
+  });
+
+  it("makes an empty page named in its row text again only once the page is closed", () => {
+    makePage();
+    const page = openPage();
+    device.tap(paper, doc);
+    device.type("s");
+    device.editor.stop();
+    expect(names()).toEqual(["task Rake", "task Gardens"]);
+
+    closePage(page);
+
+    expect(names()).toEqual(["task Rake", "Gardens"]);
+  });
+
+  it("goes on in the row of an empty page that closes, which is text again once it's left", () => {
+    makePage();
+    const page = openPage();
+    goToTitle(page);
+    device.type("s");
+    vi.advanceTimersByTime(pause);
+    device.tap(paper, doc);
+    closePage(page);
+    device.type(" plan");
+    expect(typing()).toBe("Gardens plan");
+    expect(device.found(doc)).toBeDefined();
+
+    device.editor.stop();
+
+    expect(names()).toEqual(["task Rake", "Gardens plan"]);
   });
 
   it("puts back a name that ends in a space, from another place that shows it", () => {
