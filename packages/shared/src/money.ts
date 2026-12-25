@@ -28,7 +28,11 @@ export function roundAmountWords(amount: number | bigint, currency: string): str
 
 /** An amount as someone types it, such as "250" or "12.50", or nothing for 0. */
 export function amountTyped(amount: number | bigint, currency: string): string {
-  if (Number(amount) === 0) return "";
+  return Number(amount) === 0 ? "" : amountDecimal(amount, currency);
+}
+
+/** An amount as a decimal without its currency, such as "250", "12.50" or "-3". */
+export function amountDecimal(amount: number | bigint, currency: string): string {
   const digits = minorDigits(currency);
   const value = Number(amount) / 10 ** digits;
   return Number.isInteger(value) ? String(value) : value.toFixed(digits);

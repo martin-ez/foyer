@@ -1,27 +1,10 @@
-/** How a watercolour is mixed, each from 0 to 1: how strong its paint is, how wet the paper, how
- *  far its colours wander and how much its shapes differ. `shuffle`, a whole number, paints every
- *  seed again another way. */
-export type Mix = {
-  strength: number;
-  wet: number;
-  range: number;
-  variety: number;
-  shuffle: number;
-};
+import type { PaintValue } from "@foyer/shared";
+import type { Look, Painting as Painted } from "./composition";
+import { channelsOf, hslOf, type Rgb, rgbFrom } from "./hues";
+import { randomFrom } from "./random";
 
-/** What to paint: the size of the whole picture, the seed that decides its shapes, and the colour
- *  it's mixed from, as `#RRGGBB`. A `dab` is one soft blot in the corner, `boost` times as strong,
- *  and `core` smaller all around. */
-export type Painting = {
-  width: number;
-  height: number;
-  seed: string;
-  colour: string;
-  dark: boolean;
-  dab?: { boost: number; core: number };
-  /** The way it's painted, in place of the one the seed decides. */
-  look?: Look;
-};
+/** What to paint, and the size of the whole picture. */
+export type Painting = Painted & { width: number; height: number };
 
 /** A transparent picture, four bytes a pixel, a pixel for every two points each way. */
 export type Picture = { width: number; height: number; data: Uint8ClampedArray };
@@ -40,11 +23,6 @@ export function colourAlong({ width, height, data }: Picture, share: number, pap
   };
   return `#${[channel(0), channel(1), channel(2)].map((each) => each.toString(16).padStart(2, "0")).join("")}`;
 }
-
-/** A way of painting, such as in washes or in drops. */
-export type Look = keyof typeof looks;
-
-type Rgb = readonly [red: number, green: number, blue: number];
 
 type Layer = {
   inside: (x: number, y: number) => number;
@@ -77,7 +55,7 @@ const pointsPerPixel = 2;
 const paperTint: Rgb = [0.984, 0.973, 0.945];
 
 /** Paints a watercolour. The same painting and mix always give the same picture. */
-export function paint(painting: Painting, mix: Mix): Picture {
+export function paint(painting: Painting, mix: PaintValue): Picture {
   const steps = paintInSteps(painting, mix);
   let step = steps.next();
   while (!step.done) step = steps.next();
@@ -86,7 +64,7 @@ export function paint(painting: Painting, mix: Mix): Picture {
 
 /** Paints the same watercolour as `paint`, stopping after each layer, for whoever goes on with it
  *  to leave time for something else. */
-export function* paintInSteps(painting: Painting, mix: Mix): Generator<void, Picture> {
+export function* paintInSteps(painting: Painting, mix: PaintValue): Generator<void, Picture> {
   const width = Math.ceil(painting.width / pointsPerPixel);
   const height = Math.ceil(painting.height / pointsPerPixel);
   const shuffled = `${painting.seed}~${mix.shuffle}`;
@@ -97,7 +75,7 @@ export function* paintInSteps(painting: Painting, mix: Mix): Generator<void, Pic
     random,
     aspect: painting.width / painting.height,
     variety: mix.variety,
-    ink: inksAround(painting.colour, mix.range, random),
+    ink: inksAround(painting.colour, mix.colours, random),
     add: (inside, strength, colour, edge = 1, size = 1, soft = 0) => {
       const wetter = (random() - 0.5) * 0.7;
       const offsetX = random() * 60;
@@ -132,7 +110,7 @@ export function* paintInSteps(painting: Painting, mix: Mix): Generator<void, Pic
   return onPaper(light, { width, height, noise, mix, painting });
 }
 
-const looks = {
+const looks: Record<Look, (brush: Brush) => void> = {
   wash: ({ random, aspect, ink, add }: Brush) => {
     const tilt = (random() - 0.5) * 0.5;
     const bottom = 0.6 + random() * 0.25;
@@ -274,7 +252,7 @@ type Sheet = {
   width: number;
   height: number;
   noise: (x: number, y: number) => number;
-  mix: Mix;
+  mix: PaintValue;
   painting: Painting;
 };
 
@@ -300,7 +278,7 @@ function layOn(
       const wet = painting.dab
         ? 1
         : between0And1(
-            mix.wet +
+            mix.edges +
               layer.wetter * 0.6 +
               (noise(x * 1.2 + offsetY + 30, y * 1.2 + offsetX) - 0.5) * 2,
           );
@@ -358,19 +336,6 @@ function inksAround(colour: string, range: number, random: () => number): Brush[
   };
 }
 
-function randomFrom(seed: string): () => number {
-  let state = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    state = Math.imul(state ^ seed.charCodeAt(i), 16777619);
-  }
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function noiseFrom(seed: string): (x: number, y: number) => number {
   const random = randomFrom(seed);
   const table = Float32Array.from({ length: 4096 }, random);
@@ -399,36 +364,6 @@ function between0And1(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
-function channelsOf(colour: string): [number, number, number] {
-  const channel = (at: number) => Number.parseInt(colour.slice(at, at + 2), 16) / 255;
-  return [channel(1), channel(3), channel(5)];
-}
-
 function rgbOf(colour: string): Rgb {
   return rgbFrom(...hslOf(colour));
-}
-
-function hslOf(colour: string): [hue: number, saturation: number, lightness: number] {
-  const [red, green, blue] = channelsOf(colour);
-  const most = Math.max(red, green, blue);
-  const least = Math.min(red, green, blue);
-  const spread = most - least;
-  const lightness = (most + least) / 2;
-  if (!spread) return [0, 0, lightness];
-  const sixth =
-    most === red
-      ? ((green - blue) / spread + 6) % 6
-      : most === green
-        ? (blue - red) / spread + 2
-        : (red - green) / spread + 4;
-  return [sixth * 60, spread / (1 - Math.abs(2 * lightness - 1)), lightness];
-}
-
-function rgbFrom(hue: number, saturation: number, lightness: number): Rgb {
-  const channel = (from: number) => {
-    const at = (from + (hue + 720) / 30) % 12;
-    const depth = saturation * Math.min(lightness, 1 - lightness);
-    return lightness - depth * Math.max(-1, Math.min(at - 3, 9 - at, 1));
-  };
-  return [channel(0), channel(8), channel(4)];
 }

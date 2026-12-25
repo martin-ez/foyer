@@ -60,6 +60,7 @@ const answers: Record<string, string> = {
     secondsBetweenTries: 0.01,
   }),
   FinishLogin: '{"state":"LOGIN_STATE_CONNECTED","member":{"id":"1","name":"Sam"}}',
+  GetPicture: JSON.stringify({ line: { id: "1" }, jpeg: btoa("jpeg") }),
   GetStatus:
     '{"member":{"name":"Sam"},"timeZone":"Europe/Madrid","connectedAt":"2026-12-02T09:30:00Z"}',
 };
@@ -109,6 +110,15 @@ describe("the command that npm installs", () => {
   it("uses the key in FOYER_KEY before the one it keeps", async () => {
     expect((await foyer(["auth", "status"], { FOYER_KEY: "foyer_another" })).code).toBe(0);
     expect(asked.at(-1)?.authorization).toBe("Bearer foyer_another");
+  });
+
+  it("saves a picture as a file, and never over one", async () => {
+    const file = path.join(folder, "picture.jpg");
+    const download = () => foyer(["line", "download", "1", "--to", file]);
+
+    expect((await download()).code).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe("jpeg");
+    expect((await download()).code).toBe(4);
   });
 
   it("goes to the Foyer in FOYER_ADDRESS, and fails when nothing answers there", async () => {

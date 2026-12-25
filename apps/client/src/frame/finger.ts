@@ -10,6 +10,9 @@ export const holdTakes = 380;
 /** How long it rests on something in the calendar before it does, in milliseconds. */
 export const calendarHoldTakes = 340;
 
+/** How long after a finger lifts what it pressed can take to hear of it, in milliseconds. */
+export const pressTakes = 100;
+
 /** How far a finger can stray, in points, before it no longer rests where it is. */
 export const staysWithin = 8;
 

@@ -15,6 +15,8 @@ import {
   DeviceMessageSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/sync_pb";
 import { finds } from "./act";
+import type { Answered } from "./api/answering";
+import { answer } from "./api/answers";
 import { type AskedCopy, Backups, copyBuckets, holdsCopy } from "./backups";
 import { captureTask } from "./capture";
 import type { Captured, CaptureKey } from "./capture-keys";
@@ -35,6 +37,7 @@ import { isDailyLimit } from "./limits";
 import { Live, send } from "./live";
 import { beingRestored, CopyLoader, type LoadingCopy } from "./load-copy";
 import { isLocalBackend } from "./local";
+import { clockOf, MemberView } from "./member-view";
 import { migrate, migrations } from "./migrations";
 import { isOfflineLocally, takeOfflineLocally } from "./offline";
 import {
@@ -50,7 +53,13 @@ import { rollBackAtNextStart } from "./rollback";
 import { latestSeq, pullRows } from "./rows";
 import { SearchIndex } from "./search/indexing";
 import { Models } from "./search/models";
-import { type SearchFor, type SearchFound, searchFor } from "./search/searching";
+import {
+  mostResults,
+  type SearchFor,
+  type SearchFound,
+  type Searching,
+  searchFor,
+} from "./search/searching";
 import { countUnits } from "./search/units";
 import type { LiveSession, Member } from "./sessions";
 import { type Account, SignIns } from "./sign-ins";
@@ -392,6 +401,24 @@ export class Documents extends DurableObject<Env> {
     });
   }
 
+  /** Answers a call that a program makes with its key, as its member. `path` names the call, such as
+   *  "foyer.api.v1.ItemService/Get", and `request` and the answer are its encoded messages. */
+  answerProgram(key: string, path: string, request: Uint8Array): Promise<Acted<Answered>> {
+    return this.#act(key, (as) =>
+      answer(path, request, {
+        ...as,
+        view: new MemberView(as.storage.sql, as.member.id, clockOf(as.connection.timeZone)),
+        search: (asked) => this.#search(as.storage.sql, as.member.id, asked),
+        listGoogleCalendars: () => this.#google.listOthers(as.member.id),
+      }),
+    );
+  }
+
+  /** What `ownUse` says, for a program that acts as a member. */
+  ownUseFor(key: string): Promise<Acted<ReturnType<Documents["ownUse"]>>> {
+    return this.#act(key, () => this.ownUse());
+  }
+
   /** What the household counts itself towards its limits: the live updates devices have sent today,
    *  by UTC, the bytes its pictures take, and what its connections used today of their share. */
   ownUse(): { liveUpdates: number; pictures: number; connections: ShareUsed } {
@@ -421,11 +448,15 @@ export class Documents extends DurableObject<Env> {
     return toBinary(PullReplySchema, reply);
   }
 
-  /** Finds what a member is looking for among what they can see. */
-  async search(memberId: string, asked: SearchFor): Promise<SearchFound[]> {
+  /** Finds what a member is looking for among what they can see: at most `limit` results, or
+   *  `mostResults` when it's 0 or more than that. */
+  async search(
+    memberId: string,
+    { limit, ...asked }: SearchFor & { limit: number },
+  ): Promise<SearchFound[]> {
     this.#check(memberId);
-    const parts = { sql: this.#sql, index: this.#searchIndex, models: this.#models };
-    return searchFor(parts, memberId, asked);
+    const { found } = await this.#search(this.#sql, memberId, asked);
+    return found.slice(0, limit > 0 ? Math.min(limit, mostResults) : mostResults);
   }
 
   /** Keeps a picture's files for a member. */
@@ -561,7 +592,15 @@ export class Documents extends DurableObject<Env> {
     await this.#wakeInTime();
   }
 
-  async #act<Answer>(key: string, call: (as: Acting) => Answer): Promise<Acted<Answer>> {
+  #search(sql: SqlStorage, memberId: string, asked: SearchFor): Promise<Searching> {
+    const parts = { sql, index: this.#searchIndex, models: this.#models };
+    return searchFor(parts, memberId, asked);
+  }
+
+  async #act<Answer>(
+    key: string,
+    call: (as: Acting) => Answer | Promise<Answer>,
+  ): Promise<Acted<Answer>> {
     this.#refuseWhileRestoring();
     const acted = await this.#signIns.connections.act(key, call);
     await this.#wakeInTime();

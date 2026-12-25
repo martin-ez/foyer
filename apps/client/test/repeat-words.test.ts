@@ -3,6 +3,7 @@ import {
   type Repeating,
   readyRules,
   repeatingOf,
+  ruleWords,
   type SeriesItem,
 } from "@foyer/shared";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -13,7 +14,6 @@ import {
   movedAllWords,
   readyWords,
   repeatWords,
-  ruleWords,
   shortRepeatWords,
 } from "../src/household/repeat-words";
 

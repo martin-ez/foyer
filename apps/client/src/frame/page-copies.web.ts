@@ -32,7 +32,7 @@ export class PageCopies {
     edge.style.background = edgeColour;
     window.append(edge);
     if (!page) return window;
-    const copy = copyOf(page, []);
+    const copy = copyOf(page, [], (canvas) => !this.#isOutOf(part, canvas));
     for (const { row } of rows.values()) {
       if (row && this.#isOutOf(part, row)) leaveOnlyRoom(sameIn(copy, page, row), row);
     }
@@ -71,6 +71,7 @@ export class PageCopies {
 
   /** Takes them all away. */
   remove(): void {
+    for (const canvas of this.#cover.querySelectorAll("canvas")) canvas.width = 0;
     this.#cover.replaceChildren();
   }
 
@@ -107,17 +108,31 @@ function leaveOnlyRoom(copy: Element | undefined, { offsetHeight }: HTMLElement)
   copy.replaceChildren();
 }
 
-function copyOf(element: HTMLElement, without: readonly (HTMLElement | null)[]): HTMLElement {
+function copyOf(
+  element: HTMLElement,
+  without: readonly (HTMLElement | null)[],
+  isInside: (canvas: HTMLElement) => boolean = () => true,
+): HTMLElement {
   const copy = element.cloneNode(true) as HTMLElement;
   const paints = copy.querySelectorAll("canvas");
   element.querySelectorAll("canvas").forEach((from, index) => {
-    if (from.width && from.height) paints[index]?.getContext("2d")?.drawImage(from, 0, 0);
+    const paint = paints[index];
+    if (!paint || !from.width || !from.height) return;
+    if (isInside(from) && isShowing(from, element)) paint.getContext("2d")?.drawImage(from, 0, 0);
+    else paint.width = 0;
   });
   for (const part of without) {
     const found = part && sameIn(copy, element, part);
     if (found instanceof HTMLElement) found.style.visibility = "hidden";
   }
   return copy;
+}
+
+function isShowing(canvas: HTMLElement, element: HTMLElement): boolean {
+  for (let at = canvas; at !== element && at.parentElement; at = at.parentElement) {
+    if (getComputedStyle(at).opacity === "0") return false;
+  }
+  return true;
 }
 
 function sameIn(copy: Element, original: Element, part: Element): Element | undefined {

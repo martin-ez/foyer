@@ -2,7 +2,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { env, withEnv } from "cloudflare:workers";
 import { create, toBinary } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { Code, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { newId } from "@foyer/shared";
 import { LoginState } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
@@ -16,7 +16,7 @@ import { askForCopy, emptyBucket, loadCopy, rowsOf } from "./copies";
 import { runAlarm, theStore } from "./device";
 import { work } from "./google";
 import { type SignedIn, signIn } from "./open-app";
-import { program, settings } from "./programs";
+import { program, refusalOf, settings } from "./programs";
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
@@ -37,16 +37,6 @@ afterEach(async () => {
   await emptyBucket();
   await reset();
 });
-
-async function refusalOf(call: Promise<unknown>): Promise<{ code: Code; message: string } | null> {
-  try {
-    await call;
-    return null;
-  } catch (error) {
-    const { code, rawMessage } = ConnectError.from(error);
-    return { code, message: rawMessage };
-  }
-}
 
 const codeOf = async (call: Promise<unknown>) => (await refusalOf(call))?.code ?? null;
 

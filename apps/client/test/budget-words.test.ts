@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { type BudgetOften, budgetRepeat } from "@foyer/shared";
+import { type BudgetOften, budgetRepeat, oftenWords } from "@foyer/shared";
 import { BudgetItemSchema, BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { ItemSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,6 @@ import {
   eachTimeWords,
   leftWords,
   oftenChoice,
-  oftenWords,
   rateTyped,
   rateWords,
   shareWords,

@@ -1,8 +1,14 @@
 import { auth } from "./auth.ts";
+import { budget } from "./budget.ts";
+import { calendar } from "./calendar.ts";
 import type { Command, Root } from "./command.ts";
+import { household } from "./household.ts";
+import { item } from "./item.ts";
+import { line } from "./line.ts";
+import { space } from "./space.ts";
 
 /** Every kind of thing the command works with. */
-export const roots: readonly Root[] = [auth];
+export const roots: readonly Root[] = [auth, item, line, space, calendar, budget, household];
 
 /** A command with the root it's in, and how it's called, such as "auth login". */
 export type Found = { root: Root; command: Command; path: string };

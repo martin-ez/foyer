@@ -92,11 +92,6 @@ export function monthWords(day: string): string {
   return inWords(day, words.month);
 }
 
-/** The name of a month in short, from its number, such as "Dec". */
-export function monthInShort(month: number): string {
-  return shortDay(`2028-${String(month).padStart(2, "0")}-01`).slice(2);
-}
-
 /** The name of a month, with its year beside it when that isn't the one it is. */
 export function monthName(day: string, today: string): { name: string; beside?: string } {
   const [name = "", year = ""] = monthWords(day).split(" ");
@@ -218,11 +213,6 @@ export function weekdayOf(day: string): string {
 
 function shortDay(day: string): string {
   return `${dayNumber(day)} ${inWords(day, words.shortMonth).slice(0, 3)}`;
-}
-
-/** Words one after another, such as "Mon, Wed and Fri". */
-export function listed(words: string[]): string {
-  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 function inWords(day: string, format: Intl.DateTimeFormat): string {

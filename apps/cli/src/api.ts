@@ -42,12 +42,15 @@ export async function keyFor(address: string, on: Surroundings): Promise<string 
   return kept?.address === address ? kept.key : null;
 }
 
+/** The command to run next when Foyer refuses a call, by the code it fails with. */
+export type Next = Readonly<Record<string, string>>;
+
 /** Makes a call to Foyer as the member this computer acts for. Without a key it's made all the same,
  *  since a cloud environment can add one on the way. */
-export async function call<Answer>(on: Surroundings, method: string, request: object) {
+export async function call<Answer>(on: Surroundings, method: string, request: object, next?: Next) {
   const address = addressOf(on);
   const key = await keyFor(address, on);
-  return callWith<Answer>(on, method, request, key);
+  return callWith<Answer>(on, method, request, key, next);
 }
 
 /** Makes a call to Foyer with a key, or with none, and gives its answer. */
@@ -56,6 +59,7 @@ export async function callWith<Answer>(
   method: string,
   request: object,
   key: string | null,
+  next: Next = {},
 ): Promise<Answer> {
   const address = addressOf(on);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -75,7 +79,7 @@ export async function callWith<Answer>(
   if (status === 200 && body) return body as Answer;
   if (typeof body?.code === "string") {
     const message = String(body.message || `Foyer answered "${body.code}" and gave no reason.`);
-    throw failureFor(body.code, message, retryAfter !== null, on);
+    throw failureFor(body.code, message, retryAfter !== null, on, next[body.code]);
   }
   if (status >= 500 || status === 429) throw unreachable(address);
   throw new Failure(
@@ -107,6 +111,7 @@ function failureFor(
   message: string,
   startsAgain: boolean,
   on: Surroundings,
+  next = "foyer help",
 ): ApiFailure {
   switch (code) {
     case "unauthenticated":
@@ -145,7 +150,9 @@ function failureFor(
         `Foyer couldn't answer: ${message}`,
         "foyer auth status",
       );
+    case "invalid_argument":
+      return new ApiFailure(code, "mistyped", message, next);
     default:
-      return new ApiFailure(code, "refused", message, "foyer help");
+      return new ApiFailure(code, "refused", message, next);
   }
 }

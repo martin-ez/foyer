@@ -1,5 +1,7 @@
 import {
   askedIn,
+  bestFirst,
+  type FoundBy,
   foldWords,
   inDocument,
   placeOfWords,
@@ -8,71 +10,100 @@ import {
 } from "@foyer/shared";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
+import type { SearchResult } from "@foyer/shared/gen/foyer/search/v1/search_pb";
 import type { Found, Stretch } from "../frame/library";
 import { piecesOf, shownIn } from "../writing/words";
 import { descriptionOver } from "./from-google";
 import { linkedName, spaceName } from "./item-facts";
 import type { Clock, HouseholdView } from "./view";
 
-/** What has the words someone typed, the best first: those whose names start with them, then those
- *  with them further on, and then those that say them inside. What's done comes after that, and
- *  what's archived last. Accents and capitals make no difference. */
-export function searchIn(view: HouseholdView, clock: Clock, typed: string): Found[] {
+/** Something the household found by what it means, with its line or picture that matches best. */
+export type FoundByMeaning = Pick<SearchResult, "itemId" | "lineId" | "picked">;
+
+/** What has the words someone typed, and what the household found by their meaning, best first, each
+ *  page once. Accents and capitals make no difference to the words. What's done comes after the
+ *  rest, and what's archived last. */
+export function searchIn(
+  view: HouseholdView,
+  clock: Clock,
+  typed: string,
+  byMeaning: readonly FoundByMeaning[] = [],
+): Found[] {
   const asked = askedIn(typed)?.folded;
   if (!asked) return [];
-  const found: Ranked[] = [];
-  const add = (each: Found, rank: number) => {
-    found.push({ ...each, rank: rank + later(view, clock, each) });
+  const matches = matchesOfWords(view, asked);
+  for (const [index, { itemId, lineId, picked }] of byMeaning.entries()) {
+    const page = pageAt(view, itemId, lineId);
+    const match = matches.get(page.id) ?? { page, words: null, picked: null, closeness: -1 };
+    matches.set(page.id, {
+      ...match,
+      picked: picked ? index : null,
+      closeness: byMeaning.length - index,
+    });
+  }
+  const newestFirst = [...matches.values()]
+    .filter(({ page }) => view.wayTo(page.id))
+    .sort((one, other) => (one.page.id > other.page.id ? -1 : 1))
+    .map((match) => ({ ...match, ...stateOf(view, clock, match.page.id) }));
+  return bestFirst(newestFirst).map(({ page }) => page);
+}
+
+type Match = Omit<FoundBy, "done" | "archived"> & { page: Found };
+
+function matchesOfWords(view: HouseholdView, asked: string): Map<string, Match> {
+  const matches = new Map<string, Match>();
+  const add = (page: Found, words: number) => {
+    matches.set(page.id, { page, words, picked: null, closeness: -1 });
   };
   for (const item of view.items) {
     const name = item.space ? spaceName(view, item.id) : item.title;
     const at = placeOfWords(foldedOf(item, name), asked);
-    if (at && view.wayTo(item.id)) {
+    if (at) {
       add({ id: item.id, inName: stretchOf(name, at, asked) }, at.rank - (item.space ? 1 : 0));
     }
-    const description = item.googleDescription && descriptionOver(view, item.id);
-    const said = description && saidIn(description.split("\n"), asked);
-    if (said && view.wayTo(item.id)) add({ id: item.id, line: { id: null, ...said } }, inDocument);
   }
-  const pages = new Map<string, { id: string; words: string }[]>();
+  const inside = new Map<string, Line[]>();
   for (const line of view.rows.line.values()) {
     const words = wordsOf(view, line);
     const at = placeOfWords(foldedOf(line, words), asked);
     if (!at) continue;
-    if (line.budgetKind) {
-      if (view.wayTo(line.id)) add({ id: line.id, inName: stretchOf(words, at, asked) }, at.rank);
-    } else pages.set(line.parentId, [...(pages.get(line.parentId) ?? []), { id: line.id, words }]);
+    if (line.budgetKind) add({ id: line.id, inName: stretchOf(words, at, asked) }, at.rank);
+    else inside.set(line.parentId, [...(inside.get(line.parentId) ?? []), line]);
   }
-  for (const [id, lines] of pages) {
-    if (!view.wayTo(id)) continue;
-    inOrder(view, id, lines).forEach((line, index) => {
-      const said = saidIn([line.words], asked);
-      if (said) add({ id, line: { id: line.id, ...said } }, index === 0 ? inDocument : inMoreLines);
-    });
+  for (const [id, lines] of inside) {
+    const line = firstOf(view, id, lines);
+    const said = line && !matches.has(id) && saidIn([wordsOf(view, line)], asked);
+    if (said) add({ id, line: { id: line.id, ...said } }, inDocument);
   }
-  return found
-    .sort((one, other) => one.rank - other.rank || (one.id > other.id ? -1 : 1))
-    .map(({ rank, ...each }) => each);
+  for (const { id, googleDescription } of view.items) {
+    const description = googleDescription && !matches.has(id) && descriptionOver(view, id);
+    const said = description && saidIn(description.split("\n"), asked);
+    if (said) add({ id, line: { id: null, ...said } }, inDocument);
+  }
+  return matches;
 }
 
-type Ranked = Found & { rank: number };
+function pageAt(view: HouseholdView, itemId: string, lineId: string): Found {
+  const line = view.rows.line.get(lineId);
+  if (line?.parentId !== itemId) return { id: itemId };
+  if (line.budgetKind) return { id: lineId };
+  const { words } = cutAround(wordsOf(view, line), { from: 0, to: 0 });
+  return { id: itemId, line: { id: lineId, words } };
+}
 
-const inMoreLines = inDocument + 1;
-const whenDone = 5;
-const whenArchived = 9;
-
-function later(view: HouseholdView, clock: Clock, { id }: Found): number {
+function stateOf(view: HouseholdView, clock: Clock, id: string) {
   const item = view.item(id);
-  if (!item) return 0;
-  if (view.item(item.spaceId)?.space?.archived) return whenArchived;
-  return view.tickNow(item, clock) ? whenDone : 0;
+  return {
+    done: item !== undefined && view.tickNow(item, clock) !== null,
+    archived: view.item(item?.spaceId ?? "")?.space?.archived ?? false,
+  };
 }
 
-function inOrder<Row extends { id: string }>(view: HouseholdView, pageId: string, lines: Row[]) {
-  if (lines.length === 1) return lines;
-  const places = new Map(view.rowsIn(pageId).map(({ id }, index) => [id, index]));
-  const placeOf = ({ id }: Row) => places.get(id) ?? places.size;
-  return lines.sort((one, other) => placeOf(one) - placeOf(other));
+function firstOf(view: HouseholdView, pageId: string, lines: Line[]): Line | undefined {
+  if (lines.length === 1) return lines[0];
+  const ids = new Set(lines.map(({ id }) => id));
+  const first = view.rowsIn(pageId).find(({ id }) => ids.has(id));
+  return lines.find(({ id }) => id === first?.id) ?? lines[0];
 }
 
 function wordsOf(view: HouseholdView, { text }: Line): string {

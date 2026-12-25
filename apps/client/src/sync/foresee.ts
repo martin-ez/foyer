@@ -16,6 +16,7 @@ import {
   textOf,
   titleAndRest,
   turnsIntoText,
+  wholePaint,
 } from "@foyer/shared";
 import {
   type BudgetItem,
@@ -33,6 +34,7 @@ import {
   BudgetDraftSchema,
   type DraftChange,
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
+import { PaintSchema } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import {
   type Item,
   ItemSchema,
@@ -276,7 +278,9 @@ class Foresight {
       case "paintSet": {
         const { household } = this.rows;
         const { paint } = change.value;
-        if (household && paint) this.#editor.setHousehold({ ...household, paint });
+        if (!household || !paint) return;
+        const mixed = create(PaintSchema, wholePaint(paint, household.paint));
+        this.#editor.setHousehold({ ...household, paint: mixed });
         return;
       }
       case "budgetSetAmount":

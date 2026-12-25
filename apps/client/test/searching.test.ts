@@ -7,7 +7,7 @@ import { messages } from "../src/frame/messages";
 import { addToInbox } from "../src/household/adding";
 import { clock } from "../src/household/clock";
 import { OpenedLately } from "../src/household/opened-lately";
-import { searchIn } from "../src/household/searching";
+import { type FoundByMeaning, searchIn } from "../src/household/searching";
 import { PretendDevice, today } from "./pretend-device";
 
 let device: PretendDevice;
@@ -40,6 +40,14 @@ function write(parentId: string, text: string): string {
   return lineId;
 }
 
+function writeHeading(name: string): string {
+  const lineId = newId();
+  const place = { parentId: device.budget, position: "a1", kind: LineKind.HEADING };
+  const value = { ...place, lineId, text: textOf(name), budgetKind: BudgetKind.EXPENSE };
+  make(change({ case: "lineCreate", value }));
+  return lineId;
+}
+
 function makeSpace(name: string): string {
   const spaceId = newId();
   make(change({ case: "spaceCreate", value: { spaceId, name, colour: "teal" } }));
@@ -51,9 +59,13 @@ function tick(itemId: string) {
   make(change({ case: "itemTick", value }));
 }
 
-const find = (words: string) => searchIn(device.view, clock.get(), words);
+const find = (words: string, ...byMeaning: FoundByMeaning[]) =>
+  searchIn(device.view, clock.get(), words, byMeaning);
+const near = (itemId: string, lineId = ""): FoundByMeaning => ({ itemId, lineId, picked: false });
+const picked = (itemId: string, lineId = ""): FoundByMeaning => ({ itemId, lineId, picked: true });
 const nameOf = ({ id }: Found) => device.found(id)?.title ?? device.line(id)?.text ?? "";
-const names = (words: string) => find(words).map(nameOf);
+const names = (words: string, ...byMeaning: FoundByMeaning[]) =>
+  find(words, ...byMeaning).map(nameOf);
 
 /** What a result shows with what it marks in brackets. */
 function shown({ line, ...found }: Found): string {
@@ -141,17 +153,20 @@ describe("what search finds", () => {
 });
 
 describe("a match in the words of a page", () => {
-  it("says which line it is, the first one before the rest", () => {
+  it("shows the page once, at the first line that says it", () => {
     const manual = add("House manual");
     write(manual, "The boiler is in the kitchen.");
     const first = write(manual, "The water key is under the sink.");
-    const second = write(manual, "Ask about the water bill.");
-    write(add("Garden plan"), "Water the beds.");
+    write(manual, "Ask about the water bill.");
 
-    const lines = find("water").map(({ line }) => line?.id);
-    expect(lines).toHaveLength(3);
-    expect(lines.indexOf(first)).toBeLessThan(2);
-    expect(lines.at(-1)).toBe(second);
+    expect(find("water")).toMatchObject([{ id: manual, line: { id: first } }]);
+  });
+
+  it("shows only the name when that says it too", () => {
+    const manual = add("Water");
+    write(manual, "The water key is under the sink.");
+
+    expect(find("water")).toEqual([{ id: manual, inName: { from: 0, to: 5 } }]);
   });
 
   it("shows the words around it, cut between words", () => {
@@ -176,15 +191,83 @@ describe("a match in the words of a page", () => {
   });
 });
 
+describe("what's found by meaning", () => {
+  it("comes in one list with the words: names, picks, lines that say it, then what's near", () => {
+    const [menu, sofa, chair, gift] = [add("Menu"), add("Sofa"), add("Chair"), add("Gift ideas")];
+    write(menu, "Presents under the tree.");
+    add("Wrap the presents");
+
+    expect(names("presents", picked(gift), picked(sofa), near(chair))).toEqual([
+      "Wrap the presents",
+      "Gift ideas",
+      "Sofa",
+      "Menu",
+      "Chair",
+    ]);
+  });
+
+  it("moves up what the words found too, and shows it once, at the words", () => {
+    const [menu, plan] = [add("Menu"), add("Plan")];
+    const said = write(menu, "Presents under the tree.");
+    write(plan, "Buy presents.");
+    const other = write(menu, "Something for Leo.");
+
+    const found = find("presents", picked(menu, other));
+    expect(found.map(nameOf)).toEqual(["Menu", "Plan"]);
+    expect(found[0]?.line?.id).toBe(said);
+  });
+
+  it("shows the line that's closest, cut short, with nothing marked", () => {
+    const ryokan = add("Choose a ryokan");
+    const line = write(ryokan, "Near the river, with a bath.");
+    const long = write(ryokan, "A quiet room. ".repeat(20));
+
+    expect(find("somewhere to sleep", near(ryokan, line))).toEqual([
+      { id: ryokan, line: { id: line, words: "Near the river, with a bath." } },
+    ]);
+    const [cut] = find("somewhere to sleep", near(ryokan, long));
+    expect(cut?.line?.words).toMatch(/^A quiet room\..*…$/);
+    expect(cut?.line?.words.length).toBeLessThan(90);
+  });
+
+  it("puts done tasks later, and what's archived last, however close they are", () => {
+    const attic = makeSpace("Attic");
+    const tent = add("Tent", { inside: attic });
+    const beds = add("Camp beds", { task: true });
+    const cabin = add("Cabin");
+    tick(beds);
+    make(change({ case: "spaceSetArchived", value: { spaceId: attic, archived: true } }));
+
+    expect(names("somewhere to sleep", picked(tent), picked(beds), near(cabin))).toEqual([
+      "Cabin",
+      "Camp beds",
+      "Tent",
+    ]);
+  });
+
+  it("leaves out what this device doesn't have, and a line that's gone", () => {
+    const [sofa, gone] = [add("Sofa"), add("Gone")];
+    const line = write(sofa, "The green one.");
+    make(change({ case: "delete", value: { id: gone } }));
+    make(change({ case: "delete", value: { id: line } }));
+
+    expect(find("armchair", picked(newId()), picked(gone), near(sofa, line))).toEqual([
+      { id: sofa },
+    ]);
+  });
+
+  it("opens a heading of the Budget on its own page", () => {
+    const heading = writeHeading("Housing");
+
+    expect(find("rent", picked(device.budget, heading))).toEqual([{ id: heading }]);
+  });
+});
+
 describe("the Budget in search", () => {
   it("finds its headings by their own names", () => {
-    const lineId = newId();
-    const text = textOf("Housing");
-    const budgetKind = BudgetKind.EXPENSE;
-    const value = { lineId, parentId: device.budget, position: "a1", kind: LineKind.HEADING, text };
-    make(change({ case: "lineCreate", value: { ...value, budgetKind } }));
+    const heading = writeHeading("Housing");
 
-    expect(find("hous")).toMatchObject([{ id: lineId, inName: { from: 0, to: 4 } }]);
+    expect(find("hous")).toMatchObject([{ id: heading, inName: { from: 0, to: 4 } }]);
   });
 });
 

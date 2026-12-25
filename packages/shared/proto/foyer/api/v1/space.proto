@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/document.proto";
+
+// Lists and opens spaces, the places at the top that hold everything else. Its calls take a
+// connection's key and fail as AuthService says.
+service SpaceService {
+  // Returns the member's spaces: the Inbox, those people made in the member's own order, and the
+  // Budget, or only the archived ones.
+  rpc List(SpaceServiceListRequest) returns (SpaceServiceListResponse);
+  // Opens a space. Fails as not found when the member sees none with that name or id, and as a failed
+  // precondition for the Budget, which BudgetService opens.
+  rpc Get(SpaceServiceGetRequest) returns (SpaceServiceGetResponse);
+}
+
+message SpaceServiceListRequest {
+  // Whether to return the archived spaces instead.
+  bool archived = 1;
+}
+
+message SpaceServiceListResponse {
+  repeated Item spaces = 1;
+}
+
+message SpaceServiceGetRequest {
+  // The space's name, capitals and accents aside, or its id. "inbox" is always the member's own
+  // Inbox.
+  string space = 1;
+  // Whether to also return the done tasks that the space hides.
+  bool with_done = 2;
+}
+
+message SpaceServiceGetResponse {
+  Document document = 1;
+}

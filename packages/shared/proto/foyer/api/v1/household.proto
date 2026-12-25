@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/member/v1/member.proto";
+import "google/protobuf/timestamp.proto";
+
+// Says what the household shares. Its calls take a connection's key and fail as AuthService says.
+service HouseholdService {
+  // Says who is in the household.
+  rpc Get(HouseholdServiceGetRequest) returns (HouseholdServiceGetResponse);
+  // Says how much of the free plan Foyer runs on is used.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  // Returns how everyone's watercolours are mixed.
+  rpc GetPaint(GetPaintRequest) returns (GetPaintResponse);
+}
+
+message HouseholdServiceGetRequest {}
+
+message HouseholdServiceGetResponse {
+  // Everyone in it, the first to join first.
+  repeated foyer.member.v1.Member members = 1;
+  // The id of the member the connection acts for.
+  string acts_for = 2;
+  // Its currency, as an ISO 4217 code such as "USD", or empty until it has one.
+  string currency = 3;
+}
+
+message GetUsageRequest {}
+
+message GetUsageResponse {
+  // How much of each limit is used, but for those that can't be read.
+  repeated LimitUse limits = 1;
+  // When the daily limits start again: the next midnight UTC.
+  google.protobuf.Timestamp starts_again_at = 2;
+}
+
+// How much of one of the free plan's limits is used.
+message LimitUse {
+  Limit limit = 1;
+  int64 used = 2;
+  // The most that can be used.
+  int64 most = 3;
+}
+
+// A limit of the free plan.
+enum Limit {
+  LIMIT_UNSPECIFIED = 0;
+  // Requests today.
+  LIMIT_REQUESTS = 1;
+  // Words and carets sent today as people typed.
+  LIMIT_LIVE_UPDATES = 2;
+  // Rows written today.
+  LIMIT_SAVES = 3;
+  // Rows read today.
+  LIMIT_READS = 4;
+  // Of the share of each day that programs connected to Foyer have, whichever is closest to its
+  // end: requests, rows written or rows read.
+  LIMIT_CONNECTIONS = 5;
+  // Bytes stored in all.
+  LIMIT_STORAGE = 6;
+  // Bytes that pictures take, which count towards storage too.
+  LIMIT_PICTURES = 7;
+}
+
+message GetPaintRequest {}
+
+message GetPaintResponse {
+  Paint paint = 1;
+}
+
+// A mix of paint. Each number is from 0 to 1, but for `shuffle`.
+message Paint {
+  // How strong the colours are.
+  double strength = 1;
+  // How far the edges bleed.
+  double edges = 2;
+  // How many colours it holds, from one.
+  double colours = 3;
+  // How much one thing's paint differs from another's.
+  double variety = 4;
+  // Which way everything is painted: any number.
+  uint32 shuffle = 5;
+  // How much of it settles in the paper.
+  double grain = 6;
+  // How dark its edges dry.
+  double rims = 7;
+  // How often water pushes it back into a pale patch.
+  double blooms = 8;
+}

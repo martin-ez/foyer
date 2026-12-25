@@ -1,9 +1,9 @@
-import { type DatedItem, datesBetween, holdsOn } from "@foyer/shared";
+import { type DatedEvent, type DatedItem, datesBetween, holdsOn } from "@foyer/shared";
 import type { Hue } from "../design/colours";
 import { hueOf, placeOf } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
 import { byTime, type Lane, lanesIn, lanesOver, weeksOf } from "./month-layout";
-import { type DatedEvent, otherEventsInMonth } from "./other-events";
+import { otherEventsInMonth } from "./other-events";
 
 /** What the calendar shows of something: its name in the colour of its space. */
 type Named = { place: string; name: string; hue: Hue | null; isDone: boolean; isToCome: boolean };

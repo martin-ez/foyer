@@ -67,9 +67,17 @@ export {
   type DayHolds,
   datesBetween,
   holdsOn,
+  occurrenceNow,
   onToday,
 } from "./days";
-export { type DebtWorkedOut, debtBalanceProblem, debtRateLimit, debtRateProblem } from "./debt";
+export {
+  type DebtWorkedOut,
+  debtBalanceProblem,
+  debtRateLimit,
+  debtRateProblem,
+  wasPaidOffBefore,
+} from "./debt";
+export { isDoneBy, type TickedHousehold } from "./done-tasks";
 export {
   changesBackTo,
   draftNameLimit,
@@ -87,6 +95,7 @@ export {
   openDrafts,
   undoInDraft,
 } from "./drafting";
+export { descriptionOver } from "./from-google";
 export {
   defaultMemberColour,
   defaultPaint,
@@ -95,6 +104,8 @@ export {
   mixPaint,
   type PaintValue,
   paintProblem,
+  type SomePaint,
+  wholePaint,
 } from "./household";
 export { isId, newId } from "./id";
 export {
@@ -122,6 +133,7 @@ export {
 export { jpegSize } from "./jpeg";
 export { linkAlone, linkChoices, mentionsOf } from "./links";
 export {
+  amountDecimal,
   amountTyped,
   amountWords,
   minorDigits,
@@ -144,6 +156,7 @@ export {
   positionAtEnd,
   positionsInOrder,
 } from "./order";
+export { type DatedEvent, otherEventsBetween } from "./other-events";
 export {
   type PictureFile,
   pictureFilesProblem,
@@ -173,6 +186,20 @@ export {
   weekdayOn,
   weekdays,
 } from "./repeat";
+export {
+  budgetOftenWords,
+  dayOfMonthWords,
+  dayOfYearWords,
+  everyWords,
+  isEveryDay,
+  isWorkdays,
+  listed,
+  oftenWords,
+  repeatUnits,
+  ruleWords,
+  scheduleWords,
+  weekdayNames,
+} from "./repeat-words";
 export {
   countedFrom,
   countedIn,
@@ -226,6 +253,7 @@ export {
   spaceNameLimit,
   spaceNameProblem,
 } from "./space-name";
+export { spacesInOrder } from "./spaces";
 export {
   buildsOn,
   deviceParameter,

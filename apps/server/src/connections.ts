@@ -229,7 +229,10 @@ export class Connections {
   /** Does what a program asks with its key, as the member it acts for, and counts what that took of
    *  the connections' share. Refuses a key that doesn't work, and everything once a daily limit is
    *  reached. */
-  async act<Answer>(key: string, call: (as: Acting) => Answer): Promise<Acted<Answer>> {
+  async act<Answer>(
+    key: string,
+    call: (as: Acting) => Answer | Promise<Answer>,
+  ): Promise<Acted<Answer>> {
     const keyHash = await hashSecret(key);
     const now = Date.now();
     const { storage, used } = metered(this.#storage);
@@ -243,7 +246,7 @@ export class Connections {
       if (isSpent(this.usedToday(now, storage.sql))) return limited("connections");
       try {
         this.#noteUse(storage.sql, found, now);
-        return { is: "done", answer: call({ storage, ...found }) };
+        return { is: "done", answer: await call({ storage, ...found }) };
       } finally {
         this.#count(used(), now);
       }

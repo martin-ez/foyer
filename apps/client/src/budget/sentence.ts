@@ -6,6 +6,7 @@ import {
   monthlyAmount,
   nextDue,
   oftenOf,
+  oftenWords,
   roundAmountWords,
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
@@ -13,7 +14,7 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { dayInSentence, monthWords } from "../household/date-words";
 import type { HouseholdView } from "../household/view";
 import { debtOf } from "./budget-now";
-import { oftenWords, rateWords, statementDay, type Two, two } from "./budget-words";
+import { rateWords, statementDay, type Two, two } from "./budget-words";
 import { factsOfKind, type KindFacts } from "./kinds";
 
 /** Words of a sentence, and whether an open draft writes them. */

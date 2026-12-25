@@ -17,6 +17,11 @@ export function Grain({ corners }: { corners?: ViewStyle }) {
   );
 }
 
+/** Does nothing on the iPad, whose grain is a picture. */
+export function sharpenGrain(_isDark: boolean): () => void {
+  return () => {};
+}
+
 const styles = StyleSheet.create({
   grain: { width: "100%", height: "100%" },
   passes: { pointerEvents: "none" },

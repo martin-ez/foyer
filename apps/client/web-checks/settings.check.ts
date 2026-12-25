@@ -1,7 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
-  edgesOf,
   goTo,
   menuOf,
   openApp,
@@ -11,6 +10,7 @@ import {
   wayBackFrom,
 } from "./app";
 import { oneViewport } from "./browser";
+import { apartFrom, stillTopOf, untilPainted, visible } from "./painted";
 import { saveScreenshot } from "./screenshot";
 import { housemate, member, signIn } from "./sign-in";
 
@@ -146,16 +146,47 @@ test("paint follows a slider, and changes for everyone once it's let go", async 
   await expect(strength).toHaveValue("0.8");
 
   await page.mouse.move(x + width - 1, y + height / 2);
-  const shown = await topOf(page);
+  const shown = await stillTopOf(page);
   await page.mouse.down();
   await page.mouse.move(x + width / 2, y + height / 2, { steps: 5 });
-  await expect.poll(() => topOf(page)).not.toBe(shown);
+  await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
   await page.mouse.move(x + width - 1, y + height / 2, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(() => topOf(page)).toBe(shown);
+  await expect.poll(() => apartFrom(page, shown)).toBeLessThan(visible);
   await page.getByRole("button", { name: "Shuffle" }).click();
-  await expect.poll(() => topOf(page)).not.toBe(shown);
+  await expect.poll(() => apartFrom(page, shown)).toBeGreaterThan(visible);
 });
+
+test(
+  "grain, rims and blooms change the paint for everyone, and are kept",
+  {
+    tag: oneViewport,
+  },
+  async ({ page, browser }, testInfo) => {
+    await openApp(page);
+    const other = await browser.newPage();
+    await signIn(other, housemate);
+    await expect(titleOf(other, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+    await goTo(page, "Settings");
+    await page.getByRole("link", { name: "Paint" }).click();
+    await expect(titleOf(page, "Paint")).toBeVisible();
+    for (const name of ["Grain", "Rims", "Blooms"]) {
+      const slider = page.getByRole("slider", { name });
+      await expect(slider).toHaveValue("0.5");
+      await stillTopOf(other);
+      const before = await paintOf(other);
+      await slider.press("End");
+      await expect(slider).toHaveValue("1");
+      await expect.poll(() => paintOf(other)).not.toBe(before);
+    }
+    await stillTopOf(page);
+    await saveScreenshot(page, testInfo, "paint-grainy");
+
+    await page.reload();
+    await expect(page.getByRole("slider", { name: "Blooms" })).toHaveValue("1");
+    await expect(page.getByRole("slider", { name: "Grain" })).toHaveValue("1");
+  },
+);
 
 test("signing out is at once, and forgets where someone was", {
   tag: oneViewport,
@@ -246,20 +277,10 @@ test("a household that has nothing yet says what goes in each place", async ({
 });
 
 async function paintOf(page: Page) {
-  await page.waitForFunction(() => {
-    const blank = document.createElement("canvas").toDataURL();
-    const canvases = [...document.querySelectorAll("canvas")];
-    return canvases.length > 0 && canvases.every((canvas) => canvas.toDataURL() !== blank);
-  });
+  await untilPainted(page);
   return page.evaluate(() =>
     [...document.querySelectorAll("canvas")].map((canvas) => canvas.toDataURL()).join(),
   );
-}
-
-async function topOf(page: Page) {
-  const { left, right } = await edgesOf(page);
-  const clip = { x: left, y: 0, width: right - left, height: 80 };
-  return (await page.screenshot({ clip })).toString("base64");
 }
 
 async function boxOf(shown: Locator) {

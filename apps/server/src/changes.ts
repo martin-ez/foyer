@@ -1,6 +1,13 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { buildsOn, idsChangedBy, isId, paintProblem } from "@foyer/shared";
+import {
+  buildsOn,
+  idsChangedBy,
+  isId,
+  paintProblem,
+  type SomePaint,
+  wholePaint,
+} from "@foyer/shared";
 import {
   type Change,
   type ChangeResult,
@@ -196,11 +203,12 @@ function applyValue(act: Act, change: Change["change"]): void {
 
 function setPaint(act: Act, change: PaintSet): void {
   const { paint } = change;
-  if (!paint) refuse("A mix of paint has five numbers.");
-  const { strength, edges, colours, variety, shuffle } = paint;
-  const value = { strength, edges, colours, variety, shuffle };
+  if (!paint) refuse("The change has no mix of paint.");
+  const columns = "SELECT paint, set_at FROM household";
+  const household = act.sql.exec<{ paint: string; set_at: string }>(columns).one();
+  const value = wholePaint(paint, JSON.parse(household.paint) as SomePaint);
   refuseFor(paintProblem(value));
-  const setAt = setAtOf(act.sql.exec<{ set_at: string }>("SELECT set_at FROM household").one());
+  const setAt = setAtOf(household);
   if (!wins(act, setAt, "paint")) return;
   act.sql.exec(
     "UPDATE household SET paint = ?, set_at = ?, seq = ?",

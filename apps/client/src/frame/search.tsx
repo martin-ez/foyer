@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   type HostInstance,
   Pressable,
@@ -25,21 +25,22 @@ import { clipped, opensWithEnter } from "../design/views";
 import { Words } from "../design/words";
 import { fitOf } from "./columns";
 import { useFrame } from "./frame-context";
+import { useHeldStill } from "./held-still";
 import type { Found } from "./library";
 import { named } from "./messages";
 import { openThings, useOpenThing } from "./open-things";
 import { useKeysIn } from "./page-keys";
 import { useStore } from "./store";
+import { TypedSearch } from "./typed-search";
 
 const shown = { opacity: track(0, 1) };
 
 const shownFirst = 5;
 const shownAtMost = 50;
-const fewestToAdd = 2;
 
 /** Search, over the whole page, or on a wide screen, as a card over it: what was opened lately, and
- *  then what has the `words` someone types, which `onWords` hears. What's found opens on the page
- *  where it lives, at the line that says it. */
+ *  then what has the `words` someone types, which `onWords` hears, or is close to their meaning.
+ *  What's found opens on the page where it lives, at the line or the picture that matches best. */
 export function Search({
   words: atFirst,
   onWords,
@@ -63,12 +64,15 @@ export function Search({
     if (field.current) typeIn(field.current);
   }, []);
   const isOnline = useStore(library.connection.online);
+  const [search] = useState(() => new TypedSearch(library, atFirst));
+  useLayoutEffect(() => search.follow(), [search]);
+  const [opened] = useState(library.opened);
+  const results = useStore(search.results);
+  const isAsking = results !== null;
+  const isSettled = results?.settled ?? true;
+  const found = results?.found.slice(0, shownAtMost) ?? opened;
   const asked = words.trim();
-  const isAsking = Array.from(asked).length >= fewestToAdd;
-  const found = useMemo(
-    () => (isAsking ? library.search(asked).slice(0, shownAtMost) : library.opened()),
-    [library, asked, isAsking],
-  );
+  const heldStill = useHeldStill();
   const open = ({ id, line }: Found) => {
     const way = library.wayTo(id);
     if (!way) return;
@@ -78,6 +82,7 @@ export function Search({
   const type = (typed: string) => {
     setWords(typed);
     onWords(typed);
+    search.type(typed);
     setShowsAll(false);
     setPicked(null);
   };
@@ -87,7 +92,7 @@ export function Search({
     library.addToInbox(asked);
   };
   const row = (each: Found): Choice => ({
-    key: `${each.id} ${each.line?.id ?? ""}`,
+    key: each.id,
     go: () => open(each),
     row: <library.FoundRow found={each} onOpen={() => open(each)} />,
   });
@@ -98,9 +103,11 @@ export function Search({
   });
   const choices = [
     ...found.slice(0, shownFirst).map(row),
-    ...(isAsking ? [offer("add", "add", `Add ${named(asked)} to your Inbox`, add)] : []),
+    ...(isAsking && isSettled
+      ? [offer("add", "add", `Add ${named(asked)} to your Inbox`, add)]
+      : []),
     ...(showsAll ? found.slice(shownFirst).map(row) : []),
-    ...(found.length > shownFirst && !showsAll
+    ...(isSettled && found.length > shownFirst && !showsAll
       ? [offer("more", "unfold", "More results", () => setShowsAll(true))]
       : []),
   ];
@@ -112,6 +119,8 @@ export function Search({
     }
     const by = { ArrowDown: 1, ArrowUp: -1 }[key];
     if (by !== undefined) {
+      if (choices.length === 0) return true;
+      search.keep();
       const last = choices.length - 1;
       setPicked((before) => Math.max(0, Math.min(last, before === null ? 0 : before + by)));
       return true;
@@ -143,22 +152,18 @@ export function Search({
           </Pressable>
         </View>
         <ScrollView
+          {...heldStill}
           contentContainerStyle={[styles.found, !isWide && styles.overEdge]}
           keyboardShouldPersistTaps="handled"
         >
-          {isOnline ? null : (
-            <Words kind="detail" role="status" style={styles.says}>
-              You’re offline, so this searches what’s on this device.
-            </Words>
-          )}
           {isAsking || found.length === 0 ? null : (
             <Words kind="detail" role="heading" aria-level={2} style={styles.says}>
               Opened lately
             </Words>
           )}
-          {isAsking && found.length === 0 ? (
+          {isAsking && isSettled && found.length === 0 ? (
             <Words kind="text" tone="label" role="status" style={styles.nothing}>
-              Nothing has those words.
+              Nothing found.
             </Words>
           ) : null}
           {choices.map(({ key, row }, index) => (
@@ -166,6 +171,11 @@ export function Search({
               {row}
             </Pickable>
           ))}
+          {isOnline ? null : (
+            <Words kind="detail" role="status" style={styles.offline}>
+              You’re offline. Only words on this device are searched.
+            </Words>
+          )}
         </ScrollView>
       </SearchPlace>
     </Entering>
@@ -257,6 +267,7 @@ const useStyles = stylesFrom(({ beside, colours, edges, grow, lines, radii, size
   found: { paddingTop: spacing.close, paddingBottom: spacing.heading },
   overEdge: { paddingBottom: edges.bottom + spacing.heading },
   says: { paddingHorizontal: spacing.page, paddingVertical: spacing.close },
+  offline: { paddingTop: spacing.edge, paddingHorizontal: spacing.page },
   nothing: { paddingHorizontal: spacing.page, paddingVertical: spacing.edge },
   picked: {
     position: "absolute",

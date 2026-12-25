@@ -471,6 +471,8 @@ export const migrations: readonly Migration[] = [
      SELECT DISTINCT parent_id FROM lines WHERE picture_id = new.id AND deleted_at IS NULL
      ON CONFLICT DO UPDATE SET last_at = NULL;
    END`,
+
+  "CREATE INDEX lines_with_links ON lines (space_id) WHERE instr(text, '](item:') > 0",
 ];
 
 /** Runs, in order, each migration the storage hasn't run yet, up to the one with the number `upTo`,

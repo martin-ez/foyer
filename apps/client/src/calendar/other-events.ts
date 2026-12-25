@@ -1,14 +1,12 @@
-import { addDays, type DatedItem, dayOf, lastDayOf, shownIn, timeOf } from "@foyer/shared";
+import {
+  type DatedEvent,
+  dayOf,
+  otherEventsBetween as eventsBetween,
+  lastDayOf,
+  timeOf,
+} from "@foyer/shared";
 import { whenWords } from "../household/date-words";
 import type { Clock, HouseholdView } from "../household/view";
-
-/** An event from another of the member's Google calendars, where a calendar has it. */
-export type DatedEvent = Pick<DatedItem, "when" | "shown" | "first" | "last" | "place"> & {
-  id: string;
-  title: string;
-  /** The calendar it's in, as Google names it. */
-  calendar: string;
-};
 
 /** What a day of the calendar shows of an event from another of the member's Google calendars: its
  *  name, the whole of it in words, for screen readers, and what its card says. */
@@ -32,21 +30,8 @@ export function otherEventsBetween(
   from: string,
   to: string,
 ): DatedEvent[] {
-  const [earliest, latest] = [addDays(from, -zoneReach), addDays(to, zoneReach)];
-  const events: DatedEvent[] = [];
-  for (const { id, calendarId, title, when } of rows.otherEvent.values()) {
-    const calendar = rows.otherCalendar.get(calendarId)?.name;
-    if (calendar === undefined || !when) continue;
-    if (dayOf(when.starts) > latest || lastDayOf(when) < earliest) continue;
-    const shown = shownIn(when, timeZone);
-    const [first, last] = [dayOf(shown.starts), lastDayOf(shown)];
-    if (first > to || last < from) continue;
-    const place = first !== last ? "days" : timeOf(shown.starts) !== "" ? "hour" : "name";
-    events.push({ id, title, calendar, when, shown, first, last, place });
-  }
-  return events.sort(
-    (one, other) => compare(one.shown.starts, other.shown.starts) || compare(one.id, other.id),
-  );
+  const [events, calendars] = [rows.otherEvent.values(), rows.otherCalendar.values()];
+  return eventsBetween(events, calendars, { from, to, timeZone });
 }
 
 /** Those events as a month shows them: none, unless the member has it show them. */
@@ -85,12 +70,6 @@ export function eventFacts(event: DatedEvent, says: string, clock: Clock): Event
 
 const googleCalendar = "https://calendar.google.com/calendar";
 
-const zoneReach = 2;
-
 function calendarWords(name: string): string {
   return /calendar$|@/i.test(name) ? name : `${name} calendar`;
-}
-
-function compare(one: string, other: string): number {
-  return one < other ? -1 : one > other ? 1 : 0;
 }

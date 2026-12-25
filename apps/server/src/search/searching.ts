@@ -12,15 +12,15 @@ import type { SearchIndex } from "./indexing";
 import { type Models, meaningModel, Refused } from "./models";
 import { type Page, type PageLine, pagesSeenBy } from "./pages";
 
-/** How long a search waits for the models. What they haven't said by then is left out. */
-export const answersWithin = 1_500;
+/** How long a search waits for the models. What they haven't said by then is left out, so that the
+ *  answer still reaches someone whose list waits for it. */
+export const answersWithin = 1_400;
 
 /** The most results a search returns. */
 export const mostResults = 50;
 
-/** What someone searches for: `limit` is the most to return, or 0 for `mostResults`, and
- *  `withWords` also finds what says the words themselves. */
-export type SearchFor = { typed: string; limit: number; withWords: boolean };
+/** What someone searches for. `withWords` also finds what says the words themselves. */
+export type SearchFor = { typed: string; withWords: boolean };
 
 /** Something a search found: its line that matches best, or an empty id for its title, what of it
  *  matches, and whether the model picked it. */
@@ -31,6 +31,10 @@ export type SearchFound = {
   picked: boolean;
 };
 
+/** What a search found, best first, however much it is, and whether it could go by what was typed
+ *  means, which it can't when the models don't answer, or haven't gone through anything yet. */
+export type Searching = { found: SearchFound[]; byMeaning: boolean };
+
 /** What a search needs of the store it's in. */
 export type Searched = { sql: SqlStorage; index: SearchIndex; models: Models };
 
@@ -39,16 +43,16 @@ export type Searched = { sql: SqlStorage; index: SearchIndex; models: Models };
 export async function searchFor(
   { sql, index, models }: Searched,
   memberId: string,
-  { typed, limit, withWords }: SearchFor,
-): Promise<SearchFound[]> {
+  { typed, withWords }: SearchFor,
+): Promise<Searching> {
   const asked = askedIn(typed);
-  if (!asked) return [];
+  if (!asked) return { found: [], byMeaning: false };
   const until = Date.now() + answersWithin;
   const inTime = <Value>(asking: Promise<Value>) => within(until - Date.now(), asking);
   const usual = index.usualMeaning;
   const meanings = usual && (await inTime(models.meaningsOfSearches([asked.words])));
   const meaning = meanings?.[0];
-  if (!meaning && !withWords) return [];
+  if (!meaning && !withWords) return { found: [], byMeaning: false };
 
   const candidates = pagesSeenBy(sql, memberId).map((page) => candidateFrom(page, asked));
   if (usual && meaning) {
@@ -61,13 +65,15 @@ export async function searchFor(
       if (candidate) candidate.picked = index;
     }
   }
-  return bestFirst(candidates.map((candidate) => foundBy(candidate, withWords)))
-    .slice(0, limit > 0 ? Math.min(limit, mostResults) : mostResults)
-    .map(({ candidate }) => ({
+  const found = bestFirst(candidates.map((candidate) => foundBy(candidate, withWords)));
+  return {
+    found: found.map(({ candidate }) => ({
       itemId: candidate.page.id,
       ...bestPlaceIn(candidate),
       picked: candidate.picked !== null,
-    }));
+    })),
+    byMeaning: Boolean(meaning),
+  };
 }
 
 type Candidate = {

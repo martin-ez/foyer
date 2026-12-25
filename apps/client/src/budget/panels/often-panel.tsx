@@ -7,6 +7,7 @@ import {
   isPayable,
   nextDue,
   oftenOf,
+  oftenWords,
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -22,7 +23,7 @@ import { upperFirst } from "../../household/repeat-words";
 import { useEditor } from "../../writing/editor-context";
 import { FieldTab } from "../../writing/panels/field-tab";
 import { MonthPicker } from "../../writing/panels/month-picker";
-import { oftenChoice, oftenWords } from "../budget-words";
+import { oftenChoice } from "../budget-words";
 
 /** The fields of how often a budget item comes, of which one is open. */
 export type OftenField = "often" | "due" | "paid";

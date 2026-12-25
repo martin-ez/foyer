@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/document.proto";
+
+// Finds and opens items: tasks, pages, events, bills and spaces. Its calls take a connection's key
+// and fail as AuthService says. What the member can't see is as if it didn't exist.
+service ItemService {
+  // Finds what has the words, or is close to them in meaning, in one list ranked as the app ranks
+  // it, best first, with what's archived last.
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // Opens an item. Fails as not found when there's none with its id, or only a line, and as a failed
+  // precondition for the Budget, which BudgetService opens.
+  rpc Get(ItemServiceGetRequest) returns (ItemServiceGetResponse);
+}
+
+message SearchRequest {
+  // What to look for. Fewer than 2 letters fail as an invalid argument, and only the first 200
+  // characters count.
+  string words = 1;
+  // The most results to return, up to 50, or 0 for 10.
+  int32 limit = 2;
+}
+
+message SearchResponse {
+  // What was found, best first, each item once.
+  repeated SearchResult results = 1;
+  // Whether there's more than the limit let it return.
+  bool more = 2;
+  // Whether it only looked for the words, not for what they mean, as when the models that tell
+  // don't answer in time, or have nothing left for today.
+  bool words_only = 3;
+}
+
+// Something a search found.
+message SearchResult {
+  Item item = 1;
+  // The line in it that matches best, or unset when that's its title, or Google's description of it.
+  Line line = 2;
+}
+
+message ItemServiceGetRequest {
+  string id = 1;
+}
+
+message ItemServiceGetResponse {
+  Document document = 1;
+}

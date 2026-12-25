@@ -3,36 +3,28 @@ import {
   currentOccurrence,
   datesPassed,
   dayOf,
-  isSameRule,
-  type MonthlyOn,
+  dayOfMonthWords,
+  dayOfYearWords,
+  everyWords,
+  isEveryDay,
+  isWorkdays,
   occurrencesAfter,
   onceRepeating,
   type Repeating,
   repeatingOf,
+  ruleWords,
   type SeriesHistory,
   type SeriesItem,
   type SeriesRule,
+  scheduleWords,
   shownIn,
   timeOf,
   type Weekday,
   type WhenValue,
+  weekdayNames,
 } from "@foyer/shared";
-import {
-  countWords,
-  dateWords,
-  listed,
-  monthInShort,
-  timeWords,
-  weekdayOf,
-  whenWords,
-} from "./date-words";
+import { countWords, dateWords, timeWords, weekdayOf, whenWords } from "./date-words";
 import type { Clock } from "./view";
-
-/** How something repeats, such as "every 2 weeks on Mon and Thu" or "every 3 days after it’s
- *  ticked", without when it ends. */
-export function ruleWords({ rule, fromTick }: Repeating): string {
-  return `${scheduleWords(rule)}${fromTick ? " after it’s ticked" : ""}`;
-}
 
 /** When a rule ends, to follow its other words: ", until 21 Mar", ", 10 times", or nothing. */
 export function endingWords({ until, count }: SeriesRule, today: string): string {
@@ -104,73 +96,12 @@ export function movedAllWords(item: SeriesItem, when: WhenValue, clock: Clock): 
   return `is now ${words}, from ${whenWords(when, clock)}`;
 }
 
-/** How often a rule comes, without the days it falls on, such as "every 2 weeks". */
-export function everyWords({ frequency, interval }: SeriesRule): string {
-  return interval > 1 ? `every ${interval} ${units[frequency]}s` : `every ${units[frequency]}`;
-}
-
-/** Which day of a month a rule falls on, such as "the 21st", "the third Monday" or "the last day". */
-export function dayOfMonthWords(on: MonthlyOn): string {
-  if ("weekday" in on) {
-    const weekday = weekdayNames[on.weekday];
-    return `the ${on.nth < 0 ? fromLast(-on.nth, weekday) : `${places[on.nth]} ${weekday}`}`;
-  }
-  const days = "days" in on ? on.days : [on.day];
-  const [first = "", last] = days.map((day) => (day < 0 ? fromLast(-day, "day") : ordinal(day)));
-  return `the ${first}${last ? ` and ${last.includes("day") ? "the " : ""}${last}` : ""}`;
-}
-
 /** Words with a capital first, to stand on their own. */
 export function upperFirst(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A day of the month as people say it, such as "21st". */
-export function ordinal(day: number): string {
-  const isTeen = day > 10 && day < 14;
-  return `${day}${isTeen ? "th" : (["th", "st", "nd", "rd"][day % 10] ?? "th")}`;
-}
-
-/** The names of the days of the week. */
-export const weekdayNames: Record<Weekday, string> = {
-  MO: "Monday",
-  TU: "Tuesday",
-  WE: "Wednesday",
-  TH: "Thursday",
-  FR: "Friday",
-  SA: "Saturday",
-  SU: "Sunday",
-};
-
-/** What a rule counts, one of them. */
-export const units: Record<SeriesRule["frequency"], string> = {
-  daily: "day",
-  weekly: "week",
-  monthly: "month",
-  yearly: "year",
-};
-
 const often = { daily: "Daily", monthly: "Monthly", yearly: "Yearly" };
-const places = ["", "first", "second", "third", "fourth", "fifth"];
-
-function scheduleWords(rule: SeriesRule): string {
-  const every = everyWords(rule);
-  switch (rule.frequency) {
-    case "daily":
-      return every;
-    case "weekly": {
-      if (rule.days.length === 0) return every;
-      if (rule.interval > 1)
-        return `${every} on ${isWorkdays(rule) ? "weekdays" : daysWords(rule)}`;
-      if (isEveryDay(rule)) return "every day";
-      return `every ${isWorkdays(rule) ? "weekday" : daysWords(rule)}`;
-    }
-    case "monthly":
-      return rule.on ? `${every} on ${dayOfMonthWords(rule.on)}` : every;
-    case "yearly":
-      return rule.on ? `${every} on ${dayOfYearWords(rule.on)}` : every;
-  }
-}
 
 function listedWords(repeating: Repeating): string {
   const { rule, fromTick } = repeating;
@@ -178,28 +109,6 @@ function listedWords(repeating: Repeating): string {
     rule.frequency === "yearly" ||
     (rule.frequency === "monthly" && rule.on && "day" in rule.on && rule.on.day > 0);
   return isOnItsDate && !fromTick ? everyWords(rule) : ruleWords(repeating);
-}
-
-function daysWords({ days }: { days: Weekday[] }): string {
-  const [day] = days;
-  if (days.length === 7) return "every day";
-  return days.length === 1 && day ? weekdayNames[day] : listed(days.map(inShort));
-}
-
-function dayOfYearWords({ month, day }: { month: number; day: number }): string {
-  return `${day} ${monthInShort(month)}`;
-}
-
-function fromLast(place: number, what: string): string {
-  return place === 1 ? `last ${what}` : `${places[place] ?? ordinal(place)} to last ${what}`;
-}
-
-function isEveryDay(rule: SeriesRule): boolean {
-  return isSameRule({ ...rule, interval: 1 }, { frequency: "daily", interval: 1 });
-}
-
-function isWorkdays(rule: { days: Weekday[] }): boolean {
-  return rule.days.join() === "MO,TU,WE,TH,FR";
 }
 
 function inShort(day: Weekday): string {

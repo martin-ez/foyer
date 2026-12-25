@@ -6,6 +6,7 @@ import { dayOf, lastDayOf, movedTo, timeOf, type WhenValue } from "./item";
 import {
   currentOccurrence,
   type OccurrenceValue,
+  occurrenceOf,
   occurrencesBetween,
   type SeriesHistory,
 } from "./series";
@@ -108,6 +109,16 @@ export function onToday(household: DatedHousehold, clock: Clock): DatedItem[] {
     });
 }
 
+/** The occurrence a tick on a task is for now: its own, or of the nearest thing it's inside that
+ *  repeats, or empty when nothing does. */
+export function occurrenceNow(
+  household: Pick<DatedHousehold, "item" | "historyOf">,
+  item: Item,
+  { today, timeZone }: Clock,
+): string {
+  return occurrenceOf(outwardsFrom(household, item), today, timeZone);
+}
+
 /** What's coming up of what was made on the calendar for a space, the next first. Something that
  *  repeats is there once, on its next date. What's past isn't, unless it's a task still to do. */
 export function comingUp(household: DatedHousehold, clock: Clock, spaceId: string): DatedItem[] {
@@ -123,6 +134,18 @@ export function comingUp(household: DatedHousehold, clock: Clock, spaceId: strin
     (one, other) =>
       compare(one.shown.starts, other.shown.starts) || compare(one.item.id, other.item.id),
   );
+}
+
+function* outwardsFrom(
+  household: Pick<DatedHousehold, "item" | "historyOf">,
+  item: Item,
+): Iterable<{ item: Item; history: SeriesHistory }> {
+  const seen = new Set<string>();
+  for (let at: Item | undefined = item; at && !seen.has(at.id); at = household.item(at.parentId)) {
+    if (at.space) return;
+    seen.add(at.id);
+    yield { item: at, history: household.historyOf(at.id) };
+  }
 }
 
 function datedItems(household: DatedHousehold): Item[] {
