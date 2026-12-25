@@ -7,7 +7,7 @@ import {
   repeatOn,
   ruleWords,
 } from "@foyer/shared";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable } from "react-native";
 import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
@@ -21,7 +21,7 @@ import { useOpenThing } from "../../frame/open-things";
 import { useClock } from "../../household/clock";
 import { useView } from "../../household/household-context";
 import { endingWords, readyWords, upperFirst } from "../../household/repeat-words";
-import { useEditor } from "../editor-context";
+import { useEditor, useOpenInPanel } from "../editor-context";
 import type { ClosesList } from "./answers";
 import { CustomRepeat } from "./custom-repeat";
 import { MonthPicker } from "./month-picker";
@@ -44,7 +44,7 @@ export function Repeats({
 }) {
   const editor = useEditor();
   const clock = useClock();
-  const [stage, setStage] = useState<Stage>("choices");
+  const [stage, setStage] = useOpenInPanel<Stage>("repeats", "choices");
   const hadFocus = useRef(false);
   const goTo = (next: Stage) => {
     hadFocus.current = panel.current !== null && hasFocusIn(elementOf(panel.current));

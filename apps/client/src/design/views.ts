@@ -53,8 +53,14 @@ export function opensWithEnter(_: () => void): ViewProps {
   return {};
 }
 
-/** Turns with a key what has the role of a switch or a radio, which iPadOS does by itself. */
+/** Turns with a key what has another role than a button's, which iPadOS does by itself. */
 export function turnsWithSpace(_: () => void): ViewProps {
+  return {};
+}
+
+/** Has the ring around what the keyboard is on go around this part of it instead, for browsers
+ *  alone: iPadOS draws its own. */
+export function ringed(_: { close?: boolean } = {}): ViewProps {
   return {};
 }
 

@@ -1,35 +1,35 @@
-import { Pressable } from "react-native";
+import { Choice } from "../../design/choices";
 import type { Hue } from "../../design/colours";
 import { stylesFrom, useDesign } from "../../design/design";
 import { fitsWords, keepsCaret } from "../../design/views";
 import { Words } from "../../design/words";
 
-/** One of the fields at the top of a panel, with its value under its name. The open one is in the
- *  colour of `hue`. */
+/** One of the fields at the top of a panel, in a group of tabs, with its value under its name. The
+ *  open one is in the colour of `hue`. */
 export function FieldTab({
   name,
   value,
   isSet,
   isOpen,
   hue,
-  onPress,
+  onOpen,
 }: {
   name: string;
   value: string;
   isSet: boolean;
   isOpen: boolean;
   hue: Hue;
-  onPress: () => void;
+  onOpen: () => void;
 }) {
   const { colours } = useDesign();
   const styles = useStyles();
   return (
-    <Pressable
-      role="tab"
-      aria-selected={isOpen}
-      aria-label={`${name}: ${value}`}
+    <Choice
       {...keepsCaret}
-      onPress={onPress}
+      role="tab"
+      isPicked={isOpen}
+      aria-label={`${name}: ${value}`}
+      onPick={onOpen}
       style={[styles.field, fitsWords, isOpen && { backgroundColor: colours.hues[hue].open }]}
     >
       <Words kind="fieldName" {...(isOpen ? { tone: "strong" } : {})}>
@@ -42,7 +42,7 @@ export function FieldTab({
       >
         {value}
       </Words>
-    </Pressable>
+    </Choice>
   );
 }
 
