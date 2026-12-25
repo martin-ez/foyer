@@ -545,8 +545,9 @@ test("a line closes once the connection has been lost for 10 seconds, and keeps 
   await page.keyboard.type(" Or the lemon tree.");
   await expect(await fieldOf(page, "Nothing much")).toBeFocused();
 
-  await expect(page.locator("textarea:focus")).toHaveCount(0, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Why this can’t change now" }).first().click();
+  const whyNot = page.getByRole("button", { name: "Why this can’t change now" }).first();
+  await expect(whyNot).toBeVisible({ timeout: 15_000 });
+  await whyNot.click();
   await expect(page.getByRole("status")).toContainText("You’re offline");
   await expect(page.getByText("except the pots. Or the lemon tree.")).toBeVisible();
   expect(await changesWaiting(page)).toBe(1);

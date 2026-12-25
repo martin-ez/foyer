@@ -315,6 +315,7 @@ describe("typing in the Budget", () => {
     it("goes on in a name in the plan", () => {
       device.tap(device.paper(), rent);
       device.drop();
+      expect(device.editor.canWrite(rent)).toBe(true);
       device.type(" and water");
       device.editor.stop();
 

@@ -44,8 +44,8 @@ export type SyncState = {
   writers: ReadonlyMap<string, Writer>;
   /** The line this device's person is writing in, and what it says. */
   writing: { id: string; text: string } | null;
-  /** The line, or the item whose title, they were writing in when the connection was lost, while
-   *  they can go on there. */
+  /** The id of the line or the item they were writing in when the connection was lost, while they
+   *  can still go on there. */
   staysOpen: string | null;
   /** The pictures that aren't in the household yet, by picture id. */
   pictures: ReadonlyMap<string, PictureState>;
@@ -71,9 +71,7 @@ export type SyncOptions = {
 /** How long the app is out of sight before its connection rests, in milliseconds. */
 export const restAfter = 60_000;
 
-/** How long someone can go on in the line they were writing in once the connection is lost, in
- *  milliseconds. */
-export const staysOpenFor = 10_000;
+const staysOpenFor = 10_000;
 
 type Asking = { for: "push" } | { for: "pull"; spaceId: string; cursor: number };
 

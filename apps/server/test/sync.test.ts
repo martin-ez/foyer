@@ -386,14 +386,33 @@ describe("writing in a line", () => {
     expect(phone.sync.canWrite(eggs)).toBe(false);
 
     vi.advanceTimersByTime(9_999);
-    expect(phone.state.connection).toBe("lost");
+    expect(phone.state).toMatchObject({ connection: "lost", staysOpen: milk });
     expect(phone.sync.canWrite(milk)).toBe(true);
 
-    const told = vi.fn();
-    phone.sync.subscribe(told);
+    const told: (string | null)[] = [];
+    phone.sync.subscribe(() => told.push(phone.state.staysOpen));
     vi.advanceTimersByTime(1);
+    expect(told).toEqual([null]);
     expect(phone.sync.canWrite(milk)).toBe(false);
-    expect(told).toHaveBeenCalled();
+  });
+
+  it("lets other changes to its words be made while it stays open, and no longer", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: Date.now() });
+    const says = (text: string) => change("lineSetText", { lineId: milk, text });
+    phone.write(milk).leave();
+    phone.goOffline();
+    expect(phone.make(says("Oat milk"))).toBe(false);
+
+    phone.goOnline();
+    await phone.sent();
+    phone.write(milk);
+    phone.goOffline();
+    expect(phone.make(says("Oat milk"))).toBe(true);
+    vi.advanceTimersByTime(10_000);
+    expect(phone.make(says("Whole milk"))).toBe(false);
+
+    phone.goOnline();
+    await bothShow(home, ["Oat milk"]);
   });
 
   it("has the 10 seconds again each time the connection drops", async () => {

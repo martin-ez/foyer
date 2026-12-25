@@ -19,8 +19,8 @@ export class Household {
   readonly view: Store<HouseholdView>;
   /** Who else is writing where, by the line's or the item's id. */
   readonly writers = new Store<SyncState["writers"]>(new Map());
-  /** The line, or the item whose title, stays open for a short while without a connection, since the
-   *  person was writing there when it was lost, or null. */
+  /** The id of the line or the item that stays open to write in for a short while without a
+   *  connection, or null. */
   readonly staysOpen = new Store<string | null>(null);
   /** The pictures added here that the household doesn't have yet, by picture id. */
   readonly pictures = new Store<SyncState["pictures"]>(new Map());
