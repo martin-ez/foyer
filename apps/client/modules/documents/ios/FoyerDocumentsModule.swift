@@ -2,13 +2,26 @@ import ExpoModulesCore
 
 /// What the documents app needs of iPadOS that React Native doesn't give: moves that keep their pace,
 /// touches as pointers, where words lie, fields over drawn words, a keyboard's keys, watercolours and
-/// the grain of the paper painted on the GPU, and photos to add.
+/// the grain of the paper painted on the GPU, photos to add, and whether it's on a network.
 public class FoyerDocumentsModule: Module {
   private let moves = ViewMoves()
+  private let networks = Networks()
   @MainActor private lazy var photos = PhotoPicker()
 
   public func definition() -> ModuleDefinition {
     Name("FoyerDocuments")
+
+    Events("onNetworks")
+
+    OnStartObserving("onNetworks") {
+      self.networks.follow { [weak self] isOnline in
+        self?.sendEvent("onNetworks", ["isOnline": isOnline])
+      }
+    }
+
+    OnStopObserving("onNetworks") {
+      self.networks.stop()
+    }
 
     Function("move") { (starts: [MoveStart], stops: [String]) in
       DispatchQueue.main.async { [weak self] in
