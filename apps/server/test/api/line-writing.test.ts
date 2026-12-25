@@ -13,6 +13,7 @@ import {
   type Household,
   idsOf,
   make,
+  pass,
   startHousehold,
   undoLast,
   wordsIn,
@@ -162,6 +163,34 @@ describe("changing a line", () => {
 
     await program.lines.move({ ids: [guests], in: home });
     await alexs.shows(() => expect(alexs.words(home)).toContain("Guests: Ana"));
+  });
+
+  it("says who is writing in a line or a title, until they stop", async () => {
+    const { program, alex, sams, home } = household;
+    const [guests = "", food = ""] = await idsOfLinesWritten("Guests", "Food");
+    const cake = newId();
+    await make(sams, itemCreate(cake, party, { title: "Cake", task: true }));
+    const alexs = await OpenApp.open(alex);
+    const writers = async () => {
+      const { document } = await program.items.get({ id: party });
+      return document?.rows.map(({ row }) => [row.value?.id, row.value?.writer]);
+    };
+    const nobody = [guests, food, cake].map((id) => [id, ""]);
+    expect(await writers()).toEqual(nobody);
+
+    alexs.write(guests).type("Guests: Ana", 11);
+    await vi.waitFor(async () => {
+      expect(await writers()).toEqual([[guests, "member"], ...nobody.slice(1)]);
+    });
+    alexs.write(cake).type("Cake with", 9);
+    await vi.waitFor(async () => {
+      expect(await writers()).toEqual([...nobody.slice(0, 2), [cake, "member"]]);
+    });
+    const { items } = await program.items.move({ ids: [cake], in: home });
+    expect(items[0]?.writer).toBe("member");
+
+    pass(2 * 60_000);
+    expect((await program.items.get({ id: cake })).document?.item?.writer).toBe("");
   });
 
   it("changes what kind several are", async () => {

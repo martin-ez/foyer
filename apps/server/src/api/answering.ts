@@ -38,6 +38,7 @@ export type GoogleOfMember = {
   listCalendars: () => Promise<Listing[] | OtherCalendarsProblem>;
   showCalendar: (googleCalendarId: string) => Promise<{ id: string } | OtherCalendarsProblem>;
   hideCalendar: (otherCalendarId: string) => Promise<void>;
+  showInMonth: (shown: boolean) => Promise<void>;
 };
 
 /** What became of a call: its encoded answer, or why it's refused, with the code it fails with. */

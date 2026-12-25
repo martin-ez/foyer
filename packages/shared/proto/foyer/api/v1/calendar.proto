@@ -28,6 +28,9 @@ service CalendarService {
   // Shows the member another of their Google calendars in Foyer, or no longer. Fails as ListOthers
   // does, and as not found when there's no such calendar.
   rpc SetOther(SetOtherRequest) returns (SetOtherResponse);
+  // Has the calendar's month show the member's other Google calendars too, or leave them out. Days
+  // and weeks always show them. Fails as a failed precondition while Google Calendar isn't connected.
+  rpc SetOthersInMonth(SetOthersInMonthRequest) returns (SetOthersInMonthResponse);
 }
 
 message GetTodayRequest {}
@@ -63,7 +66,7 @@ message GetRangeResponse {
   repeated CalendarDay days = 2;
   // What lasts several days, in the order it starts, which isn't on any of the days.
   repeated CalendarEntry lasting = 3;
-  // Whether a month leaves out the member's other Google calendars, as they chose in Settings.
+  // Whether a month leaves out the member's other Google calendars, as SetOthersInMonth says.
   bool leaves_out_google = 4;
 }
 
@@ -154,3 +157,9 @@ message SetOtherRequest {
 message SetOtherResponse {
   GoogleCalendar calendar = 1;
 }
+
+message SetOthersInMonthRequest {
+  bool shown = 1;
+}
+
+message SetOthersInMonthResponse {}

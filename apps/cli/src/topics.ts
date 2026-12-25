@@ -13,7 +13,7 @@ export const topics: readonly Topic[] = [
 - What your member can't see answers as if it didn't exist, and a link to it reads “Something private”. Say you didn't find it, not that it's hidden.
 - What you write, change or tick shows to the others as your member's own doing. Do what you were asked, and ask before you go further, above all before deleting something you didn't make.
 - Check where something goes before you write it. What's in a shared space or in the Budget is seen by everyone at once. The answer to adding or moving an item, a line or a space says who sees it.
-- People may be writing in the same document. Change the lines you mean to, rather than deleting and writing a document again. When someone is writing in a line, leave it to them. Words that stop halfway may be theirs, still being written: add a line beside them, rather than finish them.
+- People may be writing in the same document. Change the lines you mean to, rather than deleting and writing a document again. A line or a title that someone is writing in says so, such as “Alex is writing here now”: leave it alone until they stop, and don't finish, answer or tick what it says so far. Words that stop halfway may be somebody's too, even when nobody is there now: add a line beside them, rather than finish them.
 - The Budget's plan counts for everyone, so try changes out in a draft, and leave it to people to make it the plan: foyer budget says how.
 - You can't share a space by yourself. foyer space share gives a link where your member confirms it: hand it over, and don't open it for them.
 - To make several things, add them together: foyer line add --file writes a whole Markdown text, with its tasks, as one action that can be undone at once.
@@ -33,9 +33,9 @@ foyer help sharing says who sees what, and what can't be taken back. foyer help 
 - “-” starts a bullet, and “1.” a number.
 - “- [ ]” starts a task to do, and “- [x]” one that's done.
 - “▸” starts anything else that opens: a page, an event, a bill or a space.
-- “![words]” is a picture and its caption. foyer line download saves it, and foyer line add --picture adds one.
+- “![words]” is a picture and its caption. “Words in the picture” are those that Foyer read in it, with “/” between its lines and sometimes with mistakes, so nobody in the household wrote them. They're left out when it has none, and until Foyer reads them, an hour or more after it's added. foyer line download saves the picture, and foyer line add --picture adds one.
 
-After an item come its details, with “·” between them. “Holds more” means its own document isn't empty: open it with foyer item show and its id.
+After an item come its details, with “·” between them. “Holds more” means its own document isn't empty: open it with foyer item show and its id. “Alex is writing here now” means that a line's words, or an item's title, can't change until Alex stops, and may be only half of what they'll say.
 
 In a line, [words](item:id) links to the item with that id, and [words](https://foyer.example) to a page on the web. A link to something you can't see, or that's gone, reads “Something private”.
 
@@ -141,7 +141,7 @@ An action stays when undoing it would undo what someone did since:
 Some things can't be undone from here at all:
 
 - A space you made stays, since spaces are never deleted. Archive it with foyer space archive.
-- foyer calendar google connect, disconnect, show and hide aren't in the list. Each is taken back by its opposite, except that disconnecting loses the guests, places and reminders added in Google.
+- foyer calendar google connect, disconnect, show, hide and month aren't in the list. Each is taken back by its opposite, except that disconnecting loses the guests, places and reminders added in Google.
 - foyer space share is only a question, so there's nothing to undo.
 
 Undoing a draft that became the plan puts the plan back as it was, as long as nothing in it changed since. The draft then stays among the earlier plans.
