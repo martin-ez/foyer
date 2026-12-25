@@ -78,6 +78,20 @@ describe("compose", () => {
       expect(farthestAcross(after)).toBeLessThan(farthestAcross(before));
     }
   });
+
+  it("paints a ticked item's dab lower in the open one, where a screen's edge hides less of it", () => {
+    for (const seed of seeds) {
+      const before = compose({ ...xmas, seed, dab: open }, mix, phone).coats.map(upAndDown);
+      const after = compose({ ...xmas, seed, dab: ticked }, mix, phone).coats.map(upAndDown);
+      expect(after).toHaveLength(before.length);
+      for (const [at, { top, middle, bottom }] of after.entries()) {
+        const blot = before[at];
+        expect(top).toBeGreaterThan(blot?.top ?? Number.NaN);
+        expect(middle).toBeGreaterThan(blot?.middle ?? Number.NaN);
+        expect(bottom).toBeCloseTo(blot?.bottom ?? Number.NaN);
+      }
+    }
+  });
 });
 
 describe("lookFor", () => {
@@ -93,4 +107,10 @@ function isStroke({ shape }: Coat): boolean {
 
 function farthestAcross(coats: Coat[]): number {
   return Math.max(...coats.map(({ shape }) => (shape.kind === "oval" ? shape.x + shape.wide : 0)));
+}
+
+function upAndDown({ shape }: Coat): { top: number; middle: number; bottom: number } {
+  if (shape.kind !== "oval") throw new Error("A dab is made of ovals.");
+  const { y, tall } = shape;
+  return { top: y - tall, middle: y, bottom: y + tall };
 }
