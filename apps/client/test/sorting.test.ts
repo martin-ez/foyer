@@ -201,6 +201,17 @@ describe("sorting", () => {
     expect(device.found(id)?.when).toBeUndefined();
   });
 
+  it("says a line has a day only until that's taken back", () => {
+    sorting.start(paper);
+    sorting.putOn("2026-12-26");
+    const { id = "" } = sorting.lit.get() ?? {};
+
+    device.editor.takeBack();
+
+    expect(device.found(id)?.when).toBeUndefined();
+    expect(said()).toBeUndefined();
+  });
+
   it("moves a line to another day, and takes its date away", () => {
     sorting.start(paper);
     const { id = "" } = sorting.lit.get() ?? {};

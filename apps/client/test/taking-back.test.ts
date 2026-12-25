@@ -988,6 +988,30 @@ describe("taking back archiving a space, and bringing one back", () => {
     expect(said()).toBeUndefined();
   });
 
+  it("closes a message that says nothing can change there while it's archived", () => {
+    archive();
+    device.household.sayWhyNot(garden);
+    expect(said()).toBe("“Garden” is archived");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toBeUndefined();
+  });
+
+  it("closes a message that says it was archived elsewhere", () => {
+    archive();
+    setElsewhere(false);
+    openGarden();
+    setElsewhere(true);
+    expect(said()).toBe("“Garden” was archived");
+
+    device.editor.takeBack();
+
+    expect(isArchived()).toBe(false);
+    expect(said()).toBeUndefined();
+  });
+
   it("leaves a message about something else when the space comes back", () => {
     archive();
     messages.say("The link is copied");
@@ -1138,17 +1162,24 @@ describe("the message about something that's taken back", () => {
     moveOnCalendar(device.household, device.editor, date, on(day));
   }
 
-  it("goes away with a line that's deleted, and with rows that move", () => {
+  it("goes away with a row that's deleted", () => {
     const rake = add("Rake");
     device.editor.moves.delete([rake]);
     expect(said()).toBe("“Rake” is deleted");
+
     device.editor.takeBack();
+
     expect(names()).toEqual(["task Rake"]);
     expect(said()).toBeUndefined();
+  });
 
+  it("goes away with a row that's sent to another space", () => {
+    const rake = add("Rake");
     device.editor.moves.send([rake], device.inbox);
     expect(said()).toContain("is in Inbox");
+
     device.editor.takeBack();
+
     expect(names()).toEqual(["task Rake"]);
     expect(said()).toBeUndefined();
   });
@@ -1163,20 +1194,35 @@ describe("the message about something that's taken back", () => {
     expect(said()).toBeUndefined();
   });
 
-  it("goes away with a move on the calendar, of one date or of them all", () => {
+  it("goes away with a move on the calendar", () => {
     const rake = add("Rake");
     moveTo(rake, thursday);
     expect(said()).toBe("“Rake” is on Thu 24 Dec");
+
     device.editor.takeBack();
+
     expect(whenOf(rake)).toBe(today);
     expect(said()).toBeUndefined();
+  });
 
+  it("goes away with one date of several that moved on the calendar", () => {
+    moveTo(add("Water", "FREQ=WEEKLY;BYDAY=TU"), thursday);
+    expect(said()).toBe("“Water” is on Thu 24 Dec, just this once");
+
+    device.editor.takeBack();
+
+    expect(said()).toBeUndefined();
+  });
+
+  it("goes away with all the dates that moved on the calendar", () => {
     const water = add("Water", "FREQ=WEEKLY;BYDAY=TU");
     moveTo(water, thursday);
     messages.take();
     expect(whenOf(water)).toBe(thursday);
     expect(said()).toContain("“Water”");
+
     device.editor.takeBack();
+
     expect(whenOf(water)).toBe(today);
     expect(said()).toBeUndefined();
   });
@@ -1224,6 +1270,21 @@ describe("the message about something that's taken back", () => {
     expect(said()).toBeUndefined();
   });
 
+  it("goes away with a task of a day that became a line of the Inbox to link something", () => {
+    add("Nuts and bolts");
+    device.editor.add(daily);
+    device.type("Nuts");
+    vi.advanceTimersByTime(pause);
+    device.editor.setWhen(null);
+    device.editor.turnInto("link");
+    expect(said()).toBe("“Nuts” is in your Inbox");
+
+    device.editor.takeBack();
+
+    expect(device.view.rowsIn(device.inbox)).toMatchObject([{ item: { title: "Nuts" } }]);
+    expect(said()).toBeUndefined();
+  });
+
   it("stays while something else is taken back", () => {
     const rake = add("Rake");
     device.editor.moves.delete([rake]);
@@ -1246,5 +1307,29 @@ describe("the message about something that's taken back", () => {
 
     expect(names()).toEqual(["task Rake"]);
     expect(said()).toBe("The link is copied");
+  });
+});
+
+describe("the last thing done to a row", () => {
+  it("can be taken back on its own, whatever was done to others since", () => {
+    write("Rake", "Oil");
+    device.editor.stop();
+    const [rake] = device.view.rowsIn(device.home);
+    const id = rake?.id ?? "";
+    device.editor.moves.delete([id]);
+    device.editor.moves.send([device.view.rowsIn(device.home)[0]?.id ?? ""], device.inbox);
+    expect(names()).toEqual([]);
+
+    device.editor.takeBack(device.editor.lastDoneTo(id) ?? undefined);
+
+    expect(names()).toEqual(["Rake"]);
+  });
+
+  it("is nothing for a row that only others changed", () => {
+    const itemId = newId();
+    const place = { parentId: device.home, position: "a5" };
+    device.make(change({ case: "itemCreate", value: { itemId, title: "Rake", ...place } }));
+
+    expect(device.editor.lastDoneTo(itemId)).toBeNull();
   });
 });
