@@ -115,11 +115,12 @@ describe("a row of a list dropped on the days", () => {
   });
 
   it("goes just this once when it repeats", () => {
-    const plants = add("Water the plants", { when: on(today), repeat: "FREQ=DAILY" });
+    const morning = on(`${today}T08:00`, `${today}T09:00`);
+    const plants = add("Water the plants", { when: morning, repeat: "FREQ=DAILY" });
 
     drop(plants, { over: "hours", day: today, at: 1080 });
 
-    expect(whenOf(plants)).toMatchObject(on(today));
+    expect(whenOf(plants)).toMatchObject(morning);
     expect(said()).toBe("“Water the plants” is today, 18:00, just this once");
   });
 
@@ -146,6 +147,27 @@ describe("a row of a list dropped on the days", () => {
     expect(said()).toBe("“Bake bread” is on Thu 24 Dec");
     messages.take();
     expect(whenOf(bread)).toMatchObject(on(today));
+  });
+
+  it("gives all its dates the time when it repeats without one", () => {
+    const repeat = "FREQ=WEEKLY;BYDAY=TU";
+    const plants = add("Water the plants", { when: on(today), repeat });
+
+    drop(plants, { over: "hours", day: today, at: 600 });
+    expect(said()).toBe("“Water the plants” is now every Tuesday, 10:00");
+    expect(messages.shown.get()?.offers.map(({ title }) => title)).toEqual(["Undo"]);
+    expect(whenOf(plants)).toMatchObject(on(`${today}T10:00`, `${today}T11:00`));
+
+    messages.take();
+    expect(whenOf(plants)).toMatchObject(on(today));
+    drop(plants, { over: "hours", day: thursday, at: 600 });
+    expect(said()).toBe(
+      "“Water the plants” is on Thu 24 Dec, just this once, and now always at 10:00",
+    );
+    expect(whenOf(plants)).toMatchObject(on(`${today}T10:00`, `${today}T11:00`));
+
+    messages.take();
+    expect(whenOf(plants)).toMatchObject(on(`${thursday}T10:00`, `${thursday}T11:00`));
   });
 
   it("is in sight on another day of a week that names it, at an hour or above them", () => {

@@ -22,6 +22,7 @@ import {
   shownIn,
   stopTask,
   textOf,
+  timesAllDates,
   titleProblem,
   type WhenValue,
 } from "@foyer/shared";
@@ -257,6 +258,12 @@ function setItem(doing: Doing, itemId: string, asked: ItemServiceSetRequest): st
       id = own.id;
       if (when) doing.make(changeWhen(rowOf(itemNow(id)), when, null));
     } else if (when) {
+      if (timesAllDates(found, when)) {
+        throw new CallRefusal(
+          Code.FailedPrecondition,
+          `${nameOf(view, found)} has no time on its other dates, so give them all the same one.`,
+        );
+      }
       doing.make(changeWhen(rowOf(found), when, date));
     }
     hasDates = true;

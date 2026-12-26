@@ -80,6 +80,51 @@ describe("changing when a row is", () => {
     ]);
   });
 
+  const evening = (day: string) => at(`${day}T20:00`, `${day}T20:20`);
+  const toAll = ["itemSetWhen", { itemId: "a", when: evening("2026-12-01") }];
+  const ofDate = (occurrence: string, when?: WhenValue) => [
+    "occurrenceSet",
+    { itemId: "a", occurrence, skipped: false, ...(when ? { when } : {}) },
+  ];
+
+  it("gives all its dates a time when one gets its first", () => {
+    expect(plain(changeWhen(weekly(), evening(today), current))).toEqual([toAll]);
+  });
+
+  it("gives them all the time when the one that gets it goes to another day, alone", () => {
+    const wednesday = evening("2026-12-23");
+    expect(plain(changeWhen(weekly(), wednesday, current))).toEqual([
+      ofDate(today, wednesday),
+      toAll,
+    ]);
+    const moved = { occurrence: today, when: at("2026-12-23") };
+    expect(plain(changeWhen(weekly(), wednesday, moved))).toEqual([
+      ofDate(today, wednesday),
+      toAll,
+    ]);
+    expect(plain(changeWhen(weekly(), evening(today), moved))).toEqual([ofDate(today), toAll]);
+  });
+
+  it("gives the time to dates on another day too, but not to one with a time of its own", () => {
+    const changed = [
+      { occurrence: "2026-12-29", when: at("2026-12-30"), skipped: false },
+      { occurrence: "2027-01-05", when: at("2027-01-05T09:00"), skipped: false },
+      { occurrence: "2027-01-12", skipped: true },
+    ];
+    expect(plain(changeWhen(weekly(), evening(today), current, changed))).toEqual([
+      ofDate("2026-12-29", evening("2026-12-30")),
+      toAll,
+    ]);
+  });
+
+  it("changes the time of only one date once they have one", () => {
+    const timed = weekly({ when: evening("2026-12-01") as NonNullable<Item["when"]> });
+    const [was, later] = [evening(today), at(`${today}T21:00`, `${today}T21:20`)];
+    expect(plain(changeWhen(timed, later, { occurrence: today, when: was }))).toEqual([
+      ofDate(today, later),
+    ]);
+  });
+
   it("moves the only date there is of a task that repeats from its tick", () => {
     const watering = weekly({ task: true, repeatFrom: RepeatFrom.TICK });
     expect(changeWhen(watering, at("2026-12-23"), current)).toMatchObject([

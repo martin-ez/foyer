@@ -5,7 +5,7 @@ import type { Item } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
 import { dayOf, movedTo, type WhenValue } from "./item";
 import { moveRowsToEnd } from "./moving";
-import type { OccurrenceValue } from "./series";
+import type { ChangedDate, OccurrenceValue } from "./series";
 import { timeOfDay } from "./time";
 import { shownIn, writtenAs } from "./time-zone";
 import { endingOn, lasting, startingAt, withoutTime } from "./when";
@@ -55,10 +55,17 @@ export function putOn(
 }
 
 /** Moves one date of an item to `when`. Something that repeats keeps its other dates, unless they go
- *  by when it's done. A bill takes only the day, and is due on it from then on. */
-export function moveDate(item: Item, date: OccurrenceValue, when: WhenValue): ChangeValue[] {
+ *  by when it's done, or get their first time from this one. A bill takes only the day, and is due on
+ *  it from then on. */
+export function moveDate(
+  item: Item,
+  date: OccurrenceValue,
+  when: WhenValue,
+  changed: Iterable<ChangedDate> = [],
+): ChangeValue[] {
   if (item.budget) return moveDue(item, date.occurrence, dayOf(when.starts));
-  return changeWhen({ is: "item", id: item.id, position: item.position, item }, when, date);
+  const row = { is: "item", id: item.id, position: item.position, item } as const;
+  return changeWhen(row, when, date, changed);
 }
 
 /** Moves an item to a space: to the end of its page, or, when it was made on the calendar and isn't
