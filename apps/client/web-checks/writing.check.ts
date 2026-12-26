@@ -353,6 +353,33 @@ test(
   },
 );
 
+test(
+  "in the largest text on a phone, each wheel of the time has its number in its middle",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Today");
+    await rowOf(page, "Boiler service").click();
+    await expect(titleOf(page, "Boiler service")).toBeVisible();
+    await untilNothingMoves(page);
+    await tapIn(page, "Boiler service");
+    await page.getByRole("button", { name: /^Date: / }).click();
+    const panel = page.getByRole("dialog", { name: "Date" });
+    await panel.getByRole("tab", { name: "Time: 10:00" }).click();
+    await turn(panel.getByRole("spinbutton", { name: "Lasts, minutes" }), 7);
+    await untilNothingMoves(page);
+    for (const [wheel, number] of [
+      ["Starts, hour", "10"],
+      ["Starts, minutes", "00"],
+      ["Lasts, hours", "1 h"],
+      ["Lasts, minutes", "35 min"],
+    ] as const) {
+      const middle = () => wordsInMiddleOf(panel.getByRole("spinbutton", { name: wheel }));
+      await expect.poll(middle).toBe(number);
+    }
+    await saveScreenshot(page, testInfo, "largest-text-time");
+  },
+);
+
 test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
   page,
 }, testInfo) => {
@@ -852,4 +879,12 @@ async function swipeToTheLeft(page: Page, thing: Locator) {
 async function turn(wheel: Locator, rows: number) {
   await wheel.focus();
   for (let row = 0; row < rows; row++) await wheel.press("ArrowUp");
+}
+
+async function wordsInMiddleOf(wheel: Locator) {
+  await wheel.scrollIntoViewIfNeeded();
+  return wheel.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return document.elementFromPoint(left + width / 2, top + height / 2)?.textContent;
+  });
 }
