@@ -34,9 +34,6 @@ export function overWords(): ViewStyle {
 
 const sidesOnApple = 3;
 
-/** Keeps a view as wide as what's in it, when an equal share of the room is less. */
-export const fitsWords = { minWidth: "min-content" } as unknown as ViewStyle;
-
 /** Leaves a view to screen readers alone. */
 export const onlySpoken = {
   position: "absolute",

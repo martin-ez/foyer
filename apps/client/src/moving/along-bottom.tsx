@@ -14,9 +14,11 @@ const rising = { translateY: track(12, 0), opacity: track(0, 1) };
  *  place as it comes. */
 export function AlongBottom({ page, children }: { page: string; children: ReactNode }) {
   const isBeside = use(ColumnsContext) !== null;
-  const { beside } = useDesign();
+  const { beside, edges } = useDesign();
   const inset = beside.aroundFoot;
-  const place = isBeside ? { left: inset, right: inset, bottom: inset } : styles.whole;
+  const place = isBeside
+    ? { left: inset, right: inset, top: inset, bottom: inset }
+    : { left: 0, right: 0, top: edges.top, bottom: 0 };
   const along = (
     <Entering look={rising} pace={paces.message} style={[styles.along, place]}>
       {children}
@@ -64,12 +66,13 @@ export function Bar({
 }
 
 const styles = StyleSheet.create({
-  along: { position: "absolute" },
-  whole: { left: 0, right: 0, bottom: 0 },
+  along: { position: "absolute", justifyContent: "flex-end", pointerEvents: "box-none" },
 });
 
 const useStyles = stylesFrom(({ beside, grow, lines, radii }) => ({
   bar: {
+    flexShrink: 1,
+    minHeight: 0,
     borderTopWidth: lines.hair,
     borderTopLeftRadius: radii.card,
     borderTopRightRadius: radii.card,
@@ -77,5 +80,11 @@ const useStyles = stylesFrom(({ beside, grow, lines, radii }) => ({
     paddingHorizontal: grow(8),
   },
   floats: { width: "100%", maxWidth: beside.footBar, alignSelf: "center" },
-  inside: { width: "100%", maxWidth: beside.footBar, alignSelf: "center" },
+  inside: {
+    flexShrink: 1,
+    minHeight: 0,
+    width: "100%",
+    maxWidth: beside.footBar,
+    alignSelf: "center",
+  },
 }));

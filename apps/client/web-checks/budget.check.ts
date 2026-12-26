@@ -13,6 +13,7 @@ import {
   reopenWithTextOf,
   rowOf,
   stopTyping,
+  tapIn,
   titleOf,
   untilNothingMoves,
 } from "./app";
@@ -176,16 +177,47 @@ test(
 );
 
 test(
-  "in the largest text on a phone, titles and names break only between words",
+  "in the largest text on a phone, titles and names break only between words, and the bar says all of a title",
   { tag: onlyPhone },
   async ({ page }, testInfo) => {
     await reopenWithTextOf(page, 32, "Budget");
+    await rowOf(page, "Water").scrollIntoViewIfNeeded();
+    const toTop = page.getByRole("button", { name: "Budget, to the top" });
+    await expect(toTop).toBeVisible();
+    expect(await wordsPast(toTop.getByText("Budget"))).toBe(0);
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "budget-largest-text-bar");
+
     await goInto(page, "Expenses");
     expect(await brokenWords(titleOf(page, "Expenses"))).toEqual([]);
     const names = page.getByRole("heading", { level: 3 });
     await expect(names.first()).toBeVisible();
     for (const name of await names.all()) expect(await brokenWords(name)).toEqual([]);
     await saveScreenshot(page, testInfo, "expenses-largest-text");
+  },
+);
+
+test(
+  "in the largest text on a phone, how often a bill comes is changed from fields that are all within the screen",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Budget");
+    await rowOf(page, "Rent").click();
+    await expect(titleOf(page, "Rent")).toBeVisible();
+    await untilNothingMoves(page);
+    await tapIn(page, "Rent");
+    await page.getByRole("button", { name: /^How often: / }).click();
+    const panel = page.getByRole("dialog", { name: "How often" });
+    await untilNothingMoves(page);
+    for (const name of [/^Repeats: /, /^Next due: /, /^Paid: /]) {
+      await expect(panel.getByRole("tab", { name })).toBeInViewport({ ratio: 1 });
+    }
+    await panel.getByRole("tab", { name: /^Next due: / }).click();
+    await expect(panel.getByRole("button", { name: "Today" })).toBeInViewport({ ratio: 1 });
+    await panel.getByRole("tab", { name: "Paid: By hand" }).click();
+    await panel.getByRole("radio", { name: /^Automatic/ }).click();
+    await expect(panel.getByRole("tab", { name: "Paid: Automatic" })).toBeVisible();
+    await saveScreenshot(page, testInfo, "how-often-largest-text");
   },
 );
 

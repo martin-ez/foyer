@@ -22,6 +22,7 @@ import { Pressable, View } from "react-native";
 import { stylesFrom } from "../../design/design";
 import { Picture } from "../../design/picture";
 import { keepsCaret } from "../../design/views";
+import { WordsOnLine } from "../../design/whole-words";
 import { Words } from "../../design/words";
 import { useSaidAsItChanges } from "../../frame/said-as-it-changes";
 import { useClock } from "../../household/clock";
@@ -148,12 +149,8 @@ export function CustomRepeat({
           <Picture icon="back" size={20} line="strong" />
         </Pressable>
         <View {...said} style={styles.said}>
-          <Words kind="putTogether" numberOfLines={1}>
-            {words}
-          </Words>
-          <Words kind="explanation" tone="strong" numberOfLines={1}>
-            {coming}
-          </Words>
+          <WordsOnLine kind="putTogether" words={words} />
+          <WordsOnLine kind="explanation" tone="strong" words={coming} />
         </View>
       </View>
       <View style={styles.card}>

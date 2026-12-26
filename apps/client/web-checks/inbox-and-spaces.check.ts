@@ -11,6 +11,7 @@ import {
   openApp,
   openMenu,
   pageOf,
+  reopenWithTextOf,
   rowOf,
   titleOf,
   turnInto,
@@ -231,6 +232,31 @@ test("a space dragged in the menu keeps its new place, and a tap still opens one
   await goTo(page, "Garden");
   await expect(rowOf(page, "Order seeds for spring")).toBeVisible();
 });
+
+test(
+  "in the largest text on a phone, the bar for sorting stays within the screen, and its month scrolls",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await goTo(page, "Inbox");
+    await reopenWithTextOf(page, 32, "Inbox");
+    const bar = await startSorting(page);
+    await bar.getByRole("button", { name: "Date", exact: true }).click();
+    const lastDays = bar.locator('[role="grid"]:not([inert] *) [role="row"]').last();
+    await expect(lastDays).toBeAttached();
+    await untilNothingMoves(page);
+    for (const name of ["Done", "Today", "No date", "Skip"]) {
+      await expect(bar.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await expect(lastDays).not.toBeInViewport();
+    const finger = await fingerOn(page);
+    await finger.down(200, 400);
+    await finger.slideTo(200, 100);
+    await finger.up();
+    await expect(lastDays).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
+    await saveScreenshot(page, testInfo, "largest-text-sorting-month");
+  },
+);
 
 async function startSorting(page: Page): Promise<Locator> {
   await goTo(page, "Inbox");

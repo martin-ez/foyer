@@ -328,6 +328,31 @@ test(
   },
 );
 
+test(
+  "in the largest text on a phone, everything in the date panel is within the screen",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Today");
+    await rowOf(page, "Boiler service").click();
+    await expect(titleOf(page, "Boiler service")).toBeVisible();
+    await untilNothingMoves(page);
+    await tapIn(page, "Boiler service");
+    await page.getByRole("button", { name: /^Date: / }).click();
+    const panel = page.getByRole("dialog", { name: "Date" });
+    const fields = [/^Date: /, /^Time: /, /^Last day: /, /^Repeats: /];
+    await untilNothingMoves(page);
+    for (const name of fields) {
+      await expect(panel.getByRole("tab", { name })).toBeInViewport({ ratio: 1 });
+    }
+    for (const name of ["Today", "No date"]) {
+      await expect(panel.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    }
+    await panel.getByRole("tab", { name: /^Repeats: / }).click();
+    await expect(panel.getByRole("radio", { name: "Every weekday" })).toBeVisible();
+    await saveScreenshot(page, testInfo, "largest-text-repeats");
+  },
+);
+
 test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
   page,
 }, testInfo) => {

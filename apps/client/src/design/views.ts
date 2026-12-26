@@ -23,9 +23,6 @@ export function overWords(): ViewStyle {
   return { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 };
 }
 
-/** Keeps a view as wide as what's in it, when an equal share of the room is less. */
-export const fitsWords: ViewStyle = { flexShrink: 0, flexBasis: "auto" };
-
 /** Leaves a view to screen readers alone. */
 export const onlySpoken: ViewStyle = {
   position: "absolute",

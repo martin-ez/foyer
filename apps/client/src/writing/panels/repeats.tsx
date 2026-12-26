@@ -16,6 +16,7 @@ import { elementOf } from "../../design/moved-view";
 import { Picture } from "../../design/picture";
 import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret, turnsWithSpace } from "../../design/views";
+import { WholeWords } from "../../design/whole-words";
 import { Words } from "../../design/words";
 import { useOpenThing } from "../../frame/open-things";
 import { useClock } from "../../household/clock";
@@ -142,9 +143,13 @@ function Choices({
             onPick={() => isChosen || onPick(picked)}
             style={[styles.choice, isChosen && styles.chosen]}
           >
-            <Words kind="button" tone={isChosen ? "onInk" : "ink"}>
-              {says}
-            </Words>
+            <WholeWords words={says} kind="button">
+              {(shown) => (
+                <Words kind="button" tone={isChosen ? "onInk" : "ink"}>
+                  {shown}
+                </Words>
+              )}
+            </WholeWords>
           </Radio>
         ),
       )}

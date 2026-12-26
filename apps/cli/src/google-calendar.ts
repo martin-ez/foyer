@@ -127,13 +127,13 @@ const connect: Command = {
     {
       run: "foyer calendar google connect",
       answer: `Nothing is connected yet. Open this within 10 minutes, and let Foyer in with the Google account you sign in to Foyer with:
-
+https://accounts.google.com/o/oauth2/v2/auth?client_id=…
 foyer calendar google status says whether it worked.`,
     },
     {
       run: "foyer calendar google connect --json",
       answer: `{
-  "address": ""
+  "address": "https://accounts.google.com/o/oauth2/v2/auth?client_id=…"
 }`,
     },
   ],
