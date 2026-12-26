@@ -105,19 +105,15 @@ A Shortcut adds a task to your Inbox from the Action Button or a widget. It need
    3. **Show Notification**, with **Contents of URL**. It says `{}` when the task was added, and otherwise why it wasn't.
 3. Choose it for the Action Button in the iPhone's settings, or add it as a widget.
 
-### Use it from Claude or a terminal
+### Connect AI apps and a terminal
 
-Claude and the command line act as you: they see and change what you can, but for a few things that take a person, such as sharing a space. **Settings > Connected apps** shows what each one did, with Undo, and removes it.
+Both act as you: they see and change what you can, but for a few things that take a person, such as sharing a space. **Settings > Connected apps** shows what each one did, with Undo, and removes it.
 
-- **Claude on the web and on a phone:** add a custom connector in [Claude's connectors](https://claude.ai/customize/connectors), with the address `https://foyer.<subdomain>.workers.dev/mcp`. If it asks how to sign in, choose OAuth with Claude's own client. Let it always use the two tools that only read, and keep it asking before **Change something in Foyer**.
-- **Claude Code:**
-
-  ```bash
-  claude mcp add --transport http foyer https://foyer.<subdomain>.workers.dev/mcp
-  claude mcp login foyer
-  ```
-
-- **A terminal,** with Node 22 or newer:
+- **An AI app,** through [the MCP server](apps/server/src/connector/README.md):
+  1. In the app, add an MCP server, which some call a connector, with the address `https://foyer.<subdomain>.workers.dev/mcp`.
+  2. If the app opens Foyer to sign in, say yes there. If it can't, choose **Make a key** in **Settings > Connected apps**, and have the app send it as the header `Authorization: Bearer <key>`.
+  3. Let it always use `look` and `help`, which only read, and keep it asking before `change`.
+- **A terminal,** with [the command line](apps/cli/README.md) and Node 22 or newer:
 
   ```bash
   npm install -g https://foyer.<subdomain>.workers.dev/cli.tgz

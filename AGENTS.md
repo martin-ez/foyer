@@ -31,7 +31,7 @@ Check a change yourself before asking for review:
 Then share it:
 
 - **Screenshots:** only those that show what the change does, in a comment on the pull request that says what was checked, as [Sharing screenshots](apps/client/web-checks/README.md#sharing-screenshots) explains. On the `screenshots` branch, push only to your own pull request's folder, `pr-<number>/`, or to `design/` for pictures of the boards that issues link to.
-- **The running app:** in a cloud session, when someone asks to look, or a change is ready to look at, tell the Claude app that the web app is on port 8787.
+- **The running app:** in a cloud session, when someone asks to look, or a change is ready to look at, tell the app you run in that the web app is on port 8787.
 
 ## Signing in
 

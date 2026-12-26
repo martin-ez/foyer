@@ -7,7 +7,7 @@ One Cloudflare Worker, called `foyer`, which serves the web app and answers it, 
 - **The Worker is a doorway** (`src/index.ts`). It works out who is asking, and passes them on to the household. It keeps nothing.
 - **The household is one Durable Object** (`src/documents.ts`), with everything in its own SQLite. As everything goes through one place, in order, two people's changes never race each other. It keeps the current version of each row, not a history.
 - **Devices sync over a WebSocket** (`src/sync.ts`, `src/live.ts`). They send changes, and get the rows their person can see ([why](../../decisions/how-do-devices-stay-in-sync.md)).
-- **Programs make calls instead** (`src/api/`), since they have no copy of the household. Claude's connector (`src/connector/`) runs the [command line's](../cli/README.md) commands on top of them.
+- **Programs make calls instead** (`src/api/`), since they have no copy of the household. [The MCP server](src/connector/README.md) runs the [command line's](../cli/README.md) commands on top of them, for AI apps.
 - **One alarm does what the household does by itself:** keeping Google Calendar in step (`src/google/`), copying itself to R2 (`src/backups.ts`), indexing for search (`src/search/`) and erasing what was deleted 30 days ago. Each works in small steps, because the free plan allows little CPU at a time.
 - **A change to what's stored** goes at the end of the list in `src/migrations.ts`, and runs once in each household as it next starts. Never change one that's on `main`.
 
@@ -31,7 +31,7 @@ These addresses work only locally, while `.dev.vars` sets `DEV_SIGN_IN=1`:
 - **Start afresh** by stopping it and deleting `.wrangler/state`. You need to when it answers that a storage change failed, which happens once `main` brings in a change ahead of your branch's own.
 - **The fake Google forgets everything** when the backend restarts, and Google Calendar then turns itself off.
 - **The command line** installs from here with `npm install -g http://localhost:8787/cli.tgz`. After changing it, restart the backend and install it again.
-- **Claude Code** connects with `claude mcp add --transport http foyer http://localhost:8787/mcp`, then `claude mcp login foyer`.
+- **The MCP server** is at `http://localhost:8787/mcp`, for [an app that you connect](src/connector/README.md#connecting-an-app).
 - **To sign in with Google itself,** fill in the client in `.dev.vars`, and add `http://localhost:8787/auth/google/callback` to its redirect URIs.
 
 ## Tests

@@ -29,6 +29,15 @@ Using these building blocks, Foyer can build a couple of useful views:
 
 [SETUP.md](SETUP.md) takes you, or an agent, through putting Foyer on your own Cloudflare account and your devices, within the free plan. It also says what to replace to run it somewhere else.
 
+## Use it from AI apps and a terminal
+
+AI agents and scripts can do in Foyer what you can: look up what's on this week, add to a list or try out a change to the Budget. There are two ways in:
+
+- **[The MCP server](apps/server/src/connector/README.md)** is for AI apps, on the web, a phone or a computer.
+- **[The command line](apps/cli/README.md),** `foyer`, is for agents and scripts with a terminal, and for you.
+
+Both act as whoever connected them, who sees in Settings what they did and can undo most of it. [SETUP.md](SETUP.md#connect-ai-apps-and-a-terminal) says how to connect them.
+
 ## How it's put together
 
 One Cloudflare Worker serves the app and answers it. Behind it, one Durable Object holds the household, and every device keeps a copy of what its person can see, so Foyer opens at once and works offline.
@@ -36,7 +45,7 @@ One Cloudflare Worker serves the app and answers it. Behind it, one Durable Obje
 ```mermaid
 flowchart LR
   devices["Web app and iPad app"] <-->|sync| worker[Worker]
-  programs["Command line, Claude, iOS Shortcut"] -->|calls| worker
+  programs["Command line, AI apps, iOS Shortcut"] -->|calls| worker
   worker <--> household[("The household")]
   household <--> google[Google Calendar]
   household -->|weekly copy| r2[(R2)]
@@ -48,8 +57,8 @@ Each folder's README says how that part works:
 | Folder | What's in it |
 | --- | --- |
 | [`apps/client`](apps/client/README.md) | The app, for the web and the iPad |
-| [`apps/server`](apps/server/README.md) | The backend: the Worker and the household's store |
-| [`apps/cli`](apps/cli/README.md) | `foyer`, the command line, which Claude's connector runs too |
+| [`apps/server`](apps/server/README.md) | The backend: the Worker, the household's store and [the MCP server](apps/server/src/connector/README.md) |
+| [`apps/cli`](apps/cli/README.md) | `foyer`, the command line, whose commands the MCP server runs too |
 | [`packages/shared`](packages/shared/README.md) | The contracts between them, and the rules they share |
 | [`packages/search-benchmark`](packages/search-benchmark/README.md) | A made-up household that measures how well search finds things |
 | [`decisions`](decisions/) | Why Foyer works the way it does, one question per file |

@@ -8,7 +8,7 @@ Decided in #1059, #1061 and #1063
 - **It connects in one of three ways:**
   - **With a code,** as in RFC 8628: the program shows one, such as `KTRW-PLXN`, and a member approves it at `/connect`, signed in with Google. It works once, for 10 minutes.
   - **With a key made in Settings,** shown once, for an agent that can't show anyone a code, such as one in the cloud.
-  - **By signing in by itself,** as OAuth 2.1 with PKCE, for Claude on the web, on a phone and in Claude Code. Only apps that claude.ai describes can, and `/connect` says who is asking and where the answer goes. The app's key works for an hour, and a second one, which changes at each use, gets the next. If an old copy of that one is used a minute or more after it changed, the connection is removed for good.
+  - **By signing in by itself,** as OAuth 2.1 with PKCE, for AI apps on the web, on a phone or on a computer. Only apps described on the one site Foyer trusts, `trustedPublisher` in the backend, can, and `/connect` says who is asking and where the answer goes. The app's key works for an hour, and a second one, which changes at each use, gets the next. If an old copy of that one is used a minute or more after it changed, the connection is removed for good.
 - **The key** starts with `foyer_`, and goes with each call as `Authorization: Bearer`. Only its hash is kept.
 - **It stops working** when its member removes the connection or the program signs out, after 90 days without use, at once when their email leaves the allowlist, and at a restore.
 - **It can't make, list or bring back connections, remove any but its own,** or touch the Shortcut's key: those calls take only a member's session.
@@ -19,8 +19,8 @@ Decided in #1059, #1061 and #1063
 **Why:**
 - An agent that acts as its member needs no permissions of its own, and sees and changes exactly what they could.
 - Someone may get a code by mistake or by a trick, so the page says what connecting allows, and to go on only if they started it.
-- Claude on the web and on a phone can't run a command or show a code. Its keys change, so a copy is found out or soon stops working.
-- Any site can publish a document that says its app is called Claude, and most people don't know which site to expect, so Foyer only takes the one it knows.
+- An AI app on the web or a phone can't run a command or show a code. Its keys change, so a copy is found out or soon stops working.
+- Any site can publish a document that gives its app a familiar name, and most people don't know which site to expect, so Foyer only takes the one it knows.
 - The free plan's daily limits stop Foyer for everyone, and a script in a loop could use them up in minutes.
 
 **Rejected:**

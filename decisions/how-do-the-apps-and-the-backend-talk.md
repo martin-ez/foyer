@@ -14,7 +14,7 @@ Decided in #6, #62, #917, #1059 and #1247
 - **Programs have an API of their own,** `foyer.api.v1`, with a Connect service for each root of the command line. It takes a connection's key, never a session (`how-do-programs-connect-to-foyer.md`).
   - It says how things are to the member, such as a title, the date it's on now and a sum, rather than the rows the apps sync. What the member can't see answers as if it didn't exist.
   - A call that changes an item, a space or the Budget is one action, which the household applies as if the member's device had sent it. With the action's id, sending it again does nothing more.
-  - Claude's connector, at `/mcp`, makes the same calls, and speaks the Model Context Protocol through its official library.
+  - The MCP server, at `/mcp`, makes the same calls, and speaks the Model Context Protocol through its official library.
 - **What the scripts that copy and restore the household ask for** is plain JSON over HTTP with the `RESTORE_TOKEN` secret, and not a contract, since the scripts and the backend change together (`how-is-the-households-data-backed-up.md`).
 
 **Why:**
