@@ -197,6 +197,93 @@ describe("a connection", () => {
     connection.open();
     expect(sockets).toHaveLength(2);
   });
+
+  it("isn't lost after a rest until a second try fails", () => {
+    latest().welcome();
+    connection.rest();
+    connection.open();
+
+    latest().events.closed(1006);
+    expect(connection.state).toBe("opening");
+    vi.advanceTimersByTime(second);
+    expect(sockets).toHaveLength(3);
+
+    latest().events.closed(1006);
+    expect(connection.state).toBe("lost");
+  });
+
+  it("is lost at once after a rest when it's broken off", () => {
+    connection.rest();
+    connection.open();
+
+    connection.breakOff();
+
+    expect(connection.state).toBe("lost");
+  });
+
+  it("starts again from short waits after a rest", () => {
+    latest().events.closed(1006);
+    vi.advanceTimersByTime(second);
+    latest().events.closed(1006);
+    connection.rest();
+    connection.open();
+    const tries = sockets.length;
+
+    latest().events.closed(1006);
+    vi.advanceTimersByTime(second);
+
+    expect(sockets).toHaveLength(tries + 1);
+  });
+});
+
+describe("trying to connect now", () => {
+  it("doesn't wait for the next try, and starts again from short waits", () => {
+    for (const wait of [1, 2, 4]) {
+      latest().events.closed(1006);
+      vi.advanceTimersByTime(wait * second);
+    }
+    latest().events.closed(1006);
+
+    connection.tryNow();
+    expect(sockets).toHaveLength(5);
+
+    latest().events.closed(1006);
+    vi.advanceTimersByTime(second);
+    expect(sockets).toHaveLength(6);
+  });
+
+  it("replaces a try that takes too long, but not one that just started", () => {
+    const stuck = latest();
+    connection.tryNow();
+    expect(sockets).toHaveLength(1);
+
+    vi.advanceTimersByTime(3 * second);
+    connection.tryNow();
+
+    expect(stuck.closed).toBe(true);
+    expect(sockets).toHaveLength(2);
+    latest().welcome();
+    expect(connection.state).toBe("open");
+  });
+
+  it("leaves a connection that's open as it is", () => {
+    latest().welcome();
+    vi.advanceTimersByTime(10 * second);
+
+    connection.tryNow();
+
+    expect(latest().closed).toBe(false);
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("does nothing once nobody is signed in", () => {
+    latest().events.closed(syncCloseCodes.signedOut);
+
+    connection.tryNow();
+
+    expect(connection.state).toBe("ended");
+    expect(sockets).toHaveLength(1);
+  });
 });
 
 describe("a daily limit", () => {
@@ -209,6 +296,15 @@ describe("a daily limit", () => {
     expect(sockets).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(sockets).toHaveLength(2);
+  });
+
+  it("is told of at once when it's reached after a rest", () => {
+    connection.rest();
+    connection.open();
+
+    latest().events.closed(syncCloseCodes.limitReached);
+
+    expect(connection.state).toBe("limited");
   });
 
   it("is still waited out when the connection is broken off meanwhile", () => {

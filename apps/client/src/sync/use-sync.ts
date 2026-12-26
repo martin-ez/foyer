@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { followNetwork } from "../frame/network";
-import { followSight } from "../frame/sight";
+import { followNetwork, isOnNetwork } from "../frame/network";
+import { followSight, isInSight } from "../frame/sight";
 import { wholePage } from "../frame/whole-page";
 import { deviceStorage, openSocket, uploadPicture } from "./on-device";
 import { Sync, type SyncOptions } from "./sync";
@@ -32,7 +32,11 @@ export function useSync(memberId: string, listeners: Partial<SyncListeners>): Sy
   useEffect(() => {
     sync.start();
     const hide = () => sync.setInSight(false);
-    const leaveSight = followSight((inSight) => sync.setInSight(inSight));
+    if (!isInSight()) hide();
+    const leaveSight = followSight((inSight) => {
+      sync.setInSight(inSight);
+      if (inSight && !isOnNetwork()) sync.breakOff();
+    });
     const leaveNetwork = followNetwork((isOnline) => {
       if (isOnline) sync.tryNow();
       else sync.breakOff();

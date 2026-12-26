@@ -68,8 +68,9 @@ export type SyncOptions = {
   onEnded?: () => void;
 };
 
-/** How long the app is out of sight before its connection rests, in milliseconds. */
-export const restAfter = 60_000;
+/** How long the app is out of sight before its connection rests, in milliseconds: sooner than phones
+ *  and iPads stop an app there, after which it can't close its connection any more. */
+export const restAfter = 3_000;
 
 const staysOpenFor = 10_000;
 
@@ -102,6 +103,7 @@ export class Sync {
   #writers = new Map<string, HeldLine>();
   #writersTimer: ReturnType<typeof setTimeout> | undefined;
   #restTimer: ReturnType<typeof setTimeout> | undefined;
+  #leftAt: number | null = null;
   #writing: Writing | null = null;
   #staysOpen: string | null = null;
   #closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -254,9 +256,11 @@ export class Sync {
     this.#publish();
   }
 
-  /** Tries to connect now, as when someone asks to, or the device is back on a network. */
+  /** Tries to connect now, as when someone asks to, or the device is back on a network, unless the
+   *  app is out of sight with nothing to send. */
   tryNow(): void {
-    this.#connection.open();
+    if (this.#leftAt !== null && this.#outbox.waiting().count === 0) return;
+    this.#connection.tryNow();
   }
 
   /** Gives up the connection now, as when the device is off every network, instead of once nothing
@@ -265,14 +269,19 @@ export class Sync {
     this.#connection.breakOff();
   }
 
-  /** Notes whether the app is in sight. Out of it, what's typed is saved at once, and after a while
-   *  with nothing left to send, the connection rests until the app is back. */
+  /** Notes whether the app is in sight. Out of it, what's typed is saved at once, and after a moment
+   *  with nothing left to send, the connection rests until the app is back. After longer than that,
+   *  it always comes back to a new connection, as the device may have cut the old one. */
   setInSight(inSight: boolean): void {
     clearTimeout(this.#restTimer);
     if (inSight) {
+      const wasAway = this.#leftAt !== null && Date.now() - this.#leftAt >= restAfter;
+      this.#leftAt = null;
+      if (wasAway) this.#connection.rest();
       this.#connection.open();
       return;
     }
+    this.#leftAt ??= Date.now();
     this.#writing?.save();
     this.#restTimer = setTimeout(() => {
       if (this.#outbox.waiting().count === 0) this.#connection.rest();
