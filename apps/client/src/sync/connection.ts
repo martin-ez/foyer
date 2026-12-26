@@ -38,6 +38,7 @@ const longestWait = 30 * second;
 const pingEvery = 30 * second;
 const longestSilence = 75 * second;
 const longestOpening = 15 * second;
+const usualOpening = 3 * second;
 
 /** Keeps a connection to the household open: opens it again whenever it's lost, waiting longer each
  *  time up to half a minute, and once a daily limit has passed. */
@@ -48,6 +49,7 @@ export class Connection {
   readonly #on: { received(message: Received): void; changed(state: ConnectionState): void };
   #socket: { send: Socket["send"]; abandon(): void } | null = null;
   #failures = 0;
+  #hasRested = false;
   #heardAt = 0;
   #timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -93,6 +95,15 @@ export class Connection {
     this.#timers.push(setTimeout(() => this.breakOff(), longestOpening));
   }
 
+  /** Tries to connect afresh, unless it's open or ended: in place of a try that takes longer than it
+   *  should, and with short waits again. */
+  tryNow(): void {
+    if (this.state === "open") return;
+    if (Date.now() - this.#heardAt >= usualOpening) this.#abandon();
+    this.#failures = 0;
+    this.open();
+  }
+
   /** Sends a message, or gives false while there's no connection. */
   send(message: Sent): boolean {
     if (this.state !== "open" || !this.#socket) return false;
@@ -104,14 +115,19 @@ export class Connection {
    *  close, and tries again as after any other loss. */
   breakOff(): void {
     if (!this.#socket) return;
+    this.#hasRested = false;
     this.#abandon();
     this.#lost(0);
   }
 
-  /** Closes the connection until it's opened again, as while the app is out of sight. */
+  /** Closes the connection until it's opened again, as while the app is out of sight. The first try
+   *  after that can fail without counting as lost, as a device's network can take a moment to be
+   *  back. */
   rest(): void {
     if (this.state === "ended") return;
     this.#abandon();
+    this.#failures = 0;
+    this.#hasRested = true;
     this.#become("opening");
   }
 
@@ -124,6 +140,7 @@ export class Connection {
   #received(data: Uint8Array): void {
     const { message } = fromBinary(HouseholdMessageSchema, data);
     if (message.case === "welcome") {
+      this.#hasRested = false;
       this.#clearTimers();
       this.#ping();
       this.#become("open");
@@ -148,9 +165,11 @@ export class Connection {
     const limited = code === syncCloseCodes.limitReached;
     const wait = limited ? untilLimitsLift(Date.now()) : (waits[this.#failures] ?? longestWait);
     const spread = Math.random() * (limited ? minute : wait / 4);
+    const isForgiven = this.#hasRested && !limited;
+    this.#hasRested = false;
     this.#failures += 1;
     this.#timers.push(setTimeout(() => this.open(), wait + spread));
-    this.#become(limited ? "limited" : "lost");
+    if (!isForgiven) this.#become(limited ? "limited" : "lost");
   }
 
   #ping(): void {

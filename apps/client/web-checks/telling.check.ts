@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
   menuOf,
@@ -103,3 +103,42 @@ test("the Offline sign shows as soon as the browser says it's offline", {
   await context.setOffline(false);
   await expect(sign).toBeHidden();
 });
+
+test("leaving the app closes its connection, and coming back opens it without the Offline sign", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const connectionIs = (state: string) =>
+    expect
+      .poll(() => page.evaluate(() => globalThis.foyerDocuments?.sync.state.connection), {
+        timeout: 10_000,
+        intervals: [100],
+      })
+      .toBe(state);
+  const states = await page.evaluateHandle(() => {
+    const sync = globalThis.foyerDocuments?.sync;
+    const seen: (string | undefined)[] = [];
+    sync?.subscribe(() => seen.push(sync.state.connection));
+    return seen;
+  });
+
+  await setInSight(page, false);
+  await connectionIs("opening");
+  await setInSight(page, true);
+  await connectionIs("open");
+
+  expect(await states.jsonValue()).not.toContain("lost");
+  await expect(page.getByRole("button", { name: "Offline", exact: true })).toBeHidden();
+});
+
+async function setInSight(page: Page, inSight: boolean) {
+  await page.evaluate(
+    (visibilityState) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: visibilityState,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    },
+    inSight ? "visible" : "hidden",
+  );
+}
