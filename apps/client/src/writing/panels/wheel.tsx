@@ -1,11 +1,25 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
-import { stylesFrom, useDesign } from "../../design/design";
+import {
+  type HostInstance,
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  View,
+} from "react-native";
+import {
+  type Design,
+  designWithNames,
+  OwnDesign,
+  stylesFrom,
+  useDesign,
+} from "../../design/design";
 import { wheelLook, wheelStops } from "../../design/wheel-look";
+import { useFitOnLine } from "../../design/whole-words";
 import { Words } from "../../design/words";
 
 const rowHeight = 32;
 const rowsInSight = 5;
+const besideWords = 16;
 const stopsAfter = 110;
 const leastRows = 130;
 
@@ -26,9 +40,11 @@ export function Wheel({
   isSet: boolean;
   onPick: (value: number) => void;
 }) {
-  const { grow } = useDesign();
+  const design = useDesign();
   const styles = useStyles();
-  const height = grow(rowHeight);
+  const room = useRef<HostInstance>(null);
+  const { fit, look } = useFitOnLine(room, values.map(words), "wheel", design.grow(besideWords));
+  const height = design.grow(rowHeight);
   const rounds = Math.max(3, Math.ceil(leastRows / values.length)) | 1;
   const middle = Math.floor(rounds / 2) * values.length;
   const chosen = Math.max(0, values.indexOf(value));
@@ -58,6 +74,8 @@ export function Wheel({
   };
   return (
     <View
+      ref={room}
+      onLayout={look}
       role="spinbutton"
       aria-label={label}
       aria-valuenow={value}
@@ -91,17 +109,19 @@ export function Wheel({
         style={[styles.rows, wheelLook.scroller]}
         contentContainerStyle={{ paddingVertical: height * Math.floor(rowsInSight / 2) }}
       >
-        {Array.from({ length: rounds * values.length }, (_, row) => (
-          <WheelRow
-            // biome-ignore lint/suspicious/noArrayIndexKey: a row is only its place on the wheel.
-            key={row}
-            words={words(values[row % values.length] ?? 0)}
-            away={Math.min(2, Math.abs(row - at))}
-            isSet={isSet}
-            row={row}
-            onPick={goTo}
-          />
-        ))}
+        <OwnDesign design={fit ? withNumbersOf(design, fit.size) : design}>
+          {Array.from({ length: rounds * values.length }, (_, row) => (
+            <WheelRow
+              // biome-ignore lint/suspicious/noArrayIndexKey: a row is only its place on the wheel.
+              key={row}
+              words={words(values[row % values.length] ?? 0)}
+              away={Math.min(2, Math.abs(row - at))}
+              isSet={isSet}
+              row={row}
+              onPick={goTo}
+            />
+          ))}
+        </OwnDesign>
       </ScrollView>
     </View>
   );
@@ -129,10 +149,11 @@ const WheelRow = memo(
     const styles = useStyles();
     const isMiddle = away === 0;
     return (
-      <Pressable tabIndex={-1} onPress={() => onPick(row)} style={wheelLook.row}>
+      <Pressable tabIndex={-1} onPress={() => onPick(row)} style={[styles.row, wheelLook.row]}>
         <Words
           kind={isMiddle ? "wheel" : "wheelBeside"}
           {...(isMiddle && !isSet ? { tone: "faint" } : {})}
+          numberOfLines={1}
           style={[styles.words, away > 1 && styles.outer]}
         >
           {words}
@@ -147,9 +168,16 @@ const WheelRow = memo(
     before.row === after.row,
 );
 
+function withNumbersOf(design: Design, size: number): Design {
+  const { wheel, wheelBeside } = design.text;
+  const beside = (Number(wheelBeside.fontSize) * size) / Number(wheel.fontSize);
+  return designWithNames(designWithNames(design, "wheel", size), "wheelBeside", beside);
+}
+
 const useStyles = stylesFrom(({ grow }) => ({
   wheel: { flex: 1, height: grow(rowHeight * rowsInSight) },
   rows: { flex: 1 },
+  row: { height: grow(rowHeight), justifyContent: "center" },
   words: { textAlign: "center" },
   outer: { opacity: 0.45 },
 }));

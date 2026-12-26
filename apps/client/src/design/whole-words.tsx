@@ -47,10 +47,8 @@ export function WholeWords({
  *  then cut short. How wide the line is can't depend on what's in it. */
 export function WordsOnLine({ words, kind, tone }: { words: string; kind: TextKind; tone?: Tone }) {
   const design = useDesign();
-  const set = design.text[kind];
   const line = useRef<HostInstance>(null);
-  const needs = useMemo(() => wholeLine(words, set), [words, set]);
-  const { fit, look } = useFitOf(line, needs, kind);
+  const { fit, look } = useFitOnLine(line, [words], kind);
   return (
     <View ref={line} onLayout={look}>
       <OwnDesign design={fit ? designWithNames(design, kind, fit.size) : design}>
@@ -72,6 +70,23 @@ export function useFit(
   aside = 0,
 ): { fit: Fit | null; look: () => void } {
   return useFitOf(room, useWidestWord(words, kind), kind, aside);
+}
+
+/** How each of `lines` is set to stay on one line in `room`, beside what takes `aside` of it, all in
+ *  letters of one size, or null while they do as they are. */
+export function useFitOnLine(
+  room: RefObject<HostInstance | null>,
+  lines: readonly string[],
+  kind: TextKind,
+  aside = 0,
+): { fit: Fit | null; look: () => void } {
+  const set = useDesign().text[kind];
+  const all = lines.join("\n");
+  const widest = useMemo(
+    () => Math.max(...all.split("\n").map((line) => wholeLine(line, set))),
+    [all, set],
+  );
+  return useFitOf(room, widest, kind, aside);
 }
 
 function useFitOf(
