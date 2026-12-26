@@ -298,6 +298,15 @@ describe("a daily limit", () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it("is told of at once when it's reached after a rest", () => {
+    connection.rest();
+    connection.open();
+
+    latest().events.closed(syncCloseCodes.limitReached);
+
+    expect(connection.state).toBe("limited");
+  });
+
   it("is still waited out when the connection is broken off meanwhile", () => {
     latest().events.closed(syncCloseCodes.limitReached);
 
