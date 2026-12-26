@@ -9,6 +9,7 @@ onFlowComplete:
 - tapOn: .*Nothing much until February.*
 - waitForAnimationToEnd
 - takeScreenshot: line-before-ipad
+- runScript: steps/connect-app.js
 - runScript:
     file: steps/add-above.js
     env:

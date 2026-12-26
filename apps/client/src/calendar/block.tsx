@@ -1,7 +1,7 @@
 import { memo, use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import type { Hue } from "../design/colours";
-import { stylesFrom, useDesign } from "../design/design";
+import { type Design, stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { BlockRing, OutsideArrow, outsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
@@ -68,7 +68,8 @@ export const BlockOf = memo(function BlockOf({
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
-  const { colours, grow, sizes, spacing } = useDesign();
+  const design = useDesign();
+  const { colours, grow, sizes, spacing } = design;
   const styles = useStyles();
   const isOpened = useIsOpened(id, place);
   const at: At = { paper, id, parentId, isTitle: false };
@@ -105,7 +106,7 @@ export const BlockOf = memo(function BlockOf({
         : {})}
       style={[
         styles.block,
-        small ? [clippedWhole, styles.small] : clipped,
+        clippedWhole,
         {
           top,
           height: isNamed ? undefined : height,
@@ -137,8 +138,8 @@ export const BlockOf = memo(function BlockOf({
         kind="atHour"
         isTyped={isNamed}
         isSaid
-        aside={task ? grow(tickWide) + spacing.close : 0}
-        style={[styles.flow, small && styles.smallFlow]}
+        aside={2 * besideWords(design) + (task ? grow(tickWide) + spacing.close : 0)}
+        style={[styles.flow, small ? styles.smallFlow : clippedWhole]}
       >
         {(shown) => (
           <>
@@ -208,7 +209,8 @@ export const EventBlock = memo(function EventBlock({
   isOpen: boolean;
   onOpen: (place: string) => void;
 }) {
-  const { grow, sizes, spacing } = useDesign();
+  const design = useDesign();
+  const { grow, sizes, spacing } = design;
   const styles = useStyles();
   const height = useTall(minutes);
   const small = height < sizes.shortBlock;
@@ -220,7 +222,7 @@ export const EventBlock = memo(function EventBlock({
       onPress={() => onOpen(place)}
       style={[
         styles.block,
-        small ? [clippedWhole, styles.small] : clipped,
+        clippedWhole,
         styles.onlyShown,
         { top, height, ...lies },
         overlaps && styles.over,
@@ -232,8 +234,8 @@ export const EventBlock = memo(function EventBlock({
         words={name || "No name"}
         kind="onlyShown"
         isSaid
-        aside={grow(outsideArrow) + spacing.close}
-        style={[styles.flow, small && styles.smallFlow]}
+        aside={2 * besideWords(design) + grow(outsideArrow) + spacing.close}
+        style={[styles.flow, small ? styles.smallFlow : clippedWhole]}
       >
         {(shown) => (
           <>
@@ -289,7 +291,6 @@ export function HeldBlock({
         small && styles.smallFlow,
         styles.held,
         clipped,
-        small && styles.small,
         { top, height, ...lies, borderColor: blockEdge, backgroundColor: block },
       ]}
     >
@@ -343,27 +344,35 @@ export function useBlockParts(id: string, place: string) {
   return { row, opens, name };
 }
 
+function besideWords({ spacing, lines }: Pick<Design, "spacing" | "lines">): number {
+  return spacing.besideBlock - lines.hair;
+}
+
 const outlined = { outlineStyle: "solid", outlineOffset: -1 } as const;
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   block: {
     position: "absolute",
-    paddingVertical: spacing.aboveBlock - lines.hair,
-    paddingHorizontal: spacing.besideBlock - lines.hair,
     borderWidth: lines.hair,
     borderRadius: radii.block,
     userSelect: "none",
   },
-  small: { paddingVertical: spacing.aboveShortBlock - lines.hair },
   flow: {
     height: "100%",
+    paddingVertical: spacing.aboveBlock - lines.hair,
+    paddingHorizontal: besideWords({ spacing, lines }),
     flexDirection: "column",
     flexWrap: "wrap",
     alignContent: "flex-start",
     columnGap: spacing.beside,
     pointerEvents: "box-none",
   },
-  smallFlow: { height: "auto", flexDirection: "row", columnGap: spacing.close },
+  smallFlow: {
+    height: "auto",
+    flexDirection: "row",
+    columnGap: spacing.close,
+    paddingVertical: spacing.aboveShortBlock - lines.hair,
+  },
   named: {
     zIndex: 1,
     userSelect: "auto",
