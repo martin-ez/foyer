@@ -64,8 +64,10 @@ export {
   changeRepeat,
   changesOneDate,
   changeTick,
+  changeTimes,
   changeWhen,
   skipDate,
+  timesAllDates,
 } from "./dating";
 export {
   type Clock,

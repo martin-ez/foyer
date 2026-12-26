@@ -1,5 +1,5 @@
 import { reset, runInDurableObject } from "cloudflare:test";
-import { newId } from "@foyer/shared";
+import { moveDate, newId } from "@foyer/shared";
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { type Item, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
@@ -361,6 +361,22 @@ describe("something that repeats", () => {
     expect(anas.dates("Yoga", "2055-01-12")).toEqual([
       "2054-12-28T17:00:00Z",
       "2055-01-11T17:00:00Z",
+    ]);
+  });
+
+  it("goes in on all its dates once one of them gets their first time", async () => {
+    const bins = { task: true, when: at("2054-12-28"), ...weekly("MO") };
+    const item = ana.items.get(await add(home, "Bins", bins));
+    if (!item) throw new Error("There are no bins.");
+    expect(anas.sees).toEqual([]);
+
+    const date = { occurrence: "2054-12-28", when: at("2054-12-28") };
+    await make(ana, ...moveDate(item, date, at("2054-12-28T20:00", "2054-12-28T20:20")));
+
+    expect(anas.dates("Bins", "2055-01-12")).toEqual([
+      "2054-12-28T19:00:00Z",
+      "2055-01-04T19:00:00Z",
+      "2055-01-11T19:00:00Z",
     ]);
   });
 

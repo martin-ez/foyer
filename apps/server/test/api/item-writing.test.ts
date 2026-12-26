@@ -478,6 +478,9 @@ describe("changing something that repeats", () => {
     expect(await refused({ ids: [milk?.id ?? ""], dating: { time: "09:00" } })).toBe(
       "“Milk” doesn't repeat, so it has no single dates.",
     );
+    expect(await refused({ dating: { time: "09:00" } })).toBe(
+      "“Bins” has no time on its other dates, so give them all the same one.",
+    );
     expect(await refused({ dating: { noDate: true } })).toContain("Skip it instead.");
     expect(await refused({ dating: { repeat: "FREQ=DAILY" } })).toContain("not for only one");
   });

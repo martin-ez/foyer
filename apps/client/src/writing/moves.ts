@@ -24,6 +24,7 @@ import {
   startingOn,
   stepRows,
   takeOut,
+  timesAllDates,
   usualLength,
   shownIn as whenShownIn,
 } from "@foyer/shared";
@@ -168,8 +169,8 @@ export class Moves {
   }
 
   /** Puts items on a day of the calendar: at an hour, for as long as they last or an hour long, or on
-   *  the day itself, without a time in its heading. Those that repeat go just this once, as a message
-   *  says. What leaves the page is in sight when the calendar names it where it went. */
+   *  the day itself, without a time in its heading. Those that repeat go just this once, but give all
+   *  their dates a first time. What leaves the page is in sight when the calendar names it there. */
   putOnDay(paper: Paper, ids: readonly string[], place: DayPlace): boolean {
     const now = clock.get();
     const moved = ids.flatMap((id) => {
@@ -191,14 +192,17 @@ export class Moves {
       return true;
     }
     const changes = moved.flatMap(({ item, date, when }) => {
-      if (date) return moveDate(item, date, when);
+      if (date) return moveDate(item, date, when, this.#view.historyOf(item.id).changed);
       return changeWhen({ is: "item", id: item.id, position: item.position, item }, when, null);
     });
     const words = movedWords(only.when, now);
     const theirs = moved.length > 1 ? words.replace(/^is/, "are") : words;
-    const once = moved.filter(({ item, date }) => date && changesOneDate(item)).length;
+    const repeating = moved.filter(({ item, date }) => date && changesOneDate(item));
+    const once = repeating.filter(({ item, date, when }) => {
+      return !timesAllDates(item, when) || dayOf(when.starts) !== date?.occurrence;
+    }).length;
     const said = `${this.#namesOf(movedIds)} ${theirs}${onceWords(once, moved.length)}`;
-    return this.#do(changes, said, { isInSight: () => once === 0 && isInSight() });
+    return this.#do(changes, said, { isInSight: () => repeating.length === 0 && isInSight() });
   }
 
   #datesToSkip(paper: Paper, ids: readonly string[]): Map<string, HeldDate> {

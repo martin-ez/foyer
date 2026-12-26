@@ -5,6 +5,7 @@ import {
   moveAll,
   moveDate,
   shownIn,
+  timesAllDates,
   type WhenValue,
 } from "@foyer/shared";
 import { dueWords } from "../budget/budget-words";
@@ -13,14 +14,14 @@ import type { Doing } from "../writing/moves";
 import { clock } from "./clock";
 import { endWords, movedWords } from "./date-words";
 import type { Household } from "./household";
-import { movedAllWords } from "./repeat-words";
+import { movedAllWords, timedAllWords } from "./repeat-words";
 
 /** A date of an item: the occurrence it is, and when that's on. */
 export type HeldDate = { id: string; occurrence: string; when: WhenValue };
 
 /** Moves one date of an item to `when`, or changes only when it `ends`. A message says so, with an
- *  Undo, unless it's `isInSight` there. That of something that repeats always shows, and offers to
- *  move all its dates. So does a bill's, which is due from then on by the day it moved to. */
+ *  Undo, unless it's `isInSight` there. It always shows for a bill, due by that day from then on,
+ *  and for what repeats, with an offer to move all its dates unless they only got its time. */
 export function moveOnCalendar(
   household: Household,
   doing: Doing,
@@ -31,7 +32,8 @@ export function moveOnCalendar(
   const view = household.view.get();
   const item = view.item(id);
   if (!item || isSameWhen(before, when)) return;
-  const done = doing.make(...moveDate(item, { occurrence, when: before }, when));
+  const { changed } = view.historyOf(id);
+  const done = doing.make(...moveDate(item, { occurrence, when: before }, when, changed));
   if (!done) return;
   const name = named(item.title || "No name");
   const moved = household.view.get().item(id) ?? item;
@@ -45,10 +47,17 @@ export function moveOnCalendar(
     if (!moved.budget && isInSight()) return messages.speak(`${name} ${words}`);
     return messages.sayAbout(done, `${name} ${words}`, undo);
   }
+  const timesAll = timesAllDates(item, when);
+  const now = timesAll
+    ? timedAllWords(moved, occurrence, when, clock.get())
+    : `${words}, just this once`;
+  if (timesAll && dayOf(when.starts) === occurrence) {
+    return messages.sayAbout(done, `${name} ${now}`, undo);
+  }
   const moveThemAll = () => {
-    const now = household.view.get();
-    const series = now.item(id);
-    const known = now.historyOf(id).changed ?? [];
+    const latest = household.view.get();
+    const series = latest.item(id);
+    const known = latest.historyOf(id).changed ?? [];
     const all = series ? doing.make(...moveAll(series, known, occurrence, when)) : null;
     if (!all) return;
     const after = household.view.get().item(id) ?? item;
@@ -57,12 +66,7 @@ export function moveOnCalendar(
       undo();
     });
   };
-  messages.sayAbout(
-    done,
-    `${name} ${words}, just this once`,
-    { title: "Move them all", go: moveThemAll },
-    undo,
-  );
+  messages.sayAbout(done, `${name} ${now}`, { title: "Move them all", go: moveThemAll }, undo);
 }
 
 function isOnDays(when: WhenValue): boolean {

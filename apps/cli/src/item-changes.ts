@@ -268,6 +268,10 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     changedSinceRead,
     badDate,
     {
+      when: "It gives a time to one date with --only, and the others have none",
+      whatToDo: "Leave out --only, so that they all get it.",
+    },
+    {
       when: "It isn't on the day that --only or --from says",
       whatToDo: "See its dates with foyer calendar month. foyer help repeats says how they work.",
     },
