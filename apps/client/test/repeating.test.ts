@@ -1,4 +1,4 @@
-import { newId, parseRepeat } from "@foyer/shared";
+import { newId, occurrencesBetween, parseRepeat } from "@foyer/shared";
 import { type Item, RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +125,87 @@ describe("something on a day's page", () => {
     messages.drop();
     device.editor.stop();
     expect(said()).toBeUndefined();
+  });
+});
+
+describe("giving something that repeats a time in its panel", () => {
+  const at = (time: string, until: string, day = today) => {
+    return { starts: `${day}T${time}`, ends: `${day}T${until}`, timeZone: "" };
+  };
+  const whens = (id: string) => {
+    const span = { from: today, to: "2027-01-05", timeZone: "UTC" };
+    const item = device.found(id);
+    const dates = item ? occurrencesBetween(item, device.view.historyOf(id), span) : [];
+    return dates.map(({ when }) => `${when.starts} ${when.ends.slice(11)}`.trim());
+  };
+  let bins: string;
+
+  beforeEach(() => {
+    bins = add("Bins", { task: true });
+    device.tap(page, bins);
+    device.editor.openPanel("date");
+    repeat("FREQ=WEEKLY;BYDAY=TU");
+  });
+
+  it("gives it to all its dates, with every turn of the wheels until it closes", () => {
+    device.editor.setWhen(at("20:00", "21:00"));
+    expect(said()).toBe("“Bins” is now every Tuesday, 20:00");
+    expect(messages.shown.get()?.offers).toEqual([]);
+    device.editor.setWhen(at("20:10", "21:10"));
+    device.editor.setWhen(at("20:10", "20:30"));
+
+    expect(said()).toBe("“Bins” is now every Tuesday, 20:10");
+    expect(whens(bins)).toEqual([
+      "2026-12-22T20:10 20:30",
+      "2026-12-29T20:10 20:30",
+      "2027-01-05T20:10 20:30",
+    ]);
+
+    device.editor.setWhen(on(today));
+    expect(whens(bins)).toEqual(["2026-12-22", "2026-12-29", "2027-01-05"]);
+  });
+
+  it("moves just one date to another day, and all of them keep their time", () => {
+    device.editor.setWhen(at("20:00", "21:00"));
+    device.editor.setWhen(at("20:00", "21:00", "2026-12-23"));
+
+    expect(said()).toBe("“Bins” is tomorrow, 20:00, just this once");
+    device.editor.setWhen(at("20:30", "21:30", "2026-12-23"));
+    expect(said()).toBe("“Bins” is tomorrow, just this once, and now always at 20:30");
+    expect(whens(bins)).toEqual([
+      "2026-12-23T20:30 21:30",
+      "2026-12-29T20:30 21:30",
+      "2027-01-05T20:30 21:30",
+    ]);
+
+    messages.take();
+    expect(whens(bins)).toEqual(["2026-12-23T20:30 21:30", "2026-12-30T20:30 21:30"]);
+  });
+
+  it("changes the time of one date when the panel opens again", () => {
+    device.editor.setWhen(at("20:00", "21:00"));
+    device.editor.closePanel();
+    device.editor.openPanel("date");
+
+    device.editor.setWhen(at("19:00", "20:00"));
+
+    expect(said()).toBe("“Bins” is today, 19:00, just this once");
+    expect(messages.shown.get()?.offers.map(({ title }) => title)).toEqual(["Move them all"]);
+    expect(whens(bins)).toEqual([
+      "2026-12-22T19:00 20:00",
+      "2026-12-29T20:00 21:00",
+      "2027-01-05T20:00 21:00",
+    ]);
+  });
+
+  it("goes from all its dates with one Undo for each turn", () => {
+    device.editor.setWhen(at("20:00", "21:00"));
+    device.editor.setWhen(at("20:00", "20:20"));
+
+    device.editor.takeBack();
+    expect(whens(bins)[1]).toBe("2026-12-29T20:00 21:00");
+    device.editor.takeBack();
+    expect(whens(bins)[1]).toBe("2026-12-29");
   });
 });
 

@@ -196,6 +196,23 @@ describe("moving a date", () => {
       { case: "itemSetRepeat", value: { repeat: "FREQ=WEEKLY;BYDAY=TH" } },
     ]);
   });
+
+  it("gives all the dates their first time, on the days they moved to", () => {
+    const { id, repeat, repeatFrom } = swimming;
+    const bins = create(ItemSchema, { id, repeat, repeatFrom, when: days("2026-12-01") });
+    const other = { occurrence: "2026-12-29", when: days("2026-12-30"), skipped: false };
+    const timed = at("2026-12-22T20:00", "2026-12-22T20:20");
+
+    const changes = moveDate(bins, { occurrence, when: days(occurrence) }, timed, [other]);
+
+    expect(changes).toMatchObject([
+      {
+        case: "occurrenceSet",
+        value: { occurrence: "2026-12-29", when: at("2026-12-30T20:00", "2026-12-30T20:20") },
+      },
+      { case: "itemSetWhen", value: { when: at("2026-12-01T20:00", "2026-12-01T20:20") } },
+    ]);
+  });
 });
 
 describe("moving a bill's date", () => {

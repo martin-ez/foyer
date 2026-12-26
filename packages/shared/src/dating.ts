@@ -2,17 +2,23 @@ import { type ChangeValue, change, type DocumentRow, turnIntoItem } from "./acti
 import { changeDue } from "./budget-actions";
 import { type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
-import { dayOf, movedTo, type WhenValue } from "./item";
+import { dayOf, hasTime, movedTo, type WhenValue } from "./item";
 import { onceRepeating, type Repeating } from "./repeating";
-import { type OccurrenceValue, repeatsFromTick, type SeriesHistory } from "./series";
+import {
+  type ChangedDate,
+  type OccurrenceValue,
+  repeatsFromTick,
+  type SeriesHistory,
+} from "./series";
 
-/** Changes when a row of a document is, or takes its date away for null. A line of text becomes an
- *  item on that date. Something that repeats changes only the date it's on now, `current`, and stops
- *  repeating without one, but a budget item keeps a date, and is due on the new one from then on. */
+/** Changes when a row is, or takes its date away for null. A line of text becomes an item. What
+ *  repeats changes only the date it's on now, `current`, unless that `timesAllDates`, and stops
+ *  repeating without one. A budget item keeps a date, and is due on the new one from then on. */
 export function changeWhen(
   row: DocumentRow,
   when: WhenValue | null,
   current: OccurrenceValue | null,
+  changed: Iterable<ChangedDate> = [],
 ): ChangeValue[] {
   if (row.is === "line") {
     return when ? [...turnIntoItem(row.line, false), setsWhen(row.id, when)] : [];
@@ -27,10 +33,40 @@ export function changeWhen(
     return item.when ? [...stops, setsWhen(item.id, null)] : stops;
   }
   if (!current || !changesOneDate(item)) return [setsWhen(item.id, when)];
+  if (timesAllDates(item, when)) return changeTimes(item, when, current, changed);
   const { occurrence } = current;
   const usual = item.when && movedTo(item.when, occurrence);
-  const value = { itemId: item.id, occurrence, ...(usual && isSame(usual, when) ? {} : { when }) };
-  return [change({ case: "occurrenceSet", value })];
+  return [setsDate(item.id, occurrence, usual && isSame(usual, when) ? null : when)];
+}
+
+/** Whether changing when one date of an item is to `when` gives all its dates a time: it repeats, and
+ *  has none so far. */
+export function timesAllDates(item: Item, when: WhenValue): boolean {
+  return changesOneDate(item) && !!item.when && !hasTime(item.when) && hasTime(when);
+}
+
+/** Gives all the dates of something that repeats the times that `when` gives the one it's on now,
+ *  `current`. Only that one goes to another day with it. Those that moved to another day before stay
+ *  there, and those that got times of their own keep them. */
+export function changeTimes(
+  { id, when: usual }: Item,
+  when: WhenValue,
+  { occurrence, when: before }: OccurrenceValue,
+  changed: Iterable<ChangedDate>,
+): ChangeValue[] {
+  if (!usual) return [setsWhen(id, when)];
+  const changes: ChangeValue[] = [];
+  const isOnItsDay = dayOf(when.starts) === occurrence;
+  if (!isOnItsDay) changes.push(setsDate(id, occurrence, when));
+  else if (!isSame(before, movedTo(usual, occurrence))) {
+    changes.push(setsDate(id, occurrence, null));
+  }
+  for (const { occurrence: other, when: moved } of changed) {
+    if (other === occurrence || !moved) continue;
+    const day = dayOf(moved.starts);
+    if (isSame(moved, movedTo(usual, day))) changes.push(setsDate(id, other, movedTo(when, day)));
+  }
+  return [...changes, setsWhen(id, movedTo(when, dayOf(usual.starts)))];
 }
 
 /** Whether changing when something is changes one of its dates and leaves the others, which it never
@@ -99,6 +135,11 @@ function isSame(one: WhenValue, other: WhenValue): boolean {
 
 function setsWhen(itemId: string, when: WhenValue | null): ChangeValue {
   return change({ case: "itemSetWhen", value: { itemId, ...(when ? { when } : {}) } });
+}
+
+function setsDate(itemId: string, occurrence: string, when: WhenValue | null): ChangeValue {
+  const value = { itemId, occurrence, ...(when ? { when } : {}) };
+  return change({ case: "occurrenceSet", value });
 }
 
 function setsRepeat(itemId: string, repeat: string, repeatFrom: RepeatFrom): ChangeValue {

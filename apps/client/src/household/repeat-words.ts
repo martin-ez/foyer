@@ -22,8 +22,16 @@ import {
   type Weekday,
   type WhenValue,
   weekdayNames,
+  withoutTime,
 } from "@foyer/shared";
-import { countWords, dateWords, timeWords, weekdayOf, whenInSentence } from "./date-words";
+import {
+  countWords,
+  dateWords,
+  movedWords,
+  timeWords,
+  weekdayOf,
+  whenInSentence,
+} from "./date-words";
 import type { Clock } from "./view";
 
 /** When a rule ends, to follow its other words: ", until 21 Mar", ", 10 times", or nothing. */
@@ -94,6 +102,21 @@ export function movedAllWords(item: SeriesItem, when: WhenValue, clock: Clock): 
   const time = timeWords(timeOf(shownIn(when, clock.timeZone).starts));
   if (/^every [A-Z]/.test(words)) return `is now ${words}${time && `, ${time}`}`;
   return `is now ${words}, from ${whenInSentence(when, clock)}`;
+}
+
+/** What became of something once `when` gave all its dates the time of one of them, to follow its
+ *  name: "is now every Monday, 20:00", or when that one went to another day with it, "is on Thu 24
+ *  Dec, just this once, and now always at 20:00". */
+export function timedAllWords(
+  item: SeriesItem,
+  occurrence: string,
+  when: WhenValue,
+  clock: Clock,
+): string {
+  if (dayOf(when.starts) === occurrence) return movedAllWords(item, when, clock);
+  const time = timeWords(timeOf(shownIn(when, clock.timeZone).starts));
+  const goes = `${movedWords(withoutTime(when), clock)}, just this once`;
+  return time ? `${goes}, and now always at ${time}` : goes;
 }
 
 /** Words with a capital first, to stand on their own. */

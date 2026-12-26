@@ -11,6 +11,7 @@ import {
   changeRepeat,
   changesOneDate,
   changeTick,
+  changeTimes,
   changeWhen,
   type DocumentRow,
   dayOf,
@@ -29,6 +30,7 @@ import {
   moveToSpace,
   newId,
   newRow,
+  type OccurrenceValue,
   occurrencesBetween,
   openLine,
   placeAfter,
@@ -42,6 +44,7 @@ import {
   textLimit,
   textOf,
   timeOf,
+  timesAllDates,
   titleAndAmount,
   turnRow,
   turnsIntoText,
@@ -64,6 +67,7 @@ import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
 import { type Household, offlineBudgetWords } from "../household/household";
 import { linkedName, spaceName } from "../household/item-facts";
+import { timedAllWords } from "../household/repeat-words";
 import type { HouseholdView } from "../household/view";
 import type { Photos } from "../pictures/photos";
 import { Pictures } from "../pictures/pictures";
@@ -178,6 +182,7 @@ export class Editor {
   #newSpace: NewSpace | null = null;
   #nameBefore = "";
   #redated: Redated | null = null;
+  #timing: string | null = null;
   #addsOn: string | null = null;
   #justAdded: string | null = null;
   #slashLeft = false;
@@ -644,7 +649,9 @@ export class Editor {
     if (this.#make(...changes)) this.#goOnAs(on.id);
   }
 
-  /** Changes when what someone is on is, or takes its date away. */
+  /** Changes when what someone is on is, or takes its date away. Something that repeats changes on one
+   *  date, but for its first time, which all its dates get, with what else its panel sets about that
+   *  time until it closes: its wheels give the hour, the minutes and the length one by one. */
   setWhen(when: WhenValue | null) {
     const on = this.on.get();
     const row = this.#rowOrTitle();
@@ -652,15 +659,27 @@ export class Editor {
     const item = row.is === "item" ? row.item : null;
     const { timeZone, today } = clock.get();
     const current = item ? this.#view.currentOf(item, { today, timeZone }) : null;
-    if (!this.#redate(on, changeWhen(row, when, current))) return;
+    const { changed = [] } = item ? this.#view.historyOf(item.id) : {};
+    const timesAll = item && when && current && this.#timesAll(item, when, current);
+    const changes = timesAll
+      ? changeTimes(item, when, current, changed)
+      : changeWhen(row, when, current);
+    if (!this.#redate(on, changes)) return;
+    if (timesAll) this.#timing = item.id;
     if (this.#stopsOffItsHour(on, when)) return;
     if (!item || !when || !current || !changesOneDate(item)) return;
-    const { changed = [] } = this.#view.historyOf(item.id);
-    const words = `${named(item.title || "No name")} ${movedWords(when, { today, timeZone })}`;
-    messages.sayAbout(this.lastDoneTo(item.id), `${words}, just this once`, {
+    const { occurrence } = current;
+    const words = timesAll
+      ? timedAllWords(item, occurrence, when, { today, timeZone })
+      : `${movedWords(when, { today, timeZone })}, just this once`;
+    const said = `${named(item.title || "No name")} ${words}`;
+    if (timesAll && dayOf(when.starts) === occurrence) {
+      return messages.sayAbout(this.lastDoneTo(item.id), said);
+    }
+    messages.sayAbout(this.lastDoneTo(item.id), said, {
       title: "Move them all",
       go: () => {
-        const isMade = this.#make(...moveAll(item, changed, current.occurrence, when));
+        const isMade = this.#make(...moveAll(item, changed, occurrence, when));
         if (isMade) this.#noteRedated(item.id);
       },
     });
@@ -765,6 +784,7 @@ export class Editor {
     if (panel === "date" && !this.item()) {
       this.setWhen({ starts: clock.get().today, ends: "", timeZone: "" });
     }
+    this.#timing = null;
     this.openInPanel.set({});
     const now = this.on.get();
     if (now) this.on.set({ ...now, panel, typing: false });
@@ -2019,6 +2039,12 @@ export class Editor {
     if (changes.length > 0) this.#noteRedated(on.id);
     this.#goOnAs(on.id);
     return true;
+  }
+
+  #timesAll(item: Item, when: WhenValue, current: OccurrenceValue): boolean {
+    if (timesAllDates(item, when)) return true;
+    const isTiming = this.#timing === item.id && changesOneDate(item);
+    return isTiming && dayOf(when.starts) === dayOf(current.when.starts);
   }
 
   #noteRedated(id: string) {

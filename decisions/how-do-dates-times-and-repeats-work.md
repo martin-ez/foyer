@@ -1,5 +1,5 @@
 # How do dates, times and repeats work?
-Decided in #24, #59, #1032, #1033, #1037, #1040, #1274, #1399 and #1400
+Decided in #24, #59, #1032, #1033, #1037, #1040, #1274, #1399, #1400 and #1489
 
 **Applies when:** storing, sending, showing or asking for a day, a time or a repeat, changing one date of something that repeats, or working out what "today" is.
 
@@ -15,6 +15,7 @@ Decided in #24, #59, #1032, #1033, #1037, #1040, #1274, #1399 and #1400
   - It comes daily, weekly, monthly or yearly, each every N, and ends never, after a day or after a number of dates. The household refuses a rule Foyer can't count, a rule on something without a date other than a Budget's, and taking the date off something that repeats.
   - **On the 29th, 30th or 31st,** a repeat made in Foyer uses a shorter month's last day, with a rule such as `BYMONTHDAY=28,29,30,31;BYSETPOS=-1`, since Google skips the month for `BYMONTHDAY=31`. A series made in Google keeps Google's rule, and skips it.
   - **It moves on** by the clock, once the last day of a date is over, or for a task, when it's ticked (`how-do-tasks-work.md`). The tasks inside it open again when it does.
+- **A time given to something that repeats without one goes to all its dates,** in the date panel, by hand on the calendar and from programs. So does what the panel sets about that time until it closes, such as how long it lasts. Once they have a time, changing it for one date changes that date alone, as moving it does.
 - **One date of something that repeats** can change without the others. The app moves or skips one date (`how-do-today-and-the-calendar-work.md`). The rest is for programs and Google Calendar.
   - **Moved, skipped or put back,** it's a row, `Occurrence {item_id, occurrence, when, skipped}`, named by the day the rule falls on. The change to it made last wins.
   - **Renamed or written in,** it becomes an item of its own, which keeps the item it's from in `series_id` and its day in `occurrence`. The series skips that day, and the item can't repeat. It outlives the series.
@@ -26,6 +27,7 @@ Decided in #24, #59, #1032, #1033, #1037, #1040, #1274, #1399 and #1400
 - Google Calendar uses RRULEs, so Foyer has one way to describe repeats. What's set for the 31st should still happen in shorter months.
 - Most things repeat in one of a few ways, which stay one tap away. The next dates show a wrong custom rule before it matters.
 - As one item, a chore that repeats keeps lists short.
+- A chore that's given a time, such as bins at 20:00, is at that time every week. With the time on one date only, the others had none, and Google Calendar, which takes a series by its own time, showed none of them.
 - Moving and skipping are what one date needs most. Renaming one date in the app would make every page opened from the calendar ask whether it's for that date or for all of them.
 
 **Rejected:**
@@ -34,4 +36,5 @@ Decided in #24, #59, #1032, #1033, #1037, #1040, #1274, #1399 and #1400
 - The system's own time picker: it opens over the line, and can't say how long something lasts.
 - An item for each date: lists fill with copies.
 - Foyer's own fields for repeats: a second way to describe them, next to Google's.
+- A first time for one date only, with a message that offers it to them all: the message is easy to miss (#1489).
 - Changing the later ones, or renaming one date, in the app: rarer, and both can be done in Google Calendar.

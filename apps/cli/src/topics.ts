@@ -102,7 +102,7 @@ To make something repeat, give --repeat an iCalendar rule: "FREQ=DAILY", "FREQ=W
 To change something that repeats:
 
 - foyer item set and its id changes all its dates.
-- With --only and a day, it changes the one date that's on that day. If more than the date changes, such as its title, that date becomes an item of its own.
+- With --only and a day, it changes the one date that's on that day. If more than the date changes, such as its title, that date becomes an item of its own. When it repeats without a time, one date can't get a time by itself.
 - With --from and a day, it changes that date and all later ones. They become another item, whose id the answer gives, and the earlier dates stay as they were.
 - foyer item skip with --only leaves one date out, and foyer item delete drops them all.
 

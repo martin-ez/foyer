@@ -1,5 +1,5 @@
 # How do Today and the calendar work?
-Decided in #1033, #1043, #1252, #1392, #1400 and #1426
+Decided in #1033, #1043, #1252, #1392, #1400, #1426 and #1489
 
 **Applies when:** changing what Today or the calendar shows or in what order, or making or moving something there.
 
@@ -10,7 +10,7 @@ Decided in #1033, #1043, #1252, #1392, #1400 and #1426
 - **On a phone, the week is three days** by their hours, as on an upright iPad while something is open beside the calendar. The phone turns by three days, and that iPad by a whole week.
 - **Tapping an hour starts something there,** on the hour or half hour and an hour long, to name in place. Holding something moves it in steps of 15 minutes, its lower edge changes how long it lasts, and carrying it over the edge of a phone's screen goes on to the days past it. A message says where it went only when the calendar doesn't name it there, such as a task that's now one of a day's "3 to do" (`when-does-foyer-show-a-message.md`).
 - **Holding a line of Today or of a day's list chooses it,** on every screen, and tapping others chooses them too. A bar moves them to a space, gives them another day or deletes them. Holding a line and dragging it takes it out to a space. The list can't be reordered.
-- **Moving something that repeats moves that date alone,** and a message offers to move them all. A bill, and a task that repeats from the day it's ticked, move with all their dates to come.
+- **Moving something that repeats moves that date alone,** and a message offers to move them all. A bill, and a task that repeats from the day it's ticked, move with all their dates to come. Something without a time that's moved to an hour gives that time to all its dates (`how-do-dates-times-and-repeats-work.md`).
 - **Deleting something that repeats from Today or a day's list skips that date alone,** and a message offers to delete them all. A repeating task goes on to its next date without a tick. A bill, and a task that repeats from the day it's ticked, are deleted whole.
 - **A page opened from one date,** on Today, a day or the calendar, can skip it from its menu, above Delete, which deletes them all. Opened from its space, a link or Search, a page has no date to skip.
 - **Adding from Today or a day** makes a task for that day, in the person's Inbox until they pick a space.

@@ -13,6 +13,7 @@ import {
   skipDate,
   startingAt,
   startingOn,
+  timesAllDates,
   type WhenValue,
   whenProblem,
   withoutTime,
@@ -49,6 +50,30 @@ const plain = (changes: ChangeValue[]) =>
     return [kind, { ...rest, when }];
   });
 
+describe("whether a time for one date goes to all of them", () => {
+  const goesToAll = (values: Partial<Item>, when = at(`${today}T20:00`)) => {
+    const row = weekly(values);
+    return row.is === "item" && timesAllDates(row.item, when);
+  };
+  const timed = create(ItemSchema, { when: at("2026-12-01T18:00") }).when as NonNullable<
+    Item["when"]
+  >;
+
+  it("does when it repeats and has none", () => {
+    expect(goesToAll({})).toBe(true);
+  });
+
+  it("doesn't when there's no time to give, or they have one", () => {
+    expect(goesToAll({}, at("2026-12-23"))).toBe(false);
+    expect(goesToAll({ when: timed })).toBe(false);
+  });
+
+  it("doesn't when it has no other dates of its own to give it to", () => {
+    expect(goesToAll({ repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED })).toBe(false);
+    expect(goesToAll({ task: true, repeatFrom: RepeatFrom.TICK })).toBe(false);
+  });
+});
+
 describe("changing when a row is", () => {
   it("makes a line of text an item on that day, and does nothing to one without", () => {
     expect(changeWhen(textRow("Trip. Book the train"), at(today), null)).toMatchObject([
@@ -77,6 +102,51 @@ describe("changing when a row is", () => {
     const moved = { occurrence: today, when: at("2026-12-23") };
     expect(plain(changeWhen(weekly(), at(today), moved))).toEqual([
       ["occurrenceSet", { itemId: "a", occurrence: today, skipped: false }],
+    ]);
+  });
+
+  const evening = (day: string) => at(`${day}T20:00`, `${day}T20:20`);
+  const toAll = ["itemSetWhen", { itemId: "a", when: evening("2026-12-01") }];
+  const ofDate = (occurrence: string, when?: WhenValue) => [
+    "occurrenceSet",
+    { itemId: "a", occurrence, skipped: false, ...(when ? { when } : {}) },
+  ];
+
+  it("gives all its dates a time when one gets its first", () => {
+    expect(plain(changeWhen(weekly(), evening(today), current))).toEqual([toAll]);
+  });
+
+  it("gives them all the time when the one that gets it goes to another day, alone", () => {
+    const wednesday = evening("2026-12-23");
+    expect(plain(changeWhen(weekly(), wednesday, current))).toEqual([
+      ofDate(today, wednesday),
+      toAll,
+    ]);
+    const moved = { occurrence: today, when: at("2026-12-23") };
+    expect(plain(changeWhen(weekly(), wednesday, moved))).toEqual([
+      ofDate(today, wednesday),
+      toAll,
+    ]);
+    expect(plain(changeWhen(weekly(), evening(today), moved))).toEqual([ofDate(today), toAll]);
+  });
+
+  it("gives the time to dates on another day too, but not to one with a time of its own", () => {
+    const changed = [
+      { occurrence: "2026-12-29", when: at("2026-12-30"), skipped: false },
+      { occurrence: "2027-01-05", when: at("2027-01-05T09:00"), skipped: false },
+      { occurrence: "2027-01-12", skipped: true },
+    ];
+    expect(plain(changeWhen(weekly(), evening(today), current, changed))).toEqual([
+      ofDate("2026-12-29", evening("2026-12-30")),
+      toAll,
+    ]);
+  });
+
+  it("changes the time of only one date once they have one", () => {
+    const timed = weekly({ when: evening("2026-12-01") as NonNullable<Item["when"]> });
+    const [was, later] = [evening(today), at(`${today}T21:00`, `${today}T21:20`)];
+    expect(plain(changeWhen(timed, later, { occurrence: today, when: was }))).toEqual([
+      ofDate(today, later),
     ]);
   });
 
