@@ -469,8 +469,9 @@ export class Editor {
     return { paper, parentId, rowId: id, aboveId: above?.id ?? null };
   }
 
-  /** Adds a picture's line, as part of what someone did when `done` was the last thing. Gives null
-   *  when the document it goes in has gone. */
+  /** Adds a picture's line, as part of what someone did when `done` was the last thing. Someone
+   *  typing goes on, unless the picture takes the place of the empty line they're in. Gives null when
+   *  the document it goes in has gone. */
   addPicture(
     spot: Spot,
     files: PictureFiles,
@@ -479,7 +480,10 @@ export class Editor {
   ): { id: string; done: Done } | null {
     const { paper, parentId, rowId } = spot;
     const on = this.on.get();
-    if (on && on.id === rowId && !on.isTitle) this.#leaveToPicture(on);
+    if (on && on.id === rowId && !on.isTitle) {
+      if (on.text === "" && !this.#isPicture(on)) this.#leaveToPicture(on);
+      else this.#household.act(() => this.#writing?.save());
+    }
     if (!this.#view.item(parentId)) return null;
     if (this.#household.isArchived(parentId)) {
       this.sayWhyNot(parentId);
@@ -496,6 +500,17 @@ export class Editor {
     paper.noteTyped(id);
     this.#changedPages.add(paper.id);
     return made.done && { id, done: made.done };
+  }
+
+  /** Notes that the photos someone picked for a page have come, or can't. When none is on its way
+   *  any more, a page they left meanwhile with nothing in it goes the way of any other. */
+  photosCame(pageId: string) {
+    whenStill(() => {
+      if (this.#stays(pageId)) return;
+      if (this.#newSpace?.id === pageId) this.#dropNewSpace();
+      else if (this.#opened?.id === pageId) this.#dropOpened();
+      else if (this.#changedPages.has(pageId)) this.#leavePage(pageId);
+    });
   }
 
   /** Starts typing in a picture's caption, unless someone is typing elsewhere or has left its
@@ -779,7 +794,8 @@ export class Editor {
   /** Makes a space, whose page opens waiting for its name. */
   addSpace() {
     this.stop();
-    this.#dropNewSpace();
+    if (this.#newSpace && this.pictures.coming.areFor(this.#newSpace.id)) this.#makeSpace();
+    else this.#dropNewSpace();
     const space = startSpace(this.#view);
     this.#newSpace = space;
     this.#showDrafts();
@@ -895,6 +911,7 @@ export class Editor {
       return;
     }
     if (!this.canWrite(id)) return this.sayWhyNot(id);
+    this.#keepAwaited();
     const { id: rowId, changes } = openLine(row.line);
     const { rows: before } = this.#view;
     this.#opened = { id, changes: changes.slice(0, -1) };
@@ -931,12 +948,13 @@ export class Editor {
     waiting.goes(paper);
   }
 
-  /** Notes that someone left a page. One they left with nothing in it is text again. */
+  /** Notes that someone left a page. One they left with nothing in it is text again, unless a photo
+   *  is on its way to it. */
   left(paper: Paper) {
     this.#papers.delete(paper);
     if (this.on.get()?.paper === paper) this.stop();
     const item = this.#view.item(paper.id);
-    if (!item || item.space || item.budget || !this.#changedPages.delete(paper.id)) return;
+    if (!item || item.space || item.budget || !this.#changedPages.has(item.id)) return;
     whenStill(() => this.#leavePage(item.id));
   }
 
@@ -991,7 +1009,12 @@ export class Editor {
       if (this.#isOpen(id)) this.#changedPages.add(id);
       return this.#leavePage(id);
     }
+    if (this.pictures.coming.areFor(id)) {
+      this.#changedPages.add(id);
+      return;
+    }
     if (this.#isOpen(id)) {
+      this.#keepAwaited();
       this.#opened = { id, changes: openLine(was.line).changes.slice(0, -1) };
       this.#showDrafts();
     }
@@ -1003,7 +1026,8 @@ export class Editor {
 
   #leavePage(id: string) {
     const item = this.#view.item(id);
-    if (!item || this.#isOpen(id) || this.on.get()?.id === id) return;
+    if (!item || this.#stays(id) || this.on.get()?.id === id) return;
+    this.#changedPages.delete(id);
     const rows = this.#rowsIn(item.parentId);
     if (!rows.some((row) => row.id === id)) return;
     const { changes } = this.#openedLines.lineOf(id, this.#view.rows) ?? {};
@@ -1054,7 +1078,8 @@ export class Editor {
   }
 
   #holds(itemId: string) {
-    return holdsOf(this.#view.rows, itemId);
+    const holds = holdsOf(this.#view.rows, itemId);
+    return { ...holds, rows: holds.rows || this.pictures.coming.areFor(itemId) };
   }
 
   #isDraft(id: string): boolean {
@@ -1067,6 +1092,10 @@ export class Editor {
 
   #isOpen(id: string): boolean {
     return this.#places.place.get().trail.some((step) => step.id === id);
+  }
+
+  #stays(id: string): boolean {
+    return this.#isOpen(id) || this.pictures.coming.areFor(id);
   }
 
   #storedAt({ id }: At, { rows } = this.#view): string {
@@ -1301,7 +1330,6 @@ export class Editor {
   }
 
   #leaveToPicture(on: On) {
-    if (on.text !== "") return this.stop();
     if (this.#isDraft(on.id)) this.#dropNewRow();
     this.#household.act(() => this.#writing?.leave());
     this.#writing = null;
@@ -1426,9 +1454,21 @@ export class Editor {
     this.#opened = null;
     if (this.#household.make(...opened.changes)) {
       this.#changedPages.add(opened.id);
-      this.#writing = this.#write(opened.id);
+      if (this.on.get()?.id === opened.id) this.#writing = this.#write(opened.id);
     } else this.#opened = opened;
     this.#showDrafts();
+  }
+
+  #keepAwaited() {
+    if (this.#opened && this.pictures.coming.areFor(this.#opened.id)) this.#keepOpened();
+  }
+
+  #dropOpened() {
+    const opened = this.#opened;
+    if (!opened) return;
+    this.#opened = null;
+    this.#showDrafts();
+    if (this.on.get()?.id === opened.id) this.#goOnAs(opened.id);
   }
 
   #commit(text: string) {
@@ -1953,11 +1993,12 @@ export class Editor {
     if (id === null || (!wrote && !draft) || !rows.some((row) => row.id === id)) return;
     if (this.#opened?.id === id) return;
     const isOpen = this.#isOpen(id);
-    if (isOpen) this.#changedPages.add(id);
+    const stays = this.#stays(id);
+    if (stays) this.#changedPages.add(id);
     const was = this.#openedLines.lineOf(id, this.#view.rows);
     if (was) {
       const isNext = next !== null && was.changes.some((each) => buildsOn(each, new Set([next])));
-      if (!isOpen && !isNext) this.#follow(...was.changes);
+      if (!stays && !isNext) this.#follow(...was.changes);
       return;
     }
     const changes = leaveRow(rows, id, this.#made, this.#holds(id)).filter(
@@ -2137,16 +2178,13 @@ export class Editor {
     const space = this.#newSpace;
     if (space && !this.#isOpen(space.id)) {
       whenStill(() => {
-        if (this.#newSpace?.id === space.id && !this.#isOpen(space.id)) this.#dropNewSpace();
+        if (this.#newSpace?.id === space.id && !this.#stays(space.id)) this.#dropNewSpace();
       });
     }
     const opened = this.#opened;
     if (!opened || trail.some(({ id }) => id === opened.id)) return;
     whenStill(() => {
-      if (this.#opened !== opened || this.#isOpen(opened.id)) return;
-      this.#opened = null;
-      this.#showDrafts();
-      if (this.on.get()?.id === opened.id) this.#goOnAs(opened.id);
+      if (this.#opened === opened && !this.#stays(opened.id)) this.#dropOpened();
     });
   }
 }
