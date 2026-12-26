@@ -10,7 +10,7 @@ expo_server="http://localhost:${RCT_METRO_PORT:-8081}"
 
 fail() {
   echo "$1" >&2
-  echo "docs/development.md explains how to run the iPad app on the simulator." >&2
+  echo "apps/client/ios-checks/README.md explains how to run the iPad app on the simulator." >&2
   exit 1
 }
 

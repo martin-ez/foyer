@@ -1,7 +1,7 @@
 # How is the household's data backed up?
 Decided in #56, #1035, #1059 and #1130
 
-**Applies when:** adding or changing what the household stores, adding a storage change, changing the household's alarm, or restoring the household. The steps are in `docs/deploying.md`.
+**Applies when:** adding or changing what the household stores, adding a storage change, changing the household's alarm, or restoring the household. The steps are in `apps/server/README.md`.
 
 **Answer:**
 - **Rollback, 30 days:** the household can go back to any moment in the last 30 days, with Cloudflare's point-in-time recovery for Durable Objects, which needs nothing turned on.

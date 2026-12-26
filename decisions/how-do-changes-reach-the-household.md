@@ -1,7 +1,7 @@
 # How do changes reach the household, and how is a branch previewed?
 Decided in #11, #55, #747 and #1035
 
-**Applies when:** deploying, previewing a branch, adding an environment, or changing how the backend or the web app is built or served. The steps are in `docs/deploying.md`.
+**Applies when:** deploying, previewing a branch, adding an environment, or changing how the backend or the web app is built or served. The steps are in `SETUP.md` and `apps/server/README.md`.
 
 **Answer:**
 - **Three environments:** the local backend, the household's Worker, and one preview of a branch.

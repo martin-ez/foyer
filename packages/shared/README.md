@@ -1,0 +1,22 @@
+# The shared package
+
+What the app, the backend and the command line have to agree on.
+
+## The contracts
+
+`proto/` holds every message that's sent or stored, as Protocol Buffers ([why](../../decisions/how-do-the-apps-and-the-backend-talk.md)):
+
+| Package | What it's for |
+| --- | --- |
+| `foyer.documents.v1` | What's in a household, the changes to it, sync, and what the app asks the backend for |
+| `foyer.api.v1` | What programs can ask for and do |
+| `foyer.capture.v1` | The iOS Shortcut |
+| `foyer.member.v1`, `foyer.session.v1`, `foyer.search.v1`, `foyer.status.v1` | Who someone is, signing in, searching, and whether the backend is up |
+
+**An app can be a week older than the backend, so a contract is only ever added to.** Reserve the number and name of a field you remove, and never remove a call. CI checks every pull request against `main`, as does `pnpm --filter @foyer/shared check-breaking`.
+
+The TypeScript in `src/gen/` is generated, and git ignores it. Installing, checking, testing and starting anything write it when it's out of date. Run `pnpm generate` after changing a `.proto` file while the servers run.
+
+## The rules
+
+The rest of `src/` is the rules that must give the same answer everywhere: how what someone does becomes changes, what's on a day, how repeats move on, what the Budget adds up to, and how search ranks. But for `newId()`, which makes every id ([why](../../decisions/what-does-an-id-look-like.md)), they're plain functions of what they're given, with no clock, storage or platform of their own. So the app can work something out offline, and the backend agrees.
