@@ -4,6 +4,7 @@ import {
   bundleBuildTimeout,
   changesWaiting,
   fieldOf,
+  fingerOn,
   goTo,
   menuOf,
   middleOf,
@@ -379,6 +380,37 @@ test(
     await saveScreenshot(page, testInfo, "largest-text-time");
   },
 );
+
+test("a wheel of the time picks the number that a tap or a finger brings to its middle", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await rowOf(page, "Boiler service").click();
+  await expect(titleOf(page, "Boiler service")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "Boiler service");
+  await page.getByRole("button", { name: /^Date: / }).click();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  await panel.getByRole("tab", { name: "Time: 10:00" }).click();
+  await untilNothingMoves(page);
+  const wheel = panel.getByRole("spinbutton", { name: "Starts, hour" });
+  const { x, y } = await middleOf(wheel);
+  const row = ((await wheel.boundingBox())?.height ?? 0) / 5;
+
+  await page.touchscreen.tap(x, y + row);
+  await expect(panel.getByRole("tab", { name: "Time: 11:00" })).toBeVisible();
+  await untilNothingMoves(page);
+  expect(await wordsInMiddleOf(wheel)).toBe("11");
+
+  const finger = await fingerOn(page);
+  await finger.down(x, y);
+  await finger.slideTo(x, y - row * 2);
+  await finger.up();
+  await expect(panel.getByRole("tab", { name: "Time: 11:00" })).toBeHidden();
+  await untilNothingMoves(page);
+  const turnedTo = await wordsInMiddleOf(wheel);
+  expect(Number(turnedTo)).toBeGreaterThan(11);
+  await expect(panel.getByRole("tab", { name: `Time: ${turnedTo}:00` })).toBeVisible();
+});
 
 test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
   page,
