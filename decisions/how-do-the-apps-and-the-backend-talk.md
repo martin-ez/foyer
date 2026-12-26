@@ -6,7 +6,7 @@ Decided in #6, #62, #917, #1059 and #1247
 **Answer:**
 - **Contracts are Protocol Buffers,** in `packages/shared/proto`, with TypeScript generated for the apps, the command line and the Worker. Buf checks every pull request against `main`:
   - Fields are added, never renumbered, renamed or reused. A removed field's number and name stay reserved.
-  - Calls and services are never removed, as an older app may still make them. A whole package goes only once nobody has an app or a command line that uses it, which is the owner's to decide.
+  - Calls and services are never removed, as an older app may still make them. A whole package goes only once nobody has an app or a command line that uses it.
 - **What someone changes in an app goes through sync** (`how-do-devices-stay-in-sync.md`), even when it looks like a request. The answer is the change made or refused, not a reply.
 - **Everything else the apps ask for is a Connect call,** such as connecting Google Calendar, uploading a picture or searching by meaning. Signing in is the exception, since it goes through Google's pages (`how-do-people-sign-in.md`).
 - **An iOS Shortcut captures with one call** of its own (`how-does-capture-work.md`).
@@ -15,7 +15,7 @@ Decided in #6, #62, #917, #1059 and #1247
   - It says how things are to the member, such as a title, the date it's on now and a sum, rather than the rows the apps sync. What the member can't see answers as if it didn't exist.
   - A call that changes an item, a space or the Budget is one action, which the household applies as if the member's device had sent it. With the action's id, sending it again does nothing more.
   - Claude's connector, at `/mcp`, makes the same calls, and speaks the Model Context Protocol through its official library.
-- **What only the owner's scripts ask for** is plain JSON over HTTP with the `RESTORE_TOKEN` secret, and not a contract, since the scripts and the backend change together (`how-is-the-households-data-backed-up.md`).
+- **What the scripts that copy and restore the household ask for** is plain JSON over HTTP with the `RESTORE_TOKEN` secret, and not a contract, since the scripts and the backend change together (`how-is-the-households-data-backed-up.md`).
 
 **Why:**
 - The iPad app is reinstalled at most every 7 days, so it can run behind the backend. Buf's check catches what an older app or stored data can't read.

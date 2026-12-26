@@ -20,4 +20,4 @@ Decided in #12 and #401
 **Rejected:**
 - Google's sign-in SDK on the iPad and its button on the web: two flows and a third-party native module, and Google Calendar would still need the Worker's flow.
 - Signed tokens checked without storing them: a copied one works until it expires, and one device can't be signed out.
-- No local sign-in: the owner would have to sign in by hand for every check.
+- No local sign-in: someone would have to sign in with Google by hand for every check.

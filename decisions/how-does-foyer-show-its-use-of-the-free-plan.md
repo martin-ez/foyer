@@ -26,7 +26,7 @@ Decided in #367, #1045, #1059, #1057, #1091, #1322 and #1229
 - **The words are plain, not Cloudflare's,** in Settings and in the contract.
 
 **Why:**
-- The household relies on Foyer staying within the free plan, whose daily limits stop it until midnight UTC.
+- Foyer is made to stay within the free plan, whose daily limits stop it until midnight UTC.
 - Two things can go wrong: the storage fills up for good, or syncing stops for the day. Which daily limit it is matters only to someone who looks further.
 - Pictures are refused at 1.5 GB, when a bar of everything stored would show only about 30%.
 - The gear's red dot has to be known before anyone opens Settings, so the menu asks too. Cloudflare's numbers lag by about five minutes anyway.

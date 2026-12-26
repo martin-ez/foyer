@@ -10,12 +10,14 @@ Foyer is a household planner for tasks, calendar and notes that feels like paper
 - **A folder's `README.md`** says how that part works and how to run it, in few words, and links the decision that says why. Put what someone needs to know beside the code it's about, never in a folder of documents.
 - **`decisions/`** says why, and what was turned down.
 - **Docstrings** say what the code does. No document repeats them.
+- **State facts:** what Foyer does, and the principle or reason behind it, never who chose it or who wanted it. Anyone can run Foyer, change it and decide for themselves.
+- **Link only what everyone can open.** Only `AGENTS.md` files name private material, such as the design's boards.
 
 ## How Foyer is built
 
 - **Everything is a document.** Tasks, events and notes are one kind of thing, as `decisions/what-is-an-item.md` says.
-- **Views follow the design.** The owner has approved how Foyer looks and how people move through it, on the boards of the [redesign](https://claude.ai/artifact/S7NPiDMmStoxUHGrmK6cEu), which only the owner's own agents can open, with the Artifact tool. Its `project/canvas.json` gives each board's file with its title and page, such as `project/TodayPhone.dc.html` for Today on a phone. The [rules in words](https://claude.ai/artifact/P6y1MHPMvfV3vpBiuD9wmQ) go with the boards, which are right where the two differ. Without them, follow the views that are there. Where the boards don't show something a view needs, choose it yourself, in their style, and say so in the pull request.
-- **The owner decides what is stored, sent or synced.** Before building anything that adds to the data model or departs from it, or whose design shapes it, such as how people see each other's writing, set that part out on its issue and wait for the owner's review: the messages and fields, what's stored where, the ids, who can see it, and how it connects to what exists. What Foyer stores today is [approved as a whole](https://claude.ai/artifact/6FZYDeDHqdwRp48awwdgR9).
+- **Views follow the design.** Its principles are in [the design's README](apps/client/src/design/README.md). Every view is drawn on the boards of the [redesign](https://claude.ai/artifact/S7NPiDMmStoxUHGrmK6cEu), which are private, so only agents with access can open them, with the Artifact tool. Its `project/canvas.json` gives each board's file with its title and page, such as `project/TodayPhone.dc.html` for Today on a phone. The [rules in words](https://claude.ai/artifact/P6y1MHPMvfV3vpBiuD9wmQ), private too, go with the boards, which are right where the two differ. Without access, follow the principles and the views that are there. Where neither shows something a view needs, choose it in their style, and say so in the pull request.
+- **What's stored, sent or synced is agreed before it's built,** as it's the hardest part to change later. Before building anything that adds to the data model or departs from it, or whose design shapes it, such as how people see each other's writing, set that part out on its issue and wait for a review: the messages and fields, what's stored where, the ids, who can see it, and how it connects to what exists. Today's model is in the [contracts](packages/shared/README.md#the-contracts) and `decisions/`, and [described as a whole](https://claude.ai/artifact/6FZYDeDHqdwRp48awwdgR9) in a private document.
 - **No code names.** Don't use code names, such as lettered options or nicknames for designs, in code, documents, issues or milestones. Say what the thing is.
 
 ## Checking your work
@@ -29,15 +31,15 @@ Check a change yourself before asking for review:
 Then share it:
 
 - **Screenshots:** only those that show what the change does, in a comment on the pull request that says what was checked, as [Sharing screenshots](apps/client/web-checks/README.md#sharing-screenshots) explains. On the `screenshots` branch, push only to your own pull request's folder, `pr-<number>/`, or to `design/` for pictures of the boards that issues link to.
-- **The running app:** in a cloud session, when the owner asks to look, or a change is ready to look at, tell the Claude app that the web app is on port 8787.
+- **The running app:** in a cloud session, when someone asks to look, or a change is ready to look at, tell the Claude app that the web app is on port 8787.
 
 ## Signing in
 
-Locally, sign in without Google at `http://localhost:8787/auth/dev?email=you@example.com`. Never ask the owner to sign in with Google for you.
+Locally, sign in without Google at `http://localhost:8787/auth/dev?email=you@example.com`. Never ask anyone to sign in with Google for you.
 
 ## Previewing a branch
 
-Only when the owner asks: add the `preview` label to its pull request, or `preview: copy` to load the household's latest copy too, as [the backend's README](apps/server/README.md#previewing-a-branch) says. Never run the `preview` script in a cloud session: Cloudflare refuses its upload, after the old preview is already deleted.
+Only when you're asked to: add the `preview` label to its pull request, or `preview: copy` to load the household's latest copy too, as [the backend's README](apps/server/README.md#previewing-a-branch) says. Never run the `preview` script in a cloud session: Cloudflare refuses its upload, after the old preview is already deleted.
 
 ## In a cloud session
 
@@ -49,7 +51,7 @@ Only when the owner asks: add the `preview` label to its pull request, or `previ
   ```
 
 - **Run all the web checks, or the motion checks, in the background.** They take as long as a command may run in the foreground.
-- **Wrangler, and the logs of the household's builds, need a Cloudflare token.** Ask the owner for one through the environment's credential form, for `api.cloudflare.com`, never in the chat, and run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`. It has to be a user token, made under **My Profile > API Tokens**, since an account token can't read the builds. It needs these permissions:
+- **Wrangler, and the logs of the household's builds, need a Cloudflare token.** Ask for one through the environment's credential form, for `api.cloudflare.com`, never in the chat, and run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`. It has to be a user token, made under **My Profile > API Tokens**, since an account token can't read the builds. It needs these permissions:
   - Workers Builds Configuration: Read
   - Workers Scripts: Edit
   - Account Settings: Read

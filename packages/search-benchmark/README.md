@@ -43,7 +43,7 @@ With 62 searches wanting something in each half, a difference of three or four b
 
 AI models made it, each apart from the others, so that the searches don't borrow the pages' words: two wrote the pages from a description of the family, three typed searches from the description alone, and two judged every search against every page, agreeing on what was wanted for 167 of the 168. Many searches are for things the household never wrote down, as happens in life.
 
-Models can share blind spots, so this says that the answers are consistent, not that people would type these searches. Foyer's owner read 20 of them, drawn at random, and said they look real.
+Models can share blind spots, so this says that the answers are consistent, not that people would type these searches. A person also read 20 of them, drawn at random, and found them realistic.
 
 ## Changing it
 

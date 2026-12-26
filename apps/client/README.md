@@ -7,7 +7,7 @@ One Expo app, for the web and as a native iPad app. Phones use the web app, inst
 - **It opens from its own copy** (`src/sync/`): everything its person can see, in IndexedDB on the web and SQLite on the iPad. Views never wait for the network, and what someone does shows at once and is sent when it can be ([why](../../decisions/what-do-devices-keep-offline.md)).
 - **What someone does becomes changes** through the rules in [`@foyer/shared`](../../packages/shared/README.md), which the backend uses too. `src/household/` lays the unsent ones over the copy, and views read the result.
 - **The frame holds the views** (`src/frame/`): the menu, and one page on a phone or several side by side on a wider screen. Each kind of view has a folder of its own, such as `src/calendar/` and `src/budget/`. Writing in a document is in `src/writing/`, and holding and dragging in `src/moving/`.
-- **The design lives in `src/design/`:** every colour, size and move, and the parts views are built from.
+- **The design lives in [`src/design/`](src/design/README.md):** its principles, every colour, size and move, and the parts views are built from.
 - **The iPad and the web share the screens** ([why](../../decisions/how-do-the-web-and-the-ipad-share-an-app.md)). What only one of them can do is in a pair of files, `part.web.ts` and `part.ts`. The iPad's own native code is in `modules/documents/`.
 - **The web app keeps its files too,** with `service-worker.js`, so it opens without a connection. A new deploy downloads in the background, and takes over the next time the app is out of sight ([why](../../decisions/how-do-changes-reach-the-household.md)).
 

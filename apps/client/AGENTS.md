@@ -41,7 +41,7 @@ The [README](README.md) has the commands to run, check and update the app. Run `
 
 ## The design
 
-Views follow the design's boards, which the root `AGENTS.md` says where to find.
+Views follow [the design's principles](src/design/README.md), and its boards, which the root `AGENTS.md` says where to find.
 
 - **`src/design/` is the only place a value is written:** a colour, a font, a type size, a spacing, a corner, a line width or a move's duration or curve. A value the boards add goes into `tokens.ts` or `colours.ts` first, under a name that says what it's for, and only when none is close. Layout, such as a panel's share of the window, stays in its view. `pnpm check` fails on values written anywhere else (`scripts/check-design-values.mjs`).
 - **Styles come from `stylesFrom`** in `design.tsx`, which gives them the design as this device has it: in the light or the dark, with the text as large as the person set it, and clear of the screen's edges.
