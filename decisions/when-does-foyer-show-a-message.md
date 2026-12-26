@@ -18,5 +18,5 @@ Everything else is silent: putting lines in another order, inside something or o
 - For someone who can't see the page, those words are the only sign that a line moved.
 
 **Rejected:**
-- A message with Undo after every move, as before.
-- Keeping those messages only where there's no keyboard attached, for their Undo: the same move would be confirmed on one device and not on another.
+- A message with Undo after every move: most say what someone just saw.
+- One after every move only where there's no keyboard attached, for its Undo: the same move would be confirmed on one device and not on another.

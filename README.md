@@ -25,24 +25,72 @@ Using these building blocks, Foyer can build a couple of useful views:
 - **Inbox**. Quickly capture what needs to get done, and sort it into a space later.
 - **Budget**. A monthly view of income, bills and budgets.
 
-## Getting started
+## Use it in your household
 
-Run `./scripts/setup.sh` to install pnpm if it's missing, then the dependencies, which include the Node version the project runs on. Copy `apps/server/.dev.vars.example` to `apps/server/.dev.vars` and fill it in. Then run each of these in its own terminal:
+[SETUP.md](SETUP.md) takes you, or an agent, through putting Foyer on your own Cloudflare account and your devices, within the free plan. It also says what to replace to run it somewhere else.
 
-- `pnpm --filter @foyer/server dev`, the backend;
-- `pnpm --filter @foyer/client web`, the web app's development server.
+## Use it from AI apps and a terminal
 
-Open the web app at `http://localhost:8787`. To sign in without Google, open `http://localhost:8787/auth/dev?email=you@example.com` with an email from `HOUSEHOLD_MEMBERS` in `.dev.vars`.
+AI agents and scripts can do in Foyer what you can: look up what's on this week, add to a list or try out a change to the Budget. There are two ways in:
 
-## Learn more
+- **[The MCP server](apps/server/src/connector/README.md)** is for AI apps, on the web, a phone or a computer.
+- **[The command line](apps/cli/README.md),** `foyer`, is for agents and scripts with a terminal, and for you.
 
-- [Development](docs/development.md): how the code is organised, its commands and tests, and signing in locally.
-- [Deploying](docs/deploying.md): how changes reach the household, the secrets it needs, and previewing a branch.
-- [Installing](docs/installing.md): putting Foyer on the household's iPad, phones and computers, and keeping the iPad app signed.
-- [Capturing from a Shortcut](docs/capturing-from-a-shortcut.md): adding tasks to your Inbox from an iPhone's Action Button or a widget.
-- [Adding Foyer to Claude](docs/adding-foyer-to-claude.md): asking Claude about your household, and having it plan and write, from the web, a phone or a computer.
-- [Release checks](docs/release-checks.md): the checks to run by hand, on real phones, a real iPad and with real Google accounts.
-- [Decisions](decisions/): how Foyer is built and why, one question per file.
+Both act as whoever connected them, who sees in Settings what they did and can undo most of it. [SETUP.md](SETUP.md#connect-ai-apps-and-a-terminal) says how to connect them.
+
+## How it's put together
+
+One Cloudflare Worker serves the app and answers it. Behind it, one Durable Object holds the household, and every device keeps a copy of what its person can see, so Foyer opens at once and works offline.
+
+```mermaid
+flowchart LR
+  devices["Web app and iPad app"] <-->|sync| worker[Worker]
+  programs["Command line, AI apps, iOS Shortcut"] -->|calls| worker
+  worker <--> household[("The household")]
+  household <--> google[Google Calendar]
+  household -->|weekly copy| r2[(R2)]
+  household -->|search| ai[Workers AI]
+```
+
+Each folder's README says how that part works:
+
+| Folder | What's in it |
+| --- | --- |
+| [`apps/client`](apps/client/README.md) | The app, for the web and the iPad |
+| [`apps/server`](apps/server/README.md) | The backend: the Worker, the household's store and [the MCP server](apps/server/src/connector/README.md) |
+| [`apps/cli`](apps/cli/README.md) | `foyer`, the command line, whose commands the MCP server runs too |
+| [`packages/shared`](packages/shared/README.md) | The contracts between them, and the rules they share |
+| [`packages/search-benchmark`](packages/search-benchmark/README.md) | A made-up household that measures how well search finds things |
+| [`decisions`](decisions/) | Why Foyer works the way it does, one question per file |
+
+## Run it locally
+
+On macOS or Linux, with no account anywhere:
+
+```bash
+./scripts/setup.sh
+cp apps/server/.dev.vars.example apps/server/.dev.vars
+```
+
+Then run each of these in its own terminal:
+
+```bash
+pnpm --filter @foyer/server dev
+```
+
+```bash
+pnpm --filter @foyer/client web
+```
+
+Open `http://localhost:8787/auth/dev?email=you@example.com`, which signs you in without Google. **Settings > Add made-up pages** fills the household with something to look at.
+
+## Work on it
+
+- **`pnpm check`** checks types, linting, formatting, the contracts and the design's values, and **`pnpm test`** runs the tests. CI runs both on every pull request. `pnpm format` fixes the formatting.
+- **[The app's checks](apps/client/README.md#check-it)** try the whole app in a browser or on an iPad simulator.
+- **To add a package,** use `pnpm --filter <package> add --save-catalog <name>`, so the whole workspace shares one version. One that needs React Native or Expo goes in [with `expo install`](apps/client/README.md#packages).
+- **To move to another Node version,** change `.nvmrc`, and `engines` and `devEngines.runtime` in `package.json`, together. pnpm downloads that version and runs everything on it, whichever Node your shell finds.
+- **Agents** follow [AGENTS.md](AGENTS.md).
 
 ## Licence
 

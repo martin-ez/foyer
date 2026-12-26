@@ -1,6 +1,6 @@
-This is Foyer's Expo app, built as a native iPad app (a development build, not Expo Go) and as a web app.
+# Rules for the app
 
-This file holds the rules for building the app, not a description of it. Change it only when how the app is built changes, never to describe a feature: the design's boards say how a view looks and behaves, `decisions/` says why, and the code says how.
+The [README](README.md) says how the app works and how to run and check it. This file holds the rules for changing it. It's a native iPad app, a development build rather than Expo Go, and a web app.
 
 ## Expo has changed — do not trust your training data
 
@@ -15,35 +15,18 @@ Where Expo's servers can't be reached, such as in a cloud environment that doesn
 - Read the installed package's types and source in `node_modules` in place of its docs.
 - Set `EXPO_OFFLINE=1` for `expo install`, `expo start` and `expo export`, which then use the versions bundled with the installed Expo. Don't rely on `expo install --check` then: it finds nothing to update.
 
-## Commands
+## Commands and packages
 
-Run these from the repository root:
-
-```bash
-pnpm --filter @foyer/client exec expo install <package>  # add a package that needs React Native or Expo, as Adding packages says
-pnpm --filter @foyer/client web                          # start the web app
-pnpm --filter @foyer/client ios                          # build and run on an iPad simulator
-pnpm --filter @foyer/client test                         # the app's tests
-pnpm --filter @foyer/client check-web <files>            # run the web checks in those files
-pnpm --filter @foyer/client check-web-export             # check the web app as deploys export and serve it
-pnpm --filter @foyer/client check-motion                 # measure how smoothly the web app moves
-pnpm --filter @foyer/client check-ios-bundle             # build the iPad app's bundle
-pnpm --filter @foyer/client check-ios-simulator          # check the iPad app on the simulator, on a Mac
-pnpm check                                               # type checks, lint, formatting and design values
-pnpm format                                              # fix formatting and import order
-```
-
-Run `pnpm check` before declaring any task done.
-
-## Adding packages
+The [README](README.md) has the commands to run, check and update the app. Run `pnpm check` before declaring any task done, and `pnpm format` to fix formatting and the order of imports.
 
 - **A package that needs React Native or the Expo SDK,** such as `expo-crypto` or `expo-sqlite`, is added with `expo install`, never `pnpm add`: it picks the version that works with the app's SDK.
-- **Any other package,** such as Vitest, a development tool, or `@connectrpc/connect`, which the server uses too, goes in the workspace's catalog, never through `expo install`, which writes a version of its own in `package.json`. `docs/development.md` gives the command.
+- **Any other package,** such as Vitest or `@connectrpc/connect`, goes in the workspace's catalog, with `pnpm --filter @foyer/client add --save-catalog <package>`, never through `expo install`, which writes a version of its own in `package.json`.
 - **When the SDK also names a version of a package in the catalog,** as it does for TypeScript, add the package to `expo.install.exclude` in `package.json`. Otherwise `expo install --check` asks for the SDK's version.
+- **After adding a library with native code,** build the iPad app again with `pnpm --filter @foyer/client ios`.
+- **Prefer recommended Expo modules** over third-party libraries.
+- **`ios/` is generated.** Never create or edit it by hand: configure native behaviour in `app.json` and config plugins.
 
 ## The web and the iPad
-
-The app's code is in `src/`, with its tests in `test/` and its checks in `web-checks/`, `motion-checks/`, `open-checks/` and `ios-checks/`. `index.ts` starts it.
 
 - **The iPad and the web share its screens.** What only one of them can do, such as drawing, measuring or hearing a finger, goes in a small part of its own, in two files that export the same: `part.web.ts` for the web and `part.ts` for the iPad. Never write a screen twice, and never ask which platform it is. The web checks never run the iPad's file: `check-ios-bundle` checks that it builds, and `check-ios-simulator` that it works.
 - **What shared code asks of a browser** reaches the iPad through a few parts:
@@ -54,12 +37,11 @@ The app's code is in `src/`, with its tests in `test/` and its checks in `web-ch
 - **On the iPad, what React draws and what's written on a view can show a frame apart.** Call `keepStill` from `design/still-screen` before a change that does both at once, such as the start of a move that also draws a page, or the iPad flashes.
 - **Words that screen readers say as they change,** such as a count, go through `useSaidAsItChanges` from `frame/said-as-it-changes`, never `aria-live`, which nothing on the iPad reads.
 - **What the iPad keeps** goes under a name from `keptAs` in `src/session/kept-as.ts`, or in `localStorage`, which does so itself. An app installed to try a preview then never shares it with one that calls the household.
-- **`modules/documents/`** is the iPad's native module. What it does that React Native can't goes there, behind a part the web has too.
-- **It imports from the shared package** through `@foyer/shared`, which also passes on the shared parts it needs.
+- **What React Native can't do on the iPad** goes in its native module, `modules/documents/`, behind a part the web has too.
 
 ## The design
 
-Views follow the design's boards, which the root `AGENTS.md` says where to find.
+Views follow [the design's principles](src/design/README.md), and its boards, which the root `AGENTS.md` says where to find.
 
 - **`src/design/` is the only place a value is written:** a colour, a font, a type size, a spacing, a corner, a line width or a move's duration or curve. A value the boards add goes into `tokens.ts` or `colours.ts` first, under a name that says what it's for, and only when none is close. Layout, such as a panel's share of the window, stays in its view. `pnpm check` fails on values written anywhere else (`scripts/check-design-values.mjs`).
 - **Styles come from `stylesFrom`** in `design.tsx`, which gives them the design as this device has it: in the light or the dark, with the text as large as the person set it, and clear of the screen's edges.
@@ -75,7 +57,7 @@ Build views from the app's own parts, never from React Native's or from copies o
 
 ## Moving smoothly
 
-Pages move in and out of sight all the time in Foyer, and a phone shows every stutter. `check-motion` measures each move and fails one that stutters past its budget or takes too long to show anything (`motion-checks/README.md`).
+Pages move in and out of sight all the time in Foyer, and a phone shows every stutter. `check-motion` fails a move that does (`motion-checks/README.md`).
 
 - **Only where a view lies, its scale and its opacity move,** as `MovedView`'s `look` says. A move that changes a size, a margin, a colour or a layout lays the page out and paints it again on every frame.
 - **A move never renders.** `Motion` from `design/motion.ts` moves its views on the compositor, and a finger's place is written straight to them. Keep a moving value out of React state and context, and never use `Animated` or `Easing`.
@@ -89,20 +71,9 @@ Pages move in and out of sight all the time in Foyer, and a phone shows every st
 - **The web app opens from the files its service worker keeps,** those of the last deploy it saw, and a new deploy reaches it later. So the app must work against a backend a deploy ahead of it, as the iPad's must.
 - **The web app reloads into a new deploy while it's out of sight,** and only typing holds it back. So keep what someone did in the device's copy or its local storage at once, never only in memory.
 - **Every file the web app loads comes from its export,** in `public/` or imported, never from another site: the service worker keeps only the export's files, so anything else fails offline.
-- **`service-worker.js`** is the web app's service worker, which `scripts/write-service-worker.mjs` writes into each export with the list of its files.
 
 ## Tests
 
-`pnpm --filter @foyer/client test` runs the app's tests in Node with Vitest. They live in `test/`. Those in `test/ipad/` run the iPad's files, and the rest the web's.
+The app's tests run in Node with Vitest. They live in `test/`: those in `test/ipad/` run the iPad's files, and the rest the web's. Keep logic that needs no React Native in modules of its own, so it can be tested without it.
 
-Keep logic that needs no React Native in modules of its own, so it can be tested without it.
-
-## Checking the app
-
-The root `AGENTS.md` says which checks to run for which change. Before running, writing or changing a web check or an export check, read `web-checks/README.md`; before an iPad simulator flow, `ios-checks/README.md`.
-
-## Rules
-
-- `ios/` is generated (Continuous Native Generation). Never create or edit it by hand — configure native behavior in `app.json` and config plugins.
-- After adding a library with native code, rebuild the development build with `pnpm --filter @foyer/client ios`.
-- Prefer recommended Expo modules over third-party libraries. Docs: https://docs.expo.dev/versions/latest/index.md
+The root `AGENTS.md` says which checks to run for which change. Before running, writing or changing one, read the README of its folder.

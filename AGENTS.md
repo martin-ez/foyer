@@ -1,43 +1,60 @@
 # Agent instructions
 
-Foyer is a household planner for tasks, calendar and notes that feels like paper. The README explains the project and how to run it, and `docs/development.md` how to work on it. Read `apps/client/AGENTS.md` before changing the app.
+Foyer is a household planner for tasks, calendar and notes that feels like paper. The [README](README.md) says how it's put together and how to run it, and each folder's README how that part works. Read `apps/client/AGENTS.md` before changing the app.
 
-The `AGENTS.md` files hold the rules for building Foyer, not a description of it. Change them only when how Foyer is built changes, never to describe a feature: the design's boards say how it looks and behaves, `decisions/` says why, and the code says how.
+**Setting Foyer up for a household?** Follow [SETUP.md](SETUP.md).
 
-## How Foyer is built for now
+## How Foyer is documented
 
-- **Everything is a document.** Foyer was rebuilt around documents in December 2026, and the paper app it was before is gone. `decisions/what-is-an-item.md` says why.
-- **Views follow the design.** The owner has approved how Foyer looks and how people move through it, on the boards of the [redesign](https://claude.ai/artifact/S7NPiDMmStoxUHGrmK6cEu), which is private to the owner: read them with the Artifact tool. The Design system page holds the foundations, lines, controls, pieces and motion; the Layouts and navigation page, the layouts, the menus and how the views connect, with the edge cases; the Views page, each view on a phone, an iPad and a desktop, with a board of its every state and interaction. To find a board, read the design's `project/canvas.json`, whose `boards` give each board's file with its title, as issues name it, and its page, then read that file: the board of Today on a phone is `project/TodayPhone.dc.html`. The [rules in words](https://claude.ai/artifact/P6y1MHPMvfV3vpBiuD9wmQ) go with the boards, which are right where the two differ. Build a view as its boards show it, with the colours, type, depth and sizes in `apps/client/src/design/`, never values of its own. Where the boards don't show something a view needs, choose it yourself, in the boards' style, and say so in the pull request.
-- **The owner decides experience that shapes data or sync.** Ask before building anything whose design decides what is stored, sent or synced, above all how presence and live multiplayer are shown.
-- **The data model is approved as a whole.** The owner reviewed [everything Foyer stores](https://claude.ai/artifact/6FZYDeDHqdwRp48awwdgR9) in #1032, so an issue that builds what it says needs no review of its own. Before building anything that adds to it or departs from it, set out that part on its issue and wait for the owner's review. Cover the messages and fields, what's stored where, the ids, who can see it, and how it connects to what exists.
+- **`AGENTS.md`** files hold the rules for building Foyer. Change them only when how it's built changes.
+- **A folder's `README.md`** says how that part works and how to run it, in few words, and links the decision that says why. Put what someone needs to know beside the code it's about, never in a folder of documents.
+- **`decisions/`** says why, and what was turned down.
+- **Docstrings** say what the code does. No document repeats them.
+- **State facts:** what Foyer does, and the principle or reason behind it, never who chose it or who wanted it. Anyone can run Foyer, change it and decide for themselves.
+- **Link only what everyone can open.** Only `AGENTS.md` files name private material, such as the design's boards.
+
+## How Foyer is built
+
+- **Everything is a document.** Tasks, events and notes are one kind of thing, as `decisions/what-is-an-item.md` says.
+- **Views follow the design.** Its principles are in [the design's README](apps/client/src/design/README.md). Every view is drawn on the boards of the [redesign](https://claude.ai/artifact/S7NPiDMmStoxUHGrmK6cEu), which are private, so only agents with access can open them, with the Artifact tool. Its `project/canvas.json` gives each board's file with its title and page, such as `project/TodayPhone.dc.html` for Today on a phone. The [rules in words](https://claude.ai/artifact/P6y1MHPMvfV3vpBiuD9wmQ), private too, go with the boards, which are right where the two differ. Without access, follow the principles and the views that are there. Where neither shows something a view needs, choose it in their style, and say so in the pull request.
+- **What's stored, sent or synced is agreed before it's built,** as it's the hardest part to change later. Before building anything that adds to the data model or departs from it, or whose design shapes it, such as how people see each other's writing, set that part out on its issue and wait for a review: the messages and fields, what's stored where, the ids, who can see it, and how it connects to what exists. Today's model is in the [contracts](packages/shared/README.md#the-contracts) and `decisions/`, and [described as a whole](https://claude.ai/artifact/6FZYDeDHqdwRp48awwdgR9) in a private document.
 - **No code names.** Don't use code names, such as lettered options or nicknames for designs, in code, documents, issues or milestones. Say what the thing is.
 
 ## Checking your work
 
-Check a change yourself before asking for review, with the checks that fit it, as `docs/development.md` explains:
+Check a change yourself before asking for review:
 
 - **Every change:** `pnpm check` and `pnpm test`.
-- **A change to the app, or to what the backend answers it:** look at what it does in the running web app, in an iPad's and a phone's viewport. Views follow the design, so check how a view looks against its boards as well as what it does. The web checks in `apps/client/web-checks/` are a tool for this, not a requirement, and CI doesn't run them: run one only when it covers a flow your change could break, such as `pnpm --filter @foyer/client check-web writing`, as `apps/client/web-checks/README.md` explains.
-- **A change to how something moves, or to what happens while it moves,** such as a slide, opening a page or what a view renders as it turns: `pnpm --filter @foyer/client check-motion`, which fails a move that stutters past its budget or takes too long to show anything. Add a move it doesn't measure yet to `apps/client/motion-checks/`, as its README explains.
-- **A change to what the web app loads or does as it opens,** such as what it waits for before it shows or the files a view needs first: `OPEN_AGAINST=origin/main pnpm --filter @foyer/client check-open`, which reports how long the web app takes to open on a phone, beside `main` in the same run.
-- **A change to how the web app is built, loaded or served,** such as its export, how it loads a view's files, or how the Worker serves them: `pnpm --filter @foyer/client check-web-export`, which checks the web app as deploys export and serve it, including a deploy under an open tab.
-- **A change to the app's code, its dependencies or `app.json`:** `pnpm --filter @foyer/client check-ios-bundle`, the closest a cloud session gets to the iPad.
-- **A change to code only the iPad app runs,** such as the Keychain or its typing, **when you're on a Mac:** `pnpm --filter @foyer/client check-ios-simulator`, which opens the iPad app on the simulator, signs in and takes screenshots. When the change adds or changes something people do on the iPad, also check that, in `apps/client/ios-checks/`. **When there's no Mac at hand,** as in a cloud session, one of GitHub's Macs can run the same check, but only when you start it, as `docs/development.md` explains. It takes about 40 minutes and most changes don't need it, so start it only when you think it could find something the other checks can't.
+- **A change to the app, or to what the backend answers it:** look at what it does in the running web app, in an iPad's and a phone's viewport, and at how it looks against its boards. Then run the checks that fit it, from the table in [`apps/client/README.md`](apps/client/README.md#check-it). Run only the web checks of the flows your change could break.
+- **A change to code only the iPad runs:** run `check-ios-simulator` when you're on a Mac. Without one, start the iPad app workflow only when you think it could find something the other checks can't, since it takes about 40 minutes.
 
-Share what you checked:
+Then share it:
 
-- **Screenshots:** share only the ones that show what the change does. You may push them to the `screenshots` branch, only in your own pull request's folder, `pr-<number>/`, or, for pictures of the design boards that issues link to, in its `design/` folder. Then comment on the pull request with the images and what was checked, as `docs/development.md` explains. A workflow deletes the folder once the pull request is merged or closed.
-- **The running app:** in a cloud session, when the owner asks to look, or a change is ready to look at, tell the Claude app that the web app is on port 8787, so the owner can open it from there.
+- **Screenshots:** only those that show what the change does, in a comment on the pull request that says what was checked, as [Sharing screenshots](apps/client/web-checks/README.md#sharing-screenshots) explains. On the `screenshots` branch, push only to your own pull request's folder, `pr-<number>/`, or to `design/` for pictures of the boards that issues link to.
+- **The running app:** in a cloud session, when someone asks to look, or a change is ready to look at, tell the app you run in that the web app is on port 8787.
 
 ## Signing in
 
-Locally, sign in without Google at `http://localhost:8787/auth/dev?email=…`, with an email from `HOUSEHOLD_MEMBERS` in `apps/server/.dev.vars`, as `docs/development.md` explains. Never ask the owner to sign in with Google for you.
+Locally, sign in without Google at `http://localhost:8787/auth/dev?email=you@example.com`. Never ask anyone to sign in with Google for you.
 
 ## Previewing a branch
 
-Start the preview only when the owner asks. Add the `preview` label to the branch's pull request, or `preview: copy` to load the household's latest copy too. The Preview workflow replaces whatever was on the preview, comments with its address and removes the label, as `docs/deploying.md` explains. A cloud session can't run the `preview` script itself: Cloudflare refuses its upload, after the old preview is already deleted.
+Only when you're asked to: add the `preview` label to its pull request, or `preview: copy` to load the household's latest copy too, as [the backend's README](apps/server/README.md#previewing-a-branch) says. Never run the `preview` script in a cloud session: Cloudflare refuses its upload, after the old preview is already deleted.
 
-For Wrangler's other commands, such as listing the previews' secrets, and for the logs of the household's builds, a cloud session needs a Cloudflare token and the account id:
+## In a cloud session
 
-- **Token:** in a cloud session, ask the owner for a Cloudflare token through the cloud environment's credential form, for `api.cloudflare.com`. Say that it has to be a user token, created under My Profile and then API Tokens, not an account token, which can't read the builds, and name the permissions that `docs/deploying.md` lists. Never ask for it in the chat. Then run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`: the session's proxy replaces it with the saved token.
-- **Account id:** if `CLOUDFLARE_ACCOUNT_ID` isn't set, propose adding it to the cloud environment's variables. It isn't secret, but keep it out of the repository, along with the account's `workers.dev` subdomain.
+- **The dependencies are installed** and `.dev.vars` is there, so you can start right away. Keep the servers running between commands, with their output in files:
+
+  ```bash
+  nohup pnpm --filter @foyer/server dev > /tmp/foyer-server.log 2>&1 &
+  nohup pnpm --filter @foyer/client web > /tmp/foyer-web.log 2>&1 &
+  ```
+
+- **Run all the web checks, or the motion checks, in the background.** They take as long as a command may run in the foreground.
+- **Wrangler, and the logs of the household's builds, need a Cloudflare token.** Ask for one through the environment's credential form, for `api.cloudflare.com`, never in the chat, and run Wrangler with `CLOUDFLARE_API_TOKEN=placeholder`. It has to be a user token, made under **My Profile > API Tokens**, since an account token can't read the builds. It needs these permissions:
+  - Workers Builds Configuration: Read
+  - Workers Scripts: Edit
+  - Account Settings: Read
+  - User Details: Read
+  - Memberships: Read
+- **`CLOUDFLARE_ACCOUNT_ID`:** if it isn't set, propose adding it to the environment's variables. It isn't secret, but keep it out of the repository, along with the account's `workers.dev` subdomain.

@@ -22,7 +22,7 @@ Decided in #36, #1044, #1055, #1056, #1057 and #1170
 **Why:**
 - People rarely remember the words they wrote, and pictures have none that anyone typed. By words alone, search found a fifth of what people looked for.
 - A receipt, a label or a letter is often remembered by a word on it, which one sentence about the picture leaves out.
-- The owner values finding the thing far more than staying quiet when it isn't there: a stray result costs a glance, while a missed one means the search failed.
+- Finding the thing matters far more than staying quiet when it isn't there: a stray result costs a glance, while a missed one means the search failed.
 - Closeness alone can't tell what's near from what's right. Picking found 57 of 62 things where cutoffs found 43.
 - People look for old documents more than for what they've just written, which the words find at once. Waiting for a document to rest sends it once, rather than at every pause.
 - Workers AI is free at this size, on the account Foyer already runs on. Cloudflare doesn't keep what it's sent, or train on it.

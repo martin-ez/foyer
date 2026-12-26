@@ -40,7 +40,7 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #967, #1032, #1033, #1046, 
 - **The household has one currency,** taken once from the languages of the first browser or app that names a region (`Accept-Language`). There's no setting for it.
 
 **Why:**
-- The household wants to see where its money is meant to go each month. Tracking what was spent is a different, heavier job.
+- The Budget says where a household's money is meant to go each month. Tracking what was spent is a different, heavier job.
 - People know their bills as "every 2 weeks" or "once a year". Storing what they said, and working out the rest in one place, keeps every view and device agreeing, and right when the rule changes.
 - As a repeating task, a bill paid by hand ticks, repeats and shows like any chore, with nothing new to sync.
 - Fixed kinds keep every plan in the same shape, and headings let a household group its own items.
@@ -49,13 +49,13 @@ Decided in #876, #877, #878, #884, #890, #901, #957, #967, #1032, #1033, #1046, 
 - Making a draft the plan keeps the one before, so it can be undone as deliberately as it was done.
 
 **Rejected:**
-- Tracking spending, accounts or actual amounts: the owner wants a plan, not a ledger.
+- Tracking spending, accounts or actual amounts: the Budget is a plan, not a ledger.
 - A kind or mark for savings: a Budget covers it.
 - Rules more often than weekly, or rarer than yearly.
-- A currency setting: the owner wants nothing to choose.
+- A currency setting: one more thing to choose, when the browser or the app already says the region.
 - Kinds stored as lines of the page: they'd have to be made, kept in order and protected from deleting.
 - Counting only ticked payments: automatic ones are never ticked.
-- Requiring a statement when a Debt is made: the owner wants its balance set whenever it's known.
-- A draft as a copy of the plan, or throwing one away once the plan changes under it: the owner wants it kept, laid over the current plan.
+- Requiring a statement when a Debt is made: its balance may not be known yet.
+- A draft as a copy of the plan, or throwing one away once the plan changes under it: the copy would go stale, and the other loses what people worked out.
 - Moving each automatic item's date on every day: a write and a sync for a date every device can work out.
-- Leaving a paid-off Debt that's paid by hand off Today: the owner wants it to stay until someone changes it.
+- Leaving a paid-off Debt that's paid by hand off Today: what's paid by hand stays until someone changes it.

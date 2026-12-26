@@ -1,16 +1,16 @@
 # How is the household's data backed up?
 Decided in #56, #1035, #1059 and #1130
 
-**Applies when:** adding or changing what the household stores, adding a storage change, changing the household's alarm, or restoring the household. The steps are in `docs/deploying.md`.
+**Applies when:** adding or changing what the household stores, adding a storage change, changing the household's alarm, or restoring the household. The steps are in `apps/server/README.md`.
 
 **Answer:**
 - **Rollback, 30 days:** the household can go back to any moment in the last 30 days, with Cloudflare's point-in-time recovery for Durable Objects, which needs nothing turned on.
-- **A weekly copy to R2,** in the bucket `foyer-backups`, in its folder `documents/`, at 3 in the morning. The last 4 are kept. The owner can also ask for one with `pnpm --filter @foyer/server copy`.
+- **A weekly copy to R2,** in the bucket `foyer-backups`, in its folder `documents/`, at 3 in the morning. The last 4 are kept. `pnpm --filter @foyer/server copy` makes one at any time.
   - **It holds every table,** pictures included, but for Google's tokens, the keys and codes of connected programs, and what can be made or read again, which are search's index and the events of members' other calendars. Sessions and capture keys hold only hashes, so they're copied, and people stay signed in after a restore.
   - **A table is copied in JSON lines,** in chunks of at most 500 rows and 512 KB, and each blob over 64 KB, such as a picture, as a file of its own. `manifest.json` is written last, and a copy without one is never loaded or counted.
   - **The household's alarm makes it,** a chunk at a time. Everything the household does on its own shares that one alarm, such as reading Google, so a due one stays until it runs, and only its own run can set a later time.
   - **Previews make none.** One that's deployed to hold a copy reads the household's.
-- **Only the owner restores,** with `pnpm --filter @foyer/server restore` and the `RESTORE_TOKEN` secret, never from the app. It rolls back to a moment or loads a copy, and everything after that is lost for everyone. It can't go back to before the household switched from the paper app, on 24 December 2026.
+- **Restoring takes the `RESTORE_TOKEN` secret,** with `pnpm --filter @foyer/server restore`, and is never done from the app. It rolls back to a moment or loads a copy, and everything after that is lost for everyone. A household that began in the paper app, which documents replaced on 24 December 2026, can't go back to before its switch.
 - **After a restore:**
   - Devices download the household again, since its `generation` is new, and send what they hadn't sent (`how-do-devices-stay-in-sync.md`).
   - **Every connected program has to connect again,** since one that was removed since would work again.

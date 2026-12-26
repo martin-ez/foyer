@@ -19,7 +19,7 @@ Decided in #1033, #1043, #1252, #1392, #1400, #1426 and #1489
 **Why:**
 - Timed things first puts the next fixed one, such as bins out at 19:00, near the top.
 - A done task staying all day shows what got done, and nothing moves under someone's finger.
-- The household looked for the week on a phone. Seven days by their hours are too narrow there to read a name, three aren't, and turning by a week would leave the other four out of reach.
+- People look for the week on a phone too. Seven days by their hours are too narrow there to read a name, three aren't, and turning by a week would leave the other four out of reach.
 - Most changes to something that repeats are to one date, such as a lesson moved for a week or cancelled once. Deleting every lesson for it is easy to miss.
 - A page's menu is the only place to delete something on the calendar's weeks, months and hours, which are all a phone shows of any day but today.
 - Without holding, putting several of today's tasks on another day takes opening each one.

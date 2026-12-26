@@ -1,50 +1,71 @@
 # Web checks
 
-Playwright checks of the whole web app, one `*.check.ts` file each, run by `pnpm --filter @foyer/client check-web` in an iPad's and a phone's viewport at once. [Development](../../../docs/development.md#checking-the-app) explains how they run, their backend, and how to read a trace in a terminal. Export checks, at the end, are their kin in `web-export-checks/`.
+Playwright checks of the whole web app, in an iPad's and a phone's viewport, one `*.check.ts` file for each part of the app.
+
+```bash
+pnpm --filter @foyer/client check-web writing moving
+```
+
+This runs the checks in the files with those names, in a few minutes. All of them take about 10. They start Expo's development server, or reuse yours, and a backend of their own at `http://localhost:8788`, so the household you try the app in stays as it was. [The app's README](../README.md#check-it) says what to do when a port is taken.
 
 ## When to run one
 
-CI doesn't run the web checks, and no change needs them to pass: they're a tool, worth their few minutes only where they check what nothing else does. Run one when your change could break the flow it covers in a way the unit tests can't see: what another device sees after a change, working offline, gestures such as drags, swipes and pinches, moving between views, or what differs between the iPad's viewport and the phone's. Logic a unit test can cover needs a unit test instead, and how a view looks needs a look at the view against its boards.
+When your change could break a flow in a way unit tests can't see: what another device sees after a change, working offline, gestures, moving between views, or what differs between an iPad and a phone. Search the checks for the words of the flow, such as `grep -n "drag" apps/client/web-checks/*.check.ts`, and run only what you find.
 
-Each file is named after the part of the app it checks, such as `writing`, `pictures` or `calendar`, and each check's name says what it does, such as "an item opens from its row, and Back returns to the same line and place". Search the checks for the words of the flow you changed, such as `grep -n "drag" apps/client/web-checks/*.check.ts`, and run only what you find, by file name or with `--grep "<name>"`. Don't run them all unless the change could break any of them: that takes about 10 minutes, as long as a command may run in a cloud session's foreground.
+Logic belongs in a unit test, and how a view looks needs a look at the view.
 
-## When a check fails
+## When one fails
 
-If it fails because your change changed its flow on purpose, update the check, or delete it if the flow is gone, in the same pull request. If it fails on something your change doesn't touch, the check may be out of date or flaky: search the open issues for its name, file it if it isn't there, and carry on, rather than fix it on the spot or rerun it until it passes.
+- **Your change meant to change its flow:** update the check, or delete it if the flow is gone.
+- **Your change doesn't touch it:** look for its name in the open issues, file it if it isn't there, and carry on. Don't rerun it until it passes.
 
-A run that's stopped can leave its backend running on port 8788, and the next run then fails at the start: stop it with `pkill -f -- '--port [8]788'`.
+A failed check keeps a screenshot in `results/`, which the next run empties. To see each step it took, run it with `--trace retain-on-failure`, then from `apps/client`:
 
-## Writing a check
+```bash
+pnpm exec playwright trace open web-checks/results/<check>/trace.zip
+pnpm exec playwright trace actions
+pnpm exec playwright trace snapshot <step> --phase before
+```
 
-Add one only for a flow that's easy to break unnoticed and hard to confirm any other way, such as a change reaching another device. Every check is code to keep up to date as the views change, so most changes add none.
+What comes after `check-web` goes to `playwright test`, such as `--grep "Google Calendar"` or `--last-failed`. Name files before `--project ipad`, which takes every word after it.
 
-- **Viewports:** a check whose behaviour doesn't depend on the screen, such as how a change syncs or what a form refuses, takes the tag `oneViewport` from `browser.ts` and runs in the iPad's only. One of layout, gestures or anything the phone does differently runs in both. A check of what only one of them does, such as columns or a swipe from a phone's edge, takes `onlyWide` or `onlyPhone`.
-- **Opening the app:** `openApp` from `app.ts` signs in, opens Today and fills the check's own household with made-up pages, as **Settings > Add made-up pages** does. It gives the page's connection, with `goOffline` and `comeBack`.
-- **Signing in** without the made-up pages, or as a second person: use `signIn` from `sign-in.ts`, as one of the members listed there, the only ones the checks' backend at `http://localhost:8788` lets in. It signs in to a household of the check's own, named by `checksHousehold()` after the check's id. A check that needs two people signs both in to the same household.
-- **A check expects only what it made.** Its household starts empty, but for the members' Inboxes and the Budget, and nothing else changes it. A check that depends on a date, such as a week some weeks ahead, works whichever month that week falls in.
-- **Another device** is a page in a browser context of its own, signed in to the same household. If what it shows after a change times out, look at the check's trace, kept with `--trace retain-on-failure`: a long delay is a bug to file, not a timing to wait out.
-- **Waiting for a change to be saved:** wait on what shows it, with Playwright's own `expect`, or with `expect.poll` and short, even `intervals`, such as `[100]`. Its usual intervals grow to a second, so each wait can lose up to that long.
-- **Something moving,** such as an item's name on its way to its page: record until it has arrived and ask for one position on the way, not a number of frames: a busy machine draws fewer.
-- **After a move:** expect what the move brings, such as the new page's title, then wait with `untilNothingMoves` from `app.ts` before measuring or touching anything. Scroll to a row before recording a move that starts from it, since a tap scrolls to it first.
-- **Finding things:** by role and text, as a person would, such as `getByRole("button", { name: "Sign out" })`, never by the page's structure or styles, which change as views follow the design.
-- **Screenshots:** save what a check shows with `saveScreenshot` from `screenshot.ts`, into `screenshots/`.
-- Code that runs only on the iPad, such as a file with a `.web.ts` sibling, never runs in these checks.
+## Writing one
 
-## Moving around in a check
+Add one only for a flow that's easy to break unnoticed and hard to confirm another way. Each is code to keep up to date.
 
-The helpers are beside the checks: `app.ts` (opening the app, moving around, writing, and a finger and a mouse), `days.ts` (days in words), `week.ts` (the Calendar's week), `fingers.ts` (holding and dragging), `photos.ts` (pictures) and `touch-keyboard.ts` (a phone's keyboard over the page). Look for one there before writing your own. What's easy to get wrong:
-
-- `goTo` goes to a place by the menu, which `openMenu` opens where it isn't beside the pages.
-- With columns, as in the iPad's viewport, several pages are open side by side. `pageOf` finds the one with a name, and `titleOf` and `rowOf` what's on the page someone is on.
-- To hold something with a finger, use `hold` from `fingers.ts`, which waits until the app has taken hold of it. A fixed wait is too short on a busy computer.
-- Where a line's words are, a tap puts the caret in them: use `tapIn`, and `stopTyping` to put it away. `moveCaretTo` moves it to the start or the end of a line: `Control+Home` and `Control+End` don't on a Mac. What's typed is in a field, which `fieldOf` finds by its words.
-
-## Hooks in development builds
-
-`window.foyerDocuments.sync` is the device's sync itself (`src/sync/sync.ts`): its `state` says what the app shows, and `make` and `write` do what a person would. `window.foyerDocuments.signOut()` signs out. Production builds have neither.
+- **Every check has a household of its own,** which starts empty. `openApp` from `app.ts` signs in and fills it with made-up pages. `signIn` from `sign-in.ts` signs in without them, or as a second person.
+- **Tag it for the screens it's about:** `oneViewport` when the screen makes no difference, such as how a change syncs, and `onlyWide` or `onlyPhone` for what only one does.
+- **Another device** is a page in a browser context of its own. If what it shows comes late, that's a bug to file, not a time to wait out.
+- **Find things by role and text,** as a person would, never by structure or style.
+- **Wait for what shows it's done,** with `expect` or `expect.poll` and short `intervals`, never for a fixed time. After a move, wait with `untilNothingMoves` before you measure or touch.
+- **Catch something on its way by one position,** not a number of frames, since a busy computer draws fewer.
+- **Look for a helper before writing one:** `app.ts`, `days.ts`, `week.ts`, `fingers.ts`, `photos.ts` and `touch-keyboard.ts`. `hold` waits until the app has taken hold of something, and `moveCaretTo` works on a Mac too, unlike `Control+Home`.
+- **`window.foyerDocuments`,** which only development builds have, reaches the device's sync and signs out.
 
 ## Export checks
 
-Playwright checks in `web-export-checks/`, run by `check-web-export` against the web app as deploys export it, served by a backend of their own at `http://localhost:8789` without Expo's server. Each check first deploys the version it needs with `deploy` from `web-export-checks/versions.ts`: `current`, the app as it is, or `earlier`, the same app exported without minifying, so every file has another name. Deploying `current` under a tab opened on `earlier` stands in for a deploy under an open tab. They use the web checks' helpers, such as `signIn` and `saveScreenshot`, but none that need `window.foyerDocuments`, such as `openApp`, which waits on it: they sign in and call `addMadeUpPages` instead.
+`check-web` runs the app on Expo's server, which serves files differently from a deploy. The checks in `web-export-checks/` run against the web app as deploys export and serve it, with its service worker:
 
-Each export has its service worker, which keeps the app's files on the device. `web-export-checks/kept-files.ts` follows it from outside: `countTakeovers` counts the versions that take over a page with their kept files, `takenOver` waits for them, `outOfSight` and `backIntoSight` stand in for switching away from the app and back, and `scriptsInPage` says which version a page runs, to compare with `scriptsOf` a version.
+```bash
+pnpm --filter @foyer/client check-web-export
+```
+
+Each first deploys the version it needs with `deploy` from `versions.ts`: `current`, or `earlier`, the same app with every file under another name. Deploying `current` under a tab opened on `earlier` stands in for a deploy under an open tab. `kept-files.ts` follows the service worker from outside. `openApp` doesn't work here, as there's no `window.foyerDocuments`: use `signIn` and `addMadeUpPages`.
+
+## Sharing screenshots
+
+`saveScreenshot` from `screenshot.ts` saves what a check shows in `screenshots/`. To show some on a pull request, push them to its folder on the `screenshots` branch, which is never merged, from a worktree of its own:
+
+```bash
+git fetch origin screenshots
+git worktree add --detach /tmp/foyer-screenshots FETCH_HEAD
+mkdir -p /tmp/foyer-screenshots/pr-123
+cp apps/client/web-checks/screenshots/today-*.png /tmp/foyer-screenshots/pr-123/
+git -C /tmp/foyer-screenshots add pr-123
+git -C /tmp/foyer-screenshots commit -m "Screenshots for pull request 123"
+git -C /tmp/foyer-screenshots push origin HEAD:screenshots
+git -C /tmp/foyer-screenshots rev-parse HEAD
+git worktree remove /tmp/foyer-screenshots
+```
+
+Then comment with each image by that commit, such as `https://raw.githubusercontent.com/<owner>/foyer/<commit>/pr-123/today-ipad.png`, which goes on working once the Screenshots workflow deletes the folder of a closed pull request. They're public, so show only made-up data.

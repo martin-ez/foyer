@@ -44,7 +44,7 @@ const profileFolders = [
 const appConfig = JSON.parse(fs.readFileSync(path.join(client, "app.json"), "utf8")).expo;
 const hours = checkEvery / 3600;
 const days = renewBefore / (24 * 3600 * 1000);
-const seeDocs = "docs/installing.md explains how.";
+const seeDocs = "apps/client/scripts/README.md explains how.";
 
 class Failure extends Error {
   /** @param {string} message @param {number} [exitCode] */
@@ -68,7 +68,7 @@ const [name = "", ...options] = process.argv.slice(2);
 const command = commands[name];
 if (!command) {
   console.error(`Usage: pnpm --filter @foyer/client ipad ${Object.keys(commands).join("|")}`);
-  console.error(`docs/installing.md explains each.`);
+  console.error(`apps/client/scripts/README.md explains each.`);
   process.exit(1);
 }
 try {

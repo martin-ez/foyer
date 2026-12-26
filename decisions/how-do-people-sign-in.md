@@ -10,7 +10,7 @@ Decided in #12 and #401
 - **Google Calendar is asked for separately,** when a member connects it (`how-does-foyer-keep-google-calendar-in-step.md`).
 - **Sessions are stored in the household and checked on every request.** Only a hash of each token is kept, and sessions never leave the server.
 - **A session ends** when its person signs out, after 90 days without use, or at once when their email leaves the allowlist. The app then signs out. What each device keeps is in `what-do-devices-keep-offline.md`.
-- **Locally, people can sign in without Google,** as an email on the allowlist, at `/auth/dev?email=…`. The Worker allows it only at a local address and with `DEV_SIGN_IN=1`, which deployments never set. Adding `&household=<name>` signs in to a household of its own, as each web check does (`docs/development.md`).
+- **Locally, people can sign in without Google,** as an email on the allowlist, at `/auth/dev?email=…`. The Worker allows it only at a local address and with `DEV_SIGN_IN=1`, which deployments never set. Adding `&household=<name>` signs in to a household of its own, as each web check does (`apps/server/README.md`).
 
 **Why:**
 - One flow for both apps, with no Google SDK in either. Google's answer reaches the Worker directly, so nothing in the app can forge it.
@@ -20,4 +20,4 @@ Decided in #12 and #401
 **Rejected:**
 - Google's sign-in SDK on the iPad and its button on the web: two flows and a third-party native module, and Google Calendar would still need the Worker's flow.
 - Signed tokens checked without storing them: a copied one works until it expires, and one device can't be signed out.
-- No local sign-in: the owner would have to sign in by hand for every check.
+- No local sign-in: someone would have to sign in with Google by hand for every check.
