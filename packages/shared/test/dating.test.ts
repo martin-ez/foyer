@@ -13,6 +13,7 @@ import {
   skipDate,
   startingAt,
   startingOn,
+  timesAllDates,
   type WhenValue,
   whenProblem,
   withoutTime,
@@ -48,6 +49,30 @@ const plain = (changes: ChangeValue[]) =>
     const { $typeName: __, ...when } = rest.when as { $typeName?: string };
     return [kind, { ...rest, when }];
   });
+
+describe("whether a time for one date goes to all of them", () => {
+  const goesToAll = (values: Partial<Item>, when = at(`${today}T20:00`)) => {
+    const row = weekly(values);
+    return row.is === "item" && timesAllDates(row.item, when);
+  };
+  const timed = create(ItemSchema, { when: at("2026-12-01T18:00") }).when as NonNullable<
+    Item["when"]
+  >;
+
+  it("does when it repeats and has none", () => {
+    expect(goesToAll({})).toBe(true);
+  });
+
+  it("doesn't when there's no time to give, or they have one", () => {
+    expect(goesToAll({}, at("2026-12-23"))).toBe(false);
+    expect(goesToAll({ when: timed })).toBe(false);
+  });
+
+  it("doesn't when it has no other dates of its own to give it to", () => {
+    expect(goesToAll({ repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED })).toBe(false);
+    expect(goesToAll({ task: true, repeatFrom: RepeatFrom.TICK })).toBe(false);
+  });
+});
 
 describe("changing when a row is", () => {
   it("makes a line of text an item on that day, and does nothing to one without", () => {

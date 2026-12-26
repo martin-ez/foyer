@@ -15,6 +15,7 @@ import {
   readyWords,
   repeatWords,
   shortRepeatWords,
+  timedAllWords,
 } from "../src/household/repeat-words";
 
 const clock = { today: "2026-12-21", timeZone: "Europe/Madrid" };
@@ -152,5 +153,14 @@ describe("where everything went once every date moved, in words", () => {
     expect(moved("FREQ=WEEKLY;BYDAY=TH")).toBe("is now every Thursday, 10:00");
     expect(moved("FREQ=MONTHLY")).toBe("is now every month, from Thu 24 Dec, 10:00");
     expect(moved("FREQ=MONTHLY", tomorrow)).toBe("is now every month, from tomorrow, 10:00");
+  });
+
+  it("says the time they all got from one, and where that one went", () => {
+    const thursday = at("2026-12-24T10:00", "Europe/Madrid");
+    const timed = (occurrence: string, when = thursday) =>
+      timedAllWords({ ...item("FREQ=WEEKLY;BYDAY=TH"), when }, occurrence, when, clock);
+    expect(timed("2026-12-24")).toBe("is now every Thursday, 10:00");
+    expect(timed("2026-12-17")).toBe("is on Thu 24 Dec, just this once, and now always at 10:00");
+    expect(timed("2026-12-17", at("2026-12-24"))).toBe("is on Thu 24 Dec, just this once");
   });
 });

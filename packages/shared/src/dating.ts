@@ -11,10 +11,9 @@ import {
   type SeriesHistory,
 } from "./series";
 
-/** Changes when a row of a document is, or takes its date away for null. A line of text becomes an
- *  item on that date. Something that repeats changes only the date it's on now, `current`, unless
- *  that `timesAllDates`, and stops repeating without one, but a budget item keeps a date, and is due
- *  on the new one from then on. */
+/** Changes when a row is, or takes its date away for null. A line of text becomes an item. What
+ *  repeats changes only the date it's on now, `current`, unless that `timesAllDates`, and stops
+ *  repeating without one. A budget item keeps a date, and is due on the new one from then on. */
 export function changeWhen(
   row: DocumentRow,
   when: WhenValue | null,

@@ -20,9 +20,8 @@ import { movedAllWords, timedAllWords } from "./repeat-words";
 export type HeldDate = { id: string; occurrence: string; when: WhenValue };
 
 /** Moves one date of an item to `when`, or changes only when it `ends`. A message says so, with an
- *  Undo, unless it's `isInSight` there. That of something that repeats always shows, and offers to
- *  move all its dates, unless they only got their first time from this one. So does a bill's, which
- *  is due from then on by the day it moved to. */
+ *  Undo, unless it's `isInSight` there. It always shows for a bill, due by that day from then on,
+ *  and for what repeats, with an offer to move all its dates unless they only got its time. */
 export function moveOnCalendar(
   household: Household,
   doing: Doing,

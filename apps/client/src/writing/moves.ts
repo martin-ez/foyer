@@ -169,8 +169,8 @@ export class Moves {
   }
 
   /** Puts items on a day of the calendar: at an hour, for as long as they last or an hour long, or on
-   *  the day itself, without a time in its heading. Those that repeat go just this once, as a message
-   *  says. What leaves the page is in sight when the calendar names it where it went. */
+   *  the day itself, without a time in its heading. Those that repeat go just this once, but give all
+   *  their dates a first time. What leaves the page is in sight when the calendar names it there. */
   putOnDay(paper: Paper, ids: readonly string[], place: DayPlace): boolean {
     const now = clock.get();
     const moved = ids.flatMap((id) => {

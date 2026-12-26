@@ -177,6 +177,9 @@ describe("giving something that repeats a time in its panel", () => {
       "2026-12-29T20:30 21:30",
       "2027-01-05T20:30 21:30",
     ]);
+
+    messages.take();
+    expect(whens(bins)).toEqual(["2026-12-23T20:30 21:30", "2026-12-30T20:30 21:30"]);
   });
 
   it("changes the time of one date when the panel opens again", () => {
