@@ -109,6 +109,30 @@ export function sendToConnector(
   });
 }
 
+/** Sends the connector a message in the newest version of the protocol, as Claude on the web does. */
+export function sendNewestToConnector(
+  key: string,
+  method: string,
+  params: object = {},
+): Promise<Response> {
+  const about = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientInfo": { name: "claude-ai", version: "1" },
+    "io.modelcontextprotocol/clientCapabilities": {},
+  };
+  return requestBackend(connectorUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28",
+      "Mcp-Method": method,
+      Authorization: `Bearer ${key}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: { ...params, _meta: about } }),
+  });
+}
+
 /** What the connector answers a message with. */
 export async function answerOf<Result>(response: Response): Promise<Result> {
   const written = await response.text();

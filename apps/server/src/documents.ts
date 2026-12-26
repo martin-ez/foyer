@@ -38,6 +38,7 @@ import type {
   ShareUsed,
   SigningIn,
 } from "./connections";
+import { answerMessage } from "./connector/server";
 import type { AccessGiven, Connected } from "./google/access";
 import { cannotConnect, startConnecting } from "./google/connecting";
 import { Google } from "./google/google";
@@ -449,6 +450,14 @@ export class Documents extends DurableObject<Env> {
   /** Who a connection's key acts for, and as which connection. */
   connectionStatus(key: string): Promise<Acted<Omit<Acting, "storage">>> {
     return this.#act(key, ({ member, connection }) => ({ member, connection }));
+  }
+
+  /** Answers a message that an app sends the connector with its key, or gives null when the key
+   *  doesn't work. The household does it, not the Worker, whose requests may take only 10 ms of CPU
+   *  on the free plan. */
+  async answerApp(key: string, request: Request): Promise<Response | null> {
+    const { is } = await this.connectionStatus(key);
+    return is === "unauthenticated" ? null : answerMessage(request, key);
   }
 
   /** Removes the connection a key belongs to. Gives its name. */

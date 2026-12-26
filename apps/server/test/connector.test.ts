@@ -15,6 +15,7 @@ import {
   type Keys,
   publish,
   refresh,
+  sendNewestToConnector,
   sendToConnector,
   use,
 } from "./claude";
@@ -559,27 +560,26 @@ describe("the tools", () => {
 
   it("answer apps that speak the newest version of the protocol too", async () => {
     const { access_token } = await connectApp(alex);
-    const meta = {
-      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-      "io.modelcontextprotocol/clientInfo": { name: "claude-ai", version: "1" },
-      "io.modelcontextprotocol/clientCapabilities": {},
-    };
-    const answer = await requestBackend(connectorUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-        "MCP-Protocol-Version": "2026-07-28",
-        "Mcp-Method": "tools/list",
-        Authorization: `Bearer ${access_token}`,
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/list",
-        params: { _meta: meta },
-      }),
-    });
+    const answer = await sendNewestToConnector(access_token, "tools/list");
     expect((await answerOf<{ tools: object[] }>(answer)).tools).toHaveLength(3);
+  });
+
+  it("never change, and say so", async () => {
+    const { access_token } = await connectApp(alex);
+
+    const discovered = await sendNewestToConnector(access_token, "server/discover");
+
+    const { capabilities } = await answerOf<{ capabilities: object }>(discovered);
+    expect(capabilities).toEqual({ tools: { listChanged: false } });
+  });
+
+  it("don't keep an app waiting to hear that they changed", async () => {
+    const { access_token } = await connectApp(alex);
+
+    const answer = await sendNewestToConnector(access_token, "subscriptions/listen", {
+      notifications: { toolsListChanged: true },
+    });
+
+    expect(await answer.text()).toContain('"resultType":"complete"');
   });
 });
