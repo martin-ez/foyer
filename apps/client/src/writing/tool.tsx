@@ -53,8 +53,9 @@ export function Tool({
   label: string;
   isSet?: boolean;
   isOpen?: boolean;
-  /** Gives up some of its room to the others when there's too little. */
-  shrinks?: boolean;
+  /** Gives up some of its room to the others when there's too little, or only once those that shrink
+   *  have none left to give. */
+  shrinks?: boolean | "last";
   hue: Hue;
   onPress?: () => void;
 }) {
@@ -78,6 +79,7 @@ export function Tool({
   const style = [
     styles.tool,
     shrinks && styles.shrinks,
+    shrinks === "last" && styles.shrinksLast,
     isOpen && { backgroundColor: colours.hues[hue].open },
   ];
   if (!onPress) {
@@ -141,7 +143,8 @@ const useStyles = stylesFrom(({ grow, radii, sizes, spacing }) => ({
     paddingHorizontal: grow(8),
     borderRadius: radii.tool,
   },
-  shrinks: { flexShrink: 1, minWidth: 0 },
+  shrinks: { flexShrink: 1000, minWidth: 0 },
+  shrinksLast: { flexShrink: 1 },
   word: { flexShrink: 1 },
   markTool: {
     width: sizes.tool,

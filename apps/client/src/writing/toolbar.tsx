@@ -32,9 +32,9 @@ export type OnFacts = {
   budget: OnBudget | null;
 };
 
-/** The tools for what someone is on, in one row over the keyboard: on a line they work on its words,
- *  or on those chosen in it, and on an item or a picture, on that. On a space's name there are none.
- *  Undo is in the same place in all of them. One that `floats` is only as wide as its tools. */
+/** The tools for a line's words, for those chosen in it, or for an item or a picture, in one row
+ *  that ends in Undo. On a space's name there are none. One that `floats` is only as wide as its
+ *  tools, whose words give way in a narrow column. */
 export function Toolbar({
   on,
   facts,
@@ -47,15 +47,15 @@ export function Toolbar({
   const editor = useEditor();
   const styles = useStyles();
   const tools = facts.budget ? (
-    <BudgetTools on={on} facts={facts.budget} />
+    <BudgetTools on={on} facts={facts.budget} floats={floats} />
   ) : facts.isPicture ? (
     <OnPicture on={on} hue={facts.space.hue} />
   ) : facts.isSpace ? null : facts.isItem ? (
-    <OnItem on={on} facts={facts} />
+    <OnItem on={on} facts={facts} floats={floats} />
   ) : on.from === on.to ? (
     <OnLine on={on} facts={facts} />
   ) : (
-    <OnChosenWords on={on} hue={facts.space.hue} />
+    <OnChosenWords on={on} hue={facts.space.hue} floats={floats} />
   );
   if (floats) {
     return (
@@ -94,13 +94,21 @@ function UndoTool() {
   );
 }
 
-function OnItem({ on, facts: { type, date, space } }: { on: On; facts: OnFacts }) {
+function OnItem({
+  on,
+  facts: { type, date, space },
+  floats,
+}: {
+  on: On;
+  facts: OnFacts;
+  floats: boolean;
+}) {
   const editor = useEditor();
   const { inside, out } = editor.placesFor(on);
   const { panel } = on;
   return (
     <>
-      <TypeTool on={on} type={type} hue={space.hue} />
+      <TypeTool on={on} type={type} shrinks={floats && "last"} hue={space.hue} />
       <Tool
         mark={<PictureMark icon="calendar" isSet={date !== null} isOpen={panel === "date"} />}
         word={date ?? "Date"}
@@ -179,7 +187,7 @@ function OnPicture({ on, hue }: { on: On; hue: Hue }) {
   );
 }
 
-function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
+function OnChosenWords({ on, hue, floats }: { on: On; hue: Hue; floats: boolean }) {
   const editor = useEditor();
   const [bold, italic] = [editor.hasStyle(on, "bold"), editor.hasStyle(on, "italic")];
   return (
@@ -189,6 +197,7 @@ function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
         word="Bold"
         label="Bold"
         isSet={bold}
+        shrinks={floats}
         hue={hue}
         onPress={() => editor.setStyle("bold")}
       />
@@ -201,11 +210,12 @@ function OnChosenWords({ on, hue }: { on: On; hue: Hue }) {
         word="Italic"
         label="Italic"
         isSet={italic}
+        shrinks={floats}
         hue={hue}
         onPress={() => editor.setStyle("italic")}
       />
-      <LinkTool hue={hue} />
-      {on.paper.onlyWords ? null : <TaskTool hue={hue} />}
+      <LinkTool shrinks={floats} hue={hue} />
+      {on.paper.onlyWords ? null : <TaskTool shrinks={floats} hue={hue} />}
     </>
   );
 }
@@ -218,7 +228,7 @@ function TypeTool({
 }: {
   on: On;
   type: LineType;
-  shrinks?: boolean;
+  shrinks?: boolean | "last";
   hue: Hue;
 }) {
   const editor = useEditor();
@@ -264,26 +274,28 @@ function TypeMark({ type, isOpen }: { type: LineType; isOpen: boolean }) {
   ) : null;
 }
 
-function LinkTool({ hue }: { hue: Hue }) {
+function LinkTool({ shrinks, hue }: { shrinks: boolean; hue: Hue }) {
   const editor = useEditor();
   return (
     <Tool
       mark={<PictureMark icon="link" />}
       word="Link"
       label="Link something"
+      shrinks={shrinks}
       hue={hue}
       onPress={() => editor.link()}
     />
   );
 }
 
-function TaskTool({ hue }: { hue: Hue }) {
+function TaskTool({ shrinks, hue }: { shrinks: boolean; hue: Hue }) {
   const editor = useEditor();
   return (
     <Tool
       mark={<TaskRing />}
       word="Task"
       label="Make it a task"
+      shrinks={shrinks}
       hue={hue}
       onPress={() => editor.makeTask(true)}
     />

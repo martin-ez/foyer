@@ -20,6 +20,7 @@ import { fitOf } from "../frame/columns";
 import { useCovers } from "../frame/covered";
 import { useOpenThing } from "../frame/open-things";
 import { OverPage } from "../frame/over-page";
+import { useRoomForCards } from "../frame/room-for-cards";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
@@ -40,9 +41,9 @@ import { useUndoKey } from "./undo-key";
 
 const keyboardTakes = 600;
 
-/** The toolbar for what someone is writing, over a phone's keyboard, and what its tools open, in the
- *  keyboard's place. On a wide screen it floats at the foot of the column they write in, with what
- *  it opens standing on it, unless a keyboard is over that: `ToolsAcross` has them then. */
+/** The toolbar for what someone is writing, over a phone's keyboard, with what it opens in the
+ *  keyboard's place. On a wide screen both float at the foot of the column they write in, unless a
+ *  keyboard is over that or it's too narrow: `ToolsAcross` has them then. */
 export function WritingTools() {
   const editor = useEditor();
   const on = useStore(editor.on);
@@ -57,8 +58,8 @@ export function WritingTools() {
   );
 }
 
-/** The toolbar of a wide screen with a keyboard over it, as `WritingTools` has it on a phone: across
- *  the whole screen, over the menu beside the columns too. */
+/** The toolbar of a wide screen with a keyboard over it, or with columns too narrow for it, as
+ *  `WritingTools` has it on a phone: across the whole screen, over the menu beside the columns too. */
 export function ToolsAcross() {
   const on = useStore(useEditor().on);
   const stands = useToolsStand();
@@ -71,8 +72,9 @@ function useToolsStand(): Stands {
   const isWide = fitOf(useWindowDimensions().width) > 1;
   const isAtDesk = useAtDesk();
   const hasKeyboardOver = useKeyboardHeight() > 0;
+  const hasRoom = useRoomForCards();
   if (!isWide) return "on phone";
-  return isAtDesk && !hasKeyboardOver ? "in column" : "across";
+  return isAtDesk && !hasKeyboardOver && hasRoom ? "in column" : "across";
 }
 
 function InColumn({ on }: { on: On | null }) {

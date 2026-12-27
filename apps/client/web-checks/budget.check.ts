@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { sizes, spacing } from "../src/design/tokens";
 import {
   brokenWords,
@@ -16,6 +16,7 @@ import {
   tapIn,
   titleOf,
   untilNothingMoves,
+  wordsPast,
 } from "./app";
 import { oneViewport, onlyPhone } from "./browser";
 import { holdingFingerOn, type Place } from "./fingers";
@@ -221,6 +222,24 @@ test(
   },
 );
 
+test(
+  "in the largest text on a phone, each kind a bill can be is whole on its button",
+  { tag: onlyPhone },
+  async ({ page }, testInfo) => {
+    await reopenWithTextOf(page, 32, "Budget");
+    await rowOf(page, "Rent").click();
+    await expect(titleOf(page, "Rent")).toBeVisible();
+    await untilNothingMoves(page);
+    await tapIn(page, "Rent");
+    await page.getByRole("button", { name: /^Kind: / }).click();
+    const kinds = page.getByRole("dialog", { name: "Kind" }).getByRole("radio");
+    await expect(kinds).toHaveCount(5);
+    await untilNothingMoves(page);
+    for (const kind of await kinds.all()) expect(await wordsPast(kind)).toBe(0);
+    await saveScreenshot(page, testInfo, "kinds-largest-text");
+  },
+);
+
 test("chosen lines of the Budget go to the kind picked for them", async ({ page }) => {
   const finger = await holdingFingerOn(page);
   await finger.hold(await placeOf(page, "Salary"), "Salary");
@@ -363,12 +382,6 @@ async function tryAnotherAmount(page: Page) {
   await page.getByRole("button", { name: /^Amount of Phone/ }).click();
   await expect(page.getByRole("dialog", { name: "Amount" })).toBeVisible();
   for (const key of ["6", "0", "Enter"]) await page.keyboard.press(key);
-}
-
-async function wordsPast(thing: Locator): Promise<number> {
-  return thing.evaluate(({ scrollWidth, clientWidth, scrollHeight, clientHeight }) =>
-    Math.max(scrollWidth - clientWidth, scrollHeight - clientHeight),
-  );
 }
 
 async function goInto(page: Page, kind: string) {

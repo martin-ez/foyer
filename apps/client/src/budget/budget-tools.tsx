@@ -42,8 +42,9 @@ export function onBudget(view: HouseholdView, on: On): OnBudget | null {
   };
 }
 
-/** The tools for a row of the Budget: its kind, and on an item, its amount and how often it comes. */
-export function BudgetTools({ on, facts }: { on: On; facts: OnBudget }) {
+/** The tools for a row of the Budget: its kind, and on an item, its amount and how often it comes.
+ *  In a toolbar that `floats`, the amount gives way too once the others can't any more. */
+export function BudgetTools({ on, facts, floats }: { on: On; facts: OnBudget; floats: boolean }) {
   const editor = useEditor();
   const { kind, item, amount } = facts;
   const { hue } = kind;
@@ -77,6 +78,7 @@ export function BudgetTools({ on, facts }: { on: On; facts: OnBudget }) {
           label={amount === null ? "Give it an amount" : `Amount: ${amount}`}
           isSet={amount !== null}
           isOpen={isOpen("amount")}
+          shrinks={floats && "last"}
           hue={hue}
           onPress={() => editor.openPanel("amount")}
         />

@@ -318,3 +318,10 @@ export async function brokenWords(thing: Locator): Promise<string[]> {
     return broken;
   });
 }
+
+/** How many points what's in `thing` goes past its edges. */
+export async function wordsPast(thing: Locator): Promise<number> {
+  return thing.evaluate(({ scrollWidth, clientWidth, scrollHeight, clientHeight }) =>
+    Math.max(scrollWidth - clientWidth, scrollHeight - clientHeight),
+  );
+}
