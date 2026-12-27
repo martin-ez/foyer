@@ -3,7 +3,7 @@ import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { HabitMark } from "../design/habit-mark";
-import { HabitPaint } from "../design/habit-paint";
+import { HabitRowPaint, type PaintedCount } from "../design/habit-paint";
 import { Picture } from "../design/picture";
 import { RollingNumber } from "../design/rolling-number";
 import { useWidestWord, WholeWords } from "../design/whole-words";
@@ -18,7 +18,7 @@ import { DatedRow } from "../writing/row";
 import { useRowParts } from "../writing/row-pieces";
 import { RowPlace, type RowViews } from "../writing/row-place";
 import { useGoesOnAside } from "./goes-on-aside";
-import { type HabitFacts, habitFacts, numberOf } from "./habit-facts";
+import { type HabitFacts, habitFacts, numberOf, paintedCountOf } from "./habit-facts";
 import type { HabitsPaper } from "./habits-paper";
 
 /** A habit in the list of someone's Habits, with how many days or weeks in a row they did it. All of
@@ -34,6 +34,7 @@ function RowForToday({ paper, id }: Row) {
   const { today } = useClock();
   const facts = useView((view) => habitFacts(view, id, { day: today, today }));
   const number = useView((view) => numberOf(view, id, today));
+  const painted = useView((view) => paintedCountOf(view, id, today));
   const writer = useRead(useHousehold().writers, (all) => all.get(id) ?? null);
   const parts = useRowParts(id);
   if (!facts) return null;
@@ -46,7 +47,7 @@ function RowForToday({ paper, id }: Row) {
         day={today}
         parts={parts}
         says={inRow}
-        reach={facts.tickedBy !== null && number ? number.reach : null}
+        painted={painted}
       >
         {number ? <InRow {...number} /> : null}
       </TickedRow>
@@ -70,7 +71,7 @@ export const DoneRow = memo(function DoneRow({ id, day }: { id: string; day: str
         day={day}
         parts={parts}
         says={deletedIn ? `, deleted in ${deletedIn}` : ""}
-        reach={null}
+        painted={null}
       >
         {deletedIn ? (
           <Words kind="habitUnit" tone="label" style={styles.deleted}>
@@ -93,22 +94,19 @@ export function PuzzleRow({ day }: { day: string }) {
   const number = useView((view) =>
     view.puzzle && day === today ? numberOf(view, view.puzzle.id, today) : null,
   );
+  const painted = useView((view) =>
+    view.puzzle && day === today ? paintedCountOf(view, view.puzzle.id, today) : null,
+  );
   const parts = useRowParts(puzzlePageId);
   const fades = useGoesOnAside();
   const widest = useWidestWord(puzzleName, "item");
   if (!facts) return null;
-  const { id, name, icon, hue, tickedBy } = facts;
+  const { id, name, icon, hue, number: inAll, tickedBy } = facts;
   const isDone = tickedBy !== null;
   const inRow = number ? `, ${number.number} ${number.unit} in a row` : "";
   return (
     <View ref={parts.row} style={styles.row}>
-      <HabitPaint
-        id={id}
-        hue={hue}
-        reach={isDone && number ? number.reach : null}
-        on="row"
-        fades={fades}
-      />
+      <HabitRowPaint id={id} hue={hue} count={painted} still fades={fades} />
       <Pressable
         ref={parts.opens}
         role="button"
@@ -122,6 +120,7 @@ export function PuzzleRow({ day }: { day: string }) {
           id={id}
           icon={icon}
           hue={hue}
+          number={inAll}
           tickedBy={isDone ? household.penOf(tickedBy) : null}
         />
         <WholeWords words={name} kind="item" style={[styles.name, { flexBasis: widest }]}>
@@ -145,7 +144,7 @@ function TickedRow({
   day,
   parts,
   says,
-  reach,
+  painted,
   children,
 }: {
   facts: HabitFacts;
@@ -153,8 +152,7 @@ function TickedRow({
   parts: RowViews;
   /** What screen readers say after its name. */
   says: string;
-  /** How far its paint reaches, from 0 to 1, or null without any. */
-  reach: number | null;
+  painted: PaintedCount | null;
   /** What's between its name and the arrow. */
   children: ReactNode;
 }) {
@@ -162,14 +160,14 @@ function TickedRow({
   const household = useHousehold();
   const { open, prepare } = useFrame();
   const styles = useStyles();
-  const { id, icon, hue, tickedBy } = facts;
+  const { id, icon, hue, number, tickedBy } = facts;
   const name = facts.name || "No name";
   const isDone = tickedBy !== null;
   const fades = useGoesOnAside();
   const widest = useWidestWord(name, "item");
   return (
     <View style={styles.row}>
-      <HabitPaint id={id} hue={hue} reach={reach} on="row" fades={fades} />
+      <HabitRowPaint id={id} hue={hue} count={painted} fades={fades} />
       <Pressable
         role="button"
         aria-label={`${isDone ? "Untick" : "Tick"} ${name}${says}`}
@@ -181,6 +179,7 @@ function TickedRow({
           id={id}
           icon={icon}
           hue={hue}
+          number={number}
           tickedBy={isDone ? household.penOf(tickedBy) : null}
         />
         <WholeWords words={name} kind="item" style={[styles.name, { flexBasis: widest }]}>

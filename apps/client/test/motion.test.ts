@@ -4,6 +4,12 @@ import { track } from "../src/design/moved-look";
 import { whenStill } from "../src/design/stillness";
 import type { Pace } from "../src/design/tokens";
 
+const lessMotion = vi.hoisted(() => {
+  const asked = { matches: false };
+  vi.stubGlobal("window", { matchMedia: () => asked });
+  return asked;
+});
+
 const even: Pace = { duration: 1000, curve: [0, 0, 1, 1] };
 const slide = { translateX: track(0, 100), opacity: track(1, 0) };
 
@@ -11,6 +17,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  lessMotion.matches = false;
   vi.runAllTimers();
   vi.useRealTimers();
 });
@@ -81,6 +88,22 @@ describe("Motion", () => {
     vi.advanceTimersByTime(1000);
     expect(motion.value).toBe(0);
     expect(then).not.toHaveBeenCalled();
+  });
+
+  it("is there at once with reduced motion, and only fades", () => {
+    lessMotion.matches = true;
+    const motion = new Motion(0);
+    const [arrived, faded] = [vi.fn(), vi.fn()];
+    motion.to(1, even, arrived);
+    expect(motion.value).toBe(1);
+    expect(arrived).toHaveBeenCalledTimes(1);
+
+    motion.fade(0, even, faded);
+    vi.advanceTimersByTime(500);
+    expect(motion.value).toBeCloseTo(0.5);
+    expect(faded).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    expect(faded).toHaveBeenCalledTimes(1);
   });
 
   it("takes along what's bound while it moves", () => {

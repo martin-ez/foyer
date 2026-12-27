@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { HabitMark } from "../design/habit-mark";
+import { HabitRowPaint } from "../design/habit-paint";
 import { Words } from "../design/words";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
@@ -20,7 +21,8 @@ import type { Paper } from "../writing/paper";
 import { habitHint } from "../writing/row";
 import { TypingField } from "../writing/typing-field";
 import { DayOfQuilt } from "./day-of-quilt";
-import { type HabitFacts, habitFacts } from "./habit-facts";
+import { useGoesOnAside } from "./goes-on-aside";
+import { type HabitFacts, habitFacts, numberOf, paintedCountOf } from "./habit-facts";
 import { habitsPageId } from "./habits-paper";
 import { KeptUp } from "./kept-up";
 import { doneOn, namesTogether, quiltOf } from "./quilt";
@@ -115,7 +117,10 @@ function OnDay({ habit, day }: { habit: HabitFacts; day: string }) {
   const household = useHousehold();
   const { today } = useClock();
   const styles = useStyles();
-  const { id, icon, hue, tickedBy, deletedIn } = habit;
+  const { id, icon, hue, number, tickedBy, deletedIn } = habit;
+  const painted = useView((view) => paintedCountOf(view, id, today));
+  const hasNumber = useView((view) => numberOf(view, id, today) !== null);
+  const fades = useGoesOnAside();
   const others = useView((view) => {
     const done = doneOn(quiltOf(view, today), day).filter((each) => each.id !== id);
     return namesTogether(done.map(({ name }) => name));
@@ -131,10 +136,14 @@ function OnDay({ habit, day }: { habit: HabitFacts; day: string }) {
   const also = others ? `Also ${others}` : "";
   const shown = (
     <>
+      {day === today ? (
+        <HabitRowPaint id={id} hue={hue} count={painted} band={!hasNumber} fades={fades} />
+      ) : null}
       <HabitMark
         id={id}
         icon={icon}
         hue={hue}
+        number={number}
         tickedBy={isDone ? household.penOf(tickedBy) : null}
       />
       <View style={styles.says}>

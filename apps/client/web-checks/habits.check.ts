@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
   changesWaiting,
@@ -14,6 +14,7 @@ import {
 } from "./app";
 import { oneViewport } from "./browser";
 import { dayFromNow } from "./days";
+import { apart, untilGrainIsSharp, visible } from "./painted";
 import { saveScreenshot } from "./screenshot";
 
 let connection: PageConnection;
@@ -49,6 +50,63 @@ test("a habit is added, ticked by its row, and opened by its arrow", async ({ pa
   await saveScreenshot(page, testInfo, "habit-page");
   await untickOf(page, "Read. Done. Also Stretch and Water the herbs").click();
   await expect(habit.getByText("Not yet", { exact: true })).toBeVisible();
+});
+
+test("a habit's first tick paints its row, and unticking takes the paint away", async ({
+  page,
+}, testInfo) => {
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.keyboard.type("Water the herbs");
+  await stopTyping(page);
+  await tickOf(page, "Water the herbs").scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  await untilGrainIsSharp(page);
+  const row = tickOf(page, "Water the herbs");
+  const arrow = page.getByRole("button", { name: "Open Water the herbs" }).first();
+  const [middle, end] = [await partOf(row, 0.6), await partOf(arrow, 0)];
+  const bare = [await middle(), await end()] as const;
+  const inMiddle = async () => apart(page, bare[0], await middle());
+  const atEnd = async () => apart(page, bare[1], await end());
+
+  await tickOf(page, "Water the herbs").click();
+  await expect.poll(inMiddle, { intervals: [50] }).toBeGreaterThan(visible);
+  await saveScreenshot(page, testInfo, "habit-first-tick");
+  await expect.poll(inMiddle, { intervals: [100] }).toBeLessThan(visible);
+  expect(await atEnd()).toBeGreaterThan(visible);
+
+  await untickOf(page, "Water the herbs").click();
+  await expect.poll(atEnd, { intervals: [50] }).toBe(0);
+  await tickOf(page, "Water the herbs").click();
+  await expect.poll(inMiddle, { intervals: [50] }).toBeGreaterThan(visible);
+  await untickOf(page, "Water the herbs").click();
+  await expect.poll(inMiddle, { intervals: [50] }).toBe(0);
+  expect(await atEnd()).toBe(0);
+});
+
+test("a habit's row is painted over from its own page, but not when it's done already", async ({
+  page,
+}) => {
+  await open(page, "Read");
+  const tick = pageOf(page, "Read").getByRole("button", { name: /^Tick Read\. Not yet/ });
+  await untilNothingMoves(page);
+  await untilGrainIsSharp(page);
+  const onPage = await partOf(tick, 0.6);
+  const bareOnPage = await onPage();
+  await tick.click();
+  await expect
+    .poll(async () => apart(page, bareOnPage, await onPage()), { intervals: [50] })
+    .toBeGreaterThan(visible);
+
+  await wayBackFrom(page, "Read", "Habits").click();
+  await goTo(page, "Today");
+  await goTo(page, "Habits");
+  await untickOf(page, "Read").scrollIntoViewIfNeeded();
+  await untilNothingMoves(page);
+  const inList = await partOf(untickOf(page, "Read"), 0.4);
+  const onceBack = await inList();
+  await untickOf(page, "Read").click();
+  await untilNothingMoves(page);
+  expect(await apart(page, onceBack, await inList())).toBeLessThan(visible);
 });
 
 test("a habit gets another colour and icon from its menu", async ({ page }, testInfo) => {
@@ -166,6 +224,13 @@ const tickOf = (page: Page, name: string) =>
 const untickOf = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^Untick ${name}`) }).first();
 const menuOf = (page: Page) => page.getByRole("button", { name: "More for this page" });
+
+async function partOf(row: Locator, share: number) {
+  const box = await row.boundingBox();
+  if (!box) throw new Error("The habit has no row on the page.");
+  const clip = { x: box.x + share * box.width, y: box.y + 10, width: 40, height: box.height - 20 };
+  return async () => (await row.page().screenshot({ clip })).toString("base64");
+}
 
 async function isUnder(page: Page, toolbar: string) {
   const [words, tools] = [

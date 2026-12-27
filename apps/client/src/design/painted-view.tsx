@@ -14,6 +14,7 @@ import type { Painting } from "./composition";
 import { HungPainting } from "./hung-painting";
 import { elementOf } from "./moved-view";
 import type { PaintedSize } from "./paint-order";
+import type { Trim } from "./trim";
 import { clipped } from "./views";
 
 declare global {
@@ -21,19 +22,21 @@ declare global {
   var SkiaViewApi: ISkiaViewApi;
 }
 
-/** A view that shows a painting as large as its `style` says. The paint soaks in when it's shuffled,
- *  or as `soaks` turns true. Out of sight, where the iPad draws nothing, it waits to paint. Its paper
+/** A view that shows a painting as large as its `style` says, or what its `trim` leaves of it. The paint
+ *  soaks in when it's shuffled, or as `soaks` turns true, and waits while it's out of sight. Its paper
  *  stays as large as it ever was, since Skia leaves paper that changes its size empty until it draws. */
 export function PaintedView({
   painting,
   mix,
   soaks = false,
+  trim,
   style,
 }: {
   painting: Painting;
   mix: PaintValue | null;
   only?: number | undefined;
   soaks?: boolean;
+  trim?: Trim | undefined;
   style: StyleProp<ViewStyle>;
 }) {
   const view = useRef<HostInstance>(null);
@@ -64,10 +67,10 @@ export function PaintedView({
   }, []);
   useLayoutEffect(measure, [measure]);
   const inSight = useSyncExternalStore(followSight, isInSight);
-  const what = JSON.stringify(painting);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
+  const what = JSON.stringify([painting, trim]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting` and `trim`.
   useLayoutEffect(() => {
-    if (inSight && size) hung.current?.hang(mix && { painting, mix, size, soaks });
+    if (inSight && size) hung.current?.hang(mix && { painting, mix, size, soaks, trim });
   }, [what, mix, size, soaks, inSight]);
   useLayoutEffect(() => () => hung.current?.takeDown(), []);
   return (

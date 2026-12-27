@@ -7,9 +7,17 @@ import { movesAreInstant } from "./reduced-motion";
 import { type PaintedAs, skiaPainter } from "./skia-painter";
 import { whenStill } from "./stillness";
 import { paces } from "./tokens";
+import type { Trim } from "./trim";
 
-/** A painting to show, mixed as `mix` says. Its paint soaks in as `soaks` turns true. */
-export type ToHang = { painting: Painting; mix: PaintValue; size: PaintedSize; soaks: boolean };
+/** A painting to show, mixed as `mix` says, or what its `trim` leaves of it. Its paint soaks in as
+ *  `soaks` turns true. */
+export type ToHang = {
+  painting: Painting;
+  mix: PaintValue;
+  size: PaintedSize;
+  soaks: boolean;
+  trim?: Trim | undefined;
+};
 
 type Soaking = { since: number; before: (ToHang & { soaked: number }) | null };
 
@@ -75,8 +83,8 @@ export class HungPainting {
   }
 }
 
-function painted({ painting, mix, size }: ToHang, how: PaintedAs): SkPicture {
-  return skiaPainter().paint(painting, mix, size, how);
+function painted({ painting, mix, size, trim }: ToHang, how: PaintedAs): SkPicture {
+  return skiaPainter().paint(painting, mix, size, { ...how, trim });
 }
 
 function placeOf({ painting, size }: ToHang): string {

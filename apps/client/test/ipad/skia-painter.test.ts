@@ -88,6 +88,37 @@ describe("paint", () => {
     expect(wet).not.toEqual(once);
   });
 
+  it("leaves the paper bare past its uneven sides", () => {
+    const wide = phone.width / density;
+    const sides = { left: [40, 40, 0], right: [0, 40, 40] };
+    const pixels = shown(
+      painter.paint({ ...xmas, look: "wash" }, defaultPaint, phone, { trim: { sides } }),
+      phone,
+    );
+    const within = (x: number, y: number) =>
+      covered(pixels, phone.width, (at, down) => {
+        const [across, below] = [at / density, down / phone.height];
+        return Math.abs(across - x) < 12 && Math.abs(below - y) < 0.1;
+      });
+    expect(within(15, 0.2)).toBe(0);
+    expect(within(wide - 15, 0.45)).toBe(0);
+    expect(within(wide - 13, 0.1)).toBeGreaterThan(10);
+    expect(within(wide / 2, 0.2)).toBeGreaterThan(10);
+  });
+
+  it("shows as much of itself as it's told, from its top to its bottom", () => {
+    const wash: Painting = { ...xmas, look: "wash" };
+    const shows = { at: [0.1, 0.3, 0.4, 0.5], is: [0, 1, 1, 0] };
+    const whole = shown(painter.paint(wash, defaultPaint, phone), phone);
+    const faded = shown(painter.paint(wash, defaultPaint, phone, { trim: { shows } }), phone);
+    const row = (pixels: Uint8Array, share: number) =>
+      covered(pixels, phone.width, (_, y) => y === Math.round(share * phone.height));
+    expect(row(faded, 0)).toBe(0);
+    expect(row(faded, 0.2) / row(whole, 0.2)).toBeCloseTo(0.5, 0);
+    expect(row(faded, 0.35)).toBeCloseTo(row(whole, 0.35), 0);
+    expect(row(faded, 0.55)).toBe(0);
+  });
+
   it("lets the page through as it fades", () => {
     const all = () => true;
     const whole = shown(painter.paint(xmas, defaultPaint, phone), phone);

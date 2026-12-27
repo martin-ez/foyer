@@ -69,8 +69,13 @@ export const paces = {
   richer: { duration: 900, curve: curves.fade },
   /** The number of a habit rolling up once it's ticked, and the dab behind its mark. */
   habit: { duration: 500, curve: curves.settle },
-  /** A ticked habit's paint coming in from its side. */
+  /** A ticked habit's paint flowing out from its side. */
   habitPaint: { duration: 1200, curve: curves.settle },
+  /** The paint over the whole row of a habit as it's ticked, and on a number its paint reaches further
+   *  at: how long it's there in all, and the curve it runs in on. `watercolour` says how much of that
+   *  it takes to run in, and when it fades. */
+  habitWash: { duration: 2600, curve: curves.settle },
+  habitWashFurther: { duration: 5000, curve: curves.settle },
   /** Paint soaking into the paper and drying. */
   soak: { duration: 1100, curve: curves.settle },
   /** A row or a column of the puzzle settling on its nearest place, and one that has the cat walk on
@@ -646,6 +651,8 @@ export const lines = {
   /** A tick, and one beside the mark of a habit. */
   tick: 2.4,
   habitTick: 2.6,
+  /** Around one of the coats of the dab behind the mark of a habit. */
+  habitDab: 1.2,
   /** A bold letter, drawn around its outline. */
   bold: 0.55,
   /** The caret of someone else who's writing. */
@@ -730,15 +737,33 @@ export const watercolour = {
   open: { boost: 0.5, core: 0, soft: 0 },
   ticked: { boost: 0.6, core: 0.2, soft: -0.28 },
   /** A ticked habit's paint: how wide it is at `least`, what it `leaves` of its row at its furthest,
-   *  how `uneven` its edges are, how far aside and how faint it starts to come in, and how strong it
-   *  is and how it's mixed, in a household that left its paint as it was. */
+   *  how much of it shows, and how faintly, as it starts to flow out, and how strong it is and how
+   *  it's mixed, in a household that left its paint as it was. */
   habit: {
     row: { least: 150, leaves: 40, fades: 28 },
     count: { least: 0.55 },
-    uneven: 3,
-    startsAside: 0.7,
+    startsFrom: 0.3,
     startsAt: 0.3,
     strength: { least: 0.55, most: 0.9 },
     mixed: { edges: 0.5, colours: 0.12, variety: 0.5, blooms: 0.35 },
+    /** Its long edges on paint `across` points wide, and in proportion on wider paint: from `least` to
+     *  `most` points in, with `turns` of up to so many points between places `apart` from each other. */
+    edges: { across: 60, least: 0.6, most: 5.5, turns: 1.7, apart: 9 },
+    /** The paint over the whole row as it's ticked. How long it takes to run in, and when it starts to
+     *  fade, are shares of the time it's there. How tall it's painted, how much of that is above the
+     *  row, and how far it fades at the top and the bottom are shares of the row's height. */
+    wash: {
+      runsIn: 0.35,
+      fadesFrom: 0.65,
+      startsAt: 0.4,
+      strength: { usual: 0.45, further: 0.62 },
+      mixed: { edges: 0.5, colours: 0.3, variety: 0.5 },
+      tall: 2.5,
+      above: 0.23,
+      fades: { top: 0.25, bottom: 0.3 },
+    },
+    /** The dab behind its mark: how opaque each of its coats is at first, and once the habit's number
+     *  is as high as `richest`, and how much more so the thin outline of its second coat is. */
+    dab: { least: 0.13, most: 0.2, richest: 12, outline: 1.5 },
   },
 } as const;
