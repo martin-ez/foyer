@@ -122,6 +122,11 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return this.#allSpaces.find(({ space }) => space?.kind === SpaceKind.HABITS) as Item;
   }
 
+  /** The member's daily puzzle, which comes before their habits. */
+  get puzzle(): Item {
+    return this.#itemsIn(this.habits.id).find(({ habit }) => habit?.puzzle) as Item;
+  }
+
   get budgetHeld(): BudgetHeld {
     if (this.#held) return this.#held;
     const { id } = this.budget;

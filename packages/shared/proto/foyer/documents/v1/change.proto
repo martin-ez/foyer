@@ -63,6 +63,7 @@ message Change {
     OccurrenceSet occurrence_set = 39;
     HabitSetColour habit_set_colour = 40;
     HabitSetEnded habit_set_ended = 41;
+    PuzzleSetExplained puzzle_set_explained = 42;
   }
 }
 

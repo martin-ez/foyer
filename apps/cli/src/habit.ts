@@ -15,7 +15,7 @@ import { act, changeWords } from "./changing.ts";
 import type { Command, Option, Refusal, Root, Taken } from "./command.ts";
 import { habitWords } from "./describe-items.ts";
 import { idsIn, mistyped, said, textIn } from "./options.ts";
-import { notConnected, shareUsedUp } from "./refusals.ts";
+import { dailyPuzzle, notConnected, shareUsedUp } from "./refusals.ts";
 
 const several: Taken = {
   name: "id",
@@ -37,7 +37,7 @@ const noHabit: Refusal = {
 const list: Command = {
   name: "list",
   kind: "look",
-  does: "Lists your habits, with which are ticked and how long you've kept each up.",
+  does: "Lists your habits, the daily puzzle first, with which are ticked and how long you've kept each up.",
   options: [
     { name: "on", value: "day", does: "Shows which were ticked that day, instead of today." },
     { name: "deleted", does: "Lists the deleted ones instead." },
@@ -46,12 +46,14 @@ const list: Command = {
     {
       run: "foyer habit list",
       answer: `Today, 2026-12-02
+019ae0f4-6c06-7d15-9a83-b7c2e40f615d  - [x] Daily puzzle · 3 days in a row · 3 times in all · plum
 01a221a3-e99a-7e63-a1d8-4c0b95f72e16  - [ ] Read · 12 days in a row · 12 times in all · sage
 01a221a3-e99b-70b5-92fc-e8a61d3c7f04  - [x] Stretch · 4 weeks in a row · 4 times in all · teal`,
     },
     {
       run: "foyer habit list --on 2026-11-30",
       answer: `On 2026-11-30
+019ae0f4-6c06-7d15-9a83-b7c2e40f615d  - [x] Daily puzzle · 3 days in a row · 3 times in all · plum
 01a221a3-e99a-7e63-a1d8-4c0b95f72e16  - [x] Read · 12 days in a row · 12 times in all · sage
 01a221a3-e99b-70b5-92fc-e8a61d3c7f04  - [ ] Stretch · 4 weeks in a row · 4 times in all · teal`,
     },
@@ -99,9 +101,7 @@ const list: Command = {
       invalid_argument: "foyer habit list --help",
     });
     const habits = (json.habits ?? []).map(habitWords);
-    if (habits.length === 0) {
-      return { json, text: deleted ? "No habit is deleted." : "You have no habits yet." };
-    }
+    if (habits.length === 0) return { json, text: "No habit is deleted." };
     const head = day === undefined ? `Today, ${json.on}` : `On ${json.on}`;
     return { json, text: [...(deleted ? [] : [head]), ...habits].join("\n") };
   },
@@ -198,6 +198,7 @@ Nothing changed, since it was like that already.`,
   ],
   refusals: [
     noHabit,
+    dailyPuzzle,
     { when: "No colour is called that", whatToDo: "Choose one of those the refusal names." },
     notConnected,
     shareUsedUp,
@@ -237,6 +238,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
   ],
   refusals: [
     noHabit,
+    dailyPuzzle,
     {
       when: "Someone is writing on its page now",
       whatToDo: "Try again later: they count as writing until a minute after their last letter.",
@@ -303,6 +305,8 @@ It's done for a day. foyer item tick ticks one for today, or for a day before wi
 The number beside one is how many days or weeks in a row it was done, whichever is more. A week counts with one day done. One missed day or week is let go, and today and this week never count as missed. Nobody is ever told that they missed one, so don't be the first.
 
 A habit is an item too: foyer item show opens its page, and foyer item set renames it, or gives it an icon or a date. A date puts it on the calendar as a reminder. It's never late, and other days can be ticked all the same.
+
+The daily puzzle is a habit that everyone has, and it comes first. Your member solves it in the app, which is what ticks it, so it can't be ticked, changed or deleted from here.
 
 Deleting one keeps the days it was done, unless you say --days-too. One that was never done goes altogether.`,
   commands: [list, add, set, remove, restart],

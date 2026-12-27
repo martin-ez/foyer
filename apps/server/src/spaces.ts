@@ -5,6 +5,7 @@ import {
   isSpaceColour,
   nameClashProblem,
   newId,
+  puzzleColour,
   spaceNameProblem,
 } from "@foyer/shared";
 import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
@@ -23,8 +24,8 @@ import { itemFor, markGone, refuseUsedId, type StoredItem, setAtOf, write } from
 
 const fixedRules = "The Inbox, the Budget and Habits can't change like other spaces.";
 
-/** Adds a member who joined, with a colour, their Inbox and their Habits. Does nothing but take their
- *  name for one who's here already. */
+/** Adds a member who joined, with a colour, their Inbox, and their Habits with the daily puzzle in it.
+ *  Does nothing but take their name for one who's here already. */
 export function join(sql: SqlStorage, member: { id: string; name: string }, now: number): void {
   const known = first<{ name: string }>(sql, "SELECT name FROM members WHERE id = ?", member.id);
   if (known?.name === member.name) return;
@@ -39,9 +40,10 @@ export function join(sql: SqlStorage, member: { id: string; name: string }, now:
 
   const heldElsewhere = new Set<string>();
   const act = { sql, memberId: member.id, at: now, changeId: newId(), now, seq, heldElsewhere };
-  for (const kind of [SpaceKind.INBOX, SpaceKind.HABITS]) {
-    addSpace(act, newId(), { kind, name: "", colour: "" });
-  }
+  addSpace(act, newId(), { kind: SpaceKind.INBOX, name: "", colour: "" });
+  const habits = newId();
+  addSpace(act, habits, { kind: SpaceKind.HABITS, name: "", colour: "" });
+  addPuzzle(act, habits);
 }
 
 /** Sets the household's currency from the languages a member's sign-in or device asked for, unless
@@ -208,6 +210,21 @@ function addSpace(
     seq: act.seq,
   });
   insert(act.sql, "spaces", { item_id: id, kind, owner_id: act.memberId, shared: 0, colour });
+}
+
+function addPuzzle(act: Act, habits: string): void {
+  const id = newId();
+  insert(act.sql, "items", {
+    id,
+    parent_id: habits,
+    space_id: habits,
+    position: "",
+    title: "",
+    created_by: act.memberId,
+    created_at: act.at,
+    seq: act.seq,
+  });
+  insert(act.sql, "habits", { item_id: id, colour: puzzleColour, puzzle_of: act.memberId });
 }
 
 function spaceFor(act: Act, id: string, options?: { inArchived: boolean }): StoredItem | null {

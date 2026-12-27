@@ -49,7 +49,8 @@ describe("joining", () => {
     expect(names(sam)).toEqual(names(alex));
 
     for (const device of [alex, sam]) {
-      expect(device.items.size).toBe(3);
+      const spaces = [...device.items.values()].filter(({ space }) => space);
+      expect(spaces).toHaveLength(3);
       for (const kind of [SpaceKind.INBOX, SpaceKind.HABITS] as const) {
         expect(device.items.get(device.space(kind))?.space).toMatchObject({
           shared: false,
@@ -70,7 +71,7 @@ describe("joining", () => {
 
     await syncBoth();
     expect(sam.members.get(alex.memberId)).toMatchObject({ name: "Alexandra", colour: "blue" });
-    expect(alex.items.size).toBe(3);
+    expect([...alex.items.values()].filter(({ space }) => space)).toHaveLength(3);
   });
 
   it("answers nobody who isn't a member", async () => {

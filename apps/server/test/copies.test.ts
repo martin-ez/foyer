@@ -85,11 +85,13 @@ async function runAlarmNow(): Promise<void> {
 }
 
 const titlesOn = ({ state }: OpenApp) =>
-  [...state.rows.item.values()].filter(({ space }) => !space).map(({ title }) => title);
+  [...state.rows.item.values()]
+    .filter(({ space, habit }) => !space && !habit)
+    .map(({ title }) => title);
 
 const titlesFor = async (person: SignedIn) =>
   [...(await deviceOf(person)).items.values()]
-    .filter(({ space }) => !space)
+    .filter(({ space, habit }) => !space && !habit)
     .map(({ title }) => title)
     .sort();
 
@@ -489,14 +491,21 @@ describe("loading a copy", () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     await write(alex, home, "");
     await copyAt(firstCopyAt, firstCopy);
-    const notes = await rowsOf(firstCopy, "items");
-    const itemId = String(notes.find(({ title, parent_id }) => parent_id && title === "")?.id);
+    const items = await rowsOf(firstCopy, "items");
+    const notes = items.filter(({ parent_id }) => !parent_id || parent_id === home);
+    const itemId = String(
+      notes.find(({ title, parent_id }) => parent_id === home && title === "")?.id,
+    );
     const { drawing, stroke } = drawnOn({ spaceId: home, itemId });
     const manifest = await manifestOf(firstCopy);
-    const tables = { ...manifest?.tables, drawings: 1, strokes: 1 };
+    const tables = { ...manifest?.tables, items: 1, drawings: 1, strokes: 1 };
     const older = { ...manifest, tables, migration: lastStorageChangeWithInk };
     const samples = btoa(String.fromCharCode(...new Uint8Array(stroke.samples)));
     await backups.put(`${firstCopy}/manifest.json`, JSON.stringify(older));
+    await backups.put(
+      `${firstCopy}/items/1.jsonl`,
+      notes.map((row) => JSON.stringify(row)).join("\n"),
+    );
     await backups.put(`${firstCopy}/drawings/1.jsonl`, JSON.stringify(drawing));
     await backups.put(`${firstCopy}/strokes/1.jsonl`, JSON.stringify({ ...stroke, samples }));
 

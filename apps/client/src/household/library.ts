@@ -1,9 +1,10 @@
-import { isIsoDate, plainText } from "@foyer/shared";
+import { isIsoDate, plainText, puzzleColour, puzzleName } from "@foyer/shared";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { habitsPageId } from "../habits/habits-paper";
 import { OverAll, Tools } from "../moving/tools";
+import { puzzlePageId } from "../puzzle/puzzle-at";
 import type { KnownApps } from "../settings/connected-apps";
 import { connectedApps } from "../settings/connected-apps-of-household";
 import { connectionAt, settingsFacts, wayInSettings } from "../settings/pages";
@@ -34,6 +35,7 @@ const places: Record<string, PageFacts> = {
   inbox: { name: "Inbox", hue: "inbox", seed: "inbox", kind: "place" },
   budget: { name: "Budget", hue: "ochre", seed: budgetPageId, kind: "place" },
   [habitsPageId]: { name: "Habits", hue: "habits", seed: habitsPageId, kind: "place" },
+  [puzzlePageId]: { name: puzzleName, hue: puzzleColour, seed: puzzlePageId, kind: "item" },
 };
 
 /** The library without what writes in it. */
@@ -116,6 +118,7 @@ function factsOf(view: HouseholdView, id: string): PageFacts | null {
 function wayTo(view: HouseholdView, id: string): Trail | null {
   if (id === budgetPageId || kindAt(id)) return view.budget ? wayInBudget(view, id) : null;
   if (id === habitsPageId && !view.habits) return null;
+  if (id === puzzlePageId) return view.puzzle ? wayToPuzzle : null;
   if (id in places || id === "calendar") return [{ id, way: "place" }];
   if (isIsoDate(id)) {
     return [
@@ -129,6 +132,11 @@ function wayTo(view: HouseholdView, id: string): Trail | null {
   const place: Step = { id: placeOf(view, root), way: "place" };
   return [place, ...above.map((each): Step => ({ id: each, way: "row" }))];
 }
+
+const wayToPuzzle: Trail = [
+  { id: habitsPageId, way: "place" },
+  { id: puzzlePageId, way: "row" },
+];
 
 function placeOf(view: HouseholdView, spaceId: string): string {
   if (spaceId === view.inbox?.id) return "inbox";

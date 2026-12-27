@@ -1,0 +1,55 @@
+appId: io.github.martin-ez.foyer
+name: The daily puzzle is explained, slides under a finger, and goes on where it was
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Habits
+- extendedWaitUntil:
+    visible: Open Daily puzzle.*
+    timeout: 10000
+- tapOn: Open Daily puzzle.*
+- extendedWaitUntil:
+    visible: How to play
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: puzzle-how-to-play-ipad
+- runFlow:
+    when:
+      visible: Start
+    commands:
+      - tapOn: Start
+- extendedWaitUntil:
+    visible: Row 1, column 1.*
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: puzzle-ipad
+- swipe:
+    label: Slide the first row, unless the pin or the cat holds it
+    start: 35%,36%
+    end: 53%,36%
+    duration: 1000
+- runFlow:
+    when:
+      notVisible: Undo
+    commands:
+      - swipe:
+          label: Slide the second row instead
+          start: 35%,48%
+          end: 53%,48%
+          duration: 1000
+- extendedWaitUntil:
+    visible: Undo
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: puzzle-slid-ipad
+- tapOn: How to play
+- tapOn: Back to the puzzle
+- assertVisible: Undo
+- tapOn: Back to Habits
+- tapOn: Open Daily puzzle.*
+- assertVisible: Undo
+- waitForAnimationToEnd
+- tapOn: Start over
+- extendedWaitUntil:
+    notVisible: Undo
+    timeout: 10000
+- takeScreenshot: puzzle-over-ipad

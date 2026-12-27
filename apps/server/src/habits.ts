@@ -1,7 +1,9 @@
+import { isExplainedOnce } from "@foyer/shared";
 import {
   type HabitSetColour,
   type HabitSetEnded,
   type ItemCreate,
+  type PuzzleSetExplained,
   RepeatFrom,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Act, finds, insert, refuse, wins } from "./act";
@@ -17,12 +19,28 @@ export function refuseNotForHabits(change: ItemCreate, inHabits: boolean): void 
   if (change.task) refuse(notTask);
   if (change.seriesId !== "") refuse("One date of a habit can't be a habit of its own.");
   if (habit.endedAt) refuse("A new habit can't be deleted already.");
+  if (habit.puzzle) refuse("Everyone has a daily puzzle already, and only one.");
   refuseNotColour(habit.colour);
 }
 
 /** Makes an item just added to a member's Habits a habit. */
 export function addHabit(act: Act, itemId: string, colour: string): void {
   insert(act.sql, "habits", { item_id: itemId, colour });
+}
+
+/** Remembers that something about the daily puzzle was explained to its member. */
+export function setExplained(act: Act, { itemId, name }: PuzzleSetExplained): void {
+  const item = itemFor(act, itemId, { puzzleToo: true });
+  if (!item) return;
+  if (item.is_puzzle === 0) refuse("That isn't the daily puzzle.");
+  if (!isExplainedOnce(name)) refuse("The daily puzzle has nothing by that name to explain.");
+  act.sql.exec(
+    `UPDATE habits SET explained = json_insert(explained, '$[#]', ?1)
+     WHERE item_id = ?2 AND ?1 NOT IN (SELECT value FROM json_each(explained))`,
+    name,
+    item.id,
+  );
+  write(act, "items", item.id, setAtOf(item), {});
 }
 
 /** Refuses making a habit a task, or saying that it isn't one. */

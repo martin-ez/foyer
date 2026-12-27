@@ -174,6 +174,15 @@ describe("what search finds", () => {
     expect(find("habits").map(({ id }) => id)).toEqual([device.habits]);
     expect(names("outside", near(run), near(read))).toEqual(["Read outside"]);
   });
+
+  it("leaves the daily puzzle out, which has no page of its own to link to", () => {
+    const place = { parentId: device.habits, spaceId: device.habits };
+    const habit = { colour: "plum", puzzle: {} };
+    const puzzle = { id: newId(), ...place, title: "Daily puzzle", habit };
+    device.send({ case: "item", value: puzzle });
+    expect(device.view.puzzle?.id).toBe(puzzle.id);
+    expect(names("puzzle")).toEqual([]);
+  });
 });
 
 describe("a match in the words of a page", () => {

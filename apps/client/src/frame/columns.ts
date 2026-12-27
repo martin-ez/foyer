@@ -1,6 +1,6 @@
 import type { Design } from "../design/design";
 import { calendarShares, widths } from "../design/tokens";
-import type { Trail } from "./trail";
+import { firstShown, type Trail } from "./trail";
 
 /** Where a column stands, in points from the window's left edge. */
 export type ColumnBox = { left: number; width: number };
@@ -25,7 +25,7 @@ export function fitOf(width: number): number {
 /** Where everything stands in a window `width` points wide that has the pages of `trail` open. */
 export function wideLayout(trail: Trail, width: number, beside: Design["beside"]): WideLayout {
   const fit = fitOf(width);
-  const first = Math.max(0, trail.length - fit);
+  const first = firstShown(trail, fit);
   const shown = trail.slice(first);
   const menu = fit === 3 && shown.length < 3 ? "names" : "pictures";
   const blocks = trail

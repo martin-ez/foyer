@@ -16,6 +16,7 @@ import { Store } from "./store";
 import {
   backFrom,
   companionOf,
+  firstShown,
   keyOf,
   lastOf,
   openedFrom,
@@ -97,7 +98,8 @@ export class Places {
   isShown(id: string): boolean {
     const { trail } = this.place.get();
     const companion = this.#fit > 1 ? companionOf(trail, this.#besideOf) : [];
-    return [...trail.slice(-this.#fit), ...companion].some((step) => step.id === id);
+    const inSight = trail.slice(firstShown(trail, this.#fit));
+    return [...inSight, ...companion].some((step) => step.id === id);
   }
 
   /** Says that someone touched the page `id`, or the last one when they don't see it. */
@@ -162,7 +164,9 @@ export class Places {
    *  shows. What's deeper closes. */
   goUpTo(index: number) {
     const { trail } = this.place.get();
-    if (index + this.#fit < trail.length) this.#goUp(upTo(trail, index + this.#fit - 1));
+    if (index < firstShown(trail, this.#fit)) {
+      this.#goUp(upTo(trail, Math.min(index + this.#fit, trail.length - 1) - 1));
+    }
     const step = trail[index];
     if (step) this.use(step.id);
   }

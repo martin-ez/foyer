@@ -4,6 +4,7 @@ import type { Item } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Line } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { MemberView } from "../member-view";
+import { refusals } from "../things";
 import { CallRefusal } from "./answering";
 import { titleOf } from "./describing";
 
@@ -52,6 +53,11 @@ export function spaceWith(view: MemberView, asked: string): Item {
   const found = spaceCalled(view, name);
   if (found) return found;
   throw new CallRefusal(Code.NotFound, `No space you can see is called “${name}”.`);
+}
+
+/** Refuses the daily puzzle, which only the app solves. */
+export function refusePuzzle({ habit }: Item): void {
+  if (habit?.puzzle) throw new CallRefusal(Code.FailedPrecondition, refusals.puzzleStays);
 }
 
 /** Refuses the Budget where a document is asked for. */

@@ -268,6 +268,8 @@ function browserAt(address: string): Browser {
     entries: kept,
     lastPlace: kept,
     openedLately: kept,
+    madePuzzles: kept,
+    halfwayPuzzle: kept,
     now: () => Date.now(),
   };
 }

@@ -17,6 +17,7 @@ import {
   linkedItem,
   monthlyAmount,
   oftenWords,
+  puzzleName,
   readText,
   repeatingOf,
   ruleWords,
@@ -178,11 +179,13 @@ export function describeHabitOn(
   });
 }
 
-/** What an item goes by. The app names the Inbox, Habits and the Budget, which have no title. */
-export function titleOf({ title, space }: Item): string {
+/** What an item goes by. The app names the Inbox, Habits, the Budget and the daily puzzle, which have
+ *  no title. */
+export function titleOf({ title, space, habit }: Item): string {
   if (space?.kind === StoredSpaceKind.INBOX) return "Inbox";
   if (space?.kind === StoredSpaceKind.BUDGET) return "Budget";
   if (space?.kind === StoredSpaceKind.HABITS) return "Habits";
+  if (habit?.puzzle) return puzzleName;
   return title;
 }
 

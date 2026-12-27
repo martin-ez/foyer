@@ -1,5 +1,6 @@
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { newId } from "@foyer/shared";
+import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { finds } from "../src/act";
 import { theStore } from "./device";
 
@@ -78,7 +79,15 @@ function dropWhatCameLater(sql: SqlStorage): void {
     .toArray();
   for (const { type, name } of kept) sql.exec(`DROP ${type} ${name}`);
   sql.exec("ALTER TABLE lines DROP COLUMN words");
-  sql.exec("DROP INDEX one_habits_each; DROP TABLE habits");
+  sql.exec(`
+    UPDATE household SET last_seq = last_seq + 1;
+    INSERT INTO gone (kind, id, seq) SELECT ${RowKind.ITEM}, item_id, last_seq
+      FROM habits JOIN household WHERE puzzle_of IS NOT NULL;
+    DELETE FROM items WHERE id IN (SELECT item_id FROM habits WHERE puzzle_of IS NOT NULL);
+    ALTER TABLE ticks DROP COLUMN squares;
+    ALTER TABLE ticks DROP COLUMN slides;
+    DROP INDEX one_habits_each;
+    DROP TABLE habits`);
   if (finds(sql, "SELECT 1 FROM sqlite_master WHERE name = 'connections'")) {
     sql.exec(`ALTER TABLE connections DROP COLUMN client_id;
       ALTER TABLE connections ADD COLUMN key_hash TEXT`);

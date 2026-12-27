@@ -1,5 +1,5 @@
 import { create } from "@bufbuild/protobuf";
-import { addDays, change, changeTick, newId } from "@foyer/shared";
+import { addDays, change, changeTick, newId, solvePuzzle } from "@foyer/shared";
 import { HabitSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { dayFacts } from "../src/calendar/day-facts";
@@ -48,6 +48,17 @@ describe("the quilt of someone's habits", () => {
       "Piano",
       "Stretch",
     ]);
+  });
+
+  it("has the daily puzzle first, from the first one they solve", () => {
+    const puzzle = household.puzzle();
+    habit("Read", [0, 1]);
+    expect(quiltOf(household.view, today).map(({ name }) => name)).toEqual(["Read"]);
+    household.make(solvePuzzle(puzzle, today, { squares: "012012012", slides: 3 }, today));
+    const quilt = quiltOf(household.view, today);
+    expect(quiltDayWords(quilt, today)).toBe("Tuesday 22 December: Daily puzzle and Read");
+    const facts = habitFacts(household.view, puzzle, { day: today, today });
+    expect(facts).toMatchObject({ name: "Daily puzzle", hue: "plum", icon: "puzzle" });
   });
 
   it("says a day with what was done on it", () => {

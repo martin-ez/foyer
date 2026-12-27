@@ -20,6 +20,18 @@ describe("wideLayout", () => {
     expect(first).toBe(4 - count);
   });
 
+  it("gives the daily puzzle the whole width beside the menu, with no page above it in sight", () => {
+    const trail: Trail = [place("habits"), ...rows("puzzle")];
+    for (const width of [820, 1440]) {
+      const { columns, blocks, first } = layoutOf(trail, width);
+      expect(first).toBe(1);
+      expect(blocks).toEqual([]);
+      expect(columns).toHaveLength(1);
+      expect((columns[0]?.left ?? 0) + (columns[0]?.width ?? 0)).toBe(width - beside.edge);
+    }
+    expect(layoutOf(trail, 1440).menu).toBe("names");
+  });
+
   it("names the places and the spaces until three pages need the room", () => {
     const [menu, goose] = rows("menu", "goose") as [Step, Step];
     expect(layoutOf([place("xmas"), menu], 1440).menu).toBe("names");

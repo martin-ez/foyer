@@ -133,25 +133,42 @@ export function PlaceTitle({
  *  corner, the line that says when it is and where it lives, and what's on the page. */
 export function ItemPage({
   id,
-  name,
-  hue,
-  dab = hue,
-  mark,
-  tickedBy,
-  onTick,
-  onMark,
-  field,
-  nameless,
-  pencilled = false,
+  dab,
   end,
   facts,
   children,
-}: {
+  ...title
+}: ItemTitleProps & {
   id: string;
-  name: string;
-  hue: Hue;
   /** The colour of the dab, when that isn't the mark's. */
   dab?: Hue;
+  /** What's at the end of its bar. */
+  end?: ReactNode;
+  facts?: ReactNode;
+  children: ReactNode;
+}) {
+  const fading = useFading();
+  const styles = useStyles();
+  const { name, hue, tickedBy } = title;
+  return (
+    <Page
+      name={name}
+      paint={null}
+      end={end}
+      behind={<ItemDab seed={id} hue={dab ?? hue} done={tickedBy !== undefined} />}
+    >
+      <ItemTitle {...title} />
+      <View ref={fading} style={styles.rest}>
+        {facts}
+        {children}
+      </View>
+    </Page>
+  );
+}
+
+type ItemTitleProps = {
+  name: string;
+  hue: Hue;
   mark: Mark;
   tickedBy?: Pen;
   /** Ticks the item, or unticks it, when it's a task. */
@@ -164,87 +181,84 @@ export function ItemPage({
   nameless?: string;
   /** Whether a draft writes the name. */
   pencilled?: boolean;
-  /** What's at the end of its bar. */
-  end?: ReactNode;
-  facts?: ReactNode;
-  children: ReactNode;
-}) {
+};
+
+/** The title of an item's page: its mark and its name, which grow from its row. */
+export function ItemTitle({
+  name,
+  hue,
+  mark,
+  tickedBy,
+  onTick,
+  onMark,
+  field,
+  nameless,
+  pencilled = false,
+}: ItemTitleProps) {
   const parts = use(PagePartsContext);
-  const fading = useFading();
   const styles = useStyles();
   const ticking = useTicking(tickedBy !== undefined);
   return (
-    <Page
-      name={name}
-      paint={null}
-      end={end}
-      behind={<ItemDab seed={id} hue={dab} done={tickedBy !== undefined} />}
-    >
-      <View style={styles.itemTitle}>
-        <View style={styles.titleMark}>
-          <ItemMark
-            ref={(view) => {
-              parts.title.mark = view && elementOf(view);
-            }}
-            mark={mark}
-            hue={hue}
-            large
-            ticking={ticking.motion}
-            {...(tickedBy ? { tickedBy } : {})}
-          />
-          {onTick ? (
-            <TickButton
-              name={name}
-              ticked={tickedBy !== undefined}
-              onPress={onTick}
-              style={styles.titleTick}
-            />
-          ) : onMark ? (
-            <Pressable
-              role="button"
-              aria-label="Change its icon"
-              {...keepsCaret}
-              onPress={onMark}
-              style={[styles.titleTick, styles.titleIcon]}
-            />
-          ) : null}
-        </View>
-        <View
+    <View style={styles.itemTitle}>
+      <View style={styles.titleMark}>
+        <ItemMark
           ref={(view) => {
-            parts.heading = view && elementOf(view);
+            parts.title.mark = view && elementOf(view);
           }}
-          role="heading"
-          aria-level={1}
-          tabIndex={-1}
-          style={[styles.itemName, styles.quiet]}
-        >
-          <WholeWords words={name} kind="itemTitle" isTyped={field !== undefined}>
-            {(shown) => (
-              <>
-                <View aria-hidden={field ? true : undefined} style={styles.under}>
-                  <ItemName
-                    ref={(view) => {
-                      parts.title.name = view && elementOf(view);
-                    }}
-                    name={shown}
-                    kind="itemTitle"
-                    ticking={ticking}
-                    pencilled={pencilled}
-                    {...(nameless ? { nameless } : {})}
-                    {...(tickedBy ? { tickedBy } : {})}
-                  />
-                </View>
-                {field}
-              </>
-            )}
-          </WholeWords>
-        </View>
+          mark={mark}
+          hue={hue}
+          large
+          ticking={ticking.motion}
+          {...(tickedBy ? { tickedBy } : {})}
+        />
+        {onTick ? (
+          <TickButton
+            name={name}
+            ticked={tickedBy !== undefined}
+            onPress={onTick}
+            style={styles.titleTick}
+          />
+        ) : onMark ? (
+          <Pressable
+            role="button"
+            aria-label="Change its icon"
+            {...keepsCaret}
+            onPress={onMark}
+            style={[styles.titleTick, styles.titleIcon]}
+          />
+        ) : null}
       </View>
-      <View ref={fading} style={styles.rest}>
-        {facts}
-        {children}
+      <View
+        ref={(view) => {
+          parts.heading = view && elementOf(view);
+        }}
+        role="heading"
+        aria-level={1}
+        tabIndex={-1}
+        style={[styles.itemName, styles.quiet]}
+      >
+        <WholeWords words={name} kind="itemTitle" isTyped={field !== undefined}>
+          {(shown) => (
+            <>
+              <View aria-hidden={field ? true : undefined} style={styles.under}>
+                <ItemName
+                  ref={(view) => {
+                    parts.title.name = view && elementOf(view);
+                  }}
+                  name={shown}
+                  kind="itemTitle"
+                  ticking={ticking}
+                  pencilled={pencilled}
+                  {...(nameless ? { nameless } : {})}
+                  {...(tickedBy ? { tickedBy } : {})}
+                />
+              </View>
+              {field}
+            </>
+          )}
+        </WholeWords>
       </View>
-    </Page>
+    </View>
   );
 }
 

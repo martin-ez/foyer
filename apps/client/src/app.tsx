@@ -33,6 +33,7 @@ import { HoldingContext } from "./moving/holding-context";
 import { Sorting } from "./moving/sorting";
 import { SortingContext } from "./moving/sorting-context";
 import { devicePhotos } from "./pictures/device-photos";
+import { followPuzzleDays, halfway } from "./puzzle/on-this-device";
 import { appHistories, connectedApps } from "./settings/connected-apps-of-household";
 import { googleCalendar } from "./settings/google-of-household";
 import { isDark, look } from "./settings/look";
@@ -82,6 +83,7 @@ function Opened() {
   const leave = useCallback(async () => {
     await signOut();
     openedLately.forget();
+    halfway.forget();
     places?.goTo([{ id: "today", way: "place" }]);
   }, [signOut]);
   const ready = useFontsReady();
@@ -241,6 +243,7 @@ function Ready({
       sorting.follow(),
       followPages(household, at, openedLately),
       followDraft(household, at),
+      followPuzzleDays(),
       followSight((inSight) => !inSight && editor.save(), { first: true }),
     ];
     return () => {

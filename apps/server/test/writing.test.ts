@@ -922,7 +922,9 @@ describe("the made-up pages", () => {
       expect(onToday(view, clock.get()).length).toBeGreaterThan(3);
       const plan = [...view.rows.item.values()].filter((item) => item.budget);
       expect(plan.length).toBeGreaterThan(10);
-      expect([...view.rows.item.values()].filter((item) => item.habit)).toEqual([]);
+      expect(
+        [...view.rows.item.values()].filter((item) => item.habit && !item.habit.puzzle),
+      ).toEqual([]);
     });
   });
 });

@@ -584,6 +584,39 @@ export const migrations: readonly Migration[] = [
       );
     }
   },
+
+  (sql) => {
+    sql.exec(`
+      ALTER TABLE habits ADD COLUMN puzzle_of TEXT;
+      ALTER TABLE habits ADD COLUMN explained TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE ticks ADD COLUMN squares TEXT;
+      ALTER TABLE ticks ADD COLUMN slides INTEGER;
+      CREATE UNIQUE INDEX one_puzzle_each ON habits (puzzle_of);
+      UPDATE household SET last_seq = last_seq + 1`);
+    const places = sql
+      .exec<{ item_id: string; owner_id: string; created_at: number }>(
+        `SELECT spaces.item_id, spaces.owner_id, items.created_at
+         FROM spaces JOIN items ON items.id = spaces.item_id
+         WHERE spaces.kind = ${SpaceKind.HABITS}`,
+      )
+      .toArray();
+    for (const { item_id, owner_id, created_at } of places) {
+      const id = newId();
+      sql.exec(
+        `INSERT INTO items (id, parent_id, space_id, position, title, created_by, created_at, seq)
+         SELECT ?1, ?2, ?2, '', '', ?3, ?4, last_seq FROM household`,
+        id,
+        item_id,
+        owner_id,
+        created_at,
+      );
+      sql.exec(
+        "INSERT INTO habits (item_id, colour, puzzle_of) VALUES (?, 'plum', ?)",
+        id,
+        owner_id,
+      );
+    }
+  },
 ];
 
 function zoneAtHome(sql: SqlStorage): string | null {

@@ -44,6 +44,12 @@ export const cannotChange: Refusal = {
     "Bring the space back with foyer space restore if you were asked to. What's in the Budget changes with foyer budget set, move and delete.",
 };
 
+/** That something is the daily puzzle, which no command changes. */
+export const dailyPuzzle: Refusal = {
+  when: "It's the daily puzzle, which stays as it is",
+  whatToDo: "Leave it out. Your member solves it in Foyer, which is what ticks it.",
+};
+
 /** That no space the member sees has the name or the id a command was given. */
 export const noSpace: Refusal = {
   when: "No space has that name or id, or only someone else sees it",

@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
 import Svg, {
   Circle as SvgCircle,
+  G as SvgGroup,
   Path as SvgPath,
   Rect as SvgRect,
   Text as SvgText,
 } from "react-native-svg";
 
-/** The shapes a drawing is made of: an outline, a circle, a rectangle and letters. */
+/** The shapes a drawing is made of: an outline, a circle, a rectangle and letters, and some of them
+ *  together. */
 export const Path = SvgPath;
 export const Circle = SvgCircle;
 export const Rect = SvgRect;
 export const Letters = SvgText;
+export const Group = SvgGroup;
 
 /** A drawing made of outlines, `width` by `height`, that shows the part `box` of what's in it, as
  *  `[width, height]` from its top-left corner. It says nothing to screen readers, so what it marks

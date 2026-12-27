@@ -35,6 +35,7 @@ export class HouseholdView implements DatedHousehold {
   readonly #mentions: Map<string, readonly string[]>;
   #budget: Item | undefined;
   #habits: Item | undefined;
+  #puzzle: Item | undefined;
 
   constructor(rows: Rows, before: HouseholdView | null = null, draft: OpenDraft | null = null) {
     this.rows = rows;
@@ -117,6 +118,15 @@ export class HouseholdView implements DatedHousehold {
     return this.#habits;
   }
 
+  /** The member's daily puzzle, once the device has it. It's none of the rows of their Habits. */
+  get puzzle(): Item | undefined {
+    if (this.#puzzle === undefined) {
+      const { items } = this.#inside.get(this.habits?.id ?? "") ?? { items: [] };
+      this.#puzzle = items.find(({ habit }) => habit?.puzzle);
+    }
+    return this.#puzzle;
+  }
+
   /** Whether the member has the calendar's month show the events of their other Google calendars, as
    *  its week and its days always do. */
   get showsOthersInMonth(): boolean {
@@ -176,10 +186,11 @@ export class HouseholdView implements DatedHousehold {
   }
 
   /** The ids of what a page is in, from the space down to the page itself, or null when some of it
-   *  isn't there. In the Budget, a heading has a page too. */
+   *  isn't there. In the Budget, a heading has a page too. The daily puzzle has no document. */
   wayTo(id: string): string[] | null {
     const line = this.rows.line.get(id);
     if (line) return line.budgetKind ? [line.parentId, id] : null;
+    if (this.item(id)?.habit?.puzzle) return null;
     const way: string[] = [];
     for (let at = this.item(id); at; at = this.item(at.parentId)) {
       if (way.includes(at.id)) return null;

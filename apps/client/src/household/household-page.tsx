@@ -19,6 +19,8 @@ import { habitsPageId } from "../habits/habits-paper";
 import { SortAll } from "../moving/sort-all";
 import { ItemMenu } from "../page-menu/item-menu";
 import { SpaceMenu } from "../page-menu/space-menu";
+import { puzzlePageId } from "../puzzle/puzzle-at";
+import { PuzzlePage } from "../puzzle/puzzle-page";
 import { ConnectedAppsPage } from "../settings/connected-apps-page";
 import { ConnectionPage } from "../settings/connection-page";
 import { LimitsPage } from "../settings/limits-page";
@@ -61,6 +63,7 @@ export function HouseholdPage({ id }: { id: string }) {
   if (connectionId !== null) return <ConnectionPage connectionId={connectionId} />;
   if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;
   if (id === habitsPageId) return <PageOfHabits />;
+  if (id === puzzlePageId) return <PuzzlePage />;
   const itemId = id === "inbox" ? inboxId : id;
   return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;
 }

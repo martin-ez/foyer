@@ -77,6 +77,18 @@ const paperAndInk = {
   barGroove: ["rgba(110,90,50,.075)", "rgba(222,204,166,.075)"],
   /** A day of the quilt on which nothing was done. */
   bareDay: ["rgba(110,90,50,.08)", "rgba(222,204,166,.09)"],
+  /** A square of the puzzle, one that's held still, and one that slides with those beside it. */
+  square: ["#F0EBE1", "#312D26"],
+  heldSquare: ["#E1D8C6", "#463F33"],
+  tiedSquare: ["#EADFE4", "#3D3039"],
+  /** The puzzle's yarn that belongs to no button, and over any yarn, the shade of its twist and the
+   *  light on it. */
+  looseYarn: ["#D8CDBA", "#4C453A"],
+  yarnShade: ["rgba(0,0,0,.16)", "rgba(0,0,0,.16)"],
+  yarnLight: ["rgba(255,255,255,.16)", "rgba(255,255,255,.16)"],
+  /** The groove of a button, and the light on a bead. */
+  buttonGroove: ["rgba(255,255,255,.35)", "rgba(255,255,255,.35)"],
+  shine: ["rgba(255,255,255,.6)", "rgba(255,255,255,.6)"],
   /** What needs someone's attention. */
   red: ["#B0302A", "#E67C70"],
   /** Around what the keyboard is on. */

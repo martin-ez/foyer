@@ -8,6 +8,7 @@ const minutes = 60_000;
 const ways: Record<string, Trail> = {
   today: [{ id: "today", way: "place" }],
   inbox: [{ id: "inbox", way: "place" }],
+  habits: [{ id: "habits", way: "place" }],
   xmas: [{ id: "xmas", way: "place" }],
   goose: [
     { id: "xmas", way: "place" },
@@ -339,6 +340,19 @@ describe("Places on a screen that shows two pages side by side", () => {
     expect(at()).toEqual(["today"]);
     places.goToPlace("inbox");
     expect(at()).toEqual(["inbox"]);
+  });
+
+  it("shows the daily puzzle alone, and goes back from it to the page above", () => {
+    const { places, at } = openedWide();
+    places.goToPlace("habits");
+    places.open("puzzle", "row");
+    expect(places.isShown("puzzle")).toBe(true);
+    expect(places.isShown("habits")).toBe(false);
+
+    places.goUpTo(0);
+
+    expect(at()).toEqual(["habits"]);
+    expect(places.isShown("habits")).toBe(true);
   });
 
   it("shows the last two pages, and none of those above", () => {

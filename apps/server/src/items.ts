@@ -9,6 +9,7 @@ import {
   isIsoDate,
   parseRepeat,
   repeatProblem,
+  solvedProblem,
   textOf,
   titleProblem,
   turnsIntoText,
@@ -24,6 +25,7 @@ import {
   type ItemTick,
   type ItemTurnIntoText,
   type ItemUntick,
+  type PuzzleSolved,
   RepeatFrom,
   type When,
 } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -190,9 +192,10 @@ export function setGoogleDescription(act: Act, item: StoredItem, description: st
 export function tick(act: Act, change: ItemTick): void {
   if (!isId(change.tickId)) refuse("A tick's id must be a UUID version 7.");
   refuseNotOccurrence(change.occurrence);
-  const item = tickableFor(act, change.itemId);
+  const item = tickableFor(act, change.itemId, { puzzleToo: true });
   if (!item) return;
   if (isHabit(item)) refuseNotDayDone(change);
+  const solved = solvedIn(change, item);
   const repeats = item.repeat !== "" && !isHabit(item);
   if (repeats && !(isIsoDate(change.occurrence) && isIsoDate(change.today))) {
     refuse("This task repeats, so a tick must say which day it's for, and today.");
@@ -212,6 +215,8 @@ export function tick(act: Act, change: ItemTick): void {
     occurrence: change.occurrence,
     done_by: act.memberId,
     done_at: act.at,
+    squares: solved?.squares ?? null,
+    slides: solved?.slides ?? null,
     change_id: act.changeId,
     seq: act.seq,
   });
@@ -249,8 +254,8 @@ export function untick(act: Act, change: ItemUntick): void {
  *  would, which is all that can become of a habit. */
 export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
   const stored = storedItem(act.sql, change.itemId);
-  const item = stored && itemFor(act, change.itemId);
-  if (!item || act.heldElsewhere.has(item.id)) return;
+  const item = stored && itemFor(act, change.itemId, { puzzleToo: true });
+  if (item?.is_puzzle !== 0 || act.heldElsewhere.has(item.id)) return;
   const { id } = item;
   const holds = {
     rows: finds(
@@ -319,8 +324,8 @@ function notSpace(item: StoredItem | null): StoredItem | null {
   return item;
 }
 
-function tickableFor(act: Act, id: string): StoredItem | null {
-  const item = itemFor(act, id);
+function tickableFor(act: Act, id: string, options?: { puzzleToo: boolean }): StoredItem | null {
+  const item = itemFor(act, id, options);
   if (item && item.task === 0 && !isHabit(item)) refuse("Only a task can be ticked.");
   return item;
 }
@@ -330,6 +335,13 @@ function refuseNotDayDone({ occurrence, today }: ItemTick): void {
     refuse("A habit is ticked for a day, so a tick must say which, and today.");
   }
   if (occurrence > today) refuse("A habit can't be ticked for a day that's still to come.");
+}
+
+function solvedIn({ solved }: ItemTick, { is_puzzle }: StoredItem): PuzzleSolved | null {
+  if (is_puzzle === 0) return solved ? refuse("Only the daily puzzle can be solved.") : null;
+  if (!solved) return refuse(refusals.puzzleStays);
+  refuseFor(solvedProblem(solved));
+  return solved;
 }
 
 function whenMessage(when: WhenValue | null): When | undefined {

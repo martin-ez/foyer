@@ -47,6 +47,7 @@ import {
   type Step,
   sheetOf,
   type Trail,
+  takesWholeWidth,
   upTo,
 } from "./trail";
 
@@ -128,7 +129,8 @@ export function Pages({
         runningBeside.current?.finish();
         runningBeside.current = null;
         const isSame = sheetOf(from) === sheetOf(trail) || from[0].id !== trail[0].id;
-        const moves = !instant && !isSame && !movesAreInstant();
+        const isWhole = takesWholeWidth(from) || takesWholeWidth(trail);
+        const moves = !instant && !isSame && !isWhole && !movesAreInstant();
         const left = moves ? rowsLeft(from, trail, partsOf) : [];
         setDrawn({ trail, other: moves ? from : null, prepared: null, left });
         return;

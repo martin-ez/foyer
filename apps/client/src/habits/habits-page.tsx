@@ -16,7 +16,7 @@ import { useEditor } from "../writing/editor-context";
 import { RowList } from "../writing/row-list";
 import { DayOfQuilt } from "./day-of-quilt";
 import { habitFacts } from "./habit-facts";
-import { DoneRow, HabitRow } from "./habit-row";
+import { DoneRow, HabitRow, PuzzleRow } from "./habit-row";
 import { HabitsPaper, habitsPageId } from "./habits-paper";
 import { doneOn, quiltOf } from "./quilt";
 import { quiltDay, showQuiltDay } from "./quilt-at";
@@ -51,10 +51,12 @@ export function HabitsPage({ habitsId }: { habitsId: string }) {
 function ToTick({ paper }: { paper: HabitsPaper }) {
   const editor = useEditor();
   const parts = use(PagePartsContext);
+  const { today } = useClock();
   const styles = useStyles();
   const rowIds = useView((view) => paper.rowsIn(view).map(({ id }) => id));
   return (
     <>
+      <PuzzleRow day={today} />
       <RowList paper={paper} parts={parts} rowIds={rowIds}>
         {rowIds.map((id) => (
           <HabitRow key={id} paper={paper} id={id} />
@@ -78,6 +80,7 @@ function DoneThen({ paper, day }: { paper: HabitsPaper; day: string }) {
   const { today } = useClock();
   const styles = useStyles();
   const done = useView((view) => doneOn(quiltOf(view, today), day).map(({ id }) => id));
+  const puzzleId = useView((view) => view.puzzle?.id ?? null);
   const forgotten = useView((view) =>
     paper.rowsIn(view).flatMap(({ id }) => {
       const item = view.item(id);
@@ -87,9 +90,9 @@ function DoneThen({ paper, day }: { paper: HabitsPaper; day: string }) {
   );
   return (
     <>
-      {done.map((id) => (
-        <DoneRow key={id} id={id} day={day} />
-      ))}
+      {done.map((id) =>
+        id === puzzleId ? <PuzzleRow key={id} day={day} /> : <DoneRow key={id} id={id} day={day} />,
+      )}
       {done.length === 0 ? (
         <Words kind="text" tone="label" style={styles.nothing}>
           Nothing ticked this day.

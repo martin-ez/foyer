@@ -153,7 +153,9 @@ describe("opening a connection", () => {
     expect(await connection.next("welcome")).toMatchObject({ memberId: alex.memberId });
     connection.send({ case: "pull", value: { cursor: 0n } });
     const { rows } = await connection.next("pullReply");
-    const spaces = rows.flatMap(({ row }) => (row.case === "item" ? [row.value.space?.kind] : []));
+    const spaces = rows.flatMap(({ row }) =>
+      row.case === "item" && row.value.space ? [row.value.space.kind] : [],
+    );
     expect(spaces.sort()).toEqual([SpaceKind.INBOX, SpaceKind.HABITS, SpaceKind.BUDGET].sort());
   });
 

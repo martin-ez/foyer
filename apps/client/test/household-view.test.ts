@@ -1,4 +1,6 @@
-import { change, itemMark, newId } from "@foyer/shared";
+import { create } from "@bufbuild/protobuf";
+import { change, explainOnce, itemMark, newId, solvePuzzle } from "@foyer/shared";
+import { HabitSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { itemFacts } from "../src/household/item-facts";
@@ -15,6 +17,8 @@ const facts = (id: string, since = Number.POSITIVE_INFINITY) => {
   return itemFacts(household.view, item, { clock, since });
 };
 
+const habitOf = (colour: string) => create(HabitSchema, { colour });
+
 describe("HouseholdView", () => {
   it("finds what's in a document, in order, and the way to it", () => {
     const shop = household.item("Shop");
@@ -23,6 +27,25 @@ describe("HouseholdView", () => {
     expect(household.view.rowsIn(shop).map(({ id }) => id)).toEqual([bread, milk]);
     expect(household.view.wayTo(milk)).toEqual([household.home, shop, milk]);
     expect(household.view.wayTo(newId())).toBeNull();
+  });
+
+  it("finds the daily puzzle, which is no row of Habits and has no document", () => {
+    expect(household.view.puzzle).toBeUndefined();
+    const read = household.item("Read", { parentId: household.habits, habit: habitOf("slate") });
+    const puzzle = household.puzzle();
+    expect(household.view.puzzle?.id).toBe(puzzle);
+    expect(household.view.rowsIn(household.habits).map(({ id }) => id)).toEqual([read]);
+    expect(household.view.wayTo(puzzle)).toBeNull();
+  });
+
+  it("shows how the daily puzzle was solved, and what was explained, before the household answers", () => {
+    const { today } = clock;
+    const id = household.puzzle();
+    const solved = { squares: "012012012", slides: 4 };
+    household.make(explainOnce(id, "rules"), explainOnce(id, "cat"), explainOnce(id, "rules"));
+    household.make(solvePuzzle(id, today, solved, today));
+    expect(household.view.item(id)?.habit?.puzzle?.explained).toEqual(["rules", "cat"]);
+    expect(household.view.ticksOf(id)).toMatchObject([{ occurrence: today, solved }]);
   });
 
   it("gives the same rows for a document nothing changed in", () => {

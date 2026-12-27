@@ -1,3 +1,4 @@
+import { puzzleName } from "@foyer/shared";
 import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
@@ -11,6 +12,7 @@ import { useFrame } from "../frame/frame-context";
 import { useClock } from "../household/clock";
 import { useHousehold, useRead, useView } from "../household/household-context";
 import { itemFacts } from "../household/item-facts";
+import { puzzlePageId } from "../puzzle/puzzle-at";
 import { useEditor, useOn } from "../writing/editor-context";
 import { DatedRow } from "../writing/row";
 import { useRowParts } from "../writing/row-pieces";
@@ -79,6 +81,64 @@ export const DoneRow = memo(function DoneRow({ id, day }: { id: string; day: str
     </View>
   );
 });
+
+/** The daily puzzle, before the other habits of a day. All of it opens today's puzzle, which ticks
+ *  itself once it's solved. On today, it says how many days or weeks in a row it was. */
+export function PuzzleRow({ day }: { day: string }) {
+  const { today } = useClock();
+  const { open, prepare } = useFrame();
+  const household = useHousehold();
+  const styles = useStyles();
+  const facts = useView((view) => view.puzzle && habitFacts(view, view.puzzle.id, { day, today }));
+  const number = useView((view) =>
+    view.puzzle && day === today ? numberOf(view, view.puzzle.id, today) : null,
+  );
+  const parts = useRowParts(puzzlePageId);
+  const fades = useGoesOnAside();
+  const widest = useWidestWord(puzzleName, "item");
+  if (!facts) return null;
+  const { id, name, icon, hue, tickedBy } = facts;
+  const isDone = tickedBy !== null;
+  const inRow = number ? `, ${number.number} ${number.unit} in a row` : "";
+  return (
+    <View ref={parts.row} style={styles.row}>
+      <HabitPaint
+        id={id}
+        hue={hue}
+        reach={isDone && number ? number.reach : null}
+        on="row"
+        fades={fades}
+      />
+      <Pressable
+        ref={parts.opens}
+        role="button"
+        aria-label={`Open ${name}, ${isDone ? "solved" : "not solved yet"}${inRow}`}
+        onPressIn={() => prepare(puzzlePageId, "row")}
+        onPress={() => open(puzzlePageId, "row")}
+        style={styles.ticks}
+      >
+        <HabitMark
+          ref={parts.mark}
+          id={id}
+          icon={icon}
+          hue={hue}
+          tickedBy={isDone ? household.penOf(tickedBy) : null}
+        />
+        <WholeWords words={name} kind="item" style={[styles.name, { flexBasis: widest }]}>
+          {(shown) => (
+            <Words ref={parts.name} kind="item">
+              {shown}
+            </Words>
+          )}
+        </WholeWords>
+        {number ? <InRow {...number} /> : null}
+        <View style={styles.arrow}>
+          <Picture icon="open" size={20} line="icon" tone="strong" />
+        </View>
+      </Pressable>
+    </View>
+  );
+}
 
 function TickedRow({
   facts,

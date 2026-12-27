@@ -24,7 +24,7 @@ Using these building blocks, Foyer can build a couple of useful views:
 - **Calendar**. Everything with a date, by day, week and month, in step with Google Calendar.
 - **Inbox**. Quickly capture what needs to get done, and sort it into a space later.
 - **Budget**. A monthly view of income, bills and budgets.
-- **Habits**. What you'd like to do often, and every day you did it, as a quilt only you see.
+- **Habits**. What you'd like to do often, and every day you did it, as a quilt only you see. The first is a small puzzle, new each day.
 
 ## Use it in your household
 

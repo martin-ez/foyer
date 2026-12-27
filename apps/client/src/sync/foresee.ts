@@ -43,6 +43,7 @@ import {
   ItemSchema,
   type Occurrence,
   OccurrenceSchema,
+  PuzzleSchema,
   RepeatFrom,
   TickSchema,
   WhenSchema,
@@ -165,12 +166,13 @@ class Foresight {
         this.#setItem(change.value.itemId, { icon: change.value.icon });
         return;
       case "itemTick": {
-        const { tickId, itemId, occurrence, today } = change.value;
+        const { tickId, itemId, occurrence, today, solved } = change.value;
         const item = this.#item(itemId);
         if (!item || this.#tickOf(itemId, occurrence)) return;
         const doneAt = timestampFromMs(at);
         const doneBy = this.#memberId;
-        const tick = create(TickSchema, { id: tickId, itemId, occurrence, doneBy, doneAt });
+        const done = { id: tickId, itemId, occurrence, doneBy, doneAt };
+        const tick = create(TickSchema, { ...done, ...(solved ? { solved } : {}) });
         this.#editor.set("tick", tickId, tick);
         if (item.repeat === "" || item.habit) return;
         const history = this.#historyOf(itemId);
@@ -291,6 +293,14 @@ class Foresight {
       case "habitSetColour":
         this.#setHabit(change.value.itemId, { colour: change.value.colour });
         return;
+      case "puzzleSetExplained": {
+        const { itemId, name } = change.value;
+        const puzzle = this.#item(itemId)?.habit?.puzzle;
+        if (!puzzle || puzzle.explained.includes(name)) return;
+        const explained = [...puzzle.explained, name];
+        this.#setHabit(itemId, { puzzle: create(PuzzleSchema, { explained }) });
+        return;
+      }
       case "habitSetEnded": {
         const { itemId, ended } = change.value;
         if (!this.#item(itemId)?.habit) return;

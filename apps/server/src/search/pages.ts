@@ -48,14 +48,15 @@ const itemsWhere = `SELECT id, parent_id, space_id, title, google_description,
     task AND repeat = ''
       AND EXISTS (SELECT 1 FROM ticks WHERE item_id = items.id AND occurrence = '') AS done
   FROM items WHERE deleted_at IS NULL
-    AND NOT EXISTS (SELECT 1 FROM habits WHERE item_id = items.id AND ended_at IS NOT NULL) AND`;
+    AND NOT EXISTS (SELECT 1 FROM habits WHERE item_id = items.id
+      AND (ended_at IS NOT NULL OR puzzle_of IS NOT NULL)) AND`;
 
 const linesWhere = `SELECT id, parent_id, position, kind, text, words, budget_kind
   FROM lines WHERE deleted_at IS NULL AND`;
 
 const spacesWhere = "SELECT item_id, kind, archived FROM spaces WHERE";
 
-/** Everything a member can see, newest first, but for habits they deleted. */
+/** Everything a member can see, newest first, but for habits they deleted and their daily puzzle. */
 export function pagesSeenBy(sql: SqlStorage, memberId: string): Page[] {
   const spaces = new Map(
     [...sql.exec<SpaceRow>(`${spacesWhere} shared = 1 OR owner_id = ?`, memberId)].map((space) => [
@@ -76,8 +77,8 @@ export function pagesSeenBy(sql: SqlStorage, memberId: string): Page[] {
   return items.map((item) => pageFrom(item, lines.get(item.id) ?? [], (id) => named.get(id)));
 }
 
-/** An item's page as everyone who sees it does, or null when it's deleted, as a habit that ended is.
- *  A link to something that some of them can't see says nothing. */
+/** An item's page as everyone who sees it does, or null when it's deleted, as a habit that ended is,
+ *  or a daily puzzle. A link to something that some of them can't see says nothing. */
 export function pageOf(sql: SqlStorage, itemId: string): Page | null {
   const row = first<ItemRow>(sql, `${itemsWhere} id = ?`, itemId);
   if (!row) return null;
