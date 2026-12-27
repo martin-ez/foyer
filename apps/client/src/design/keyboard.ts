@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { Dimensions, Keyboard, type KeyboardEvent, useWindowDimensions } from "react-native";
+import { keyboardEvents } from "./keyboard-events";
 
 const leastKeyboard = 120;
 
@@ -7,8 +8,8 @@ let height = 0;
 let last = 0;
 const followers = new Set<() => void>();
 
-Keyboard.addListener("keyboardWillChangeFrame", moved);
-Keyboard.addListener("keyboardWillHide", () => settle(0));
+Keyboard.addListener(keyboardEvents.moves, moved);
+Keyboard.addListener(keyboardEvents.goes, () => settle(0));
 
 /** How much of the window's bottom the keyboard on the screen covers, in points: 0 without one. */
 export function useKeyboardHeight(): number {

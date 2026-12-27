@@ -8,7 +8,7 @@ One Expo app, for the web and as a native iPad app. Phones use the web app, inst
 - **What someone does becomes changes** through the rules in [`@foyer/shared`](../../packages/shared/README.md), which the backend uses too. `src/household/` lays the unsent ones over the copy, and views read the result.
 - **The frame holds the views** (`src/frame/`): the menu, and one page on a phone or several side by side on a wider screen. Each kind of view has a folder of its own, such as `src/calendar/` and `src/budget/`. Writing in a document is in `src/writing/`, and holding and dragging in `src/moving/`.
 - **The design lives in [`src/design/`](src/design/README.md):** its principles, every colour, size and move, and the parts views are built from.
-- **The iPad and the web share the screens** ([why](../../decisions/how-do-the-web-and-the-ipad-share-an-app.md)). What only one of them can do is in a pair of files, `part.web.ts` and `part.ts`. The iPad's own native code is in [`modules/documents/`](modules/documents/README.md), which says what Android has to have of it.
+- **The iPad and the web share the screens** ([why](../../decisions/how-do-the-web-and-the-ipad-share-an-app.md)). What only one of them can do is in a pair of files, `part.web.ts` and `part.ts`, with a `part.android.ts` where Android differs from the iPad. The native code is in [`modules/documents/`](modules/documents/README.md), which says what Android has of it.
 - **The web app keeps its files too,** with `service-worker.js`, so it opens without a connection. A new deploy downloads in the background, and takes over the next time the app is out of sight ([why](../../decisions/how-do-changes-reach-the-household.md)).
 
 ## Run it
@@ -16,6 +16,7 @@ One Expo app, for the web and as a native iPad app. Phones use the web app, inst
 - **The web app:** `pnpm --filter @foyer/client web`, beside [the backend](../server/README.md#run-it-locally). Open it at the backend's address, `http://localhost:8787`.
 - **The iPad app on a simulator:** `pnpm --filter @foyer/client ios`, [on a Mac](ios-checks/README.md).
 - **The iPad app on an iPad:** [from a Mac too](scripts/README.md).
+- **The native app on Android,** which can only be typed in so far: `pnpm --filter @foyer/client android`, [on an emulator or a phone](android-checks/README.md).
 
 The web app calls the backend it's served from. The iPad app calls the one in `EXPO_PUBLIC_BACKEND_URL` when it's built, or the local one.
 
@@ -31,6 +32,7 @@ The web app calls the backend it's served from. The iPad app calls the one in `E
 | [`check-web-export`](web-checks/README.md#export-checks) | Does the web app work as deploys export and serve it? | How it's built, loaded or served | 1 min |
 | `check-ios-bundle` | Does the iPad app's code build? Needs no Mac | The app's code, its dependencies or `app.json` | 1 min |
 | [`check-ios-simulator`](ios-checks/README.md) | Does the iPad app work? | Code only the iPad runs | Minutes on a Mac |
+| [`check-android-emulator`](android-checks/README.md) | Can the native app on Android be typed in? | Typing, or code only Android runs | Minutes |
 | [On real devices](device-checks/README.md) | Does it work on real devices, with real Google accounts? | A release you want to be sure of | By hand |
 
 The checks in a browser use Playwright's Chromium, which `pnpm --filter @foyer/client exec playwright install chromium` downloads once.

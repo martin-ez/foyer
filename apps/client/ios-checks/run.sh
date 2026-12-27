@@ -45,7 +45,8 @@ ipados=$(ipados_of_the_simulator "$@")
 status=0
 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
   maestro test --test-output-dir ios-checks/results \
-  -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" -e IPADOS="$ipados" "$@" || status=$?
+  -e APP_ID=io.github.martin-ez.foyer -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" \
+  -e IPADOS="$ipados" "$@" || status=$?
 mkdir -p ios-checks/screenshots
 find ios-checks/results -path "*/takeScreenshot/*.png" -exec cp {} ios-checks/screenshots/ \;
 exit "$status"

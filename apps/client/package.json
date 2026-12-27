@@ -5,6 +5,7 @@
   "scripts": {
     "start": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo start",
     "ios": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo run:ios",
+    "android": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo run:android",
     "ipad": "node scripts/ipad.mjs",
     "web": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo start --web",
     "export-web": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo export --platform web && node scripts/write-service-worker.mjs dist",
@@ -13,6 +14,7 @@
     "check-open": "pnpm --filter @foyer/shared generate && sh open-checks/run.sh",
     "check-web-export": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 sh web-export-checks/export-versions.sh && WRANGLER_SEND_METRICS=false CLOUDFLARE_CF_FETCH_ENABLED=false playwright test --config playwright.export.config.ts",
     "check-ios-simulator": "sh ios-checks/run.sh",
+    "check-android-emulator": "sh android-checks/run.sh",
     "check-ios-bundle": "pnpm --filter @foyer/shared generate && dir=\"$(mktemp -d)\" && trap 'rm -rf \"$dir\"' EXIT && export EXPO_NO_TELEMETRY=1 && expo export --platform ios --output-dir \"$dir\"",
     "typecheck": "pnpm --filter @foyer/shared generate && tsc --noEmit",
     "check-design-values": "node scripts/check-design-values.mjs",

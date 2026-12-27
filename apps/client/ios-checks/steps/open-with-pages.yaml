@@ -1,12 +1,13 @@
 # Opens the app afresh, signs in without Google as you@example.com, and shows Today with the
 # made-up pages, which it adds when Today doesn't have them. Unticks what an earlier run ticked.
-appId: io.github.martin-ez.foyer
+appId: ${APP_ID}
 ---
 - runFlow: open.yaml
 - tapOn: Sign in without Google
 - extendedWaitUntil:
-    visible: Settings
+    visible: Settings|Open the menu
     timeout: 180000
+- runFlow: open-menu.yaml
 - tapOn: Today
 - extendedWaitUntil:
     visible: (Tick|Untick) Pay the plumber
@@ -16,6 +17,7 @@ appId: io.github.martin-ez.foyer
     when:
       notVisible: (Tick|Untick) Pay the plumber
     commands:
+      - runFlow: open-menu.yaml
       - tapOn: Settings
       - scrollUntilVisible:
           element: Add made-up pages
@@ -23,6 +25,7 @@ appId: io.github.martin-ez.foyer
       - extendedWaitUntil:
           visible: The made-up pages are in the menu
           timeout: 30000
+      - runFlow: open-menu.yaml
       - tapOn: Today
       - extendedWaitUntil:
           visible: Tick Pay the plumber

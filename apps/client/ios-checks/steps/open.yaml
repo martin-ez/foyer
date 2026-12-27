@@ -1,6 +1,7 @@
 # Opens the app from Expo's development server, with nothing kept from earlier runs, on the sign-in
-# screen. The launch arguments keep the development build's menu closed.
-appId: io.github.martin-ez.foyer
+# screen. The launch arguments keep the development build's menu closed, which on Android its link
+# does.
+appId: ${APP_ID}
 ---
 - clearKeychain
 - launchApp:
@@ -10,6 +11,14 @@ appId: io.github.martin-ez.foyer
       -EXDevMenuIsOnboardingFinished: true
       -EXDevMenuShowsAtLaunch: false
       -EXDevMenuShowFloatingActionButton: false
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: Development Build
+          timeout: 60000
+      - openLink: foyer://expo-development-client/?url=${encodeURIComponent(EXPO_SERVER)}&__expo_disable_onboarding=1&__expo_disable_fab=1&__expo_disable_auto_launch=1
 - extendedWaitUntil:
     visible: Sign in without Google
     timeout: 120000

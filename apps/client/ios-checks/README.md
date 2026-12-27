@@ -50,7 +50,7 @@ gh api repos/<owner>/foyer/actions/artifacts/<number>/zip > /tmp/ipad-pictures.z
 - **Put back what you change.** The flows share one household, the one you try the app in.
 - **Find things by their text or label.** Every field has the label of its row's kind, such as "Heading".
 - **Points are whole numbers on the iPad Pro 11-inch,** held upright. `maestro hierarchy` gives a thing's place. Give `tapOn` a `point` beside its `text` when something lies over its middle.
-- **For a flow another device can run,** such as `typing.yaml`, give every point as a share of what's tapped, beside its `text`. While someone types in a row, its arrow lies at the end of its field: tap past a line's words at 70% of it.
+- **For a flow [Android](../android-checks/README.md) can run too,** such as `typing.yaml`, open the menu with `open-menu.yaml`, which a phone keeps closed, and give every point as a share of what's tapped, beside its `text`. While someone types in a row, its arrow lies at the end of its field: tap past a line's words at 70% of it.
 - **Every wait counts from the last tap or launch.** `assertVisible` has 17 seconds, so after something slow, use `extendedWaitUntil` with a long `timeout`.
 - **To hold and drag,** `swipe` for 50 ms or more for each point it covers, such as 5000 ms for a row. A quicker one scrolls.
 - **Tapping an item's row opens its page,** except while someone types there, when it puts the caret in its name: tap its arrow then.

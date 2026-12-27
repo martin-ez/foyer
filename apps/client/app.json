@@ -18,6 +18,9 @@
       "isTabletOnly": true,
       "deploymentTarget": "18.0"
     },
+    "android": {
+      "package": "io.github.martin_ez.foyer"
+    },
     "web": {
       "bundler": "metro",
       "output": "single",

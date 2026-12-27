@@ -1,0 +1,9 @@
+# Opens the menu on a phone, where the page covers it. The iPad always shows it.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Open the menu
+      - waitForAnimationToEnd

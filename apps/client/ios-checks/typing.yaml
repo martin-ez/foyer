@@ -1,7 +1,7 @@
 # Types in a page of its own, which it deletes, and reads what the page says from the backend, so
 # that nothing typed goes missing unseen. Its points are shares of what it taps, so that another
 # device can run it.
-appId: io.github.martin-ez.foyer
+appId: ${APP_ID}
 name: Someone types quickly, takes a correction, and types where they tap
 onFlowComplete:
   - runScript: steps/take-away.js
@@ -19,6 +19,7 @@ onFlowComplete:
         We walk to the market on Saturday if it does not rain to choose the tree and the lights and carry them home on the sledge
         Bake cookies 🍪🍪
         🍪 and lemonade
+- runFlow: steps/open-menu.yaml
 - tapOn:
     label: Leave Today, whose rows name the spaces too, for a page that doesn't
     text: Garden
@@ -84,7 +85,7 @@ onFlowComplete:
     env:
       LINES: |
         Apples tomorrow early
-        and a basket of pears
+        [Aa]nd a basket of pears
         We walk[^12]*[a-z]1 ([^12]* )?2[a-z][^12]*
         Bake cookies 🍪
         4🍪 and lemonade

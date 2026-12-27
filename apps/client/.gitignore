@@ -39,6 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+modules/*/android/build/
 
 # What the web checks write: their screenshots, and Playwright's results
 web-checks/screenshots/
@@ -64,3 +65,7 @@ open-checks/results/
 # What the iPad simulator checks write: their screenshots, and Maestro's results
 ios-checks/screenshots/
 ios-checks/results/
+
+# What the Android emulator checks write: their screenshots, and Maestro's results
+android-checks/screenshots/
+android-checks/results/
