@@ -23,7 +23,7 @@ const arriving = { opacity: track(0, 1) };
 const leaving = { opacity: track(1, 0) };
 
 /** The bar along the top of a page: the menu or the way back and the names of the pages above, or on
- *  a column, what closes it. Once the page's title has scrolled out of sight, which `titleGone`
+ *  a column beside others, what closes it. Once the page's title has scrolled out of sight, which `titleGone`
  *  says, the bar shows it, and a tap on it goes back to the top. */
 export function Bar({
   name,
@@ -41,6 +41,7 @@ export function Bar({
   end?: ReactNode;
 }) {
   const column = useColumn();
+  const isBeside = column !== null && !column.isWhole;
   const parts = use(PagePartsContext);
   const { edges, grow, sizes } = useDesign();
   const behindBar = usePart(parts, "behindBar");
@@ -60,7 +61,7 @@ export function Bar({
       style={[
         styles.bar,
         { height },
-        column ? styles.onColumn : { paddingTop: edges.top + grow(5) },
+        isBeside ? styles.onColumn : { paddingTop: column ? 0 : edges.top + grow(5) },
       ]}
     >
       <MovedView motion={title} look={arriving} style={StyleSheet.absoluteFill}>
@@ -69,10 +70,10 @@ export function Bar({
           {paint ? <PlacePaint {...paint} only={height - edges.paint} /> : null}
         </View>
       </MovedView>
-      {column ? null : <BackOrMenu />}
+      {isBeside ? null : <BackOrMenu />}
       <View style={styles.middle}>
         <MovedView motion={title} look={leaving} inert={gone} style={styles.names}>
-          {column ? null : <NamesAbove hasEnd={end !== undefined} />}
+          {isBeside ? null : <NamesAbove hasEnd={end !== undefined} />}
         </MovedView>
         <MovedView motion={title} look={arriving} inert={!gone} style={styles.title}>
           <Pressable

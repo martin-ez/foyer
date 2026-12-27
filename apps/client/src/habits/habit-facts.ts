@@ -1,4 +1,4 @@
-import type { HabitCount } from "@foyer/shared";
+import { type HabitCount, puzzleName } from "@foyer/shared";
 import type { Hue } from "../design/colours";
 import type { ItemIcon } from "../design/item-icons";
 import { dayAt } from "../household/clock";
@@ -27,12 +27,12 @@ export function habitFacts(
 ): HabitFacts | null {
   const item = view.item(id);
   if (!item?.habit) return null;
-  const { endedAt } = item.habit;
+  const { endedAt, puzzle } = item.habit;
   return {
     id,
-    name: item.title,
+    name: puzzle ? puzzleName : item.title,
     hue: hueOfItem(view, item),
-    icon: iconOf(item),
+    icon: puzzle ? "puzzle" : iconOf(item),
     tickedBy: view.ticksOf(id).find(({ occurrence }) => occurrence === day)?.doneBy ?? null,
     deletedIn: endedAt ? monthInSentence(dayAt(Number(endedAt.seconds) * 1000), today) : null,
   };

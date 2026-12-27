@@ -58,6 +58,17 @@ export class PretendHousehold {
     return itemId;
   }
 
+  /** Gives the member their daily puzzle, as everyone has one, and gives its id. */
+  puzzle(): string {
+    const id = newId();
+    const editor = new RowsEditor(this.view.rows);
+    const place = { parentId: this.habits, spaceId: this.habits };
+    const habit = { colour: "plum", puzzle: {} };
+    editor.set("item", id, create(ItemSchema, { id, ...place, habit }));
+    this.view = new HouseholdView(editor.rows, this.view);
+    return id;
+  }
+
   /** Shows the member another of their Google calendars, with these events. */
   otherCalendar(name: string, events: Record<string, When>): void {
     const calendarId = newId();

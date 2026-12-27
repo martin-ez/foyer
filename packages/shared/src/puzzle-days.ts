@@ -15,13 +15,10 @@ import { boardOf, squareKinds } from "./puzzle-board";
 /** Makes the puzzle of a day, such as "2026-12-28", a little at a time: each step is a small part of
  *  the work, and the last gives the puzzle. The day alone decides it, so it's the same everywhere. */
 export function* makePuzzleOf(day: string): Generator<undefined, Puzzle> {
-  const number = daysBetween(firstMonday, day);
-  const week = Math.floor(number / 7);
-  const { size, turn, hardness } = weekdays[number - week * 7] as Weekday;
-  const twist = turn === null ? null : twistNames[(turn + week * 2) % twistNames.length];
+  const { size, twist, hardness } = asked(day);
   const below = randomNumbers(day);
   for (;;) {
-    const puzzle = randomPuzzle(size, twist ?? null, below);
+    const puzzle = randomPuzzle(size, twist, below);
     if (yield* isAsHardAs(puzzle, hardness)) return puzzle;
   }
 }
@@ -33,6 +30,21 @@ export function puzzleOf(day: string): Puzzle {
     const { done, value } = making.next();
     if (done) return value;
   }
+}
+
+/** How many rows and columns the puzzle of a day has, and which twist, or null for none, which are
+ *  known before it's made. */
+export function puzzleKindOf(day: string): { size: number; twist: Twist["is"] | null } {
+  const { size, twist } = asked(day);
+  return { size, twist };
+}
+
+function asked(day: string) {
+  const number = daysBetween(firstMonday, day);
+  const week = Math.floor(number / 7);
+  const { size, turn, hardness } = weekdays[number - week * 7] as Weekday;
+  const twist = turn === null ? null : twistNames[(turn + week * 2) % twistNames.length];
+  return { size, twist: twist ?? null, hardness };
 }
 
 const firstMonday = "1970-01-05";

@@ -202,6 +202,7 @@ export {
   heldSquare,
   isExplainedOnce,
   isHeld,
+  lineOf,
   linesWith,
   type Puzzle,
   puzzleColour,
@@ -219,7 +220,8 @@ export {
   type YarnOnBoard,
   yarnOn,
 } from "./puzzle";
-export { makePuzzleOf, puzzleOf } from "./puzzle-days";
+export { explainOnce, solvePuzzle } from "./puzzle-changes";
+export { makePuzzleOf, puzzleKindOf, puzzleOf } from "./puzzle-days";
 export {
   datesBefore,
   datesOf,

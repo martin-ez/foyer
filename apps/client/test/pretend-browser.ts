@@ -8,6 +8,8 @@ export class PretendBrowser {
   tab: string | null = null;
   device: string | null = null;
   lately: string | null = null;
+  puzzles: string | null = null;
+  halfway: string | null = null;
   #popped: (shownAlready: boolean) => void = () => {};
   #seen = { left: () => {}, back: () => {} };
 
@@ -21,7 +23,7 @@ export class PretendBrowser {
 
   /** The browser as Foyer sees it when it opens. */
   load(): Browser {
-    const kept = (name: "tab" | "device" | "lately") => ({
+    const kept = (name: "tab" | "device" | "lately" | "puzzles" | "halfway") => ({
       read: () => JSON.parse(this[name] ?? "null"),
       write: (value: unknown) => {
         this[name] = JSON.stringify(value);
@@ -49,6 +51,8 @@ export class PretendBrowser {
       entries: kept("tab"),
       lastPlace: kept("device"),
       openedLately: kept("lately"),
+      madePuzzles: kept("puzzles"),
+      halfwayPuzzle: kept("halfway"),
       now: () => Date.now(),
     };
   }

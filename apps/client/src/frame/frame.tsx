@@ -29,7 +29,7 @@ import { question } from "./questions";
 import { Search } from "./search";
 import { useStore } from "./store";
 import { type Swiped, useSwipes } from "./swipes";
-import { lastOf } from "./trail";
+import { lastOf, takesWholeWidth } from "./trail";
 import { nameTab } from "./whole-page";
 import { WideMenu } from "./wide-menu";
 
@@ -101,7 +101,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
   );
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
   const [root] = trail;
-  const adds = root.id !== "settings";
+  const adds = root.id !== "settings" && !takesWholeWidth(trail);
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>

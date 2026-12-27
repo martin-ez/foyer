@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 
-/** The shapes a drawing is made of: an outline, a circle, a rectangle and letters. */
+/** The shapes a drawing is made of: an outline, a circle, a rectangle and letters, and some of them
+ *  together. */
 export const Path = "path";
 export const Circle = "circle";
 export const Rect = "rect";
 export const Letters = "text";
+export const Group = "g";
 
 /** A drawing made of outlines, `width` by `height`, that shows the part `box` of what's in it, as
  *  `[width, height]` from its top-left corner. It says nothing to screen readers, so what it marks

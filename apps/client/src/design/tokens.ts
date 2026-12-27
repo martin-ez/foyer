@@ -73,11 +73,29 @@ export const paces = {
   habitPaint: { duration: 1200, curve: curves.settle },
   /** Paint soaking into the paper and drying. */
   soak: { duration: 1100, curve: curves.settle },
+  /** A row or a column of the puzzle settling on its nearest place, and one that has the cat walk on
+   *  as it does. */
+  slide: { duration: 200, curve: curves.settle },
+  catWalk: { duration: 340, curve: curves.settle },
+  /** One that slides by itself, to show how to play, and each part of the nudge of one that's held
+   *  still. */
+  shownSlide: { duration: 620, curve: curves.settle },
+  nudge: { duration: 140, curve: curves.run },
+  /** Once the puzzle is solved: its board going to its place, its loose yarn going pale, and what the
+   *  page then says coming in. */
+  glide: { duration: 520, curve: curves.settle },
+  pale: { duration: 700, curve: curves.fade },
+  told: { duration: 850, curve: curves.fade },
 } satisfies Record<string, Pace>;
 
 /** How long a button is held before it runs on by itself, and how long each step takes from then on,
  *  in milliseconds. */
 export const running = { after: 400, each: 90 } as const;
+
+/** How long the puzzle stays as it is once it's solved, before its board goes to its place, and what
+ *  the small boards that show how to play wait before they start, from one to the next, and between
+ *  their slides, in milliseconds. */
+export const puzzleWaits = { solved: 260, first: 900, next: 260, between: 1500 } as const;
 
 /** One part of a longer move: how long after the move starts it does, and its pace. */
 export type Part = { after: number; pace: Pace };
@@ -310,6 +328,8 @@ const kinds = {
   openedCaption: { face: shantell, size: 17, line: 25, weight: 450, colour: "ink" },
   /** Over a picture, such as that it's being sent. */
   onPicture: { face: gabarito, size: 13, line: 18, weight: 500, colour: "ink" },
+  /** What the small boards of the puzzle show, beside them. */
+  shows: { face: gabarito, size: 16, line: 22, weight: 400, colour: "strong" },
   /** What a message says. */
   message: { face: gabarito, size: 15, line: 20, weight: 500, colour: "onInk" },
 } satisfies Record<string, Set>;
@@ -336,6 +356,7 @@ const kindsBeside = {
     atHour: { ...kinds.atHour, size: 13, line: 16 },
     onlyShown: { ...kinds.onlyShown, size: 13, line: 16 },
     hours: { ...kinds.hours, size: 12, line: 16 },
+    shows: { ...kinds.shows, size: 17, line: 25 },
   },
   sidebar: {
     wordmark: { ...kinds.wordmark, size: 24, line: 28 },
@@ -664,6 +685,35 @@ export const quilt = {
   betweenMonths: 30,
   /** How far its last weeks in sight fade on a wide page. */
   fades: 56,
+} as const;
+
+/** The board of the daily puzzle: the widest it gets on a phone, on a wide screen, and there in one
+ *  column once it's solved, how far from the edges of a phone it stays, what's kept above it for the
+ *  name of the twist and under it for the buttons while someone plays, and how much of the yarn left
+ *  loose shows once it's solved. */
+export const puzzleBoard = {
+  onPhone: 470,
+  onWide: 720,
+  solvedAlone: 640,
+  aside: 6,
+  twist: 28,
+  underTwist: 8,
+  under: 46,
+  looseYarn: 0.3,
+} as const;
+
+/** The two columns the page has once there's room for them beside the menu: what's said on the left,
+ *  and the board or the instructions on the right. */
+export const puzzleColumns = { from: 900, said: 330, between: 36, widest: 1130 } as const;
+
+/** How to play the puzzle, on a phone and on a wide screen: how wide the small boards are, by how many
+ *  there are, or one alone, how far that one goes past the edge of its words, and what's between a
+ *  board and its words. The words go under their board where it leaves them less than `words`. */
+export const puzzleHelp = {
+  onPhone: { board: 128, ofFour: 104, alone: 240, past: 14, between: 18, row: 10, rowOfFour: 7 },
+  onWide: { board: 176, ofFour: 140, alone: 420, past: 20, between: 32, row: 10, rowOfFour: 7 },
+  words: 140,
+  widest: 620,
 } as const;
 
 /** How much of each thing's paint shows. */

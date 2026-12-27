@@ -1,4 +1,4 @@
-import { type HabitCount, habitCount, habitDepths } from "@foyer/shared";
+import { type HabitCount, habitCount, habitDepths, puzzleName } from "@foyer/shared";
 import type { Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import type { Hue } from "../design/colours";
 import { longDayWords } from "../household/date-words";
@@ -13,16 +13,16 @@ export type QuiltedHabit = {
   depths: ReadonlyMap<string, number>;
 };
 
-/** The habits in someone's quilt by `today`, in the order they made them, those they deleted too, so
- *  that the pieces of a day never change places. */
+/** The habits in someone's quilt by `today`, in the order they made them, those they deleted and the
+ *  daily puzzle too, so that the pieces of a day never change places. */
 export function quiltOf(view: HouseholdView, today: string): QuiltedHabit[] {
-  const { habits } = view;
+  const { habits, puzzle } = view;
   const rows = habits ? view.rowsIn(habits.id) : [];
-  return rows
-    .flatMap((row) => (row.is === "item" && row.item.habit ? [row.item] : []))
+  const items = rows.flatMap((row) => (row.is === "item" && row.item.habit ? [row.item] : []));
+  return [...(puzzle ? [puzzle] : []), ...items]
     .map((item) => ({
       id: item.id,
-      name: item.title || "No name",
+      name: (item === puzzle ? puzzleName : item.title) || "No name",
       hue: hueOfItem(view, item),
       depths: knownOf(view.ticksOf(item.id), today).depths,
     }))

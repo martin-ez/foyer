@@ -54,6 +54,10 @@ export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
 /** Lets a finger scroll a view up and down, and leaves its moves to the sides to Foyer. */
 export const scrollsDown = { touchAction: "pan-y" } as unknown as ViewStyle;
 
+/** Leaves every move of a finger or a mouse on a view to Foyer: the page neither scrolls nor selects
+ *  anything with it. */
+export const leavesMoves = { touchAction: "none", userSelect: "none" } as unknown as ViewStyle;
+
 /** Props that keep a view and all inside it from taking touches, clicks and the focus, and screen
  *  readers from reading it. */
 export function inertWhen(inert: boolean): { inert?: true } {
