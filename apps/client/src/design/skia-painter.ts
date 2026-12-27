@@ -22,6 +22,7 @@ import { grainShader, mostCoats, paintShader, paperShader } from "./skia-shaders
 export type PaintedAs = { soaked?: number; opacity?: number; over?: SkPicture };
 
 const numbersInCoat = partsOfCoat.length * 4;
+const widestPaper = 4096;
 
 let ready: SkiaPainter | null = null;
 
@@ -45,7 +46,8 @@ export class SkiaPainter {
   }
 
   /** What to draw for a painting, in the points of the page. Paint that hasn't all soaked in yet is
-   *  still wet and on its way to its edges. */
+   *  still wet and on its way to its edges. It goes on to the right as far as its paper does, for a
+   *  page that grows before it's painted as wide. */
   paint(
     painting: Painting,
     mix: PaintValue,
@@ -66,11 +68,11 @@ export class SkiaPainter {
     paint.setShader(shader);
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording(
-      Skia.XYWHRect(0, 0, size.width / size.density, size.height / size.density),
+      Skia.XYWHRect(0, 0, widestPaper, size.height / size.density),
     );
     if (over) canvas.drawPicture(over);
     canvas.scale(1 / size.density, 1 / size.density);
-    canvas.drawRect(Skia.XYWHRect(0, 0, size.width, size.height), paint);
+    canvas.drawRect(Skia.XYWHRect(0, 0, widestPaper * size.density, size.height), paint);
     return recorder.finishRecordingAsPicture();
   }
 

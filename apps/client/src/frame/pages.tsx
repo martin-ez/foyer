@@ -190,7 +190,6 @@ export function Pages({
     }
     if (running.current || runningBeside.current) return;
     if (isWide) {
-      if (cover.current) keepStill(elementOf(cover.current));
       const columns = movingColumns(columnsOf(other), columnsOf(trail), partsOf);
       const stage = besideStage({
         columns,

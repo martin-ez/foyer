@@ -60,6 +60,15 @@ describe("paint", () => {
     expect(end).toBeGreaterThan(10);
   });
 
+  it("goes on past its width, for a page that grows before it's painted as wide", () => {
+    const column = across(band.width / 2, band.height);
+    const inColumn = painter.paint({ ...xmas, look: "wash" }, defaultPaint, column);
+    const grown = shown(inColumn, phone);
+    const past = covered(grown, phone.width, (x, y) => x > column.width && y < 10);
+    const within = covered(grown, phone.width, (x, y) => x < column.width && y < 10);
+    expect(past / within).toBeGreaterThan(0.5);
+  });
+
   it("has room for all the coats a painting can have on the widest iPad", () => {
     const lively = { ...defaultPaint, variety: 1, blooms: 1 };
     const counts = looks.flatMap((look) =>
