@@ -50,27 +50,6 @@ export type MadePicture = {
  *  are. */
 export type WordsSet = { family: string; size: number; weight: number; spacing: number };
 
-/** What the iPad paints with, for as long as the app runs: the text of its shaders, how much of a
- *  painting has soaked in at each 60th of a second, and how many milliseconds one that comes late
- *  takes to appear. */
-export type StudioOptions = { shaders: string; soaking: number[]; appearing: number };
-
-/** A painting for the iPad's GPU: its size in pixels, with `density` of them to a point, how many
- *  the tile of the paper has each way, and the numbers its shaders are told of all of it and of each
- *  coat. Paintings with the same `key` look the same, and those with the same `place` are only mixed
- *  another way. */
-export type PaintingToShow = {
-  key: string;
-  place: string;
-  shuffle: number;
-  width: number;
-  height: number;
-  density: number;
-  tile: number;
-  values: number[];
-  coats: number[];
-};
-
 /** A copy of the view `of` for the `CopyView` `into`, both by their tags, with its top-left corner
  *  at `left` and `top`: only what of it lies between `from` and `to` shows, without the views in
  *  `without`, and with a `line` along the first or the last of that. */
@@ -97,9 +76,6 @@ const native = requireNativeModule<{
   caretInWords(words: string, letters: Letters, width: number, place: number): number[];
   letRowsTakeTouches(take: boolean): void;
   widthsOfLines(words: string, set: WordsSet, within: number): number[];
-  openStudio(options: StudioOptions, noise: Uint8Array): void;
-  preparePainting(painting: PaintingToShow): void;
-  drawGrain(isDark: boolean, side: number, density: number): Promise<boolean>;
   pickPhotos(): Promise<PickedPhoto[]>;
   makePicture(key: string, options: PictureOptions): Promise<MadePicture | "inCloud" | null>;
 }>("FoyerDocuments");
@@ -174,23 +150,6 @@ export function widthsOfLines(words: string, set: WordsSet, within: number): num
   return native.widthsOfLines(words, set, within);
 }
 
-/** Has the iPad get ready to paint, which takes it a moment. `noise` is the random numbers the paint's
- *  noise comes from, four bytes for each place in a square. */
-export function openStudio(options: StudioOptions, noise: Uint8Array): void {
-  native.openStudio(options, noise);
-}
-
-/** Paints `painting` before a `PaintedView` shows it, if there's room to keep it. */
-export function preparePainting(painting: PaintingToShow): void {
-  native.preparePainting(painting);
-}
-
-/** Draws the grain of the paper in every `GrainView`, `side` pixels each way with `density` of them
- *  to a point, over and over. Says whether that's what they show, or something asked for since. */
-export function drawGrain(isDark: boolean, side: number, density: number): Promise<boolean> {
-  return native.drawGrain(isDark, side, density);
-}
-
 /** Lets someone pick photos with the iPad's own picker, and gives those they picked, or none. */
 export function pickPhotos(): Promise<PickedPhoto[]> {
   return native.pickPhotos();
@@ -205,20 +164,6 @@ export function makePicture(
 ): Promise<MadePicture | "inCloud" | null> {
   return native.makePicture(key, options);
 }
-
-/** Shows a painting from its top-left corner, once the iPad has painted it. The paint soaks in when
- *  it's shuffled, or as `soaks` turns true. */
-export const PaintedView: ComponentType<{
-  painting: PaintingToShow | null;
-  soaks: boolean;
-  style?: StyleProp<ViewStyle>;
-}> = requireNativeView("FoyerDocuments", "PaintedView");
-
-/** Shows the grain of the paper that `drawGrain` drew last. */
-export const GrainView: ComponentType<{ style?: StyleProp<ViewStyle> }> = requireNativeView(
-  "FoyerDocuments",
-  "GrainView",
-);
 
 /** A key someone pressed, by the names a browser gives it and those held with it. */
 export type PressedKey = {

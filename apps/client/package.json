@@ -23,6 +23,7 @@
     "@connectrpc/connect": "catalog:",
     "@connectrpc/connect-web": "catalog:",
     "@foyer/shared": "workspace:*",
+    "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.1.5",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",

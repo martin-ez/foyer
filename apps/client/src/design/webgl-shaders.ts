@@ -1,4 +1,4 @@
-import { coat, paper, partsOfCoat, settle, valueNames } from "./paint-shaders";
+import { coatWith, noise, paper, partsOfCoat, settle, valueNames } from "./paint-shaders";
 
 const start = `#version 300 es
 precision highp float;
@@ -30,8 +30,8 @@ vec2 fromTheTop() {
 
 const cornerOf = `
 uniform sampler2D uNoise;
-vec4 cornerOf(ivec2 cell, int cells) {
-  return texelFetch(uNoise, (cell % cells + cells) % cells, 0);
+vec4 cornerOf(vec2 cell, float cells) {
+  return texelFetch(uNoise, ivec2(mod(cell, cells)), 0);
 }
 `;
 
@@ -61,7 +61,7 @@ export const coatFragment = `${start}${told}
 flat in vec4 ${partsOfCoat.join(", ")};
 in vec2 vAt;
 out vec4 taken;
-${noiseAt}${paperAt}${coat}
+${noiseAt}${paperAt}${noise}${coatWith()}
 void main() {
   taken = coatAt(vAt, fromTheTop());
 }`;
@@ -70,7 +70,7 @@ void main() {
 export const settleFragment = `${start}${told}
 uniform sampler2D uCoats;
 out vec4 colour;
-${noiseAt}${paperAt}${settle}
+${noiseAt}${paperAt}${noise}${settle}
 void main() {
   colour = settledAt(texelFetch(uCoats, ivec2(gl_FragCoord.xy), 0).rgb, fromTheTop());
 }`;

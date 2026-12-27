@@ -30,7 +30,7 @@ name: Rows and events move by holding them, and a photo is added and opened
 - swipe:
     label: Move the beds to Home, in the menu
     start: 230,316
-    end: 31,353
+    end: 31,398
     duration: 12000
 - assertVisible: “Beds for next year” is in Home
 - takeScreenshot: moved-to-a-space-ipad

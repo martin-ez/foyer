@@ -180,7 +180,8 @@ export function Pages({
   useLayoutEffect(() => {
     const { trail, other, left = [] } = drawn;
     if (!other) {
-      if (running.current && cover.current) keepStill(elementOf(cover.current));
+      const wasMoving = running.current || runningBeside.current;
+      if (wasMoving && cover.current) keepStill(elementOf(cover.current));
       running.current?.stage.finish();
       running.current = null;
       runningBeside.current?.finish();

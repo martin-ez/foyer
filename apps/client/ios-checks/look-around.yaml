@@ -28,6 +28,15 @@ name: The app opens, signs in and shows its pages
 - tapOn: Inbox
 - waitForAnimationToEnd
 - takeScreenshot: inbox-ipad
+- tapOn: Habits
+- extendedWaitUntil:
+    visible: Untick .*in a row
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: habits-ipad
+- tapOn: Open Stretch
+- waitForAnimationToEnd
+- takeScreenshot: habit-ipad
 - tapOn: Christmas
 - extendedWaitUntil:
     visible: .*Dinner menu.*

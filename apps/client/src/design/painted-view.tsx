@@ -1,5 +1,6 @@
 import type { PaintValue } from "@foyer/shared";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ISkiaViewApi, SkiaPictureView } from "@shopify/react-native-skia";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   type HostInstance,
   PixelRatio,
@@ -8,33 +9,21 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import {
-  openStudio,
-  type PaintingToShow,
-  preparePainting,
-  PaintedView as ShownPainting,
-} from "../../modules/documents";
+import { followSight, isInSight } from "../frame/sight";
 import type { Painting } from "./composition";
-import { curveAt } from "./curve";
-import { metalShaders } from "./metal-shaders";
+import { HungPainting } from "./hung-painting";
 import { elementOf } from "./moved-view";
-import { noiseTile } from "./paint-order";
-import { paintingToShow } from "./painting-to-show";
-import { paces } from "./tokens";
+import type { PaintedSize } from "./paint-order";
+import { clipped } from "./views";
 
-type Size = { width: number; height: number };
-
-const framesOfSoaking = Math.ceil((paces.soak.duration * 60) / 1000);
-const soaking = Array.from({ length: framesOfSoaking + 1 }, (_, frame) =>
-  curveAt(paces.soak.curve, frame / framesOfSoaking),
-);
-
-let lastBand: Size | null = null;
-
-openStudio({ shaders: metalShaders, soaking, appearing: paces.fade.duration }, noiseTile());
+declare global {
+  /** How Skia's views are given a picture without rendering them again. */
+  var SkiaViewApi: ISkiaViewApi;
+}
 
 /** A view that shows a painting as large as its `style` says. The paint soaks in when it's shuffled,
- *  or as `soaks` turns true. */
+ *  or as `soaks` turns true. Out of sight, where the iPad draws nothing, it waits to paint. Its paper
+ *  stays as large as it ever was, since Skia leaves paper that changes its size empty until it draws. */
 export function PaintedView({
   painting,
   mix,
@@ -48,32 +37,48 @@ export function PaintedView({
   style: StyleProp<ViewStyle>;
 }) {
   const view = useRef<HostInstance>(null);
-  const [size, setSize] = useState<Size | null>(null);
+  const paper = useRef<SkiaPictureView>(null);
+  const hung = useRef<HungPainting>(null);
+  hung.current ??= new HungPainting((picture) => {
+    if (paper.current) SkiaViewApi.setJsiProperty(paper.current.nativeId, "picture", picture);
+  });
+  const [size, setSize] = useState<PaintedSize | null>(null);
+  const largest = useRef({ width: 0, height: 0 });
+  if (size) {
+    const { width, height } = largest.current;
+    largest.current = {
+      width: Math.max(width, Math.ceil(size.width / size.density)),
+      height: Math.max(height, Math.ceil(size.height / size.density)),
+    };
+  }
   const measure = useCallback(() => {
     if (!view.current) return;
-    const { clientWidth: width, clientHeight: height } = elementOf(view.current);
-    if (width === 0 || height === 0) return;
-    setSize((last) => (last?.width === width && last.height === height ? last : { width, height }));
+    const { clientWidth, clientHeight } = elementOf(view.current);
+    if (clientWidth === 0 || clientHeight === 0) return;
+    const density = PixelRatio.get();
+    const width = Math.ceil(clientWidth * density);
+    const height = Math.ceil(clientHeight * density);
+    setSize((last) =>
+      last?.width === width && last.height === height ? last : { width, height, density },
+    );
   }, []);
   useLayoutEffect(measure, [measure]);
+  const inSight = useSyncExternalStore(followSight, isInSight);
   const what = JSON.stringify(painting);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `what` stands for `painting`.
-  const shown = useMemo(() => size && mix && toShow(painting, mix, size), [what, mix, size]);
-  const isBand = !painting.dab && !painting.look;
   useLayoutEffect(() => {
-    if (isBand && size) lastBand = size;
-  }, [isBand, size]);
+    if (inSight && size) hung.current?.hang(mix && { painting, mix, size, soaks });
+  }, [what, mix, size, soaks, inSight]);
+  useLayoutEffect(() => () => hung.current?.takeDown(), []);
   return (
-    <View ref={view} aria-hidden onLayout={measure} style={style}>
-      <ShownPainting painting={shown} soaks={soaks} style={StyleSheet.absoluteFill} />
+    <View ref={view} aria-hidden onLayout={measure} style={[style, clipped]}>
+      <SkiaPictureView ref={paper} style={size ? largest.current : StyleSheet.absoluteFill} />
     </View>
   );
 }
 
-/** Paints the band of a place before it's shown, as large as the last one that was. */
-export function prepareBand(painting: Painting, mix: PaintValue): void {
-  if (lastBand) preparePainting(toShow(painting, mix, lastBand));
-}
+/** Nothing on the iPad, which paints a band as it draws the page. */
+export function prepareBand(_painting: Painting, _mix: PaintValue): void {}
 
 /** Nothing on the iPad, whose pages go on under its status bar. */
 export function topOf(_painting: Painting, _mix: PaintValue): string | null {
@@ -83,8 +88,4 @@ export function topOf(_painting: Painting, _mix: PaintValue): string | null {
 /** Follows nothing on the iPad, where `topOf` never changes. */
 export function followTops(_changed: () => void): () => void {
   return () => {};
-}
-
-function toShow(painting: Painting, mix: PaintValue, size: Size): PaintingToShow {
-  return paintingToShow(painting, mix, size, PixelRatio.get());
 }
