@@ -2,6 +2,7 @@ import { createContext, type ReactNode, use, useMemo } from "react";
 import { type ImageStyle, StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { coloursIn, type Hue } from "./colours";
 import { type Device, useDevice } from "./device";
+import { inSize } from "./fitting";
 import {
   alone,
   beside,
@@ -130,14 +131,7 @@ export function designWithNames(design: Design, kind: TextKind, size: number): D
   const key = `${kind} ${size}`;
   const known = made.get(key);
   if (known) return known;
-  const set = design.text[kind];
-  const share = size / Number(set.fontSize);
-  const smaller = {
-    ...set,
-    fontSize: size,
-    lineHeight: Number(set.lineHeight) * share,
-    ...(set.letterSpacing ? { letterSpacing: Number(set.letterSpacing) * share } : {}),
-  };
+  const smaller = inSize(design.text[kind], size);
   const own: Design = { ...design, text: { ...design.text, [kind]: smaller } };
   made.set(key, own);
   return own;

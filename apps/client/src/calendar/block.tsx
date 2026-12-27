@@ -1,14 +1,13 @@
 import { memo, use, useLayoutEffect, useRef } from "react";
 import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import type { Hue } from "../design/colours";
-import { type Design, stylesFrom, useDesign } from "../design/design";
+import { stylesFrom, useDesign } from "../design/design";
 import { ItemName } from "../design/item-name";
 import { BlockRing, OutsideArrow, outsideArrow } from "../design/marks";
 import { elementOf } from "../design/moved-view";
 import { Hatching, onlyShown } from "../design/only-shown";
 import { useTicking } from "../design/ticking";
-import { clipped, clippedWhole, keepsCaret, opensWithEnter, unseen } from "../design/views";
-import { WholeWords } from "../design/whole-words";
+import { clippedWhole, keepsCaret, opensWithEnter, unseen } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext, useIsOpened } from "../frame/parts";
@@ -20,11 +19,13 @@ import { TypingField } from "../writing/typing-field";
 import { type EventHourFacts, type HourFacts, hoursWords } from "./day-facts";
 import type { Lies } from "./holdable";
 import type { Holds } from "./holding";
+import { NameAndHours } from "./name-and-hours";
 
 const shortestBlock = 24;
 const edgeTall = 9;
 const edgeForFinger = 14;
 const tickWide = 16;
+const tickTall = 20;
 
 /** How much of something stays in sight where it was, while someone holds it. */
 export const whileHeld = 0.3;
@@ -68,8 +69,7 @@ export const BlockOf = memo(function BlockOf({
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
-  const design = useDesign();
-  const { colours, grow, sizes, spacing } = design;
+  const { colours, grow } = useDesign();
   const styles = useStyles();
   const isOpened = useIsOpened(id, place);
   const at: At = { paper, id, parentId, isTitle: false };
@@ -79,7 +79,6 @@ export const BlockOf = memo(function BlockOf({
   const pen = block.tickedBy === null ? null : household.penOf(block.tickedBy);
   const ticking = useTicking(pen !== null);
   const height = useTall(minutes);
-  const small = height < sizes.shortBlock && !isNamed;
   const says = isNamed ? on.text : name;
   const { own, block: fill, blockEdge, toCome } = colours.hues[hue];
   const open = () => openPage(id, "listed", place);
@@ -133,55 +132,55 @@ export const BlockOf = memo(function BlockOf({
           style={StyleSheet.absoluteFill}
         />
       )}
-      <WholeWords
-        words={says}
+      <NameAndHours
+        name={says}
         kind="atHour"
-        isTyped={isNamed}
-        isSaid
-        aside={2 * besideWords(design) + (task ? grow(tickWide) + spacing.close : 0)}
-        style={[styles.flow, small ? styles.smallFlow : clippedWhole]}
+        hours={isNamed ? hoursWords(block.at, minutes) : block.hours}
+        height={isNamed ? null : height}
+        mark={
+          task
+            ? {
+                wide: grow(tickWide),
+                tall: grow(tickTall),
+                drawn: (
+                  <Pressable
+                    role="button"
+                    aria-label={`${pen ? "Untick" : "Tick"} ${name || "No name"}`}
+                    {...keepsCaret}
+                    onPress={() => editor.tick(id, block.occurrence, pen === null)}
+                    style={styles.tick}
+                  >
+                    <BlockRing
+                      hue={hue}
+                      ticking={ticking.motion}
+                      {...(pen ? { tickedBy: pen } : {})}
+                    />
+                  </Pressable>
+                ),
+              }
+            : null
+        }
       >
-        {(shown) => (
+        {(shown, most) => (
           <>
-            <View style={[styles.words, !small && styles.wide]}>
-              {task ? (
-                <Pressable
-                  role="button"
-                  aria-label={`${pen ? "Untick" : "Tick"} ${name || "No name"}`}
-                  {...keepsCaret}
-                  onPress={() => editor.tick(id, block.occurrence, pen === null)}
-                  style={styles.tick}
-                >
-                  <BlockRing
-                    hue={hue}
-                    ticking={ticking.motion}
-                    {...(pen ? { tickedBy: pen } : {})}
-                  />
-                </Pressable>
-              ) : null}
-              <View style={isNamed ? styles.typed : styles.name}>
-                <View aria-hidden style={styles.drawn}>
-                  <ItemName
-                    ref={parts.name}
-                    name={shown}
-                    kind="atHour"
-                    ticking={ticking}
-                    pale={isToCome}
-                    {...(isNamed ? { nameless: "What is it?" } : {})}
-                    {...(pen ? { tickedBy: pen } : {})}
-                  />
-                </View>
-                {isNamed ? (
-                  <TypingField at={at} shown={says} kind="atHour" label={task ? "Task" : "Name"} />
-                ) : null}
-              </View>
+            <View aria-hidden style={styles.drawn}>
+              <ItemName
+                ref={parts.name}
+                name={shown}
+                kind="atHour"
+                most={most}
+                ticking={ticking}
+                pale={isToCome}
+                {...(isNamed ? { nameless: "What is it?" } : {})}
+                {...(pen ? { tickedBy: pen } : {})}
+              />
             </View>
-            <Words kind="hours" aria-hidden numberOfLines={1} style={styles.hours}>
-              {isNamed ? hoursWords(block.at, minutes) : block.hours}
-            </Words>
+            {isNamed ? (
+              <TypingField at={at} shown={says} kind="atHour" label={task ? "Task" : "Name"} />
+            ) : null}
           </>
         )}
-      </WholeWords>
+      </NameAndHours>
       {!isToCome && !isNamed ? <View aria-hidden style={styles.edge} /> : null}
     </View>
   );
@@ -209,11 +208,9 @@ export const EventBlock = memo(function EventBlock({
   isOpen: boolean;
   onOpen: (place: string) => void;
 }) {
-  const design = useDesign();
-  const { grow, sizes, spacing } = design;
+  const { grow, sizes, spacing } = useDesign();
   const styles = useStyles();
   const height = useTall(minutes);
-  const small = height < sizes.shortBlock;
   return (
     <Pressable
       role="button"
@@ -230,29 +227,27 @@ export const EventBlock = memo(function EventBlock({
       ]}
     >
       <Hatching />
-      <WholeWords
-        words={name || "No name"}
+      <NameAndHours
+        name={name || "No name"}
         kind="onlyShown"
-        isSaid
-        aside={2 * besideWords(design) + grow(outsideArrow) + spacing.close}
-        style={[styles.flow, small ? styles.smallFlow : clippedWhole]}
-      >
-        {(shown) => (
-          <>
-            <View style={[styles.words, !small && styles.wide]}>
-              <View style={styles.arrow}>
-                <OutsideArrow tone="label" />
-              </View>
-              <Words kind="onlyShown" style={styles.name}>
-                {shown}
-              </Words>
+        hours={from && height >= sizes.shortBlock ? `${hours} · ${from}` : hours}
+        height={height}
+        mark={{
+          wide: grow(outsideArrow),
+          tall: grow(outsideArrow) + spacing.aboveBlock - 1,
+          drawn: (
+            <View style={styles.arrow}>
+              <OutsideArrow tone="label" />
             </View>
-            <Words kind="hours" numberOfLines={1} style={styles.hours}>
-              {from && !small ? `${hours} · ${from}` : hours}
-            </Words>
-          </>
+          ),
+        }}
+      >
+        {(shown, most) => (
+          <Words kind="onlyShown" numberOfLines={most}>
+            {shown}
+          </Words>
         )}
-      </WholeWords>
+      </NameAndHours>
     </Pressable>
   );
 }, isSame);
@@ -277,31 +272,27 @@ export function HeldBlock({
   top?: number;
   sized?: boolean;
 }) {
-  const { colours, sizes } = useDesign();
+  const { colours } = useDesign();
   const styles = useStyles();
   const height = useTall(minutes);
-  const small = height < sizes.shortBlock;
   const { block, blockEdge } = colours.hues[hue];
   return (
     <View
       aria-hidden
       style={[
         styles.block,
-        styles.flow,
-        small && styles.smallFlow,
         styles.held,
-        clipped,
+        clippedWhole,
         { top, height, ...lies, borderColor: blockEdge, backgroundColor: block },
       ]}
     >
-      <View style={[styles.words, !small && styles.wide]}>
-        <Words kind="atHour" numberOfLines={1} style={styles.name}>
-          {name}
-        </Words>
-      </View>
-      <Words kind="hours" numberOfLines={1} style={styles.hours}>
-        {hours}
-      </Words>
+      <NameAndHours name={name} kind="atHour" hours={hours} height={height} most={1}>
+        {(shown) => (
+          <Words kind="atHour" numberOfLines={1}>
+            {shown}
+          </Words>
+        )}
+      </NameAndHours>
       {sized ? <View style={styles.edgeShown} /> : null}
     </View>
   );
@@ -344,10 +335,6 @@ export function useBlockParts(id: string, place: string) {
   return { row, opens, name };
 }
 
-function besideWords({ spacing, lines }: Pick<Design, "spacing" | "lines">): number {
-  return spacing.besideBlock - lines.hair;
-}
-
 const outlined = { outlineStyle: "solid", outlineOffset: -1 } as const;
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
@@ -356,22 +343,6 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     borderWidth: lines.hair,
     borderRadius: radii.block,
     userSelect: "none",
-  },
-  flow: {
-    height: "100%",
-    paddingVertical: spacing.aboveBlock - lines.hair,
-    paddingHorizontal: besideWords({ spacing, lines }),
-    flexDirection: "column",
-    flexWrap: "wrap",
-    alignContent: "flex-start",
-    columnGap: spacing.beside,
-    pointerEvents: "box-none",
-  },
-  smallFlow: {
-    height: "auto",
-    flexDirection: "row",
-    columnGap: spacing.close,
-    paddingVertical: spacing.aboveShortBlock - lines.hair,
   },
   named: {
     zIndex: 1,
@@ -390,19 +361,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
     pointerEvents: "none",
     boxShadow: `0 ${grow(12)}px ${grow(24)}px ${grow(-8)}px ${colours.heldShadow}, 0 2px 5px ${colours.closeShadow}`,
   },
-  words: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.close,
-    maxWidth: "100%",
-    minWidth: 0,
-    pointerEvents: "box-none",
-  },
-  wide: { width: "100%" },
-  name: { flexShrink: 1, minWidth: 0, pointerEvents: "none" },
-  typed: { flex: 1, minWidth: 0 },
   drawn: { zIndex: 1, pointerEvents: "none" },
-  hours: { pointerEvents: "none" },
   tick: {
     width: grow(24),
     height: grow(24),
