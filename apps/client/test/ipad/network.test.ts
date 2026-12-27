@@ -1,18 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const iPadOS = vi.hoisted(() => ({ says: (_: { isOnline: boolean }) => {} }));
+const iPadOS = vi.hoisted(() => ({ says: (_: { isConnected: boolean }) => {} }));
 
-vi.mock("expo", () => ({
-  requireNativeModule: () => ({
-    addListener: (_: string, says: typeof iPadOS.says) => {
-      iPadOS.says = says;
-    },
-  }),
-  requireNativeView: () => () => null,
+vi.mock("expo-network", () => ({
+  addNetworkStateListener: (says: typeof iPadOS.says) => {
+    iPadOS.says = says;
+  },
 }));
 
-const wifi = () => iPadOS.says({ isOnline: true });
-const airplaneMode = () => iPadOS.says({ isOnline: false });
+const wifi = () => iPadOS.says({ isConnected: true });
+const airplaneMode = () => iPadOS.says({ isConnected: false });
 
 async function openedApp() {
   vi.resetModules();
