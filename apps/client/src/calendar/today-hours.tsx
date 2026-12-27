@@ -17,13 +17,13 @@ import { RoomForCover } from "../frame/paper-page";
 import { PagePartsContext, useFading } from "../frame/parts";
 import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
-import { hoursOfToday } from "../household/library";
 import { CaretInSight } from "../writing/caret-in-sight";
 import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
 import { OpenedEvent } from "./calendar-page";
 import { daysFacts, type EventNameFacts, type NameFacts } from "./day-facts";
 import { HoursOfDays } from "./hours-of-days";
+import { hoursOfToday } from "./today-hours-at";
 import { useCarrying } from "./use-carrying";
 import { ShowBefore } from "./week-headings";
 

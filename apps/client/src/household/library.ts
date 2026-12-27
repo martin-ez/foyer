@@ -1,5 +1,6 @@
 import { isIsoDate, plainText, puzzleColour, puzzleName } from "@foyer/shared";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
+import { hoursOfToday } from "../calendar/today-hours-at";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { habitsPageId } from "../habits/habits-paper";
@@ -26,9 +27,6 @@ import { PageMark } from "./page-mark";
 import { searchFor } from "./searching";
 import { orderSpace } from "./space-order";
 import type { HouseholdView } from "./view";
-
-/** The page of the hours of today, which stands beside Today. */
-export const hoursOfToday = "hours-of-today";
 
 const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
