@@ -162,14 +162,18 @@ export function previewFor(household, named) {
 }
 
 /**
- * The settings Foyer is built with: calling the household, or in a trial, calling that preview and
- * keeping what it keeps apart.
+ * The settings Foyer is built with: the app's id, and calling the household, or in a trial, calling
+ * that preview and keeping what it keeps apart.
+ * @param {string} appId
  * @param {string} household
  * @param {string} [trial]
- * @returns {{ EXPO_PUBLIC_BACKEND_URL: string, EXPO_PUBLIC_IPAD_TRIAL: string }}
  */
-export function buildSettings(household, trial) {
-  return { EXPO_PUBLIC_BACKEND_URL: trial ?? household, EXPO_PUBLIC_IPAD_TRIAL: trial ? "1" : "" };
+export function buildSettings(appId, household, trial) {
+  return {
+    BUILD_APP_ID: appId,
+    EXPO_PUBLIC_BACKEND_URL: trial ?? household,
+    EXPO_PUBLIC_IPAD_TRIAL: trial ? "1" : "",
+  };
 }
 
 /**

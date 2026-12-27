@@ -310,14 +310,16 @@ describe("previewFor", () => {
 
 describe("buildSettings", () => {
   it("calls the household", () => {
-    expect(buildSettings(household)).toEqual({
+    expect(buildSettings("com.example.foyer", household)).toEqual({
+      BUILD_APP_ID: "com.example.foyer",
       EXPO_PUBLIC_BACKEND_URL: household,
       EXPO_PUBLIC_IPAD_TRIAL: "",
     });
   });
 
   it("calls the preview in a trial, which keeps its things apart", () => {
-    expect(buildSettings(household, preview)).toEqual({
+    expect(buildSettings("com.example.foyer", household, preview)).toEqual({
+      BUILD_APP_ID: "com.example.foyer",
       EXPO_PUBLIC_BACKEND_URL: preview,
       EXPO_PUBLIC_IPAD_TRIAL: "1",
     });

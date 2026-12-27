@@ -1,8 +1,17 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { getConfig } from "expo/config";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { exitCodes } from "../scripts/ipad-plan.mjs";
 
 const client = path.join(import.meta.dirname, "..");
@@ -11,14 +20,25 @@ const settings = { APPLE_TEAM_ID: "ABCDE12345", EXPO_PUBLIC_BACKEND_URL: "https:
 
 const commit = "1234567890abcdef1234567890abcdef12345678";
 const main = "abcdef1234567890abcdef1234567890abcdef12";
-const tools = ["git", "osascript", "plutil", "pnpm", "security", "xcodebuild", "xcrun"];
+const usualId = "io.github.martin-ez.foyer";
+const ownId = "com.example.foyer";
+const tools = [
+  "git",
+  "launchctl",
+  "osascript",
+  "plutil",
+  "pnpm",
+  "security",
+  "xcodebuild",
+  "xcrun",
+];
 
 type Mac = {
   main: string;
   head: string;
   broken: string[];
   isAway: boolean;
-  onIPad: { commit: string; backend: string } | null;
+  onIPad: { commit: string; backend: string; id: string } | null;
   notified: string[];
 };
 
@@ -33,6 +53,7 @@ function sandbox({ scheduled = true } = {}) {
       cpSync(path.join(client, file), path.join(copy, file));
     }
   }
+  const signatures = path.join(home, "Library", "MobileDevice", "Provisioning Profiles");
   const bin = path.join(home, "bin");
   const macFile = path.join(home, "mac.json");
   const mac: Mac = {
@@ -75,6 +96,18 @@ function sandbox({ scheduled = true } = {}) {
     },
     withEnvLocal(file: string) {
       writeFileSync(path.join(mine, ".env.local"), file);
+    },
+    withSignaturesFor(...appIds: string[]) {
+      mkdirSync(signatures, { recursive: true });
+      for (const id of appIds) writeFileSync(path.join(signatures, `${id}.mobileprovision`), id);
+    },
+    signatures: () => readdirSync(signatures),
+    hasXcodeProject: () => existsSync(path.join(mine, "ios")),
+    scheduledSettings() {
+      const agents = path.join(home, "Library", "LaunchAgents");
+      const job = readFileSync(path.join(agents, readdirSync(agents)[0] ?? ""), "utf8");
+      const set = job.matchAll(/<key>([A-Z_]+)<\/key><string>(.*)<\/string>/g);
+      return Object.fromEntries([...set].map(([, name, value]) => [name, value]));
     },
     inJob: (args: string[], env: Record<string, string> = {}) => ipad(job, args, env),
     inMine: (args: string[], env: Record<string, string> = {}) => ipad(mine, args, env),
@@ -149,8 +182,82 @@ describe("ipad", () => {
       expect(exitCode).toBe(0);
       expect(said).toContain("Installed Foyer at 1234567 on Kitchen");
       const backend = settings.EXPO_PUBLIC_BACKEND_URL;
-      expect(home.mac().onIPad).toEqual({ commit, backend });
+      expect(home.mac().onIPad).toEqual({ commit, backend, id: usualId });
       expect(home.inMine(["status"]).said).toContain("Installed: Foyer at 1234567,");
+    });
+  });
+
+  describe("with an app id of the household's own", () => {
+    const own = { ...settings, IPAD_APP_ID: ownId };
+
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("installs the app with the id in .env.local", () => {
+      const home = sandbox();
+      home.withEnvLocal(`IPAD_APP_ID=${ownId}\n`);
+
+      expect(home.inMine(["install"], settings).exitCode).toBe(0);
+
+      expect(home.mac().onIPad).toMatchObject({ id: ownId });
+    });
+
+    it("installs a trial with it", () => {
+      const home = sandbox();
+      const preview = "https://trial.example";
+
+      expect(home.inMine(["trial", preview], own).exitCode).toBe(0);
+
+      expect(home.mac().onIPad).toMatchObject({ backend: preview, id: ownId });
+    });
+
+    it("schedules a job that renews the app with it", () => {
+      const home = sandbox();
+      home.withEnvLocal(`IPAD_APP_ID=${ownId}\n`);
+      expect(home.inMine(["schedule"], settings).exitCode).toBe(0);
+      home.installed(day);
+      home.set({ onIPad: null });
+
+      expect(home.inJob(["refresh"], home.scheduledSettings()).exitCode).toBe(0);
+
+      expect(home.mac().onIPad).toMatchObject({ commit: main, id: ownId });
+    });
+
+    it("asks Xcode for a new signature for that id alone", () => {
+      const home = sandbox();
+      home.withSignaturesFor(`ABCDE12345.${ownId}`, `ABCDE12345.${usualId}`);
+
+      home.inMine(["install"], own);
+
+      expect(home.signatures()).toEqual([`ABCDE12345.${usualId}.mobileprovision`]);
+    });
+
+    it("leaves nothing with it for the simulator's app to build from", () => {
+      const home = sandbox();
+      home.inMine(["install"], settings);
+      expect(home.hasXcodeProject()).toBe(true);
+
+      home.inMine(["install"], own);
+      expect(home.hasXcodeProject()).toBe(false);
+
+      home.set({ broken: [commit] });
+      expect(home.inMine(["install"], own).exitCode).toBe(exitCodes.build);
+      expect(home.hasXcodeProject()).toBe(false);
+    });
+
+    it("keeps the usual id in the simulator's app", () => {
+      vi.stubEnv("IPAD_APP_ID", ownId);
+
+      expect(getConfig(client).exp.ios?.bundleIdentifier).toBe(usualId);
+    });
+
+    it.each(["foyer", "com.example.my foyer", "com..foyer"])("refuses %j as an id", (id) => {
+      const home = sandbox();
+
+      const { exitCode, said } = home.inMine(["install"], { ...settings, IPAD_APP_ID: id });
+
+      expect(exitCode).toBe(1);
+      expect(said).toContain("Set IPAD_APP_ID");
+      expect(home.mac().onIPad).toBeNull();
     });
   });
 

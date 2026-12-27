@@ -42,6 +42,8 @@ const profileFolders = [
   path.join(home, "Library", "Developer", "Xcode", "UserData", "Provisioning Profiles"),
 ];
 const appConfig = JSON.parse(fs.readFileSync(path.join(client, "app.json"), "utf8")).expo;
+const usualAppId = appConfig.ios.bundleIdentifier;
+const xcodeProject = path.join(client, "ios");
 const hours = checkEvery / 3600;
 const days = renewBefore / (24 * 3600 * 1000);
 const seeDocs = "apps/client/scripts/README.md explains how.";
@@ -88,7 +90,7 @@ function install(options) {
   const preview = options[0] === "--trial" ? pickPreview(config, options[1]) : undefined;
   const ipad = findIPad(config.ipad);
   const before = readInstalled();
-  const settings = buildSettings(config.backend, preview);
+  const settings = buildSettings(config.appId, config.backend, preview);
   rotateBuildLog();
   const commit = run("git", ["rev-parse", "HEAD"]).trim();
   const changed = run("git", ["status", "--porcelain"]).trim() !== "";
@@ -99,7 +101,12 @@ function install(options) {
     ["exec", "expo", "prebuild", "--platform", "ios", "--clean"],
     { cwd: client, env: { ...settings, CI: "1", EXPO_NO_GIT_STATUS: "1", EXPO_NO_TELEMETRY: "1" } },
   );
-  const build = buildWithNewSignature(config, ipad, settings);
+  let build;
+  try {
+    build = buildWithNewSignature(config, ipad, settings);
+  } finally {
+    if (config.appId !== usualAppId) deleteProjectSimulatorsWouldReuse();
+  }
   const bundle = fs.readFileSync(path.join(build.path, "main.jsbundle"));
   if (!callsItsBackend(bundle, config.backend, preview)) {
     throw new Failure(
@@ -341,27 +348,32 @@ function status() {
   say(`What the job did: ${jobLog}. The last build's output: ${buildLog}.`);
 }
 
-/** @typedef {{ team: string, backend: string, ipad: string | undefined }} Config */
+/** @typedef {{ team: string, appId: string, backend: string, ipad: string | undefined }} Config */
 
 /** @returns {Config} */
 function readConfig() {
   const local = path.join(client, ".env.local");
   if (fs.existsSync(local)) process.loadEnvFile(local);
   const team = process.env.APPLE_TEAM_ID;
+  const appId = process.env.IPAD_APP_ID || usualAppId;
   const backend = process.env.EXPO_PUBLIC_BACKEND_URL;
   if (!team || !/^[A-Z0-9]{10}$/.test(team)) {
     throw new Failure(`Set APPLE_TEAM_ID to the id of the team that signs the app. ${seeDocs}`);
   }
+  if (!/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(appId)) {
+    throw new Failure(`Set IPAD_APP_ID to an id such as com.example.foyer. ${seeDocs}`);
+  }
   if (!backend?.startsWith("https://")) {
     throw new Failure(`Set EXPO_PUBLIC_BACKEND_URL to the household's address. ${seeDocs}`);
   }
-  return { team, backend, ipad: process.env.IPAD || undefined };
+  return { team, appId, backend, ipad: process.env.IPAD || undefined };
 }
 
 /** @param {Config} config @returns {Record<string, string>} */
 function configEnv(config) {
   return {
     APPLE_TEAM_ID: config.team,
+    IPAD_APP_ID: config.appId,
     EXPO_PUBLIC_BACKEND_URL: config.backend,
     ...(config.ipad ? { IPAD: config.ipad } : {}),
   };
@@ -399,7 +411,7 @@ function buildWithNewSignature(config, ipad, settings) {
     "Release-iphoneos",
     `${appConfig.name}.app`,
   );
-  const appId = `${config.team}.${appConfig.ios.bundleIdentifier}`;
+  const appId = `${config.team}.${config.appId}`;
   const forRegisteredIPads = "generic/platform=iOS";
   const registeringThisIPad = `id=${ipad.udid}`;
   for (const destination of [forRegisteredIPads, registeringThisIPad]) {
@@ -440,7 +452,7 @@ function xcodebuild(config, derivedData, destination, settings) {
         ...["-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration"],
         ...[`DEVELOPMENT_TEAM=${config.team}`, "build"],
       ],
-      { cwd: path.join(client, "ios"), env: settings },
+      { cwd: xcodeProject, env: settings },
     );
   } catch (error) {
     if (!(error instanceof Failure)) throw error;
@@ -451,6 +463,10 @@ function xcodebuild(config, derivedData, destination, settings) {
     }
     throw new Failure(error.message, exitCodes.build);
   }
+}
+
+function deleteProjectSimulatorsWouldReuse() {
+  fs.rmSync(xcodeProject, { recursive: true, force: true });
 }
 
 /** @param {string} appId */

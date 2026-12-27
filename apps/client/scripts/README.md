@@ -8,37 +8,33 @@ The other scripts here say what they do in their first lines.
 
 You need Xcode 26 or later and CocoaPods, and [your Foyer deployed](../../../SETUP.md).
 
-1. **Give the app an id of your own.** Apple lets only one team use an id, and this one is taken. Pick one, such as `com.example.foyer`, put it in place of the old one everywhere, and merge that to your `main`:
-
-   ```bash
-   git grep -lz io.github.martin-ez.foyer -- apps .github ':!*.md' \
-     | xargs -0 perl -pi -e 's/io\.github\.martin-ez\.foyer/com.example.foyer/g'
-   ```
-
-2. **Sign in to Xcode** with your Apple account, in its Settings, under Accounts. Then find the id of your Personal Team, the `teamID` beside `teamType = "Personal Team"`:
+1. **Sign in to Xcode** with your Apple account, in its Settings, under Accounts. Then find the id of your Personal Team, the `teamID` beside `teamType = "Personal Team"`:
 
    ```bash
    defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier
    ```
 
    Always sign with the same team: the iPad keeps its sign-in where only that team's apps can read it.
-3. **Pair the iPad.** Plug it in and trust the Mac. In Xcode, under **Window > Devices and Simulators**, turn on **Connect via network** for it.
-4. **Write the settings** in `apps/client/.env.local`, which git ignores:
+2. **Pair the iPad.** Plug it in and trust the Mac. In Xcode, under **Window > Devices and Simulators**, turn on **Connect via network** for it.
+3. **Write the settings** in `apps/client/.env.local`, which git ignores:
 
    ```sh
    EXPO_PUBLIC_BACKEND_URL=https://foyer.<subdomain>.workers.dev
    APPLE_TEAM_ID=<your team's id>
+   IPAD_APP_ID=com.example.foyer
    IPAD=<the iPad's name>  # only when several are paired
    ```
 
-5. **Install it,** with the iPad unlocked:
+   `IPAD_APP_ID` is an id of your own choosing, since Apple lets only one team use each. Without it, the app has `io.github.martin-ez.foyer`, which is taken.
+
+4. **Install it,** with the iPad unlocked:
 
    ```bash
    pnpm --filter @foyer/client ipad install
    ```
 
    In the iPad's Settings, turn on **Privacy & Security > Developer Mode**, which restarts it, and install again. Then trust your account under **General > VPN & Device Management**.
-6. **Keep it installed:**
+5. **Keep it installed:**
 
    ```bash
    pnpm --filter @foyer/client ipad schedule
@@ -60,7 +56,7 @@ Each of these is `pnpm --filter @foyer/client ipad <command>`:
 | `unschedule` | Stops the job, such as while you try a development build on the iPad |
 | `trial`, `end-trial` | Tries a preview, as below |
 
-**What loses the iPad's unsent changes:** deleting the app, or installing it in a way that changes its id, such as with SideStore or AltStore.
+**What loses the iPad's unsent changes:** deleting the app, or installing it with another id, as after changing `IPAD_APP_ID`, or with SideStore or AltStore.
 
 ## Try a preview
 
