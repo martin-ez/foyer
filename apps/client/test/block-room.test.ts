@@ -103,6 +103,10 @@ describe("a block with a word wider than it", () => {
     expect(shown.name).toBe(name);
   });
 
+  it("shows only dots where not even a letter fits", () => {
+    expect(shownInBlock({ ...tall, name: "Goose" }, 1).name).toBe("…");
+  });
+
   it("cuts the word, and then the lines", () => {
     const name = "Kindergartenanmeldungen besprechen mit der Lehrerin und den Eltern";
     const shown = shownInBlock({ ...tall, tall: line + 8, name }, roomFor(5));
