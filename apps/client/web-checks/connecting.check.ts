@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { bundleBuildTimeout, titleOf, untilNothingMoves } from "./app";
+import { oneViewport } from "./browser";
 import { callWith, startLogin } from "./programs";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
@@ -91,6 +92,39 @@ test("an app that signs in by itself gets its answer once someone signs in and s
   await page.goto(`/connect?${query}`);
   await page.getByRole("button", { name: "Don’t connect" }).click();
   await page.waitForURL(`${callback}?no`);
+});
+
+test("an AI app that Foyer turns away uses it with a key made in Connected apps", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id: "https://assistant.example/client",
+    redirect_uri: "https://assistant.example/callback",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256",
+  });
+  await signIn(page, member, `/connect?${query}`);
+  await expect(titleOf(page, "Not connected")).toBeVisible({ timeout: bundleBuildTimeout });
+  await expect(page.getByText("Another AI app can use a key instead")).toBeVisible();
+
+  await page.goto("/connected-apps");
+  const address = await page.getByRole("group", { name: "Address for AI apps" }).textContent();
+  await page.getByRole("button", { name: "Make a key" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Kitchen assistant");
+  await page.getByRole("button", { name: "Make the key" }).click();
+  const key = await page.getByRole("group", { name: "Key", exact: true }).textContent();
+
+  const answer = await page.request.post(address ?? "", {
+    headers: {
+      Authorization: `Bearer ${key}`,
+      Accept: "application/json, text/event-stream",
+    },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+  });
+  expect(await answer.text()).toContain('"name":"look"');
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("link", { name: /Kitchen assistant/ })).toBeVisible();
 });
 
 async function statusWith(page: Page, key: string): Promise<number> {
