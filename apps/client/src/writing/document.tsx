@@ -89,7 +89,8 @@ export function Document({ paper }: { paper: Paper }) {
         )}
       </RowList>
       <ComingSaid isComing={rows.some(({ isComing }) => isComing)} />
-      {isAllDone ? (
+      {isAllDone && isInbox ? <EmptyPlace place="inbox" /> : null}
+      {isAllDone && !isInbox ? (
         <Words kind="text" tone="label" style={styles.words}>
           All done
         </Words>

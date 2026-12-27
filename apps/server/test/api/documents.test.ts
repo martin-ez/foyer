@@ -263,6 +263,25 @@ describe("spaces", () => {
     expect(saidIn(all.document)).toEqual(["Bins", "Milk"]);
     expect(all.document?.doneLeftOut).toBe(0);
   });
+
+  it("leave out the Inbox's done tasks always, unless asked for them", async () => {
+    const [stamps, jumper] = [newId(), newId()];
+    const inbox = alexes.space(StoredSpaceKind.INBOX);
+    await make(
+      alexes,
+      itemCreate(stamps, inbox, { title: "Stamps", task: true }),
+      itemCreate(jumper, inbox, { title: "Jumper", task: true }),
+      change("itemTick", { tickId: newId(), itemId: stamps }),
+    );
+    const spaces = await programOf(alex, SpaceService);
+
+    const { document } = await spaces.get({ space: "inbox" });
+    expect(saidIn(document)).toEqual(["Jumper"]);
+    expect(document).toMatchObject({ doneLeftOut: 1, item: { space: { hidesDone: true } } });
+
+    const all = await spaces.get({ space: "inbox", withDone: true });
+    expect(saidIn(all.document)).toEqual(["Stamps", "Jumper"]);
+  });
 });
 
 describe("searching", () => {

@@ -40,6 +40,7 @@ export const ids = {
   rent: idOf(0x8c, "14e-8b72-f9a36c5d01e8"),
   card: idOf(0x8d, "7f1-9d06-2ce84b7fa539"),
   films: idOf(0x8e, "a63-b8c9-e10f5d72364b"),
+  parcel: idOf(0x8f, "c16-a3f0-4d82e97b5c61"),
   heading: idOf(0x90, "05b-8a3f-d6c91e4b7f02"),
   bullet: idOf(0x91, "e87-9c10-4fb2a58d63e1"),
   playlist: idOf(0x92, "492-b7d4-81e6f03c9a5d"),
@@ -112,6 +113,7 @@ async function make(device: Device, ...changes: ChangeInit[]): Promise<void> {
 
 async function fillSpaces(sams: Device): Promise<void> {
   const { home, presents, oldFlat, party } = ids;
+  const inbox = sams.space(SpaceKind.INBOX);
   const pictureId = newId();
   const picture = { pictureId, width: 1600, height: 1200 };
   await make(
@@ -149,7 +151,9 @@ async function fillSpaces(sams: Device): Promise<void> {
     lineCreate(ids.playlist, party, `Bring the [](item:${ids.scarf})`),
     lineCreate(ids.picture, party, "Last year’s cake", { kind: LineKind.PICTURE, picture }),
     itemCreate(ids.scarf, presents, { title: "Blue scarf" }),
-    itemCreate(ids.milk, sams.space(SpaceKind.INBOX), { title: "Buy milk", task: true }),
+    itemCreate(ids.milk, inbox, { title: "Buy milk", task: true, position: "D" }),
+    itemCreate(ids.parcel, inbox, { title: "Post the parcel", task: true, position: "F" }),
+    change("itemTick", { tickId: newId(), itemId: ids.parcel }),
   );
   const files = { picture: jpeg(1600, 1200, 480_000), thumbnail: jpeg(512, 384) };
   fakeModels.write(files.picture, "Happy birthday\nAlex");

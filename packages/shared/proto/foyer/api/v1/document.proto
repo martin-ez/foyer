@@ -114,7 +114,7 @@ message Space {
   // The name of its colour, such as "sage". Always "ochre" for the Budget, and empty for the Inbox
   // and Habits.
   string colour = 2;
-  // Whether its document leaves out the tasks that are done.
+  // Whether its document leaves out the tasks that are done. Always true for the Inbox.
   bool hides_done = 3;
 }
 
