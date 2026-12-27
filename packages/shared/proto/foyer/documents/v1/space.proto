@@ -17,7 +17,7 @@ message Space {
   string colour = 5;
   // Whether it's archived: nothing in it can change until it's restored.
   bool archived = 6;
-  // Whether its document shows done tasks.
+  // Whether its document shows done tasks. Not read for an Inbox, which never does.
   bool show_done = 7;
 }
 

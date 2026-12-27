@@ -88,7 +88,7 @@ export {
   debtRateProblem,
   wasPaidOffBefore,
 } from "./debt";
-export { isDoneBy, type TickedHousehold } from "./done-tasks";
+export { hidesDone, isDoneBy, type TickedHousehold } from "./done-tasks";
 export {
   changesBackTo,
   draftNameLimit,

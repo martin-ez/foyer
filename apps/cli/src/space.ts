@@ -69,8 +69,10 @@ Coming up
       answer: `# Inbox
 Id: 019ae0f4-6c03-70d8-a2f5-7be49c10d863
 Seen by: only you
+Done tasks: left out some time after they're done
 
-01a221a3-e98a-7385-8e6b-b5f27a91d0c4  - [ ] Buy milk`,
+01a221a3-e98a-7385-8e6b-b5f27a91d0c4  - [ ] Buy milk
+01a221a3-e98f-7c16-a3f0-4d82e97b5c61  - [x] Post the parcel · done by Sam`,
     },
   ],
   refusals: [
@@ -99,7 +101,7 @@ export const space: Root = {
   does: "Opens, makes and changes spaces, which hold everything else.",
   about: `Everything in Foyer is in a space. Each is shared with everyone in the household or seen only by whoever made it, and so is all that's in it. A new one is yours alone. foyer help sharing says how to share it, and what can't be taken back.
 
-Your Inbox, which only you see, is where what you capture lands. The Budget is a space too, and opens with foyer budget show. Both are always there, so neither can be renamed, given another colour, moved, shared or archived.
+Your Inbox, which only you see, is where what you capture lands. The Budget is a space too, and opens with foyer budget show. Both are always there, so neither can be renamed, given another colour, moved, shared or archived. The Inbox always hides its done tasks, which foyer space show inbox --done shows.
 
 A space that nobody needs any more is archived, not deleted. It can still be read, but nothing in it changes until it's restored. Meanwhile what was coming up in it leaves Google Calendar, and what people added there, such as guests and places, doesn't come back with it.`,
   commands: [list, show, ...spaceChanges],

@@ -1,5 +1,10 @@
-import { type ChangeValue, type DocumentRow, isDoneBy, type Written } from "@foyer/shared";
-import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import {
+  type ChangeValue,
+  type DocumentRow,
+  hidesDone,
+  isDoneBy,
+  type Written,
+} from "@foyer/shared";
 import type { Hue } from "../design/colours";
 import type { ItemIcon } from "../design/item-icons";
 import { Store } from "../frame/store";
@@ -116,8 +121,8 @@ export class Paper {
 
   /** Whether it's the page of a space that hides its done tasks. */
   hidesDone(view: HouseholdView): boolean {
-    const { space } = view.item(this.id) ?? {};
-    return space?.kind === SpaceKind.ORDINARY && !space.showDone;
+    const item = view.item(this.id);
+    return item !== undefined && hidesDone(item);
   }
 
   /** Whether the page leaves out something because it's done and was put away. */

@@ -11,6 +11,7 @@ import {
   type HabitCount,
   habitCount,
   hasTime,
+  hidesDone,
   isDoneBy,
   lastDayOf,
   latestStatements,
@@ -311,10 +312,6 @@ function workedOut(view: MemberView, item: Item) {
 /** A yearly rate from hundredths of a percent, such as "19.9". */
 export function ratePercent(rate: number): string {
   return String(rate / 100);
-}
-
-function hidesDone({ space }: Item): boolean {
-  return space?.kind === StoredSpaceKind.ORDINARY && !space.showDone;
 }
 
 /** What a line says, with the titles of what it links to. */

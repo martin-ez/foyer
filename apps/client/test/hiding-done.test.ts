@@ -134,11 +134,14 @@ describe("the page of a space that hides its done tasks", () => {
   it("is the only page they're left out of", () => {
     const boiler = add("Fix the boiler");
     addDone("Find the invoice", boiler);
-    addDone("Buy stamps", device.inbox);
+    const garden = newId();
+    const value = { spaceId: garden, name: "Garden", colour: "teal" };
+    device.make(change({ case: "spaceCreate", value }));
+    addDone("Buy stamps", garden);
     setsShowDone(false);
 
     expect(shown(openLater(boiler))).toEqual(["Find the invoice"]);
-    expect(shown(openLater(device.inbox))).toEqual(["Buy stamps"]);
+    expect(shown(openLater(garden))).toEqual(["Buy stamps"]);
   });
 
   it("shows a task again once someone else unticks it", () => {
@@ -257,6 +260,55 @@ describe("a task done on the page of a space that hides them", () => {
     device.editor.setSpaceShowDone(home, false);
 
     expect(shown(paper)).toEqual(["Put up the shelf"]);
+  });
+});
+
+describe("the page of the Inbox", () => {
+  it("always leaves out its done tasks, a few seconds after they're ticked", () => {
+    const stamps = add("Buy stamps", { parentId: device.inbox });
+    add("Return the jumper", { parentId: device.inbox });
+    write("Marta’s sister is allergic to nuts", LineKind.TEXT, device.inbox);
+    const paper = openLater(device.inbox);
+    const parts = { opened: new Store<Step | null>(null), inSight: new Store(true) };
+    const stop = putsAwayDone(paper, device.household, { editor: device.editor, holding, parts });
+
+    tick(stamps);
+    expect(shown(paper)).toContain("Buy stamps");
+    vi.advanceTimersByTime(aFewSeconds);
+
+    expect(shown(paper)).toEqual(["Return the jumper", "Marta’s sister is allergic to nuts"]);
+    expect(paper.hiddenDone(device.view)).toBe(1);
+    stop();
+  });
+
+  it("keeps a done task while something inside it is still to do", () => {
+    const trip = add("Plan the trip", { parentId: device.inbox });
+    add("Book the train", { parentId: trip });
+    tick(trip);
+
+    expect(shown(openLater(device.inbox))).toEqual(["Plan the trip"]);
+  });
+
+  it("shows them for a moment to someone who asks", () => {
+    addDone("Buy stamps", device.inbox);
+    const paper = openLater(device.inbox);
+    expect(shown(paper)).toEqual([]);
+
+    device.editor.lookAtDone(paper, true);
+
+    expect(shown(paper)).toEqual(["Buy stamps"]);
+  });
+
+  it("starts with a task where only done ones are left out", () => {
+    addDone("Buy stamps", device.inbox);
+    const paper = openLater(device.inbox);
+
+    device.editor.add(paper);
+    device.type("Return the jumper");
+    device.editor.stop();
+
+    expect(shown(paper)).toEqual(["Return the jumper"]);
+    expect(device.view.rowsIn(device.inbox).at(-1)).toMatchObject({ item: { task: true } });
   });
 });
 
