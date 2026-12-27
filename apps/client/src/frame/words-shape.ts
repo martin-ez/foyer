@@ -12,8 +12,14 @@ export function wordsIn(name: HTMLElement): WordsShape {
   const words = name.firstElementChild ?? name;
   const styles: TextStyle = { ...stylesOf(name), ...stylesOf(words) };
   const { fontFamily = "", fontSize: size = 0, fontWeight, letterSpacing: spacing = 0 } = styles;
-  const set = { family: String(fontFamily), size, weight: Number(fontWeight), spacing };
-  const lines = widthsOfLines(words.textContent ?? "", set, name.offsetWidth + partOfPoint);
   const lineHeight = Number(styles.lineHeight ?? size);
+  const letters = {
+    family: String(fontFamily),
+    size,
+    weight: Number(fontWeight),
+    line: lineHeight,
+    spacing,
+  };
+  const lines = widthsOfLines(words.textContent ?? "", letters, name.offsetWidth + partOfPoint);
   return { size, lineHeight, width: Math.max(1, ...lines), lines };
 }

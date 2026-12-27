@@ -1,4 +1,4 @@
-import type { Shortcut } from "../../modules/documents";
+import type { Shortcut } from "../../modules/documents/ipad-only";
 
 /** The keys of a keyboard that do something in Foyer. */
 export const shortcuts: Shortcut[] = [

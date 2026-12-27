@@ -80,15 +80,6 @@ final class TypedWords: UITextView, NSTextStorageDelegate {
     isPasting = false
   }
 
-  /// Whether the caret is in the first line of the words, or the last.
-  func isInLine(_ end: UITextLayoutDirection) -> Bool {
-    guard let caret = selectedTextRange?.start else { return false }
-    let middle = caretRect(for: caret).midY
-    layoutManager.ensureLayout(for: textContainer)
-    let words = layoutManager.usedRect(for: textContainer).maxY
-    return end == .up ? middle < letters.line : middle > words - letters.line
-  }
-
   func textStorage(
     _ textStorage: NSTextStorage, willProcessEditing edited: NSTextStorage.EditActions,
     range: NSRange, changeInLength: Int

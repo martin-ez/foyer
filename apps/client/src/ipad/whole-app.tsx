@@ -6,7 +6,8 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { KeysView, sendPointers, WindowControlsView } from "../../modules/documents";
+import { sendPointers } from "../../modules/documents";
+import { KeysView, WindowControlsView } from "../../modules/documents/ipad-only";
 import { App } from "../app";
 import { lookAtClock } from "../household/clock";
 import { tagOf } from "./elements";

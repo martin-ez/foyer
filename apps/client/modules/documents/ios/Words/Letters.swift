@@ -57,5 +57,11 @@ enum Fonts {
       ?? .systemFont(ofSize: size)
   }
 
+  /// How wide words are on one line.
+  static func width(of words: String, family: String, size: Double, weight: Int) -> Double {
+    let face = font(family: family, size: size, weight: weight)
+    return (words as NSString).size(withAttributes: [.font: face]).width
+  }
+
   private static let styles = [400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold"]
 }

@@ -50,12 +50,15 @@ gh api repos/<owner>/foyer/actions/artifacts/<number>/zip > /tmp/ipad-pictures.z
 - **Put back what you change.** The flows share one household, the one you try the app in.
 - **Find things by their text or label.** Every field has the label of its row's kind, such as "Heading".
 - **Points are whole numbers on the iPad Pro 11-inch,** held upright. `maestro hierarchy` gives a thing's place. Give `tapOn` a `point` beside its `text` when something lies over its middle.
+- **For a flow another device can run,** such as `typing.yaml`, give every point as a share of what's tapped, beside its `text`. While someone types in a row, its arrow lies at the end of its field: tap past a line's words at 70% of it.
 - **Every wait counts from the last tap or launch.** `assertVisible` has 17 seconds, so after something slow, use `extendedWaitUntil` with a long `timeout`.
 - **To hold and drag,** `swipe` for 50 ms or more for each point it covers, such as 5000 ms for a row. A quicker one scrolls.
 - **Tapping an item's row opens its page,** except while someone types there, when it puts the caret in its name: tap its arrow then.
 - **A message goes after 5 seconds,** which finding its "Undo" can outlast: tap its point.
 - **The photo picker is an app of its own,** where Maestro finds nothing: tap its points until the photo is on the page, as `moving.yaml` does.
 - **Maestro can't hold ⌘, ⌥ or ⇧.** Try those by hand, with the simulator's **I/O > Input > Send Keyboard Input to Device** on, after the flows: the simulator then no longer shows its keyboard until it's erased.
+- **The keyboard never corrects what Maestro types,** even at a space. Take the word it offers by its text, as `typing.yaml` does, and try a correction taken with a space or by moving on by hand.
+- **Maestro can't paste.** Its `pasteText` types the words, and `xcrun simctl pbcopy` doesn't reach the simulator's clipboard with Xcode 27. Try pasting several lines by hand, copied in another app.
 
 To stand in for the world outside, `steps/` also has:
 
@@ -63,3 +66,4 @@ To stand in for the world outside, `steps/` also has:
 - **`end-sessions.js`** signs the member out everywhere.
 - **`connect-google.js`** and **`add-in-google.js`** connect the fake Google and add an event there, which Foyer reads within a minute.
 - **`connect-app.js`,** then **`add-above.js`** or **`add-today.js`,** adds things as someone else would, and **`take-away.js`** deletes them.
+- **`add-page.js`** adds a page of the flow's own, which `take-away.js` deletes too, and **`page-says.js`** fails unless the page says what it should, as the backend has it.

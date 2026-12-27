@@ -1,7 +1,8 @@
 import ExpoModulesCore
 
-/// What the documents app needs of iPadOS that React Native doesn't give: moves that keep their pace,
-/// touches as pointers, where words lie, fields over drawn words, a keyboard's keys, and photos to add.
+/// What the documents app needs of iPadOS that React Native doesn't give: where words lie, fields over
+/// drawn words, moves that keep their pace, touches as pointers and photos to add, and, which only an
+/// iPad needs, a keyboard's shortcuts and room for the controls of its window.
 public class FoyerDocumentsModule: Module {
   private let moves = ViewMoves()
   @MainActor private lazy var photos = PhotoPicker()
@@ -48,7 +49,7 @@ public class FoyerDocumentsModule: Module {
     }
 
     Function("widthOfWords") { (words: String, family: String, size: Double, weight: Int) -> Double in
-      WordWidth.of(words, family: family, size: size, weight: weight)
+      Fonts.width(of: words, family: family, size: size, weight: weight)
     }
 
     Function("placeInWords") {
@@ -66,9 +67,8 @@ public class FoyerDocumentsModule: Module {
       DispatchQueue.main.async { WritingField.rowsTakeTouches = take }
     }
 
-    Function("widthsOfLines") {
-      (words: String, set: WordsSet, within: Double) -> [Double] in
-      WordWidth.ofLines(words, set, within: within)
+    Function("widthsOfLines") { (words: String, letters: Letters, within: Double) -> [Double] in
+      LaidWords(words, letters: letters, width: within).lineWidths()
     }
 
     AsyncFunction("pickPhotos") { (promise: Promise) in
@@ -129,6 +129,8 @@ public class FoyerDocumentsModule: Module {
       }
     }
 
+    View(CopyView.self) {}
+
     View(KeysView.self) {
       Events("onKey", "onAttached")
 
@@ -136,8 +138,6 @@ public class FoyerDocumentsModule: Module {
         view.shortcuts = shortcuts
       }
     }
-
-    View(CopyView.self) {}
 
     View(WindowControlsView.self) {
       Events("onRoom")
