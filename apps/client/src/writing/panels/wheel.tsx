@@ -24,7 +24,7 @@ const stopsAfter = 110;
 const leastRows = 130;
 
 /** Numbers that turn like a wheel, round and round, with the one in the middle chosen once it
- *  stops. In pale letters while nothing `isSet`. */
+ *  stops, unless the wheel has closed by then. In pale letters while nothing `isSet`. */
 export function Wheel({
   label,
   values,
@@ -63,7 +63,7 @@ export function Wheel({
   useEffect(() => () => clearTimeout(stopping.current), []);
   const stop = (row: number) => {
     const picked = values[row % values.length];
-    if (picked === undefined) return;
+    if (picked === undefined || !scroller.current) return;
     if (picked !== value || !isSet) latest.current(picked);
     const back = middle + (row % values.length);
     if (back !== row) scroller.current?.scrollTo({ y: back * height, animated: false });

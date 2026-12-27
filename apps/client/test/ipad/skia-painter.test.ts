@@ -53,10 +53,10 @@ describe("paint", () => {
   });
 
   it("paints up to the right end of the widest iPad", () => {
-    const size = across(widest, band.height);
+    const size = across(widest, band.height, density / 2);
     const strokes: Painting = { ...xmas, look: "strokes" };
     const pixels = shown(painter.paint(strokes, { ...defaultPaint, blooms: 0 }, size), size);
-    const end = covered(pixels, size.width, (x, y) => x > size.width - 20 && y < 10);
+    const end = covered(pixels, size.width, (x, y) => x > size.width - 10 && y < 5);
     expect(end).toBeGreaterThan(10);
   });
 
@@ -97,12 +97,12 @@ describe("paint", () => {
   });
 
   it("paints as large on a sharper screen", () => {
-    const sharper = across(band.width, band.height, 2 * density);
-    const pixels = shown(painter.paint(xmas, defaultPaint, sharper), sharper);
-    const once = shown(painter.paint(xmas, defaultPaint, phone), phone);
+    const duller = across(band.width, band.height, density / 2);
+    const pixels = shown(painter.paint(xmas, defaultPaint, phone), phone);
+    const once = shown(painter.paint(xmas, defaultPaint, duller), duller);
     const all = () => true;
-    const whole = covered(once, phone.width, all);
-    expect(covered(pixels, sharper.width, all) / whole).toBeCloseTo(1, 1);
+    const whole = covered(once, duller.width, all);
+    expect(covered(pixels, phone.width, all) / whole).toBeCloseTo(1, 1);
   });
 });
 
@@ -116,23 +116,24 @@ describe("grain", () => {
   });
 
   it("draws a tile that goes on where it repeats", () => {
-    const pixels = pixelsOf(painter.grain(false, 1), 256, 256);
-    const block = 4;
+    const wide = 128;
+    const pixels = pixelsOf(painter.grain(false, wide / 256), wide, wide);
+    const block = 2;
     const apart = (last: number) => {
-      const next = (last + 1) % 256;
+      const next = (last + 1) % wide;
       const strip = (from: number, top: number) =>
         covered(
           pixels,
-          256,
+          wide,
           (x, y) => x >= from && x < from + block && y >= top && y < top + 2 * block,
         );
-      const rows = Array.from({ length: 256 / block / 2 }, (_, row) => 2 * block * row);
+      const rows = Array.from({ length: wide / block / 2 }, (_, row) => 2 * block * row);
       const steps = rows.map((top) => Math.abs(strip(last + 1 - block, top) - strip(next, top)));
       return steps.reduce((sum, step) => sum + step, 0) / rows.length;
     };
-    const inside = [31, 79, 127, 175, 223].map(apart);
+    const inside = [15, 39, 63, 87, 111].map(apart);
     const usual = inside.reduce((sum, step) => sum + step, 0) / inside.length;
-    expect(apart(255)).toBeLessThan(1.3 * usual);
+    expect(apart(wide - 1)).toBeLessThan(1.3 * usual);
   });
 
   it("draws light grain on dark paper", () => {

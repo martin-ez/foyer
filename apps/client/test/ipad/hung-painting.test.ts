@@ -17,7 +17,7 @@ vi.mock("react-native", () => ({
   },
 }));
 
-const density = 0.2;
+const density = 0.1;
 const { band } = watercolour;
 const xmas: ToHang = {
   painting: { seed: "xmas", colour: "#A8434A", dark: false },

@@ -412,6 +412,31 @@ test("a wheel of the time picks the number that a tap or a finger brings to its 
   await expect(panel.getByRole("tab", { name: `Time: ${turnedTo}:00` })).toBeVisible();
 });
 
+test("leaving a wheel of the time as it turns never picks a time that it didn't show", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  await rowOf(page, "Boiler service").click();
+  await expect(titleOf(page, "Boiler service")).toBeVisible();
+  await untilNothingMoves(page);
+  await tapIn(page, "Boiler service");
+  await page.getByRole("button", { name: /^Date: / }).click();
+  const panel = page.getByRole("dialog", { name: "Date" });
+  await panel.getByRole("tab", { name: "Time: 10:00" }).click();
+  await untilNothingMoves(page);
+  const wheel = panel.getByRole("spinbutton", { name: "Starts, hour" });
+  const { x, y } = await middleOf(wheel);
+  const row = ((await wheel.boundingBox())?.height ?? 0) / 5;
+
+  const finger = await fingerOn(page);
+  await finger.down(x, y);
+  await finger.slideTo(x, y - row * 2);
+  await finger.up();
+  await panel.getByRole("tab", { name: /^Date: / }).tap();
+  await expect(wheel).toBeHidden();
+  await untilNothingMoves(page);
+  await expect(panel.getByRole("tab", { name: /^Time: 1[0-3]:00$/ })).toBeVisible();
+});
+
 test("a date is given and changed in its panel, by swiping to another month and turning the time", async ({
   page,
 }, testInfo) => {

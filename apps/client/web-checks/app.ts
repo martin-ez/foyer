@@ -113,9 +113,10 @@ export function titleOf(page: Page, name: string) {
   return page.getByRole("heading", { level: 1, name, exact: true });
 }
 
-/** The row of the item `name` on the page someone is on. */
+/** The first row on the page someone is on whose name starts with `name`, such as "Dentist" or
+ *  "Dentist, 9:00 to 10:00". */
 export function rowOf(page: Page, name: string) {
-  return page.getByRole("link", { name }).first();
+  return page.getByRole("link", { name: new RegExp(`^${name}`) }).first();
 }
 
 /** Puts the caret where a tap lands in the words of a line or a title that starts with `words`,
