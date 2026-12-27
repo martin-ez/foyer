@@ -41,6 +41,7 @@ export class PretendDevice {
   readonly marta = newId();
   readonly budget = newId();
   readonly inbox = newId();
+  readonly habits = newId();
   readonly home = newId();
   readonly places: Places;
   readonly household: Household;
@@ -67,6 +68,7 @@ export class PretendDevice {
     );
     space(this.budget, "", SpaceKind.BUDGET);
     space(this.inbox, "", SpaceKind.INBOX, false);
+    space(this.habits, "", SpaceKind.HABITS, false);
     space(this.home, "Home", SpaceKind.ORDINARY);
     const kept = this.#rows.map((row, at) => this.#kept(row, at));
     const storage = { ...memoryStorage(), load: async () => this.#copyOf(kept) };

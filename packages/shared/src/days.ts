@@ -269,8 +269,9 @@ function spaceRank(household: DatedHousehold): (item: Item) => number {
   };
 }
 
-export function canBeTicked(item: Item): boolean {
-  return item.task || item.habit !== undefined;
+/** Whether an item takes ticks: a task does, and so does a habit, on any day. */
+export function canBeTicked({ task, habit }: Pick<Item, "task"> & Partial<Item>): boolean {
+  return task || habit !== undefined;
 }
 
 const wholeDay = 24 * 60;

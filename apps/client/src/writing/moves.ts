@@ -1,6 +1,5 @@
 import {
   type ChangeValue,
-  change,
   changesOneDate,
   changeWhen,
   type DatedItem,
@@ -33,10 +32,11 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type DayPlace, type HeldRow, rowOver, whenHeldOn } from "../calendar/held-on-days";
 import { isNamedOver } from "../calendar/named-on-days";
 import { messages, named } from "../frame/messages";
+import { deletesOf, saysOfDays } from "../habits/deleting-habits";
 import { clock } from "../household/clock";
 import { movedWords } from "../household/date-words";
 import type { Household } from "../household/household";
-import { hueOf, placeOf, spaceName } from "../household/item-facts";
+import { hueOfItem, placeOf, spaceName } from "../household/item-facts";
 import { type HeldDate, isSameWhen, moveOnCalendar } from "../household/moving";
 import { skipOne } from "../household/skipping";
 import type { HouseholdView } from "../household/view";
@@ -86,9 +86,10 @@ export class Moves {
   }
 
   /** Whether rows can go to the page of an item or a space: never inside themselves, and nothing
-   *  leaves the Budget or goes in. */
+   *  leaves the Budget or goes in it or in Habits. */
   canPutAtEnd(ids: readonly string[], id: string): boolean {
-    if (!this.#view.item(id) || !this.canSend([...ids, id])) return false;
+    const isClosed = this.#household.isInBudget(id) || id === this.#view.habits?.id;
+    if (!this.#view.item(id) || isClosed || !this.canSend(ids)) return false;
     for (let up = this.#row(id); up; up = this.#row(up.parentId)) {
       if (ids.includes(up.id)) return false;
     }
@@ -108,7 +109,7 @@ export class Moves {
 
   /** Whether rows can go on today: items can, but for those of the Budget, and lines can't. */
   canPutOnToday(ids: readonly string[]): boolean {
-    return this.canSend(ids) && ids.every((id) => this.#view.item(id) !== undefined);
+    return ids.every((id) => this.#view.item(id) && !this.#household.isInBudget(id));
   }
 
   /** Puts items of the page `from` on today, at the time they were at, those that repeat just this
@@ -146,7 +147,7 @@ export class Moves {
       occurrence: date?.occurrence ?? "",
       when,
       name: item.title,
-      hue: hueOf(this.#view, item.spaceId),
+      hue: hueOfItem(this.#view, item),
       minutes: lengthOf(shown) ?? usualLength,
       isTimeless: item.budget !== undefined,
       first: dayOf(shown.starts),
@@ -273,6 +274,10 @@ export class Moves {
     spaceId: string,
     { from, undone }: { from?: Paper; undone?: () => void } = {},
   ): boolean {
+    if (ids.some((id) => this.#isHabit(id))) {
+      this.sayWhyTheyStay(ids);
+      return false;
+    }
     const view = this.#view;
     const rows = this.#outermost(ids).filter((id) => this.#row(id)?.parentId !== spaceId);
     const { words, changesWhoSees } = this.#nowIn(rows, spaceId);
@@ -287,9 +292,9 @@ export class Moves {
     });
   }
 
-  /** Whether rows can go to a space. Nothing leaves the Budget. */
+  /** Whether rows can go to a space. Nothing leaves the Budget, and no habit leaves Habits. */
   canSend(ids: readonly string[]): boolean {
-    return !ids.some((id) => this.#household.isInBudget(id));
+    return !ids.some((id) => this.#household.isInBudget(id) || this.#isHabit(id));
   }
 
   /** Sends rows to one of the places that the rules of their page have for them. */
@@ -299,11 +304,13 @@ export class Moves {
 
   /** Says why rows dropped where they can't land stay where they were, when their place is why. */
   sayWhyTheyStay(ids: readonly string[]) {
-    if (!this.canSend(ids)) messages.say("What’s in the Budget stays in the Budget");
+    if (ids.some((id) => this.#isHabit(id))) messages.say("Habits stay in Habits");
+    else if (!this.canSend(ids)) messages.say("What’s in the Budget stays in the Budget");
   }
 
   /** Deletes rows. On a page `from` that lists what's on a day, something that repeats only loses the
-   *  date it's there for. Calls `deleted` once they are, and `undone` once someone undoes it. */
+   *  date it's there for. A habit someone did keeps those days. Calls `deleted` once they are, and
+   *  `undone` once someone undoes it. */
   delete(
     ids: readonly string[],
     { from, deleted, undone }: { from?: Paper; deleted?: () => void; undone?: () => void } = {},
@@ -320,13 +327,14 @@ export class Moves {
     const words = isPicture
       ? "The picture is deleted"
       : rows.length === 1
-        ? `${names} is deleted`
+        ? `${names} is deleted${saysOfDays(this.#view, rows[0] ?? "")}`
         : `${names} deleted${onceWords(dates.size, rows.length)}`;
     const { today } = clock.get();
     const changes = rows.flatMap((id) => {
       const date = dates.get(id);
-      if (!date) return [change({ case: "delete", value: { id } })];
-      return skipDate(id, date.occurrence, this.#view.historyOf(id), today);
+      const item = this.#view.item(id);
+      if (!date || !item) return deletesOf(this.#view, id);
+      return skipDate(item, date.occurrence, this.#view.historyOf(id), today);
     });
     if (this.#do(changes, words, { undone })) deleted?.();
   }
@@ -362,6 +370,10 @@ export class Moves {
   #row(id = "") {
     const { item, line } = this.#view.rows;
     return item.get(id) ?? line.get(id);
+  }
+
+  #isHabit(id: string): boolean {
+    return this.#view.item(id)?.habit !== undefined;
   }
 
   #isPicture(id = ""): boolean {

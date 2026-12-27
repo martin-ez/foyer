@@ -24,13 +24,15 @@ export class OpenedLately {
     this.#write([]);
   }
 
-  /** Those someone can go back to, without what the menu always shows or what's archived. */
+  /** Those someone can go back to, without what the menu always shows, what's archived or a habit
+   *  they deleted. */
   in(view: HouseholdView): string[] {
     const isThere = (id: string) => {
       const way = view.wayTo(id);
       const { kind, archived } = view.item(way?.[0] ?? "")?.space ?? {};
       const isInMenu = way?.length === 1 && kind !== SpaceKind.ORDINARY;
-      return way !== null && !archived && !isInMenu;
+      const isDeleted = view.item(id)?.habit?.endedAt !== undefined;
+      return way !== null && !archived && !isInMenu && !isDeleted;
     };
     return this.#ids.filter(isThere).slice(0, mostShown);
   }

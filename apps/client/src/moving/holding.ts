@@ -192,7 +192,7 @@ export class Holding {
       down: moves.canStep(paper, ids, "down"),
       inside: moves.canPutInside(paper, ids),
       out: paper.day === null && this.#parentOf(ids[0]) !== paper.id,
-      send: paper.rules !== null || moves.canSend(ids),
+      send: paper.rules ? paper.rules.places.length > 0 : moves.canSend(ids),
     };
   }
 

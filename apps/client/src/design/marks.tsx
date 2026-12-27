@@ -66,14 +66,18 @@ export function ItemMark({
       {mark.kind === "day" ? (
         <Leaf day={mark.day} colour={colour} inside={colours.card} scale={scale} />
       ) : null}
-      {mark.kind === "icon" ? (
+      {mark.kind === "icon" || mark.kind === "habit" ? (
         <Drawing width={21 * scale} height={21 * scale} box={[24, 24]}>
-          <Path d={itemIcons[mark.icon].outline} stroke={colour} strokeWidth={lines.itemIcon} />
+          <Path d={outlineOf(mark)} stroke={colour} strokeWidth={lines.itemIcon} />
         </Drawing>
       ) : null}
       {mark.kind === "square" ? <KindSquare hue={mark.hue} size={large ? 17 : 14} /> : null}
     </View>
   );
+}
+
+function outlineOf(mark: Extract<Mark, { kind: "icon" | "habit" }>): string {
+  return mark.kind === "icon" ? itemIcons[mark.icon].outline : habitCheck;
 }
 
 /** The ring of a task as small as in a block of the calendar, with the tick of whoever `tickedBy`
@@ -238,6 +242,7 @@ export const KindSquare = memo(function KindSquare({
   return <View style={[styles.square, side, { backgroundColor: colours.hues[hue].own }]} />;
 });
 
+const habitCheck = "M4.5 12.5l5 5 10-11";
 const turnsOver = { turn: track(0, 180) };
 const largePictures = 1.2;
 const smallLeaf = 0.86;
