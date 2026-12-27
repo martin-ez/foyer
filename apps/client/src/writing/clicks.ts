@@ -36,14 +36,15 @@ export function useClickOnItem(
 }
 
 /** What a tap does in a row whose words take no touches until someone types on its page: it puts the
- *  caret where it falls in them, which are `length` characters long. */
+ *  caret where it falls in them, which are `length` characters long. One on nothing in particular, as
+ *  on the iPad and Android, is beside the words, so it does in the row with the caret too. */
 export function useTapOnWords(
   at: At,
   parts: RowViews,
 ): (event: MouseEvent, length: number) => void {
   const editor = useEditor();
   return ({ target, clientX, clientY }, length) => {
-    if (editor.on.get()?.id === at.id || !parts.name.current || isDots(target)) return;
+    if ((target && editor.on.get()?.id === at.id) || !parts.name.current || isDots(target)) return;
     if (target instanceof Element && target.closest("a, [role=button]")) return;
     const place = placeIn(elementOf(parts.name.current), clientX, clientY);
     editor.goTo(at, Math.min(place, length));

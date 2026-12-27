@@ -21,6 +21,7 @@ internal object HeldTyping : TypedWordsOwner {
   private var waiting: TypedWords? = null
   private var rest = ""
   private var asked = WeakReference<WritingField>(null)
+  private var behind = WeakReference<WritingField>(null)
   private var count = 0
   private var waits = 0
 
@@ -30,6 +31,8 @@ internal object HeldTyping : TypedWordsOwner {
     waiting = field
     WaitingPlace.over(row).take(field)
     field.owner = this
+    behind = WeakReference(row)
+    row.drawCaretLeft(field.caretLook)
     startWith(rest)
     wait(row, count)
   }
@@ -102,6 +105,7 @@ internal object HeldTyping : TypedWordsOwner {
   private fun stop() {
     main.removeCallbacks(givesUp)
     steps.clear()
+    behind.get()?.drawCaretLeft(null)
     waiting = null
   }
 

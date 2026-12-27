@@ -45,6 +45,12 @@ export function typesWhereTapped(tapped: (event: MouseEvent) => void): ViewProps
   return { onClick: tapped } as object;
 }
 
+/** What makes the row of an item someone can type in do so where it's tapped beside its words, which
+ *  a browser does by itself. */
+export function typesBesideWords(_: (event: MouseEvent) => void): ViewProps {
+  return {};
+}
+
 /** The field that changes the words of a row or a title, which are drawn exactly under it. What's
  *  typed goes to the editor, and `shown` is what the words say now. */
 export function TypingField({

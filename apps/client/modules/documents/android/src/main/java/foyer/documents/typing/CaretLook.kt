@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.PointF
 import android.graphics.drawable.Drawable
 
 /** Draws the caret as tall as the letters, in the middle of its line. Android keeps the first drawing
@@ -13,6 +14,8 @@ internal class CaretLook : Drawable() {
   private var wide = 0
   private var tall = 0f
   private var line = 0
+  private var last = PointF()
+  private var isKept = false
 
   /** Sets how it looks, in pixels, in a line `line` tall. */
   fun set(colour: Int, wide: Int, tall: Float, line: Int) {
@@ -23,9 +26,25 @@ internal class CaretLook : Drawable() {
     invalidateSelf()
   }
 
+  /** Keeps it where it was drawn last, or at `place`, until it's let go. */
+  fun keep(place: PointF?) {
+    isKept = true
+    if (place != null) last = place
+  }
+
+  /** Lets it be drawn where Android has it. */
+  fun letGo() {
+    isKept = false
+  }
+
   override fun draw(canvas: Canvas) {
-    val top = bounds.top + (line - tall) / 2
-    val left = bounds.left.toFloat()
+    if (!isKept) last = PointF(bounds.left.toFloat(), bounds.top.toFloat())
+    drawLast(canvas)
+  }
+
+  /** Draws it where it was drawn last. */
+  fun drawLast(canvas: Canvas) {
+    val (left, top) = last.x to last.y + (line - tall) / 2
     canvas.drawRoundRect(left, top, left + wide, top + tall, wide / 2f, wide / 2f, paint)
   }
 

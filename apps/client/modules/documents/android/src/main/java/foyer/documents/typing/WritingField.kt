@@ -2,6 +2,7 @@ package foyer.documents.typing
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
 import android.view.MotionEvent
@@ -43,6 +44,7 @@ internal class WritingField(context: Context, appContext: AppContext) :
   var isTitle = false
 
   private var field: TypedWords? = null
+  private var caretLeft: CaretLook? = null
   private var told = Draft()
   private var wanted: Draft? = null
   private var count = 0
@@ -64,6 +66,7 @@ internal class WritingField(context: Context, appContext: AppContext) :
     field?.let {
       it.look(letters, colour, label)
       if (seen >= count && told.words != words) it.say(said())
+      if (seen >= count) it.freeCaret() else if (caret.size == 2) it.keepCaret(caret[1])
     }
     takeCaret()
     HeldTyping.answered(this, seen)
@@ -106,8 +109,10 @@ internal class WritingField(context: Context, appContext: AppContext) :
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     field.goOn(there, rest)
     field.owner = this
+    field.freeCaret()
     field.takeCaret()
     changed()
+    if (field.draft != there) field.keepCaret(there.to)
   }
 
   override fun press(key: KeyPress) {
@@ -172,6 +177,17 @@ internal class WritingField(context: Context, appContext: AppContext) :
     takeCaret()
   }
 
+  /** Goes on drawing the caret where it was when its field left, or no longer. */
+  fun drawCaretLeft(look: CaretLook?) {
+    caretLeft = look
+    invalidate()
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    super.dispatchDraw(canvas)
+    caretLeft?.drawLast(canvas)
+  }
+
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
     if (typing === this) typing = null
@@ -203,6 +219,7 @@ internal class WritingField(context: Context, appContext: AppContext) :
 
   private fun tell(now: Draft) {
     count += 1
+    field?.keepCaret()
     onTyped(mapOf("words" to now.words, "before" to told.words, "caret" to now.to, "count" to count))
     told = now
   }

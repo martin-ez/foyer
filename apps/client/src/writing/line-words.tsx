@@ -36,7 +36,7 @@ export function useLineWords(at: At, stored: string, writer: Writer | null, part
         }
       : null;
   const tapped = (event: MouseEvent) => {
-    if (on) clickedLinks(event, pieces);
+    if (on && event.target) clickedLinks(event, pieces);
     else tapOnWords(event, words.length);
   };
   const startsWhereTapped = canWrite ? typesWhereTapped(tapped) : {};

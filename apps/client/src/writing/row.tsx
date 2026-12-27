@@ -28,7 +28,7 @@ import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-fa
 import { pictureOf } from "../pictures/picture-of";
 import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
-import { useClickOnItem } from "./clicks";
+import { useClickOnItem, useTapOnWords } from "./clicks";
 import { usesMouse } from "./desk";
 import type { At, On } from "./editor";
 import { useCanWrite, useEditor, useOn, useTyped } from "./editor-context";
@@ -38,7 +38,7 @@ import { LinkedItem } from "./linked-item";
 import type { Paper } from "./paper";
 import { arrowUnderTall, foldTall, useRowParts } from "./row-pieces";
 import { RowPlace } from "./row-place";
-import { TypingField } from "./typing-field";
+import { TypingField, typesBesideWords } from "./typing-field";
 import { piecesOf } from "./words";
 import { WrittenWords } from "./written-words";
 
@@ -149,6 +149,8 @@ function ItemOf({
   const spoken = name || "No name";
   const way = isListed ? "listed" : "row";
   const clicked = useClickOnItem(at, parts, way, place);
+  const tapOnWords = useTapOnWords(at, parts);
+  const besideWords = typesBesideWords((event) => tapOnWords(event, name.length));
   const isOpened = useIsOpened(id, place);
   const openAlone = () => openPage(id, way, place);
   const open = (event?: GestureResponderEvent) => {
@@ -173,6 +175,7 @@ function ItemOf({
       isInner={isInner}
       opens={name === "" || isTurning ? null : { name: spoken, byFold, onPress: openThis }}
       {...clicksOf(clicked)}
+      {...(canWrite ? besideWords : {})}
     >
       <View style={styles.item}>
         <ItemMark

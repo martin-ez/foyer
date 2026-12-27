@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
+import android.graphics.PointF
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -57,7 +58,9 @@ internal class TypedWords(context: Context) : EditText(context) {
   val draft: Draft
     get() = Draft(text.toString(), selectionStart, selectionEnd)
 
-  private val caretLook = CaretLook()
+  /** How the caret is drawn. */
+  val caretLook = CaretLook()
+
   private var letters = Letters()
   private var label = ""
   private var colour = Color.TRANSPARENT
@@ -149,6 +152,25 @@ internal class TypedWords(context: Context) : EditText(context) {
     if (there.after != rest) text.replace(typed.endOfTyped(rest), length(), there.after)
     text.insert(0, there.before)
     choose(next.from, next.to)
+  }
+
+  /** Keeps the caret beside the letters that are drawn, which come after those typed: where it was
+   *  drawn last, or at `place` in the words. */
+  fun keepCaret(place: Int? = null) {
+    val laid = layout
+    caretLook.keep(
+      if (place == null || laid == null) null
+      else place.coerceIn(0, length()).let {
+        PointF(laid.getPrimaryHorizontal(it), laid.getLineTop(laid.getLineForOffset(it)).toFloat())
+      }
+    )
+    invalidate()
+  }
+
+  /** Draws the caret where it is again. */
+  fun freeCaret() {
+    caretLook.letGo()
+    invalidate()
   }
 
   /** Gives a Backspace before the first letter to its owner, and says whether it did. */

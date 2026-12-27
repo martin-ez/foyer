@@ -1,6 +1,4 @@
 import {
-  Dimensions,
-  Image,
   type ImageSourcePropType,
   PixelRatio,
   StyleSheet,
@@ -9,25 +7,23 @@ import {
 } from "react-native";
 import { Store, useStore } from "../frame/store";
 import { tile } from "./paint-order";
+import { Repeated } from "./repeated";
 import { skiaPainter } from "./skia-painter";
 import { whenStillInSight } from "./still-in-sight";
 import { clipped } from "./views";
 
 const drawn = new Store<ImageSourcePropType>(require("../../assets/paper-grain.png"));
-const screen = Dimensions.get("screen");
-const side = Math.max(screen.width, screen.height);
 
 /** The grain of paper, over the colour of a page or of the desk under it. On the iPad a view's own
  *  styles can't repeat a picture, so its `Grain` draws it. */
 export const grain: ViewStyle = {};
 
 /** Draws the grain in a view with `grain`, as the first of what's in it, with the `corners` the view
- *  has. The image in it is as large as the screen, since React Native scales the picture down to an
- *  image that's smaller than it. */
+ *  has. */
 export function Grain({ corners }: { corners?: ViewStyle }) {
   return (
     <View style={[StyleSheet.absoluteFill, clipped, styles.passes, corners]}>
-      <Image source={useStore(drawn)} resizeMode="repeat" accessible={false} style={styles.grain} />
+      <Repeated picture={useStore(drawn)} />
     </View>
   );
 }
@@ -43,6 +39,5 @@ export function sharpenGrain(isDark: boolean): () => void {
 }
 
 const styles = StyleSheet.create({
-  grain: { width: side, height: side, minWidth: "100%", minHeight: "100%" },
   passes: { pointerEvents: "none" },
 });
