@@ -43,9 +43,15 @@ rm -rf ios-checks/results ios-checks/screenshots
 [ $# -gt 0 ] || set -- ios-checks
 ipados=$(ipados_of_the_simulator "$@")
 status=0
+moves="${TMPDIR:-/tmp}/moves-$(date +%s).mov"
+booted=$(xcrun simctl list devices booted | grep "iPad" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' | head -1)
+xcrun simctl io "$booted" recordVideo --codec h264 --force "$moves" &
+recording=$!
 MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
   maestro test --test-output-dir ios-checks/results \
   -e BACKEND="$backend" -e EXPO_SERVER="$expo_server" -e IPADOS="$ipados" "$@" || status=$?
+kill -INT "$recording" && wait "$recording" || true
 mkdir -p ios-checks/screenshots
+cp "$moves" ios-checks/screenshots/ || true
 find ios-checks/results -path "*/takeScreenshot/*.png" -exec cp {} ios-checks/screenshots/ \;
 exit "$status"

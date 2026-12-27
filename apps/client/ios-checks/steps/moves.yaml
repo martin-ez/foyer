@@ -1,0 +1,22 @@
+appId: io.github.martin-ez.foyer
+---
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
+- tapOn: .*Roast goose.*
+- waitForAnimationToEnd
+- tapOn: Garden
+- waitForAnimationToEnd
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
+- tapOn: Garden
+- waitForAnimationToEnd

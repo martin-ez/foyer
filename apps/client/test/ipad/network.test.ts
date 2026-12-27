@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const iPadOS = vi.hoisted(() => ({ says: (_: { isConnected?: boolean }) => {} }));
+const iPadOS = vi.hoisted(() => ({ says: (_: { isOnline: boolean }) => {} }));
 
-vi.mock("expo-network", () => ({
-  addNetworkStateListener: (says: typeof iPadOS.says) => {
-    iPadOS.says = says;
-  },
+vi.mock("expo", () => ({
+  requireNativeModule: () => ({
+    addListener: (_: string, says: typeof iPadOS.says) => {
+      iPadOS.says = says;
+    },
+  }),
+  requireNativeView: () => () => null,
 }));
 
-const wifi = () => iPadOS.says({ isConnected: true });
-const airplaneMode = () => iPadOS.says({ isConnected: false });
+const wifi = () => iPadOS.says({ isOnline: true });
+const airplaneMode = () => iPadOS.says({ isOnline: false });
 
 async function openedApp() {
   vi.resetModules();
@@ -44,17 +47,6 @@ describe("the iPad's network", () => {
     airplaneMode();
 
     expect(changed.mock.calls).toEqual([[false]]);
-  });
-
-  it("counts as there while the iPad doesn't say", async () => {
-    const { followNetwork, isOnNetwork } = await openedApp();
-    const changed = vi.fn();
-    followNetwork(changed);
-
-    iPadOS.says({});
-
-    expect(isOnNetwork()).toBe(true);
-    expect(changed).not.toHaveBeenCalled();
   });
 
   it("says whether there's one now", async () => {

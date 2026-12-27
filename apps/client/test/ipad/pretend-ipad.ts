@@ -98,6 +98,9 @@ export const expo = {
       return lines.map(wide);
     },
     makePicture: async (key: string) => iPad.photos.get(key) ?? null,
+    addListener: (_: "onNetworks", told: (networks: { isOnline: boolean }) => void) => {
+      iPad.setOnline = (isOnline) => told({ isOnline });
+    },
   }),
   requireNativeView: () => () => null,
 };
@@ -107,13 +110,6 @@ export const haptics = {
   ImpactFeedbackStyle: { Light: "light" },
   impactAsync: async () => {
     iPad.taps += 1;
-  },
-};
-
-/** In place of the package `expo-network`. */
-export const network = {
-  addNetworkStateListener: (told: (state: { isConnected: boolean }) => void) => {
-    iPad.setOnline = (isConnected) => told({ isConnected });
   },
 };
 

@@ -1,4 +1,4 @@
-import { addNetworkStateListener } from "expo-network";
+import { followNetworks } from "../../modules/documents";
 
 type Changed = (isOnline: boolean) => void;
 
@@ -6,7 +6,7 @@ const followers = new Set<Changed>();
 
 let wasOnline = true;
 
-addNetworkStateListener(({ isConnected: isOnline = true }) => {
+followNetworks((isOnline) => {
   if (isOnline === wasOnline) return;
   wasOnline = isOnline;
   for (const changed of [...followers]) changed(isOnline);
