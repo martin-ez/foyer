@@ -1,6 +1,7 @@
 import { newId, type PictureFile, picturePath } from "@foyer/shared";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { messages, named } from "../frame/messages";
+import { holdReload } from "../frame/reloading";
 import { Store } from "../frame/store";
 import type { Household } from "../household/household";
 import type { At, Editor } from "../writing/editor";
@@ -82,9 +83,11 @@ export class Pictures {
    *  alone, unless someone is typing by then. */
   async add(spot: Spot, files: readonly PickedFile[]) {
     const coming = this.coming.start(spot, files.length);
+    const letReload = holdReload();
     try {
       await this.#addAll(coming, spot, files);
     } finally {
+      letReload();
       this.coming.end(coming);
       this.#editor.photosCame(spot.parentId);
     }

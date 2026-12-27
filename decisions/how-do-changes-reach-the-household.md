@@ -1,5 +1,5 @@
 # How do changes reach the household, and how is a branch previewed?
-Decided in #11, #55, #747 and #1035
+Decided in #11, #55, #747, #1035 and #1481
 
 **Applies when:** deploying, previewing a branch, adding an environment, or changing how the backend or the web app is built or served. The steps are in `SETUP.md` and `apps/server/README.md`.
 
@@ -7,7 +7,7 @@ Decided in #11, #55, #747 and #1035
 - **Three environments:** the local backend, the household's Worker, and one preview of a branch.
 - **One Worker serves the web app and the backend,** at one address, with one deploy.
 - **Every push to `main` deploys the household's Worker,** through Cloudflare's Workers Builds, without waiting for CI.
-- **A deploy reaches the web app in the background.** Each open uses the version the device keeps, at once, while the browser looks for a new one. That takes over once all its files are there, and an app left open reloads into it the next time it's out of sight, unless someone is typing.
+- **A deploy reaches the web app in the background.** Each open uses the version the device keeps, at once, while the browser looks for a new one. That takes over once all its files are there, and an app left open reloads into it the next time it's out of sight, unless someone is typing or a photo they added is still being prepared.
 - **One preview at a time, at a fixed address.** Each one replaces the last. It starts empty, or with a copy of the household's data (`how-is-the-households-data-backed-up.md`), and lets in only the household's members. It's started with the `preview` label on a pull request, or `preview: copy`, never for a fork, or from a computer that's signed in to Cloudflare.
 
 **Why:**
