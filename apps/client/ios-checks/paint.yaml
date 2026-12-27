@@ -6,3 +6,4 @@ name: For a recording alone, pages come and go beside each other
     commands:
       - runFlow: steps/open-with-pages.yaml
 - runFlow: steps/moves.yaml
+- runFlow: steps/moves-narrow.yaml

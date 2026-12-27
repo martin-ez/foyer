@@ -18,6 +18,7 @@ export type WideLayout = {
 
 /** How many documents a window `width` points wide shows side by side. */
 export function fitOf(width: number): number {
+  if (width > 1000) return 1;
   if (width < widths.two) return 1;
   return width < widths.three ? 2 : 3;
 }

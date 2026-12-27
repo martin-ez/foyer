@@ -12,11 +12,13 @@ appId: io.github.martin-ez.foyer
     commands:
       - tapOn: .*Dinner menu.*
       - waitForAnimationToEnd
-      - tapOn: Close Dinner menu
+      - tapOn:
+          point: "797,58"
       - waitForAnimationToEnd
+      - assertNotVisible:
+          text: Smoked trout
+          optional: true
 - tapOn: .*Dinner menu.*
 - waitForAnimationToEnd
 - tapOn: .*Roast goose.*
-- waitForAnimationToEnd
-- tapOn: Calendar
 - waitForAnimationToEnd
