@@ -23,7 +23,7 @@ declare global {
 
 /** A view that shows a painting as large as its `style` says. The paint soaks in when it's shuffled,
  *  or as `soaks` turns true. Out of sight, where the iPad draws nothing, it waits to paint. Its paper
- *  stays as wide as it ever was, since Skia leaves paper that changes its size empty until it draws. */
+ *  stays as large as it ever was, since Skia leaves paper that changes its size empty until it draws. */
 export function PaintedView({
   painting,
   mix,
@@ -43,8 +43,14 @@ export function PaintedView({
     if (paper.current) SkiaViewApi.setJsiProperty(paper.current.nativeId, "picture", picture);
   });
   const [size, setSize] = useState<PaintedSize | null>(null);
-  const widest = useRef(0);
-  if (size) widest.current = Math.max(widest.current, size.width / size.density);
+  const largest = useRef({ width: 0, height: 0 });
+  if (size) {
+    const { width, height } = largest.current;
+    largest.current = {
+      width: Math.max(width, Math.ceil(size.width / size.density)),
+      height: Math.max(height, Math.ceil(size.height / size.density)),
+    };
+  }
   const measure = useCallback(() => {
     if (!view.current) return;
     const { clientWidth, clientHeight } = elementOf(view.current);
@@ -66,14 +72,7 @@ export function PaintedView({
   useLayoutEffect(() => () => hung.current?.takeDown(), []);
   return (
     <View ref={view} aria-hidden onLayout={measure} style={[style, clipped]}>
-      <SkiaPictureView
-        ref={paper}
-        style={
-          size
-            ? { width: Math.ceil(widest.current), height: Math.ceil(size.height / size.density) }
-            : StyleSheet.absoluteFill
-        }
-      />
+      <SkiaPictureView ref={paper} style={size ? largest.current : StyleSheet.absoluteFill} />
     </View>
   );
 }
