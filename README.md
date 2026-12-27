@@ -1,4 +1,9 @@
-# Foyer
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/title-dark.png">
+    <img src=".github/readme/title-light.png" alt="Foyer" height="80">
+  </picture>
+</h1>
 
 A household planner for tasks, calendar and notes that feels like paper.
 
