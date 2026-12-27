@@ -7,7 +7,10 @@ import { skipOne } from "./skipping";
 /** Deletes an item from its own page, which closes, and says so with a way to undo it, which opens
  *  the page again. */
 export function deletePage(editor: Editor, household: Household, places: Places, itemId: string) {
-  editor.moves.delete([itemId], { undone: opensAgain(household, places, itemId) });
+  editor.moves.delete([itemId], {
+    deleted: () => household.view.get().item(itemId) && closePage(places, itemId),
+    undone: opensAgain(household, places, itemId),
+  });
 }
 
 /** Skips the date that an item's page was opened from, which closes the page, and says so with a way
@@ -15,7 +18,11 @@ export function deletePage(editor: Editor, household: Household, places: Places,
 export function skipFromPage(editor: Editor, household: Household, places: Places, date: HeldDate) {
   const undone = opensAgain(household, places, date.id);
   if (!skipOne(household, editor, date, { undone })) return;
-  const at = places.place.get().trail.findIndex(({ id }) => id === date.id);
+  closePage(places, date.id);
+}
+
+function closePage(places: Places, itemId: string) {
+  const at = places.place.get().trail.findIndex(({ id }) => id === itemId);
   if (at > 0) places.closeFrom(at);
 }
 

@@ -168,11 +168,18 @@ describe("changing when a row is", () => {
 describe("skipping one date", () => {
   it("leaves the others, and takes away the tick a task has for it", () => {
     const skips = ["occurrenceSet", { itemId: "a", occurrence: today, skipped: true }];
-    expect(plain(skipDate("a", today, {}, today))).toEqual([skips]);
-    expect(plain(skipDate("a", today, { ticked: ["2026-12-15"] }, today))).toEqual([skips]);
-    expect(plain(skipDate("a", today, { ticked: ["2026-12-15", today] }, today))).toEqual([
+    expect(plain(skipDate({ id: "a" }, today, {}, today))).toEqual([skips]);
+    expect(plain(skipDate({ id: "a" }, today, { ticked: ["2026-12-15"] }, today))).toEqual([skips]);
+    expect(plain(skipDate({ id: "a" }, today, { ticked: ["2026-12-15", today] }, today))).toEqual([
       ["itemUntick", { itemId: "a", occurrence: today }],
       skips,
+    ]);
+  });
+
+  it("leaves a habit ticked for the day it was done", () => {
+    const habit = create(ItemSchema, { id: "a", habit: { colour: "sage" } });
+    expect(plain(skipDate(habit, today, { ticked: [today] }, today))).toEqual([
+      ["occurrenceSet", { itemId: "a", occurrence: today, skipped: true }],
     ]);
   });
 });

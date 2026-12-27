@@ -169,7 +169,7 @@ test(
   },
 );
 
-test("the menu has the Budget with the places, and private spaces apart from the shared ones", async ({
+test("the menu has the Budget and Habits with the places, and private spaces apart from the shared ones", async ({
   page,
 }) => {
   const shared = ["Home", "Christmas", "Garden"];
@@ -184,7 +184,7 @@ test("the menu has the Budget with the places, and private spaces apart from the
   const rows = menuOf(page).getByRole("button").or(menuOf(page).getByRole("heading"));
   const names = (await rows.allInnerTexts()).map((row) => row.split("\n")[0]);
   expect(names).toEqual([
-    ...["Search", "Today", "Calendar", "Inbox", "Budget"],
+    ...["Search", "Today", "Calendar", "Inbox", "Budget", "Habits"],
     ...["Shared spaces", ...shared],
     ...["Private spaces", "Kyoto trip", "New space"],
     "Settings",

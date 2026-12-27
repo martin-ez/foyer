@@ -71,6 +71,7 @@ export {
 } from "./dating";
 export {
   type Clock,
+  canBeTicked,
   comingUp,
   type DatedHousehold,
   type DatedItem,
@@ -107,6 +108,22 @@ export {
   undoInDraft,
 } from "./drafting";
 export { descriptionOver } from "./from-google";
+export {
+  addHabit,
+  changeHabitColour,
+  deleteHabit,
+  isGoingOn,
+  startHabitAgain,
+} from "./habit-actions";
+export {
+  type HabitCount,
+  habitCount,
+  habitDepths,
+  mondayOf,
+  type QuiltPiece,
+  quiltPieces,
+  quiltPiecesLimit,
+} from "./habits";
 export {
   defaultMemberColour,
   defaultPaint,

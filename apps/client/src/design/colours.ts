@@ -13,7 +13,8 @@ export type Hue =
   | "moss"
   | "today"
   | "calendar"
-  | "inbox";
+  | "inbox"
+  | "habits";
 
 /** Who ticked a task, as the colour of their pen. */
 export type Pen = "blue" | "orange" | "green";
@@ -74,6 +75,8 @@ const paperAndInk = {
   stripEdge: ["#DDD3C0", "#3C362E"],
   /** Behind a bar that says how much of a whole something is. */
   barGroove: ["rgba(110,90,50,.075)", "rgba(222,204,166,.075)"],
+  /** A day of the quilt on which nothing was done. */
+  bareDay: ["rgba(110,90,50,.08)", "rgba(222,204,166,.09)"],
   /** What needs someone's attention. */
   red: ["#B0302A", "#E67C70"],
   /** Around what the keyboard is on. */
@@ -103,6 +106,7 @@ const paints: Record<Hue, Pair> = {
   today: ["#C4674A", "#DA8569"],
   calendar: ["#C08A3E", "#D5A45D"],
   inbox: ["#A39B8E", "#7D7466"],
+  habits: ["#6F9461", "#8BB07D"],
 };
 
 const deeperMarks: Partial<Record<Hue, Pair>> = {
@@ -186,6 +190,15 @@ export function coloursIn(dark: boolean): Colours {
   });
   return { ...plain, hues, pens: eachOf(pens, pick) };
 }
+
+/** The colour of a habit's piece in the quilt, richer the deeper it is, from 0 to 1, or pale for null
+ *  beside a habit that stands out. */
+export function quiltColour({ paper, hues }: Colours, hue: Hue, depth: number | null): string {
+  const share = depth === null ? 0.17 : 0.42 + (0.5 * Math.round(depth * quiltSteps)) / quiltSteps;
+  return mixed(paper, hues[hue].own, share);
+}
+
+const quiltSteps = 12;
 
 /** The colour the watercolour of `hue` is mixed from, which is the same in the dark. */
 export function pigmentOf(hue: Hue): string {

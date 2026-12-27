@@ -1,16 +1,16 @@
 # How does Foyer keep Google Calendar in step?
-Decided in #1032, #1033, #1047, #1130, #1143 and #1289
+Decided in #1032, #1033, #1047, #1130, #1143, #1289 and #1511
 
 **Applies when:** changing what goes to Google or comes back from it, asking Google for access, sharing, moving or archiving things with a time, or showing someone's other calendars.
 
 **Answer:**
-- **Foyer holds the household's things, and Google shows them.** Each person who turns Google Calendar on, with the account they sign in with, gets one calendar called Foyer in it. It holds everything with a time that they can see: shared spaces, their own, and their Inbox. Something with only a date doesn't go in, unless it had a time when it did, and bills never do.
+- **Foyer holds the household's things, and Google shows them.** Each person who turns Google Calendar on, with the account they sign in with, gets one calendar called Foyer in it. It holds everything with a time that they can see: shared spaces, their own, their Inbox, and their Habits. Something with only a date doesn't go in, unless it had a time when it did, and bills never do.
 - **A shared thing has a copy in each connected person's calendar.** Its title, time, repeat and description are the same in all of them, and a change to one reaches Foyer and the others. A series is one event with its rule. Sharing, moving and archiving add or take away the copies of those who start or stop seeing it.
 - **What Google keeps for itself:** places, guests, reminders and colours stay in the copy they were added to. Foyer doesn't read them, and its writes leave them alone.
 - **Google's description** belongs to the item. Everyone who sees the item reads it, over the document, and nobody can change it in Foyer. The document itself never goes to Google.
 - **What's done in Google comes back:**
   - Something new lands in that person's Inbox. A series that continues another, as "This and all later ones" makes, goes beside it.
-  - Deleting an event deletes it for everyone, but deleting a task's event only clears its date and its repeat. In an archived space, neither changes anything in Foyer.
+  - Deleting an event deletes it for everyone, but deleting that of a task or a habit only clears its date and its repeat. In an archived space, neither changes anything in Foyer.
   - Deleting the whole Foyer calendar turns Google Calendar off for that person, and changes nothing in Foyer.
   - When something changed in both places, each of title, description and time takes the change made last.
 - **Turning it on** asks for every permission at once: to make a calendar of its own (`calendar.app.created`), and to read the others (`calendar.calendarlist.readonly` and `calendar.events.readonly`). Coming events and tasks go in, and past events, but not past tasks. **Turning it off** deletes the Foyer calendar and ends Foyer's access.

@@ -61,6 +61,8 @@ message Change {
     DraftApply draft_apply = 37;
     DraftFromVersion draft_from_version = 38;
     OccurrenceSet occurrence_set = 39;
+    HabitSetColour habit_set_colour = 40;
+    HabitSetEnded habit_set_ended = 41;
   }
 }
 

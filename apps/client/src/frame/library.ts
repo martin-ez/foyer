@@ -18,13 +18,14 @@ export type MenuSpace = {
   stays?: boolean;
 };
 
-/** What the menu lists besides what's always there: whether there's a Budget to open, and the spaces
- *  the household shares apart from the `mine` that only this person sees. `settingsNeeds` says what
- *  in Settings needs a look, such as "close to today’s limit", which puts a dot on it. */
+/** What the menu lists besides what's always there: the Budget and this person's Habits, once they're
+ *  here, and the spaces, the `shared` apart from `mine`. `settingsNeeds` says what in Settings needs
+ *  a look, such as "close to today’s limit", which puts a dot on it. */
 export type MenuContents = {
   leftToday: number;
   inInbox: number;
   hasBudget: boolean;
+  hasHabits: boolean;
   shared: MenuSpace[];
   mine: MenuSpace[];
   archived: MenuSpace[];

@@ -118,15 +118,18 @@ export function holdsOf(
   };
 }
 
-/** Whether an item turns back into a line of text once a person leaves it: it isn't a task, a space
- *  or a budget item, has no date, icon or description from Google, and holds nothing. A device can't
- *  see every link to it, so only the household knows for sure. */
+/** Whether an item turns back into a line of text once a person leaves it, or for a habit without a
+ *  title, goes: it isn't a task, a space or a budget item, has no date, icon or description from
+ *  Google, and holds nothing. Only the household sees every link to it, and knows for sure. */
 export function turnsIntoText(
-  item: Pick<Item, "task" | "when" | "icon" | "googleDescription" | "space" | "budget">,
+  item: Pick<
+    Item,
+    "title" | "task" | "when" | "icon" | "googleDescription" | "space" | "budget" | "habit"
+  >,
   holds: ItemHolds,
 ): boolean {
   if (item.task || item.when || item.icon !== "" || item.googleDescription !== "") return false;
-  if (item.space || item.budget) return false;
+  if (item.space || item.budget || (item.habit && item.title !== "")) return false;
   return !(holds.rows || holds.ticks || holds.links);
 }
 

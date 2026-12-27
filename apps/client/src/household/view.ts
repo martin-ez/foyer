@@ -1,6 +1,7 @@
 import {
   type ChangedDate,
   type Clock,
+  canBeTicked,
   currentOccurrence,
   type DatedHousehold,
   type DocumentRow,
@@ -33,6 +34,7 @@ export class HouseholdView implements DatedHousehold {
   readonly #changed: ReadonlyMap<string, readonly ChangedDate[]>;
   readonly #mentions: Map<string, readonly string[]>;
   #budget: Item | undefined;
+  #habits: Item | undefined;
 
   constructor(rows: Rows, before: HouseholdView | null = null, draft: OpenDraft | null = null) {
     this.rows = rows;
@@ -78,6 +80,12 @@ export class HouseholdView implements DatedHousehold {
     return rows;
   }
 
+  /** The ids of everything in an item's document, also of what isn't one of its rows. */
+  idsInside(itemId: string): string[] {
+    const { items, lines } = this.#inside.get(itemId) ?? { items: [], lines: [] };
+    return [...items, ...lines].map(({ id }) => id);
+  }
+
   /** The ids of the documents that link to an item, of those the member sees. */
   mentionsOf(itemId: string): readonly string[] {
     const known = this.#mentions.get(itemId);
@@ -100,10 +108,13 @@ export class HouseholdView implements DatedHousehold {
 
   /** The member's own Inbox, once the device has it. */
   get inbox(): Item | undefined {
-    for (const item of this.rows.item.values()) {
-      if (item.space?.kind === SpaceKind.INBOX) return item;
-    }
-    return undefined;
+    return this.#spaceOf(SpaceKind.INBOX);
+  }
+
+  /** The member's own Habits, once the device has it. */
+  get habits(): Item | undefined {
+    this.#habits ??= this.#spaceOf(SpaceKind.HABITS);
+    return this.#habits;
   }
 
   /** Whether the member has the calendar's month show the events of their other Google calendars, as
@@ -122,14 +133,15 @@ export class HouseholdView implements DatedHousehold {
     return spacesInOrder(this.rows.item.values(), this.rows.spacePosition.values());
   }
 
-  /** The ticks a task has. */
+  /** The ticks a task or a habit has. */
   ticksOf(itemId: string): readonly Tick[] {
     return this.#ticks.get(itemId) ?? [];
   }
 
-  /** The tick a task has for now, or null while it's still to do, or for anything else. */
+  /** The tick a task has for now, or a habit for today, or null while it's still to do, or for
+   *  anything else. */
   tickNow(item: Item, clock: Clock): Tick | null {
-    const ticks = item.task ? this.ticksOf(item.id) : [];
+    const ticks = canBeTicked(item) ? this.ticksOf(item.id) : [];
     if (ticks.length === 0) return null;
     const now = this.occurrenceOf(item, clock);
     return ticks.find(({ occurrence }) => occurrence === now) ?? null;
@@ -152,9 +164,15 @@ export class HouseholdView implements DatedHousehold {
     return currentOccurrence(item, this.historyOf(item.id), today, timeZone);
   }
 
-  /** The occurrence a tick on a task is for now: its own, or of what it's inside. */
+  /** The occurrence a tick on a task is for now: its own, or of what it's inside. One on a habit is
+   *  for today. */
   occurrenceOf(item: Item, clock: Clock): string {
-    return occurrenceNow(this, item, clock);
+    return item.habit ? clock.today : occurrenceNow(this, item, clock);
+  }
+
+  #spaceOf(kind: SpaceKind): Item | undefined {
+    for (const item of this.rows.item.values()) if (item.space?.kind === kind) return item;
+    return undefined;
   }
 
   /** The ids of what a page is in, from the space down to the page itself, or null when some of it

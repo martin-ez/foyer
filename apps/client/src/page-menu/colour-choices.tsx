@@ -1,20 +1,24 @@
-import { spaceColours } from "@foyer/shared";
+import { type SpaceColour, spaceColours } from "@foyer/shared";
 import { View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { SpaceTab } from "../design/marks";
 import { Radio, RadioGroup } from "../design/radio";
 import { Words } from "../design/words";
-import { useEditor } from "../writing/editor-context";
 
-/** The name of a space's colour, as someone reads it. */
+/** The name of the colour of a space or a habit, as someone reads it. */
 export function colourName(hue: Hue): string {
   return hue.charAt(0).toUpperCase() + hue.slice(1);
 }
 
-/** Every colour a space can have, with a ring around its own. */
-export function ColourChoices({ spaceId, colour }: { spaceId: string; colour: Hue }) {
-  const editor = useEditor();
+/** Every colour a space or a habit can have, with a ring around its own. */
+export function ColourChoices({
+  colour,
+  onPick,
+}: {
+  colour: Hue;
+  onPick: (colour: SpaceColour) => void;
+}) {
   const styles = useStyles();
   return (
     <RadioGroup name="Colour" style={styles.colours}>
@@ -22,7 +26,7 @@ export function ColourChoices({ spaceId, colour }: { spaceId: string; colour: Hu
         <Radio
           key={each}
           isPicked={each === colour}
-          onPick={() => editor.setSpaceColour(spaceId, each)}
+          onPick={() => onPick(each)}
           style={styles.colour}
         >
           {each === colour ? <View style={styles.ring} /> : null}

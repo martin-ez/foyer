@@ -398,6 +398,20 @@ describe("what a search can find", () => {
     expect((await idsFound(sam, "gato")).toSorted()).toEqual([summer, cat].toSorted());
   });
 
+  it("leaves out a habit its member deleted, until it's started again", async () => {
+    const habits = alex.space(SpaceKind.HABITS);
+    const id = newId();
+    await make(alex, itemCreate(id, habits, { title: "Kitten", habit: { colour: "moss" } }));
+    await settle();
+    expect(await idsFound(alex, "gato")).toEqual([id]);
+
+    await make(alex, change("habitSetEnded", { itemId: id, ended: true }));
+    expect(await idsFound(alex, "gato")).toEqual([]);
+    await make(alex, change("habitSetEnded", { itemId: id, ended: false }));
+    expect(await idsFound(alex, "gato")).toEqual([id]);
+    expect(await idsFound(sam, "gato")).toEqual([]);
+  });
+
   it("keeps nothing of what's erased", async () => {
     const summer = await write(alex, home, "August", "Kitten");
     await addPicture(alex, summer, "a kitten in a basket");

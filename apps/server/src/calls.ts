@@ -3,6 +3,7 @@ import { createFetchHandler } from "@connectrpc/connect/protocol";
 import { AuthService } from "@foyer/shared/gen/foyer/api/v1/auth_pb";
 import { BudgetService } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
 import { CalendarService } from "@foyer/shared/gen/foyer/api/v1/calendar_pb";
+import { HabitService } from "@foyer/shared/gen/foyer/api/v1/habit_pb";
 import { HistoryService } from "@foyer/shared/gen/foyer/api/v1/history_pb";
 import { HouseholdService } from "@foyer/shared/gen/foyer/api/v1/household_pb";
 import { ItemService } from "@foyer/shared/gen/foyer/api/v1/item_pb";
@@ -35,6 +36,7 @@ const router = createConnectRouter({ grpc: false, grpcWeb: false })
   .service(CaptureService, captureService)
   .service(ConnectionService, connectionService)
   .service(GoogleCalendarService, googleCalendarService)
+  .service(HabitService, answeredByHousehold(HabitService))
   .service(HistoryService, answeredByHousehold(HistoryService))
   .service(HouseholdService, householdService)
   .service(ItemService, answeredByHousehold(ItemService))

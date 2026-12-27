@@ -41,8 +41,8 @@ export function searchFor(
 }
 
 /** What has the words someone typed, in its pictures too, and what the household found by their
- *  meaning, best first, each page once. Accents and capitals make no difference to the words. What's
- *  done comes after the rest, and what's archived last. */
+ *  meaning, best first, each page once, but for deleted habits. Accents and capitals make no
+ *  difference. What's done comes after the rest, and what's archived last. */
 export function searchIn(
   view: HouseholdView,
   clock: Clock,
@@ -62,7 +62,7 @@ export function searchIn(
     });
   }
   const newestFirst = [...matches.values()]
-    .filter(({ page }) => view.wayTo(page.id))
+    .filter(({ page }) => view.wayTo(page.id) && !view.item(page.id)?.habit?.endedAt)
     .sort((one, other) => (one.page.id > other.page.id ? -1 : 1))
     .map((match) => ({ ...match, ...stateOf(view, clock, match.page.id) }));
   return bestFirst(newestFirst).map(({ page }) => page);

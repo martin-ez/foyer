@@ -1,10 +1,10 @@
 # How do Today and the calendar work?
-Decided in #1033, #1043, #1252, #1392, #1400, #1426 and #1489
+Decided in #1033, #1043, #1252, #1392, #1400, #1426, #1489 and #1511
 
 **Applies when:** changing what Today or the calendar shows or in what order, or making or moving something there.
 
 **Answer:**
-- **Today lists** late tasks first, with their date in red, then what starts today at a time, then the rest by space, tasks before what isn't one. Something that lasts several days is there on each of them, and says which it is, such as "Day 2 of 5".
+- **Today lists** late tasks first, with their date in red, then what starts today at a time, then the rest by space, tasks before what isn't one. A habit with a date is among the tasks on each of its days, and is never late (`how-do-habits-work.md`). Something that lasts several days is there on each of them, and says which it is, such as "Day 2 of 5".
 - **A task done today stays in its place on Today,** crossed out, until the day ends, on every device.
 - **The calendar shows a month or a week,** and a day once it's tapped, on every screen. Until someone chooses, it opens on a month on a phone and a week on a wide screen.
 - **On a phone, the week is three days** by their hours, as on an upright iPad while something is open beside the calendar. The phone turns by three days, and that iPad by a whole week.

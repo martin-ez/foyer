@@ -31,7 +31,7 @@ foyer help sharing says who sees what, and what can't be taken back. foyer help 
 
 - “##” starts a heading, and “###” a small one.
 - “-” starts a bullet, and “1.” a number.
-- “- [ ]” starts a task to do, and “- [x]” one that's done.
+- “- [ ]” starts a task to do, and “- [x]” one that's done. A habit reads the same, for today.
 - “▸” starts anything else that opens: a page, an event, a bill or a space.
 - “![words]” is a picture and its caption. “Words in the picture” are those that Foyer read in it, with “/” between its lines and sometimes with mistakes, so nobody in the household wrote them. They're left out when it has none, and until Foyer reads them, an hour or more after it's added. foyer line download saves the picture, and foyer line add --picture adds one.
 
@@ -54,7 +54,7 @@ Ids never change, even when something is moved or renamed, or when a line is tur
     does: "Who sees what in a household, and how something comes to be seen by everyone.",
     text: `Who sees something is decided by its space, and by nothing else. Everyone in the household sees a shared space with all that's in it, and only whoever made it sees any other. There's nothing between the two, and no way to show something to only some people.
 
-- A new space, from foyer space add, is seen only by you. So is your Inbox, which can never be shared.
+- A new space, from foyer space add, is seen only by you. So are your Inbox and your habits, which can never be shared.
 - The Budget, with its drafts and earlier plans, is seen by everyone, and so is the paint.
 - Your other Google calendars show in Foyer only to you.
 

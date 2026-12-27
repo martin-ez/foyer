@@ -78,6 +78,7 @@ function dropWhatCameLater(sql: SqlStorage): void {
     .toArray();
   for (const { type, name } of kept) sql.exec(`DROP ${type} ${name}`);
   sql.exec("ALTER TABLE lines DROP COLUMN words");
+  sql.exec("DROP INDEX one_habits_each; DROP TABLE habits");
   if (finds(sql, "SELECT 1 FROM sqlite_master WHERE name = 'connections'")) {
     sql.exec(`ALTER TABLE connections DROP COLUMN client_id;
       ALTER TABLE connections ADD COLUMN key_hash TEXT`);

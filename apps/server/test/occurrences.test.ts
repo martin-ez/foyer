@@ -312,7 +312,7 @@ describe("the changes an app makes to something that repeats", () => {
     const next = { when: { starts: "2026-12-29T18:00", ends: "2026-12-29T19:00" } };
     expect(itemIn(sam, chore)).toMatchObject(next);
 
-    const changes = skipDate(chore, "2026-12-22", { ticked: ["2026-12-22"] }, "2026-12-22");
+    const changes = skipDate({ id: chore }, "2026-12-22", { ticked: ["2026-12-22"] }, "2026-12-22");
     expect(await sam.makeTogether(...changes)).toEqual([null, null]);
 
     await syncBoth();

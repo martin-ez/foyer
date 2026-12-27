@@ -32,11 +32,14 @@ import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { type Act, finds, first, follows, insert, refuse, refuseFor, waitFor, wins } from "./act";
 import { addBudgetItem, refuseInBudget } from "./budget";
+import { addHabit, hasEnded, refuseNotForHabits, refuseTaskForHabit } from "./habits";
 import { isOpen, keepLateWords, lineKeeping } from "./late-words";
 import { setText } from "./lines";
 import { historyOf, seriesOf, takeOccurrence } from "./occurrences";
 import { refuseFixed, renameSpace } from "./spaces";
 import {
+  isHabit,
+  isHabits,
   itemFor,
   markGone,
   parentFor,
@@ -54,7 +57,8 @@ import {
   write,
 } from "./things";
 
-/** Makes an item in a document, or a budget item at the top of the Budget. */
+/** Makes an item in a document, a budget item at the top of the Budget, or a habit in a member's
+ *  Habits. */
 export function createItem(act: Act, change: ItemCreate): void {
   refuseUsedId(act, change.itemId);
   const parent = parentFor(act, change.parentId);
@@ -68,13 +72,15 @@ export function createItem(act: Act, change: ItemCreate): void {
   if (inBudget !== (change.budget !== undefined)) refuse(refusals.inBudget);
   if (!inBudget) refuseFor(repeatProblem(repeat, repeatFrom, when));
   if (inBudget && parent.parent_id !== null) refuse(refusals.inBudget);
+  const inHabits = isHabits(parent);
+  refuseNotForHabits(change, inHabits);
   if (change.seriesId !== "") {
     if (repeat !== "") refuse(oneDate);
     takeOccurrence(act, change.seriesId, change.occurrence);
   } else if (change.occurrence !== "") {
     refuse("Only one date of something that repeats has an occurrence.");
   }
-  const offTheRows = change.position === "" && when !== null && !inBudget;
+  const offTheRows = change.position === "" && when !== null && !inBudget && !inHabits;
   insert(act.sql, "items", {
     id: change.itemId,
     parent_id: parent.id,
@@ -96,6 +102,7 @@ export function createItem(act: Act, change: ItemCreate): void {
     const { kind, amount } = change.budget;
     addBudgetItem(act, change.itemId, kind, Number(amount));
   }
+  if (change.habit) addHabit(act, change.itemId, change.habit.colour);
 }
 
 /** Changes an item's title, or a space's name. One that says what it replaces, and comes too late
@@ -132,15 +139,16 @@ export function setTask(act: Act, change: ItemSetTask): void {
   const item = notSpace(itemFor(act, change.itemId));
   if (!item) return;
   refuseInBudget(act, item, { task: change.task });
+  refuseTaskForHabit(item);
   setValue(act, item, "task", { task: change.task ? 1 : 0 });
 }
 
-/** Changes when an item is. One off the rows of its document that loses its date goes to their
- *  end. */
+/** Changes when an item is, but for a habit that was deleted. One off the rows of its document that
+ *  loses its date goes to their end. */
 export function setWhen(act: Act, change: ItemSetWhen): void {
   const when = whenIn(change.when);
   const item = notSpace(itemFor(act, change.itemId));
-  if (!item) return;
+  if (!item || hasEnded(act.sql, item)) return;
   if (!when && item.repeat !== "") refuse("Something that repeats needs a date.");
   refuseInBudget(act, item, { when });
   const offTheRows = !when && item.position === "" && item.parent_id !== null;
@@ -150,10 +158,10 @@ export function setWhen(act: Act, change: ItemSetWhen): void {
   });
 }
 
-/** Changes how an item repeats, or stops it. */
+/** Changes how an item repeats, or stops it, but for a habit that was deleted. */
 export function setRepeat(act: Act, change: ItemSetRepeat): void {
   const item = notSpace(itemFor(act, change.itemId));
-  if (!item) return;
+  if (!item || hasEnded(act.sql, item)) return;
   const repeat = repeatIn(change.repeat);
   const repeatFrom = repeat === "" ? RepeatFrom.UNSPECIFIED : change.repeatFrom;
   if (repeat !== "" && item.series_id !== "") refuse(oneDate);
@@ -176,14 +184,16 @@ export function setGoogleDescription(act: Act, item: StoredItem, description: st
   setValue(act, item, "googleDescription", { google_description: description });
 }
 
-/** Ticks a task for an occurrence, unless it's ticked already or a later untick won, and moves a
- *  repeating one on if that's its current one, unless a later change to its date won. */
+/** Ticks a task for an occurrence, or a habit for a day, unless it's ticked already or a later untick
+ *  won, and moves a repeating task on if that's its current one, unless a later change to its date
+ *  won. */
 export function tick(act: Act, change: ItemTick): void {
   if (!isId(change.tickId)) refuse("A tick's id must be a UUID version 7.");
   refuseNotOccurrence(change.occurrence);
-  const item = taskFor(act, change.itemId);
+  const item = tickableFor(act, change.itemId);
   if (!item) return;
-  const repeats = item.repeat !== "";
+  if (isHabit(item)) refuseNotDayDone(change);
+  const repeats = item.repeat !== "" && !isHabit(item);
   if (repeats && !(isIsoDate(change.occurrence) && isIsoDate(change.today))) {
     refuse("This task repeats, so a tick must say which day it's for, and today.");
   }
@@ -214,11 +224,11 @@ export function tick(act: Act, change: ItemTick): void {
   if (next) setValue(act, item, "when", { ...whenColumns(next.when), repeat: next.repeat });
 }
 
-/** Unticks a task for an occurrence, whoever ticked it, unless a later tick won. One the tick moved
- *  on goes back, unless its date changed since. */
+/** Unticks a task for an occurrence, or a habit for a day, whoever ticked it, unless a later tick
+ *  won. One the tick moved on goes back, unless its date changed since. */
 export function untick(act: Act, change: ItemUntick): void {
   refuseNotOccurrence(change.occurrence);
-  const item = taskFor(act, change.itemId);
+  const item = tickableFor(act, change.itemId);
   if (!item || !settleTick(act, item.id, change.occurrence)) return;
   const ticked = tickOf(act, item.id, change.occurrence);
   if (!ticked) return;
@@ -236,7 +246,7 @@ export function untick(act: Act, change: ItemUntick): void {
 
 /** Turns an item back into a line of text, if nothing keeps it an item, as another device's person
  *  writing its title does. One without a title goes altogether, as a line with nothing in it
- *  would. */
+ *  would, which is all that can become of a habit. */
 export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
   const stored = storedItem(act.sql, change.itemId);
   const item = stored && itemFor(act, change.itemId);
@@ -257,14 +267,15 @@ export function turnIntoText(act: Act, change: ItemTurnIntoText): void {
     ),
   };
   if (item.parent_id === null || item.space_kind === SpaceKind.BUDGET) return;
-  const { icon, google_description: googleDescription } = item;
+  const { title, icon, google_description: googleDescription } = item;
   const values = {
+    title,
     task: item.task !== 0,
     icon,
     googleDescription,
     when: whenMessage(whenOf(item)),
   };
-  if (!turnsIntoText(values, holds)) return;
+  if (!turnsIntoText(values, holds) || (isHabit(item) && title !== "")) return;
   if (item.title === "") {
     write(act, "items", id, setAtOf(item), {
       deleted_at: act.now,
@@ -308,10 +319,17 @@ function notSpace(item: StoredItem | null): StoredItem | null {
   return item;
 }
 
-function taskFor(act: Act, id: string): StoredItem | null {
+function tickableFor(act: Act, id: string): StoredItem | null {
   const item = itemFor(act, id);
-  if (item && item.task === 0) refuse("Only a task can be ticked.");
+  if (item && item.task === 0 && !isHabit(item)) refuse("Only a task can be ticked.");
   return item;
+}
+
+function refuseNotDayDone({ occurrence, today }: ItemTick): void {
+  if (!isIsoDate(occurrence) || !isIsoDate(today)) {
+    refuse("A habit is ticked for a day, so a tick must say which, and today.");
+  }
+  if (occurrence > today) refuse("A habit can't be ticked for a day that's still to come.");
 }
 
 function whenMessage(when: WhenValue | null): When | undefined {

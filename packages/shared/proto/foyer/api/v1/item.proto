@@ -22,13 +22,15 @@ service ItemService {
   rpc Set(ItemServiceSetRequest) returns (ItemServiceSetResponse);
   // Skips one date of something that repeats.
   rpc Skip(SkipRequest) returns (SkipResponse);
-  // Ticks tasks, or bills paid by hand. One that repeats goes on to its next date.
+  // Ticks tasks, or bills paid by hand. One that repeats goes on to its next date. Ticks habits too,
+  // which are done for a day.
   rpc Tick(TickRequest) returns (TickResponse);
   // Takes back ticks, whoever made them.
   rpc Untick(UntickRequest) returns (UntickResponse);
   // Moves items, with everything inside them, to a place in a document.
   rpc Move(ItemServiceMoveRequest) returns (ItemServiceMoveResponse);
-  // Deletes items, with everything inside them. Refused while someone is writing in any of it.
+  // Deletes items, with everything inside them. Refused while someone is writing in any of it, and for
+  // a habit, which HabitService deletes.
   rpc Delete(ItemServiceDeleteRequest) returns (ItemServiceDeleteResponse);
 }
 
@@ -165,7 +167,8 @@ message TickRequest {
   // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
-  // For tasks that repeat, a day they're on, or empty for the date they're on now.
+  // For tasks that repeat, a day they're on, or empty for the date they're on now. For habits, a day
+  // up to today, or empty for today.
   string only = 3;
 }
 
@@ -179,7 +182,8 @@ message UntickRequest {
   // The action's id, as Action says.
   string action_id = 1;
   repeated string ids = 2;
-  // For tasks that repeat, the day that was ticked, or empty for the last one that was.
+  // For tasks that repeat, the day that was ticked, or empty for the last one that was. For habits,
+  // the day, or empty for today.
   string only = 3;
 }
 

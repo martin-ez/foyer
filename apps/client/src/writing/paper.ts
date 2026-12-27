@@ -21,8 +21,12 @@ export type SendingPlace = { id: string; name: string; hue: Hue; icon?: ItemIcon
 export type MovedRows = { ids: string[]; changes: ChangeValue[]; into: string | null };
 
 /** What writing and moving rows do on a page whose rows aren't like those of other documents, such
- *  as one of the Budget's. Nothing from elsewhere goes on it. */
+ *  as one of the Budget's or someone's Habits. Nothing from elsewhere goes on it. */
 export type ListRules = {
+  /** Whether the page can change while the household can't be reached. */
+  changesOffline: boolean;
+  /** Whether only a row someone just added is typed in where it is. */
+  typesOnlyNew: boolean;
   /** Starts a row at the end of the page. */
   atEnd: (view: HouseholdView) => Written | null;
   /** Starts a row right after another. */
@@ -35,7 +39,7 @@ export type ListRules = {
   land: (view: HouseholdView, ids: readonly string[], after: string | null) => MovedRows | null;
   /** Moves rows past the row above them, or below. */
   step: (view: HouseholdView, ids: readonly string[], way: "up" | "down") => MovedRows | null;
-  /** Where rows of the page can be sent. */
+  /** Where rows of the page can be sent, or none when they stay on it. */
   places: readonly SendingPlace[];
   /** Sends rows to one of those places. */
   send: (view: HouseholdView, ids: readonly string[], placeId: string) => MovedRows | null;
@@ -45,7 +49,7 @@ export type ListRules = {
 export class Paper {
   /** The item the page is of, or the place, when it lists what's on a day. */
   readonly id: string;
-  /** What the page goes by where someone is: the item's id, or "inbox". */
+  /** What the page goes by where someone is: the item's id, or that of a place, such as "inbox". */
   readonly pageId: string;
   /** The day whose things the page lists, or null on an item's own page. */
   readonly day: string | null;

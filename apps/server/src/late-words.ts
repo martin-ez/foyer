@@ -4,6 +4,7 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { type Act, first, insert, refuse, refuseFor } from "./act";
 import {
+  isHabits,
   positionIn,
   refuseUsedId,
   type StoredItem,
@@ -83,7 +84,7 @@ function under(act: Act, thing: StoredItem | StoredLine): Place | null {
     return { ...place, kind: thing.kind, budget_kind: thing.budget_kind };
   }
   const isPlan = document.parent_id === null && document.space_kind === SpaceKind.BUDGET;
-  return isPlan ? null : place;
+  return isPlan || isHabits(document) ? null : place;
 }
 
 function textIn(item: StoredItem) {

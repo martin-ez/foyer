@@ -1,6 +1,7 @@
 import { type Client, createClient } from "@connectrpc/connect";
 import { BudgetService } from "@foyer/shared/gen/foyer/api/v1/budget_pb";
 import type { Row } from "@foyer/shared/gen/foyer/api/v1/document_pb";
+import { HabitService } from "@foyer/shared/gen/foyer/api/v1/habit_pb";
 import { HistoryService } from "@foyer/shared/gen/foyer/api/v1/history_pb";
 import { HouseholdService } from "@foyer/shared/gen/foyer/api/v1/household_pb";
 import { ItemService } from "@foyer/shared/gen/foyer/api/v1/item_pb";
@@ -22,6 +23,7 @@ export type Program = {
   spaces: Client<typeof SpaceService>;
   history: Client<typeof HistoryService>;
   budget: Client<typeof BudgetService>;
+  habits: Client<typeof HabitService>;
   household: Client<typeof HouseholdService>;
 };
 
@@ -48,6 +50,7 @@ export async function connect({ token }: SignedIn): Promise<Program> {
     spaces: createClient(SpaceService, transport),
     history: createClient(HistoryService, transport),
     budget: createClient(BudgetService, transport),
+    habits: createClient(HabitService, transport),
     household: createClient(HouseholdService, transport),
   };
 }

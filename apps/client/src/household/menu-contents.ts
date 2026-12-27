@@ -1,4 +1,4 @@
-import { onToday } from "@foyer/shared";
+import { canBeTicked, onToday } from "@foyer/shared";
 import type { MenuContents } from "../frame/library";
 import { clock } from "./clock";
 import { hueOf, iconOfSpace, spaceName } from "./item-facts";
@@ -22,9 +22,10 @@ export function menuContentsIn({
         stays: title === "",
       }));
   return {
-    leftToday: onToday(now, at).filter(({ item, tick }) => item.task && !tick).length,
+    leftToday: onToday(now, at).filter(({ item, tick }) => canBeTicked(item) && !tick).length,
     inInbox: toSort(now, at).length,
     hasBudget: now.budget !== undefined,
+    hasHabits: now.habits !== undefined,
     shared: spacesSeenBy(true),
     mine: spacesSeenBy(false),
     archived: now.everySpace

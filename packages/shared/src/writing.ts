@@ -55,8 +55,8 @@ export function holdsWords({ kind }: Pick<Line, "kind">): boolean {
 }
 
 /** Turns a row of a document into another kind, keeping its words and its place. Only an item that
- *  holds nothing can turn into a line, so it gives null for any other. A row without words is made
- *  again, under the id this gives. */
+ *  holds nothing can turn into a line, so it gives null for any other, and for a habit. A row without
+ *  words is made again, under the id this gives. */
 export function turnRow(
   { id: parentId, rows }: DocumentRows,
   row: DocumentRow,
@@ -70,6 +70,7 @@ export function turnRow(
     if (row.line.kind === kind) return { id, changes: [] };
     return { id, changes: [change({ case: "lineSetKind", value: { lineId: id, kind } })] };
   }
+  if (row.item.habit) return null;
   if (kind === "task") return { id, changes: row.item.task ? [] : [setsTask(id, true)] };
   if (!turnsIntoText({ ...row.item, task: false }, holds)) return null;
   if (row.item.title === "") {

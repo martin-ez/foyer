@@ -2,6 +2,7 @@ import { isIsoDate, plainText } from "@foyer/shared";
 import { budgetPageId, everyKind, factsOfKind, kindAt } from "../budget/kinds";
 import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
+import { habitsPageId } from "../habits/habits-paper";
 import { OverAll, Tools } from "../moving/tools";
 import type { KnownApps } from "../settings/connected-apps";
 import { connectedApps } from "../settings/connected-apps-of-household";
@@ -16,7 +17,7 @@ import { FoundRow } from "./found-row";
 import type { Household } from "./household";
 import { useRead } from "./household-context";
 import { HouseholdPage } from "./household-page";
-import { hueOf, linkedName } from "./item-facts";
+import { hueOfItem, linkedName } from "./item-facts";
 import { findByMeaning } from "./meaning-of-household";
 import { menuContentsIn } from "./menu-contents";
 import type { OpenedLately } from "./opened-lately";
@@ -32,6 +33,7 @@ const places: Record<string, PageFacts> = {
   today: { name: "Today", hue: "today", seed: "today", kind: "place" },
   inbox: { name: "Inbox", hue: "inbox", seed: "inbox", kind: "place" },
   budget: { name: "Budget", hue: "ochre", seed: budgetPageId, kind: "place" },
+  [habitsPageId]: { name: "Habits", hue: "habits", seed: habitsPageId, kind: "place" },
 };
 
 /** The library without what writes in it. */
@@ -106,13 +108,14 @@ function factsOf(view: HouseholdView, id: string): PageFacts | null {
   }
   const item = view.item(id);
   if (!item || view.wayTo(id) === null) return null;
-  const hue = item.budget ? factsOfKind(item.budget.kind).hue : hueOf(view, item.spaceId);
+  const hue = item.budget ? factsOfKind(item.budget.kind).hue : hueOfItem(view, item);
   const kind = item.space ? "place" : "item";
   return { name: linkedName(view, id), hue, seed: id, kind };
 }
 
 function wayTo(view: HouseholdView, id: string): Trail | null {
   if (id === budgetPageId || kindAt(id)) return view.budget ? wayInBudget(view, id) : null;
+  if (id === habitsPageId && !view.habits) return null;
   if (id in places || id === "calendar") return [{ id, way: "place" }];
   if (isIsoDate(id)) {
     return [
@@ -123,8 +126,13 @@ function wayTo(view: HouseholdView, id: string): Trail | null {
   const [root, ...above] = view.wayTo(id) ?? [];
   if (root === undefined) return null;
   if (root === view.budget?.id) return wayInBudget(view, above[0] ?? budgetPageId);
-  const place: Step = { id: root === view.inbox?.id ? "inbox" : root, way: "place" };
+  const place: Step = { id: placeOf(view, root), way: "place" };
   return [place, ...above.map((each): Step => ({ id: each, way: "row" }))];
+}
+
+function placeOf(view: HouseholdView, spaceId: string): string {
+  if (spaceId === view.inbox?.id) return "inbox";
+  return spaceId === view.habits?.id ? habitsPageId : spaceId;
 }
 
 function wayInBudget({ rows }: HouseholdView, id: string): Trail {
