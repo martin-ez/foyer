@@ -335,6 +335,28 @@ test("a household that has nothing yet says what goes in each place", async ({
   }
 });
 
+test("an Inbox where all that's left is done says it's all sorted", { tag: oneViewport }, async ({
+  page,
+}) => {
+  await signIn(page, member);
+  await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+  await goTo(page, "Inbox");
+  await page.getByRole("button", { name: "Write at the end" }).click();
+  await page.keyboard.type("Post the parcel");
+  await page.keyboard.press("Escape");
+  const allSorted = page.getByText(/^All sorted/);
+  await expect(allSorted).toBeHidden();
+  await page.getByRole("button", { name: "Tick Post the parcel" }).click();
+
+  const line = page.getByRole("button", { name: "1 done, hidden · Show" });
+  await expect(line).toBeVisible({ timeout: 10_000 });
+  await expect(allSorted).toBeVisible();
+
+  await line.click();
+  await expect(page.getByRole("button", { name: "Untick Post the parcel" })).toBeVisible();
+  await expect(allSorted).toBeHidden();
+});
+
 async function paintOf(page: Page) {
   await untilPainted(page);
   return page.evaluate(() =>
