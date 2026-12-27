@@ -4,9 +4,9 @@ import { Store } from "../frame/store";
  *  for today. */
 export const quiltDay = new Store<string | null>(null);
 
-/** Shows a day of the quilt, or for null, today. */
-export function showQuiltDay(day: string | null, today: string) {
-  quiltDay.set(day === today ? null : day);
+/** Shows a day of the quilt, or without one, today. */
+export function showQuiltDay(day?: string, today?: string) {
+  quiltDay.set(day === undefined || day === today ? null : day);
 }
 
 /** How far the quilt is scrolled from its last week, in points, for as long as the app is open. */

@@ -1,0 +1,186 @@
+import { memo, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
+import { stylesFrom } from "../design/design";
+import { HabitMark } from "../design/habit-mark";
+import { Picture } from "../design/picture";
+import { RollingNumber } from "../design/rolling-number";
+import { useWidestWord, WholeWords } from "../design/whole-words";
+import { Words } from "../design/words";
+import { useFrame } from "../frame/frame-context";
+import { useClock } from "../household/clock";
+import { useHousehold, useRead, useView } from "../household/household-context";
+import { itemFacts } from "../household/item-facts";
+import { useEditor, useOn } from "../writing/editor-context";
+import { DatedRow } from "../writing/row";
+import { useRowParts } from "../writing/row-pieces";
+import { RowPlace, type RowViews } from "../writing/row-place";
+import { type HabitFacts, habitFacts, numberOf } from "./habit-facts";
+import type { HabitsPaper } from "./habits-paper";
+
+/** A habit in the list of someone's Habits, with how many days or weeks in a row they did it. All of
+ *  it ticks the habit for today, but for the arrow, which opens its page. */
+export const HabitRow = memo(function HabitRow({ paper, id }: { paper: HabitsPaper; id: string }) {
+  const { today } = useClock();
+  const at = { paper, id, parentId: paper.id, isTitle: false };
+  const isOn = useOn(at) !== null;
+  const facts = useView((view) => habitFacts(view, id, { day: today, today }));
+  const number = useView((view) => numberOf(view, id, today));
+  const writer = useRead(useHousehold().writers, (all) => all.get(id) ?? null);
+  const parts = useRowParts(id);
+  if (!facts) return null;
+  if (isOn) return <TypedRow paper={paper} id={id} />;
+  const inRow = number ? `, ${number.number} ${number.unit} in a row` : "";
+  return (
+    <RowPlace at={at} parts={parts} writer={writer}>
+      <TickedRow
+        facts={{ ...facts, name: writer?.typed?.text ?? facts.name }}
+        day={today}
+        parts={parts}
+        says={inRow}
+      >
+        {number ? <InRow {...number} /> : null}
+      </TickedRow>
+    </RowPlace>
+  );
+});
+
+/** A habit someone did on another day than today, which it unticks. One they deleted since says when
+ *  that was. */
+export const DoneRow = memo(function DoneRow({ id, day }: { id: string; day: string }) {
+  const { today } = useClock();
+  const styles = useStyles();
+  const facts = useView((view) => habitFacts(view, id, { day, today }));
+  const parts = useRowParts(id);
+  if (!facts) return null;
+  const { deletedIn } = facts;
+  return (
+    <View ref={parts.row}>
+      <TickedRow
+        facts={facts}
+        day={day}
+        parts={parts}
+        says={deletedIn ? `, deleted in ${deletedIn}` : ""}
+      >
+        {deletedIn ? (
+          <Words kind="habitUnit" tone="label" style={styles.deleted}>
+            {`Deleted in\n${deletedIn}`}
+          </Words>
+        ) : null}
+      </TickedRow>
+    </View>
+  );
+});
+
+function TickedRow({
+  facts,
+  day,
+  parts,
+  says,
+  children,
+}: {
+  facts: HabitFacts;
+  day: string;
+  parts: RowViews;
+  /** What screen readers say after its name. */
+  says: string;
+  /** What's between its name and the arrow. */
+  children: ReactNode;
+}) {
+  const editor = useEditor();
+  const household = useHousehold();
+  const { open, prepare } = useFrame();
+  const styles = useStyles();
+  const { id, icon, hue, tickedBy } = facts;
+  const name = facts.name || "No name";
+  const isDone = tickedBy !== null;
+  const widest = useWidestWord(name, "item");
+  return (
+    <View style={styles.row}>
+      <Pressable
+        role="button"
+        aria-label={`${isDone ? "Untick" : "Tick"} ${name}${says}`}
+        onPress={() => editor.tick(id, day, !isDone)}
+        style={styles.ticks}
+      >
+        <HabitMark
+          ref={parts.mark}
+          id={id}
+          icon={icon}
+          hue={hue}
+          tickedBy={isDone ? household.penOf(tickedBy) : null}
+        />
+        <WholeWords words={name} kind="item" style={[styles.name, { flexBasis: widest }]}>
+          {(shown) => (
+            <Words ref={parts.name} kind="item">
+              {shown}
+            </Words>
+          )}
+        </WholeWords>
+        {children}
+      </Pressable>
+      <Pressable
+        ref={parts.opens}
+        role="button"
+        aria-label={`Open ${name}`}
+        onPressIn={() => prepare(id, "row")}
+        onPress={() => open(id, "row")}
+        style={styles.arrow}
+      >
+        <Picture icon="open" size={20} line="icon" tone="strong" />
+      </Pressable>
+    </View>
+  );
+}
+
+function InRow({ number, unit }: { number: number; unit: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.count}>
+      <RollingNumber number={number} kind="habitCount" />
+      <Words kind="habitUnit" style={styles.unit}>
+        {unit}
+      </Words>
+    </View>
+  );
+}
+
+function TypedRow({ paper, id }: { paper: HabitsPaper; id: string }) {
+  const clock = useClock();
+  const facts = useView((view) => {
+    const item = view.item(id);
+    if (!item) return null;
+    const ring = { mark: { kind: "ring" } as const, task: true };
+    return { ...itemFacts(view, item, { clock, since: paper.since }), ...ring };
+  });
+  if (!facts) return null;
+  const inList = { place: id, parentId: paper.id, isToCome: false };
+  return <DatedRow paper={paper} item={{ ...facts, ...inList }} />;
+}
+
+const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
+  row: { flexDirection: "row", alignItems: "center", minHeight: sizes.habit },
+  ticks: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: sizes.habit,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    alignContent: "center",
+    columnGap: spacing.mark,
+    paddingLeft: spacing.page,
+  },
+  name: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  count: { flexDirection: "row", alignItems: "center", gap: grow(7), marginLeft: "auto" },
+  unit: { minWidth: grow(40) },
+  deleted: { marginLeft: "auto", textAlign: "right" },
+  arrow: {
+    width: sizes.touch,
+    height: sizes.touch,
+    marginLeft: spacing.close,
+    marginRight: spacing.beside,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: sizes.touch,
+  },
+}));

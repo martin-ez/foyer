@@ -163,7 +163,7 @@ function ItemOf({
   const hasArrow = on !== null || usesMouse();
   const openThis = () => (on ? editor.open(on, place) : openAlone());
   const isTurning = useIsTurning(on);
-  const hint = item.task ? "What needs doing?" : "What is it?";
+  const hint = item.habit ? habitHint : item.task ? "What needs doing?" : "What is it?";
   return (
     <RowPlace
       at={at}
@@ -209,7 +209,7 @@ function ItemOf({
                     at={at}
                     shown={name}
                     kind="item"
-                    label={item.task ? "Task" : "Name"}
+                    label={item.habit ? "Habit" : item.task ? "Task" : "Name"}
                   />
                 ) : null}
               </>
@@ -377,6 +377,9 @@ function AddPicture() {
     </Pressable>
   );
 }
+
+/** What a habit says in place of a name while there's none. */
+export const habitHint = "What would you like to do often?";
 
 const moreHint = "Write, or / for more";
 

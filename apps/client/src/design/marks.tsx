@@ -3,6 +3,7 @@ import { type HostInstance, StyleSheet, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Circle, Drawing, Letters, Path, Rect } from "./drawing";
+import { icons } from "./icons";
 import { type ItemIcon, itemIcons } from "./item-icons";
 import type { Mark } from "./mark";
 import { type Motion, useMotionTo } from "./motion";
@@ -77,7 +78,7 @@ export function ItemMark({
 }
 
 function outlineOf(mark: Extract<Mark, { kind: "icon" | "habit" }>): string {
-  return mark.kind === "icon" ? itemIcons[mark.icon].outline : habitCheck;
+  return mark.kind === "icon" ? itemIcons[mark.icon].outline : icons.habitCheck;
 }
 
 /** The ring of a task as small as in a block of the calendar, with the tick of whoever `tickedBy`
@@ -242,7 +243,6 @@ export const KindSquare = memo(function KindSquare({
   return <View style={[styles.square, side, { backgroundColor: colours.hues[hue].own }]} />;
 });
 
-const habitCheck = "M4.5 12.5l5 5 10-11";
 const turnsOver = { turn: track(0, 180) };
 const largePictures = 1.2;
 const smallLeaf = 0.86;

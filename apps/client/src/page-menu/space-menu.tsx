@@ -89,7 +89,10 @@ function OfSpace({ spaceId, close }: { spaceId: string; close: () => void }) {
       {part === "colour" ? (
         <MenuPart title="Colour" onBack={goBack}>
           <MenuList>
-            <ColourChoices spaceId={spaceId} colour={hue} />
+            <ColourChoices
+              colour={hue}
+              onPick={(colour) => editor.setSpaceColour(spaceId, colour)}
+            />
           </MenuList>
         </MenuPart>
       ) : null}

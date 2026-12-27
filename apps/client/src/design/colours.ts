@@ -191,6 +191,15 @@ export function coloursIn(dark: boolean): Colours {
   return { ...plain, hues, pens: eachOf(pens, pick) };
 }
 
+/** The colour of a habit's piece in the quilt, richer the deeper it is, from 0 to 1, or pale for null
+ *  beside a habit that stands out. */
+export function quiltColour({ paper, hues }: Colours, hue: Hue, depth: number | null): string {
+  const share = depth === null ? 0.17 : 0.42 + (0.5 * Math.round(depth * quiltSteps)) / quiltSteps;
+  return mixed(paper, hues[hue].own, share);
+}
+
+const quiltSteps = 12;
+
 /** The colour the watercolour of `hue` is mixed from, which is the same in the dark. */
 export function pigmentOf(hue: Hue): string {
   return paints[hue][0];

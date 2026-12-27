@@ -30,6 +30,8 @@ export const icons = {
   putInside: "M21 12H11M21 18H11M21 6H11M3 8l4 4-4 4",
   takeOut: "M21 12H11M21 18H11M21 6H11M7 8l-4 4 4 4",
   check: "M6.5 11.5l3.2 3.4L15.8 7.5",
+  habitCheck: "M4.5 12.5l5 5 10-11",
+  habitDone: "M4 13l5 6L21 4",
   pencil: "M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.800 6.700l3.500 3.500",
   close: "M6 6l12 12M18 6L6 18",
   amount:

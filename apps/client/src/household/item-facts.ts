@@ -35,6 +35,7 @@ export type ItemFacts = {
   mark: Mark;
   /** Whether it can be ticked where it's shown, as a task can. A habit can on its days. */
   task: boolean;
+  habit: boolean;
   /** The member who ticked it, or null while it's open. */
   tickedBy: string | null;
   /** The occurrence it shows, which a tick is for. */
@@ -129,6 +130,7 @@ function unchangingFacts(view: HouseholdView, item: Item) {
     id: item.id,
     name: item.title,
     hue: hueOfItem(view, item),
+    habit: item.habit !== undefined,
     amount: amountOf(view, item),
     inside,
   };

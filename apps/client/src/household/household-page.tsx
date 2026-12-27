@@ -13,6 +13,9 @@ import { useColumn } from "../frame/column";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
 import { ItemPage, PlacePage } from "../frame/paper-page";
+import { HabitPage } from "../habits/habit-page";
+import { HabitsPage } from "../habits/habits-page";
+import { habitsPageId } from "../habits/habits-paper";
 import { SortAll } from "../moving/sort-all";
 import { ItemMenu } from "../page-menu/item-menu";
 import { SpaceMenu } from "../page-menu/space-menu";
@@ -39,7 +42,7 @@ import { repeatWords } from "./repeat-words";
 import { TodayPage } from "./today-page";
 
 /** The page `id` of the household: a place everyone has, a day of the calendar, one of the Budget's
- *  or of Foyer's own, a space, or an item. */
+ *  or of Foyer's own, a space, or an item, such as a habit. */
 export function HouseholdPage({ id }: { id: string }) {
   const inboxId = useView((view) => view.inbox?.id ?? null);
   const isBeside = useColumn() !== null;
@@ -57,6 +60,7 @@ export function HouseholdPage({ id }: { id: string }) {
   const connectionId = connectionAt(id);
   if (connectionId !== null) return <ConnectionPage connectionId={connectionId} />;
   if (id === budgetPageId || kindAt(id)) return <PageOfBudget id={id} />;
+  if (id === habitsPageId) return <PageOfHabits />;
   const itemId = id === "inbox" ? inboxId : id;
   return itemId === null ? null : <PageOfItem key={itemId} itemId={itemId} pageId={id} />;
 }
@@ -68,6 +72,11 @@ function PageOfBudget({ id }: { id: string }) {
   return kind ? <KindPage budgetId={budgetId} kind={kind} /> : <BudgetPage budgetId={budgetId} />;
 }
 
+function PageOfHabits() {
+  const habitsId = useView((view) => view.habits?.id ?? null);
+  return habitsId === null ? null : <HabitsPage habitsId={habitsId} />;
+}
+
 function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
   const [paper] = useState(() => new Paper(itemId, pageId));
   const found = useView((view) => {
@@ -75,6 +84,7 @@ function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
     const heading = view.rows.line.get(itemId);
     if (heading?.budgetKind) return { is: "heading", budgetId: heading.parentId } as const;
     if (item?.budget) return { is: "budgetItem" } as const;
+    if (item?.habit) return { is: "habit" } as const;
     return item ? ({ is: item.space ? "space" : "item" } as const) : null;
   });
   const last = useRef(found);
@@ -84,6 +94,8 @@ function PageOfItem({ itemId, pageId }: { itemId: string; pageId: string }) {
       return <HeadingPage budgetId={last.current.budgetId} id={itemId} />;
     case "budgetItem":
       return <BudgetItemPage id={itemId} />;
+    case "habit":
+      return <HabitPage paper={paper} />;
     case "space":
       return <SpacePage paper={paper} />;
     default:
