@@ -5,10 +5,9 @@ package foyer.api.v1;
 import "foyer/api/v1/action.proto";
 import "foyer/api/v1/document.proto";
 
-// Works with the member's habits, which only they ever see. Calls take a connection's key, fail as
-// AuthService says and make changes as Action says. A habit is an item too, so ItemService opens,
-// renames, dates, moves and ticks it. The daily puzzle is the one that nothing changes: solving it in
-// the app is what ticks it.
+// Works with the member's habits, which only they see. Calls take a connection's key, fail as
+// AuthService says and make changes as Action says. ItemService opens, renames, dates, moves and
+// ticks habits, but not the daily puzzle, which only solving it in the app ticks.
 service HabitService {
   // Returns the member's habits: their daily puzzle, then the others in their own order.
   rpc List(HabitServiceListRequest) returns (HabitServiceListResponse);

@@ -29,7 +29,6 @@ const ranges = [
   [400, 750],
 ] as const;
 
-/** The puzzles of two weeks, which every device has to make the same. */
 const pinned = [
   ["2026-12-28", '{"n":3,"e":"><AB><BA><CC","s":"010011211"}'],
   ["2026-12-29", '{"n":3,"e":"BB><CAA><><C","s":"001002122","pin":3}'],
@@ -116,8 +115,6 @@ function expectTwoBeads({ beads }: Extract<Twist, { is: "beads" }>) {
   expect(new Set(beads.map(({ yarn }) => yarn)).size).toBe(2);
 }
 
-/** Tries every way to slide three times: how many there are, how many solve the puzzle, and the
- *  fewest slides that do. */
 function triedAll(puzzle: Puzzle): { ways: number; solving: number; fewest: number } {
   const solved = new Map<string, boolean>();
   let [ways, solving, fewest] = [0, 0, Number.POSITIVE_INFINITY];

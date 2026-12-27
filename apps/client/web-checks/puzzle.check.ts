@@ -16,6 +16,8 @@ const wednesday = "2026-12-30";
 const thursday = "2026-12-31";
 const friday = "2027-01-01";
 
+const aComputers = { width: 1440, height: 900 };
+
 test.beforeEach(async ({ page }) => {
   test.setTimeout(bundleBuildTimeout + 60_000);
   await page.clock.install({ time: `${wednesday}T10:00:00` });
@@ -71,7 +73,7 @@ test("the puzzle is explained once, played, left halfway, and ticked by solving 
 });
 
 test(
-  "the next day has another puzzle, which the keys solve offline, and explains only a new twist",
+  "the next day has another puzzle, solved offline with the keys, and one still open at midnight stays",
   {
     tag: oneViewport,
   },
@@ -102,18 +104,26 @@ test(
     await next.close();
 
     const later = await context.newPage();
+    await later.setViewportSize(aComputers);
     await later.clock.install({ time: `${friday}T10:00:00` });
     await later.goto("/puzzle");
     await expect(titleOf(later, "Daily puzzle")).toBeVisible();
-    await expect(later.getByRole("heading", { level: 2 })).toHaveCount(1);
+    await expect(later.getByRole("heading", { name: "Tied together" })).toBeVisible();
+    await expect(later.getByRole("heading", { name: "Slide a row or a column" })).toBeHidden();
     await saveScreenshot(later, testInfo, "puzzle-new-twist");
     await later.getByRole("button", { name: "Start" }).click();
     await expect(boardOf(later)).toBeVisible();
-    for (const slide of solutionOf(friday)) await slideWithMouse(later, slide);
-    await expectSolved(later);
-    await later.goto("/habits");
+    const [slid, ...left] = solutionOf(friday);
+    if (!slid) throw new Error("The puzzle needs slides");
+    await slideWithMouse(later, slid);
+    const beforeMidnight = await saidOf(later);
+    await later.clock.fastForward("15:00:00");
+    expect(await saidOf(later)).toEqual(beforeMidnight);
+    for (const slide of left) await slideWithMouse(later, slide);
+    await expectSolved(later, "There’s a new one today.");
+    await backToHabits(later);
     await expect(
-      later.getByRole("button", { name: "Open Daily puzzle, solved, 2 days in a row" }),
+      later.getByRole("button", { name: "Open Daily puzzle, not solved yet, 2 days in a row" }),
     ).toBeVisible();
   },
 );
@@ -137,9 +147,9 @@ async function saidOf(page: Page): Promise<(string | null)[]> {
   return Promise.all(squares.map((square) => square.getAttribute("aria-label")));
 }
 
-async function expectSolved(page: Page) {
+async function expectSolved(page: Page, saysNext = "There’s a new one tomorrow.") {
   await expect(page.getByText("Untangled in 3 slides, the fewest possible").last()).toBeVisible();
-  await expect(page.getByText("There’s a new one tomorrow.")).toBeVisible();
+  await expect(page.getByText(saysNext)).toBeVisible();
   await expect(page.getByRole("img", { name: "The puzzle, untangled" })).toBeVisible();
   await expect(boardOf(page)).toBeHidden();
   await untilNothingMoves(page);

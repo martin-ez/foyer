@@ -17,10 +17,9 @@ message Item {
   string parent_id = 2;
   // The space it's in, at the top of the items it's under. A space's is its own id.
   string space_id = 3;
-  // Where it is among the lines and items beside it, which sort together by position, then by id.
-  // Made of 0-9, A-Z and a-z, never ending in 0, and compared character by character. Empty for a
-  // space, for something with a date that belongs to its document without being a row in it, and for
-  // the daily puzzle, which is always first.
+  // Where it is among the lines and items beside it, by position, then by id: 0-9, A-Z and a-z, never
+  // ending in 0, compared character by character. Empty for a space, for what has a date and is no row
+  // in its document, and for the daily puzzle, which is always first.
   string position = 4;
   // Plain text, trimmed, and at most 500 Unicode code points. It can be empty. An Inbox, Habits,
   // the Budget and the daily puzzle have none, and devices name them.

@@ -87,14 +87,16 @@ export class SlidingBoard {
     this.shown.set({ ...now, squares, moving: { ...moving, by: nearest } });
   }
 
-  /** Lets go of what's held, which settles on its nearest place, and says whether that's a slide. */
+  /** Lets go of what's held, which settles on its nearest place, and says whether that's a slide. All
+   *  the way round isn't, as it changes nothing. */
   letGo(): boolean {
     const { moving, slides } = this.shown.get();
     if (!moving) return false;
     const { by } = moving;
-    if (by === 0) this.#settle(moving, 0, slides, paces.slide);
-    else this.#settle(moving, by, this.#withSlide(moving, by));
-    return by !== 0;
+    const isSlide = by % this.puzzle.size !== 0;
+    if (isSlide) this.#settle(moving, by, this.#withSlide(moving, by));
+    else this.#settle(moving, by, slides, paces.slide);
+    return isSlide;
   }
 
   /** Lets go of what's held where it was. */

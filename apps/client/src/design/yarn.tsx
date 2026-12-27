@@ -41,15 +41,13 @@ const pieces = [
   ["M50 0A50 50 0 0 0 100 50", "M0 50A50 50 0 0 1 50 100"],
 ] as const;
 
-/** The same pieces, a little longer, so that no paper shows where one square's meet the next one's. */
-const reaching = [
+const pastTheEdges = [
   ["M50 -.6V100.6", "M-.6 50H100.6"],
   ["M50 -.6V0A50 50 0 0 1 0 50H-.6", "M100.6 50H100A50 50 0 0 0 50 100V100.6"],
   ["M50 -.6V0A50 50 0 0 0 100 50H100.6", "M-.6 50H0A50 50 0 0 1 50 100V100.6"],
 ] as const;
 
-/** What shows of a square beside the yarn on top where two pieces cross, as long as the square is. */
-const besideTop = "M50 2.5V97.5";
+const besideTopPiece = "M50 2.5V97.5";
 
 /** What a square has on it: how its two pieces of yarn lie, as `Puzzle.squares` says, and which piece
  *  is the first, which passes over the other. */
@@ -61,7 +59,7 @@ export function YarnPiece({ kind, piece, yarn, on }: PieceOfYarn & { on?: Square
   return (
     <Strand
       outline={pieces[kind][piece]}
-      reaching={reaching[kind][piece]}
+      reaching={pastTheEdges[kind][piece]}
       yarn={yarn}
       on={kind === 0 && piece === 0 ? (on ?? null) : null}
     />
@@ -100,7 +98,7 @@ function Strand({
   return (
     <>
       {on ? (
-        <Path d={besideTop} stroke={colours[on]} strokeWidth={27} strokeLinecap="butt" />
+        <Path d={besideTopPiece} stroke={colours[on]} strokeWidth={27} strokeLinecap="butt" />
       ) : null}
       <Path d={whole} stroke={colour} strokeWidth={19} strokeLinecap="butt" />
       <Path

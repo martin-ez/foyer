@@ -18,8 +18,9 @@ import { type MovedLook, track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { ItemDab } from "../design/paint";
 import { Picture } from "../design/picture";
+import { movesAreInstant } from "../design/reduced-motion";
 import { keepStill } from "../design/still-screen";
-import { paces, puzzleBoard, puzzleColumns } from "../design/tokens";
+import { type Pace, paces, puzzleBoard, puzzleColumns } from "../design/tokens";
 import { fromCorner, onlySpoken } from "../design/views";
 import { Words } from "../design/words";
 import { useOpenThing } from "../frame/open-things";
@@ -50,8 +51,6 @@ export function PuzzlePage() {
   return id === null ? null : <PageOfPuzzle id={id} />;
 }
 
-/** What the page shows: how to play, or only the day's twist, before someone plays, the same again
- *  for whoever asks, the board alone, or the board as it was solved. */
 type Shows = "rules" | "twist" | "help" | "play" | "solved";
 
 const mark: Mark = { kind: "icon", icon: "puzzle" };
@@ -63,7 +62,7 @@ function PageOfPuzzle({ id }: { id: string }) {
   const { size, twist } = puzzleKindOf(day);
   const explaining = useExplaining(id, twist);
   const box = useRef<HostInstance>(null);
-  const glide = useGlide(box);
+  const glide = useGlideToPlace(box);
   const puzzle = usePuzzleOf(day);
   const { game, board, solved, isNew } = useGameOf(id, day, {
     puzzle,
@@ -77,7 +76,7 @@ function PageOfPuzzle({ id }: { id: string }) {
   const room = useBoardRoom(size);
   const styles = useStyles();
   useLayoutEffect(() => glide.to(shows === "solved"), [glide, shows]);
-  useDayAfter(today, () => {
+  useOnNewDay(today, () => {
     if (isSolved) setDay(today);
   });
 
@@ -163,7 +162,6 @@ function PageOfPuzzle({ id }: { id: string }) {
   );
 }
 
-/** What's to be explained before someone plays, once each, and what they ask for again. */
 function useExplaining(id: string, twist: Twist["is"] | null) {
   const household = useHousehold();
   const [isAsked, setAsked] = useState(false);
@@ -186,7 +184,6 @@ function useExplaining(id: string, twist: Twist["is"] | null) {
         : "twist";
   return {
     shows,
-    /** Whether someone just went on from what was explained, to the board. */
     wasLeft,
     ask: () => setAsked(true),
     leave,
@@ -197,8 +194,7 @@ function useExplaining(id: string, twist: Twist["is"] | null) {
   };
 }
 
-/** Moves the board from where someone played it to its place on the page, once it's solved. */
-function useGlide(box: RefObject<HostInstance | null>) {
+function useGlideToPlace(box: RefObject<HostInstance | null>) {
   const parts = use(PagePartsContext);
   const before = useRef<{ lay: DOMRect; hadFocus: boolean } | null>(null);
   return useMemo(
@@ -227,8 +223,7 @@ function useGlide(box: RefObject<HostInstance | null>) {
   );
 }
 
-/** Calls `changed` each time another day has come. */
-function useDayAfter(today: string, changed: () => void) {
+function useOnNewDay(today: string, changed: () => void) {
   const latest = useRef(changed);
   latest.current = changed;
   const before = useRef(today);
@@ -278,8 +273,6 @@ function TakesBack({ game }: { game: PuzzleGame }) {
   );
 }
 
-const comesAfter: MovedLook = { opacity: { at: [0, 0.4, 1], is: [0, 0, 1] } };
-
 function SaysSolved({
   id,
   day,
@@ -289,15 +282,16 @@ function SaysSolved({
   id: string;
   day: string;
   slides: number;
-  /** Whether it was solved just now, for this to come in after the board. */
   isNew: boolean;
 }) {
+  const isBoardInPlace = useIsMoveOver(isNew && !movesAreInstant() ? paces.glide : null);
   const { today } = useClock();
   const styles = useStyles();
   const outlined = useStore(quiltDay) ?? today;
   const wasSolved = useView((view) =>
     view.ticksOf(id).some(({ occurrence }) => occurrence === outlined),
   );
+  if (!isBoardInPlace) return null;
   const said = (
     <>
       <View style={styles.result}>
@@ -319,12 +313,22 @@ function SaysSolved({
     </>
   );
   return isNew ? (
-    <Entering look={comesAfter} pace={paces.told}>
+    <Entering look={comes} pace={paces.told}>
       {said}
     </Entering>
   ) : (
     <View>{said}</View>
   );
+}
+
+function useIsMoveOver(pace: Pace | null): boolean {
+  const [isOver, setOver] = useState(pace === null);
+  useEffect(() => {
+    if (isOver || !pace) return;
+    const timer = setTimeout(() => setOver(true), pace.duration);
+    return () => clearTimeout(timer);
+  }, [isOver, pace]);
+  return isOver;
 }
 
 const useStyles = stylesFrom(({ beside, edges, grow, spacing }) => ({

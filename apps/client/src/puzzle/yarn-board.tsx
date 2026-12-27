@@ -57,7 +57,7 @@ export function YarnBoard({
   return (
     <>
       <OverBoard layout={layout}>
-        <Squares puzzle={puzzle} layout={layout} kinds={kinds.join()} />
+        <Squares puzzle={puzzle} layout={layout} kindsByComma={kinds.join()} />
       </OverBoard>
       {isSolved ? (
         <>
@@ -137,7 +137,7 @@ export function EmptyBoard({ layout }: { layout: BoardLayout }) {
     .join();
   return (
     <OverBoard layout={layout}>
-      <Squares puzzle={puzzle} layout={layout} kinds={kinds} />
+      <Squares puzzle={puzzle} layout={layout} kindsByComma={kinds} />
     </OverBoard>
   );
 }
@@ -159,14 +159,13 @@ function OverBoard({ layout, children }: { layout: BoardLayout; children: ReactN
 const Squares = memo(function Squares({
   puzzle,
   layout,
-  kinds,
+  kindsByComma,
 }: {
   puzzle: Pick<Puzzle, "size">;
   layout: BoardLayout;
-  /** What each lies on, one after another, with commas between. */
-  kinds: string;
+  kindsByComma: string;
 }) {
-  const each = kinds.split(",") as SquareKind[];
+  const each = kindsByComma.split(",") as SquareKind[];
   return squaresOf(puzzle).map((square) => (
     <PuzzleSquare key={square} at={drawnAt(layout, square)} kind={each[square] ?? "square"} />
   ));

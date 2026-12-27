@@ -27,7 +27,7 @@ export class MadePuzzles {
   constructor(kept: Kept<Record<string, string>>) {
     this.#kept = kept;
     const read = Object.entries(kept.read() ?? {}).flatMap(([day, written]): [string, Puzzle][] => {
-      const puzzle = readPuzzleOf(day, written);
+      const puzzle = readIfOfDay(day, written);
       return puzzle ? [[day, puzzle]] : [];
     });
     this.byDay = new Store<ReadonlyMap<string, Puzzle>>(new Map(read));
@@ -104,8 +104,7 @@ export class MadePuzzles {
   }
 }
 
-/** The puzzle kept for a day, or null when it can't be read or isn't as that day's should be. */
-function readPuzzleOf(day: string, written: unknown): Puzzle | null {
+function readIfOfDay(day: string, written: unknown): Puzzle | null {
   try {
     const puzzle = readPuzzle(String(written));
     const { size, twist } = puzzleKindOf(day);

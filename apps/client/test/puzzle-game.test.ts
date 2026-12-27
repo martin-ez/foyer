@@ -52,6 +52,15 @@ describe("a board of the puzzle under a finger", () => {
     expect(board.shown.get()).toMatchObject({ slides: [column(1, 2)], count: 1, moving: null });
   });
 
+  it("doesn't take a row dragged all the way round for a slide", () => {
+    const board = new SlidingBoard(plain);
+    board.takeHold("row", 0);
+    board.pull(4);
+    expect(board.letGo()).toBe(false);
+    settle();
+    expect(board.shown.get()).toMatchObject({ squares: plain.squares, slides: [], moving: null });
+  });
+
   it("goes back to where it was when the finger is taken away", () => {
     const board = new SlidingBoard(plain);
     board.takeHold("row", 0);

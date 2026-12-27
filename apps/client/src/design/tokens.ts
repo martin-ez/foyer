@@ -81,11 +81,11 @@ export const paces = {
    *  still. */
   shownSlide: { duration: 620, curve: curves.settle },
   nudge: { duration: 140, curve: curves.run },
-  /** Once the puzzle is solved: its board going to its place, its loose yarn going pale, and what the
-   *  page then says coming in. */
+  /** Once the puzzle is solved: its board going to its place, its loose yarn going pale, and then
+   *  what the page says coming in. */
   glide: { duration: 520, curve: curves.settle },
   pale: { duration: 700, curve: curves.fade },
-  told: { duration: 850, curve: curves.fade },
+  told: { duration: 450, curve: curves.fade },
 } satisfies Record<string, Pace>;
 
 /** How long a button is held before it runs on by itself, and how long each step takes from then on,
@@ -687,18 +687,19 @@ export const quilt = {
   fades: 56,
 } as const;
 
-/** The board of the daily puzzle: the widest it gets on a phone, on a wide screen, and there in one
- *  column once it's solved, how far from the edges of a phone it stays, what's kept above it for the
- *  name of the twist and under it for the buttons while someone plays, and how much of the yarn left
- *  loose shows once it's solved. */
+/** The board of the daily puzzle. */
 export const puzzleBoard = {
+  /** The widest it gets, on a phone, on a wide screen, and there in one column once it's solved. */
   onPhone: 470,
   onWide: 720,
   solvedAlone: 640,
+  /** How far it stays from the edges of a phone. */
   aside: 6,
+  /** What's kept above it for the name of the twist, and under it for the buttons. */
   twist: 28,
   underTwist: 8,
   under: 46,
+  /** How much of the yarn left loose shows once it's solved. */
   looseYarn: 0.3,
 } as const;
 

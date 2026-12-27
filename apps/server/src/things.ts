@@ -115,10 +115,9 @@ export function isHabits(item: StoredItem): boolean {
   return item.space_kind === SpaceKind.HABITS && item.parent_id === null;
 }
 
-/** The item a change is to, or null when it's deleted, which leaves the change with no effect. A
- *  line with its id, such as one an item turned back into, becomes the item again. Refuses one the
- *  member can't see, one in an archived space unless `inArchived`, and the daily puzzle unless
- *  `puzzleToo`. */
+/** The item a change is to, or null when it's deleted, so the change does nothing. A line with its id,
+ *  as an item can turn back into, becomes the item again. Refuses what the member can't see, what's in
+ *  an archived space unless `inArchived`, and the daily puzzle unless `puzzleToo`. */
 export function itemFor(
   act: Act,
   id: string,

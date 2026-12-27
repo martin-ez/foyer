@@ -12,14 +12,15 @@ import {
 } from "./puzzle";
 import { boardOf, squareKinds } from "./puzzle-board";
 
-/** Makes the puzzle of a day, such as "2026-12-28", a little at a time: each step is a small part of
- *  the work, and the last gives the puzzle. The day alone decides it, so it's the same everywhere. */
+/** Makes the puzzle of a day, such as "2026-12-28", in small steps, the last of which gives it. The day
+ *  alone decides it, so it's the same everywhere. It needs exactly three slides, and one in so many
+ *  ways to slide three times solves it: its hardness, which its weekday sets. */
 export function* makePuzzleOf(day: string): Generator<undefined, Puzzle> {
   const { size, twist, hardness } = asked(day);
-  const below = randomNumbers(day);
+  const below = randomNumbersFrom(day);
   for (;;) {
     const puzzle = randomPuzzle(size, twist, below);
-    if (yield* isAsHardAs(puzzle, hardness)) return puzzle;
+    if (yield* needsThreeSlidesAsHardAs(puzzle, hardness)) return puzzle;
   }
 }
 
@@ -42,30 +43,30 @@ export function puzzleKindOf(day: string): { size: number; twist: Twist["is"] | 
 function asked(day: string) {
   const number = daysBetween(firstMonday, day);
   const week = Math.floor(number / 7);
-  const { size, turn, hardness } = weekdays[number - week * 7] as Weekday;
-  const twist = turn === null ? null : twistNames[(turn + week * 2) % twistNames.length];
+  const { size, twistTurn, hardness } = weekdays[number - week * 7] as WeekdayPuzzle;
+  const twist = twistTurn === null ? null : twistNames[(twistTurn + week * 2) % twistNames.length];
   return { size, twist: twist ?? null, hardness };
 }
 
 const firstMonday = "1970-01-05";
 
-/** What a weekday's puzzle is like: its size, which turn of the twists it takes, or null for a plain
- *  one, and between which two its hardness is. */
-type Weekday = { size: number; turn: number | null; hardness: readonly [number, number] };
+type WeekdayPuzzle = {
+  size: number;
+  twistTurn: number | null;
+  hardness: readonly [number, number];
+};
 
-const weekdays: readonly Weekday[] = [
-  { size: 3, turn: null, hardness: [100, 160] },
-  { size: 3, turn: 0, hardness: [150, 300] },
-  { size: 3, turn: 1, hardness: [150, 300] },
-  { size: 4, turn: null, hardness: [280, 450] },
-  { size: 4, turn: 2, hardness: [400, 750] },
-  { size: 4, turn: 3, hardness: [400, 750] },
-  { size: 4, turn: 4, hardness: [400, 750] },
+const weekdays: readonly WeekdayPuzzle[] = [
+  { size: 3, twistTurn: null, hardness: [100, 160] },
+  { size: 3, twistTurn: 0, hardness: [150, 300] },
+  { size: 3, twistTurn: 1, hardness: [150, 300] },
+  { size: 4, twistTurn: null, hardness: [280, 450] },
+  { size: 4, twistTurn: 2, hardness: [400, 750] },
+  { size: 4, twistTurn: 3, hardness: [400, 750] },
+  { size: 4, twistTurn: 4, hardness: [400, 750] },
 ];
 
-/** Whether a puzzle needs exactly three slides, and one in so many ways of sliding three times, which
- *  is its hardness, solves it. */
-function* isAsHardAs(
+function* needsThreeSlidesAsHardAs(
   puzzle: Puzzle,
   [least, most]: readonly [number, number],
 ): Generator<undefined, boolean> {
@@ -73,7 +74,7 @@ function* isAsHardAs(
   const solves = (squares: readonly number[]) => isSolved(puzzle, board, squares);
   const start = [...puzzle.squares].map(Number);
   if (solves(start)) return false;
-  const [first, second, third] = [0, 1, 2].map((slides) => waysToSlide(puzzle, slides)) as [
+  const [first, second, third] = [0, 1, 2].map((slides) => waysToSlideAfter(puzzle, slides)) as [
     number[][],
     number[][],
     number[][],
@@ -107,8 +108,7 @@ function* isAsHardAs(
   return ways <= most * solving;
 }
 
-/** Every way to slide once, after so many slides, each as which square each square comes from. */
-function waysToSlide(puzzle: Puzzle, slides: number): number[][] {
+function waysToSlideAfter(puzzle: Puzzle, slides: number): number[][] {
   const lines = Array.from({ length: puzzle.size }, (_, line) => line);
   return (["row", "column"] as const).flatMap((axis) =>
     lines
@@ -128,7 +128,6 @@ function randomPuzzle(size: number, twist: Twist["is"] | null, below: Below): Pu
   return { size, edge, squares, twist: twist && randomTwist(twist, size, below) };
 }
 
-/** Two buttons for each of three yarns, and loops in the places left. */
 function randomEdge(size: number, below: Below): string {
   const loops = (size * 4 - 6) / 2;
   const kinds = shuffled([..."ooo".repeat(2), ..."-".repeat(loops)], below);
@@ -172,8 +171,7 @@ function shuffled<T>(values: readonly T[], below: Below): T[] {
   return values.map(() => left.splice(below(left.length), 1)[0] as T);
 }
 
-/** Whole numbers below a count that look random, always the same ones for the same `seed`. */
-function randomNumbers(seed: string): Below {
+function randomNumbersFrom(seed: string): Below {
   let state = 2166136261;
   for (let index = 0; index < seed.length; index++) {
     state = Math.imul(state ^ seed.charCodeAt(index), 16777619);

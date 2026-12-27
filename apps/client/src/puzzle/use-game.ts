@@ -34,8 +34,9 @@ export type GameOfDay = {
   isNew: boolean;
 };
 
-/** The game of a member's puzzle of a day, which goes on from what this device kept of it. What
- *  solves it ticks the day at once, and `beforeEnd` is called right before the page shows that. */
+/** The game of a member's puzzle of a day, which goes on from what this device kept of it. The slide
+ *  that solves it ticks the day once it has settled, also when they leave the page meanwhile.
+ *  `beforeEnd` is called right before the page shows it solved. */
 export function useGameOf(
   id: string,
   day: string,
@@ -67,17 +68,19 @@ export function useGameOf(
       slid: (slides) => halfway.keep(day, memberId, slides),
       solved: (answer) => {
         setEnding({ day, isOver: false });
-        showQuiltDay();
-        household.make(solvePuzzle(id, day, answer, clock.get().today));
         messages.speak(solvedWords(answer.slides, fewestSlides));
-        const settles = puzzle.twist?.is === "cat" ? paces.catWalk : paces.slide;
-        timer.current = setTimeout(
-          () => {
-            latest.current();
-            setEnding({ day, isOver: true });
-          },
-          movesAreInstant() ? 0 : settles.duration + puzzleWaits.solved,
-        );
+        const { duration } = puzzle.twist?.is === "cat" ? paces.catWalk : paces.slide;
+        const settled = movesAreInstant() ? 0 : duration;
+        const tick = () => {
+          showQuiltDay();
+          household.make(solvePuzzle(id, day, answer, clock.get().today));
+        };
+        setTimeout(tick, settled);
+        const end = () => {
+          latest.current();
+          setEnding({ day, isOver: true });
+        };
+        timer.current = setTimeout(end, settled === 0 ? 0 : settled + puzzleWaits.solved);
       },
       say: (words) => messages.speak(words),
     });
