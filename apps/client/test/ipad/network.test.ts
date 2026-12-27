@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const iPadOS = vi.hoisted(() => ({ says: (_: { isConnected: boolean }) => {} }));
+const iPadOS = vi.hoisted(() => ({ says: (_: { isConnected?: boolean }) => {} }));
 
 vi.mock("expo-network", () => ({
   addNetworkStateListener: (says: typeof iPadOS.says) => {
@@ -44,6 +44,17 @@ describe("the iPad's network", () => {
     airplaneMode();
 
     expect(changed.mock.calls).toEqual([[false]]);
+  });
+
+  it("counts as there while the iPad doesn't say", async () => {
+    const { followNetwork, isOnNetwork } = await openedApp();
+    const changed = vi.fn();
+    followNetwork(changed);
+
+    iPadOS.says({});
+
+    expect(isOnNetwork()).toBe(true);
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it("says whether there's one now", async () => {
