@@ -5,7 +5,7 @@
   "scripts": {
     "start": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo start",
     "ios": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo run:ios",
-    "android": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo run:android",
+    "android": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 REACT_NATIVE_PACKAGER_HOSTNAME=localhost expo run:android",
     "ipad": "node scripts/ipad.mjs",
     "web": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo start --web",
     "export-web": "pnpm --filter @foyer/shared generate && EXPO_NO_TELEMETRY=1 expo export --platform web && node scripts/write-service-worker.mjs dist",

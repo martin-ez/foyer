@@ -13,9 +13,10 @@ pnpm --filter @foyer/client android
 
 The first line lets the app find the backend at `localhost`. The second builds the app, installs it and opens it from Expo's development server. Build again after changing native code. After changing `app.json` or a package with native code, delete the generated `android/` first.
 
-- **On a phone,** turn on USB debugging in its developer options, plug it in, and run the same, with `--device` at the end to choose it.
+- **On a phone,** turn on USB debugging in its developer options, plug it in, and run the same, with `--device` at the end to choose it. It reaches this computer over the cable, so run the first line again after plugging it back in.
+- **If `.env.local` names another backend,** put `EXPO_PUBLIC_BACKEND_URL=http://localhost:8787` before the second line.
 - **Sign in** with "Sign in without Google", which only development builds have.
-- **Allow the app to find devices nearby** when it asks. Expo's development server is one.
+- **Allow the app to find devices nearby** when it asks, which only development builds do.
 
 ## Run the flows
 
