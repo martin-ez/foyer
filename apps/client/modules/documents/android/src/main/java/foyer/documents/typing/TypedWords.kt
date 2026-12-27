@@ -57,6 +57,7 @@ internal class TypedWords(context: Context) : EditText(context) {
   val draft: Draft
     get() = Draft(text.toString(), selectionStart, selectionEnd)
 
+  private val caretLook = CaretLook()
   private var letters = Letters()
   private var label = ""
   private var colour = Color.TRANSPARENT
@@ -106,8 +107,9 @@ internal class TypedWords(context: Context) : EditText(context) {
     highlightColor = Color.argb(CHOSEN_ALPHA, Color.red(colour), Color.green(colour), Color.blue(colour))
     val wide = PixelUtil.toPixelFromDIP(CARET_WIDTH).toInt().coerceAtLeast(1)
     val tall = paint.fontMetrics.run { descent - ascent }.coerceAtMost(letters.linePixels.toFloat())
+    caretLook.set(colour, wide, tall, letters.linePixels)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      textCursorDrawable = CaretLook(colour, wide, tall, letters.linePixels)
+      textCursorDrawable = caretLook
       for (handle in listOf(textSelectHandle, textSelectHandleLeft, textSelectHandleRight)) {
         handle?.mutate()?.setTint(colour)
       }

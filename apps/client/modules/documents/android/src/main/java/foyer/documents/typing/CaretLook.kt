@@ -6,15 +6,22 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 
-/** Draws the caret as tall as the letters, in the middle of a line `line` pixels tall. A field
- *  without words has a lower line of its own, whose top is where the line starts all the same. */
-internal class CaretLook(
-  colour: Int,
-  private val wide: Int,
-  private val tall: Float,
-  private val line: Int,
-) : Drawable() {
-  private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
+/** Draws the caret as tall as the letters, in the middle of its line. Android keeps the first drawing
+ *  it's given for a field, so this one changes with the words. */
+internal class CaretLook : Drawable() {
+  private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private var wide = 0
+  private var tall = 0f
+  private var line = 0
+
+  /** Sets how it looks, in pixels, in a line `line` tall. */
+  fun set(colour: Int, wide: Int, tall: Float, line: Int) {
+    paint.color = colour
+    this.wide = wide
+    this.tall = tall
+    this.line = line
+    invalidateSelf()
+  }
 
   override fun draw(canvas: Canvas) {
     val top = bounds.top + (line - tall) / 2
