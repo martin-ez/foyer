@@ -12,7 +12,7 @@ import {
   writePuzzle,
   yarnOn,
 } from "../src/puzzle";
-import { makePuzzleOf, puzzleOf } from "../src/puzzle-days";
+import { makePuzzleOf, puzzleKindOf, puzzleOf } from "../src/puzzle-days";
 
 const monday = "2026-12-28";
 const weeks = 30;
@@ -60,6 +60,12 @@ describe("the puzzle of a day", () => {
       expect(edge).toHaveLength(size * 4);
       expect(edge.replaceAll(/[<>]/g, "").split("").sort().join("")).toBe("AABBCC");
       expect(`${edge}${edge}`).toMatch(/^<?(?:[ABC]|><)*>?$/);
+    }
+  });
+
+  it("has a size and a twist that are known before it's made", () => {
+    for (const [day, { size, twist }] of puzzles) {
+      expect(puzzleKindOf(day), day).toEqual({ size, twist: twist?.is ?? null });
     }
   });
 

@@ -70,6 +70,11 @@ test("the puzzle is explained once, played, left halfway, and ticked by solving 
   await saveScreenshot(page, testInfo, "puzzle-in-habits");
   await openPuzzle(page);
   await expectSolved(page);
+
+  await page.getByRole("slider", { name: "The puzzle in the quilt" }).press("ArrowLeft");
+  await expect(page.getByText("Not solved.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to today" }).click();
+  await expect(page.getByText("Not solved.")).toBeHidden();
 });
 
 test(
@@ -82,6 +87,11 @@ test(
     if (!first) throw new Error("The puzzle needs slides");
     await openPuzzle(page);
     await page.getByRole("button", { name: "Start" }).click();
+    const untouched = await saidOf(page);
+    await slideWithFinger(page, first);
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect.poll(() => saidOf(page)).toEqual(untouched);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeHidden();
     await slideWithFinger(page, first);
     await expect.poll(() => changesWaiting(page)).toBe(0);
     await page.close();
