@@ -19,4 +19,4 @@ The TypeScript in `src/gen/` is generated, and git ignores it. Installing, check
 
 ## The rules
 
-The rest of `src/` is the rules that must give the same answer everywhere: how what someone does becomes changes, what's on a day, how repeats move on, what the Budget adds up to, and how search ranks. But for `newId()`, which makes every id ([why](../../decisions/what-does-an-id-look-like.md)), they're plain functions of what they're given, with no clock, storage or platform of their own. So the app can work something out offline, and the backend agrees.
+The rest of `src/` is the rules that must give the same answer everywhere: how what someone does becomes changes, what's on a day, how repeats move on, what the Budget adds up to, how long a habit was kept up, and how search ranks. But for `newId()`, which makes every id ([why](../../decisions/what-does-an-id-look-like.md)), they're plain functions of what they're given, with no clock, storage or platform of their own. So the app can work something out offline, and the backend agrees.

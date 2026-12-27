@@ -1,0 +1,176 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  bundleBuildTimeout,
+  changesWaiting,
+  goTo,
+  middleOf,
+  openApp,
+  type PageConnection,
+  pageOf,
+  stopTyping,
+  titleOf,
+  untilNothingMoves,
+  wayBackFrom,
+} from "./app";
+import { oneViewport } from "./browser";
+import { dayFromNow } from "./days";
+import { saveScreenshot } from "./screenshot";
+
+let connection: PageConnection;
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(bundleBuildTimeout + 60_000);
+  connection = await openApp(page);
+  await goTo(page, "Habits");
+});
+
+test("a habit is added, ticked by its row, and opened by its arrow", async ({ page }, testInfo) => {
+  await page.getByRole("button", { name: "Add something" }).click();
+  await expect(page.locator("textarea:focus")).toBeVisible();
+  await page.keyboard.type("Water the herbs");
+  await expect(page.locator("textarea:focus")).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => isUnder(page, "Tools")).toBe(false);
+  await saveScreenshot(page, testInfo, "habits-adding");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Write a letter");
+  await stopTyping(page);
+  await tickOf(page, "Water the herbs").click();
+  await expect(untickOf(page, "Water the herbs")).toBeVisible();
+  await expect(quiltOf(page)).toHaveAttribute("aria-valuetext", /: Stretch and Water the herbs$/);
+
+  await tickOf(page, "Read").click();
+  await expect(page.getByRole("button", { name: "Untick Read, 7 days in a row" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "habits-ticked");
+  await open(page, "Read");
+  const habit = pageOf(page, "Read");
+  await expect(habit.getByText("Done", { exact: true })).toBeVisible();
+  await expect(habit.getByText("Also Stretch and Water the herbs")).toBeVisible();
+  await saveScreenshot(page, testInfo, "habit-page");
+  await untickOf(page, "Read. Done. Also Stretch and Water the herbs").click();
+  await expect(habit.getByText("Not yet", { exact: true })).toBeVisible();
+});
+
+test("a habit gets another colour and icon from its menu", async ({ page }, testInfo) => {
+  await open(page, "Read");
+  await menuOf(page).click();
+  await page.getByRole("button", { name: "Colour: Slate" }).click();
+  await page.getByRole("radio", { name: "Plum" }).click();
+  await expect(page.getByRole("radio", { name: "Plum" })).toBeChecked();
+  await saveScreenshot(page, testInfo, "habit-colour");
+  await page.keyboard.press("Escape");
+  await menuOf(page).click();
+  await expect(page.getByRole("button", { name: "Colour: Plum" })).toBeVisible();
+  await page.getByRole("button", { name: "Icon", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Find an icon" })).toBeVisible();
+});
+
+test("a habit with a date is in Today, where a tick is the same as in Habits", async ({
+  page,
+}, testInfo) => {
+  await open(page, "Read");
+  await page.getByRole("button", { name: "Add a date" }).click();
+  await page.getByRole("button", { name: "Today", exact: true }).last().click();
+  await page.getByRole("tab", { name: /^Repeats/ }).click();
+  await page.getByRole("radio", { name: "Every day", exact: true }).click();
+  await stopTyping(page);
+  await wayBackFrom(page, "Read", "Habits").click();
+  await goTo(page, "Today");
+  const ring = page.getByRole("button", { name: "Tick Read" });
+  await ring.scrollIntoViewIfNeeded();
+  await ring.click();
+  await expect(page.getByRole("button", { name: "Untick Read" })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "habit-in-today");
+  await goTo(page, "Habits");
+  await expect(page.getByRole("button", { name: "Untick Read, 7 days in a row" })).toBeVisible();
+});
+
+test("a day of the quilt shows what was done then, and takes what was forgotten", async ({
+  page,
+}, testInfo) => {
+  const quilt = quiltOf(page);
+  await quilt.focus();
+  for (const key of ["ArrowLeft", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(key);
+  const day = dayFromNow(-15).long;
+  await expect(quilt).toHaveAttribute("aria-valuetext", new RegExp(`^${day}: `));
+  await expect(page.getByRole("heading", { name: day })).toBeVisible();
+  await saveScreenshot(page, testInfo, "habits-another-day");
+  await tickOf(page, "Read").click();
+  await expect(untickOf(page, "Read")).toBeVisible();
+  await expect(quilt).toHaveAttribute("aria-valuetext", new RegExp(`^${day}: Read`));
+  await page.getByRole("button", { name: "Back to today" }).click();
+  await expect(page.getByRole("heading", { name: "Today", level: 2 })).toBeVisible();
+
+  const { x, y } = await middleOf(quilt);
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByRole("button", { name: "Back to today" })).toBeVisible();
+});
+
+test("a deleted habit leaves its days in the quilt, and starts again", async ({
+  page,
+}, testInfo) => {
+  await open(page, "Guitar");
+  await menuOf(page).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("status")).toContainText("Its days stay in the quilt");
+  await expect(tickOf(page, "Guitar")).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(titleOf(page, "Guitar")).toBeVisible();
+  await wayBackFrom(page, "Guitar", "Habits").click();
+
+  const quilt = quiltOf(page);
+  await quilt.focus();
+  await expect(async () => {
+    await page.keyboard.press("ArrowLeft");
+    await expect(quilt).toHaveAttribute("aria-valuetext", /Cold shower/, { timeout: 50 });
+  }).toPass({ intervals: [0] });
+  await open(page, "Cold shower");
+  const habit = pageOf(page, "Cold shower");
+  await expect(habit.getByText(/^Deleted in /)).toBeVisible();
+  await menuOf(page).click();
+  await saveScreenshot(page, testInfo, "habit-deleted");
+  await page.getByRole("button", { name: "Start it again" }).click();
+  await expect(habit.getByText("Not yet", { exact: true })).toBeVisible();
+  await wayBackFrom(page, "Cold shower", "Habits").click();
+  await expect(tickOf(page, "Cold shower")).toBeVisible();
+});
+
+test("habits are added, ticked and deleted offline", { tag: oneViewport }, async ({ page }) => {
+  await connection.goOffline();
+  await page.getByRole("button", { name: "Add something" }).click();
+  await page.keyboard.type("Water the herbs");
+  await stopTyping(page);
+  await tickOf(page, "Water the herbs").click();
+  await expect(untickOf(page, "Water the herbs")).toBeVisible();
+  await open(page, "Guitar");
+  await menuOf(page).click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(tickOf(page, "Guitar")).toBeHidden();
+  await connection.comeBack();
+  await expect.poll(() => changesWaiting(page), { timeout: 20_000 }).toBe(0);
+  await page.reload();
+  await expect(untickOf(page, "Water the herbs")).toBeVisible();
+  await expect(tickOf(page, "Guitar")).toBeHidden();
+});
+
+const quiltOf = (page: Page) => page.getByRole("slider", { name: "Every habit, by day" });
+const tickOf = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^Tick ${name}`) }).first();
+const untickOf = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^Untick ${name}`) }).first();
+const menuOf = (page: Page) => page.getByRole("button", { name: "More for this page" });
+
+async function isUnder(page: Page, toolbar: string) {
+  const [words, tools] = [
+    await page.locator("textarea:focus").boundingBox(),
+    await page.getByRole("toolbar", { name: toolbar }).boundingBox(),
+  ];
+  return !words || !tools || (words.y + words.height > tools.y && words.y < tools.y + tools.height);
+}
+
+async function open(page: Page, name: string) {
+  await page.getByRole("button", { name: `Open ${name}`, exact: true }).click();
+  await expect(titleOf(page, name)).toBeVisible();
+  await untilNothingMoves(page);
+}

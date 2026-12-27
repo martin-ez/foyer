@@ -21,16 +21,21 @@ import type { HabitsPaper } from "./habits-paper";
 
 /** A habit in the list of someone's Habits, with how many days or weeks in a row they did it. All of
  *  it ticks the habit for today, but for the arrow, which opens its page. */
-export const HabitRow = memo(function HabitRow({ paper, id }: { paper: HabitsPaper; id: string }) {
+export const HabitRow = memo(function HabitRow({ paper, id }: Row) {
+  const isOn = useOn({ paper, id, isTitle: false }) !== null;
+  return isOn ? <TypedRow paper={paper} id={id} /> : <RowForToday paper={paper} id={id} />;
+});
+
+type Row = { paper: HabitsPaper; id: string };
+
+function RowForToday({ paper, id }: Row) {
   const { today } = useClock();
-  const at = { paper, id, parentId: paper.id, isTitle: false };
-  const isOn = useOn(at) !== null;
   const facts = useView((view) => habitFacts(view, id, { day: today, today }));
   const number = useView((view) => numberOf(view, id, today));
   const writer = useRead(useHousehold().writers, (all) => all.get(id) ?? null);
   const parts = useRowParts(id);
   if (!facts) return null;
-  if (isOn) return <TypedRow paper={paper} id={id} />;
+  const at = { paper, id, parentId: paper.id, isTitle: false };
   const inRow = number ? `, ${number.number} ${number.unit} in a row` : "";
   return (
     <RowPlace at={at} parts={parts} writer={writer}>
@@ -45,7 +50,7 @@ export const HabitRow = memo(function HabitRow({ paper, id }: { paper: HabitsPap
       </TickedRow>
     </RowPlace>
   );
-});
+}
 
 /** A habit someone did on another day than today, which it unticks. One they deleted since says when
  *  that was. */
@@ -153,7 +158,7 @@ function InRow({ number, unit }: { number: number; unit: string }) {
   );
 }
 
-function TypedRow({ paper, id }: { paper: HabitsPaper; id: string }) {
+function TypedRow({ paper, id }: Row) {
   const clock = useClock();
   const facts = useView((view) => {
     const item = view.item(id);

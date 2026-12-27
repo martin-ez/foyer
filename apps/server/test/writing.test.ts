@@ -903,8 +903,12 @@ describe("a tick", () => {
 describe("the made-up pages", () => {
   it("are taken in by a household, for everyone in it", async () => {
     const page = new OpenEditor(phone, home);
-    const { inbox, budget } = page.household.view.get();
-    const places = { inboxId: inbox?.id ?? "", budgetId: budget?.id ?? null };
+    const { inbox, budget, habits } = page.household.view.get();
+    const places = {
+      inboxId: inbox?.id ?? "",
+      budgetId: budget?.id ?? null,
+      habitsId: habits?.id ?? null,
+    };
     for (const changes of madeUpChanges(places, clock.get())) {
       expect(phone.sync.make(...changes)).toBe(true);
     }
@@ -918,6 +922,7 @@ describe("the made-up pages", () => {
       expect(onToday(view, clock.get()).length).toBeGreaterThan(3);
       const plan = [...view.rows.item.values()].filter((item) => item.budget);
       expect(plan.length).toBeGreaterThan(10);
+      expect([...view.rows.item.values()].filter((item) => item.habit)).toEqual([]);
     });
   });
 });
