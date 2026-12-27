@@ -1,7 +1,9 @@
 import { useRef } from "react";
 import { Pressable, View } from "react-native";
+import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import { HabitMark } from "../design/habit-mark";
+import { HabitPaint } from "../design/habit-paint";
 import { RollingNumber } from "../design/rolling-number";
 import { Words } from "../design/words";
 import { Facts, FactsButton } from "../frame/facts";
@@ -99,7 +101,7 @@ export function HabitPage({ paper }: { paper: Paper }) {
       <Quilt label={`${name || "This habit"} in the quilt`} only={id} />
       <DayOfQuilt day={day} />
       <OnDay habit={habit} day={day} />
-      {goesOn ? <Kept id={id} /> : null}
+      {goesOn ? <Kept id={id} hue={hue} /> : null}
       {goesOn ? <GoogleDescription itemId={id} /> : null}
       {goesOn ? <Document paper={paper} /> : null}
     </ItemPage>
@@ -158,15 +160,17 @@ function OnDay({ habit, day }: { habit: HabitFacts; day: string }) {
   );
 }
 
-function Kept({ id }: { id: string }) {
+function Kept({ id, hue }: { id: string; hue: Hue }) {
   const { today } = useClock();
   const styles = useStyles();
   const kept = useView((view) => countSaid(view, id, today));
+  const isDone = useView((view) => view.ticksOf(id).some(({ occurrence }) => occurrence === today));
   const words = kept ? [`${kept.number} ${kept.says}`, ...kept.more].join(". ") : "";
   const said = useSaidAsItChanges(words);
   if (!kept) return <View style={styles.noneKept} />;
   return (
     <View {...said} style={styles.kept}>
+      <HabitPaint id={id} hue={hue} reach={isDone ? kept.reach : null} on="count" />
       <RollingNumber number={kept.number} kind="habitCountLarge" />
       <View style={styles.keptSays}>
         <Words kind="habitUnitLarge">{kept.says}</Words>

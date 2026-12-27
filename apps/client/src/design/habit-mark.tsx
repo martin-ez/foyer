@@ -70,7 +70,7 @@ export function HabitMark({
 
 const [iconSize, dabSize, tickSize] = [21, 48, 25];
 
-const comesIn = { scale: track(0.6, 1), opacity: track(0, 1) };
+const comesIn = { scale: track(0.5, 1), opacity: track(0, 1) };
 
 const dabs = [
   "M6 1.3C8.7 1.1 10.7 3 10.6 5.8C10.7 8.7 8.9 10.6 6.2 10.7C3.2 10.9 1.3 8.8 1.4 6.1C1.3 3.4 3.3 1.5 6 1.3z",

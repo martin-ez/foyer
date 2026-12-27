@@ -15,11 +15,11 @@ import { FadedEdge } from "../design/faded-edge";
 import { elementOf } from "../design/moved-view";
 import { quilt as sizes } from "../design/tokens";
 import { Words } from "../design/words";
-import { useColumn } from "../frame/column";
 import { pressPoint } from "../frame/press-point";
 import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
+import { useGoesOnAside } from "./goes-on-aside";
 import { type QuiltedHabit, quiltDayWords, quiltOf } from "./quilt";
 import { quiltDay, quiltScrolled, showQuiltDay } from "./quilt-at";
 import {
@@ -36,7 +36,7 @@ import {
  *  `only` stand out from the others. */
 export function Quilt({ label, only = null }: { label: string; only?: string | null }) {
   const { today } = useClock();
-  const { grow, spacing } = useDesign();
+  const { grow, lines, spacing } = useDesign();
   const styles = useStyles();
   const day = useStore(quiltDay) ?? today;
   const quilt = useView((view) => quiltOf(view, today));
@@ -91,7 +91,7 @@ export function Quilt({ label, only = null }: { label: string; only?: string | n
         event.preventDefault();
         goBy(by);
       }}
-      style={[styles.quilt, { minHeight: layout?.height }]}
+      style={[styles.quilt, layout && { minHeight: layout.height + lines.strong }]}
     >
       {layout ? (
         <ScrollView
@@ -195,15 +195,13 @@ function Outline({ layout, day }: { layout: QuiltLayout; day: string }) {
 }
 
 function FadedAtStart() {
-  const column = useColumn();
-  const { beside, colours, grow } = useDesign();
-  const isBetweenEdges = column !== null && column.width > beside.words + 2 * grow(sizes.fades);
-  return isBetweenEdges ? <FadedEdge colour={colours.paper} width={grow(sizes.fades)} /> : null;
+  const { colours, grow } = useDesign();
+  return useGoesOnAside() ? <FadedEdge colour={colours.paper} width={grow(sizes.fades)} /> : null;
 }
 
 const useStyles = stylesFrom(({ colours, lines, spacing }) => ({
   quilt: { marginTop: spacing.beside, marginBottom: spacing.mark },
-  inside: { paddingHorizontal: spacing.page },
+  inside: { paddingHorizontal: spacing.page, paddingBottom: lines.strong },
   month: { position: "absolute", top: 0 },
   squares: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },
   over: { position: "absolute", left: spacing.page, top: 0, pointerEvents: "none" },

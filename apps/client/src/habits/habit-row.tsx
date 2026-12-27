@@ -2,6 +2,7 @@ import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { HabitMark } from "../design/habit-mark";
+import { HabitPaint } from "../design/habit-paint";
 import { Picture } from "../design/picture";
 import { RollingNumber } from "../design/rolling-number";
 import { useWidestWord, WholeWords } from "../design/whole-words";
@@ -14,6 +15,7 @@ import { useEditor, useOn } from "../writing/editor-context";
 import { DatedRow } from "../writing/row";
 import { useRowParts } from "../writing/row-pieces";
 import { RowPlace, type RowViews } from "../writing/row-place";
+import { useGoesOnAside } from "./goes-on-aside";
 import { type HabitFacts, habitFacts, numberOf } from "./habit-facts";
 import type { HabitsPaper } from "./habits-paper";
 
@@ -37,6 +39,7 @@ export const HabitRow = memo(function HabitRow({ paper, id }: { paper: HabitsPap
         day={today}
         parts={parts}
         says={inRow}
+        reach={facts.tickedBy !== null && number ? number.reach : null}
       >
         {number ? <InRow {...number} /> : null}
       </TickedRow>
@@ -60,6 +63,7 @@ export const DoneRow = memo(function DoneRow({ id, day }: { id: string; day: str
         day={day}
         parts={parts}
         says={deletedIn ? `, deleted in ${deletedIn}` : ""}
+        reach={null}
       >
         {deletedIn ? (
           <Words kind="habitUnit" tone="label" style={styles.deleted}>
@@ -76,6 +80,7 @@ function TickedRow({
   day,
   parts,
   says,
+  reach,
   children,
 }: {
   facts: HabitFacts;
@@ -83,6 +88,8 @@ function TickedRow({
   parts: RowViews;
   /** What screen readers say after its name. */
   says: string;
+  /** How far its paint reaches, from 0 to 1, or null without any. */
+  reach: number | null;
   /** What's between its name and the arrow. */
   children: ReactNode;
 }) {
@@ -93,9 +100,11 @@ function TickedRow({
   const { id, icon, hue, tickedBy } = facts;
   const name = facts.name || "No name";
   const isDone = tickedBy !== null;
+  const fades = useGoesOnAside();
   const widest = useWidestWord(name, "item");
   return (
     <View style={styles.row}>
+      <HabitPaint id={id} hue={hue} reach={reach} on="row" fades={fades} />
       <Pressable
         role="button"
         aria-label={`${isDone ? "Untick" : "Tick"} ${name}${says}`}

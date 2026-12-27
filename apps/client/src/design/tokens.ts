@@ -69,6 +69,8 @@ export const paces = {
   richer: { duration: 900, curve: curves.fade },
   /** The number of a habit rolling up once it's ticked, and the dab behind its mark. */
   habit: { duration: 500, curve: curves.settle },
+  /** A ticked habit's paint coming in from its side. */
+  habitPaint: { duration: 1200, curve: curves.settle },
   /** Paint soaking into the paper and drying. */
   soak: { duration: 1100, curve: curves.settle },
 } satisfies Record<string, Pace>;
@@ -676,4 +678,17 @@ export const watercolour = {
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0, soft: 0 },
   ticked: { boost: 0.6, core: 0.2, soft: -0.28 },
+  /** A ticked habit's paint: across its row at `least` so wide, and at its furthest up to what it
+   *  `leaves` of it; behind its number, `least` of the page's width; how many points further in than
+   *  straight its edges are; which share of its width aside it starts to come in, and how faint; and
+   *  how strong it is and how it's mixed, in a household that left its paint as it was. */
+  habit: {
+    row: { least: 150, leaves: 40, fades: 28 },
+    count: { least: 0.55 },
+    uneven: 3,
+    startsAside: 0.7,
+    startsAt: 0.3,
+    strength: { least: 0.55, most: 0.9 },
+    mixed: { edges: 0.5, colours: 0.12, variety: 0.5, blooms: 0.35 },
+  },
 } as const;

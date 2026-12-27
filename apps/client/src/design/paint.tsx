@@ -29,6 +29,11 @@ export function PaintMixed({ paint, children }: { paint: PaintValue | null; chil
   return <MixContext value={paint}>{children}</MixContext>;
 }
 
+/** How the watercolours around a view are mixed, or null where they're left out. */
+export function usePaintMix(): PaintValue | null {
+  return use(MixContext);
+}
+
 /** A function that paints the band of a place or a space before it's shown, so that showing it
  *  doesn't wait. */
 export function usePreparePaint(): (seed: string, hue: Hue) => void {
