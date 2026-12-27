@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, type TestInfo, test } from "@playwright/test";
 import { addMadeUpPages, fieldOf, goTo, stopTyping, titleOf } from "../web-checks/app";
 import { oneViewport } from "../web-checks/browser";
+import { photosOf, picturesOn } from "../web-checks/photos";
 import { saveScreenshot } from "../web-checks/screenshot";
 import { signIn } from "../web-checks/sign-in";
 import { backIntoSight, countTakeovers, outOfSight, scriptsInPage, takenOver } from "./kept-files";
@@ -41,6 +42,26 @@ async function addLine(page: Page, text: string) {
   await page.getByRole("button", { name: "Add something" }).click();
   await expect(page.locator("textarea:focus")).toBeVisible();
   await page.keyboard.type(text);
+}
+
+async function pickSlowPhoto(page: Page): Promise<() => Promise<void>> {
+  const files = await photosOf(page, "#7d9a63");
+  const ready = await page.evaluateHandle(() => {
+    const read = window.createImageBitmap;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const slowly = async (...asked: Parameters<typeof read>) => {
+      await promise;
+      return read(...asked);
+    };
+    Object.assign(window, { createImageBitmap: slowly });
+    return { resolve };
+  });
+  await page.getByRole("button", { name: "Add something" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Add a picture" }).click();
+  await (await chooser).setFiles(files);
+  await expect(page.getByText("Getting it ready…").first()).toBeVisible();
+  return () => ready.evaluate(({ resolve }) => resolve());
 }
 
 async function othersSee(browser: Browser, testInfo: TestInfo, text: string) {
@@ -99,6 +120,28 @@ test("reloads into a deploy that took over once out of sight, unless someone is 
 
   await expect(titleOf(page, "Christmas")).toBeVisible();
   await fieldOf(page, "Post the parcel");
+});
+
+test("reloads into a deploy that took over only once a photo on its way is on its page", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await signedInOnEarlier(page);
+  await addMadeUpPages(page);
+  await goTo(page, "Christmas");
+  await deploy(current);
+  const letPhotoCome = await pickSlowPhoto(page);
+  await stopTyping(page);
+  await backIntoSight(page);
+  await takenOver(page);
+
+  await staysOutOfSight(page);
+  await letPhotoCome();
+  await expect(picturesOn(page)).toHaveCount(1);
+  await stopTyping(page);
+  await reloadsOutOfSight(page);
+
+  await expect(titleOf(page, "Christmas")).toBeVisible();
+  await expect(picturesOn(page)).toHaveCount(1);
 });
 
 test("opens signed in without a connection, and sends what's written there once it's back", async ({

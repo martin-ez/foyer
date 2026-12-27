@@ -1,8 +1,9 @@
 import { whenStill } from "./design/stillness";
+import { isReloadHeld } from "./frame/reloading";
 
 /** Keeps the web app's files on the device with the service worker deploys export, looking for a new
  *  deploy as the app opens and comes back into sight, and reloads into one that takes over once
- *  it's out of sight, unless someone is typing. Development builds keep nothing. */
+ *  it's out of sight, unless someone is typing or `holdReload` holds it. Not in development. */
 export function keepAppFiles(): void {
   if (__DEV__ || !("serviceWorker" in navigator)) return;
   const workers = navigator.serviceWorker;
@@ -10,7 +11,7 @@ export function keepAppFiles(): void {
   let newVersion = false;
   const reloadOutOfSight = () => {
     if (!newVersion || document.visibilityState !== "hidden") return;
-    if (!typing()) window.location.reload();
+    if (!typing() && !isReloadHeld()) window.location.reload();
   };
   workers.addEventListener("controllerchange", () => {
     newVersion ||= answered;

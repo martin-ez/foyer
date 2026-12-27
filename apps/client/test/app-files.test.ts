@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { keepAppFiles } from "../src/app-files";
+import type { holdReload } from "../src/frame/reloading";
 
 const untilStill = 1000;
 
 describe("keepAppFiles", () => {
   let keep: typeof keepAppFiles;
+  let hold: typeof holdReload;
   let reload: ReturnType<typeof vi.fn>;
   let register: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
@@ -24,6 +26,7 @@ describe("keepAppFiles", () => {
     vi.stubGlobal("__DEV__", false);
     vi.resetModules();
     keep = (await import("../src/app-files")).keepAppFiles;
+    hold = (await import("../src/frame/reloading")).holdReload;
     reload = vi.fn();
     update = vi.fn(async () => undefined);
     register = vi.fn(async () => ({ update }));
@@ -185,6 +188,23 @@ describe("keepAppFiles", () => {
       expect(reload).toHaveBeenCalledOnce();
     },
   );
+
+  it("waits to reload until nothing holds it, and the app next goes out of sight", async () => {
+    await keptAndOpen();
+    const letFirst = hold();
+    const letSecond = hold();
+    takenOver();
+    letFirst();
+    letFirst();
+    seen("hidden");
+    letSecond();
+    expect(reload).not.toHaveBeenCalled();
+
+    seen("visible");
+    seen("hidden");
+
+    expect(reload).toHaveBeenCalledOnce();
+  });
 
   it.each([
     ["installed on the home screen", () => (standalone = true)],

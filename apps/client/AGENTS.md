@@ -69,7 +69,7 @@ Pages move in and out of sight all the time in Foyer, and a phone shows every st
 ## The web app's files
 
 - **The web app opens from the files its service worker keeps,** those of the last deploy it saw, and a new deploy reaches it later. So the app must work against a backend a deploy ahead of it, as the iPad's must.
-- **The web app reloads into a new deploy while it's out of sight,** and only typing holds it back. So keep what someone did in the device's copy or its local storage at once, never only in memory.
+- **The web app reloads into a new deploy while it's out of sight,** and only typing and `holdReload` from `frame/reloading` hold it back. So keep what someone did in the device's copy or its local storage at once, never only in memory. While that can't be done yet, as with a photo still being prepared, hold the reload.
 - **Every file the web app loads comes from its export,** in `public/` or imported, never from another site: the service worker keeps only the export's files, so anything else fails offline.
 
 ## Tests
