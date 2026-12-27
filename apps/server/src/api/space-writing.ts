@@ -4,13 +4,10 @@ import {
   changeIcon,
   defaultSpaceColour,
   hasTime,
-  iconProblem,
-  isSpaceColour,
   lastDayOf,
   newId,
   orderSpace,
   sharingPath,
-  spaceColours,
   spaceNameProblem,
 } from "@foyer/shared";
 import type { SpaceService, SpaceServiceSetRequest } from "@foyer/shared/gen/foyer/api/v1/space_pb";
@@ -20,6 +17,7 @@ import type { Doing, Done } from "../connection-actions";
 import type { MemberView } from "../member-view";
 import { actionIdOf, describeAction } from "./action-answers";
 import { type Answers, CallRefusal } from "./answering";
+import { checkColour, checkIcon } from "./asked-looks";
 import { colourOf, describeItem, titleOf } from "./describing";
 import { spaceWith } from "./finding";
 import { quoted } from "./naming";
@@ -160,20 +158,6 @@ function nameAsked(asked: string): string {
   const problem = /[\n\r]/.test(name) ? "A space's name is one line." : spaceNameProblem(name);
   if (problem) throw new CallRefusal(Code.InvalidArgument, problem);
   return name;
-}
-
-function checkColour(colour: string): void {
-  if (isSpaceColour(colour)) return;
-  const all = `${spaceColours.slice(0, -1).join(", ")} and ${spaceColours.at(-1)}`;
-  throw new CallRefusal(
-    Code.InvalidArgument,
-    `“${colour}” isn't one of Foyer's colours, which are ${all}.`,
-  );
-}
-
-function checkIcon(icon: string): void {
-  const problem = iconProblem(icon);
-  if (problem) throw new CallRefusal(Code.InvalidArgument, problem);
 }
 
 function isOrdinary({ space }: Item): boolean {

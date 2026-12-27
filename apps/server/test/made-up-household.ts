@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { newId } from "@foyer/shared";
+import { addDays, newId } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import { BudgetDraftChangeKind } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
@@ -49,6 +49,9 @@ export const ids = {
   draft: idOf(0x97, "b25-8c07-6e94d1a3f50b"),
   statement: idOf(0x98, "f19-a5de-c8027b46e913"),
   shortDraft: idOf(0x99, "a47-b3e2-07d81f5c94a6"),
+  read: idOf(0x9a, "e63-a1d8-4c0b95f72e16"),
+  stretch: idOf(0x9b, "0b5-92fc-e8a61d3c7f04"),
+  guitar: idOf(0x9c, "d19-b3a7-06f2e58c9b41"),
 };
 
 const idsInHelp = {
@@ -56,6 +59,7 @@ const idsInHelp = {
   alex: "019ae0f4-8a16-7e02-9b47-d15c3a80f6e9",
   inbox: "019ae0f4-6c03-70d8-a2f5-7be49c10d863",
   budget: "019ae0f4-6bfe-7946-8c31-e60a5f27b9d4",
+  habits: "019ae0f4-6c05-7c2e-b1f8-93d06ae4715b",
   firstPlan: "01a1f7fa-6b20-7c38-a19d-5e2b80f64c71",
   secondPlan: "01a221a3-ea04-70e9-8b56-d3f17c2a9e40",
   work: "c_188f0c4d7b2e95a6@group.calendar.google.com",
@@ -76,6 +80,7 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
   const [sams, alexes] = [new Device(sam), new Device(alex)];
   await sams.sync();
   await fillSpaces(sams);
+  await fillHabits(sams);
   await fillBudget(sams, alexes);
   passTime(indexing.settlesIn);
   await readPicturesBeforeNow();
@@ -88,6 +93,7 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
     ...{ sam, alex, firstPlan, secondPlan, work, football },
     inbox: sams.space(SpaceKind.INBOX),
     budget: sams.space(SpaceKind.BUDGET),
+    habits: sams.space(SpaceKind.HABITS),
   };
   return {
     sam: { memberId: sam, token: await theStore().startSession(sam) },
@@ -146,6 +152,26 @@ async function fillSpaces(sams: Device): Promise<void> {
   const files = { picture: jpeg(1600, 1200, 480_000), thumbnail: jpeg(512, 384) };
   fakeModels.write(files.picture, "Happy birthday\nAlex");
   expect(await theStore().keepPicture(sams.memberId, { pictureId, ...files })).toBe("uploaded");
+}
+
+async function fillHabits(sams: Device): Promise<void> {
+  const habits = sams.space(SpaceKind.HABITS);
+  const today = "2026-12-02";
+  const added = (id: string, title: string, colour: string, position: string) =>
+    itemCreate(id, habits, { title, position, habit: { colour } });
+  const done = (itemId: string, days: readonly string[]) =>
+    days.map((occurrence) => change("itemTick", { tickId: newId(), itemId, occurrence, today }));
+  const twelveDays = Array.from({ length: 12 }, (_, day) => addDays("2026-11-20", day));
+  await make(
+    sams,
+    added(ids.read, "Read", "sage", "D"),
+    added(ids.stretch, "Stretch", "teal", "H"),
+    added(ids.guitar, "Guitar", "plum", "L"),
+    ...done(ids.read, twelveDays),
+    ...done(ids.stretch, ["2026-11-10", "2026-11-17", "2026-11-24", today]),
+    ...done(ids.guitar, ["2026-11-02", "2026-11-05"]),
+    change("habitSetEnded", { itemId: ids.guitar, ended: true }),
+  );
 }
 
 async function fillBudget(sams: Device, alexes: Device): Promise<void> {

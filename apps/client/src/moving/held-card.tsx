@@ -35,11 +35,12 @@ export function HeldCard({ held }: { held: Held }) {
   const { sizes } = useDesign();
   const isWide = fitOf(useWindowDimensions().width) > 1;
   const { id, ids, paper } = held;
-  const hasMarks = paper.rules === null;
   const row = useView((view) => {
     const line = view.rows.line.get(id);
     const item = view.item((line && linkAlone(line)) ?? id);
+    const hasMarks = paper.rules === null || item?.habit !== undefined;
     return {
+      hasMarks,
       isItem: item !== undefined,
       isSpace: item?.space !== undefined,
       icon: item ? iconOf(item) : null,
@@ -56,7 +57,7 @@ export function HeldCard({ held }: { held: Held }) {
   const tickedBy = row.item?.tickedBy ? household.penOf(row.item.tickedBy) : null;
   const ticking = useTicking(tickedBy !== null);
   const ofLine = headings[row.kind ?? LineKind.TEXT] ?? "text";
-  const kind: TextKind = row.isItem ? "item" : hasMarks ? ofLine : "smallHeading";
+  const kind: TextKind = row.isItem ? "item" : row.hasMarks ? ofLine : "smallHeading";
   return (
     <View
       ref={(view) => {

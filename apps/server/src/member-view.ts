@@ -1,5 +1,6 @@
 import {
   type Clock,
+  canBeTicked,
   currentOccurrence,
   type DatedHousehold,
   type DocumentRow,
@@ -50,6 +51,7 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
   readonly #ticks = new Map<string, readonly Tick[]>();
   readonly #histories = new Map<string, SeriesHistory>();
   readonly #names = new Map<string, string>();
+  #spaces: readonly Item[] | undefined;
   #everySpace: readonly Item[] | undefined;
   #currency: string | undefined;
   #writers: ReadonlyMap<string, string> | undefined;
@@ -92,11 +94,11 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return this.read("line", "lines.id = ?2", id)[0];
   }
 
-  /** Every space the member sees: their Inbox, those people made in the member's order, archived
-   *  ones in their places, and the Budget. */
+  /** Every space the member sees but their Habits: their Inbox, those people made in the member's
+   *  order, archived ones in their places, and the Budget. */
   get everySpace(): readonly Item[] {
     if (!this.#everySpace) {
-      const spaces = this.#noted(this.read("item", "items.parent_id IS NULL"));
+      const spaces = this.#allSpaces;
       const of = (kind: SpaceKind) => spaces.filter(({ space }) => space?.kind === kind);
       const made = spacesInOrder(spaces, this.read("spacePosition"));
       this.#everySpace = [...of(SpaceKind.INBOX), ...made, ...of(SpaceKind.BUDGET)];
@@ -113,6 +115,11 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
 
   get budget(): Item {
     return this.everySpace.find(({ space }) => space?.kind === SpaceKind.BUDGET) as Item;
+  }
+
+  /** The member's Habits, which hold their habits. */
+  get habits(): Item {
+    return this.#allSpaces.find(({ space }) => space?.kind === SpaceKind.HABITS) as Item;
   }
 
   get budgetHeld(): BudgetHeld {
@@ -211,10 +218,11 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return ticks;
   }
 
-  /** The tick a task has for now, or null while it's still to do, or for anything else. */
+  /** The tick a task has for now, or a habit for today, or null while it's still to do, or for
+   *  anything else. */
   tickNow(item: Item): Tick | null {
-    if (!item.task || this.ticksOf(item.id).length === 0) return null;
-    const now = this.occurrenceOf(item);
+    if (!canBeTicked(item) || this.ticksOf(item.id).length === 0) return null;
+    const now = item.habit ? this.clock.today : this.occurrenceOf(item);
     return this.ticksOf(item.id).find(({ occurrence }) => occurrence === now) ?? null;
   }
 
@@ -253,6 +261,11 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return this.#held
       ? this.#held.statements.filter((statement) => statement.itemId === itemId)
       : rowsOfItem(this.#sql, itemId, "debtStatement");
+  }
+
+  get #allSpaces(): readonly Item[] {
+    this.#spaces ??= this.#noted(this.read("item", "items.parent_id IS NULL"));
+    return this.#spaces;
   }
 
   #among(items: Iterable<Item>): DatedHousehold {

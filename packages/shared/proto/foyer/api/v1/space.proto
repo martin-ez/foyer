@@ -7,10 +7,10 @@ import "foyer/api/v1/document.proto";
 
 // Works with spaces, which hold everything else. Calls take a connection's key, fail as AuthService
 // says and make changes as Action says. They name a space as SpaceServiceGetRequest.space says, and
-// fail as Get does. The Inbox and the Budget can't change.
+// fail as Get does. The Inbox, Habits and the Budget can't change.
 service SpaceService {
   // Returns the member's spaces: the Inbox, those people made in the member's own order, and the
-  // Budget, or only the archived ones.
+  // Budget, or only the archived ones. It leaves out Habits, which HabitService lists.
   rpc List(SpaceServiceListRequest) returns (SpaceServiceListResponse);
   // Opens a space. Fails as not found when the member sees none with that name or id, and as a failed
   // precondition for the Budget, which BudgetService opens.

@@ -16,7 +16,7 @@ import { createItem, setGoogleDescription, setRepeat, setTitle, setWhen } from "
 import { seriesOf, setOccurrence } from "../occurrences";
 import { remove } from "../places";
 import { nextSeq } from "../spaces";
-import { positionIn, type StoredItem, setAtOf, storedItem, whenOf } from "../things";
+import { isHabit, positionIn, type StoredItem, setAtOf, storedItem, whenOf } from "../things";
 import { type FoyerCalendar, problemIn } from "./calendar";
 import type { Copies, Copy } from "./copies";
 import {
@@ -193,6 +193,13 @@ export class Reader {
       memberId,
     );
     const parentId = beside?.parent_id ?? inbox?.id ?? "";
+    const habit =
+      beside &&
+      first<{ colour: string }>(
+        this.#sql,
+        "SELECT colour FROM habits WHERE item_id = ?",
+        beside.id,
+      );
     const isRow = beside?.position !== "";
     const itemId = newId();
     const act = this.#act();
@@ -209,6 +216,7 @@ export class Reader {
         repeat,
         repeatFrom: repeat === "" ? RepeatFrom.UNSPECIFIED : RepeatFrom.SCHEDULE,
         ...(beside ? { task: beside.task !== 0, icon: beside.icon } : {}),
+        ...(habit ? { habit: { colour: habit.colour } } : {}),
       }),
     );
     this.#describe(act, itemId, description);
@@ -285,7 +293,7 @@ export class Reader {
     const own = this.#copies.ownDatesOf(memberId, copy.eventId);
     this.#copies.forget(memberId, itemId);
     if (canBeIn(item, this.#calendar) && item.archived === 0) {
-      if (item.task === 0) {
+      if (item.task === 0 && !isHabit(item)) {
         remove(this.#act(), create(DeleteSchema, { id: itemId }));
       } else {
         const act = this.#act(null, setAtOf(item).when?.[0], setAtOf(item).repeat?.[0]);
@@ -342,7 +350,7 @@ export class Reader {
     const ownWords = (["title", "description"] as const).some(
       (part) => !samePart(part, before, read) && !samePart(part, regular, read),
     );
-    if (ownWords && !read.cancelled) {
+    if (ownWords && !read.cancelled && !isHabit(item)) {
       const itemId = newId();
       const { title, description } = read;
       const { parent_id, icon } = item;

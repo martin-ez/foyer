@@ -28,6 +28,7 @@ import {
   undoDraftChange,
   undoDraftStatement,
 } from "./drafts";
+import { setHabitColour, setHabitEnded } from "./habits";
 import {
   createItem,
   setIcon,
@@ -207,6 +208,8 @@ const appliers: { [Each in Known as Each["case"]]: (act: Act, change: Each["valu
   draftApply: applyDraft,
   draftFromVersion: draftFromVersion,
   occurrenceSet: setOccurrence,
+  habitSetColour: setHabitColour,
+  habitSetEnded: setHabitEnded,
 };
 
 function applyValue(act: Act, change: Change["change"]): void {

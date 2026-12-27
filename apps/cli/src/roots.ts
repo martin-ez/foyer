@@ -2,6 +2,7 @@ import { auth } from "./auth.ts";
 import { budget } from "./budget.ts";
 import { calendar } from "./calendar.ts";
 import type { Command, Root } from "./command.ts";
+import { habit } from "./habit.ts";
 import { history } from "./history.ts";
 import { household } from "./household.ts";
 import { item } from "./item.ts";
@@ -16,6 +17,7 @@ export const roots: readonly Root[] = [
   space,
   calendar,
   budget,
+  habit,
   household,
   history,
 ];

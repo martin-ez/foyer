@@ -1,6 +1,6 @@
 import { type ChangeValue, change, type DocumentRow, turnIntoItem } from "./actions";
 import { changeDue } from "./budget-actions";
-import { type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
+import { type Habit, type Item, RepeatFrom } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
 import { dayOf, hasTime, movedTo, type WhenValue } from "./item";
 import { onceRepeating, type Repeating } from "./repeating";
@@ -76,16 +76,16 @@ export function changesOneDate(item: Item): boolean {
 }
 
 /** Skips one date of something that repeats, and leaves the others. A date a task was ticked for is
- *  unticked first, since what was ticked stays on its day. */
+ *  unticked first, since what was ticked stays on its day. A habit keeps the day it was done. */
 export function skipDate(
-  itemId: string,
+  { id: itemId, habit }: Pick<Item, "id"> & { habit?: Habit | undefined },
   occurrence: string,
   { ticked = [] }: SeriesHistory,
   today: string,
 ): ChangeValue[] {
   const isTicked = [...ticked].includes(occurrence);
   return [
-    ...(isTicked ? [changeTick(itemId, occurrence, false, today)] : []),
+    ...(isTicked && !habit ? [changeTick(itemId, occurrence, false, today)] : []),
     change({ case: "occurrenceSet", value: { itemId, occurrence, skipped: true } }),
   ];
 }

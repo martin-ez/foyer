@@ -13,6 +13,7 @@ import {
 } from "@foyer/shared";
 import { BudgetItemSchema } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import {
+  HabitSchema,
   type Item,
   ItemSchema,
   RepeatFrom,
@@ -28,9 +29,14 @@ const weekly = { repeat: "FREQ=WEEKLY;BYDAY=TU", repeatFrom: RepeatFrom.SCHEDULE
 const daily = { repeat: "FREQ=DAILY", repeatFrom: RepeatFrom.SCHEDULE };
 
 const ofBudget = { spaceId: "budget", budget: create(BudgetItemSchema) };
+const ofHabits = {
+  spaceId: "habits",
+  task: false,
+  habit: create(HabitSchema, { colour: "sage" }),
+};
 
 type Values = Partial<
-  Pick<Item, "task" | "position" | "repeat" | "repeatFrom" | "spaceId" | "budget">
+  Pick<Item, "task" | "position" | "repeat" | "repeatFrom" | "spaceId" | "budget" | "habit">
 > & {
   parentId?: string;
 };
@@ -47,6 +53,7 @@ class Pretend implements DatedHousehold {
       this.#items.set(id, create(ItemSchema, { id, spaceId: id, space: { kind, archived } }));
     space("inbox", SpaceKind.INBOX);
     space("budget", SpaceKind.BUDGET);
+    space("habits", SpaceKind.HABITS);
     space("home");
     space("garden");
     space("old", SpaceKind.ORDINARY, true);
@@ -190,6 +197,45 @@ describe("what's on Today", () => {
     household.add("Rent", at("2026-12-22"), { ...ofBudget, task: false });
 
     expect(today()).toEqual([]);
+  });
+
+  it("has a habit among the tasks, ticked for today, until the day ends", () => {
+    household.add("Read", at("2026-12-22"), { ...ofHabits, ...daily });
+    household.add("Birthday", at("2026-12-22"), { task: false });
+    household.add("Home task", at("2026-12-22"));
+    household.tick("Read", "2026-12-22");
+
+    const found = onToday(household, clock);
+    expect(titles(found)).toEqual(["Home task", "Read", "Birthday"]);
+    expect(found[1]).toMatchObject({ ticksFor: "2026-12-22", tick: { itemId: "Read" } });
+  });
+
+  it("never has a late habit, nor one that was deleted", () => {
+    household.add("Read", at("2026-12-21"), ofHabits);
+    household.add("Run", at("2026-12-15"), { ...ofHabits, ...weekly });
+    const endedAt = timestampFromDate(new Date("2026-12-20"));
+    const ended = create(HabitSchema, { colour: "teal", endedAt });
+    household.add("Shower", at("2026-12-22"), { ...ofHabits, habit: ended });
+
+    expect(onToday(household, clock)).toMatchObject([{ first: "2026-12-22", tick: null }]);
+  });
+
+  it("ticks a habit moved to another day for the day it's on", () => {
+    household.add("Run", at("2026-12-15"), { ...ofHabits, ...weekly });
+    household.change("Run", "2026-12-15", at("2026-12-16"));
+    household.tick("Run", "2026-12-16");
+
+    const dates = datesBetween(household, clock, "2026-12-14", "2026-12-29");
+    expect(dates.map(({ ticksFor, tick }) => [ticksFor, tick !== null])).toEqual([
+      ["2026-12-16", true],
+      ["2026-12-22", false],
+      ["2026-12-29", false],
+    ]);
+    expect(dates.map(({ isToCome, place }) => [isToCome, place])).toEqual([
+      [false, "task"],
+      [false, "task"],
+      [true, "task"],
+    ]);
   });
 
   it("ticks a task in one that repeats for the date that one is on", () => {

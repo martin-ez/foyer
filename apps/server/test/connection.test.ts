@@ -154,7 +154,7 @@ describe("opening a connection", () => {
     connection.send({ case: "pull", value: { cursor: 0n } });
     const { rows } = await connection.next("pullReply");
     const spaces = rows.flatMap(({ row }) => (row.case === "item" ? [row.value.space?.kind] : []));
-    expect(spaces.sort()).toEqual([SpaceKind.INBOX, SpaceKind.BUDGET].sort());
+    expect(spaces.sort()).toEqual([SpaceKind.INBOX, SpaceKind.HABITS, SpaceKind.BUDGET].sort());
   });
 
   it("closes at once without a session", async () => {

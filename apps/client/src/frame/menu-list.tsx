@@ -27,7 +27,8 @@ export function MenuList({
   offline?: { isOpen: boolean; onPress: () => void } | null;
 }) {
   const { library, openSearch } = useFrame();
-  const { leftToday, inInbox, hasBudget, shared, mine, archived, settingsNeeds } = contents;
+  const { leftToday, inInbox, hasBudget, hasHabits } = contents;
+  const { shared, mine, archived, settingsNeeds } = contents;
   const styles = useStyles();
   const place = usePlaces(onLeave);
   usePaintReady(contents);
@@ -59,6 +60,9 @@ export function MenuList({
       />
       {hasBudget ? (
         <MenuRow icon={<MenuPicture icon="budget" />} name="Budget" {...place("budget")} />
+      ) : null}
+      {hasHabits ? (
+        <MenuRow icon={<MenuPicture icon="habits" />} name="Habits" {...place("habits")} />
       ) : null}
       {shared.length > 0 ? <Heading says="Shared spaces" /> : null}
       {shared.length > 0 ? <MenuSpaces spaces={shared} place={place} /> : null}
@@ -138,13 +142,14 @@ export function usePlaces(
 }
 
 /** Paints the places and the spaces of the menu ahead of time, so that each opens at once. */
-export function usePaintReady({ hasBudget, shared, mine }: MenuContents) {
+export function usePaintReady({ hasBudget, hasHabits, shared, mine }: MenuContents) {
   const { library } = useFrame();
   const preparePaint = usePreparePaint();
   const painted = JSON.stringify([
     "calendar",
     "inbox",
     ...(hasBudget ? ["budget"] : []),
+    ...(hasHabits ? ["habits"] : []),
     ...[...shared, ...mine].map(({ id }) => id),
     "settings",
   ]);

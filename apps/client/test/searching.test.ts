@@ -32,6 +32,14 @@ function add(title: string, { inside = device.home, task = false } = {}): string
   return itemId;
 }
 
+function addHabit(title: string): string {
+  const itemId = newId();
+  const position = `a${device.view.rowsIn(device.habits).length}`;
+  const value = { itemId, parentId: device.habits, position, title, habit: { colour: "moss" } };
+  make(change({ case: "itemCreate", value }));
+  return itemId;
+}
+
 function write(parentId: string, text: string): string {
   const lineId = newId();
   const position = `a${device.view.rowsIn(parentId).length}`;
@@ -157,6 +165,14 @@ describe("what search finds", () => {
     make(change({ case: "delete", value: { id: goose } }));
 
     expect(names("goose")).toEqual([]);
+  });
+
+  it("finds Habits and what's in them, but not a habit someone deleted", () => {
+    const [read, run] = [addHabit("Read outside"), addHabit("Run outside")];
+    make(change({ case: "habitSetEnded", value: { itemId: run, ended: true } }));
+
+    expect(find("habits").map(({ id }) => id)).toEqual([device.habits]);
+    expect(names("outside", near(run), near(read))).toEqual(["Read outside"]);
   });
 });
 
@@ -401,10 +417,11 @@ describe("what was opened lately", () => {
     const opened = load();
     const garden = makeSpace("Garden");
     const beds = add("Beds", { inside: garden });
-    const gone = add("Gone");
-    for (const id of [device.inbox, device.budget, garden, beds, gone, device.home]) {
-      opened.note(id);
-    }
+    const [gone, over] = [add("Gone"), addHabit("Over")];
+    for (const id of [device.inbox, device.habits, garden, beds]) opened.note(id);
+    expect(opened.in(device.view)).toEqual([beds, garden]);
+    for (const id of [device.budget, gone, over, device.home]) opened.note(id);
+    make(change({ case: "habitSetEnded", value: { itemId: over, ended: true } }));
     make(change({ case: "delete", value: { id: gone } }));
     make(change({ case: "spaceSetArchived", value: { spaceId: garden, archived: true } }));
 

@@ -34,11 +34,12 @@ export function lineWith(view: MemberView, id: string): Line {
 }
 
 /** The space with an id or a name, whatever its capitals and accents, or null when the member sees
- *  none. */
+ *  none. The member's Habits come after any space people gave that name. */
 export function spaceCalled(view: MemberView, asked: string): Item | null {
-  const named = view.everySpace.filter((space) => foldWords(titleOf(space)) === foldWords(asked));
+  const every = [...view.everySpace, view.habits];
+  const named = every.filter((space) => foldWords(titleOf(space)) === foldWords(asked));
   const [first] = named;
-  const known = view.everySpace.find(({ id }) => id === asked);
+  const known = every.find(({ id }) => id === asked);
   if (known || !first) return known ?? null;
   if (first.space?.kind === SpaceKind.INBOX) return first;
   return named.find((space) => titleOf(space) === asked) ?? first;

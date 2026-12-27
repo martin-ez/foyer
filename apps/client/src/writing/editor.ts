@@ -7,6 +7,7 @@ import {
   buildsOn,
   type ChangeValue,
   change,
+  changeHabitColour,
   changeIcon,
   changeRepeat,
   changesOneDate,
@@ -40,6 +41,7 @@ import {
   type RowKind,
   type SpaceColour,
   spaceNameLimit,
+  startHabitAgain,
   stopTask,
   textLimit,
   textOf,
@@ -568,6 +570,7 @@ export class Editor {
   turnInto(type: LineType) {
     const on = this.on.get();
     if (!on) return;
+    if (type === "habit") return this.closePanel();
     if (type === "link") return this.#linkLine(this.#undo.last);
     if (type === "task" || type === "page" || type === "event") this.makeTask(type === "task");
     else if (type === LineKind.TEXT && typeOf(this.#view, on) === "link") {
@@ -628,7 +631,7 @@ export class Editor {
   /** Makes what someone is on a task, or something else. */
   makeTask(task: boolean) {
     const on = this.on.get();
-    if (!on) return;
+    if (!on || this.item(on)?.habit) return;
     if (this.#isDraft(on.id) && on.text === "" && on.paper.day === null) {
       return this.#turnNewRow(on, task ? "task" : LineKind.TEXT);
     }
@@ -795,8 +798,10 @@ export class Editor {
   /** Opens the panel for the date of what someone is on, when it's something that can have one. */
   giveDate() {
     const on = this.on.get();
-    if (!on || on.paper.rules || on.paper.onlyWords || this.#isPicture(on)) return;
-    if (!this.item(on)?.space) this.openPanel("date");
+    if (!on || on.paper.onlyWords || this.#isPicture(on)) return;
+    const item = this.item(on);
+    if (on.paper.rules && !item?.habit) return;
+    if (!item?.space) this.openPanel("date");
   }
 
   /** Opens a panel for an item nobody is typing in, such as its icon from its mark. */
@@ -827,6 +832,20 @@ export class Editor {
   setSpaceColour(spaceId: string, colour: SpaceColour) {
     if (this.#view.item(spaceId)?.space?.colour === colour) return;
     this.#undo.make(change({ case: "spaceSetColour", value: { spaceId, colour } }));
+  }
+
+  /** Gives a habit another colour. */
+  setHabitColour(itemId: string, colour: SpaceColour) {
+    if (this.#view.item(itemId)?.habit?.colour === colour) return;
+    this.#undo.make(changeHabitColour(itemId, colour));
+  }
+
+  /** Has someone do a habit they deleted again, at the end of the others. */
+  startHabitAgain(itemId: string) {
+    const { habits } = this.#view;
+    if (!habits) return;
+    const rows = this.#rowsIn(habits.id);
+    this.#undo.make(...startHabitAgain(itemId, { id: habits.id, rows }));
   }
 
   /** Gives a space an icon, or none, for everyone who sees it. */
@@ -1048,6 +1067,7 @@ export class Editor {
     const item = this.#view.item(id);
     if (!item || this.#stays(id) || this.on.get()?.id === id) return;
     this.#changedPages.delete(id);
+    if (item.habit) return this.#dropNameless(id);
     const rows = this.#rowsIn(item.parentId);
     if (!rows.some((row) => row.id === id)) return;
     const { changes } = this.#openedLines.lineOf(id, this.#view.rows) ?? {};
@@ -1082,7 +1102,8 @@ export class Editor {
   #addBy(paper: Paper, start: (rules: ListRules) => Written | null) {
     const on = this.on.get();
     if (on?.paper === paper && this.#isDraft(on.id) && on.text === "") return this.#keepCaret();
-    if (!this.#household.connection.online.get()) return messages.say(offlineBudgetWords);
+    const isOnline = this.#household.connection.online.get();
+    if (!isOnline && !paper.rules?.changesOffline) return messages.say(offlineBudgetWords);
     this.#leave(null);
     this.on.set(null);
     const added = paper.rules && start(paper.rules);
@@ -1789,7 +1810,8 @@ export class Editor {
   #holdsMore(id: string): boolean {
     const item = this.#view.item(id);
     const { rows } = this.#holds(id);
-    return item !== undefined && (rows || (item.budget?.amount ?? 0n) !== 0n);
+    const wasDone = item?.habit !== undefined && this.#view.ticksOf(id).length > 0;
+    return item !== undefined && (rows || wasDone || (item.budget?.amount ?? 0n) !== 0n);
   }
 
   #backspaceBy(on: On, isRepeated: boolean): boolean {
@@ -1797,7 +1819,7 @@ export class Editor {
     if (isRepeated && this.#holdsMore(on.id)) return true;
     const above = on.paper.above(this.#view, on.id);
     this.#takeAway(on);
-    if (!above || !this.canWrite(above.id)) return true;
+    if (on.paper.rules?.typesOnlyNew || !above || !this.canWrite(above.id)) return true;
     const at = { paper: on.paper, ...above, isTitle: false };
     this.goTo(at, this.#lengthAt(at));
     return true;
@@ -2003,6 +2025,7 @@ export class Editor {
     if (on.isTitle || on.paper.rules) {
       if (this.#newSpace?.name.trim()) this.#makeSpace();
       if (wrote || draft) this.#leaveBudgetRow(on);
+      if (!on.isTitle && this.#nameBefore === "") this.#dropNameless(on.id);
       this.#keepTitle(on);
       return;
     }
@@ -2104,6 +2127,12 @@ export class Editor {
     else if (isNew && rows.line.get(on.id)?.text === "") {
       this.#follow(change({ case: "delete", value: { id: on.id } }));
     }
+  }
+
+  #dropNameless(habitId: string) {
+    const item = this.#view.item(habitId);
+    if (!item?.habit || item.title !== "" || this.#holdsMore(habitId)) return;
+    this.#follow(change({ case: "delete", value: { id: habitId } }));
   }
 
   #typeNameBack({ id, text }: On) {

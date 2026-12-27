@@ -67,6 +67,10 @@ export const paces = {
   picture: { duration: 240, curve: curves.settle },
   /** A ticked item's dab growing richer. */
   richer: { duration: 900, curve: curves.fade },
+  /** The number of a habit rolling up once it's ticked, and the dab behind its mark. */
+  habit: { duration: 500, curve: curves.settle },
+  /** A ticked habit's paint coming in from its side. */
+  habitPaint: { duration: 1200, curve: curves.settle },
   /** Paint soaking into the paper and drying. */
   soak: { duration: 1100, curve: curves.settle },
 } satisfies Record<string, Pace>;
@@ -271,6 +275,27 @@ const kinds = {
   hours: { face: gabarito, size: 13, line: 20, weight: 400, colour: "strong" },
   /** What's at an hour that Foyer only shows. */
   onlyShown: { face: gabarito, size: 15, line: 20, weight: 400, colour: "label" },
+  /** How many days or weeks in a row someone did a habit, on its row and on its page, and what's
+   *  beside that. */
+  habitCount: {
+    face: gabarito,
+    size: 29,
+    line: 36,
+    weight: 700,
+    colour: "ink",
+    closerLetters: 0.02,
+  },
+  habitCountLarge: {
+    face: gabarito,
+    size: 72,
+    line: 80,
+    weight: 700,
+    colour: "ink",
+    closerLetters: 0.02,
+  },
+  habitUnit: { face: gabarito, size: 13, line: 15, weight: 400, colour: "strong" },
+  habitUnitLarge: { face: gabarito, size: 20, line: 26, weight: 600, colour: "ink" },
+  habitTotal: { face: gabarito, size: 15, line: 21, weight: 400, colour: "strong" },
   /** The number a wheel is on, and those around it. */
   wheel: { face: gabarito, size: 19, line: 32, weight: 600, colour: "ink" },
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
@@ -438,6 +463,10 @@ export const sizes = {
   typedLine: 54,
   /** What a tool opens, where the keyboard was never seen. */
   panel: 292,
+  /** The row of a habit, its mark, and its number on its page. */
+  habit: 60,
+  habitMark: 40,
+  habitCount: 116,
   /** A colour a space can have, and a choice that's explained. */
   colour: 72,
   explained: 58,
@@ -593,8 +622,9 @@ export const lines = {
   field: 1.5,
   /** Around a switch. */
   switch: 1.5,
-  /** A tick. */
+  /** A tick, and one beside the mark of a habit. */
   tick: 2.4,
+  habitTick: 2.6,
   /** A bold letter, drawn around its outline. */
   bold: 0.55,
   /** The caret of someone else who's writing. */
@@ -619,6 +649,23 @@ export const lines = {
   focus: 2,
 } as const;
 
+/** The quilt of someone's habits, whose squares are the days of a year. */
+export const quilt = {
+  weeks: 53,
+  /** The fewest weeks in sight at once, and about how wide each is where there's room for more. */
+  leastInSight: 13,
+  week: 27,
+  /** How far a day's square stays from the edges of its place, and how round it is, as shares of how
+   *  wide each is. */
+  inset: 0.045,
+  corner: 0.22,
+  /** The names of the months, over the squares, and the least between where two start. */
+  months: 21,
+  betweenMonths: 30,
+  /** How far its last weeks in sight fade on a wide page. */
+  fades: 56,
+} as const;
+
 /** How much of each thing's paint shows. */
 export const watercolour = {
   /** How wide and tall the paint of a place is drawn, and an item's dab, on a screen whose device
@@ -631,4 +678,16 @@ export const watercolour = {
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0, soft: 0 },
   ticked: { boost: 0.6, core: 0.2, soft: -0.28 },
+  /** A ticked habit's paint: how wide it is at `least`, what it `leaves` of its row at its furthest,
+   *  how `uneven` its edges are, how far aside and how faint it starts to come in, and how strong it
+   *  is and how it's mixed, in a household that left its paint as it was. */
+  habit: {
+    row: { least: 150, leaves: 40, fades: 28 },
+    count: { least: 0.55 },
+    uneven: 3,
+    startsAside: 0.7,
+    startsAt: 0.3,
+    strength: { least: 0.55, most: 0.9 },
+    mixed: { edges: 0.5, colours: 0.12, variety: 0.5, blooms: 0.35 },
+  },
 } as const;

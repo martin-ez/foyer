@@ -1,9 +1,12 @@
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   type ChangeValue,
   change,
   changeAmount,
+  changeHabitColour,
   changeTick,
+  deleteHabit,
   hasOnlyWhatTheyGave,
   newId,
   type Things,
@@ -16,6 +19,7 @@ import {
   DebtStatementSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
 import {
+  HabitSchema,
   type Item,
   ItemSchema,
   type Occurrence,
@@ -580,6 +584,50 @@ describe("whether something is still as someone left it", () => {
         expect(isAsLeft(withDates(now, second))).toBe(false);
       });
     });
+  });
+});
+
+describe("taking back what someone did to a habit", () => {
+  const ofHabit = { task: false, habit: create(HabitSchema, { colour: "sage" }) };
+
+  it("starts one they deleted again, before its date comes back", () => {
+    const repeat = "FREQ=DAILY";
+    const before = item({ ...ofHabit, when, repeat, repeatFrom: RepeatFrom.SCHEDULE });
+    const endedAt = timestampFromDate(new Date("2026-12-22T10:00Z"));
+    const after = item({ habit: create(HabitSchema, { colour: "sage", endedAt }) });
+    const inside = line({ id: other, parentId: id });
+    const did = deleteHabit(before, { isTicked: true, inside: [other] });
+
+    const { changes, isAsLeft } = back(things([before, inside]), things([after]), ...did);
+    expect(changes).toMatchObject([
+      { case: "restore", value: { id: other } },
+      { case: "habitSetEnded", value: { itemId: id, ended: false } },
+      { case: "itemSetWhen", value: { itemId: id, when: { starts: today } } },
+      { case: "itemSetRepeat", value: { itemId: id, repeat } },
+    ]);
+    expect(isAsLeft(things([after]))).toBe(true);
+    expect(isAsLeft(things([before]))).toBe(false);
+  });
+
+  it("gives it its colour back, and takes a tick away", () => {
+    const [before, after] = [
+      item(ofHabit),
+      item({ habit: create(HabitSchema, { colour: "teal" }) }),
+    ];
+    const { changes } = back(things([before]), things([after]), changeHabitColour(id, "teal"));
+    expect(changes).toMatchObject([
+      { case: "habitSetColour", value: { itemId: id, colour: "sage" } },
+    ]);
+
+    const ticks = [create(TickSchema, { id: other, itemId: id, occurrence: today })];
+    const ticked = back(
+      things([before]),
+      things([before], [], [], ticks),
+      changeTick(id, today, true, today),
+    );
+    expect(ticked.changes).toMatchObject([
+      { case: "itemUntick", value: { itemId: id, occurrence: today } },
+    ]);
   });
 });
 

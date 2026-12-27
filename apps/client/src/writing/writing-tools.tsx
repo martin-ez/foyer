@@ -24,7 +24,7 @@ import { useStore } from "../frame/store";
 import { useClock } from "../household/clock";
 import { shortWhenWords } from "../household/date-words";
 import { useView } from "../household/household-context";
-import { hueOf, iconOf, itemFacts, spaceName } from "../household/item-facts";
+import { hueOf, hueOfItem, iconOf, itemFacts, spaceName } from "../household/item-facts";
 import { useAtDesk } from "./desk";
 import type { On, Panel } from "./editor";
 import { useEditor } from "./editor-context";
@@ -336,7 +336,7 @@ function useFactsOf(on: On | null) {
     const space = {
       id: spaceId,
       name: spaceName(view, spaceId) || "No name",
-      hue: kindOf?.hue ?? hueOf(view, spaceId),
+      hue: kindOf?.hue ?? (item ? hueOfItem(view, item) : hueOf(view, spaceId)),
     };
     const when = item
       ? itemFacts(view, item, { clock, since: Number.POSITIVE_INFINITY }).when

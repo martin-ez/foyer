@@ -1,7 +1,7 @@
 # How do tasks work?
-Decided in #23, #59, #574, #1032 and #1036
+Decided in #23, #59, #574, #1032, #1036 and #1511
 
-**Applies when:** ticking or unticking a task, or working out whether one is done or when it's next due.
+**Applies when:** ticking or unticking a task, working out whether one is done or when it's next due, or ticking anything else.
 
 **Answer:**
 - **A task is an item someone marked as one.** It needs no date.
@@ -13,6 +13,7 @@ Decided in #23, #59, #574, #1032 and #1036
   - Each rule's `repeat_from` says where the next date is counted from, as Todoist's "every" and "every!" do: the schedule, so Tuesday bins stay on Tuesdays, or the day of the tick, so plants are watered 3 days after the last watering.
   - Unticking brings the date back, unless someone changed it since.
 - **A tick on a task inside something that repeats** is for the outer thing's date, so it opens again when that moves on.
+- **A habit takes ticks without being a task,** one for each day it was done, which never move its date (`how-do-habits-work.md`).
 - **A bill paid by hand** is a repeating task (`how-does-the-budget-work.md`).
 
 **Why:**

@@ -15,7 +15,7 @@ const withCommands = (...commands: string[]): DoneWith => ({ commands });
 const withNone = (noCommandBecause: string): DoneWith => ({ noCommandBecause });
 
 const everyChange: Record<Kind, DoneWith> = {
-  itemCreate: withCommands("item add", "line add", "budget add"),
+  itemCreate: withCommands("item add", "line add", "budget add", "habit add"),
   itemSetTitle: withCommands("item set", "space set", "budget set"),
   itemSetTask: withCommands("item set", "budget set"),
   itemSetWhen: withCommands("item set", "budget set"),
@@ -31,7 +31,7 @@ const everyChange: Record<Kind, DoneWith> = {
   lineSetKind: withCommands("line set"),
   lineTurnIntoItem: withCommands("line convert"),
   move: withCommands("item move", "line move", "budget move"),
-  delete: withCommands("item delete", "line delete", "budget delete"),
+  delete: withCommands("item delete", "line delete", "budget delete", "habit delete"),
   restore: withCommands("history undo"),
   spaceCreate: withCommands("space add"),
   spaceSetShared: withNone(
@@ -55,6 +55,8 @@ const everyChange: Record<Kind, DoneWith> = {
   draftApply: withCommands("budget draft apply"),
   draftFromVersion: withCommands("budget draft create"),
   occurrenceSet: withCommands("item set", "item skip"),
+  habitSetColour: withCommands("habit set", "habit add"),
+  habitSetEnded: withCommands("habit delete", "habit restart"),
 };
 
 const noConnectionChangesItself =

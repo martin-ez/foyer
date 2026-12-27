@@ -208,6 +208,12 @@ function differences(was: Thing, is: Thing, isTicked: boolean): Difference[] {
       return found;
     }
     add(isTask, change({ case: "itemSetTask", value: { itemId: id, task } }));
+    if (was.habit) {
+      const { colour, endedAt } = was.habit;
+      const ended = endedAt !== undefined;
+      add(habitColourOf, change({ case: "habitSetColour", value: { itemId: id, colour } }));
+      add(hasEnded, change({ case: "habitSetEnded", value: { itemId: id, ended } }));
+    }
     if (!isTicked) {
       const setsWhen = change({
         case: "itemSetWhen",
@@ -281,10 +287,14 @@ const factsOf = (thing: Thing) =>
     : `${thing.kind} ${JSON.stringify(thing.text)}`;
 const wordsOf = (thing?: Thing) => (!thing ? "" : isItem(thing) ? textOf(thing.title) : thing.text);
 const valuesOf = (thing: Thing) =>
-  [isTask, datesOf, iconOf, amountOf, kindOf].map((read) => read(thing)).join(" ");
+  [isTask, datesOf, iconOf, amountOf, kindOf, habitColourOf, hasEnded]
+    .map((read) => read(thing))
+    .join(" ");
 const placeOf = ({ parentId, position }: Thing) => `${parentId} ${position}`;
 const isTask = (thing: Thing) => String(isItem(thing) && thing.task);
 const iconOf = (thing: Thing) => (isItem(thing) ? thing.icon : "");
+const habitColourOf = (thing: Thing) => (isItem(thing) ? (thing.habit?.colour ?? "") : "");
+const hasEnded = (thing: Thing) => String(isItem(thing) && thing.habit?.endedAt !== undefined);
 const colourOf = (thing: Thing) => (isItem(thing) ? (thing.space?.colour ?? "") : "");
 const isShared = (thing: Thing) => String(isItem(thing) && thing.space?.shared);
 const showsDone = (thing: Thing) => String(isItem(thing) && thing.space?.showDone);

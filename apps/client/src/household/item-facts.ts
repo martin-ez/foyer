@@ -2,6 +2,7 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   amountWords,
   budgetColour,
+  canBeTicked,
   type DatedItem,
   dayOf,
   isIsoDate,
@@ -32,7 +33,9 @@ export type ItemFacts = {
   name: string;
   hue: Hue;
   mark: Mark;
+  /** Whether it can be ticked where it's shown, as a task can. A habit can on its days. */
   task: boolean;
+  habit: boolean;
   /** The member who ticked it, or null while it's open. */
   tickedBy: string | null;
   /** The occurrence it shows, which a tick is for. */
@@ -60,7 +63,8 @@ export function itemFacts(
   const { tick, occurrence, when } = shownDate(view, item, clock, since);
   return {
     ...unchangingFacts(view, item),
-    mark: markOf(item, when, clock),
+    task: takesTick(item, list),
+    mark: markOf(item, when, clock, list),
     tickedBy: tick?.doneBy ?? null,
     occurrence,
     when,
@@ -92,7 +96,8 @@ export function datedFacts(
     place: placeOf(item.id, occurrence),
     parentId: item.parentId,
     isToCome,
-    mark: markOf(item, when, clock),
+    task: takesTick(item, "mixed"),
+    mark: markOf(item, when, clock, "mixed"),
     tickedBy: tick?.doneBy ?? null,
     occurrence: ticksFor,
     when,
@@ -124,17 +129,24 @@ function unchangingFacts(view: HouseholdView, item: Item) {
   return {
     id: item.id,
     name: item.title,
-    hue: hueOf(view, item.spaceId),
-    task: item.task,
+    hue: hueOfItem(view, item),
+    habit: item.habit !== undefined,
     amount: amountOf(view, item),
     inside,
   };
+}
+
+/** The colour an item is known by: the one of the space it's in, or for a habit, its own. */
+export function hueOfItem(view: HouseholdView, { spaceId, habit }: Item): Hue {
+  if (habit) return isSpaceColour(habit.colour) ? habit.colour : "habits";
+  return hueOf(view, spaceId);
 }
 
 /** The colour a space is known by. */
 export function hueOf(view: HouseholdView, spaceId: string): Hue {
   const { kind, colour = "" } = view.item(spaceId)?.space ?? {};
   if (kind === SpaceKind.BUDGET) return budgetColour;
+  if (kind === SpaceKind.HABITS) return "habits";
   return isSpaceColour(colour) ? colour : "inbox";
 }
 
@@ -160,11 +172,12 @@ export function linkedName(view: HouseholdView, itemId: string): string {
 /** What a space without a name goes by. */
 export const nameless = "New space";
 
-/** The name of a space, or of the Inbox or the Budget, whose names are the app's. */
+/** The name of a space, or of the Inbox, the Budget or Habits, whose names are the app's. */
 export function spaceName(view: HouseholdView, spaceId: string): string {
   const { title = "", space } = view.item(spaceId) ?? {};
   if (space?.kind === SpaceKind.INBOX) return "Inbox";
   if (space?.kind === SpaceKind.BUDGET) return "Budget";
+  if (space?.kind === SpaceKind.HABITS) return "Habits";
   return space && title === "" ? nameless : title;
 }
 
@@ -175,10 +188,10 @@ function shownDate(
   since: number,
 ): { tick: Tick | null; occurrence: string; when: WhenValue | null } {
   const occurrence = view.occurrenceOf(item, clock);
-  const ticks = item.task ? view.ticksOf(item.id) : [];
+  const ticks = canBeTicked(item) ? view.ticksOf(item.id) : [];
   const tick = ticks.find((each) => each.occurrence === occurrence) ?? null;
   const when = view.currentOf(item, clock)?.when ?? item.when ?? null;
-  if (tick || item.repeat === "" || !item.when) return { tick, occurrence, when };
+  if (tick || item.repeat === "" || !item.when || item.habit) return { tick, occurrence, when };
   const lately = ticks
     .filter(({ doneAt }) => doneAt && timestampMs(doneAt) >= since)
     .reduce<Tick | null>((last, each) => {
@@ -194,11 +207,16 @@ function amountOf({ rows }: HouseholdView, { budget }: Item): string {
   return amount === 0n ? "" : amountWords(amount, rows.household?.currency ?? "");
 }
 
-function markOf(item: Item, when: WhenValue | null, { timeZone }: Clock): Mark {
-  if (item.task) return { kind: "ring" };
+function takesTick(item: Item, list: List): boolean {
+  return item.task || (item.habit !== undefined && list === "mixed");
+}
+
+function markOf(item: Item, when: WhenValue | null, { timeZone }: Clock, list: List): Mark {
+  if (takesTick(item, list)) return { kind: "ring" };
   if (item.budget) return { kind: "square", hue: factsOfKind(item.budget.kind).hue };
   const icon = iconOf(item);
   if (icon) return { kind: "icon", icon };
+  if (item.habit) return { kind: "habit" };
   if (!when) return { kind: "page" };
   return { kind: "day", day: Number(dayOf(shownIn(when, timeZone).starts).slice(8)) };
 }
@@ -213,7 +231,7 @@ function detailsOf(
   { when, late, list, today }: { when: string; late: boolean; list: List; today: string },
 ): Details {
   const often = item.budget ? oftenWords(item.repeat) : repeatWords(item, today);
-  const space = { name: spaceName(view, item.spaceId), hue: hueOf(view, item.spaceId) };
+  const space = { name: spaceName(view, item.spaceId), hue: hueOfItem(view, item) };
   return {
     ...(when ? { when } : {}),
     ...(often ? { often } : {}),

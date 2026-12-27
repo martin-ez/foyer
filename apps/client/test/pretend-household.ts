@@ -5,7 +5,8 @@ import {
   OtherCalendarSchema,
   OtherEventSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
-import { type When, WhenSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { ItemSchema, type When, WhenSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { SpaceKind, SpaceSchema } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { Clock } from "../src/household/view";
 import { HouseholdView } from "../src/household/view";
 import { foresee } from "../src/sync/foresee";
@@ -23,11 +24,17 @@ type Values<Case extends ChangeValue["case"]> = Partial<
 /** A household as one member sees it, made by changes. */
 export class PretendHousehold {
   readonly home = newId();
+  readonly habits = newId();
   view = new HouseholdView(noRows);
   #at = Date.UTC(2026, 11, 22, 9);
   #positions = 0;
 
   constructor() {
+    const editor = new RowsEditor(this.view.rows);
+    const space = create(SpaceSchema, { kind: SpaceKind.HABITS });
+    const habits = { id: this.habits, spaceId: this.habits, space };
+    editor.set("item", this.habits, create(ItemSchema, habits));
+    this.view = new HouseholdView(editor.rows, this.view);
     this.make(
       change({ case: "spaceCreate", value: { spaceId: this.home, name: "Home", colour: "sage" } }),
     );

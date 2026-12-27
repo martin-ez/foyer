@@ -21,6 +21,8 @@ const lastAdded = { kind: BudgetKind.EXPENSE };
 /** One of the Budget's pages while it's open: the first one, a kind's, or a heading's. */
 export class BudgetPaper extends Paper {
   override readonly rules: ListRules = {
+    changesOffline: false,
+    typesOnlyNew: false,
     atEnd: (view) => {
       const listed = this.#listed(view);
       const kinds = listed.filter(({ kind }) => listed.length === 1 || kind === lastAdded.kind);

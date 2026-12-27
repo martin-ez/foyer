@@ -59,7 +59,7 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
   const [names, setNames] = useState<"shown" | "leaving" | null>(null);
   const styles = useStyles();
   const place = usePlaces(() => {});
-  const { hasBudget, shared, mine, settingsNeeds } = contents;
+  const { hasBudget, hasHabits, shared, mine, settingsNeeds } = contents;
   usePaintReady(contents);
   return (
     <>
@@ -89,6 +89,11 @@ function Pictures({ contents, offline }: { contents: MenuContents; offline: Offl
         {hasBudget ? (
           <PictureOf name="Budget" {...place("budget")}>
             <MenuPicture icon="budget" size={22} />
+          </PictureOf>
+        ) : null}
+        {hasHabits ? (
+          <PictureOf name="Habits" {...place("habits")}>
+            <MenuPicture icon="habits" size={22} />
           </PictureOf>
         ) : null}
         <View style={styles.apart} />

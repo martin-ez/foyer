@@ -384,20 +384,20 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 };
 
 const notATask = {
-  when: "It isn't a task, or a bill that's paid by hand",
+  when: "It isn't a task, a habit, or a bill that's paid by hand",
   whatToDo: "Make it a task first with foyer item set and --task, if it should be one.",
 };
 
 const tick: Command = {
   name: "tick",
   kind: "change",
-  does: "Ticks a task or a bill as done, by you.",
+  does: "Ticks a task, a habit or a bill as done, by you.",
   takes: several,
   options: [
     {
       name: "only",
       value: "day",
-      does: "The date to tick of something that repeats. It's the one it's on now if left out.",
+      does: "The date to tick of something that repeats, or the day to tick a habit for, up to today. It's the one it's on now, or today for a habit, if left out.",
     },
   ],
   examples: [
@@ -416,9 +416,26 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 Ticked “Take the bins out”.
 Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
     },
+    {
+      run: "foyer item tick 01a221a3-e99b-70b5-92fc-e8a61d3c7f04 --only 2026-12-01",
+      answer: `01a221a3-e99b-70b5-92fc-e8a61d3c7f04  - [x] Stretch · 4 weeks in a row · in Habits · only you see it
+
+Ticked “Stretch” for Tue 1 Dec.
+Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
+    },
   ],
-  refusals: [notSeen, notATask, archivedSpace, notConnected, shareUsedUp],
-  related: ["item untick", "calendar today", "history undo"],
+  refusals: [
+    notSeen,
+    notATask,
+    {
+      when: "It's a habit, and the day is still to come",
+      whatToDo: "Tick it once that day is here.",
+    },
+    archivedSpace,
+    notConnected,
+    shareUsedUp,
+  ],
+  related: ["item untick", "habit list", "calendar today", "history undo"],
   async run(given, on) {
     const ids = idsIn(given);
     const asked = { ids, ...onlyIn(given) } satisfies TickRequestJson;
@@ -431,13 +448,13 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 const untick: Command = {
   name: "untick",
   kind: "change",
-  does: "Takes the tick off a task or a bill, whoever ticked it.",
+  does: "Takes the tick off a task, a habit or a bill, whoever ticked it.",
   takes: several,
   options: [
     {
       name: "only",
       value: "day",
-      does: "The date to untick of something that repeats. It's the last one ticked if left out.",
+      does: "The date to untick of something that repeats, or the day for a habit. It's the last one ticked, or today for a habit, if left out.",
     },
   ],
   examples: [
@@ -596,6 +613,10 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
   refusals: [
     notSeen,
     { ...beingWritten, when: "Someone is writing in it, or in something inside it" },
+    {
+      when: "It's a habit",
+      whatToDo: "Delete it with foyer habit delete, which can keep the days it was done.",
+    },
     {
       when: "The id is a space's",
       whatToDo: "Leave it. Only people archive or delete a space, in the app.",

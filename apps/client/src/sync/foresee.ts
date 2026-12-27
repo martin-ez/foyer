@@ -37,6 +37,8 @@ import {
 } from "@foyer/shared/gen/foyer/documents/v1/draft_pb";
 import { PaintSchema } from "@foyer/shared/gen/foyer/documents/v1/household_pb";
 import {
+  type Habit,
+  HabitSchema,
   type Item,
   ItemSchema,
   type Occurrence,
@@ -104,7 +106,8 @@ class Foresight {
         const { itemId, position, repeatFrom, ...values } = change.value;
         const parent = this.#item(change.value.parentId);
         if (!parent || this.#has(itemId)) return;
-        const offTheRows = position === "" && values.when !== undefined && !values.budget;
+        const isOfPlace = Boolean(values.budget || values.habit);
+        const offTheRows = position === "" && values.when !== undefined && !isOfPlace;
         const item = create(ItemSchema, {
           id: itemId,
           parentId: parent.id,
@@ -119,6 +122,7 @@ class Foresight {
           icon: values.icon,
           ...(values.when ? { when: values.when } : {}),
           ...(values.budget ? { budget: values.budget } : {}),
+          ...(values.habit ? { habit: values.habit } : {}),
           createdBy: this.#memberId,
           createdAt: timestampFromMs(at),
         });
@@ -144,7 +148,7 @@ class Foresight {
       case "itemSetWhen": {
         const { itemId, when } = change.value;
         const item = this.#item(itemId);
-        if (!item) return;
+        if (!item || item.habit?.endedAt) return;
         const joinsTheRows = !when && item.position === "" && !item.space;
         const position = joinsTheRows ? this.#position(item.parentId, "") : item.position;
         this.#setItem(itemId, { when, position });
@@ -152,6 +156,7 @@ class Foresight {
       }
       case "itemSetRepeat": {
         const { itemId, repeat, repeatFrom } = change.value;
+        if (this.#item(itemId)?.habit?.endedAt) return;
         const from = repeat === "" ? RepeatFrom.UNSPECIFIED : repeatFrom;
         this.#setItem(itemId, { repeat, repeatFrom: from });
         return;
@@ -167,7 +172,7 @@ class Foresight {
         const doneBy = this.#memberId;
         const tick = create(TickSchema, { id: tickId, itemId, occurrence, doneBy, doneAt });
         this.#editor.set("tick", tickId, tick);
-        if (item.repeat === "") return;
+        if (item.repeat === "" || item.habit) return;
         const history = this.#historyOf(itemId);
         if (currentOccurrence(item, history, today, "UTC")?.occurrence !== occurrence) return;
         const next = afterTick(item, history, occurrence, today);
@@ -181,7 +186,7 @@ class Foresight {
         if (!tick || !item) return;
         this.#editor.delete("tick", tick);
         const { when } = item;
-        if (item.repeat === "" || !when || occurrence === "") return;
+        if (item.repeat === "" || item.habit || !when || occurrence === "") return;
         const ticked = [...(this.#historyOf(itemId).ticked ?? [])];
         const movedByTick =
           dayOf(when.starts) > occurrence && !ticked.some((day) => day > occurrence);
@@ -283,6 +288,17 @@ class Foresight {
         this.#editor.setHousehold({ ...household, paint: mixed });
         return;
       }
+      case "habitSetColour":
+        this.#setHabit(change.value.itemId, { colour: change.value.colour });
+        return;
+      case "habitSetEnded": {
+        const { itemId, ended } = change.value;
+        if (!this.#item(itemId)?.habit) return;
+        this.#setHabit(itemId, { endedAt: ended ? timestampFromMs(at) : undefined });
+        const undated = { when: undefined, repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED };
+        if (ended) this.#setItem(itemId, undated);
+        return;
+      }
       case "budgetSetAmount":
         this.#setBudget(change.value.itemId, { amount: change.value.amount });
         return;
@@ -358,6 +374,11 @@ class Foresight {
   #setBudget(itemId: string, values: Partial<BudgetItem>): void {
     const budget = this.rows.item.get(itemId)?.budget;
     if (budget) this.#setItem(itemId, { budget: changed(BudgetItemSchema, budget, values) });
+  }
+
+  #setHabit(itemId: string, values: Partial<Habit>): void {
+    const habit = this.rows.item.get(itemId)?.habit;
+    if (habit) this.#setItem(itemId, { habit: changed(HabitSchema, habit, values) });
   }
 
   #openDraft(id: string): BudgetDraft | null {

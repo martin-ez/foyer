@@ -1,11 +1,15 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   amountDecimal,
   budgetColour,
   comingUp,
   type DatedItem,
   type DocumentRow,
+  dayIn,
   descriptionOver,
+  type HabitCount,
+  habitCount,
   hasTime,
   isDoneBy,
   lastDayOf,
@@ -28,15 +32,18 @@ import {
   BudgetKind,
   type DebtSchema,
   type DocumentSchema,
+  type HabitSchema,
+  HabitUnit,
   type ItemSchema,
   LineKind,
   type LineSchema,
   type PlaceSchema,
   type RowSchema,
   SpaceKind,
+  type TickSchema,
 } from "@foyer/shared/gen/foyer/api/v1/document_pb";
 import { BudgetKind as StoredBudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import type { Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import type { Habit, Item, Tick } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import {
   type Line,
   LineKind as StoredLineKind,
@@ -75,6 +82,12 @@ const spaceKinds: Record<StoredSpaceKind, SpaceKind> = {
   [StoredSpaceKind.ORDINARY]: SpaceKind.ORDINARY,
   [StoredSpaceKind.INBOX]: SpaceKind.INBOX,
   [StoredSpaceKind.BUDGET]: SpaceKind.BUDGET,
+  [StoredSpaceKind.HABITS]: SpaceKind.HABITS,
+};
+
+const habitUnits: Record<HabitCount["unit"], HabitUnit> = {
+  days: HabitUnit.DAYS,
+  weeks: HabitUnit.WEEKS,
 };
 
 /** An item, on the date it's on now. */
@@ -151,10 +164,25 @@ export function describeDocument(
   };
 }
 
-/** What an item goes by. The app names the Inbox and the Budget, which have no title. */
+/** A habit, with its tick of a day. */
+export function describeHabitOn(
+  view: MemberView,
+  habit: Item,
+  day: string,
+): MessageInitShape<typeof ItemSchema> {
+  const current = view.currentOf(habit);
+  return describeOn(view, habit, {
+    when: current?.when ?? null,
+    occurrence: current?.occurrence ?? "",
+    tick: view.ticksOf(habit.id).find(({ occurrence }) => occurrence === day) ?? null,
+  });
+}
+
+/** What an item goes by. The app names the Inbox, Habits and the Budget, which have no title. */
 export function titleOf({ title, space }: Item): string {
   if (space?.kind === StoredSpaceKind.INBOX) return "Inbox";
   if (space?.kind === StoredSpaceKind.BUDGET) return "Budget";
+  if (space?.kind === StoredSpaceKind.HABITS) return "Habits";
   return title;
 }
 
@@ -174,7 +202,7 @@ function describeOn(
     shared: home?.shared ?? false,
     archived: home?.archived ?? false,
     task: item.task,
-    ...(tick ? { done: { by: view.nameOf(tick.doneBy), at: tick.doneAt } } : {}),
+    ...(tick ? { done: describeTick(view, tick) } : {}),
     late: item.task && !tick && when !== null && lastDayOf(shownIn(when, timeZone)) < today,
     ...(when ? { when: describeWhen(view, when) } : {}),
     ...(item.repeat === "" ? {} : { repeat: describeRepeat(item) }),
@@ -191,6 +219,7 @@ function describeOn(
         }
       : {}),
     ...(item.budget ? { budget: describeBudgetItem(view, item) } : {}),
+    ...(item.habit ? { habit: describeHabit(view, item, item.habit) } : {}),
     writer: view.writerOf(item.id),
   };
 }
@@ -198,6 +227,29 @@ function describeOn(
 /** The name of a space's colour, which is always the same for the Budget. */
 export function colourOf({ kind, colour }: Space): string {
   return kind === StoredSpaceKind.BUDGET ? budgetColour : colour;
+}
+
+function describeTick(
+  view: MemberView,
+  { doneBy, doneAt }: Tick,
+): MessageInitShape<typeof TickSchema> {
+  return { by: view.nameOf(doneBy), at: doneAt };
+}
+
+function describeHabit(
+  view: MemberView,
+  { id }: Item,
+  { colour, endedAt }: Habit,
+): MessageInitShape<typeof HabitSchema> {
+  const { today, timeZone } = view.clock;
+  const days = view.ticksOf(id).map(({ occurrence }) => occurrence);
+  const { number, unit } = habitCount(days, today);
+  return {
+    colour,
+    ...(number > 1 && !endedAt ? { inARow: number, unit: habitUnits[unit] } : {}),
+    times: days.length,
+    deletedOn: endedAt ? dayIn(timestampMs(endedAt), timeZone) : "",
+  };
 }
 
 function describeRepeat(item: Item) {

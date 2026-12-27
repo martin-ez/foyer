@@ -119,7 +119,9 @@ function OnItem({ on, facts: { type, date, space } }: { on: On; facts: OnFacts }
         isOpen={panel === "space"}
         shrinks
         hue={space.hue}
-        onPress={() => editor.openPanel("space")}
+        onPress={() =>
+          type === "habit" ? editor.moves.sayWhyTheyStay([on.id]) : editor.openPanel("space")
+        }
       />
       {inside ? (
         <MarkTool label="Put it inside the one above" onPress={() => editor.putInside()}>
@@ -231,7 +233,7 @@ function TypeTool({
       isOpen={isOpen}
       shrinks={shrinks}
       hue={hue}
-      onPress={() => editor.openPanel("type")}
+      {...(type === "habit" ? {} : { onPress: () => editor.openPanel("type") })}
     />
   );
 }
@@ -255,7 +257,7 @@ function TypeMark({ type, isOpen }: { type: LineType; isOpen: boolean }) {
       </Words>
     );
   }
-  if (type === "task") return <TaskRing isSet />;
+  if (type === "task" || type === "habit") return <TaskRing isSet />;
   if (type === "link") return <Picture icon="link" size={18} line="leading" />;
   return type === "page" || type === "event" ? (
     <ItemOutline is={type} colour={colours.ink} />

@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package foyer.api.v1;
+
+import "foyer/api/v1/action.proto";
+import "foyer/api/v1/document.proto";
+
+// Works with the member's habits, which only they ever see. Calls take a connection's key, fail as
+// AuthService says and make changes as Action says. A habit is an item too, so ItemService opens,
+// renames, dates, moves and ticks it.
+service HabitService {
+  // Returns the member's habits, in their own order.
+  rpc List(HabitServiceListRequest) returns (HabitServiceListResponse);
+  // Adds a habit, after the others.
+  rpc Add(HabitServiceAddRequest) returns (HabitServiceAddResponse);
+  // Changes the colour of habits, on every day they were done.
+  rpc Set(HabitServiceSetRequest) returns (HabitServiceSetResponse);
+  // Deletes habits, with their dates and what's on their pages. The days they were done stay, unless
+  // asked otherwise. One that never was goes altogether.
+  rpc Delete(HabitServiceDeleteRequest) returns (HabitServiceDeleteResponse);
+  // Starts deleted habits again, with all their days.
+  rpc Restart(HabitServiceRestartRequest) returns (HabitServiceRestartResponse);
+}
+
+message HabitServiceListRequest {
+  // The day that Item.done is for, such as "2026-12-22", or empty for today. It can't be one that's
+  // still to come.
+  string on = 1;
+  // Whether to return the deleted ones instead.
+  bool deleted = 2;
+}
+
+message HabitServiceListResponse {
+  repeated Item habits = 1;
+  // The day that Item.done is for.
+  string on = 2;
+}
+
+message HabitServiceAddRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  // One line of plain text.
+  string title = 2;
+  // Its colour, as Habit.colour gives it, or empty for the one that the fewest have.
+  string colour = 3;
+  // The name of its icon, such as "book", or empty for none.
+  string icon = 4;
+}
+
+message HabitServiceAddResponse {
+  Action action = 1;
+  Item habit = 2;
+}
+
+message HabitServiceSetRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  string colour = 3;
+}
+
+message HabitServiceSetResponse {
+  // Unset when they all had it already.
+  Action action = 1;
+  repeated Item habits = 2;
+}
+
+message HabitServiceDeleteRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+  // Whether to remove the days they were done too, also of ones deleted before.
+  bool days_too = 3;
+}
+
+message HabitServiceDeleteResponse {
+  // Unset when they were all deleted already.
+  Action action = 1;
+  // The ones whose days stay.
+  repeated Item habits = 2;
+}
+
+message HabitServiceRestartRequest {
+  // The action's id, as Action says.
+  string action_id = 1;
+  repeated string ids = 2;
+}
+
+message HabitServiceRestartResponse {
+  // Unset when none of them was deleted.
+  Action action = 1;
+  repeated Item habits = 2;
+}

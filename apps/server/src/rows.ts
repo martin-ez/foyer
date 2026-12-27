@@ -244,17 +244,21 @@ const sources: readonly Source[] = [
     show_done: number;
     budget_kind: BudgetKind | null;
     amount: number;
+    habit_colour: string | null;
+    ended_at: number | null;
   }>({
     table: "items",
     from: `items JOIN spaces AS home ON home.item_id = items.space_id
       LEFT JOIN spaces AS own ON own.item_id = items.id
-      LEFT JOIN budget_items ON budget_items.item_id = items.id`,
+      LEFT JOIN budget_items ON budget_items.item_id = items.id
+      LEFT JOIN habits ON habits.item_id = items.id`,
     columns: `items.id, items.parent_id, items.space_id, items.position, items.title, items.task,
       items.starts, items.ends, items.time_zone, items.repeat, items.repeat_from, items.series_id,
       items.occurrence, items.icon, items.google_description, items.created_by, items.created_at,
       items.deleted_by,
       own.kind AS space_kind, own.owner_id, own.shared, own.shared_seq, own.colour, own.archived,
-      own.show_done, budget_items.kind AS budget_kind, budget_items.amount`,
+      own.show_done, budget_items.kind AS budget_kind, budget_items.amount,
+      habits.colour AS habit_colour, habits.ended_at`,
     seen: seenHome,
     inSpace: "items.space_id",
     live: "items.deleted_at IS NULL",
@@ -297,6 +301,16 @@ const sources: readonly Source[] = [
               ...(item.budget_kind === null
                 ? {}
                 : { budget: { kind: item.budget_kind, amount: BigInt(item.amount) } }),
+              ...(item.habit_colour === null
+                ? {}
+                : {
+                    habit: {
+                      colour: item.habit_colour,
+                      ...(item.ended_at === null
+                        ? {}
+                        : { endedAt: timestampFromMs(item.ended_at) }),
+                    },
+                  }),
             }),
           },
   }),

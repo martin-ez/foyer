@@ -1,6 +1,7 @@
-import { change, changesOneDate, occurrenceStillOn, skipDate } from "@foyer/shared";
+import { changesOneDate, occurrenceStillOn, skipDate } from "@foyer/shared";
 import { messages, named } from "../frame/messages";
 import { lastOf, type Trail } from "../frame/trail";
+import { deletesOf, saysOfDays } from "../habits/deleting-habits";
 import type { Doing } from "../writing/moves";
 import { clock } from "./clock";
 import { daysInSentence } from "./date-words";
@@ -31,7 +32,7 @@ export function skipOne(
   const item = view.item(id);
   if (!item) return false;
   const now = clock.get();
-  const done = doing.make(...skipDate(id, occurrence, view.historyOf(id), now.today));
+  const done = doing.make(...skipDate(item, occurrence, view.historyOf(id), now.today));
   if (!done) return false;
   const name = named(item.title || "No name");
   const undo = () => {
@@ -39,10 +40,11 @@ export function skipOne(
     undone?.();
   };
   const deleteThemAll = () => {
-    const isThere = household.view.get().item(id) !== undefined;
-    const all = isThere ? doing.make(change({ case: "delete", value: { id } })) : null;
+    const latest = household.view.get();
+    const words = `${name} is deleted${saysOfDays(latest, id)}`;
+    const all = latest.item(id) ? doing.make(...deletesOf(latest, id)) : null;
     if (!all) return;
-    messages.sayAbout(all, `${name} is deleted`, () => {
+    messages.sayAbout(all, words, () => {
       doing.takeBack(all);
       undo();
     });

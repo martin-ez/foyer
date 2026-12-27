@@ -37,7 +37,7 @@ export function PictureMark({
 
 /** A tool: a mark and a word, or the mark alone where there's no room for the word. It's light while
  *  nothing's set, and once something is, it's bold and says what. Behind one that's open is the
- *  colour of the space. */
+ *  colour of the space. Without an `onPress`, it only says what something is. */
 export function Tool({
   mark,
   word,
@@ -56,23 +56,12 @@ export function Tool({
   /** Gives up some of its room to the others when there's too little. */
   shrinks?: boolean;
   hue: Hue;
-  onPress: () => void;
+  onPress?: () => void;
 }) {
   const { colours } = useDesign();
   const styles = useStyles();
-  return (
-    <Pressable
-      role="button"
-      aria-label={label}
-      aria-pressed={isSet}
-      {...keepsCaret}
-      onPress={onPress}
-      style={[
-        styles.tool,
-        shrinks && styles.shrinks,
-        isOpen && { backgroundColor: colours.hues[hue].open },
-      ]}
-    >
+  const says = (
+    <>
       {mark}
       {word === null ? null : (
         <Words
@@ -84,6 +73,30 @@ export function Tool({
           {word}
         </Words>
       )}
+    </>
+  );
+  const style = [
+    styles.tool,
+    shrinks && styles.shrinks,
+    isOpen && { backgroundColor: colours.hues[hue].open },
+  ];
+  if (!onPress) {
+    return (
+      <View {...keepsCaret} style={style}>
+        {says}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      role="button"
+      aria-label={label}
+      aria-pressed={isSet}
+      {...keepsCaret}
+      onPress={onPress}
+      style={style}
+    >
+      {says}
     </Pressable>
   );
 }
