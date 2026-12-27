@@ -49,11 +49,7 @@ export function PaintTrial({ trying }: { trying: Trying }) {
     <View style={styles.trial}>
       <Button title={`Painted by ${by}`} onPress={turn} />
       <Button title="Measure both" onPress={measure} />
-      {found.map((line) => (
-        <Words key={line} kind="text">
-          {line}
-        </Words>
-      ))}
+      {found.length > 0 && <Words kind="detail">{found.join("\n")}</Words>}
     </View>
   );
 }
@@ -141,7 +137,7 @@ async function watched(act: () => Promise<void>): Promise<string> {
   const perSecond = (count: number) => Math.round((count * 1000) / watched);
   const paintings = paintedBy.get() === "Swift" ? shown : skiaTook.shown - before;
   const share = Math.round((held * 100) / watched);
-  return `${perSecond(paintings)} paintings and ${perSecond(frames)} frames a second, held ${ms(longest)} at most, ${share}% in all`;
+  return `${perSecond(paintings)} paintings, ${perSecond(frames)} frames a second, held ${ms(longest)}, ${share}%`;
 }
 
 function slide(trying: Trying, mix: PaintValue): Promise<void> {

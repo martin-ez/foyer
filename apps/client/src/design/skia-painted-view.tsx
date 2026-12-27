@@ -21,7 +21,9 @@ import { paces } from "./tokens";
 
 type Size = { width: number; height: number };
 
-type Shown = { place: string; shuffle: number; soaks: boolean; picture: SkPicture };
+type Paints = (how?: { soaked?: number; opacity?: number }) => SkPicture;
+
+type Shown = { place: string; shuffle: number; soaks: boolean; painted: Paints };
 
 declare global {
   var SkiaViewApi: { setJsiProperty(view: number, name: "picture", value: SkPicture): void };
@@ -63,11 +65,8 @@ export function PaintedView({
   useLayoutEffect(measure, [measure]);
   const place = JSON.stringify([painting, size]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `place` stands for `painting` and `size`.
-  const painted = useMemo(
-    () =>
-      size && mix
-        ? (soaked: number) => skiaPainter().paint(painting, mix, pixelsOf(size), soaked)
-        : null,
+  const painted = useMemo<Paints | null>(
+    () => (size && mix ? (how) => skiaPainter().paint(painting, mix, pixelsOf(size), how) : null),
     [place, mix],
   );
   useLayoutEffect(() => {
@@ -79,14 +78,13 @@ export function PaintedView({
       if (paper.current && was) show(paper.current, blank());
       return;
     }
-    const picture = painted(1);
-    last.current = { place, shuffle: mix.shuffle, soaks, picture };
+    last.current = { place, shuffle: mix.shuffle, soaks, painted };
     const isSame = was?.place === place;
     const isShuffled = isSame && was.shuffle !== mix.shuffle;
     if (!movesAreInstant() && isSame && (isShuffled || (soaks && !was.soaks))) {
-      stop.current = soak(paper.current, painted, isShuffled ? was.picture : null, picture);
+      stop.current = soak(paper.current, painted, isShuffled ? was.painted : null);
     } else {
-      show(paper.current, picture);
+      show(paper.current, painted());
     }
   }, [painted, mix, place, soaks]);
   useLayoutEffect(() => () => stop.current?.(), []);
@@ -97,35 +95,27 @@ export function PaintedView({
   );
 }
 
-function soak(
-  paper: SkiaPictureView,
-  painted: (soaked: number) => SkPicture,
-  before: SkPicture | null,
-  whole: SkPicture,
-): () => void {
+function soak(paper: SkiaPictureView, painted: Paints, before: Paints | null): () => void {
   const since = performance.now();
   let next = 0;
   const further = () => {
     const share = (performance.now() - since) / paces.soak.duration;
-    if (share >= 1) return show(paper, whole);
+    if (share >= 1) return show(paper, painted());
     const soaked = curveAt(paces.soak.curve, share);
-    show(paper, over(before, 1 - 2 * soaked, painted(soaked)));
+    const opacity = 1 - 2 * soaked;
+    const wet = painted({ soaked });
+    show(paper, before && opacity > 0 ? both(before({ opacity }), wet) : wet);
     next = requestAnimationFrame(further);
   };
   further();
   return () => cancelAnimationFrame(next);
 }
 
-function over(before: SkPicture | null, opacity: number, picture: SkPicture): SkPicture {
-  if (!before || opacity <= 0) return picture;
+function both(under: SkPicture, over: SkPicture): SkPicture {
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording();
-  const faded = Skia.Paint();
-  faded.setAlphaf(opacity);
-  canvas.saveLayer(faded);
-  canvas.drawPicture(before);
-  canvas.restore();
-  canvas.drawPicture(picture);
+  canvas.drawPicture(under);
+  canvas.drawPicture(over);
   return recorder.finishRecordingAsPicture();
 }
 

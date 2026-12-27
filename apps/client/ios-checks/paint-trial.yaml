@@ -23,7 +23,7 @@ name: Skia paints as Swift does, and both are measured
     element: Painted by Swift
 - tapOn: Painted by Swift
 - extendedWaitUntil:
-    visible: Skia's first.*
+    visible: Skia's first[\s\S]*
     timeout: 30000
 - takeScreenshot: trial-first-ipad
 - scrollUntilVisible:
@@ -53,6 +53,6 @@ name: Skia paints as Swift does, and both are measured
     element: Measure both
 - tapOn: Measure both
 - extendedWaitUntil:
-    visible: Measured\.
+    visible: Measured\.[\s\S]*
     timeout: 180000
 - takeScreenshot: trial-measured-ipad

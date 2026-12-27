@@ -27,7 +27,7 @@ const settled = settle.slice(settle.indexOf("vec4 settledAt"));
 /** Paints a whole painting in one pass: each pixel goes through all the coats, then settles into the
  *  paper. A picture of the coats in between would only have 8 bits a colour. */
 export const paintShader = `
-uniform float uSoaked, uCount, ${valueNames.join(", ")};
+uniform float uSoaked, uOpacity, uCount, ${valueNames.join(", ")};
 uniform vec4 coats[${mostCoats * partsOfCoat.length}];
 ${textures}${coatWith(given, passed)}${settled}
 vec4 main(vec2 pixel) {
@@ -40,7 +40,7 @@ vec4 main(vec2 pixel) {
     vec4 coat = coatAt(place, pixel${coatAtIndex});
     taken = coat.rgb + taken * (1. - coat.a);
   }
-  return settledAt(taken, pixel);
+  return settledAt(taken, pixel) * uOpacity;
 }`;
 
 const corners = `

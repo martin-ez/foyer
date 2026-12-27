@@ -35,11 +35,16 @@ export class SkiaPainter {
   }
 
   /** What to draw for a painting, in the points of the page. Paint that hasn't all `soaked` in yet,
-   *  from 0 to 1, is still wet and on its way to its edges. */
-  paint(painting: Painting, mix: PaintValue, size: PaintedSize, soaked = 1): SkPicture {
+   *  from 0 to 1, is still wet and on its way to its edges. An `opacity` under 1 lets the page through. */
+  paint(
+    painting: Painting,
+    mix: PaintValue,
+    size: PaintedSize,
+    { soaked = 1, opacity = 1 } = {},
+  ): SkPicture {
     const { values, coats } = orderOf(painting, mix, size);
     const count = Math.min(mostCoats, coats.length / numbersInCoat);
-    const told = [soaked, count, ...valueNames.map((name) => values[name])];
+    const told = [soaked, opacity, count, ...valueNames.map((name) => values[name])];
     const uniforms = new Array<number>(told.length + mostCoats * numbersInCoat).fill(0);
     for (let at = 0; at < told.length; at++) uniforms[at] = told[at] ?? 0;
     for (let at = 0; at < count * numbersInCoat; at++) uniforms[told.length + at] = coats[at] ?? 0;

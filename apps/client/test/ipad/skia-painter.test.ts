@@ -97,9 +97,17 @@ describe("paint", () => {
   it("paints the same each time, and otherwise while the paint is still wet", () => {
     const once = shown(painter.paint(xmas, defaultPaint, phone), phone);
     const again = shown(painter.paint(xmas, defaultPaint, phone), phone);
-    const wet = shown(painter.paint(xmas, defaultPaint, phone, 0.3), phone);
+    const wet = shown(painter.paint(xmas, defaultPaint, phone, { soaked: 0.3 }), phone);
     expect(again).toEqual(once);
     expect(wet).not.toEqual(once);
+  });
+
+  it("lets the page through as it fades", () => {
+    const all = () => true;
+    const whole = shown(painter.paint(xmas, defaultPaint, phone), phone);
+    const faded = shown(painter.paint(xmas, defaultPaint, phone, { opacity: 0.5 }), phone);
+    const share = covered(faded, phone.width, all) / covered(whole, phone.width, all);
+    expect(share).toBeCloseTo(0.5, 1);
   });
 
   it("paints as large on a sharper screen", () => {
