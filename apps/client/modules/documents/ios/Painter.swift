@@ -104,6 +104,7 @@ final class Painter {
       $0.setFragmentTextures([noise, tile, coats], range: 0..<3)
     }
     work.addCompletedHandler {
+      PaintTrial.gpu = ($0.gpuEndTime - $0.gpuStartTime) * 1000
       let isPainted = $0.status == .completed
       if !isPainted { self.tile = nil }
       done(isPainted ? picture : nil)

@@ -1,5 +1,12 @@
 import type { PaintValue } from "@foyer/shared";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type HostInstance,
   PixelRatio,
@@ -14,11 +21,13 @@ import {
   preparePainting,
   PaintedView as ShownPainting,
 } from "../../modules/documents";
+import { useStore } from "../frame/store";
 import type { Painting } from "./composition";
 import { curveAt } from "./curve";
 import { metalShaders } from "./metal-shaders";
 import { elementOf } from "./moved-view";
 import { noiseTile } from "./paint-order";
+import { paintedBy, skia } from "./paint-trial";
 import { paintingToShow } from "./painting-to-show";
 import { paces } from "./tokens";
 
@@ -33,9 +42,16 @@ let lastBand: Size | null = null;
 
 openStudio({ shaders: metalShaders, soaking, appearing: paces.fade.duration }, noiseTile());
 
+/** For a trial alone: a painting by whichever of the two paints now. */
+export function PaintedView(props: ComponentProps<typeof PaintedBySwift>) {
+  const by = useStore(paintedBy);
+  const Shown = by === "Skia" ? skia().PaintedView : PaintedBySwift;
+  return <Shown {...props} />;
+}
+
 /** A view that shows a painting as large as its `style` says. The paint soaks in when it's shuffled,
  *  or as `soaks` turns true. */
-export function PaintedView({
+function PaintedBySwift({
   painting,
   mix,
   soaks = false,

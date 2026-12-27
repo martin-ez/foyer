@@ -1,0 +1,56 @@
+# For a trial alone: the same paintings by Swift and by Skia, then how long both take.
+appId: io.github.martin-ez.foyer
+name: Skia paints as Swift does, and both are measured
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Paint
+- tapOn: Paint
+- extendedWaitUntil:
+    visible: Shuffle
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: trial-swift-ipad
+- scrollUntilVisible:
+    element: Painted by Swift
+- tapOn: Painted by Swift
+- extendedWaitUntil:
+    visible: Painted by Skia
+    timeout: 30000
+- extendedWaitUntil:
+    visible: Skia's first.*
+    timeout: 30000
+- takeScreenshot: trial-first-ipad
+- scrollUntilVisible:
+    element: Strength
+    direction: UP
+- waitForAnimationToEnd
+- takeScreenshot: trial-skia-ipad
+- tapOn: Today
+- extendedWaitUntil:
+    visible: .*Pay the plumber.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: trial-today-skia-ipad
+- tapOn: Settings
+- tapOn: Dark
+- tapOn: Christmas
+- extendedWaitUntil:
+    visible: .*Dinner menu.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: trial-space-dark-skia-ipad
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Paint
+- tapOn: Paint
+- scrollUntilVisible:
+    element: Measure both
+- tapOn: Measure both
+- extendedWaitUntil:
+    visible: Measured\.
+    timeout: 180000
+- scrollUntilVisible:
+    element: Measured\.
+- takeScreenshot: trial-measured-ipad

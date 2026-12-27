@@ -100,6 +100,9 @@ const native = requireNativeModule<{
   openStudio(options: StudioOptions, noise: Uint8Array): void;
   preparePainting(painting: PaintingToShow): void;
   drawGrain(isDark: boolean, side: number, density: number): Promise<boolean>;
+  timePaintings(painting: PaintingToShow, times: number): Promise<number[][]>;
+  watchMain(): Promise<void>;
+  mainWas(): Promise<number[]>;
   pickPhotos(): Promise<PickedPhoto[]>;
   makePicture(key: string, options: PictureOptions): Promise<MadePicture | "inCloud" | null>;
   addListener(event: "onNetworks", told: (networks: { isOnline: boolean }) => void): void;
@@ -190,6 +193,25 @@ export function preparePainting(painting: PaintingToShow): void {
  *  to a point, over and over. Says whether that's what they show, or something asked for since. */
 export function drawGrain(isDark: boolean, side: number, density: number): Promise<boolean> {
   return native.drawGrain(isDark, side, density);
+}
+
+/** For a trial alone: how many milliseconds each of `times` paintings takes from when it's asked
+ *  for until it's painted, and how many of them on the GPU. */
+export async function timePaintings(painting: PaintingToShow, times: number) {
+  const [whole = [], gpu = []] = await native.timePaintings(painting, times);
+  return { whole, gpu };
+}
+
+/** For a trial alone: watches the main thread until `mainWas` says how it went. */
+export function watchMain(): Promise<void> {
+  return native.watchMain();
+}
+
+/** For a trial alone: the longest the main thread was held at once and in all, in milliseconds,
+ *  how long it was watched, how many frames the screen drew, and how many paintings Swift showed. */
+export async function mainWas() {
+  const [longest = 0, held = 0, watched = 0, frames = 0, shown = 0] = await native.mainWas();
+  return { longest, held, watched, frames, shown };
 }
 
 /** Lets someone pick photos with the iPad's own picker, and gives those they picked, or none. */

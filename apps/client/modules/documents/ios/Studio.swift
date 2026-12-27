@@ -17,9 +17,9 @@ final class Studio {
   private(set) var options = StudioOptions()
   private(set) var grain: UIImage?
 
-  private let queue = DispatchQueue(
+  let queue = DispatchQueue(
     label: "paint", qos: .userInteractive, autoreleaseFrequency: .workItem)
-  private var painter: Painter?
+  private(set) var painter: Painter?
   private var isPainting = false
   private var asking: [PaintedView] = []
   private var toPrepare: [PaintOrder] = []

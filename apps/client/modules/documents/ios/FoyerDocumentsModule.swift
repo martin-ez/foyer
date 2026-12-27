@@ -102,6 +102,18 @@ public class FoyerDocumentsModule: Module {
       }
     }.runOnQueue(.main)
 
+    AsyncFunction("timePaintings") { (order: PaintOrder, times: Int, promise: Promise) in
+      MainActor.assumeIsolated { PaintTrial.shared.time(order, times) { promise.resolve($0) } }
+    }.runOnQueue(.main)
+
+    AsyncFunction("watchMain") {
+      MainActor.assumeIsolated { PaintTrial.shared.watch() }
+    }.runOnQueue(.main)
+
+    AsyncFunction("mainWas") { () -> [Double] in
+      MainActor.assumeIsolated { PaintTrial.shared.watched() }
+    }.runOnQueue(.main)
+
     AsyncFunction("pickPhotos") { (promise: Promise) in
       MainActor.assumeIsolated {
         guard let screen = self.appContext?.utilities?.currentViewController() else {
