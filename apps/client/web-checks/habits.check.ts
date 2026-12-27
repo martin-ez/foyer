@@ -62,7 +62,8 @@ test("a habit's first tick paints its row, and unticking takes the paint away", 
   await untilNothingMoves(page);
   await untilGrainIsSharp(page);
   const row = tickOf(page, "Water the herbs");
-  const [middle, end] = [await partOf(row, 0.66), await partOf(row, 0.94)];
+  const arrow = page.getByRole("button", { name: "Open Water the herbs" }).first();
+  const [middle, end] = [await partOf(row, 0.6), await partOf(arrow, 0)];
   const bare = [await middle(), await end()] as const;
   const inMiddle = async () => apart(page, bare[0], await middle());
   const atEnd = async () => apart(page, bare[1], await end());
@@ -89,7 +90,7 @@ test("a habit's row is painted over from its own page, but not when it's done al
   const tick = pageOf(page, "Read").getByRole("button", { name: /^Tick Read\. Not yet/ });
   await untilNothingMoves(page);
   await untilGrainIsSharp(page);
-  const onPage = await partOf(tick, 0.66);
+  const onPage = await partOf(tick, 0.6);
   const bareOnPage = await onPage();
   await tick.click();
   await expect
@@ -101,7 +102,7 @@ test("a habit's row is painted over from its own page, but not when it's done al
   await goTo(page, "Habits");
   await untickOf(page, "Read").scrollIntoViewIfNeeded();
   await untilNothingMoves(page);
-  const inList = await partOf(untickOf(page, "Read"), 0.5);
+  const inList = await partOf(untickOf(page, "Read"), 0.4);
   const onceBack = await inList();
   await untickOf(page, "Read").click();
   await untilNothingMoves(page);
@@ -227,7 +228,7 @@ const menuOf = (page: Page) => page.getByRole("button", { name: "More for this p
 async function partOf(row: Locator, share: number) {
   const box = await row.boundingBox();
   if (!box) throw new Error("The habit has no row on the page.");
-  const clip = { x: box.x + share * box.width, y: box.y + 10, width: 16, height: box.height - 20 };
+  const clip = { x: box.x + share * box.width, y: box.y + 10, width: 40, height: box.height - 20 };
   return async () => (await row.page().screenshot({ clip })).toString("base64");
 }
 
