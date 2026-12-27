@@ -1,11 +1,14 @@
 import type { PaintValue } from "@foyer/shared";
 import {
   AlphaType,
+  BlendMode,
+  ClipOp,
   ColorType,
   FilterMode,
   MipmapMode,
   type SkImage,
   Skia,
+  type SkPath,
   type SkPicture,
   type SkRuntimeEffect,
   type SkShader,
@@ -13,13 +16,20 @@ import {
   TileMode,
 } from "@shopify/react-native-skia";
 import type { Painting } from "./composition";
+import type { Track } from "./moved-look";
 import { noiseTile, orderOf, type PaintedSize, sideOfTile, tile } from "./paint-order";
 import { partsOfCoat, valueNames } from "./paint-shaders";
 import { grainShader, mostCoats, paintShader, paperShader } from "./skia-shaders";
+import type { Sides, Trim } from "./trim";
 
 /** How to paint a painting: how much of its paint has `soaked` in, from 0 to 1, how much of it shows,
- *  and the picture it's painted `over`, if any. */
-export type PaintedAs = { soaked?: number; opacity?: number; over?: SkPicture };
+ *  the picture it's painted `over`, if any, and what its `trim` leaves of it. */
+export type PaintedAs = {
+  soaked?: number;
+  opacity?: number;
+  over?: SkPicture;
+  trim?: Trim | undefined;
+};
 
 const numbersInCoat = partsOfCoat.length * 4;
 const widestPaper = 4096;
@@ -52,7 +62,7 @@ export class SkiaPainter {
     painting: Painting,
     mix: PaintValue,
     size: PaintedSize,
-    { soaked = 1, opacity = 1, over }: PaintedAs = {},
+    { soaked = 1, opacity = 1, over, trim }: PaintedAs = {},
   ): SkPicture {
     const { values, coats } = orderOf(painting, mix, size);
     const count = Math.min(mostCoats, coats.length / numbersInCoat);
@@ -65,12 +75,13 @@ export class SkiaPainter {
       this.#tileAt(size.density),
     ]);
     const paint = Skia.Paint();
-    paint.setShader(shader);
+    paint.setShader(trim?.shows ? faded(shader, trim.shows, size.height) : shader);
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording(
       Skia.XYWHRect(0, 0, widestPaper, size.height / size.density),
     );
     if (over) canvas.drawPicture(over);
+    if (trim?.sides) canvas.clipPath(within(trim.sides, size), ClipOp.Intersect, true);
     canvas.scale(1 / size.density, 1 / size.density);
     canvas.drawRect(Skia.XYWHRect(0, 0, widestPaper * size.density, size.height), paint);
     return recorder.finishRecordingAsPicture();
@@ -101,6 +112,23 @@ export class SkiaPainter {
     if (!image) throw new Error("The GPU can't draw the paper.");
     return image;
   }
+}
+
+function within({ left, right }: Sides, { width, height, density }: PaintedSize): SkPath {
+  const [wide, tall] = [width / density, height / density];
+  const down = (index: number, all: readonly number[]) => (tall * index) / (all.length - 1);
+  const corners = [
+    ...left.map((x, index, all) => ({ x, y: down(index, all) })),
+    ...right.map((x, index, all) => ({ x: wide - x, y: down(index, all) })).reverse(),
+  ];
+  return Skia.Path.Polygon(corners, true);
+}
+
+function faded(shader: SkShader, { at, is }: Track, height: number): SkShader {
+  const [top, bottom] = [Skia.Point(0, 0), Skia.Point(0, height)];
+  const shows = is.map((opacity) => Float32Array.of(0, 0, 0, opacity));
+  const fades = Skia.Shader.MakeLinearGradient(top, bottom, shows, [...at], TileMode.Clamp);
+  return Skia.Shader.MakeBlend(BlendMode.DstIn, shader, fades);
 }
 
 function offscreen(width: number, height: number): SkSurface {

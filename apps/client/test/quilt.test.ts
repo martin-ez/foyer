@@ -3,7 +3,7 @@ import { addDays, change, changeTick, newId, solvePuzzle } from "@foyer/shared";
 import { HabitSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { dayFacts } from "../src/calendar/day-facts";
-import { countSaid, habitFacts, numberOf } from "../src/habits/habit-facts";
+import { countSaid, habitFacts, numberOf, paintedCountOf } from "../src/habits/habit-facts";
 import { countOf, namesTogether, quiltDayWords, quiltOf } from "../src/habits/quilt";
 import {
   dayUnder,
@@ -105,6 +105,28 @@ describe("what a habit shows", () => {
     expect(numberOf(household.view, once, today)).toBeNull();
     expect(numberOf(household.view, daily, today)).toMatchObject({ number: 3, unit: "days" });
     expect(numberOf(household.view, weekly, today)).toMatchObject({ number: 3, unit: "weeks" });
+  });
+
+  it("has paint from its first day on, while it's done today and goes on", () => {
+    const [once, before, daily] = [
+      habit("Once", [0]),
+      habit("Before", [1, 2]),
+      habit("Daily", [0, 1, 2]),
+    ];
+    const painted = (id: string) => paintedCountOf(household.view, id, today);
+    expect(painted(once)).toMatchObject({ number: 1, reachesFurther: false });
+    expect(painted(before)).toBeNull();
+    expect(painted(daily)).toMatchObject({ number: 3, reachesFurther: true });
+    expect(painted(daily)?.reach).toBeGreaterThan(painted(once)?.reach ?? 1);
+    endHabit(daily);
+    expect(painted(daily)).toBeNull();
+  });
+
+  it("knows how long it was kept up on every day of it", () => {
+    const daily = habit("Daily", [0, 1, 2]);
+    expect(facts(daily)?.number).toBe(3);
+    expect(facts(daily, daysAgo(2))?.number).toBe(3);
+    expect(facts(habit("Never", []))?.number).toBe(0);
   });
 
   it("says on its page what's beside the number, the other count, and how often in all", () => {

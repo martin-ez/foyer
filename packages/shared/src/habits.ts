@@ -13,6 +13,8 @@ export type HabitCount = {
   /** How far along it is towards the last of the numbers its paint reaches further at, from 0
    *  to 1. */
   reach: number;
+  /** Whether it's one of those numbers, so its paint reaches further than a day or a week before. */
+  reachesFurther: boolean;
 };
 
 /** A piece of a day's square in the quilt: which of the day's habits it's for, and its corners,
@@ -43,6 +45,7 @@ export function habitCount(days: Iterable<string>, today: string): HabitCount {
     unit,
     isLongest: counts.length > 1 && number >= Math.max(...counts),
     reach: reachOf(number, furtherAt[unit]),
+    reachesFurther: furtherAt[unit].includes(number),
   };
 }
 

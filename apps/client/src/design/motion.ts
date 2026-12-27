@@ -51,20 +51,23 @@ export class Motion {
    *  then calls `then`, unless another move takes its place first. With reduced motion it's there
    *  at once. */
   to(to: number, pace: Pace, then?: () => void) {
+    if (movesAreInstant()) this.#arrive(to, then);
+    else this.fade(to, pace, then);
+  }
+
+  /** Moves the value to `to` as `to` does, also with reduced motion, for what only fades and stays
+   *  where it is. */
+  fade(to: number, pace: Pace, then?: () => void) {
     const from = this.value;
-    if (from === to || movesAreInstant()) {
-      this.#rest(to);
-      then?.();
+    if (from === to) {
+      this.#arrive(to, then);
       return;
     }
     this.#rest(from);
     const running = { from, to, pace, started: performance.now(), still: holdMoving(), then };
     this.#running = running;
     for (const bound of this.#bound) this.#animate(bound, running, 0);
-    this.#landing = setTimeout(() => {
-      this.#rest(to);
-      then?.();
-    }, pace.duration);
+    this.#landing = setTimeout(() => this.#arrive(to, then), pace.duration);
   }
 
   /** Moves `element` with the value as `look` says, until what it gives is called, which leaves
@@ -80,6 +83,11 @@ export class Motion {
       bound.animation?.cancel();
       write(element, { transform: "", opacity: "" });
     };
+  }
+
+  #arrive(value: number, then?: () => void) {
+    this.#rest(value);
+    then?.();
   }
 
   #rest(value: number) {

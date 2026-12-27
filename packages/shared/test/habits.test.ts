@@ -76,6 +76,20 @@ describe("how long a habit has been kept up", () => {
     expect(reachAfter(365)).toBe(1);
     expect(reachAfter(400)).toBe(1);
   });
+
+  it("knows the days and the weeks it reaches further at", () => {
+    const further = (days: number[]) =>
+      habitCount(
+        days.flatMap((day) => ago(day)),
+        today,
+      );
+    const daily = (days: number) => further(daysFrom(days - 1, 0));
+    expect([1, 2, 3, 4, 7, 14].filter((days) => daily(days).reachesFurther)).toEqual([3, 7, 14]);
+    const weekly = (weeks: number) => further(daysFrom(weeks - 1, 0).map((week) => week * 7));
+    expect(weekly(7)).toMatchObject({ unit: "weeks", reachesFurther: false });
+    expect(weekly(8)).toMatchObject({ unit: "weeks", reachesFurther: true });
+    expect(weekly(3).reachesFurther).toBe(true);
+  });
 });
 
 describe("how deep a habit's colour is", () => {

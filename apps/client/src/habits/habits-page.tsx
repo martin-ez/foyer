@@ -40,7 +40,7 @@ export function HabitsPage({ habitsId }: { habitsId: string }) {
     if (isTyping) showQuiltDay();
   }, [isTyping]);
   return (
-    <PlacePage seed={habitsPageId} name="Habits" hue="habits" beside="Only you see them">
+    <PlacePage seed={habitsPageId} name="Habits" hue="habits">
       <Quilt label="Every habit, by day" />
       <DayOfQuilt day={day} />
       {day === today ? <ToTick paper={paper} /> : <DoneThen paper={paper} day={day} />}
@@ -104,7 +104,7 @@ function DoneThen({ paper, day }: { paper: HabitsPaper; day: string }) {
             Forgot to tick one?
           </Words>
           <View style={styles.forgotten}>
-            {forgotten.map(({ id, name, icon, hue }) => (
+            {forgotten.map(({ id, name, icon, hue, number }) => (
               <Pressable
                 key={id}
                 role="button"
@@ -112,7 +112,7 @@ function DoneThen({ paper, day }: { paper: HabitsPaper; day: string }) {
                 onPress={() => editor.tick(id, day, true)}
                 style={styles.one}
               >
-                <HabitMark id={id} icon={icon} hue={hue} tickedBy={null} />
+                <HabitMark id={id} icon={icon} hue={hue} number={number} tickedBy={null} />
                 <Words kind="smallChoice" style={styles.name}>
                   {name || "No name"}
                 </Words>

@@ -1,8 +1,9 @@
-import type { Ref } from "react";
+import { type Ref, useMemo } from "react";
 import { type HostInstance, View } from "react-native";
 import type { Hue, Pen } from "./colours";
 import { stylesFrom, useDesign } from "./design";
 import { Drawing, Path } from "./drawing";
+import { dabBox, dabOutlines } from "./habit-dab";
 import { icons } from "./icons";
 import { type ItemIcon, itemIcons } from "./item-icons";
 import { useMotionTo } from "./motion";
@@ -10,20 +11,25 @@ import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
 import { Revealed } from "./revealed";
 import { tickDrawn, useTicking } from "./ticking";
-import { lines, paces } from "./tokens";
+import { lines, paces, watercolour } from "./tokens";
 
-/** The mark of a habit, which ticks it: a ring around its icon, or once it's done, two dabs of its
- *  colour under the icon, whose shapes its `id` decides, and the tick of whoever did it. */
+const { least, most, richest, outline: outlined } = watercolour.habit.dab;
+
+/** The mark of a habit, which ticks it: a ring around its icon, or once it's done, a dab of its colour
+ *  under the icon, and the tick of whoever did it. The dab is a few see-through coats, whose shapes
+ *  the habit's `id` decides, and which get richer as its `number` gets higher. */
 export function HabitMark({
   id,
   icon,
   hue,
+  number,
   tickedBy,
   ref,
 }: {
   id: string;
   icon: ItemIcon | null;
   hue: Hue;
+  number: number;
   tickedBy: Pen | null;
   ref?: Ref<HostInstance>;
 }) {
@@ -33,14 +39,24 @@ export function HabitMark({
   const painted = useMotionTo(isDone ? 1 : 0, paces.habit);
   const ticking = useTicking(isDone);
   const { mark, own } = colours.hues[hue];
-  const first = id.charCodeAt(id.length - 1) % dabs.length;
+  const coats = useMemo(() => dabOutlines(id), [id]);
+  const opacity = least + (most - least) * Math.min(1, number / richest);
   const outline = icon ? itemIcons[icon].outline : icons.habitCheck;
   return (
     <View ref={ref} style={[styles.mark, { borderColor: isDone ? "transparent" : mark }]}>
       <MovedView motion={painted} look={comesIn} style={styles.dabs}>
-        <Drawing width={grow(dabSize)} height={grow(dabSize)} box={[12, 12]}>
-          <Path d={dabs[first]} fill={own} opacity={0.34} />
-          <Path d={dabs[(first + 1) % dabs.length]} fill={own} opacity={0.3} />
+        <Drawing width={grow(dabSize)} height={grow(dabSize)} box={[dabBox, dabBox]}>
+          {coats.map((coat, index) => (
+            <Path
+              key={coat}
+              d={coat}
+              fill={own}
+              fillOpacity={opacity}
+              {...(index === 1
+                ? { ...inOutline, stroke: own, strokeOpacity: opacity * outlined }
+                : {})}
+            />
+          ))}
         </Drawing>
       </MovedView>
       <View>
@@ -72,11 +88,7 @@ const [iconSize, dabSize, tickSize] = [21, 48, 25];
 
 const comesIn = { scale: track(0.5, 1), opacity: track(0, 1) };
 
-const dabs = [
-  "M6 1.3C8.7 1.1 10.7 3 10.6 5.8C10.7 8.7 8.9 10.6 6.2 10.7C3.2 10.9 1.3 8.8 1.4 6.1C1.3 3.4 3.3 1.5 6 1.3z",
-  "M5.5 1.6C8 .8 10.4 2.6 10.8 5.2C11 8.2 9.3 10.9 6.5 10.6C3.6 10.8 1.1 9.3 1.3 6.5C1.2 4 2.9 2.2 5.5 1.6z",
-  "M6.5 1.2C9 1.5 10.5 3.7 10.5 6.2C10.3 9 8.2 10.5 5.7 10.8C3 10.5 1.2 8.3 1.5 5.7C1.9 3 3.9 1.1 6.5 1.2z",
-];
+const inOutline = { strokeWidth: lines.habitDab };
 
 const useStyles = stylesFrom(({ grow, lines, sizes }) => ({
   mark: {
