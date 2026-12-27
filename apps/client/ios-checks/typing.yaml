@@ -1,0 +1,90 @@
+# Types in a page of its own, which it deletes, and reads what the page says from the backend, so
+# that nothing typed goes missing unseen. Its points are shares of what it taps, so that another
+# device can run it.
+appId: io.github.martin-ez.foyer
+name: Someone types quickly, takes a correction, and types where they tap
+onFlowComplete:
+  - runScript: steps/take-away.js
+---
+- runFlow: steps/open-with-pages.yaml
+- runScript: steps/connect-app.js
+- runScript:
+    file: steps/add-page.js
+    env:
+      IN: Garden
+      NAME: Typing on the page
+      LINES: |
+        Apples
+        pears
+        We walk to the market on Saturday if it does not rain to choose the tree and the lights and carry them home on the sledge
+        Bake cookies 🍪🍪
+        🍪 and lemonade
+- tapOn:
+    label: Leave Today, whose rows name the spaces too, for a page that doesn't
+    text: Garden
+- extendedWaitUntil:
+    visible: Typing on the page
+    timeout: 15000
+- tapOn: Typing on the page
+- extendedWaitUntil:
+    visible: Apples
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    label: Tap past the end of a line's words
+    text: Apples
+    point: 70%, 50%
+- pressKey: Enter
+- inputText: and a basket of
+- tapOn:
+    label: Tap the start of the line below, while typing in another
+    text: pears
+    point: 1%, 50%
+- eraseText: 1
+- inputText: " "
+- tapOn:
+    label: Tap past the end of the first line's words, while typing in another
+    text: Apples
+    point: 70%, 50%
+- inputText: " tomorow"
+- tapOn:
+    label: Take the correction the keyboard offers
+    text: tomorrow
+- inputText: early
+- tapOn: Stop typing
+- tapOn:
+    label: Tap past the end of the first of several lines, while nobody types
+    text: We walk to the market.*
+    point: 99%, 3%
+- inputText: "1"
+- tapOn:
+    label: Tap the start of the last of them, while typing in them
+    text: We walk to the market.*
+    point: 1%, 97%
+- inputText: "2"
+- tapOn: Stop typing
+- tapOn:
+    label: Tap past the end of the words, after two emoji
+    text: Bake cookies.*
+    point: 70%, 50%
+- inputText: "3"
+- eraseText: 2
+- tapOn: Stop typing
+- tapOn:
+    label: Tap the start of the words, before an emoji
+    text: .*and lemonade
+    point: 1%, 50%
+- inputText: "4"
+- tapOn: Stop typing
+- waitForAnimationToEnd
+- takeScreenshot: typing-done
+- runScript:
+    label: The page says all that was typed, each part where it was typed
+    file: steps/page-says.js
+    env:
+      LINES: |
+        Apples tomorrow early
+        and a basket of pears
+        We walk[^12]*[a-z]1 ([^12]* )?2[a-z][^12]*
+        Bake cookies 🍪
+        4🍪 and lemonade

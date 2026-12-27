@@ -1,5 +1,5 @@
 import { requireNativeModule, requireNativeView } from "expo";
-import type { ComponentType, ReactNode, Ref } from "react";
+import type { ComponentType, Ref } from "react";
 import type { StyleProp, ViewProps, ViewStyle } from "react-native";
 
 /** A move of the view `view`, by its tag: where it lies and how it's scaled and turned in each
@@ -46,10 +46,6 @@ export type MadePicture = {
   height: number;
 };
 
-/** How words are set: in which font, how large, and how much further apart than usual their letters
- *  are. */
-export type WordsSet = { family: string; size: number; weight: number; spacing: number };
-
 /** A copy of the view `of` for the `CopyView` `into`, both by their tags, with its top-left corner
  *  at `left` and `top`: only what of it lies between `from` and `to` shows, without the views in
  *  `without`, and with a `line` along the first or the last of that. */
@@ -75,7 +71,7 @@ const native = requireNativeModule<{
   placeInWords(words: string, letters: Letters, width: number, x: number, y: number): number;
   caretInWords(words: string, letters: Letters, width: number, place: number): number[];
   letRowsTakeTouches(take: boolean): void;
-  widthsOfLines(words: string, set: WordsSet, within: number): number[];
+  widthsOfLines(words: string, letters: Letters, within: number): number[];
   pickPhotos(): Promise<PickedPhoto[]>;
   makePicture(key: string, options: PictureOptions): Promise<MadePicture | "inCloud" | null>;
 }>("FoyerDocuments");
@@ -146,8 +142,8 @@ export function letRowsTakeTouches(take: boolean): void {
 }
 
 /** How wide each line of `words` is in a view as wide as `within`, in a font the app has loaded. */
-export function widthsOfLines(words: string, set: WordsSet, within: number): number[] {
-  return native.widthsOfLines(words, set, within);
+export function widthsOfLines(words: string, letters: Letters, within: number): number[] {
+  return native.widthsOfLines(words, letters, within);
 }
 
 /** Lets someone pick photos with the iPad's own picker, and gives those they picked, or none. */
@@ -201,7 +197,7 @@ export const WritingField: ComponentType<
     label: string;
     /** Whether it takes touches while no one types, as a title's does. */
     isTitle: boolean;
-    /** The keys that go to the app wherever the caret is. */
+    /** The keys of a keyboard that go to the app wherever the caret is. */
     listKeys: readonly string[];
     /** Says what someone typed: the words now, those before, and where the caret is. */
     onTyped?: (event: {
@@ -223,38 +219,8 @@ export const WritingField: ComponentType<
   }
 > = requireNativeView("FoyerDocuments", "WritingField");
 
-/** Keys that do something, which iPadOS lists by their `title` while someone holds ⌘. They can be
- *  pressed always, on the page but in no field that isn't a `WritingField`, or only in the words of
- *  one or of a row's. */
-export type Shortcut = {
-  key: string;
-  alt?: boolean;
-  meta?: boolean;
-  shift?: boolean;
-  title?: string;
-  when: "always" | "page" | "words" | "row";
-};
-
-/** Hears a keyboard for the views in it: `shortcuts`, and every key while no field has the caret.
- *  The keys pressed in a `WritingField` go to that. */
-export const KeysView: ComponentType<{
-  shortcuts: readonly Shortcut[];
-  onKey?: (event: { nativeEvent: PressedKey }) => void;
-  /** Says whether a keyboard of its own is attached to the iPad. */
-  onAttached?: (event: { nativeEvent: { attached: boolean } }) => void;
-  style?: StyleProp<ViewStyle>;
-  children?: ReactNode;
-}> = requireNativeView("FoyerDocuments", "KeysView");
-
 /** Shows the copy of another view that `copyViews` put in it last. */
 export const CopyView: ComponentType<{ style?: StyleProp<ViewStyle> }> = requireNativeView(
   "FoyerDocuments",
   "CopyView",
 );
-
-/** Lies over the whole window and calls `onRoom` with how much of its top to keep clear of the
- *  controls iPadOS lays over it, at first and whenever that changes. */
-export const WindowControlsView: ComponentType<{
-  onRoom: (event: { nativeEvent: { top: number } }) => void;
-  style?: StyleProp<ViewStyle>;
-}> = requireNativeView("FoyerDocuments", "WindowControlsView");

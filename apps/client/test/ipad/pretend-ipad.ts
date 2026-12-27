@@ -1,4 +1,4 @@
-import type { MadePicture, ViewCopy, WordsSet } from "../../modules/documents";
+import type { Letters, MadePicture, ViewCopy } from "../../modules/documents";
 
 type Copied = Omit<ViewCopy, "into">;
 
@@ -87,7 +87,7 @@ export const expo = {
         else if (PretendView.drawn.has(copy.of)) iPad.copies.set(into, copy);
       }
     },
-    widthsOfLines: (words: string, { size, spacing }: WordsSet, within: number) => {
+    widthsOfLines: (words: string, { size, spacing }: Letters, within: number) => {
       const wide = (line: string) => line.length * (size * letterWide + spacing);
       const lines = [""];
       for (const word of words.split(" ")) {
