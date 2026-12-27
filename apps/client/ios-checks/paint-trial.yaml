@@ -12,12 +12,16 @@ name: Skia paints as Swift does, and both are measured
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: trial-swift-ipad
+- runFlow:
+    when:
+      visible: Painted by Skia
+    commands:
+      - tapOn: Painted by Skia
+      - waitForAnimationToEnd
+      - takeScreenshot: trial-swift-ipad
 - scrollUntilVisible:
     element: Painted by Swift
 - tapOn: Painted by Swift
-- extendedWaitUntil:
-    visible: Painted by Skia
-    timeout: 30000
 - extendedWaitUntil:
     visible: Skia's first.*
     timeout: 30000
@@ -51,6 +55,4 @@ name: Skia paints as Swift does, and both are measured
 - extendedWaitUntil:
     visible: Measured\.
     timeout: 180000
-- scrollUntilVisible:
-    element: Measured\.
 - takeScreenshot: trial-measured-ipad

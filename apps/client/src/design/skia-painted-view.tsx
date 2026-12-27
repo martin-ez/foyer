@@ -9,10 +9,12 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { openedBySkia } from "../../modules/documents";
 import type { Painting } from "./composition";
 import { curveAt } from "./curve";
 import { elementOf } from "./moved-view";
 import type { PaintedSize } from "./paint-order";
+import { skiaTook } from "./paint-trial";
 import { movesAreInstant } from "./reduced-motion";
 import { SkiaPainter } from "./skia-painter";
 import { paces } from "./tokens";
@@ -74,7 +76,7 @@ export function PaintedView({
     stop.current = null;
     if (!painted || !mix || !paper.current) {
       last.current = null;
-      if (paper.current) show(paper.current, blank());
+      if (paper.current && was) show(paper.current, blank());
       return;
     }
     const picture = painted(1);
@@ -135,6 +137,7 @@ function blank(): SkPicture {
 
 function show(paper: SkiaPictureView, picture: SkPicture) {
   globalThis.SkiaViewApi.setJsiProperty(paper.nativeId, "picture", picture);
+  if (skiaTook.shown++ === 0) requestAnimationFrame(() => requestAnimationFrame(openedBySkia));
 }
 
 function pixelsOf({ width, height }: Size): PaintedSize {

@@ -69,6 +69,7 @@ final class PaintedView: ExpoView {
   /// Shows a picture of a painting it asked for.
   func show(_ picture: IOSurfaceRef, of order: PaintOrder, soaked: Double) {
     PaintTrial.shared.shown += 1
+    PaintTrial.shared.open()
     let size = CGSize(
       width: Double(order.width) / order.density, height: Double(order.height) / order.density)
     atOnce {

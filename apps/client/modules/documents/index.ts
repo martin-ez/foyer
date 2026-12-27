@@ -101,6 +101,8 @@ const native = requireNativeModule<{
   preparePainting(painting: PaintingToShow): void;
   drawGrain(isDark: boolean, side: number, density: number): Promise<boolean>;
   timePaintings(painting: PaintingToShow, times: number): Promise<number[][]>;
+  openedBySkia(): Promise<void>;
+  whenOpened(): Promise<number>;
   watchMain(): Promise<void>;
   mainWas(): Promise<number[]>;
   pickPhotos(): Promise<PickedPhoto[]>;
@@ -200,6 +202,16 @@ export function drawGrain(isDark: boolean, side: number, density: number): Promi
 export async function timePaintings(painting: PaintingToShow, times: number) {
   const [whole = [], gpu = []] = await native.timePaintings(painting, times);
   return { whole, gpu };
+}
+
+/** For a trial alone: says that Skia has shown a painting. */
+export function openedBySkia(): Promise<void> {
+  return native.openedBySkia();
+}
+
+/** For a trial alone: how many milliseconds after the app started it showed its first painting. */
+export function whenOpened(): Promise<number> {
+  return native.whenOpened();
 }
 
 /** For a trial alone: watches the main thread until `mainWas` says how it went. */

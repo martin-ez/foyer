@@ -106,6 +106,14 @@ public class FoyerDocumentsModule: Module {
       MainActor.assumeIsolated { PaintTrial.shared.time(order, times) { promise.resolve($0) } }
     }.runOnQueue(.main)
 
+    AsyncFunction("openedBySkia") {
+      MainActor.assumeIsolated { PaintTrial.shared.open() }
+    }.runOnQueue(.main)
+
+    AsyncFunction("whenOpened") { () -> Double in
+      MainActor.assumeIsolated { PaintTrial.shared.opened }
+    }.runOnQueue(.main)
+
     AsyncFunction("watchMain") {
       MainActor.assumeIsolated { PaintTrial.shared.watch() }
     }.runOnQueue(.main)

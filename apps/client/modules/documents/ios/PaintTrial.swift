@@ -10,6 +10,9 @@ final class PaintTrial {
   /// How many paintings the views have shown since it began to watch.
   var shown = 0
 
+  /// How long after the app's process started it showed its first painting, in milliseconds.
+  private(set) var opened = 0.0
+
   private var observer: CFRunLoopObserver?
   private var link: CADisplayLink?
   private var began = 0.0
@@ -34,6 +37,17 @@ final class PaintTrial {
       let timed = [whole, gpu]
       DispatchQueue.main.async { done(timed) }
     }
+  }
+
+  func open() {
+    guard opened == 0 else { return }
+    var process = kinfo_proc()
+    var size = MemoryLayout<kinfo_proc>.stride
+    var name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    guard sysctl(&name, 4, &process, &size, nil, 0) == 0 else { return }
+    let start = process.kp_proc.p_un.__p_starttime
+    let since = Double(start.tv_sec) + Double(start.tv_usec) / 1_000_000
+    opened = (Date().timeIntervalSince1970 - since) * 1000
   }
 
   func watch() {
