@@ -194,6 +194,33 @@ export {
   putOnPage,
 } from "./planning";
 export {
+  type Axis,
+  comesFrom,
+  type ExplainedOnce,
+  explainedOnce,
+  fewestSlides,
+  heldSquare,
+  isExplainedOnce,
+  isHeld,
+  linesWith,
+  type Puzzle,
+  puzzleColour,
+  puzzleName,
+  readPuzzle,
+  type Slide,
+  type SolvedPuzzle,
+  solvedProblem,
+  squaresAfter,
+  type Twist,
+  twistNames,
+  withSlide,
+  writePuzzle,
+  type Yarn,
+  type YarnOnBoard,
+  yarnOn,
+} from "./puzzle";
+export { makePuzzleOf, puzzleOf } from "./puzzle-days";
+export {
   datesBefore,
   datesOf,
   firstOccurrence,

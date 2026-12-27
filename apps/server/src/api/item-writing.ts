@@ -41,7 +41,7 @@ import { asksForDates, checkDating, dateOn, repeatingAsked, whenAsked } from "./
 import { checkIcon } from "./asked-looks";
 import { idsAsked, placeFor, placeName } from "./asked-place";
 import { describeItem, describeRow, titleOf } from "./describing";
-import { itemWith } from "./finding";
+import { itemWith, refusePuzzle } from "./finding";
 import { counted, dayInWords, nameOf, quoted } from "./naming";
 
 type Writing = Omit<Answers<typeof ItemService>, "search" | "get">;
@@ -408,6 +408,7 @@ function changeable(view: MemberView, id: string): Item {
       `${nameOf(view, item)} is a space, not something in one.`,
     );
   }
+  refusePuzzle(item);
   if (!item.budget) return item;
   throw new CallRefusal(
     Code.FailedPrecondition,
@@ -417,6 +418,7 @@ function changeable(view: MemberView, id: string): Item {
 
 function tickable(view: MemberView, id: string): Item {
   const item = itemWith(view, id);
+  refusePuzzle(item);
   if (canBeTicked(item)) return item;
   throw new CallRefusal(
     Code.FailedPrecondition,

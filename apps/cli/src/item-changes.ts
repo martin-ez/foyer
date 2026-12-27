@@ -35,6 +35,7 @@ import {
   beingWritten,
   cannotChange,
   changedSinceRead,
+  dailyPuzzle,
   notConnected,
   notSeen,
   shareUsedUp,
@@ -427,6 +428,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
   refusals: [
     notSeen,
     notATask,
+    dailyPuzzle,
     {
       when: "It's a habit, and the day is still to come",
       whatToDo: "Tick it once that day is here.",
@@ -498,7 +500,7 @@ Take it back with foyer history undo 01a221a3-fd21-7b94-9d0e-58c3f6a17e42`,
 }`,
     },
   ],
-  refusals: [notSeen, notATask, archivedSpace, notConnected, shareUsedUp],
+  refusals: [notSeen, notATask, dailyPuzzle, archivedSpace, notConnected, shareUsedUp],
   related: ["item tick", "item show"],
   async run(given, on) {
     const ids = idsIn(given);

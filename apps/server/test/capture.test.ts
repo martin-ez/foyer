@@ -35,7 +35,7 @@ async function memberWithKey(email: string) {
 
 async function tasksOf(device: Device) {
   await device.sync();
-  return [...device.items.values()].filter(({ space }) => !space);
+  return [...device.items.values()].filter(({ space, habit }) => !space && !habit);
 }
 
 const titlesOf = async (device: Device) => (await tasksOf(device)).map(({ title }) => title);

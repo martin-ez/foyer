@@ -7,7 +7,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import type { MemberView } from "../member-view";
 import { CallRefusal } from "./answering";
 import { titleOf } from "./describing";
-import { itemWith, refuseBudget, spaceCalled } from "./finding";
+import { itemWith, refuseBudget, refusePuzzle, spaceCalled } from "./finding";
 import { nameOf } from "./naming";
 
 /** The most items or lines one call can name. */
@@ -99,6 +99,7 @@ function rowWith(view: MemberView, id: string): Item | Line {
       `${nameOf(view, row)} is a space, which nothing goes beside.`,
     );
   }
+  refusePuzzle(row);
   if (row.position !== "") return row;
   throw new CallRefusal(
     Code.FailedPrecondition,

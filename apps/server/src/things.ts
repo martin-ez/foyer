@@ -33,6 +33,7 @@ export const refusals = {
   spaceStays: "A space isn't something in a document.",
   inBudget: "Only budget items, and lines in their documents, go in the Budget.",
   inHabits: "Only habits go in Habits, and they stay there.",
+  puzzleStays: "The daily puzzle can't be changed. Solving it is what ticks it.",
 } as const;
 
 /** Who sees a space: everyone, or only its owner. */
@@ -64,6 +65,7 @@ export type StoredItem = Thing & {
   occurrence: string;
   icon: string;
   google_description: string;
+  is_puzzle: number;
 };
 
 /** A line as it's stored, with what its space says about it. */
@@ -81,8 +83,9 @@ const spaceColumns =
 export function storedItem(sql: SqlStorage, id: string): StoredItem | null {
   return first<StoredItem>(
     sql,
-    `SELECT items.*, ${spaceColumns} FROM items JOIN spaces ON spaces.item_id = items.space_id
-     WHERE items.id = ?`,
+    `SELECT items.*, ${spaceColumns}, habits.puzzle_of IS NOT NULL AS is_puzzle
+     FROM items JOIN spaces ON spaces.item_id = items.space_id
+     LEFT JOIN habits ON habits.item_id = items.id WHERE items.id = ?`,
     id,
   );
 }
@@ -114,14 +117,19 @@ export function isHabits(item: StoredItem): boolean {
 
 /** The item a change is to, or null when it's deleted, which leaves the change with no effect. A
  *  line with its id, such as one an item turned back into, becomes the item again. Refuses one the
- *  member can't see or, unless `inArchived`, one in an archived space. */
+ *  member can't see, one in an archived space unless `inArchived`, and the daily puzzle unless
+ *  `puzzleToo`. */
 export function itemFor(
   act: Act,
   id: string,
-  { inArchived = false }: { inArchived?: boolean } = {},
+  { inArchived = false, puzzleToo = false }: { inArchived?: boolean; puzzleToo?: boolean } = {},
 ): StoredItem | null {
   const item = storedItem(act.sql, id);
-  if (item) return usable(act, item, inArchived);
+  if (item) {
+    const found = usable(act, item, inArchived);
+    if (found && !puzzleToo) refusePuzzle(found);
+    return found;
+  }
   const line = storedLine(act.sql, id);
   if (line) {
     const found = usable(act, line, inArchived);
@@ -129,6 +137,11 @@ export function itemFor(
   }
   if (wasErased(act, id)) return null;
   return refuse(refusals.noThing);
+}
+
+/** Refuses a member's daily puzzle, which stays as the household made it. */
+export function refusePuzzle(item: StoredItem): void {
+  if (item.is_puzzle !== 0) refuse(refusals.puzzleStays);
 }
 
 /** The line a change is to, or null when it's deleted or has turned into an item, which leaves the

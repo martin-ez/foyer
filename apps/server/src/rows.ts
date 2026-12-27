@@ -246,6 +246,8 @@ const sources: readonly Source[] = [
     amount: number;
     habit_colour: string | null;
     ended_at: number | null;
+    puzzle_of: string | null;
+    explained: string;
   }>({
     table: "items",
     from: `items JOIN spaces AS home ON home.item_id = items.space_id
@@ -258,7 +260,7 @@ const sources: readonly Source[] = [
       items.deleted_by,
       own.kind AS space_kind, own.owner_id, own.shared, own.shared_seq, own.colour, own.archived,
       own.show_done, budget_items.kind AS budget_kind, budget_items.amount,
-      habits.colour AS habit_colour, habits.ended_at`,
+      habits.colour AS habit_colour, habits.ended_at, habits.puzzle_of, habits.explained`,
     seen: seenHome,
     inSpace: "items.space_id",
     live: "items.deleted_at IS NULL",
@@ -309,6 +311,9 @@ const sources: readonly Source[] = [
                       ...(item.ended_at === null
                         ? {}
                         : { endedAt: timestampFromMs(item.ended_at) }),
+                      ...(item.puzzle_of === null
+                        ? {}
+                        : { puzzle: { explained: JSON.parse(item.explained) as string[] } }),
                     },
                   }),
             }),
@@ -366,11 +371,20 @@ const sources: readonly Source[] = [
             }),
           },
   }),
-  source<{ id: string; item_id: string; occurrence: string; done_by: string; done_at: number }>({
+  source<{
+    id: string;
+    item_id: string;
+    occurrence: string;
+    done_by: string;
+    done_at: number;
+    squares: string | null;
+    slides: number;
+  }>({
     table: "ticks",
     from: `ticks JOIN items ON items.id = ticks.item_id
       JOIN spaces AS home ON home.item_id = items.space_id`,
-    columns: "ticks.id, ticks.item_id, ticks.occurrence, ticks.done_by, ticks.done_at",
+    columns: `ticks.id, ticks.item_id, ticks.occurrence, ticks.done_by, ticks.done_at,
+      ticks.squares, ticks.slides`,
     seen: `${seenHome} AND items.deleted_at IS NULL`,
     inSpace: "items.space_id",
     live: "items.deleted_at IS NULL",
@@ -382,6 +396,9 @@ const sources: readonly Source[] = [
         occurrence: tick.occurrence,
         doneBy: tick.done_by,
         doneAt: timestampFromMs(tick.done_at),
+        ...(tick.squares === null
+          ? {}
+          : { solved: { squares: tick.squares, slides: tick.slides } }),
       }),
     }),
   }),

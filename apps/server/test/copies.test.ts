@@ -85,11 +85,13 @@ async function runAlarmNow(): Promise<void> {
 }
 
 const titlesOn = ({ state }: OpenApp) =>
-  [...state.rows.item.values()].filter(({ space }) => !space).map(({ title }) => title);
+  [...state.rows.item.values()]
+    .filter(({ space, habit }) => !space && !habit)
+    .map(({ title }) => title);
 
 const titlesFor = async (person: SignedIn) =>
   [...(await deviceOf(person)).items.values()]
-    .filter(({ space }) => !space)
+    .filter(({ space, habit }) => !space && !habit)
     .map(({ title }) => title)
     .sort();
 
@@ -490,7 +492,9 @@ describe("loading a copy", () => {
     await write(alex, home, "");
     await copyAt(firstCopyAt, firstCopy);
     const notes = await rowsOf(firstCopy, "items");
-    const itemId = String(notes.find(({ title, parent_id }) => parent_id && title === "")?.id);
+    const itemId = String(
+      notes.find(({ title, parent_id }) => parent_id === home && title === "")?.id,
+    );
     const { drawing, stroke } = drawnOn({ spaceId: home, itemId });
     const manifest = await manifestOf(firstCopy);
     const tables = { ...manifest?.tables, drawings: 1, strokes: 1 };

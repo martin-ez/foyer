@@ -19,7 +19,7 @@ import { checkDay } from "./asked-dates";
 import { checkColour, checkIcon } from "./asked-looks";
 import { idsAsked } from "./asked-place";
 import { describeHabitOn } from "./describing";
-import { itemWith } from "./finding";
+import { itemWith, refusePuzzle } from "./finding";
 import { titleAsked } from "./item-writing";
 import { counted, nameOf, quoted } from "./naming";
 
@@ -109,6 +109,7 @@ function toEach(
 
 function habitWith(view: MemberView, id: string): Item {
   const item = itemWith(view, id);
+  refusePuzzle(item);
   if (item.habit) return item;
   throw new CallRefusal(Code.FailedPrecondition, `${nameOf(view, item)} isn't a habit.`);
 }
@@ -119,7 +120,8 @@ function rowsOfHabits(view: MemberView) {
 }
 
 function habitsOf(view: MemberView): Item[] {
-  return rowsOfHabits(view).rows.flatMap((row) => (row.is === "item" ? [row.item] : []));
+  const { rows } = rowsOfHabits(view);
+  return [view.puzzle, ...rows.flatMap((row) => (row.is === "item" ? [row.item] : []))];
 }
 
 function described(view: MemberView, ids: readonly string[]) {

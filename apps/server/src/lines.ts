@@ -18,6 +18,7 @@ import {
   parentFor,
   positionIn,
   refusals,
+  refusePuzzle,
   refuseUsedId,
   type StoredItem,
   type StoredLine,
@@ -137,6 +138,7 @@ function setTextOfItem(
     keepLateWords(act, text, keptAsId, { under: item });
     return;
   }
+  refusePuzzle(item);
   const [before, after] = [titleAndRest(was, "all"), titleAndRest(text, "all")];
   const isItsTitle = item.title === before.title && before.inside === "" && after.inside === "";
   if (!isItsTitle || act.heldElsewhere.has(item.id)) {

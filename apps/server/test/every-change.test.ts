@@ -57,6 +57,9 @@ const everyChange: Record<Kind, DoneWith> = {
   occurrenceSet: withCommands("item set", "item skip"),
   habitSetColour: withCommands("habit set", "habit add"),
   habitSetEnded: withCommands("habit delete", "habit restart"),
+  puzzleSetExplained: withNone(
+    "The app says it by itself, once it has explained the daily puzzle to someone.",
+  ),
 };
 
 const noConnectionChangesItself =

@@ -51,7 +51,7 @@ describe("a household whose code changes how it's stored", () => {
 describe("a household from before there were habits", () => {
   const lastStorageChangeBeforeHabits = 16;
 
-  it("gets a Habits for each member, which only they see", async () => {
+  it("gets a Habits with a daily puzzle for each member, which only they see", async () => {
     const samId = (await join("Sam")).memberId;
     await runInDurableObject(theStore(), async (_, { storage }) => {
       const { sql } = storage;
@@ -78,6 +78,10 @@ describe("a household from before there were habits", () => {
       );
       expect(habits.map(({ space }) => [space?.ownerId, space?.shared])).toEqual([
         [memberId, false],
+      ]);
+      const puzzles = [...device.items.values()].filter(({ habit }) => habit?.puzzle);
+      expect(puzzles.map(({ parentId, createdBy }) => [parentId, createdBy])).toEqual([
+        [habits[0]?.id, memberId],
       ]);
     }
   });

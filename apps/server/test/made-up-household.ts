@@ -60,6 +60,7 @@ const idsInHelp = {
   inbox: "019ae0f4-6c03-70d8-a2f5-7be49c10d863",
   budget: "019ae0f4-6bfe-7946-8c31-e60a5f27b9d4",
   habits: "019ae0f4-6c05-7c2e-b1f8-93d06ae4715b",
+  puzzle: "019ae0f4-6c06-7d15-9a83-b7c2e40f615d",
   firstPlan: "01a1f7fa-6b20-7c38-a19d-5e2b80f64c71",
   secondPlan: "01a221a3-ea04-70e9-8b56-d3f17c2a9e40",
   work: "c_188f0c4d7b2e95a6@group.calendar.google.com",
@@ -94,6 +95,7 @@ export async function fillHousehold(now: number): Promise<MadeUp> {
     inbox: sams.space(SpaceKind.INBOX),
     budget: sams.space(SpaceKind.BUDGET),
     habits: sams.space(SpaceKind.HABITS),
+    puzzle: puzzleOf(sams),
   };
   return {
     sam: { memberId: sam, token: await theStore().startSession(sam) },
@@ -154,6 +156,10 @@ async function fillSpaces(sams: Device): Promise<void> {
   expect(await theStore().keepPicture(sams.memberId, { pictureId, ...files })).toBe("uploaded");
 }
 
+function puzzleOf(device: Device): string {
+  return [...device.items.values()].find(({ habit }) => habit?.puzzle)?.id ?? "";
+}
+
 async function fillHabits(sams: Device): Promise<void> {
   const habits = sams.space(SpaceKind.HABITS);
   const today = "2026-12-02";
@@ -161,6 +167,11 @@ async function fillHabits(sams: Device): Promise<void> {
     itemCreate(id, habits, { title, position, habit: { colour } });
   const done = (itemId: string, days: readonly string[]) =>
     days.map((occurrence) => change("itemTick", { tickId: newId(), itemId, occurrence, today }));
+  const solved = (occurrence: string) => {
+    const how = { squares: "012120201", slides: 4 };
+    const value = { tickId: newId(), itemId: puzzleOf(sams), occurrence, today, solved: how };
+    return change("itemTick", value);
+  };
   const twelveDays = Array.from({ length: 12 }, (_, day) => addDays("2026-11-20", day));
   await make(
     sams,
@@ -170,6 +181,7 @@ async function fillHabits(sams: Device): Promise<void> {
     ...done(ids.read, twelveDays),
     ...done(ids.stretch, ["2026-11-10", "2026-11-17", "2026-11-24", today]),
     ...done(ids.guitar, ["2026-11-02", "2026-11-05"]),
+    ...["2026-11-30", "2026-12-01", today].map(solved),
     change("habitSetEnded", { itemId: ids.guitar, ended: true }),
   );
 }

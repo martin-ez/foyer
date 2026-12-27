@@ -30,7 +30,7 @@ const tick = (id: string, ...days: string[]) =>
   Promise.all(days.map((only) => program.items.tick({ ids: [id], only })));
 
 const listed = async (asked: { on?: string; deleted?: boolean } = {}) =>
-  (await program.habits.list(asked)).habits;
+  (await program.habits.list(asked)).habits.filter(({ title }) => title !== "Daily puzzle");
 
 const oneListed = async (asked: { on?: string; deleted?: boolean } = {}): Promise<Item> => {
   const [habit, ...others] = await listed(asked);
@@ -50,7 +50,9 @@ describe("a program's habits", () => {
       ["Draw", "", "sage"],
     ]);
     const theirs = await connect(household.alex);
-    expect((await theirs.habits.list({})).habits).toEqual([]);
+    expect((await theirs.habits.list({})).habits.map(({ title }) => title)).toEqual([
+      "Daily puzzle",
+    ]);
   });
 
   it("say how long each was kept up, and whether it's done on a day", async () => {
@@ -220,5 +222,68 @@ describe("Habits, the place", () => {
     await program.items.move({ ids: [read], beside: { case: "after", value: stretch } });
 
     expect((await listed()).map(({ title }) => title)).toEqual(["Stretch", "Read"]);
+  });
+});
+
+describe("the daily puzzle, for a program", () => {
+  const puzzle = async () => (await program.habits.list({})).habits[0] as Item;
+
+  const solve = async (occurrence: string) => {
+    const solved = { squares: "012120201", slides: 3 };
+    const { id: itemId } = await puzzle();
+    const value = { tickId: newId(), itemId, occurrence, today, solved };
+    await make(household.sams, change("itemTick", value));
+  };
+
+  it("is the first of its member's habits, with its name and its number", async () => {
+    await add("Read");
+    await solve("2054-12-20");
+    await solve("2054-12-21");
+    await solve(today);
+
+    const { id } = await puzzle();
+    const { document } = await program.items.get({ id });
+
+    for (const item of [await puzzle(), document?.item]) {
+      expect(item).toMatchObject({
+        title: "Daily puzzle",
+        done: { by: "housemate" },
+        habit: { colour: "plum", inARow: 3, unit: HabitUnit.DAYS, times: 3 },
+      });
+    }
+  });
+
+  it("isn't ticked or changed, and says that solving it is what ticks it", async () => {
+    const [{ id }, read] = [await puzzle(), await add("Read")];
+    const ids = [id];
+
+    const refused = await Promise.all(
+      [
+        program.items.tick({ ids }),
+        program.items.untick({ ids }),
+        program.items.set({ ids, icon: "cat" }),
+        program.items.set({ ids, dating: { date: "2054-12-23" } }),
+        program.items.move({ ids, beside: { case: "after", value: read } }),
+        program.items.delete({ ids }),
+        program.items.add({ title: "A thought", in: id }),
+        program.items.move({ ids: [read], beside: { case: "after", value: id } }),
+        program.lines.add({ markdown: "A thought", in: id }),
+        program.habits.set({ ids, colour: "moss" }),
+        program.habits.delete({ ids }),
+        program.habits.restart({ ids }),
+      ].map(refusalOf),
+    );
+
+    for (const refusal of refused) {
+      expect(refusal?.code).toBe(Code.FailedPrecondition);
+      expect(refusal?.message).toContain("Solving it is what ticks it.");
+    }
+    expect((await puzzle()).habit?.times).toBe(0);
+  });
+
+  it("isn't found by searching", async () => {
+    const { results } = await program.items.search({ words: "daily puzzle" });
+
+    expect(results).toEqual([]);
   });
 });

@@ -19,10 +19,11 @@ message Item {
   string space_id = 3;
   // Where it is among the lines and items beside it, which sort together by position, then by id.
   // Made of 0-9, A-Z and a-z, never ending in 0, and compared character by character. Empty for a
-  // space, and for something with a date that belongs to its document without being a row in it.
+  // space, for something with a date that belongs to its document without being a row in it, and for
+  // the daily puzzle, which is always first.
   string position = 4;
-  // Plain text, trimmed, and at most 500 Unicode code points. It can be empty. An Inbox, Habits and
-  // the Budget have none, and devices name them.
+  // Plain text, trimmed, and at most 500 Unicode code points. It can be empty. An Inbox, Habits,
+  // the Budget and the daily puzzle have none, and devices name them.
   string title = 5;
   // Whether it's a task, which can be ticked. Its ticks are kept while it isn't one. Never set on a
   // space, nor on a habit, which can be ticked without being one.
@@ -64,6 +65,16 @@ message Habit {
   // When it was deleted, by the clock of the device that did, or unset. It then leaves the list, and
   // keeps its title, icon, colour and ticks, since the days it was done stay in the member's history.
   google.protobuf.Timestamp ended_at = 2;
+  // Set on the member's daily puzzle and on no other habit.
+  Puzzle puzzle = 3;
+}
+
+// A member's daily puzzle, which the household makes with their Habits, one for each member, and which
+// nobody can make, change, move or delete. Each device makes the day's puzzle from its date.
+message Puzzle {
+  // What's been explained to the member, each once: "rules" for how to play, and "beads", "pin",
+  // "loose", "tied" or "cat" for a twist. In no particular order, and none is ever taken away.
+  repeated string explained = 1;
 }
 
 // When something is: a day or more, with or without a time.
@@ -114,6 +125,16 @@ message Tick {
   // The member who ticked it, and when, by their device's clock.
   string done_by = 4;
   google.protobuf.Timestamp done_at = 5;
+  // Set on the ticks of the daily puzzle and on no other.
+  PuzzleSolved solved = 6;
+}
+
+// How a day's puzzle was solved.
+message PuzzleSolved {
+  // The board at the end: each square, row by row, as a digit from 0 to 2 for the kind it is.
+  string squares = 1;
+  // How many slides it took, at least 3.
+  uint32 slides = 2;
 }
 
 // Makes an item. In the Budget, it makes a budget item, at the top.
@@ -140,7 +161,8 @@ message ItemCreate {
   // at a time.
   string series_id = 11;
   string occurrence = 12;
-  // Required directly in Habits, and refused anywhere else. It can't have ended already.
+  // Required directly in Habits, and refused anywhere else. It can't have ended already, nor be the
+  // daily puzzle.
   Habit habit = 13;
 }
 
@@ -197,7 +219,8 @@ message OccurrenceSet {
 }
 
 // Picks the icon of an item, or of a space, for everyone who sees it, or with an empty one, goes back
-// to none. The change made last wins. Refused for an Inbox, Habits and the Budget.
+// to none. The change made last wins. Refused for an Inbox, Habits, the Budget
+// and the daily puzzle.
 message ItemSetIcon {
   string item_id = 1;
   // Lowercase letters, digits and hyphens, at most 40.
@@ -206,7 +229,7 @@ message ItemSetIcon {
 
 // Ticks a task for an occurrence, unless it's ticked already, and moves a repeating one on to its
 // next date. Against an untick of the same occurrence, the change made last wins. Ticks a habit for a
-// day, up to today, without moving its date.
+// day, up to today, without moving its date. The daily puzzle's day stays as it was solved first.
 message ItemTick {
   // A new UUID version 7, made by the device.
   string tick_id = 1;
@@ -216,10 +239,14 @@ message ItemTick {
   // The device's today, as a plain ISO 8601 date, which a repeating task's next date is after, and no
   // habit can be ticked after.
   string today = 4;
+  // Required for the daily puzzle, and refused for anything else. Whether the board is the day's own,
+  // or is solved, isn't checked.
+  PuzzleSolved solved = 5;
 }
 
 // Unticks a task for an occurrence, or a habit for a day, whoever ticked it. A repeating task the
-// tick moved on goes back to where it was, unless its date was changed since.
+// tick moved on goes back to where it was, unless its date was changed since. Refused for the daily
+// puzzle.
 message ItemUntick {
   string item_id = 1;
   string occurrence = 2;
@@ -232,7 +259,8 @@ message ItemTurnIntoText {
   string item_id = 1;
 }
 
-// Changes a habit's colour. The change made last wins. Refused for anything but a habit.
+// Changes a habit's colour. The change made last wins. Refused for anything but a habit, and for the
+// daily puzzle.
 message HabitSetColour {
   string item_id = 1;
   // As Habit.colour describes.
@@ -240,9 +268,17 @@ message HabitSetColour {
 }
 
 // Deletes a habit without the days it was done, as Habit.ended_at describes, or starts it again. The
-// change made last wins. Refused for anything but a habit. One without ticks goes with a Delete
-// instead, as does one whose days are to go too.
+// change made last wins. Refused for anything but a habit, and for the daily puzzle. One without ticks
+// goes with a Delete instead, as does one whose days are to go too.
 message HabitSetEnded {
   string item_id = 1;
   bool ended = 2;
+}
+
+// Remembers that something about the daily puzzle was explained to its member, so no device explains
+// it again by itself. Refused for anything but the daily puzzle.
+message PuzzleSetExplained {
+  string item_id = 1;
+  // One of the names `Puzzle.explained` can have.
+  string name = 2;
 }
