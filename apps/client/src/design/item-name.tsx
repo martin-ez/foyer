@@ -27,6 +27,7 @@ export function ItemName({
   pale = false,
   pencilled = false,
   marked,
+  most,
   ref,
 }: {
   name: string;
@@ -41,6 +42,8 @@ export function ItemName({
   pencilled?: boolean;
   /** The part of it someone searched for. */
   marked?: { from: number; to: number } | undefined;
+  /** The most lines it takes. */
+  most?: number | undefined;
   tickedBy?: Pen;
   ticking: Ticking;
   ref?: Ref<HostInstance>;
@@ -55,6 +58,7 @@ export function ItemName({
       <Words
         {...words}
         kind={kind}
+        numberOfLines={most}
         tone={name ? (isGrey ? "label" : pencilled ? "pencil" : "ink") : "faint"}
         style={[
           turns,
