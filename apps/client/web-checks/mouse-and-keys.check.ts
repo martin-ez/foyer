@@ -6,11 +6,13 @@ import {
   openAddressOf,
   openApp,
   pageOf,
+  reopenWithTextOf,
   rowOf,
   stopTyping,
   titleOf,
   untilNothingMoves,
   valuesOf,
+  wordsPast,
 } from "./app";
 import { onlyPhone, onlyWide } from "./browser";
 import { dayFromNow } from "./days";
@@ -434,11 +436,40 @@ test.describe("with a mouse and no touch", () => {
     await weeks.press("Enter");
     await expect(weeks).toHaveValue("99");
   });
+
+  test(
+    "in the largest text in a narrow window, Undo and the days of the month have room",
+    {
+      tag: onlyWide,
+    },
+    async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 700, height: 1000 });
+      await goTo(page, "Today");
+      await reopenWithTextOf(page, 32, "Today");
+      await rowOf(page, "Boiler service").click();
+      await expect(titleOf(page, "Boiler service")).toBeVisible();
+      await untilNothingMoves(page);
+      await page.getByRole("textbox", { name: "Title" }).last().click();
+      await page.getByRole("button", { name: /^Date: / }).click();
+      const { month } = await monthOfDate(page);
+      await expect(page.getByRole("button", { name: "Undo the last thing" })).toBeInViewport({
+        ratio: 1,
+      });
+      for (const day of await month.getByRole("gridcell").all()) {
+        expect(await wordsPast(day)).toBe(0);
+      }
+      await saveScreenshot(page, testInfo, "largest-text-narrow-window-date");
+    },
+  );
 });
 
 async function openMonthOfDate(page: Page) {
   await clickIn(page, seeds);
   await page.getByRole("button", { name: "Give it a date" }).click();
+  return monthOfDate(page);
+}
+
+async function monthOfDate(page: Page) {
   const panel = page.getByRole("dialog", { name: "Date" });
   const month = panel.locator('[role="grid"]:not([inert] *)');
   await expect(month).toBeVisible();

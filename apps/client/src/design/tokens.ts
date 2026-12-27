@@ -544,13 +544,15 @@ export const beside = {
   words: 720,
   aroundWords: 8,
   /** What stays at a column's foot: how far from it the button that adds, what floats there and a
-   *  message are, and the widest a card or a bar there gets. */
+   *  message are, the widest a card or a bar there gets, and the narrowest a card can be, for the
+   *  days of a month to stay apart in it. */
   add: 18,
   foot: 14,
   message: 22,
   aroundFoot: 10,
   betweenFoot: 8,
   card: 380,
+  leastCard: 200,
   footBar: 520,
   leastMessage: 260,
   mostMessage: 560,

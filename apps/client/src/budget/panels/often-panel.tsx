@@ -16,6 +16,7 @@ import type { Hue } from "../../design/colours";
 import { stylesFrom } from "../../design/design";
 import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret } from "../../design/views";
+import { WholeWords } from "../../design/whole-words";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { dayWords } from "../../household/date-words";
@@ -131,14 +132,24 @@ function Choice({
       onPick={() => isChosen || onPress()}
       style={[says ? styles.way : styles.choice, isChosen && styles.chosen]}
     >
-      <Words kind={says ? "choice" : "smallChoice"} tone={tone}>
-        {title}
-      </Words>
       {says ? (
-        <Words kind="detail" {...(isChosen ? { tone } : {})}>
-          {says}
-        </Words>
-      ) : null}
+        <>
+          <Words kind="choice" tone={tone}>
+            {title}
+          </Words>
+          <Words kind="detail" {...(isChosen ? { tone } : {})}>
+            {says}
+          </Words>
+        </>
+      ) : (
+        <WholeWords words={title} kind="smallChoice">
+          {(shown) => (
+            <Words kind="smallChoice" tone={tone} style={styles.title}>
+              {shown}
+            </Words>
+          )}
+        </WholeWords>
+      )}
     </Radio>
   );
 }
@@ -150,12 +161,14 @@ const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
   choice: {
     flexBasis: "40%",
     flexGrow: 1,
-    height: grow(44),
-    alignItems: "center",
+    minHeight: grow(44),
     justifyContent: "center",
+    paddingVertical: spacing.close,
+    paddingHorizontal: spacing.close,
     borderRadius: radii.tool,
     backgroundColor: colours.card,
   },
+  title: { textAlign: "center" },
   ways: { gap: grow(8) },
   way: {
     paddingVertical: spacing.beside,

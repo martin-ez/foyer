@@ -51,6 +51,12 @@ export function wideLayout(trail: Trail, width: number, beside: Design["beside"]
   return { menu, blocks, blocksLeft, first, columns };
 }
 
+/** Whether each of `columns` has room for a card at its foot. */
+export function holdCards(columns: readonly ColumnBox[], beside: Design["beside"]): boolean {
+  const least = beside.leastCard + 2 * beside.aroundFoot;
+  return columns.every(({ width }) => width >= least);
+}
+
 function calendarShare(shown: number, width: number): number {
   if (shown === 1 || width <= calendarShares.from) return 1;
   return shown === 2 ? calendarShares.besideOne : calendarShares.besideTwo;

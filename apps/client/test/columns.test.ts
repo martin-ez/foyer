@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { beside } from "../src/design/tokens";
-import { wideLayout } from "../src/frame/columns";
+import { holdCards, wideLayout } from "../src/frame/columns";
 import type { Step, Trail } from "../src/frame/trail";
 
 const place = (id: string): Step => ({ id, way: "place" });
@@ -90,5 +90,25 @@ describe("wideLayout", () => {
     const day: Step = { id: "2026-12-21", way: "row" };
     const [month, beside] = layoutOf([place("calendar"), day], 1440).columns;
     expect(month?.width).toBeGreaterThan(beside?.width ?? 0);
+  });
+});
+
+describe("holdCards", () => {
+  const holdsAt = (width: number, textScale: number, ...open: string[]) => {
+    const grown = Object.entries(besidePages).map(([name, size]) => [name, size * textScale]);
+    const inText = Object.fromEntries(grown) as typeof besidePages;
+    return holdCards(wideLayout([place("xmas"), ...rows(...open)], width, inText).columns, inText);
+  };
+
+  it("has room for a card in the narrowest columns there are, in text of the usual size", () => {
+    for (const width of [700, 1280]) {
+      expect(holdsAt(width, 1, "menu", "goose", "tin")).toBe(true);
+    }
+  });
+
+  it("has room in the largest text only where the window is wide", () => {
+    expect(holdsAt(700, 2, "menu")).toBe(false);
+    expect(holdsAt(834, 2, "menu")).toBe(false);
+    expect(holdsAt(1180, 2, "menu")).toBe(true);
   });
 });

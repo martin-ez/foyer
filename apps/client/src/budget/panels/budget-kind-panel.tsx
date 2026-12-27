@@ -1,9 +1,11 @@
 import { headingToItem, itemToHeading } from "@foyer/shared";
 import type { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
-import { stylesFrom } from "../../design/design";
+import { stylesFrom, useDesign } from "../../design/design";
+import { wholeLine } from "../../design/fitting";
 import { KindSquare } from "../../design/marks";
 import { Radio, RadioGroup } from "../../design/radio";
 import { keepsCaret } from "../../design/views";
+import { WholeWords } from "../../design/whole-words";
 import { Words } from "../../design/words";
 import { useClock } from "../../household/clock";
 import { useHousehold } from "../../household/household-context";
@@ -13,7 +15,7 @@ import { budgetPageId, everyKind } from "../kinds";
 import { moveTo } from "../moving";
 
 /** The kinds a budget item can be of, with its own filled, and a heading, which one without an amount
- *  can become. */
+ *  can become: two side by side, or one where that's too narrow for their names. */
 export function BudgetKindPanel({
   kind,
   isHeading,
@@ -26,7 +28,11 @@ export function BudgetKindPanel({
   const editor = useEditor();
   const household = useHousehold();
   const { today } = useClock();
+  const { grow, spacing, text } = useDesign();
   const styles = useStyles();
+  const widest = Math.max(...everyKind.map(({ name }) => wholeLine(name, text.choice)));
+  const besideName = 2 * spacing.heading + grow(squareSize) + grow(besideSquare);
+  const room = { minWidth: widest + besideName };
   const choose = (chosen: BudgetKind) => {
     const on = editor.on.get();
     if (!on) return;
@@ -58,12 +64,16 @@ export function BudgetKindPanel({
             {...keepsCaret}
             isPicked={isChosen}
             onPick={() => choose(each.kind)}
-            style={[styles.kind, isChosen && styles.chosen]}
+            style={[styles.kind, room, isChosen && styles.chosen]}
           >
-            <KindSquare hue={each.hue} size={15} />
-            <Words kind="choice" tone={isChosen ? "onInk" : "ink"}>
-              {each.name}
-            </Words>
+            <KindSquare hue={each.hue} size={squareSize} />
+            <WholeWords words={each.name} kind="choice" style={styles.name}>
+              {(shown) => (
+                <Words kind="choice" tone={isChosen ? "onInk" : "ink"}>
+                  {shown}
+                </Words>
+              )}
+            </WholeWords>
           </Radio>
         );
       })}
@@ -72,7 +82,7 @@ export function BudgetKindPanel({
           {...keepsCaret}
           isPicked={isHeading}
           onPick={isHeading ? () => editor.closePanel() : makeHeading}
-          style={[styles.kind, isHeading && styles.chosen]}
+          style={[styles.kind, room, isHeading && styles.chosen]}
         >
           <Words kind="smallHeading" tone={isHeading ? "onInk" : "ink"}>
             Heading
@@ -82,6 +92,9 @@ export function BudgetKindPanel({
     </RadioGroup>
   );
 }
+
+const squareSize = 15;
+const besideSquare = 11;
 
 const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
   kinds: {
@@ -93,13 +106,15 @@ const useStyles = stylesFrom(({ colours, grow, radii, spacing }) => ({
   kind: {
     flexDirection: "row",
     alignItems: "center",
-    gap: grow(11),
+    gap: grow(besideSquare),
     flexBasis: "40%",
     flexGrow: 1,
+    maxWidth: "100%",
     height: grow(50),
     paddingHorizontal: spacing.heading,
     borderRadius: radii.tool,
     backgroundColor: colours.card,
   },
+  name: { flex: 1, minWidth: 0 },
   chosen: { backgroundColor: colours.ink },
 }));
