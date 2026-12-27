@@ -21,7 +21,7 @@ jobs:
   check:
     name: Run the flows on the simulator
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       EXPO_NO_TELEMETRY: 1
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
@@ -120,6 +120,20 @@ jobs:
             pnpm --filter @foyer/server dev >> "$RUNNER_TEMP/backend.log" 2>&1 &
             until curl -sf -o /dev/null "http://localhost:8787/auth/dev?email=you@example.com&app=ipad"; do sleep 1; done
           }
+          mkdir -p "$RUNNER_TEMP/moves"
+          xcrun simctl ui "$DEVICE" appearance light
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force "$RUNNER_TEMP/moves/moves.mov" &
+          recording=$!
+          pnpm --filter @foyer/client check-ios-simulator ios-checks/paint-moves.yaml || true
+          kill -INT "$recording"; wait "$recording" || true
+          for appearance in dark light; do
+            xcrun simctl launch "$DEVICE" com.apple.Preferences; sleep 4
+            xcrun simctl ui "$DEVICE" appearance "$appearance"; sleep 4
+            xcrun simctl launch "$DEVICE" io.github.martin-ez.foyer; sleep 5
+            xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/moves/back-in-$appearance.png"
+          done
+          rm apps/client/ios-checks/paint-moves.yaml
+          start_the_household_afresh
           flows=(ios-checks)
           for try in 1 2; do
             if [ "$try" = 2 ]; then start_the_household_afresh; fi
@@ -145,6 +159,7 @@ jobs:
         if: always() && steps.flows.outcome != 'skipped'
         run: |
           kept="$RUNNER_TEMP/kept"
+          mv "$RUNNER_TEMP/moves" "$kept/moves" || true
           find "$kept" \( -name takeScreenshot -o -name device-simulator.log \) -prune -exec rm -rf {} +
           cp "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/expo.log" "$kept"
           cp ~/Library/Logs/DiagnosticReports/Foyer* "$kept" || true

@@ -1,0 +1,18 @@
+appId: io.github.martin-ez.foyer
+name: For a recording alone, pages come and go with their paint
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Christmas
+- waitForAnimationToEnd
+- tapOn: Garden
+- waitForAnimationToEnd
+- tapOn: Christmas
+- waitForAnimationToEnd
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
+- tapOn: .*Roast goose.*
+- waitForAnimationToEnd
+- tapOn: Calendar
+- waitForAnimationToEnd
+- tapOn: Today
+- waitForAnimationToEnd
