@@ -1,32 +1,26 @@
 appId: io.github.martin-ez.foyer
-name: For a recording alone, pages come and go painted by Skia, by Swift, and by Skia again
+name: For a recording alone, pages open out of rows and close, painted by Skia, then by Swift
 ---
 - retry:
     maxRetries: 3
     commands:
-      - runFlow: steps/open-with-pages.yaml
-- runFlow: steps/moves.yaml
+      - runFlow: steps/open.yaml
+      - tapOn: Sign in without Google
+      - extendedWaitUntil:
+          visible: Open the menu
+          timeout: 60000
+- waitForAnimationToEnd
+- tapOn: Open the menu
+- waitForAnimationToEnd
 - tapOn: Settings
+- waitForAnimationToEnd
 - scrollUntilVisible:
-    element: Paint
-- tapOn: Paint
-- scrollUntilVisible:
-    element: Painted by Skia
-- tapOn: Painted by Skia
+    element: Add made-up pages
+- tapOn: Add made-up pages
 - extendedWaitUntil:
-    visible: Painted by Swift
+    visible: The made-up pages are in the menu
     timeout: 30000
 - waitForAnimationToEnd
-- runFlow: steps/moves.yaml
-- tapOn: Settings
-- scrollUntilVisible:
-    element: Paint
-- tapOn: Paint
-- scrollUntilVisible:
-    element: Painted by Swift
-- tapOn: Painted by Swift
-- extendedWaitUntil:
-    visible: Painted by Skia
-    timeout: 30000
-- waitForAnimationToEnd
-- runFlow: steps/moves.yaml
+- runFlow: steps/moves-narrow.yaml
+- runFlow: steps/turn-painter.yaml
+- runFlow: steps/moves-narrow.yaml
