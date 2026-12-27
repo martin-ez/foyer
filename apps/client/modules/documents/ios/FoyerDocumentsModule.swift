@@ -1,27 +1,13 @@
 import ExpoModulesCore
 
 /// What the documents app needs of iPadOS that React Native doesn't give: moves that keep their pace,
-/// touches as pointers, where words lie, fields over drawn words, a keyboard's keys, watercolours and
-/// the grain of the paper painted on the GPU, photos to add, and whether it's on a network.
+/// touches as pointers, where words lie, fields over drawn words, a keyboard's keys, and photos to add.
 public class FoyerDocumentsModule: Module {
   private let moves = ViewMoves()
-  private let networks = Networks()
   @MainActor private lazy var photos = PhotoPicker()
 
   public func definition() -> ModuleDefinition {
     Name("FoyerDocuments")
-
-    Events("onNetworks")
-
-    OnStartObserving("onNetworks") {
-      self.networks.follow { [weak self] isOnline in
-        self?.sendEvent("onNetworks", ["isOnline": isOnline])
-      }
-    }
-
-    OnStopObserving("onNetworks") {
-      self.networks.stop()
-    }
 
     Function("move") { (starts: [MoveStart], stops: [String]) in
       DispatchQueue.main.async { [weak self] in
@@ -85,43 +71,6 @@ public class FoyerDocumentsModule: Module {
       WordWidth.ofLines(words, set, within: within)
     }
 
-    Function("openStudio") { (options: StudioOptions, noise: Data) in
-      DispatchQueue.main.async { Studio.shared.open(options, noise: noise) }
-    }
-
-    Function("preparePainting") { (order: PaintOrder) in
-      DispatchQueue.main.async { Studio.shared.prepare(order) }
-    }
-
-    AsyncFunction("drawGrain") {
-      (isDark: Bool, side: Int, density: Double, promise: Promise) in
-      MainActor.assumeIsolated {
-        Studio.shared.drawGrain(isDark: isDark, side: side, density: density) {
-          promise.resolve($0)
-        }
-      }
-    }.runOnQueue(.main)
-
-    AsyncFunction("timePaintings") { (order: PaintOrder, times: Int, promise: Promise) in
-      MainActor.assumeIsolated { PaintTrial.shared.time(order, times) { promise.resolve($0) } }
-    }.runOnQueue(.main)
-
-    AsyncFunction("openedBySkia") {
-      MainActor.assumeIsolated { PaintTrial.shared.open() }
-    }.runOnQueue(.main)
-
-    AsyncFunction("whenOpened") { () -> Double in
-      MainActor.assumeIsolated { PaintTrial.shared.opened }
-    }.runOnQueue(.main)
-
-    AsyncFunction("watchMain") {
-      MainActor.assumeIsolated { PaintTrial.shared.watch() }
-    }.runOnQueue(.main)
-
-    AsyncFunction("mainWas") { () -> [Double] in
-      MainActor.assumeIsolated { PaintTrial.shared.watched() }
-    }.runOnQueue(.main)
-
     AsyncFunction("pickPhotos") { (promise: Promise) in
       MainActor.assumeIsolated {
         guard let screen = self.appContext?.utilities?.currentViewController() else {
@@ -139,21 +88,6 @@ public class FoyerDocumentsModule: Module {
         }
       }
     }.runOnQueue(.main)
-
-    View(PaintedView.self) {
-      Prop("painting") { (view: PaintedView, painting: PaintOrder?) in
-        view.painting = painting
-      }
-      Prop("soaks") { (view: PaintedView, soaks: Bool) in
-        view.soaks = soaks
-      }
-
-      OnViewDidUpdateProps { (view: PaintedView) in
-        view.follow()
-      }
-    }
-
-    View(GrainView.self) {}
 
     View(WritingField.self) {
       Events("onTyped", "onChosen", "onEntered", "onTook", "onLeft", "onKey")

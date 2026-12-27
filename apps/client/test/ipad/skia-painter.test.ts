@@ -1,25 +1,16 @@
-import { createRequire } from "node:module";
 import { defaultPaint } from "@foyer/shared";
-import type { SkImage, SkPicture } from "@shopify/react-native-skia";
 import { describe, expect, it, vi } from "vitest";
 import { compose, type Painting } from "../../src/design/composition";
-import type { PaintedSize } from "../../src/design/paint-order";
 import { SkiaPainter } from "../../src/design/skia-painter";
 import { mostCoats } from "../../src/design/skia-shaders";
 import { watercolour } from "../../src/design/tokens";
+import { pixelsOf, shown } from "./pretend-skia";
 
 const { band, dab, open } = watercolour;
 const looks = ["wash", "hills", "corner", "pools", "blooms", "ribbon", "strokes", "drops"] as const;
 
-vi.mock("@shopify/react-native-skia", async () => {
-  const inPackage = createRequire(import.meta.url);
-  const skia = createRequire(inPackage.resolve("@shopify/react-native-skia/package.json"));
-  const canvasKit = await skia("canvaskit-wasm/bin/full/canvaskit")();
-  const { JsiSkApi } = skia("./lib/commonjs/skia/web/JsiSkia");
-  return { ...skia("./lib/commonjs/skia/types"), Skia: JsiSkApi(canvasKit) };
-});
+vi.mock("@shopify/react-native-skia", async () => (await import("./pretend-skia")).skia);
 
-const { AlphaType, ColorType, Skia } = await import("@shopify/react-native-skia");
 const xmas: Painting = { seed: "xmas", colour: "#A8434A", dark: false };
 const density = 0.25;
 const across = (width: number, height: number, sharp = density) => ({
@@ -30,20 +21,6 @@ const across = (width: number, height: number, sharp = density) => ({
 const phone = across(band.width, band.height);
 const widest = 1376;
 const painter = new SkiaPainter();
-
-function pixelsOf(image: SkImage, width: number, height: number): Uint8Array {
-  const told = { width, height, alphaType: AlphaType.Premul, colorType: ColorType.RGBA_8888 };
-  return Uint8Array.from(image.readPixels(0, 0, told) ?? []);
-}
-
-function shown(picture: SkPicture, { width, height, density }: PaintedSize): Uint8Array {
-  const surface = Skia.Surface.Make(width, height);
-  if (!surface) throw new Error("There's nothing to draw on.");
-  const canvas = surface.getCanvas();
-  canvas.scale(density, density);
-  canvas.drawPicture(picture);
-  return pixelsOf(surface.makeImageSnapshot(), width, height);
-}
 
 function covered(pixels: Uint8Array, wide: number, within: (x: number, y: number) => boolean) {
   let sum = 0;

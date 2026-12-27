@@ -10,7 +10,6 @@ import { PlacePage } from "../frame/paper-page";
 import { Store, useStore } from "../frame/store";
 import { useHousehold, useRead } from "../household/household-context";
 import { useHouseholdsPaint } from "../household/households-paint";
-import { PaintTrial } from "./paint-trial";
 
 const sliders = [
   { part: "strength", name: "Strength", ends: ["Pale", "Rich"], least: 0.15, most: 0.8 },
@@ -43,7 +42,6 @@ export function PaintPage() {
         <View style={styles.shuffle}>
           <Shuffle trying={trying} />
         </View>
-        <PaintTrial trying={trying} />
       </PlacePage>
     </PaintedAsTried>
   );

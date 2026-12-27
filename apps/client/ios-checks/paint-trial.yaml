@@ -1,4 +1,0 @@
-appId: io.github.martin-ez.foyer
-name: For a recording alone, the app opens
----
-- runFlow: steps/open.yaml

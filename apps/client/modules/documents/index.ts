@@ -50,27 +50,6 @@ export type MadePicture = {
  *  are. */
 export type WordsSet = { family: string; size: number; weight: number; spacing: number };
 
-/** What the iPad paints with, for as long as the app runs: the text of its shaders, how much of a
- *  painting has soaked in at each 60th of a second, and how many milliseconds one that comes late
- *  takes to appear. */
-export type StudioOptions = { shaders: string; soaking: number[]; appearing: number };
-
-/** A painting for the iPad's GPU: its size in pixels, with `density` of them to a point, how many
- *  the tile of the paper has each way, and the numbers its shaders are told of all of it and of each
- *  coat. Paintings with the same `key` look the same, and those with the same `place` are only mixed
- *  another way. */
-export type PaintingToShow = {
-  key: string;
-  place: string;
-  shuffle: number;
-  width: number;
-  height: number;
-  density: number;
-  tile: number;
-  values: number[];
-  coats: number[];
-};
-
 /** A copy of the view `of` for the `CopyView` `into`, both by their tags, with its top-left corner
  *  at `left` and `top`: only what of it lies between `from` and `to` shows, without the views in
  *  `without`, and with a `line` along the first or the last of that. */
@@ -97,17 +76,8 @@ const native = requireNativeModule<{
   caretInWords(words: string, letters: Letters, width: number, place: number): number[];
   letRowsTakeTouches(take: boolean): void;
   widthsOfLines(words: string, set: WordsSet, within: number): number[];
-  openStudio(options: StudioOptions, noise: Uint8Array): void;
-  preparePainting(painting: PaintingToShow): void;
-  drawGrain(isDark: boolean, side: number, density: number): Promise<boolean>;
-  timePaintings(painting: PaintingToShow, times: number): Promise<number[][]>;
-  openedBySkia(): Promise<void>;
-  whenOpened(): Promise<number>;
-  watchMain(): Promise<void>;
-  mainWas(): Promise<number[]>;
   pickPhotos(): Promise<PickedPhoto[]>;
   makePicture(key: string, options: PictureOptions): Promise<MadePicture | "inCloud" | null>;
-  addListener(event: "onNetworks", told: (networks: { isOnline: boolean }) => void): void;
 }>("FoyerDocuments");
 
 /** Starts moves off the main thread, each at the same moment, and stops those with the keys `stops`,
@@ -180,52 +150,6 @@ export function widthsOfLines(words: string, set: WordsSet, within: number): num
   return native.widthsOfLines(words, set, within);
 }
 
-/** Has the iPad get ready to paint, which takes it a moment. `noise` is the random numbers the paint's
- *  noise comes from, four bytes for each place in a square. */
-export function openStudio(options: StudioOptions, noise: Uint8Array): void {
-  native.openStudio(options, noise);
-}
-
-/** Paints `painting` before a `PaintedView` shows it, if there's room to keep it. */
-export function preparePainting(painting: PaintingToShow): void {
-  native.preparePainting(painting);
-}
-
-/** Draws the grain of the paper in every `GrainView`, `side` pixels each way with `density` of them
- *  to a point, over and over. Says whether that's what they show, or something asked for since. */
-export function drawGrain(isDark: boolean, side: number, density: number): Promise<boolean> {
-  return native.drawGrain(isDark, side, density);
-}
-
-/** For a trial alone: how many milliseconds each of `times` paintings takes from when it's asked
- *  for until it's painted, and how many of them on the GPU. */
-export async function timePaintings(painting: PaintingToShow, times: number) {
-  const [whole = [], gpu = []] = await native.timePaintings(painting, times);
-  return { whole, gpu };
-}
-
-/** For a trial alone: says that Skia has shown a painting. */
-export function openedBySkia(): Promise<void> {
-  return native.openedBySkia();
-}
-
-/** For a trial alone: how many milliseconds after the app started it showed its first painting. */
-export function whenOpened(): Promise<number> {
-  return native.whenOpened();
-}
-
-/** For a trial alone: watches the main thread until `mainWas` says how it went. */
-export function watchMain(): Promise<void> {
-  return native.watchMain();
-}
-
-/** For a trial alone: the longest the main thread was held at once and in all, in milliseconds,
- *  how long it was watched, how many frames the screen drew, and how many paintings Swift showed. */
-export async function mainWas() {
-  const [longest = 0, held = 0, watched = 0, frames = 0, shown = 0] = await native.mainWas();
-  return { longest, held, watched, frames, shown };
-}
-
 /** Lets someone pick photos with the iPad's own picker, and gives those they picked, or none. */
 export function pickPhotos(): Promise<PickedPhoto[]> {
   return native.pickPhotos();
@@ -240,26 +164,6 @@ export function makePicture(
 ): Promise<MadePicture | "inCloud" | null> {
   return native.makePicture(key, options);
 }
-
-/** Calls `changed` with whether the iPad is on any network: once at first, then each time something
- *  about its networks changes, whether or not the answer does. */
-export function followNetworks(changed: (isOnline: boolean) => void): void {
-  native.addListener("onNetworks", ({ isOnline }) => changed(isOnline));
-}
-
-/** Shows a painting from its top-left corner, once the iPad has painted it. The paint soaks in when
- *  it's shuffled, or as `soaks` turns true. */
-export const PaintedView: ComponentType<{
-  painting: PaintingToShow | null;
-  soaks: boolean;
-  style?: StyleProp<ViewStyle>;
-}> = requireNativeView("FoyerDocuments", "PaintedView");
-
-/** Shows the grain of the paper that `drawGrain` drew last. */
-export const GrainView: ComponentType<{ style?: StyleProp<ViewStyle> }> = requireNativeView(
-  "FoyerDocuments",
-  "GrainView",
-);
 
 /** A key someone pressed, by the names a browser gives it and those held with it. */
 export type PressedKey = {
