@@ -1,4 +1,12 @@
-import { coat, paper, partsOfCoat, settle, valueNames } from "./paint-shaders";
+import {
+  coatWith,
+  easing,
+  paper,
+  partsOfCoat,
+  repeating,
+  settle,
+  valueNames,
+} from "./paint-shaders";
 
 const told = (struct: string, names: readonly string[]) =>
   names.map((name) => `#define ${name} ${struct}->${name}`).join("\n");
@@ -56,7 +64,7 @@ struct Paper {
   vec4 cornerOf(ivec2 cell, int cells) {
     return noise.read(uint2((cell % cells + cells) % cells));
   }
-${paper}
+${easing}${repeating}${paper}
 };
 
 ${told("values", valueNames)}
@@ -65,7 +73,7 @@ ${told("coat", partsOfCoat)}
 struct Laid {
   constant Coat* coat;
 ${reads}
-${coat}
+${coatWith()}
 };
 
 struct Settled {

@@ -31,7 +31,8 @@ export const partsOfCoat = [
   "vWithin",
 ] as const;
 
-const easing = `
+/** `eased` eases from one place in the noise to the next. */
+export const easing = `
 vec2 eased(vec2 share) {
   return share * share * share * (share * (share * 6. - 15.) + 10.);
 }
@@ -48,44 +49,45 @@ vec4 noiseOf(vec2 p) {
 `;
 
 /** `coatAt` lays one coat: how much light its pigment takes at a place on the paper, and for a
- *  bloom, how much of the paint under it goes. */
-export const coat = `${noise}
-float hill(vec2 p) {
+ *  bloom, how much of the paint under it goes. A language whose functions can't find what a coat is
+ *  told around them has it `given` as more parameters, and `passed` on. */
+export const coatWith = (given = "", passed = "") => `${noise}
+float hill(vec2 p${given}) {
   float bottom = vShape.x, lean = vShape.y, tall = vShape.z, often = vShape.w, phase = vMoreShape.x;
   float line = sin(p.x * often + phase) + .4 * sin(p.x * often * 2.3 + phase * 2.);
   return bottom - p.y + lean * p.x + tall * line;
 }
-float oval(vec2 p) {
+float oval(vec2 p${given}) {
   vec2 from = p - vShape.xy;
   from.y += from.x * vMoreShape.y;
   return vMoreShape.x * (1. - length(from / vShape.zw));
 }
-float ribbon(vec2 p) {
+float ribbon(vec2 p${given}) {
   float down = vShape.x, tall = vShape.y, often = vShape.z, phase = vShape.w, thick = vMoreShape.x;
   float middle = down + sin(p.x * often + phase) * tall;
   return thick * (1. + .5 * sin(p.x * .9 + phase)) - abs(p.y - middle);
 }
-float stroke(vec2 p) {
+float stroke(vec2 p${given}) {
   float across = p.x - vShape.x + vShape.z * (p.y - .3);
   return min(vShape.y - abs(across), vShape.w - p.y);
 }
-float depthIn(vec2 p) {
+float depthIn(vec2 p${given}) {
   int kind = int(vCoat.x);
-  return kind == 0 ? hill(p) : kind == 1 ? oval(p) : kind == 2 ? ribbon(p) : stroke(p);
+  return kind == 0 ? hill(p${passed}) : kind == 1 ? oval(p${passed}) : kind == 2 ? ribbon(p${passed}) : stroke(p${passed});
 }
 
-vec4 coatAt(vec2 at, vec2 pixel) {
+vec4 coatAt(vec2 at, vec2 pixel${given}) {
   vec4 nothing = vec4(0.);
   float strength = vCoat.y, edgeOfCoat = vCoat.z, size = abs(vCoat.w) * uRough;
   bool lifts = vCoat.w < 0., isDab = uIsDab > 0.;
   vec2 p = vec2(at.x, at.y / uReach);
   vec2 offset = vOffset.xy, aside = vOffset.yx;
-  if (depthIn(p) < -.6 * size - .03) return nothing;
+  if (depthIn(p${passed}) < -.6 * size - .03) return nothing;
   vec4 broad = noiseOf(p * 1.25 + offset);
   vec4 bends = noiseOf(turned(p) * 3.1 + aside + 7.);
   vec4 ripples = noiseOf(p * 8.3 + offset + 3.);
   vec2 bent = (broad.xy - .5) * .36 + (bends.xy - .5) * .2 + (ripples.xy - .5) * .075;
-  float depth = depthIn(p + bent * size);
+  float depth = depthIn(p + bent * size${passed});
   if (depth < -.24 * size - .03) return nothing;
 
   vec4 fine = noiseOf(turned(p) * 21. + offset);
@@ -163,9 +165,9 @@ vec4 settledAt(vec3 taken, vec2 pixel) {
 }
 `;
 
-/** `hillsAt` is how high the paper is at a point, from 0 to 1, and `grainAt` how it looks there, lit
- *  from the top left. Both repeat every 256 points. */
-export const paper = `${easing}
+/** What the paper is made of, which repeats every so many `cells`. It reads the noise with
+ *  `cornerOf`. */
+export const repeating = `
 vec4 repeating(vec2 p, int cells) {
   ivec2 cell = ivec2(floor(p));
   vec2 share = eased(p - floor(p));
@@ -173,6 +175,11 @@ vec4 repeating(vec2 p, int cells) {
   vec4 below = mix(cornerOf(cell + ivec2(0, 1), cells), cornerOf(cell + 1, cells), share.x);
   return mix(above, below, share.y);
 }
+`;
+
+/** `hillsAt` is how high the paper is at a point, from 0 to 1, and `grainAt` how it looks there, lit
+ *  from the top left. Both repeat every 256 points. */
+export const paper = `
 float hillsAt(vec2 point) {
   vec2 aside = repeating(point / 8., 32).xy - .5;
   float height = repeating(point / 4. + aside * .9, 64).x * .32
