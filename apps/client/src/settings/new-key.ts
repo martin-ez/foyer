@@ -7,7 +7,7 @@ export type NewKeyStep =
   | { is: "naming"; problem: string | null }
   | { is: "made"; name: string; key: string };
 
-/** A key someone makes for an agent that can't show a code, known only for as long as this is. */
+/** A key someone makes for an app that can't sign in by itself, known only for as long as this is. */
 export class NewKey {
   readonly at = new Store<NewKeyStep>({ is: "naming", problem: null });
   readonly #make: (name: string) => Promise<string>;
@@ -18,7 +18,7 @@ export class NewKey {
     this.#make = make;
   }
 
-  /** Makes the key, for an agent of the name someone typed. */
+  /** Makes the key, for an app of the name someone typed. */
   async make(typed: string): Promise<void> {
     if (this.#isMaking) return;
     const problem = keyNameProblem(typed);

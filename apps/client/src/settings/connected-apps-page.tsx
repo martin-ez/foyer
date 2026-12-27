@@ -19,8 +19,8 @@ import { Problem } from "./google-calendar-part";
 import { connectionPageId, settingsIds } from "./pages";
 
 /** The agents and scripts that use Foyer as whoever is signed in, each with a page of its own, and
- *  how to connect another: Claude with an address, a computer with a command, or anything else with
- *  a key. */
+ *  how to connect another: an AI app with an address, and a key if it can't sign in by itself, or a
+ *  computer with a command. */
 export function ConnectedAppsPage() {
   const { apps, failed } = useStore(connectedApps.known);
   const { open } = useFrame();
@@ -51,10 +51,13 @@ export function ConnectedAppsPage() {
       <View style={styles.ways}>
         <View style={styles.way}>
           <Words kind="text">
-            To ask Claude about your household on the web or a phone, add this address to its
-            connectors:
+            To ask Claude or another AI app about your household, add this address to it:
           </Words>
-          <ExactWords line name="Address for Claude’s connectors" words={connectorAddress} />
+          <ExactWords line name="Address for AI apps" words={connectorAddress} />
+        </View>
+        <View style={styles.way}>
+          <Words kind="text">If it can’t sign in by itself, give it a key too.</Words>
+          <Button title="Make a key" onPress={() => open(settingsIds.newKey, "row")} />
         </View>
         <View style={styles.way}>
           <Words kind="text">To connect a computer, run this on it:</Words>
@@ -63,10 +66,6 @@ export function ConnectedAppsPage() {
         <View style={styles.way}>
           <Words kind="text">If it doesn’t know that command yet, run this first:</Words>
           <ExactWords line name="Command that installs Foyer’s" words={installCommand} />
-        </View>
-        <View style={styles.way}>
-          <Words kind="text">For an agent in the cloud, make a key.</Words>
-          <Button title="Make a key" onPress={() => open(settingsIds.newKey, "row")} />
         </View>
       </View>
     </PlacePage>
