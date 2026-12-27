@@ -1,5 +1,5 @@
 # How do habits work?
-Decided in #1511 and #1512
+Decided in #1511, #1512 and #1513
 
 **Applies when:** storing, ticking, dating, deleting or showing a habit, counting how long one was kept up, changing the quilt, or giving Habits something else to hold.
 
@@ -13,7 +13,7 @@ Decided in #1511 and #1512
   - **Its number** is the higher of the two. It shows from 2, with "days" or "weeks" beside it. Nothing calls it a streak, or says that one ended.
   - **Its colour** deepens a step for each day in a row, up to 12, and pales a little for each one missed.
 - **The quilt is its history:** a square for each day of a year, and a column for each week from Monday, with a piece for each habit done that day, in the order they were made. The habits that were deleted keep their pieces.
-- **A date is a choice.** A habit with one is also in Today and on the calendar, where its ring ticks that same day. It's never late: once a day passes, it's on its next one. Ticking doesn't move its date, and leaving out a planned day doesn't change the count.
+- **A date is a choice.** A habit with one is also in Today and on the calendar, where its ring ticks that same day. It's never late: once a day passes, it's on its next one. Ticking doesn't move its date, and leaving out a planned day doesn't change the count. When it's changed in Google from one of its dates on, it stays one habit, with the new dates and all its days (`how-does-foyer-keep-google-calendar-in-step.md`).
 - **Deleting a habit ends it,** as `HabitSetEnded` stores: it leaves the list, Today, the calendar and Search, its date is cleared, and what's on its page is deleted. Its name, icon, colour and ticks stay for the quilt. Its page, opened from a day it was done, can start it again or remove its days too, which deletes it as any item. One that was never ticked is deleted that way from the start.
 
 **Why:**

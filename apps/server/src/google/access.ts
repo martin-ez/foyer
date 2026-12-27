@@ -90,7 +90,8 @@ export function turnOff(
       keepCalendar ? null : known.calendar_id,
     );
   }
-  for (const table of ["google_connections", "google_copies", "google_writes"]) {
+  const kept = ["google_connections", "google_copies", "google_left_events", "google_writes"];
+  for (const table of kept) {
     sql.exec(`DELETE FROM ${table} WHERE member_id = ?`, memberId);
   }
   const seq = nextSeq(sql);

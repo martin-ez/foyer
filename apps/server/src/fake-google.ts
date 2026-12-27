@@ -1,4 +1,4 @@
-import { newId } from "@foyer/shared";
+import { addDays, dayIn, newId } from "@foyer/shared";
 import { type FakeOccurrence, fakeOccurrences, momentIn } from "./fake-series";
 import { theHouseholdName } from "./households";
 import { toBase64Url } from "./secrets";
@@ -195,6 +195,32 @@ export class FakeGoogle {
     const isNew = !this.#calendar(calendarId).events.has(eventId);
     const event = this.#held(calendarId, eventId);
     this.#change(calendarId, event, { ...event, ...fields }, isNew);
+  }
+
+  /** Changes a series from one of its occurrences on, as if someone changed “this and following
+   *  events” in Google Calendar. The series ends the day before, and the event returned goes on from
+   *  it, with an id that begins as the first one's. */
+  changeFrom(calendarId: string, occurrenceId: string, fields: FakeEventFields): FakeEvent {
+    const calendar = this.#calendar(calendarId);
+    const occurrence = this.#occurrenceOf(calendar, occurrenceId);
+    const series = occurrence && this.#seriesOf(calendarId, occurrence);
+    if (!series) throw new Error(`Calendar ${calendarId} has no event ${occurrenceId}`);
+    const { summary = "", description = "", start, end } = occurrence;
+    const recurrence = (series.recurrence ?? []).map((line) =>
+      line.replace(/;(COUNT|UNTIL)=\w+/g, ""),
+    );
+    const unchanged = { summary, description, start, end, recurrence };
+    const { id } = this.addEvent(calendarId, { ...unchanged, ...fields });
+    const later = this.#held(calendarId, id);
+    calendar.events.delete(id);
+    const at = occurrenceId.slice(series.id.length + 1).replace("Z", "");
+    later.id = `${series.id.replace(/_R.*/, "")}_R${at}`;
+    calendar.events.set(later.id, later);
+    const ended = `$&;UNTIL=${lastBefore(start)}`;
+    this.changeEvent(calendarId, series.id, {
+      recurrence: recurrence.map((line) => line.replace(/^RRULE:.*/, ended)),
+    });
+    return later;
   }
 
   /** Deletes an event, as if someone deleted it in Google Calendar: a single event, a whole series
@@ -786,6 +812,13 @@ export async function fakeCalendarPage(request: Request, household: string): Pro
         case "change-title":
           fakeGoogle.changeEvent(calendarId, eventId, { summary: form.get("title") ?? "" });
           break;
+        case "change-title-from": {
+          const day = `${eventId}_${form.get("from")?.replaceAll("-", "")}`;
+          const dates = fakeGoogle.instancesOf(calendarId, eventId);
+          const first = dates.find(({ id }) => id.startsWith(day))?.id ?? day;
+          fakeGoogle.changeFrom(calendarId, first, { summary: form.get("title") ?? "" });
+          break;
+        }
         case "delete-event":
           fakeGoogle.removeEvent(calendarId, eventId);
           break;
@@ -857,10 +890,12 @@ ${fields}<button>${escapeHtml(label)}</button></form>`;
       const one = event.recurringEventId ? ", one occurrence changed in its series" : "";
       const when = `${from} to ${to}${repeats}${one}`;
       const title = `<input name="title" aria-label="New title of ${summary}" value="${summary}">`;
+      const titleFrom = `${title}<input name="from" aria-label="First day of ${summary} to change" placeholder="2026-11-20" required>`;
       const about = escapeHtml(event.description ?? "");
       const description = `<input name="description" aria-label="New description of ${summary}" value="${about}">`;
       return `<li><strong>${escapeHtml(event.summary ?? "(No title)")}</strong>, ${escapeHtml(when)}
 ${form("change-title", title, "Change title", id, event.id)}
+${event.recurrence ? form("change-title-from", titleFrom, "Change this and following", id, event.id) : ""}
 ${form("change-description", description, "Change description", id, event.id)}
 ${form("delete-event", "", `Delete ${event.summary ?? "event"}`, id, event.id)}</li>`;
     });
@@ -986,6 +1021,12 @@ function isOccurrenceId(eventId: string): boolean {
 
 function isOccurrenceItsSeriesLeft({ id, status, recurringEventId }: FakeEvent): boolean {
   return status === "cancelled" && recurringEventId === undefined && isOccurrenceId(id);
+}
+
+function lastBefore({ date, dateTime = "", timeZone = "UTC" }: FakeEventTime): string {
+  const midnight = () => momentIn(dayIn(Date.parse(dateTime), timeZone), 0, timeZone);
+  const last = date ? addDays(date, -1) : new Date(midnight() - 1000).toISOString();
+  return last.replace(/[-:]|\.\d+/g, "");
 }
 
 function lengthOf({ start, end }: FakeEvent): number {

@@ -97,6 +97,18 @@ export class Account {
     await readGoogle();
   }
 
+  /** Changes a series from one of its days on, as its person does in Google Calendar with “this and
+   *  following events”, and waits until Foyer has it. */
+  async changeFrom(
+    title: string,
+    day: string,
+    fields: Parameters<typeof fakeGoogle.changeFrom>[2],
+  ) {
+    const later = fakeGoogle.changeFrom(this.calendarId, this.dateOf(title, day), fields);
+    await readGoogle();
+    return later;
+  }
+
   /** Deletes an event as its person does in Google Calendar, and waits until Foyer knows. */
   async remove(eventId: string) {
     fakeGoogle.removeEvent(this.calendarId, eventId);

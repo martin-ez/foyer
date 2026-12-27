@@ -805,25 +805,23 @@ describe("a change in Google", () => {
       const when = at("2054-12-28T18:00");
       const bins = { task: true, icon: "trash-can", when, position, ...weekly("MO") };
       await add(home, "Bins", bins);
-      const series = anas.event("Bins");
 
-      const until = "RRULE:FREQ=WEEKLY;UNTIL=20550110T225959Z;BYDAY=MO";
-      fakeGoogle.changeEvent(anas.calendarId, series.id, { recurrence: [until] });
-      const { calendarId } = anas;
-      const later = fakeGoogle.addEvent(calendarId, {
-        ...event("Bins and glass", "2055-01-11T17:00:00Z", "2055-01-11T17:30:00Z"),
-        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"],
-      });
-      const calendar = fakeGoogle.calendars.get(calendarId);
-      calendar?.events.delete(later.id);
-      later.id = `${series.id}_R20550111T170000`;
-      later.start.timeZone = "Europe/Madrid";
-      calendar?.events.set(later.id, later);
-      await readGoogle();
+      await anas.changeFrom("Bins", "2055-01-11", { summary: "Bins and glass" });
 
       const item = await called(ben, "Bins and glass");
       expect([item.parentId, item.task, item.icon]).toEqual([home, true, "trash-can"]);
       expect(ben.rowsOf(home)).toHaveLength(rows);
+    });
+
+    it("puts what comes after “this and all later ones” beside the last it goes on from", async () => {
+      await add(home, "Bins", { when: at("2054-12-28T18:00"), ...weekly("MO") });
+      await anas.changeFrom("Bins", "2055-01-11", { summary: "Bins and glass" });
+      const { id } = await called(ana, "Bins and glass");
+      await make(ana, change("move", { id, parentId: private_, position: "V" }));
+
+      await anas.changeFrom("Bins and glass", "2055-01-25", { summary: "Glass" });
+
+      expect((await called(ana, "Glass")).parentId).toBe(private_);
     });
 
     it("shows the next date of a rule Foyer can't count, and moves on once it's over", async () => {

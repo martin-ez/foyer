@@ -1,7 +1,7 @@
 import { RowKind } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
-import { finds, first } from "../act";
+import { finds, first, insert } from "../act";
 import { delayAfter } from "./access";
-import { type EventValues, endOf, isDateId, seriesIdOf } from "./event";
+import { type EventValues, endOf, firstSeriesIdOf, isDateId, seriesIdOf } from "./event";
 
 /** What a member's Foyer calendar has of an item, or of one date of a series that was changed there:
  *  the event's id, the version of it that Foyer knows, and its values then. */
@@ -52,6 +52,19 @@ export class Copies {
     ).filter(({ eventId }) => isDateId(eventId) && seriesIdOf(eventId) === seriesEventId);
   }
 
+  /** What a member's calendar has of the series that another goes on from, by the other's event's id:
+   *  the last before it of those split from the same one. */
+  before(memberId: string, eventId: string): Copy | null {
+    const firstId = firstSeriesIdOf(eventId);
+    const earlier = this.#all(
+      "event_id >= ? AND event_id < ? AND occurrence = '' ORDER BY event_id",
+      memberId,
+      firstId,
+      eventId,
+    );
+    return earlier.findLast((copy) => firstSeriesIdOf(copy.eventId) === firstId) ?? null;
+  }
+
   /** Everything a member's calendar has. */
   allOf(memberId: string): Copy[] {
     return this.#all("true", memberId);
@@ -94,6 +107,24 @@ export class Copies {
       "DELETE FROM google_copies WHERE member_id = ? AND item_id = ?",
       memberId,
       itemId,
+    );
+  }
+
+  /** Has an item go on with another event in a member's calendar, still to be read. Its last one is
+   *  left there for good, with its dates. */
+  goOnWith(memberId: string, eventId: string, copy: Copy): void {
+    insert(this.#sql, "google_left_events", { member_id: memberId, event_id: copy.eventId });
+    this.forget(memberId, copy.itemId);
+    this.keep(memberId, { ...copy, eventId, etag: "" });
+  }
+
+  /** Whether an event in a member's calendar is one that an item left there. */
+  hasLeft(memberId: string, eventId: string): boolean {
+    return finds(
+      this.#sql,
+      "SELECT 1 FROM google_left_events WHERE member_id = ? AND event_id = ?",
+      memberId,
+      eventId,
     );
   }
 

@@ -16,7 +16,8 @@ import {
   runAlarm,
   theStore,
 } from "./device";
-import { Account, work } from "./google";
+import { Account, passTime, readGoogle, work } from "./google";
+import { closeApps, OpenApp, type SignedIn, signIn } from "./open-app";
 
 const day = 24 * 60 * 60 * 1000;
 const now = Date.UTC(2054, 11, 22, 9);
@@ -26,6 +27,7 @@ const staysInHabits = "Only habits go in Habits, and they stay there.";
 const notTask = "A habit isn't a task. It can be ticked every day.";
 
 let alex: Device;
+let alexes: SignedIn;
 let sam: Device;
 let habits: string;
 let read: string;
@@ -33,13 +35,15 @@ let read: string;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now });
   fakeGoogle.reset();
-  alex = await join("Alex");
+  alexes = await signIn("member@example.com");
+  alex = await join("Alex", alexes.memberId);
   sam = await join("Sam");
   habits = alex.space(SpaceKind.HABITS);
   read = await addHabit("Read");
 });
 
 afterEach(async () => {
+  await closeApps();
   await work();
   await checkDevices();
   vi.useRealTimers();
@@ -356,27 +360,169 @@ describe("a habit with a time in Google Calendar", () => {
     ]);
   });
 
-  it("becomes two habits, alike, when it's changed there from one of its dates on", async () => {
-    const { calendarId } = mine;
-    const series = mine.event("Read");
-    const later = fakeGoogle.addEvent(calendarId, {
+  describe("changed there from one of its dates on", () => {
+    const early = {
       summary: "Read early",
       start: { dateTime: "2054-12-28T08:00:00Z", timeZone: "Europe/Madrid" },
       end: { dateTime: "2054-12-28T08:30:00Z", timeZone: "Europe/Madrid" },
-      recurrence: ["RRULE:FREQ=DAILY"],
-    });
-    const events = fakeGoogle.calendars.get(calendarId)?.events;
-    events?.delete(later.id);
-    later.id = `${series.id}_R20541228T210000`;
-    events?.set(later.id, later);
-    await mine.change(series.id, { recurrence: ["RRULE:FREQ=DAILY;UNTIL=20541227T225959Z"] });
+    };
+    const earlierDates = {
+      title: "Read",
+      from: "2054-12-23T20:00:00Z",
+      to: "2054-12-23T20:30:00Z",
+      repeats: "RRULE:FREQ=DAILY;UNTIL=20541227T225959Z",
+    };
+    const laterDates = {
+      title: "Read early",
+      from: "2054-12-28T08:00:00Z",
+      to: "2054-12-28T08:30:00Z",
+      repeats: "RRULE:FREQ=DAILY",
+    };
 
-    await alex.sync();
-    const found = alex.rowsOf(habits).map((id) => alex.items.get(id));
-    expect(found.map((item) => [item?.title, item?.habit?.colour, item?.task])).toEqual([
-      ["Read", "moss", false],
-      ["Read early", "moss", false],
-    ]);
+    const everything = () => ({
+      titles: [...alex.items.values()].map(({ title }) => title).sort(),
+      read: [alex.items.get(read)?.title, ...datesOf(alex.items.get(read))],
+      days: daysOf(read),
+    });
+
+    async function changesNothing(changing: () => Promise<unknown>): Promise<void> {
+      await alex.sync();
+      const before = everything();
+      await changing();
+      await alex.sync();
+      expect(everything()).toEqual(before);
+    }
+
+    it("stays one habit with all its days, and leaves the earlier dates as they were", async () => {
+      await does(tick(read, "2054-12-21"), tick(read, today));
+
+      await mine.changeFrom("Read", "2054-12-28", early);
+
+      await alex.sync();
+      expect(alex.rowsOf(habits)).toEqual([read]);
+      expect(alex.items.get(read)).toMatchObject({
+        title: "Read early",
+        habit: { colour: "moss" },
+      });
+      expect(datesOf(alex.items.get(read))).toEqual(["2054-12-28T09:00", "FREQ=DAILY"]);
+      expect(daysOf(read)).toEqual(["2054-12-21", today]);
+      expect(mine.sees).toEqual([earlierDates, laterDates]);
+    });
+
+    it("stays one habit when Google sends the earlier dates first", async () => {
+      const { calendarId } = mine;
+      const later = fakeGoogle.changeFrom(calendarId, mine.dateOf("Read", "2054-12-28"), early);
+      fakeGoogle.changeEvent(calendarId, later.id, { description: "Before breakfast" });
+      await readGoogle();
+
+      await alex.sync();
+      expect(alex.rowsOf(habits)).toEqual([read]);
+      expect(everything().read).toEqual(["Read early", "2054-12-28T09:00", "FREQ=DAILY"]);
+      expect(mine.sees).toEqual([earlierDates, laterDates]);
+    });
+
+    it("stays one habit when its later dates are changed so again", async () => {
+      await mine.changeFrom("Read", "2054-12-28", early);
+
+      await mine.changeFrom("Read early", "2054-12-31", { summary: "Read late" });
+
+      await alex.sync();
+      expect(alex.rowsOf(habits)).toEqual([read]);
+      expect(everything().read).toEqual(["Read late", "2054-12-31T09:00", "FREQ=DAILY"]);
+      expect(mine.sees.map(({ title }) => title)).toEqual(["Read", "Read early", "Read late"]);
+    });
+
+    it("takes them once nobody is writing its name, which stays as written there", async () => {
+      const [phone, laptop] = [await OpenApp.open(alexes), await OpenApp.open(alexes)];
+      const writing = phone.write(read);
+      fakeGoogle.changeFrom(mine.calendarId, mine.dateOf("Read", "2054-12-28"), early);
+      passTime(15 * 60_000);
+      writing.type("Read a book", 11);
+      await laptop.shows(({ writers }) => {
+        expect(writers.get(read)?.typed?.text).toBe("Read a book");
+      });
+
+      await runAlarm();
+      await alex.sync();
+      expect(alex.items.get(read)?.title).toBe("Read");
+      writing.leave();
+      await phone.sent();
+      await readGoogle();
+
+      await alex.sync();
+      expect(alex.rowsOf(habits)).toEqual([read]);
+      expect(everything().read).toEqual(["Read a book", "2054-12-28T09:00", "FREQ=DAILY"]);
+    });
+
+    it("keeps an earlier date that was moved where it was", async () => {
+      await mine.change(mine.dateOf("Read", "2054-12-25"), {
+        start: { dateTime: "2054-12-25T19:00:00Z" },
+        end: { dateTime: "2054-12-25T19:30:00Z" },
+      });
+
+      await mine.changeFrom("Read", "2054-12-28", early);
+
+      expect(mine.dates("Read", "2055-01-10")).toEqual([
+        "2054-12-23T20:00:00Z",
+        "2054-12-24T20:00:00Z",
+        "2054-12-25T19:00:00Z",
+        "2054-12-26T20:00:00Z",
+        "2054-12-27T20:00:00Z",
+      ]);
+    });
+
+    it("goes on in step with the later dates alone", async () => {
+      const { id } = await mine.changeFrom("Read", "2054-12-28", early);
+
+      await does(change("itemSetTitle", { itemId: read, title: "Read a book" }));
+      await mine.change(id, {
+        start: { dateTime: "2054-12-28T10:00:00Z", timeZone: "Europe/Madrid" },
+        end: { dateTime: "2054-12-28T10:30:00Z", timeZone: "Europe/Madrid" },
+      });
+
+      await alex.sync();
+      expect(everything().read).toEqual(["Read a book", "2054-12-28T11:00", "FREQ=DAILY"]);
+      expect(mine.sees.map(({ title, from }) => [title, from])).toEqual([
+        ["Read", "2054-12-23T20:00:00Z"],
+        ["Read a book", "2054-12-28T10:00:00Z"],
+      ]);
+    });
+
+    it("loses its date when its later dates are deleted there", async () => {
+      const { id } = await mine.changeFrom("Read", "2054-12-28", early);
+
+      await mine.remove(id);
+
+      await alex.sync();
+      expect(everything().read).toEqual(["Read early", undefined, ""]);
+      expect(mine.sees).toEqual([earlierDates]);
+    });
+
+    it.each([
+      ["while it has a date", () => []],
+      [
+        "once it has no date",
+        () => [change("itemSetRepeat", { itemId: read }), change("itemSetWhen", { itemId: read })],
+      ],
+      ["once it's deleted", () => [end(read)]],
+      ["once its days are removed too", () => [remove(read)]],
+    ])("changes nothing in Foyer when its earlier dates do, %s", async (_, meanwhile) => {
+      const series = mine.event("Read").id;
+      await mine.changeFrom("Read", "2054-12-28", early);
+      await does(tick(read, today), ...meanwhile());
+
+      await changesNothing(() => mine.change(series, { summary: "Read, as before" }));
+      await changesNothing(() => mine.remove(mine.dateOf("Read, as before", "2054-12-24")));
+      await changesNothing(() =>
+        mine.changeFrom("Read, as before", "2054-12-26", { summary: "Old" }),
+      );
+      await changesNothing(() => mine.change(mine.event("Old").id, { summary: "Older" }));
+      await changesNothing(async () => {
+        fakeGoogle.dropSyncTokens(mine.calendarId);
+        await readGoogle();
+      });
+      await changesNothing(() => mine.remove(series));
+    });
   });
 
   it("leaves Google once it's deleted", async () => {
