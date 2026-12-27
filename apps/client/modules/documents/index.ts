@@ -107,7 +107,6 @@ const native = requireNativeModule<{
   mainWas(): Promise<number[]>;
   pickPhotos(): Promise<PickedPhoto[]>;
   makePicture(key: string, options: PictureOptions): Promise<MadePicture | "inCloud" | null>;
-  addListener(event: "onNetworks", told: (networks: { isOnline: boolean }) => void): void;
 }>("FoyerDocuments");
 
 /** Starts moves off the main thread, each at the same moment, and stops those with the keys `stops`,
@@ -239,12 +238,6 @@ export function makePicture(
   options: PictureOptions,
 ): Promise<MadePicture | "inCloud" | null> {
   return native.makePicture(key, options);
-}
-
-/** Calls `changed` with whether the iPad is on any network: once at first, then each time something
- *  about its networks changes, whether or not the answer does. */
-export function followNetworks(changed: (isOnline: boolean) => void): void {
-  native.addListener("onNetworks", ({ isOnline }) => changed(isOnline));
 }
 
 /** Shows a painting from its top-left corner, once the iPad has painted it. The paint soaks in when
