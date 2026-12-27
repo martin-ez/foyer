@@ -27,6 +27,7 @@ import {
   type EventValues,
   eventFor,
   eventParts,
+  firstSeriesIdOf,
   isDateId,
   isUncounted,
   sameEvent,
@@ -133,6 +134,8 @@ export class Reader {
     ];
     let all = true;
     for (const event of inOrder) {
+      if (this.#copies.hasLeft(this.#calendar.memberId, event.id)) continue;
+      this.#keepHabitWhole(event);
       all = this.#safely(event, () => this.#takeOne(event, nexts)) && all;
     }
     const own = new Set(events.map(({ id }) => id));
@@ -177,13 +180,23 @@ export class Reader {
       const read = valuesIn(event, timeZone);
       const values = read && next ? { ...read, next } : read;
       if (values && copy) this.#takeChange(copy, event, values);
-      else if (values) this.#add(event, values);
+      else if (values && !this.#copies.hasLeft(memberId, firstSeriesIdOf(event.id))) {
+        this.#add(event, values);
+      }
     }
+  }
+
+  #keepHabitWhole(event: GoogleEvent): void {
+    const { memberId } = this.#calendar;
+    if (event.status === "cancelled" || this.#copies.at(memberId, event.id)) return;
+    const before = this.#copies.before(memberId, event.id);
+    const item = before && storedItem(this.#sql, before.itemId);
+    if (item && isHabit(item)) this.#copies.goOnWith(memberId, event.id, before);
   }
 
   #add(event: GoogleEvent, values: EventValues): void {
     const { memberId, timeZone } = this.#calendar;
-    const before = this.#copies.at(memberId, event.id.replace(/_R\d{8}(T\d{6}Z?)?$/, ""));
+    const before = this.#copies.before(memberId, event.id);
     const continued = before && storedItem(this.#sql, before.itemId);
     const beside = canBeIn(continued, this.#calendar) && !continued.archived ? continued : null;
     const inbox = first<{ id: string }>(
@@ -193,13 +206,6 @@ export class Reader {
       memberId,
     );
     const parentId = beside?.parent_id ?? inbox?.id ?? "";
-    const habit =
-      beside &&
-      first<{ colour: string }>(
-        this.#sql,
-        "SELECT colour FROM habits WHERE item_id = ?",
-        beside.id,
-      );
     const isRow = beside?.position !== "";
     const itemId = newId();
     const act = this.#act();
@@ -216,7 +222,6 @@ export class Reader {
         repeat,
         repeatFrom: repeat === "" ? RepeatFrom.UNSPECIFIED : RepeatFrom.SCHEDULE,
         ...(beside ? { task: beside.task !== 0, icon: beside.icon } : {}),
-        ...(habit ? { habit: { colour: habit.colour } } : {}),
       }),
     );
     this.#describe(act, itemId, description);

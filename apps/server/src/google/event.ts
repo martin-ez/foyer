@@ -53,6 +53,8 @@ const descriptionLimit = 8192;
 
 const dateAtEnd = /_\d{8}(T\d{6}Z)?$/;
 
+const splitAtEnd = /(_R\d{8}(T\d{6}Z?)?)+$/;
+
 /** Whether two events, or two versions of one, have the same title, description, or time and rule. */
 export function samePart(part: EventPart, a: EventValues, b: EventValues): boolean {
   if (part !== "time") return a[part] === b[part];
@@ -153,6 +155,12 @@ export function isDateId(eventId: string): boolean {
 /** The series one date is of, by its event's id. */
 export function seriesIdOf(eventId: string): string {
   return eventId.replace(dateAtEnd, "");
+}
+
+/** The series that Google first split a series from, by its event's id, or the series itself when it
+ *  wasn't split from any. Those split from one sort by id in the order of their first dates. */
+export function firstSeriesIdOf(eventId: string): string {
+  return eventId.replace(splitAtEnd, "");
 }
 
 /** What an item's date and rule become once its event has these in Google, where it last had

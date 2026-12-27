@@ -617,6 +617,11 @@ export const migrations: readonly Migration[] = [
       );
     }
   },
+  `CREATE TABLE google_left_events (
+     member_id TEXT NOT NULL,
+     event_id TEXT NOT NULL,
+     PRIMARY KEY (member_id, event_id)
+   );`,
 ];
 
 function zoneAtHome(sql: SqlStorage): string | null {

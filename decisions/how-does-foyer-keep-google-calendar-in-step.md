@@ -1,5 +1,5 @@
 # How does Foyer keep Google Calendar in step?
-Decided in #1032, #1033, #1047, #1130, #1143, #1289 and #1511
+Decided in #1032, #1033, #1047, #1130, #1143, #1289, #1511 and #1513
 
 **Applies when:** changing what goes to Google or comes back from it, asking Google for access, sharing, moving or archiving things with a time, or showing someone's other calendars.
 
@@ -10,6 +10,7 @@ Decided in #1032, #1033, #1047, #1130, #1143, #1289 and #1511
 - **Google's description** belongs to the item. Everyone who sees the item reads it, over the document, and nobody can change it in Foyer. The document itself never goes to Google.
 - **What's done in Google comes back:**
   - Something new lands in that person's Inbox. A series that continues another, as "This and all later ones" makes, goes beside it.
+  - A habit stays one, and goes on with the series that continues its own, taking its dates, and its name if that changed too. The earlier dates stay in that calendar as they were. Foyer remembers their event, so a change to it, or deleting it, changes nothing in Foyer.
   - Deleting an event deletes it for everyone, but deleting that of a task or a habit only clears its date and its repeat. In an archived space, neither changes anything in Foyer.
   - Deleting the whole Foyer calendar turns Google Calendar off for that person, and changes nothing in Foyer.
   - When something changed in both places, each of title, description and time takes the change made last.
@@ -26,6 +27,7 @@ Decided in #1032, #1033, #1047, #1130, #1143, #1289 and #1511
 - An event is an item like any other, with its document, ticks and space, so Google can't be where it lives.
 - With one description for each item, everyone reads the same words.
 - Deleting the Foyer calendar is a clear way to say it isn't wanted there.
+- Nobody sees a habit as two things, and a second one would start counting from nothing. Its earlier dates are of no use to it, since a habit is never late.
 - A day of the month has room for only a few names. A busy work calendar took them all, and left the household's own things behind "+3 more".
 
 **Rejected:**
@@ -33,4 +35,6 @@ Decided in #1032, #1033, #1047, #1130, #1143, #1289 and #1511
 - A description for each person's copy: what one person adds there would stay unseen by the others.
 - Making a deleted Foyer calendar again: it would undo what the person asked for.
 - Asking to read other calendars only once someone opens the list: Settings says how many there are as soon as it's on.
+- Telling a habit's earlier event by its id alone: once the habit has no date, nothing would say that Foyer knew it, and its old dates would land in the Inbox.
+- Marking that event in Google: the earlier dates are to stay as they were.
 - Whether the month shows them, kept on each device or for each calendar: every device would have to be set, or every calendar would need two switches.
