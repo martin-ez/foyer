@@ -1,6 +1,6 @@
-/** What WebGL and Metal both run to paint a watercolour, in the words GLSL and Metal's language
- *  share. Each language adds what they differ in: how the numbers and the textures reach these
- *  functions, and `noiseAt`, `paperAt` and `cornerOf`, which read the textures. */
+/** What WebGL and Skia both run to paint a watercolour, in the words GLSL and Skia's language share.
+ *  Each language adds what they differ in: how the numbers and the textures reach these functions,
+ *  and `noiseAt`, `paperAt` and `cornerOf`, which read the textures. */
 
 /** The numbers a whole painting is told, by the names the shaders know them by. How much of it has
  *  soaked in, `uSoaked`, comes beside them, since it changes while the rest stays. */
@@ -31,14 +31,14 @@ export const partsOfCoat = [
   "vWithin",
 ] as const;
 
-/** `eased` eases from one place in the noise to the next. */
-export const easing = `
+const easing = `
 vec2 eased(vec2 share) {
   return share * share * share * (share * (share * 6. - 15.) + 10.);
 }
 `;
 
-const noise = `${easing}
+/** `noiseOf` reads the noise with `noiseAt`, eased between its places. */
+export const noise = `${easing}
 vec2 turned(vec2 p) {
   return vec2(.8 * p.x + .6 * p.y, .8 * p.y - .6 * p.x);
 }
@@ -51,7 +51,7 @@ vec4 noiseOf(vec2 p) {
 /** `coatAt` lays one coat: how much light its pigment takes at a place on the paper, and for a
  *  bloom, how much of the paint under it goes. A language whose functions can't find what a coat is
  *  told around them has it `given` as more parameters, and `passed` on. */
-export const coatWith = (given = "", passed = "") => `${noise}
+export const coatWith = (given = "", passed = "") => `
 float hill(vec2 p${given}) {
   float bottom = vShape.x, lean = vShape.y, tall = vShape.z, often = vShape.w, phase = vMoreShape.x;
   float line = sin(p.x * often + phase) + .4 * sin(p.x * often * 2.3 + phase * 2.);
@@ -139,7 +139,7 @@ vec4 coatAt(vec2 at, vec2 pixel${given}) {
 
 /** `settledAt` settles what all the coats have `taken` at a pixel into the paper, and makes it a
  *  colour over it, multiplied by its alpha. */
-export const settle = `${noise}
+export const settle = `
 vec4 settledAt(vec3 taken, vec2 pixel) {
   float most = max(taken.r, max(taken.g, taken.b));
   if (most == 0.) return vec4(0.);
@@ -165,33 +165,28 @@ vec4 settledAt(vec3 taken, vec2 pixel) {
 }
 `;
 
-/** What the paper is made of, which repeats every so many `cells`. It reads the noise with
- *  `cornerOf`. */
-export const repeating = `
-vec4 repeating(vec2 p, int cells) {
-  ivec2 cell = ivec2(floor(p));
-  vec2 share = eased(p - floor(p));
-  vec4 above = mix(cornerOf(cell, cells), cornerOf(cell + ivec2(1, 0), cells), share.x);
-  vec4 below = mix(cornerOf(cell + ivec2(0, 1), cells), cornerOf(cell + 1, cells), share.x);
-  return mix(above, below, share.y);
-}
-`;
-
 /** `hillsAt` is how high the paper is at a point, from 0 to 1, and `grainAt` how it looks there, lit
  *  from the top left. Both repeat every 256 points. */
-export const paper = `
+export const paper = `${easing}
+vec4 repeating(vec2 p, float cells) {
+  vec2 cell = floor(p);
+  vec2 share = eased(p - cell);
+  vec4 above = mix(cornerOf(cell, cells), cornerOf(cell + vec2(1., 0.), cells), share.x);
+  vec4 below = mix(cornerOf(cell + vec2(0., 1.), cells), cornerOf(cell + 1., cells), share.x);
+  return mix(above, below, share.y);
+}
 float hillsAt(vec2 point) {
-  vec2 aside = repeating(point / 8., 32).xy - .5;
-  float height = repeating(point / 4. + aside * .9, 64).x * .32
-    + repeating(point / 2. + aside * 1.6 + 17., 64).y * .36
-    + repeating(point + aside * 2. + 5., 64).z * .22
-    + repeating(point * 2. + 9., 64).w * .1;
+  vec2 aside = repeating(point / 8., 32.).xy - .5;
+  float height = repeating(point / 4. + aside * .9, 64.).x * .32
+    + repeating(point / 2. + aside * 1.6 + 17., 64.).y * .36
+    + repeating(point + aside * 2. + 5., 64.).z * .22
+    + repeating(point * 2. + 9., 64.).w * .1;
   return clamp((height - .5) * 1.85 + .5, 0., 1.);
 }
 vec4 grainAt(vec2 point, bool isDark) {
   float height = hillsAt(point);
   float slope = hillsAt(point - vec2(.55, .75)) - height;
-  float mottle = repeating(point / 32., 8).x * .6 + repeating(point / 16. + 3., 16).y * .4;
+  float mottle = repeating(point / 32., 8.).x * .6 + repeating(point / 16. + 3., 16.).y * .4;
   float shade = .02 + slope * .05 + (.5 - height) * .03 + (mottle - .5) * .02;
   float alpha = clamp(shade, 0., .12) * (isDark ? .8 : 1.);
   return vec4((isDark ? vec3(.93, .88, .78) : vec3(.36, .29, .17)) * alpha, alpha);

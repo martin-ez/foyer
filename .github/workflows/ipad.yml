@@ -21,9 +21,8 @@ jobs:
   check:
     name: Run the flows on the simulator
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 90
     env:
-      EXPO_PUBLIC_PAINTER: Skia
       EXPO_NO_TELEMETRY: 1
       MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
       DEVICE: iPad Pro 11-inch (M5)
@@ -121,7 +120,7 @@ jobs:
             pnpm --filter @foyer/server dev >> "$RUNNER_TEMP/backend.log" 2>&1 &
             until curl -sf -o /dev/null "http://localhost:8787/auth/dev?email=you@example.com&app=ipad"; do sleep 1; done
           }
-          flows=(ios-checks/paint.yaml ios-checks/paint-trial.yaml)
+          flows=(ios-checks)
           for try in 1 2; do
             if [ "$try" = 2 ]; then start_the_household_afresh; fi
             passed=true

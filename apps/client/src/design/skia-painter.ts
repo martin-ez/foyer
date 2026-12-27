@@ -17,13 +17,23 @@ import { noiseTile, orderOf, type PaintedSize, sideOfTile, tile } from "./paint-
 import { partsOfCoat, valueNames } from "./paint-shaders";
 import { grainShader, mostCoats, paintShader, paperShader } from "./skia-shaders";
 
+/** How to paint a painting: how much of its paint has `soaked` in, from 0 to 1, how much of it shows,
+ *  and the picture it's painted `over`, if any. */
+export type PaintedAs = { soaked?: number; opacity?: number; over?: SkPicture };
+
 const numbersInCoat = partsOfCoat.length * 4;
+
+let ready: SkiaPainter | null = null;
+
+/** The painter of all the app, which gets ready the first time it's asked for. */
+export function skiaPainter(): SkiaPainter {
+  ready ??= new SkiaPainter();
+  return ready;
+}
 
 /** Paints watercolours with Skia, as pictures that its views draw on the GPU. */
 export class SkiaPainter {
   readonly #paints = effect(paintShader);
-  readonly #papers = effect(paperShader);
-  readonly #grains = effect(grainShader);
   readonly #noise: SkShader;
   readonly #paperNoise: SkShader;
   readonly #tiles = new Map<number, SkShader>();
@@ -34,13 +44,13 @@ export class SkiaPainter {
     this.#paperNoise = repeated(imageOf(noise, tile / 4), FilterMode.Nearest);
   }
 
-  /** What to draw for a painting, in the points of the page. Paint that hasn't all `soaked` in yet,
-   *  from 0 to 1, is still wet and on its way to its edges. An `opacity` under 1 lets the page through. */
+  /** What to draw for a painting, in the points of the page. Paint that hasn't all soaked in yet is
+   *  still wet and on its way to its edges. */
   paint(
     painting: Painting,
     mix: PaintValue,
     size: PaintedSize,
-    { soaked = 1, opacity = 1 } = {},
+    { soaked = 1, opacity = 1, over }: PaintedAs = {},
   ): SkPicture {
     const { values, coats } = orderOf(painting, mix, size);
     const count = Math.min(mostCoats, coats.length / numbersInCoat);
@@ -58,6 +68,7 @@ export class SkiaPainter {
     const canvas = recorder.beginRecording(
       Skia.XYWHRect(0, 0, size.width / size.density, size.height / size.density),
     );
+    if (over) canvas.drawPicture(over);
     canvas.scale(1 / size.density, 1 / size.density);
     canvas.drawRect(Skia.XYWHRect(0, 0, size.width, size.height), paint);
     return recorder.finishRecordingAsPicture();
@@ -65,21 +76,23 @@ export class SkiaPainter {
 
   /** A tile of the grain of the paper, 256 points each way, with `density` pixels for each point. */
   grain(isDark: boolean, density: number): SkImage {
-    return this.#drawTile(this.#grains, sideOfTile(density), Number(isDark));
+    return this.#drawTile(grainShader, sideOfTile(density), Number(isDark));
   }
 
   #tileAt(density: number): SkShader {
     const side = sideOfTile(density);
     const made =
-      this.#tiles.get(side) ?? repeated(this.#drawTile(this.#papers, side, 0), FilterMode.Nearest);
+      this.#tiles.get(side) ?? repeated(this.#drawTile(paperShader, side, 0), FilterMode.Nearest);
     this.#tiles.set(side, made);
     return made;
   }
 
-  #drawTile(drawing: SkRuntimeEffect, side: number, isDark: number): SkImage {
+  #drawTile(shader: string, side: number, isDark: number): SkImage {
     const surface = offscreen(side, side);
     const paint = Skia.Paint();
-    paint.setShader(drawing.makeShaderWithChildren([tile / side, isDark], [this.#paperNoise]));
+    paint.setShader(
+      effect(shader).makeShaderWithChildren([tile / side, isDark], [this.#paperNoise]),
+    );
     surface.getCanvas().drawRect(Skia.XYWHRect(0, 0, side, side), paint);
     surface.flush();
     const image = surface.makeImageSnapshot().makeNonTextureImage();

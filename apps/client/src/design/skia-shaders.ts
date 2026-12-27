@@ -1,4 +1,4 @@
-import { coatWith, easing, paper, partsOfCoat, settle, valueNames } from "./paint-shaders";
+import { coatWith, noise, paper, partsOfCoat, settle, valueNames } from "./paint-shaders";
 
 /** The most coats a painting can have here, since Skia's language needs to know it beforehand. The
  *  widest iPad's take about 60. */
@@ -22,14 +22,12 @@ float paperAt(vec2 pixel) {
 }
 `;
 
-const settled = settle.slice(settle.indexOf("vec4 settledAt"));
-
 /** Paints a whole painting in one pass: each pixel goes through all the coats, then settles into the
  *  paper. A picture of the coats in between would only have 8 bits a colour. */
 export const paintShader = `
 uniform float uSoaked, uOpacity, uCount, ${valueNames.join(", ")};
 uniform vec4 coats[${mostCoats * partsOfCoat.length}];
-${textures}${coatWith(given, passed)}${settled}
+${textures}${noise}${coatWith(given, passed)}${settle}
 vec4 main(vec2 pixel) {
   vec2 place = pixel * uPixel;
   vec3 taken = vec3(0.);
@@ -43,32 +41,22 @@ vec4 main(vec2 pixel) {
   return settledAt(taken, pixel) * uOpacity;
 }`;
 
-const corners = `
+const cornerOf = `
 uniform shader noise;
 uniform float uPoint, uIsDark;
 vec4 cornerOf(vec2 cell, float cells) {
   return noise.eval(mod(cell, cells) + .5);
 }
-${easing}
-vec4 repeating(vec2 p, float cells) {
-  vec2 cell = floor(p);
-  vec2 share = eased(p - cell);
-  vec4 above = mix(cornerOf(cell, cells), cornerOf(cell + vec2(1., 0.), cells), share.x);
-  vec4 below = mix(cornerOf(cell + vec2(0., 1.), cells), cornerOf(cell + 1., cells), share.x);
-  return mix(above, below, share.y);
-}
 `;
 
-const hills = paper.replace(/(repeating\([^;\n]*, \d+)\)/g, "$1.)");
-
 /** Makes a tile of the paper's hills and valleys, 256 points each way, that repeats. */
-export const paperShader = `${corners}${hills}
+export const paperShader = `${cornerOf}${paper}
 vec4 main(vec2 pixel) {
   return vec4(vec3(hillsAt(pixel * uPoint)), 1.);
 }`;
 
 /** Draws the same tile as the paper looks. */
-export const grainShader = `${corners}${hills}
+export const grainShader = `${cornerOf}${paper}
 vec4 main(vec2 pixel) {
   return grainAt(pixel * uPoint, uIsDark > 0.);
 }`;
