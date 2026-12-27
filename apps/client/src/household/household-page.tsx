@@ -9,6 +9,7 @@ import { DayListPage } from "../calendar/day-list-page";
 import { DayPage } from "../calendar/day-page";
 import { PhoneCalendar } from "../calendar/phone-calendar";
 import { TodayHours } from "../calendar/today-hours";
+import { hoursOfToday } from "../calendar/today-hours-at";
 import { useColumn } from "../frame/column";
 import { Facts, FactsButton } from "../frame/facts";
 import { useFrame } from "../frame/frame-context";
@@ -39,7 +40,6 @@ import { whenWords } from "./date-words";
 import { GoogleDescription } from "./google-description";
 import { useHousehold, useRead, useView } from "./household-context";
 import { hueOf, iconOfSpace, itemFacts, spaceName } from "./item-facts";
-import { hoursOfToday } from "./library";
 import { repeatWords } from "./repeat-words";
 import { TodayPage } from "./today-page";
 
