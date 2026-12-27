@@ -30,9 +30,8 @@ message Item {
   // When it is, or unset for no date. Never set on a space.
   When when = 7;
   // The rule it repeats by, as an iCalendar RRULE such as "FREQ=WEEKLY;BYDAY=TU", or empty when it
-  // doesn't. Something that repeats has a date, the first it's on, but for a Budget in the Budget. A
-  // task's moves on as it's ticked, and the dates its rule counts go down with it. A habit's never
-  // does.
+  // doesn't. What repeats has a date, the first it's on, but for a Budget in the Budget. A task's,
+  // and never a habit's, moves on as it's ticked, and the dates its rule counts go down with it.
   string repeat = 8;
   // Where a repeating task's next date comes from. Unspecified when it doesn't repeat.
   RepeatFrom repeat_from = 9;
@@ -219,8 +218,8 @@ message ItemTick {
   string today = 4;
 }
 
-// Unticks a task for an occurrence, or a habit for a day, whoever ticked it. A repeating task the tick moved on goes back
-// to where it was, unless its date was changed since.
+// Unticks a task for an occurrence, or a habit for a day, whoever ticked it. A repeating task the
+// tick moved on goes back to where it was, unless its date was changed since.
 message ItemUntick {
   string item_id = 1;
   string occurrence = 2;

@@ -42,8 +42,9 @@ export function typeOf(view: HouseholdView, { id, text }: Pick<On, "id" | "text"
   return linked !== null && view.item(linked) ? "link" : (kind as RowKind);
 }
 
-/** What the row someone is on can be, in the order the panel lists them. A habit is always one. An item that can't turn into
- *  text is a task or not, and so is one in a list of what's on a day, or on its own page. */
+/** What the row someone is on can be, in the order the panel lists them. A habit is always one. An
+ *  item that can't turn into text is a task or not, and so is one in a list of what's on a day, or
+ *  on its own page. */
 export function typesFor(
   view: HouseholdView,
   { id, isTitle, paper }: Pick<On, "id" | "isTitle" | "paper">,

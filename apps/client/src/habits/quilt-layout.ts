@@ -118,14 +118,12 @@ function outlineOf(corners: readonly Corner[], { left, top, side, corner }: Squa
     const before = corners.at(index - 1) ?? each;
     const after = corners[(index + 1) % corners.length] ?? each;
     const radius = rounded(corner);
-    return `${at(cutTowards(each, before))}A${radius} ${radius} 0 0 ${turn} ${at(cutTowards(each, after))}`;
+    return `${at(startOfRoundCorner(each, before))}A${radius} ${radius} 0 0 ${turn} ${at(startOfRoundCorner(each, after))}`;
   });
   return `M${parts.join("L")}Z`;
 }
 
-/** Where the round corner of the square starts, coming from another corner of the piece along the
- *  square's edge or across it. */
-function cutTowards([x, y]: Corner, [toX, toY]: Corner): Corner {
+function startOfRoundCorner([x, y]: Corner, [toX, toY]: Corner): Corner {
   const across = x !== toX && y !== toY;
   const by = across ? sizes.corner * (1 - Math.SQRT1_2) : sizes.corner;
   return [x === toX ? x : x + (x === 0 ? by : -by), y === toY ? y : y + (y === 0 ? by : -by)];

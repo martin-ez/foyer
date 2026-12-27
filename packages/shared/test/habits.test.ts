@@ -1,10 +1,8 @@
 import { addDays, habitCount, habitDepths, mondayOf, quiltPieces } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
 
-/** A Thursday. */
 const today = "2026-12-24";
 
-/** The days this many days before today. */
 const ago = (...days: number[]) => days.map((day) => addDays(today, -day));
 const daysFrom = (first: number, last: number) =>
   Array.from({ length: first - last + 1 }, (_, index) => first - index);

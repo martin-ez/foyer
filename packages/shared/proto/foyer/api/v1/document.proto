@@ -21,8 +21,8 @@ message Item {
   bool archived = 5;
   // Whether it's a task, which can be ticked.
   bool task = 6;
-  // Its tick, once the task is done on the date that `when` gives, or a habit on the day asked for, or
-  // else today.
+  // Its tick, once the task is done on the date that `when` gives, or a habit on the day asked for,
+  // or else today.
   Tick done = 7;
   // Whether it's a task still to do whose date has passed.
   bool late = 8;

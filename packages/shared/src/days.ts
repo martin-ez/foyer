@@ -38,8 +38,8 @@ export type DatedItem = OccurrenceValue & {
   /** The occurrence a tick on it is for, or for a habit, the day, and the tick it has. */
   ticksFor: string;
   tick: Tick | null;
-  /** Whether it's a later date of something that repeats than the one it's on now, or of a habit, than
-   *  today. */
+  /** Whether it's a later date of something that repeats than the one it's on now, or of a habit,
+   *  than today. */
   isToCome: boolean;
   /** Where a calendar has it: at an hour, across several days, among the tasks of a day, or by its
    *  name on that day. */
@@ -85,9 +85,8 @@ export function holdsOn<Dated extends Pick<DatedItem, "first" | "last" | "place"
 }
 
 /** What's on Today, in order: late tasks, the oldest first, then what starts today at a time, then
- *  the other tasks and what isn't one, both by space. A task ticked today stays in its place, and
- *  one that repeats is there once, however many of its dates went by. A habit goes with the tasks, and
- *  is never late. */
+ *  the other tasks, with the habits, and what isn't one, both by space. A task ticked today stays in
+ *  its place, and one that repeats is there once, however many of its dates went by. */
 export function onToday(household: DatedHousehold, clock: Clock): DatedItem[] {
   const rank = spaceRank(household);
   const { today } = clock;

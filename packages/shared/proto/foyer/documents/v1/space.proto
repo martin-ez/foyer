@@ -21,8 +21,8 @@ message Space {
   bool show_done = 7;
 }
 
-// What a space is. The Inbox, the Budget and Habits have fixed rules: none is renamed, shared, archived
-// or made by a device.
+// What a space is. The Inbox, the Budget and Habits have fixed rules: none is renamed, shared,
+// archived or made by a device.
 enum SpaceKind {
   SPACE_KIND_UNSPECIFIED = 0;
   // A space someone made.

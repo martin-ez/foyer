@@ -150,6 +150,20 @@ describe("deleting a habit", () => {
     expect(device.found(read)?.when?.starts).toBe(today);
   });
 
+  it("takes away everything on its page, also what isn't one of its rows", () => {
+    const read = habit("Read", today);
+    const itemId = newId();
+    const club = { itemId, parentId: read, title: "Book club", when: { starts: today } };
+    device.make(change({ case: "itemCreate", value: club }));
+    expect(device.view.rowsIn(read)).toEqual([]);
+
+    device.editor.moves.delete([read], { from: paper });
+
+    expect(device.found(itemId)).toBeUndefined();
+    undo();
+    expect(device.found(itemId)?.title).toBe("Book club");
+  });
+
   it("leaves nothing of one that was never done", () => {
     const read = habit("Read");
     device.editor.moves.delete([read]);

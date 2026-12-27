@@ -22,8 +22,8 @@ import { madeUpBudget } from "./budget";
 import { madeUpHabits } from "./habits";
 import { contents, done, type Item, items, type Line, onCalendar, spaces, today } from "./pages";
 
-/** The changes that add the made-up spaces, pages, plan and habits to a household, as groups to make one
- *  after another. The pages' days are as far from today as on the pages they're from. */
+/** The changes that add the made-up spaces, pages, plan and habits to a household, as groups to
+ *  make one after another. The pages' days are as far from today as on the pages they're from. */
 export function madeUpChanges(
   {
     inboxId,

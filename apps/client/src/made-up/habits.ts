@@ -10,49 +10,61 @@ import {
 } from "@foyer/shared";
 import type { ItemIcon } from "../design/item-icons";
 
-/** A made-up habit: how many days ago it was started and how often it was done from then on, or on
- *  which days of the week, with 0 for Monday. `row` is how many days in a row were done up to today,
- *  and `missed` how many went by before those. */
 type Habit = {
   name: string;
   colour: SpaceColour;
   icon: ItemIcon;
-  began: number;
-  share: number;
-  weekdays?: readonly number[];
-  row?: number;
-  missed?: number;
+  startedDaysAgo: number;
+  shareDone: number;
+  onWeekdays?: readonly number[];
+  lastInARow?: number;
+  missedBefore?: number;
   isToday?: boolean;
   isDeleted?: boolean;
 };
 
 const habits: readonly Habit[] = [
-  { name: "Read", colour: "slate", icon: "book-open", began: 340, share: 0.9, row: 6, missed: 17 },
+  {
+    name: "Read",
+    colour: "slate",
+    icon: "book-open",
+    startedDaysAgo: 340,
+    shareDone: 0.9,
+    lastInARow: 6,
+    missedBefore: 17,
+  },
   {
     name: "Stretch",
     colour: "terracotta",
     icon: "sunrise",
-    began: 210,
-    share: 0.93,
-    row: 65,
+    startedDaysAgo: 210,
+    shareDone: 0.93,
+    lastInARow: 65,
     isToday: true,
   },
   {
     name: "Go for a run",
     colour: "sage",
     icon: "footprints",
-    began: 280,
-    share: 1,
-    weekdays: [0, 2, 5],
+    startedDaysAgo: 280,
+    shareDone: 1,
+    onWeekdays: [0, 2, 5],
   },
-  { name: "Guitar", colour: "ochre", icon: "guitar", began: 150, share: 0.8, missed: 9 },
+  {
+    name: "Guitar",
+    colour: "ochre",
+    icon: "guitar",
+    startedDaysAgo: 150,
+    shareDone: 0.8,
+    missedBefore: 9,
+  },
   {
     name: "Cold shower",
     colour: "teal",
     icon: "droplets",
-    began: 190,
-    share: 0.82,
-    missed: 41,
+    startedDaysAgo: 190,
+    shareDone: 0.82,
+    missedBefore: 41,
     isDeleted: true,
   },
 ];
@@ -76,18 +88,25 @@ export function madeUpHabits(habitsId: string, today: string): ChangeValue[][] {
 }
 
 function daysOf(
-  { began, share, weekdays, row = 0, missed = 0, isToday = false }: Habit,
+  {
+    startedDaysAgo,
+    shareDone,
+    onWeekdays,
+    lastInARow = 0,
+    missedBefore = 0,
+    isToday = false,
+  }: Habit,
   today: string,
   chance: () => number,
 ): string[] {
   const days: string[] = [];
   let wasDone = true;
-  for (let ago = began; ago > 0; ago -= 1) {
+  for (let ago = startedDaysAgo; ago > 0; ago -= 1) {
     const day = addDays(today, -ago);
-    const isUsual: boolean = chance() < (wasDone ? share : 0.55);
-    wasDone = weekdays
-      ? weekdays.some((weekday) => addDays(mondayOf(day), weekday) === day)
-      : ago <= row || (ago > row + missed && isUsual);
+    const isUsual: boolean = chance() < (wasDone ? shareDone : 0.55);
+    wasDone = onWeekdays
+      ? onWeekdays.some((weekday) => addDays(mondayOf(day), weekday) === day)
+      : ago <= lastInARow || (ago > lastInARow + missedBefore && isUsual);
     if (wasDone) days.push(day);
   }
   return isToday ? [...days, today] : days;

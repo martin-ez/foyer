@@ -31,8 +31,8 @@ export const quiltPiecesLimit = 8;
 export function habitCount(days: Iterable<string>, today: string): HabitCount {
   const done = numbersOf(days, today);
   const last = dayNumber(today);
-  const inDays = countsIn(done, last);
-  const inWeeks = countsIn(new Set([...done].map(weekOf)), weekOf(last));
+  const inDays = countsUpToNow(done, last);
+  const inWeeks = countsUpToNow(new Set([...done].map(weekOf)), weekOf(last));
   const [daysNow, weeksNow] = [inDays.at(-1) ?? 0, inWeeks.at(-1) ?? 0];
   const unit = daysNow > weeksNow ? "days" : "weeks";
   const [counts, number] = unit === "days" ? [inDays, daysNow] : [inWeeks, weeksNow];
@@ -55,7 +55,7 @@ export function habitDepths(days: Iterable<string>, today: string): Map<string, 
   for (const day of [...numbersOf(days, today)].sort((one, other) => one - other)) {
     const missed: number = before === null ? 0 : day - before - 1;
     depth = Math.min(deepest, Math.max(0, depth - missed * paler) + 1);
-    depths.set(addDays(epoch, day), depth / deepest);
+    depths.set(addDays(firstMonday, day), depth / deepest);
     before = day;
   }
   return depths;
@@ -85,11 +85,10 @@ export function quiltPieces(day: string, habits: number): QuiltPiece[] {
 
 /** The Monday a day's week starts on. */
 export function mondayOf(day: string): string {
-  return addDays(epoch, weekOf(dayNumber(day)) * 7);
+  return addDays(firstMonday, weekOf(dayNumber(day)) * 7);
 }
 
-/** A Monday, from which days and weeks are counted. */
-const epoch = "1970-01-05";
+const firstMonday = "1970-01-05";
 
 const deepest = 12;
 const paler = 0.4;
@@ -151,8 +150,7 @@ const diamonds: readonly Corners[][] = [
   ],
 ];
 
-/** Every count there has been, the one that goes on now last, which is 0 once two were missed. */
-function countsIn(done: ReadonlySet<number>, last: number): number[] {
+function countsUpToNow(done: ReadonlySet<number>, last: number): number[] {
   if (done.size === 0) return [0];
   const counts: number[] = [];
   let [count, before] = [0, Math.min(...done)];
@@ -181,7 +179,7 @@ function numbersOf(days: Iterable<string>, today: string): Set<number> {
 }
 
 function dayNumber(day: string): number {
-  return daysBetween(epoch, day);
+  return daysBetween(firstMonday, day);
 }
 
 function weekOf(number: number): number {

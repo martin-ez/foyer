@@ -218,8 +218,8 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return ticks;
   }
 
-  /** The tick a task has for now, or a habit for today, or null while it's still to do, or for anything
-   *  else. */
+  /** The tick a task has for now, or a habit for today, or null while it's still to do, or for
+   *  anything else. */
   tickNow(item: Item): Tick | null {
     if (!canBeTicked(item) || this.ticksOf(item.id).length === 0) return null;
     const now = item.habit ? this.clock.today : this.occurrenceOf(item);

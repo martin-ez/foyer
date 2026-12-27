@@ -118,10 +118,9 @@ export function holdsOf(
   };
 }
 
-/** Whether an item turns back into a line of text once a person leaves it: it isn't a task, a space
- *  or a budget item, has no date, icon or description from Google, and holds nothing. A habit never
- *  turns into text, and only goes, without a title. A device can't see every link to it, so only the
- *  household knows for sure. */
+/** Whether an item turns back into a line of text once a person leaves it, or for a habit without a
+ *  title, goes: it isn't a task, a space or a budget item, has no date, icon or description from
+ *  Google, and holds nothing. Only the household sees every link to it, and knows for sure. */
 export function turnsIntoText(
   item: Pick<
     Item,

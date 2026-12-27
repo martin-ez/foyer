@@ -356,6 +356,29 @@ describe("a habit with a time in Google Calendar", () => {
     ]);
   });
 
+  it("becomes two habits, alike, when it's changed there from one of its dates on", async () => {
+    const { calendarId } = mine;
+    const series = mine.event("Read");
+    const later = fakeGoogle.addEvent(calendarId, {
+      summary: "Read early",
+      start: { dateTime: "2054-12-28T08:00:00Z", timeZone: "Europe/Madrid" },
+      end: { dateTime: "2054-12-28T08:30:00Z", timeZone: "Europe/Madrid" },
+      recurrence: ["RRULE:FREQ=DAILY"],
+    });
+    const events = fakeGoogle.calendars.get(calendarId)?.events;
+    events?.delete(later.id);
+    later.id = `${series.id}_R20541228T210000`;
+    events?.set(later.id, later);
+    await mine.change(series.id, { recurrence: ["RRULE:FREQ=DAILY;UNTIL=20541227T225959Z"] });
+
+    await alex.sync();
+    const found = alex.rowsOf(habits).map((id) => alex.items.get(id));
+    expect(found.map((item) => [item?.title, item?.habit?.colour, item?.task])).toEqual([
+      ["Read", "moss", false],
+      ["Read early", "moss", false],
+    ]);
+  });
+
   it("leaves Google once it's deleted", async () => {
     await does(tick(read, today), end(read));
 

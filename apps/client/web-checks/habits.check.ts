@@ -62,7 +62,12 @@ test("a habit gets another colour and icon from its menu", async ({ page }, test
   await menuOf(page).click();
   await expect(page.getByRole("button", { name: "Colour: Plum" })).toBeVisible();
   await page.getByRole("button", { name: "Icon", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Find an icon" })).toBeVisible();
+  const icon = page.getByRole("dialog", { name: "Icon" }).getByRole("radio", { name: "Guitar" });
+  await page.getByRole("textbox", { name: "Find an icon" }).fill("guitar");
+  await icon.first().click();
+  await menuOf(page).click();
+  await page.getByRole("button", { name: "Icon", exact: true }).click();
+  await expect(icon.first()).toBeChecked();
 });
 
 test("a habit with a date is in Today, where a tick is the same as in Habits", async ({
@@ -74,7 +79,8 @@ test("a habit with a date is in Today, where a tick is the same as in Habits", a
   await page.getByRole("tab", { name: /^Repeats/ }).click();
   await page.getByRole("radio", { name: "Every day", exact: true }).click();
   await stopTyping(page);
-  await wayBackFrom(page, "Read", "Habits").click();
+  await pageOf(page, "Read").getByRole("button", { name: "Habits", exact: true }).click();
+  await expect(titleOf(page, "Read")).toBeHidden();
   await goTo(page, "Today");
   const ring = page.getByRole("button", { name: "Tick Read" });
   await ring.scrollIntoViewIfNeeded();

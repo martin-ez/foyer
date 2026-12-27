@@ -15,10 +15,9 @@ import { clipped } from "./views";
 
 const { row, count, uneven, startsAside, startsAt, strength, mixed } = watercolour.habit;
 
-/** The watercolour of a habit once it's ticked, as tall as the view it's in, whose shapes its `id`
- *  decides. It comes in from the right of a `row`, whose end `fades` where the page goes on past it,
- *  and from the left behind the `count` on its page. The higher its `reach`, from 0 to 1, the
- *  further it goes. There's none while that's null. */
+/** The watercolour of a ticked habit, as tall as the view it's in: from the right of a `row`, whose
+ *  end `fades` where the page goes on past it, or from the left behind the `count` on its page. The
+ *  higher its `reach`, from 0 to 1, the further it goes, and there's none while that's null. */
 export function HabitPaint({
   id,
   hue,
@@ -65,7 +64,11 @@ export function HabitPaint({
           style={[styles.laid, on === "row" ? styles.right : styles.left, { width: wide }]}
         >
           <View style={[StyleSheet.absoluteFill, clipped, cut]}>
-            <PaintedView painting={painting} mix={ownMix} style={turned(on, wide, room.height)} />
+            <PaintedView
+              painting={painting}
+              mix={ownMix}
+              style={withDeepestAtTheSide(on, wide, room.height)}
+            />
           </View>
         </MovedView>
       ) : null}
@@ -92,9 +95,7 @@ function mixAt(mix: PaintValue, reach: number): PaintValue {
   return { ...mix, ...mixed, strength: Math.min(1, usual * asMixed) };
 }
 
-/** The place of a painting, whose paint is deepest along its top, with its top at the side of what's
- *  `wide` and `tall` that it comes in from. */
-function turned(on: "row" | "count", wide: number, tall: number): ViewStyle {
+function withDeepestAtTheSide(on: "row" | "count", wide: number, tall: number): ViewStyle {
   return {
     position: "absolute",
     left: (wide - tall) / 2,

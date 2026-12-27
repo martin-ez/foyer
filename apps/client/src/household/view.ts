@@ -80,6 +80,12 @@ export class HouseholdView implements DatedHousehold {
     return rows;
   }
 
+  /** The ids of everything in an item's document, also of what isn't one of its rows. */
+  idsInside(itemId: string): string[] {
+    const { items, lines } = this.#inside.get(itemId) ?? { items: [], lines: [] };
+    return [...items, ...lines].map(({ id }) => id);
+  }
+
   /** The ids of the documents that link to an item, of those the member sees. */
   mentionsOf(itemId: string): readonly string[] {
     const known = this.#mentions.get(itemId);

@@ -5,8 +5,7 @@ import type { HouseholdView } from "../household/view";
 export function deletesOf(view: HouseholdView, id: string): ChangeValue[] {
   const item = view.item(id);
   if (!item?.habit) return [change({ case: "delete", value: { id } })];
-  const inside = view.rowsIn(id).map((row) => row.id);
-  return deleteHabit(item, { isTicked: wasEverDone(view, id), inside });
+  return deleteHabit(item, { isTicked: wasEverDone(view, id), inside: view.idsInside(id) });
 }
 
 /** What deleting something also says of the days it was done: that they stay in the quilt, or for a

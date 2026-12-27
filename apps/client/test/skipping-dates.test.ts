@@ -45,6 +45,9 @@ type Values = {
   repeat?: string;
   repeatFrom?: RepeatFrom;
   task?: boolean;
+  parentId?: string;
+  position?: string;
+  habit?: { colour: string };
 };
 
 const on = (starts: string, ends = "") => ({ starts, ends, timeZone: "" });
@@ -136,6 +139,27 @@ describe("deleting a line chosen on Today that repeats", () => {
     take("Undo");
     expect(listed()).toEqual(["Water the plants"]);
     expect(device.view.ticksOf(plants)).toMatchObject([{ occurrence: today }]);
+  });
+});
+
+describe("deleting a habit chosen on Today", () => {
+  it("takes away only today's date, and keeps the days it was done once they're all deleted", () => {
+    const place = { parentId: device.habits, position: "a0" };
+    const read = add("Read", { ...daily, ...place, task: false, habit: { colour: "moss" } });
+    device.editor.tick(read, today, true);
+
+    deleteChosen(list, read);
+
+    expect(said()).toBe("“Read” is off today, just this once");
+    expect(listed()).toEqual([]);
+    expect(device.view.ticksOf(read)).toMatchObject([{ occurrence: today }]);
+    take("Delete them all");
+    expect(said()).toBe("“Read” is deleted. Its days stay in the quilt");
+    expect(device.found(read)?.habit?.endedAt).toBeDefined();
+    expect(daysOf(read)).toEqual([]);
+    expect(device.view.ticksOf(read)).toMatchObject([{ occurrence: today }]);
+    take("Undo");
+    expect(listed()).toEqual(["Read"]);
   });
 });
 
