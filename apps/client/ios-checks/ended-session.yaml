@@ -1,0 +1,37 @@
+appId: io.github.martin-ez.foyer
+name: The app asks to sign in once the session ends, and then sends what it hadn't sent
+onFlowComplete:
+  - runScript:
+      file: steps/take-offline.js
+      env:
+        SECONDS: 0
+---
+- runFlow: steps/open-with-pages.yaml
+- runScript:
+    file: steps/take-offline.js
+    env:
+      SECONDS: 600
+- extendedWaitUntil:
+    visible: Offline
+    timeout: 15000
+- tapOn: Tick Order the goose
+- assertVisible: Untick Order the goose
+- runScript: steps/end-sessions.js
+- runScript:
+    file: steps/take-offline.js
+    env:
+      SECONDS: 0
+- extendedWaitUntil:
+    label: Wait for the next try to connect, within half a minute
+    visible: Sign in without Google
+    timeout: 60000
+- assertNotVisible: Settings
+- takeScreenshot: session-ended-ipad
+- tapOn: Sign in without Google
+- extendedWaitUntil:
+    visible: Untick Order the goose
+    timeout: 60000
+- assertNotVisible: Offline
+- waitForAnimationToEnd
+- tapOn: Untick Order the goose
+- assertVisible: Tick Order the goose
