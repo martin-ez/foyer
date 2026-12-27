@@ -1,5 +1,5 @@
-import { type ReactNode, use, useLayoutEffect, useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { type ReactNode, use, useCallback, useLayoutEffect, useRef } from "react";
+import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
@@ -16,7 +16,7 @@ import { useColumn } from "./column";
 import { PageTrailContext, useFrame } from "./frame-context";
 import { NamesAbove } from "./names-above";
 import { OfflineSign } from "./offline-sign";
-import { PagePartsContext, usePart } from "./parts";
+import { PagePartsContext, useFading, usePart } from "./parts";
 import { type Store, useStore } from "./store";
 
 const arriving = { opacity: track(0, 1) };
@@ -44,6 +44,19 @@ export function Bar({
   const isBeside = column !== null && !column.isWhole;
   const parts = use(PagePartsContext);
   const { edges, grow, sizes } = useDesign();
+  const fading = useFading();
+  const bar = useCallback(
+    (view: HostInstance | null) => {
+      if (!view) return;
+      parts.bar = elementOf(view);
+      const fadesNoMore = fading(view);
+      return () => {
+        parts.bar = null;
+        fadesNoMore?.();
+      };
+    },
+    [parts, fading],
+  );
   const behindBar = usePart(parts, "behindBar");
   const barEnd = usePart(parts, "barEnd");
   const height = edges.top + sizes.bar;
@@ -55,9 +68,7 @@ export function Bar({
   useLayoutEffect(() => title.to(gone ? 1 : 0, paces.bar), [title, gone]);
   return (
     <View
-      ref={(view) => {
-        parts.bar = view && elementOf(view);
-      }}
+      ref={bar}
       style={[
         styles.bar,
         { height },
