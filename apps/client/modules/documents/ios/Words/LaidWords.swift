@@ -1,7 +1,7 @@
 import UIKit
 
-/// Words laid out as React Native draws them, to find a place among them. It needs no view, so it
-/// works on any thread.
+/// Words laid out as React Native draws them, to find a place among them or how wide their lines are.
+/// It needs no view, so it works on any thread.
 struct LaidWords {
   private let storage: NSTextStorage
   private let manager = NSLayoutManager()
@@ -27,6 +27,14 @@ struct LaidWords {
     let letter = (storage.string as NSString).rangeOfComposedCharacterSequence(at: at)
     guard past > 0.5 else { return letter.location }
     return isLastOfLine(letter) ? letter.location : NSMaxRange(letter)
+  }
+
+  func lineWidths() -> [Double] {
+    var widths: [Double] = []
+    manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) {
+      _, used, _, _, _ in widths.append(used.width)
+    }
+    return widths
   }
 
   /// Where the caret is before the character at `place`, as tall as its line.

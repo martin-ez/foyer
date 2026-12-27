@@ -1,4 +1,4 @@
-// Deletes the tasks that add-above.js added, and disconnects the app it added them as.
+// Deletes what add-above.js and add-page.js added, and disconnects the app they added it as.
 const { key, ids } = output.added;
 for (const [method, data] of [
   ["ItemService/Delete", { ids }],

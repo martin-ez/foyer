@@ -31,10 +31,10 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
   var colour: UIColor?
   var label = ""
   var isTitle = false
-  /// The keys that go through the list that's open.
+  /// The keys of a keyboard that go through the list that's open.
   var listKeys: [String] = []
 
-  private var field: TypedWords?
+  private(set) var field: TypedWords?
   private var told = ""
   private var toldChosen = NSRange()
   private var count = 0
@@ -107,26 +107,6 @@ final class WritingField: ExpoView, UITextViewDelegate, TypedWordsOwner {
     case .key(let key):
       press(key)
     }
-  }
-
-  /// Whether a key does something here that only the app can do.
-  func takes(_ key: KeyPress) -> Bool {
-    guard let field, key.held.isEmpty else { return false }
-    if listKeys.contains(key.name) { return true }
-    guard field.selectedRange.length == 0, field.markedTextRange == nil else { return false }
-    switch key.name {
-    case "ArrowUp": return field.isInLine(.up)
-    case "ArrowDown": return field.isInLine(.down)
-    default: return false
-    }
-  }
-
-  /// Takes the correction iPadOS offers for the last word, as a Space would, before a key can take
-  /// the caret somewhere else.
-  func takeCorrection() {
-    guard let field, !HeldTyping.shared.isWaiting else { return }
-    field.inputDelegate?.selectionWillChange(field)
-    field.inputDelegate?.selectionDidChange(field)
   }
 
   /// Tells the app of a key, and keeps what's typed until it has answered.
