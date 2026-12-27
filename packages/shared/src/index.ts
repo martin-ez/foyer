@@ -71,6 +71,7 @@ export {
 } from "./dating";
 export {
   type Clock,
+  canBeTicked,
   comingUp,
   type DatedHousehold,
   type DatedItem,

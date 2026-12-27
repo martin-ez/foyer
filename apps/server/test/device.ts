@@ -127,8 +127,8 @@ export class Device {
     return fromBinary(PullReplySchema, await this.store.pull(this.memberId, pull));
   }
 
-  /** The id of the member's Inbox, of the Budget, or of a space by its name. */
-  space(named: SpaceKind.INBOX | SpaceKind.BUDGET | string): string {
+  /** The id of the member's Inbox or Habits, of the Budget, or of a space by its name. */
+  space(named: SpaceKind.INBOX | SpaceKind.HABITS | SpaceKind.BUDGET | string): string {
     const found = [...this.items.values()].find(({ title, space }) =>
       typeof named === "string" ? space && title === named : space?.kind === named,
     );

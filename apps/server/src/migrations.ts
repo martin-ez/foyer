@@ -550,6 +550,40 @@ export const migrations: readonly Migration[] = [
       );
     }
   },
+
+  (sql) => {
+    sql.exec(`
+      CREATE TABLE habits (
+        item_id TEXT PRIMARY KEY,
+        colour TEXT NOT NULL,
+        ended_at INTEGER
+      );
+      CREATE UNIQUE INDEX one_habits_each ON spaces (owner_id) WHERE kind = ${SpaceKind.HABITS};
+      UPDATE household SET last_seq = last_seq + 1`);
+    const inboxes = sql
+      .exec<{ owner_id: string; created_at: number }>(
+        `SELECT spaces.owner_id, items.created_at FROM spaces JOIN items ON items.id = spaces.item_id
+         WHERE spaces.kind = ${SpaceKind.INBOX} AND spaces.owner_id NOT IN
+           (SELECT owner_id FROM spaces WHERE kind = ${SpaceKind.HABITS})`,
+      )
+      .toArray();
+    for (const { owner_id, created_at } of inboxes) {
+      const id = newId();
+      sql.exec(
+        `INSERT INTO items (id, space_id, position, title, created_by, created_at, seq)
+         SELECT ?1, ?1, '', '', ?2, ?3, last_seq FROM household`,
+        id,
+        owner_id,
+        created_at,
+      );
+      sql.exec(
+        "INSERT INTO spaces (item_id, kind, owner_id, shared, colour) VALUES (?, ?, ?, 0, '')",
+        id,
+        SpaceKind.HABITS,
+        owner_id,
+      );
+    }
+  },
 ];
 
 function zoneAtHome(sql: SqlStorage): string | null {

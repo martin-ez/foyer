@@ -269,7 +269,7 @@ function spaceRank(household: DatedHousehold): (item: Item) => number {
   };
 }
 
-function canBeTicked(item: Item): boolean {
+export function canBeTicked(item: Item): boolean {
   return item.task || item.habit !== undefined;
 }
 

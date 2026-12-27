@@ -5,6 +5,8 @@ import { type Act, inJson, refuse, waitFor, wins } from "./act";
 import { keepLinkedItems } from "./lines";
 import {
   type Audience,
+  isHabit,
+  isHabits,
   itemFor,
   lineFor,
   markGone,
@@ -37,6 +39,8 @@ export function move(act: Act, change: Move): void {
   if (isInside(act.sql, parent.id, row.id)) refuse(insideItself);
   const inBudget = [row, parent].some(({ space_kind }) => space_kind === SpaceKind.BUDGET);
   if (inBudget && parent.id !== row.parent_id) refuse(refusals.inBudget);
+  const inHabits = isHabits(parent) || (table === "items" && isHabit(row));
+  if (inHabits && parent.id !== row.parent_id) refuse(refusals.inHabits);
 
   const setAt = setAtOf(row);
   if (!wins(act, setAt, "place")) return;
@@ -124,7 +128,14 @@ export function erase(sql: SqlStorage, now: number): void {
     );
   }
   const erased = "SELECT id FROM items WHERE deleted_at <= ?";
-  for (const table of ["ticks", "last_ticks", "occurrences", "budget_items", "debt_statements"]) {
+  for (const table of [
+    "ticks",
+    "last_ticks",
+    "occurrences",
+    "budget_items",
+    "debt_statements",
+    "habits",
+  ]) {
     sql.exec(`DELETE FROM ${table} WHERE item_id IN (${erased})`, before);
   }
   sql.exec("DELETE FROM items WHERE deleted_at <= ?", before);

@@ -21,10 +21,10 @@ import { type Act, finds, first, insert, refuse, refuseFor, type SetAt, update, 
 import { currencyOfLanguages } from "./currency";
 import { itemFor, markGone, refuseUsedId, type StoredItem, setAtOf, write } from "./things";
 
-const fixedRules = "The Inbox and the Budget can't change like other spaces.";
+const fixedRules = "The Inbox, the Budget and Habits can't change like other spaces.";
 
-/** Adds a member who joined, with a colour and their Inbox. Does nothing but take their name for one
- *  who's here already. */
+/** Adds a member who joined, with a colour, their Inbox and their Habits. Does nothing but take their
+ *  name for one who's here already. */
 export function join(sql: SqlStorage, member: { id: string; name: string }, now: number): void {
   const known = first<{ name: string }>(sql, "SELECT name FROM members WHERE id = ?", member.id);
   if (known?.name === member.name) return;
@@ -39,7 +39,9 @@ export function join(sql: SqlStorage, member: { id: string; name: string }, now:
 
   const heldElsewhere = new Set<string>();
   const act = { sql, memberId: member.id, at: now, changeId: newId(), now, seq, heldElsewhere };
-  addSpace(act, newId(), { kind: SpaceKind.INBOX, name: "", colour: "" });
+  for (const kind of [SpaceKind.INBOX, SpaceKind.HABITS]) {
+    addSpace(act, newId(), { kind, name: "", colour: "" });
+  }
 }
 
 /** Sets the household's currency from the languages a member's sign-in or device asked for, unless
@@ -116,7 +118,7 @@ export function setShared(act: Act, change: SpaceSetShared): void {
   }
 }
 
-/** Changes a space's colour. The Inbox has none, and the Budget is always ochre. */
+/** Changes a space's colour. The Inbox and Habits have none, and the Budget is always ochre. */
 export function setColour(act: Act, change: SpaceSetColour): void {
   refuseNotColour(change.colour);
   const space = spaceFor(act, change.spaceId);
@@ -232,11 +234,12 @@ function setValue(
   return true;
 }
 
-/** Refuses the Inbox and the Budget, whose rules are fixed. */
+/** Refuses the Inbox, the Budget and Habits, whose rules are fixed. */
 export function refuseFixed(space: StoredItem): void {
   if (space.space_kind !== SpaceKind.ORDINARY) refuse(fixedRules);
 }
 
-function refuseNotColour(colour: string): void {
+/** Refuses a colour that isn't in the palette. */
+export function refuseNotColour(colour: string): void {
   if (!isSpaceColour(colour)) refuse("There's no such colour.");
 }

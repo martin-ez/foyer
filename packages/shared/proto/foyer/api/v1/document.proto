@@ -10,7 +10,8 @@ import "google/protobuf/timestamp.proto";
 message Item {
   // A UUID version 7.
   string id = 1;
-  // Its title, as plain text, or empty when it has none. The Inbox and the Budget go by those names.
+  // Its title, as plain text, or empty when it has none. The Inbox, Habits and the Budget go by those
+  // names.
   string title = 2;
   // What it's in, from its space down to the item that holds it. Empty for a space.
   repeated Place in = 3;
@@ -20,7 +21,8 @@ message Item {
   bool archived = 5;
   // Whether it's a task, which can be ticked.
   bool task = 6;
-  // Its tick, once the task is done on the date that `when` gives.
+  // Its tick, once the task is done on the date that `when` gives, or a habit on the day asked for, or
+  // else today.
   Tick done = 7;
   // Whether it's a task still to do whose date has passed.
   bool late = 8;
@@ -43,6 +45,31 @@ message Item {
   // The name of whoever is writing in its title now, or empty. Until they stop, its title can't
   // change, and what it says may be only half of it.
   string writer = 16;
+  // What only a habit has.
+  Habit habit = 17;
+}
+
+// What only a habit has, which can be ticked every day and is never late.
+message Habit {
+  // The name of its colour, such as "sage".
+  string colour = 1;
+  // How many days or weeks in a row it was done, whichever is more, as `unit` says, or 0 under 2 and
+  // once it's deleted. One missed day or week is let go, and today and this week are never missed.
+  int32 in_a_row = 2;
+  HabitUnit unit = 3;
+  // How many days it was done in all.
+  int32 times = 4;
+  // The day it was deleted, such as "2026-11-30", or empty. The days it was done are kept.
+  string deleted_on = 5;
+}
+
+// What a habit's number counts.
+enum HabitUnit {
+  HABIT_UNIT_UNSPECIFIED = 0;
+  // Days.
+  HABIT_UNIT_DAYS = 1;
+  // Weeks with at least one day done.
+  HABIT_UNIT_WEEKS = 2;
 }
 
 // An item that something is in.
@@ -84,7 +111,8 @@ message Repeat {
 // What only a space has.
 message Space {
   SpaceKind kind = 1;
-  // The name of its colour, such as "sage". Always "ochre" for the Budget, and empty for the Inbox.
+  // The name of its colour, such as "sage". Always "ochre" for the Budget, and empty for the Inbox
+  // and Habits.
   string colour = 2;
   // Whether its document leaves out the tasks that are done.
   bool hides_done = 3;
@@ -99,6 +127,8 @@ enum SpaceKind {
   SPACE_KIND_INBOX = 2;
   // What the household earns, spends and owes, which BudgetService reads.
   SPACE_KIND_BUDGET = 3;
+  // The member's habits, which HabitService lists. Only they see it.
+  SPACE_KIND_HABITS = 4;
 }
 
 // What only something in the Budget has. Its item's `when` is when it's next due. Amounts are in the

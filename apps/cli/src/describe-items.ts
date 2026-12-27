@@ -1,6 +1,7 @@
 import type {
   BudgetItemJson,
   DocumentJson,
+  HabitJson,
   ItemJson,
   LineJson,
   PlaceJson,
@@ -23,10 +24,11 @@ export function detailed(...details: (string | false | undefined)[]): string {
   return details.filter(Boolean).join(" · ");
 }
 
-/** An item as Markdown shows it: a box for a task, ticked once it's done, or a mark for anything
- *  else that opens. */
-export function itemMark({ task, done, title }: ItemJson): string {
-  return `${task ? `- [${done ? "x" : " "}]` : "▸"} ${title || noName}`;
+/** An item as Markdown shows it: a box for a task or a habit, ticked once it's done, or a mark for
+ *  anything else that opens, as a deleted habit does. */
+export function itemMark({ task, habit, done, title }: ItemJson): string {
+  const isTicked = task || (habit && !habit.deletedOn);
+  return `${isTicked ? `- [${done ? "x" : " "}]` : "▸"} ${title || noName}`;
 }
 
 /** An item where it's away from what it's in: also with where that is, and whether only the member
@@ -51,15 +53,28 @@ export function placeOf({ in: places = [] }: ItemJson): string {
 }
 
 /** What to know about an item besides when it is and where. */
-export function stateOf({ late, done, repeat, budget, holdsMore, writer }: ItemJson): string[] {
+export function stateOf(item: ItemJson): string[] {
+  const { late, done, repeat, budget, habit, holdsMore, writer } = item;
   return [
     late ? "late" : "",
-    done ? `done by ${done.by}` : "",
+    done && !habit ? `done by ${done.by}` : "",
+    habit ? inARowWords(habit) : "",
+    habit?.deletedOn ? `deleted on ${habit.deletedOn}` : "",
     repeat?.words && !budget ? `repeats ${repeat.words}` : "",
     budget ? costOf(budget, repeat?.words) : "",
     holdsMore ? "holds more" : "",
     writingWords(writer),
   ];
+}
+
+/** A habit in a list of them: how long it's kept up, how many times it was done, and its colour. */
+export function habitWords(item: ItemJson): string {
+  const { times, colour } = item.habit ?? {};
+  const when = item.when && whenWords(item.when);
+  return besideId(
+    item.id,
+    detailed(itemMark(item), when, ...stateOf(item), timesWords(times), colour),
+  );
 }
 
 /** An item where it's away from what it's in, once it was added or changed: also with its icon. */
@@ -121,7 +136,7 @@ const unknownLine =
 
 function headOf(item: ItemJson): string {
   const { id, title, in: places = [], shared, archived, when, repeat, budget, space } = item;
-  const { icon, writer } = item;
+  const { icon, writer, habit } = item;
   const { debt } = budget ?? {};
   const fields: [string, string | false | undefined][] = [
     ["Id", id],
@@ -135,7 +150,11 @@ function headOf(item: ItemJson): string {
     ["Repeats", repeat && repeatOf(item)],
     ["Costs", budget && costOf(budget, repeat?.words)],
     ["Still owes", debt && debtWords(debt)],
-    ["Colour", space?.colour],
+    ["Colour", space?.colour ?? habit?.colour],
+    ["Deleted", habit?.deletedOn && `on ${habit.deletedOn}. The days it was done are kept`],
+    ["Done today", habit && !habit.deletedOn && (item.done ? "yes" : "not yet")],
+    ["In a row", inARowWords(habit).replace(" in a row", "")],
+    ["Done", timesWords(habit?.times)],
     ["Done tasks", space?.hidesDone && "left out some time after they're done"],
   ];
   return titled(
@@ -170,6 +189,15 @@ export function costOf(budget: BudgetItemJson, often = ""): string {
   const { amount, monthly } = budget;
   if (!amount) return noAmount(budget);
   return `${amount} ${often}${monthly === amount ? "" : `, ${monthly} a month`}`;
+}
+
+function inARowWords({ inARow = 0, unit }: HabitJson = {}): string {
+  return inARow > 0 ? `${inARow} ${unit === "HABIT_UNIT_WEEKS" ? "weeks" : "days"} in a row` : "";
+}
+
+function timesWords(times = 0): string {
+  if (times === 0) return "";
+  return times === 1 ? "once" : `${times} times in all`;
 }
 
 function taskState({ late, done }: ItemJson): string {

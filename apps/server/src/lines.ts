@@ -12,6 +12,7 @@ import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { type Act, follows, insert, refuse, refuseFor, waitFor, wins } from "./act";
 import { isOpen, keepLateWords, lineKeeping } from "./late-words";
 import {
+  isHabits,
   itemFor,
   lineFor,
   parentFor,
@@ -44,6 +45,7 @@ export function createLine(act: Act, change: LineCreate): void {
     refuse("Only a line at the top of the Budget is in the section of a kind.");
   }
   if (atTopOfBudget) refuseNotHeading(kind);
+  if (isHabits(parent)) refuse(refusals.inHabits);
   insert(act.sql, "lines", {
     id: change.lineId,
     parent_id: parent.id,

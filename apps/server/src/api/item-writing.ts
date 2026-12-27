@@ -2,6 +2,7 @@ import { Code } from "@connectrpc/connect";
 import {
   addRows,
   type ChangeValue,
+  canBeTicked,
   change,
   changeIcon,
   changeLaterOnes,
@@ -11,7 +12,6 @@ import {
   changeWhen,
   type DocumentRow,
   dayOf,
-  iconProblem,
   makeTask,
   moveAll,
   moveRows,
@@ -38,6 +38,7 @@ import type { MemberView } from "../member-view";
 import { actionIdOf, describeAction } from "./action-answers";
 import { type Answers, CallRefusal } from "./answering";
 import { asksForDates, checkDating, dateOn, repeatingAsked, whenAsked } from "./asked-dates";
+import { checkIcon } from "./asked-looks";
 import { idsAsked, placeFor, placeName } from "./asked-place";
 import { describeItem, describeRow, titleOf } from "./describing";
 import { itemWith } from "./finding";
@@ -108,11 +109,12 @@ export const itemWriting: Writing = {
       const items = ids.map((id) => tickable(doing.view, id));
       for (const item of items) {
         const { view } = doing;
-        const occurrence = only === "" ? view.occurrenceOf(item) : occurrenceFor(view, item, only);
+        const occurrence = occurrenceFor(view, item, only);
         if (view.ticksOf(item.id).some((tick) => tick.occurrence === occurrence)) continue;
         doing.make([changeTick(item.id, occurrence, true, view.clock.today)]);
       }
-      return { what: `Ticked ${named(doing.view, items)}`, about: ids };
+      const what = `Ticked ${named(doing.view, items)}${forDay(doing.view, items, only)}`;
+      return { what, about: ids };
     });
     return { ...describeAction(action), items: described(view, about) };
   },
@@ -126,7 +128,8 @@ export const itemWriting: Writing = {
         if (occurrence === null) continue;
         doing.make([changeTick(item.id, occurrence, false, doing.view.clock.today)]);
       }
-      return { what: `Unticked ${named(doing.view, items)}`, about: ids };
+      const what = `Unticked ${named(doing.view, items)}${forDay(doing.view, items, only)}`;
+      return { what, about: ids };
     });
     return { ...describeAction(action), items: described(view, about) };
   },
@@ -163,6 +166,13 @@ export const itemWriting: Writing = {
     const { action } = actions.do(actionIdOf(actionId), (doing) => {
       const { view } = doing;
       const items = ids.map((id) => changeable(view, id));
+      const habit = items.find((item) => item.habit);
+      if (habit) {
+        throw new CallRefusal(
+          Code.FailedPrecondition,
+          `${nameOf(view, habit)} is a habit, which is deleted apart from other items, as its days can stay.`,
+        );
+      }
       const outermost = items.filter(
         (item) => !view.wayTo(item).some(({ id }) => ids.includes(id)),
       );
@@ -242,6 +252,12 @@ function setItem(doing: Doing, itemId: string, asked: ItemServiceSetRequest): st
     const rows = view.rowsIn(found.parentId);
     when = dating && whenAsked(view, dating, date.when);
     const setsMore = title !== undefined || task !== undefined || icon !== undefined;
+    if (found.habit && (setsMore || dates.case === "from")) {
+      throw new CallRefusal(
+        Code.FailedPrecondition,
+        `${nameOf(view, found)} is a habit, so one of its dates can only be moved or skipped. Change it whole.`,
+      );
+    }
     if (dates.case === "from") {
       const later = changeLaterOnes(found, changed, date.occurrence, when ?? date.when, rows);
       doing.make(later.changes);
@@ -366,6 +382,11 @@ function whatWasSet(
   return `Changed ${name}${which}`;
 }
 
+function forDay(view: MemberView, items: readonly Item[], day: string): string {
+  const isForToday = day === "" || day === view.clock.today;
+  return isForToday || !items.every(({ habit }) => habit) ? "" : ` for ${shownDay(view, day)}`;
+}
+
 function taskWords(task: boolean, count: number): string {
   if (task) return count === 1 ? "a task" : "tasks";
   return count === 1 ? "something other than a task" : "something other than tasks";
@@ -396,7 +417,7 @@ function changeable(view: MemberView, id: string): Item {
 
 function tickable(view: MemberView, id: string): Item {
   const item = itemWith(view, id);
-  if (item.task) return item;
+  if (canBeTicked(item)) return item;
   throw new CallRefusal(
     Code.FailedPrecondition,
     item.budget
@@ -406,6 +427,8 @@ function tickable(view: MemberView, id: string): Item {
 }
 
 function occurrenceFor(view: MemberView, item: Item, day: string): string {
+  if (item.habit) return day || view.clock.today;
+  if (day === "") return view.occurrenceOf(item);
   const outwards = [item, ...view.wayTo(item).reverse()].filter(({ space }) => !space);
   const series = outwards.find(({ repeat }) => repeat !== "") ?? item;
   return dateOn(view, series, day).occurrence;
@@ -413,6 +436,7 @@ function occurrenceFor(view: MemberView, item: Item, day: string): string {
 
 function occurrenceTicked(view: MemberView, item: Item, day: string): string | null {
   const ticked = view.ticksOf(item.id).map(({ occurrence }) => occurrence);
+  if (item.habit) return ticked.find((each) => each === (day || view.clock.today)) ?? null;
   if (day === "") return view.tickNow(item)?.occurrence ?? ticked.sort().at(-1) ?? null;
   if (ticked.includes(day)) return day;
   const { timeZone } = view.clock;
@@ -429,11 +453,6 @@ function refuseAfterTick(fromTick: boolean): void {
     Code.FailedPrecondition,
     "Only a task can be counted from the day it's ticked.",
   );
-}
-
-function checkIcon(icon: string): void {
-  const problem = iconProblem(icon);
-  if (problem) throw new CallRefusal(Code.InvalidArgument, problem);
 }
 
 function named(view: MemberView, items: readonly Item[]): string {

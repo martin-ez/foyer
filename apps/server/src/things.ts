@@ -32,6 +32,7 @@ export const refusals = {
   parentDeleted: "What it was in is deleted. Bring that back first.",
   spaceStays: "A space isn't something in a document.",
   inBudget: "Only budget items, and lines in their documents, go in the Budget.",
+  inHabits: "Only habits go in Habits, and they stay there.",
 } as const;
 
 /** Who sees a space: everyone, or only its owner. */
@@ -99,6 +100,16 @@ export function storedLine(sql: SqlStorage, id: string): StoredLine | null {
 /** Whether a member sees what's in a space. */
 export function sees(memberId: string, { shared, owner_id }: Audience): boolean {
   return shared !== 0 || owner_id === memberId;
+}
+
+/** Whether an item is a habit: one directly in a member's Habits. */
+export function isHabit(item: StoredItem): boolean {
+  return item.space_kind === SpaceKind.HABITS && item.parent_id === item.space_id;
+}
+
+/** Whether an item is a member's Habits, which hold only habits. */
+export function isHabits(item: StoredItem): boolean {
+  return item.space_kind === SpaceKind.HABITS && item.parent_id === null;
 }
 
 /** The item a change is to, or null when it's deleted, which leaves the change with no effect. A

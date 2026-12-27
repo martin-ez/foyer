@@ -15,7 +15,7 @@ import {
 
 const noThing = "There's no such item or line.";
 const noMember = "There's no such member.";
-const fixed = "The Inbox and the Budget can't change like other spaces.";
+const fixed = "The Inbox, the Budget and Habits can't change like other spaces.";
 const minute = 60 * 1000;
 
 let alex: Device;
@@ -36,7 +36,7 @@ const syncBoth = () => Promise.all([alex.sync(), sam.sync()]);
 const share = (spaceId: string, shared = true) => change("spaceSetShared", { spaceId, shared });
 
 describe("joining", () => {
-  it("gives each member a colour, their own Inbox and the Budget, and no other space", async () => {
+  it("gives each member a colour, their own Inbox and Habits, and the Budget, and no other space", async () => {
     await syncBoth();
 
     const names = (device: Device) =>
@@ -49,15 +49,13 @@ describe("joining", () => {
     expect(names(sam)).toEqual(names(alex));
 
     for (const device of [alex, sam]) {
-      expect(device.items.size).toBe(2);
-      const { kind, shared, ownerId } = {
-        ...device.items.get(device.space(SpaceKind.INBOX))?.space,
-      };
-      expect({ kind, shared, ownerId }).toEqual({
-        kind: SpaceKind.INBOX,
-        shared: false,
-        ownerId: device.memberId,
-      });
+      expect(device.items.size).toBe(3);
+      for (const kind of [SpaceKind.INBOX, SpaceKind.HABITS] as const) {
+        expect(device.items.get(device.space(kind))?.space).toMatchObject({
+          shared: false,
+          ownerId: device.memberId,
+        });
+      }
       expect(device.items.get(device.space(SpaceKind.BUDGET))?.space).toMatchObject({
         shared: true,
         ownerId: "",
@@ -72,7 +70,7 @@ describe("joining", () => {
 
     await syncBoth();
     expect(sam.members.get(alex.memberId)).toMatchObject({ name: "Alexandra", colour: "blue" });
-    expect(alex.items.size).toBe(2);
+    expect(alex.items.size).toBe(3);
   });
 
   it("answers nobody who isn't a member", async () => {
@@ -243,21 +241,22 @@ describe("changing a space", () => {
     ).toEqual([archived, archived, archived, archived, null, null]);
   });
 
-  it("keeps the rules of the Inbox and the Budget", async () => {
-    const [inbox, budget] = [alex.space(SpaceKind.INBOX), alex.space(SpaceKind.BUDGET)];
-    const both = (each: (spaceId: string) => ReturnType<typeof share>) => [inbox, budget].map(each);
+  it("keeps the rules of the Inbox, Habits and the Budget", async () => {
+    const budget = alex.space(SpaceKind.BUDGET);
+    const all = [alex.space(SpaceKind.INBOX), alex.space(SpaceKind.HABITS), budget];
+    const each = (make: (spaceId: string) => ReturnType<typeof share>) => all.map(make);
 
     expect(
       await alex.make(
-        ...both((itemId) => change("itemSetTitle", { itemId, title: "Mine" })),
-        ...both((spaceId) => share(spaceId, spaceId === inbox)),
-        ...both((spaceId) => change("spaceSetArchived", { spaceId, archived: true })),
-        ...both((spaceId) => change("spaceSetShowDone", { spaceId, showDone: false })),
-        ...both((spaceId) => change("spaceSetPosition", { spaceId, position: "V" })),
-        ...both((itemId) => change("itemSetIcon", { itemId, icon: "house" })),
-        ...both((spaceId) => change("spaceSetColour", { spaceId, colour: "plum" })),
+        ...each((itemId) => change("itemSetTitle", { itemId, title: "Mine" })),
+        ...each((spaceId) => share(spaceId, spaceId !== budget)),
+        ...each((spaceId) => change("spaceSetArchived", { spaceId, archived: true })),
+        ...each((spaceId) => change("spaceSetShowDone", { spaceId, showDone: false })),
+        ...each((spaceId) => change("spaceSetPosition", { spaceId, position: "V" })),
+        ...each((itemId) => change("itemSetIcon", { itemId, icon: "house" })),
+        ...each((spaceId) => change("spaceSetColour", { spaceId, colour: "plum" })),
       ),
-    ).toEqual(Array(14).fill(fixed));
+    ).toEqual(Array(21).fill(fixed));
   });
 
   it("keeps each person's own order of spaces to them", async () => {
