@@ -4,6 +4,7 @@ import { devicePhotos } from "../../src/pictures/device-photos";
 import { iPad } from "./pretend-ipad";
 
 vi.mock("expo", async () => (await import("./pretend-ipad")).expo);
+vi.mock("expo-network", async () => (await import("./pretend-ipad")).network);
 vi.mock("react-native", async () => (await import("./pretend-ipad")).reactNative);
 
 const jpeg = (width: number, height: number) =>
