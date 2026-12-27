@@ -1,5 +1,5 @@
 # How do programs connect to Foyer?
-Decided in #1059, #1061 and #1063
+Decided in #1059, #1061, #1063 and #1497
 
 **Applies when:** letting an AI agent, a script or another app act as someone, changing what connections can do or use, or changing Connected apps in Settings. What the command line does once it's connected is in `how-does-the-command-line-work.md`.
 
@@ -7,7 +7,7 @@ Decided in #1059, #1061 and #1063
 - **A program connects as a member** and can do what they can, in every space they see, but for what this record and `how-does-the-command-line-work.md` leave to a person. The household works that out from the connection, never from what the program sends. Only that member sees it, under Connected apps.
 - **It connects in one of three ways:**
   - **With a code,** as in RFC 8628: the program shows one, such as `KTRW-PLXN`, and a member approves it at `/connect`, signed in with Google. It works once, for 10 minutes.
-  - **With a key made in Settings,** shown once, for an agent that can't show anyone a code, such as one in the cloud.
+  - **With a key made in Settings,** shown once, for what can do neither of the others, such as an agent in the cloud or an AI app that Foyer doesn't know. Settings offers it beside the address for AI apps.
   - **By signing in by itself,** as OAuth 2.1 with PKCE, for AI apps on the web, on a phone or on a computer. Only apps described on the one site Foyer trusts, `trustedPublisher` in the backend, can, and `/connect` says who is asking and where the answer goes. The app's key works for an hour, and a second one, which changes at each use, gets the next. If an old copy of that one is used a minute or more after it changed, the connection is removed for good.
 - **The key** starts with `foyer_`, and goes with each call as `Authorization: Bearer`. Only its hash is kept.
 - **It stops working** when its member removes the connection or the program signs out, after 90 days without use, at once when their email leaves the allowlist, and at a restore.

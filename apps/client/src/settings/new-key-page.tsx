@@ -14,8 +14,8 @@ import { NewKey } from "./new-key";
 import { settingsIds } from "./pages";
 import { useClosePage } from "./use-close-page";
 
-/** Makes a key for an agent that can't open a page to be let in: what to call it, and then the key,
- *  which is on this page alone, until someone leaves it. */
+/** Makes a key for an app or an agent that can't sign in by itself: what to call it, and then the
+ *  key, which is on this page alone, until someone leaves it. */
 export function NewKeyPage() {
   const [key] = useState(
     () => new NewKey((name) => connectedApps.make(name, clock.get().timeZone)),
@@ -39,7 +39,7 @@ function Naming({ newKey, problem }: { newKey: NewKey; problem: string | null })
   return (
     <>
       <Words kind="text" style={styles.words}>
-        For an agent that can’t open this page, such as one in the cloud.
+        For an AI app that can’t sign in by itself, or an agent in the cloud.
       </Words>
       <View style={[styles.part, styles.naming]}>
         <Field
@@ -73,8 +73,11 @@ function Made({ made }: { made: string }) {
         </View>
       </View>
       <Words kind="text" style={styles.words}>
-        Keep it with the agent’s secrets as FOYER_KEY, never in its messages. Anyone who has it can
-        do everything you can in Foyer.
+        An AI app sends it in a header, as “Authorization: Bearer” and then the key. An agent in the
+        cloud keeps it with its secrets, as FOYER_KEY.
+      </Words>
+      <Words kind="text" style={styles.words}>
+        Never put it in a message. Anyone who has it can do everything you can in Foyer.
       </Words>
     </>
   );

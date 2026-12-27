@@ -122,7 +122,7 @@ function ConnectByItself({ asked, onSignedOut, leaveFor }: Asked<string>) {
       return (
         <Alone title="Not connected">
           <Say words="Foyer couldn’t tell which app opened this page, so it won’t connect it." />
-          <Say words="If you were adding Foyer to Claude, start again from there. Other apps connect with a code that they show." />
+          <Say words="If you were adding Foyer to Claude, start again from there. Another AI app can use a key instead, which you make in Settings, under Connected apps." />
           {openFoyer}
         </Alone>
       );
