@@ -32,7 +32,8 @@
           "faceIDPermission": false
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "./scripts/with-app-id.mjs"
     ]
   }
 }

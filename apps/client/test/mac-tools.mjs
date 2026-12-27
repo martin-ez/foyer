@@ -1,4 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const [file = "", tool = "", ...args] = process.argv.slice(2);
@@ -17,14 +18,19 @@ const tools = {
     return "";
   },
   pnpm() {
-    if (args.includes("prebuild")) mkdirSync("ios", { recursive: true });
+    if (!args.includes("prebuild")) return "";
+    const { getConfig } = createRequire(import.meta.url)("expo/config");
+    const { exp } = getConfig(path.join(import.meta.dirname, ".."));
+    mkdirSync("ios", { recursive: true });
+    writeFileSync("ios/app-id", exp.ios.bundleIdentifier);
     return "";
   },
   xcodebuild() {
     if (mac.broken.includes(mac.head)) process.exit(65);
     const app = path.join(after("-derivedDataPath"), "Build/Products/Release-iphoneos/Foyer.app");
     mkdirSync(app, { recursive: true });
-    const build = { commit: mac.head, backend: process.env.EXPO_PUBLIC_BACKEND_URL };
+    const id = readFileSync("app-id", "utf8");
+    const build = { commit: mac.head, backend: process.env.EXPO_PUBLIC_BACKEND_URL, id };
     writeFileSync(built(app, "main.jsbundle"), JSON.stringify(build));
     writeFileSync(built(app, "embedded.mobileprovision"), "");
     return "";
@@ -36,7 +42,8 @@ const tools = {
   plutil() {
     const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     if (args[1] === "ProvisionedDevices") return JSON.stringify(["0001"]);
-    return args[1] === "ExpirationDate" ? soon.toISOString() : "ABCDE12345.foyer";
+    if (args[1] === "ExpirationDate") return soon.toISOString();
+    return readFileSync(args.at(-1) ?? "", "utf8");
   },
   osascript() {
     mac.notified.push(args.at(-1));
