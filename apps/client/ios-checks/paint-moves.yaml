@@ -1,7 +1,10 @@
 appId: io.github.martin-ez.foyer
 name: For a recording alone, pages come and go with their paint
 ---
-- runFlow: steps/open-with-pages.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - runFlow: steps/open-with-pages.yaml
 - tapOn: Christmas
 - waitForAnimationToEnd
 - tapOn: Garden
