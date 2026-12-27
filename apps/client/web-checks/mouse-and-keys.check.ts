@@ -437,6 +437,21 @@ test.describe("with a mouse and no touch", () => {
     await expect(weeks).toHaveValue("99");
   });
 
+  test("in a narrow window, the tools for chosen words are all within their toolbar", {
+    tag: onlyWide,
+  }, async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 1000 });
+    await goTo(page, "Today");
+    await rowOf(page, "Boiler service").click();
+    await expect(titleOf(page, "Boiler service")).toBeVisible();
+    await untilNothingMoves(page);
+    const beside = pageOf(page, "Boiler service");
+    await beside.getByRole("textbox", { name: "Text", exact: true }).first().click();
+    await page.keyboard.press("Shift+Home");
+    await expect(page.getByRole("button", { name: "Bold" })).toBeVisible();
+    expect(await wordsPast(page.getByRole("toolbar", { name: "Tools" }))).toBe(0);
+  });
+
   test(
     "in the largest text in a narrow window, Undo and the days of the month have room",
     {
