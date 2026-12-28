@@ -1,38 +1,30 @@
-import {
-  type Axis,
-  isHeld,
-  type Puzzle,
-  type Slide,
-  type SolvedPuzzle,
-  yarnOn,
-} from "@foyer/shared";
+import { type Axis, isHeld, type Puzzle, type Slide, yarnOn } from "@foyer/shared";
+import { Store } from "../../frame/store";
+import type { Play, ToldOfPlay } from "../game";
 import { crossedWords, slidWords } from "./board-words";
 import { type OnBoard, SlidingBoard } from "./sliding-board";
 
-/** What a game tells what's around it. */
-export type ToldOfGame = {
-  /** Told of the slides after each one that's made or taken back. */
-  slid: (slides: readonly Slide[]) => void;
-  /** Told as soon as what someone slid solves it, while that's still on its way to its place. */
-  solved: (solved: SolvedPuzzle) => void;
-  /** Says what happened to screen readers. */
-  say: (words: string) => void;
-};
-
 /** A puzzle someone plays: what they slide, take back and start over, until it's solved. */
-export class PuzzleGame {
+export class PuzzleGame implements Play {
   readonly board: SlidingBoard;
-  readonly #told: ToldOfGame;
+  readonly hasBegun: Store<boolean>;
+  readonly #told: ToldOfPlay<readonly Slide[]>;
   #isOver = false;
 
-  constructor(puzzle: Puzzle, slides: readonly Slide[], told: ToldOfGame) {
+  constructor(puzzle: Puzzle, slides: readonly Slide[], told: ToldOfPlay<readonly Slide[]>) {
     this.board = new SlidingBoard(puzzle, slides);
+    this.hasBegun = new Store(slides.length > 0);
     this.#told = told;
   }
 
   /** Whether it's solved, so that nothing slides any more. */
   get isOver(): boolean {
     return this.#isOver;
+  }
+
+  /** How long a slide takes to settle, in milliseconds. */
+  get settlesIn(): number {
+    return this.board.pace.duration;
   }
 
   /** Slides a row or a column, as a key does. */
@@ -47,7 +39,7 @@ export class PuzzleGame {
     const { puzzle, shown } = this.board;
     const now = shown.get();
     const yarn = yarnOn(puzzle, now.squares);
-    this.#told.slid(now.slides);
+    this.#keep(now.slides);
     if (yarn.isSolved) return this.#end(now);
     const last = now.moving && { ...now.moving, line: now.moving.lines[0] ?? 0 };
     if (last) this.#told.say(slidWords(puzzle, onBoard(puzzle, last), yarn));
@@ -78,6 +70,11 @@ export class PuzzleGame {
     if (!this.#isOver && yarnOn(this.board.puzzle, now.squares).isSolved) this.#end(now);
   }
 
+  #keep(slides: readonly Slide[]) {
+    this.hasBegun.set(slides.length > 0);
+    this.#told.left(slides.length > 0 ? slides : null);
+  }
+
   #end({ squares, count }: OnBoard) {
     this.#isOver = true;
     this.#told.solved({ squares, slides: count });
@@ -86,7 +83,7 @@ export class PuzzleGame {
   #wentBack(words: string) {
     const { puzzle, shown } = this.board;
     const { slides, squares } = shown.get();
-    this.#told.slid(slides);
+    this.#keep(slides);
     this.#told.say(`${words}. ${crossedWords(yarnOn(puzzle, squares).crossed.size)}`);
   }
 }

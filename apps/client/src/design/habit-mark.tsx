@@ -9,8 +9,7 @@ import { type ItemIcon, itemIcons } from "./item-icons";
 import { useMotionTo } from "./motion";
 import { track } from "./moved-look";
 import { MovedView } from "./moved-view";
-import { Revealed } from "./revealed";
-import { tickDrawn, useTicking } from "./ticking";
+import { PenTick } from "./pen-tick";
 import { lines, paces, watercolour } from "./tokens";
 
 const { least, most, richest, outline: outlined } = watercolour.habit.dab;
@@ -37,7 +36,6 @@ export function HabitMark({
   const styles = useStyles();
   const isDone = tickedBy !== null;
   const painted = useMotionTo(isDone ? 1 : 0, paces.habit);
-  const ticking = useTicking(isDone);
   const { mark, own } = colours.hues[hue];
   const coats = useMemo(() => dabOutlines(id), [id]);
   const opacity = least + (most - least) * Math.min(1, number / richest);
@@ -64,27 +62,12 @@ export function HabitMark({
           <Path d={outline} stroke={isDone ? colours.ink : mark} strokeWidth={lines.itemIcon} />
         </Drawing>
       </View>
-      {tickedBy ? (
-        <Revealed
-          motion={ticking.motion}
-          shown={tickDrawn}
-          width={grow(tickSize)}
-          style={styles.tick}
-        >
-          <Drawing width={grow(tickSize)} height={grow(tickSize)} box={[24, 24]}>
-            <Path
-              d={icons.habitDone}
-              stroke={colours.pens[tickedBy]}
-              strokeWidth={lines.habitTick}
-            />
-          </Drawing>
-        </Revealed>
-      ) : null}
+      <PenTick tickedBy={tickedBy} size={25} line="habitTick" past={{ right: 7, bottom: 5 }} />
     </View>
   );
 }
 
-const [iconSize, dabSize, tickSize] = [21, 48, 25];
+const [iconSize, dabSize] = [21, 48];
 
 const comesIn = { scale: track(0.5, 1), opacity: track(0, 1) };
 
@@ -100,5 +83,4 @@ const useStyles = stylesFrom(({ grow, lines, sizes }) => ({
     borderRadius: sizes.habitMark / 2,
   },
   dabs: { position: "absolute", left: grow(-6), top: grow(-6) },
-  tick: { left: "auto", right: grow(-7), bottom: grow(-5), height: grow(tickSize) },
 }));

@@ -10,6 +10,7 @@ import {
   entriesWithLayers,
   nextChange,
 } from "./browser-history";
+import type { Library } from "./library";
 import type { OpenThings } from "./open-things";
 import { entriesAtOpening, leftLongAgo } from "./opening";
 import { Store } from "./store";
@@ -45,7 +46,7 @@ export class Places {
   readonly openedAtNothing: boolean;
   #browser: Browser;
   #open: OpenThings;
-  readonly #besideOf: (id: string) => string | null;
+  readonly #pages: Pick<Library, "besideOf" | "isWhole">;
   #entries: Entry[];
   #at: number;
   #wanted: Entry[];
@@ -56,11 +57,11 @@ export class Places {
     browser: Browser,
     open: OpenThings,
     wayTo: (id: string) => Trail | null,
-    besideOf: (id: string) => string | null = () => null,
+    pages: Pick<Library, "besideOf" | "isWhole">,
   ) {
     this.#browser = browser;
     this.#open = open;
-    this.#besideOf = besideOf;
+    this.#pages = pages;
     const kept = browser.entries.read();
     const at = browser.at();
     const tab = at !== null && kept?.[at] ? kept.slice(0, at + 1) : null;
@@ -97,8 +98,8 @@ export class Places {
   /** Whether someone sees the page `id`. */
   isShown(id: string): boolean {
     const { trail } = this.place.get();
-    const companion = this.#fit > 1 ? companionOf(trail, this.#besideOf) : [];
-    const inSight = trail.slice(firstShown(trail, this.#fit));
+    const companion = this.#fit > 1 ? companionOf(trail, this.#pages.besideOf) : [];
+    const inSight = trail.slice(this.#firstShown(trail));
     return [...inSight, ...companion].some((step) => step.id === id);
   }
 
@@ -164,7 +165,7 @@ export class Places {
    *  shows. What's deeper closes. */
   goUpTo(index: number) {
     const { trail } = this.place.get();
-    if (index < firstShown(trail, this.#fit)) {
+    if (index < this.#firstShown(trail)) {
       this.#goUp(upTo(trail, Math.min(index + this.#fit, trail.length - 1) - 1));
     }
     const step = trail[index];
@@ -183,6 +184,10 @@ export class Places {
     const up = backFrom(this.place.get().trail);
     if (up) this.#goUp(up);
     return up !== null;
+  }
+
+  #firstShown(trail: Trail): number {
+    return firstShown(trail, this.#fit, this.#pages.isWhole(lastOf(trail).id));
   }
 
   #goUp(trail: Trail) {

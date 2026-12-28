@@ -12,7 +12,7 @@ Decided in #291, #747, #748, #1032, #1033, #1038, #1269, #1427 and #1512
 - **Signing in needs a connection.** After that, the app opens as the member it keeps, and checks the session once the backend answers.
 - **The web app's own files** are kept by a service worker, and it opens from them without waiting on the network. It keeps the version before too, for a page still open on it. How a deploy replaces them is in `how-do-changes-reach-the-household.md`.
 - **Light, dark or like the device** is chosen on each device, and kept only there.
-- **The daily puzzles a device made,** and a board left halfway, are kept only there too (`how-does-the-daily-puzzle-work.md`).
+- **The daily puzzles a device made,** and the boards left halfway, are kept only there too (`how-does-the-daily-puzzle-work.md`).
 - **Signing out deletes the member's copy** and takes effect at once, with a connection or without. With unsent changes, it asks first. Offline, the device keeps a note to end the session on the backend as soon as it can.
 - **When a session ends by itself, or another member signs in,** all goes but what wasn't sent. That waits for its member to sign in again, whoever signs in meanwhile, and is only ever sent as theirs.
 

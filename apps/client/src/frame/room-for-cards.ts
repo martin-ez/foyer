@@ -16,6 +16,7 @@ export function useRoomForCards(): boolean {
     [...trail, ...companionOf(trail, library.besideOf)],
     width,
     beside,
+    library.isWhole,
   );
   return holdCards(columns, beside);
 }

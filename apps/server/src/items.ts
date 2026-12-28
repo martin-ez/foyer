@@ -14,6 +14,7 @@ import {
   titleProblem,
   turnsIntoText,
   type WhenValue,
+  withSolved,
 } from "@foyer/shared";
 import {
   type ItemCreate,
@@ -38,6 +39,7 @@ import { addHabit, hasEnded, refuseNotForHabits, refuseTaskForHabit } from "./ha
 import { isOpen, keepLateWords, lineKeeping } from "./late-words";
 import { setText } from "./lines";
 import { historyOf, seriesOf, takeOccurrence } from "./occurrences";
+import { solvedFrom, solvedKept } from "./solved";
 import { refuseFixed, renameSpace } from "./spaces";
 import {
   isHabit,
@@ -188,7 +190,7 @@ export function setGoogleDescription(act: Act, item: StoredItem, description: st
 
 /** Ticks a task for an occurrence, or a habit for a day, unless it's ticked already or a later untick
  *  won, and moves a repeating task on if that's its current one, unless a later change to its date
- *  won. */
+ *  won. A game of the daily puzzle joins those solved that day, whichever was solved last. */
 export function tick(act: Act, change: ItemTick): void {
   if (!isId(change.tickId)) refuse("A tick's id must be a UUID version 7.");
   refuseNotOccurrence(change.occurrence);
@@ -207,16 +209,19 @@ export function tick(act: Act, change: ItemTick): void {
     change.tickId,
   );
   if (used) refuse("A tick with this id already exists.");
-  if (!settleTick(act, item.id, change.occurrence)) return;
-  if (tickOf(act, item.id, change.occurrence)) return;
+  if (!solved && !settleTick(act, item.id, change.occurrence)) return;
+  const ticked = tickOf(act, item.id, change.occurrence);
+  if (ticked) {
+    if (solved && ticked.solved) addSolved(act, ticked.id, ticked.solved, solved);
+    return;
+  }
   insert(act.sql, "ticks", {
     id: change.tickId,
     item_id: item.id,
     occurrence: change.occurrence,
     done_by: act.memberId,
     done_at: act.at,
-    squares: solved?.squares ?? null,
-    slides: solved?.slides ?? null,
+    solved: solved && solvedKept(solved),
     change_id: act.changeId,
     seq: act.seq,
   });
@@ -344,6 +349,18 @@ function solvedIn({ solved }: ItemTick, { is_puzzle }: StoredItem): PuzzleSolved
   return solved;
 }
 
+function addSolved(act: Act, tickId: string, kept: string, added: PuzzleSolved): void {
+  const already = solvedFrom(kept);
+  const solved = withSolved(already, added);
+  if (solved === already) return;
+  act.sql.exec(
+    "UPDATE ticks SET solved = ?, seq = ? WHERE id = ?",
+    solvedKept(solved),
+    act.seq,
+    tickId,
+  );
+}
+
 function whenMessage(when: WhenValue | null): When | undefined {
   return when ? { $typeName: "foyer.documents.v1.When", ...when } : undefined;
 }
@@ -359,9 +376,9 @@ function refuseNotOccurrence(occurrence: string): void {
 }
 
 function tickOf(act: Act, itemId: string, occurrence: string) {
-  return first<{ id: string; change_id: string }>(
+  return first<{ id: string; change_id: string; solved: string | null }>(
     act.sql,
-    "SELECT id, change_id FROM ticks WHERE item_id = ? AND occurrence = ?",
+    "SELECT id, change_id, solved FROM ticks WHERE item_id = ? AND occurrence = ?",
     itemId,
     occurrence,
   );

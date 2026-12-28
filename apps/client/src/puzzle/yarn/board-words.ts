@@ -9,7 +9,7 @@ import {
   type Yarn,
   type YarnOnBoard,
 } from "@foyer/shared";
-import { countWords } from "../household/date-words";
+import { countWords } from "../../household/date-words";
 import { edgeAt } from "./board-layout";
 
 const yarnNames: Record<Yarn, string> = { 0: "berry", 1: "ochre", 2: "teal" };

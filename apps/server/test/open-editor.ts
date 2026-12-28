@@ -52,7 +52,10 @@ export class OpenEditor {
     clock.set({ today, timeZone: "Europe/Madrid" });
     this.household = new Household(app.sync, () => {});
     this.household.follow();
-    this.places = new Places(browserAt(`/${pageId}`), new OpenThings(), (id) => wayTo(id));
+    this.places = new Places(browserAt(`/${pageId}`), new OpenThings(), (id) => wayTo(id), {
+      besideOf: () => null,
+      isWhole: () => false,
+    });
     this.editor = new Editor(this.household, app.sync, this.places, jpgsArePictures);
     this.editor.follow();
     this.editor.pictures.follow();
@@ -269,7 +272,7 @@ function browserAt(address: string): Browser {
     lastPlace: kept,
     openedLately: kept,
     madePuzzles: kept,
-    halfwayPuzzle: kept,
+    halfwayPuzzles: kept,
     now: () => Date.now(),
   };
 }

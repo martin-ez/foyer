@@ -1,5 +1,4 @@
 import { type Board, boardOf, followYarn } from "./puzzle-board";
-import type { SpaceColour } from "./space-colour";
 
 /** One of a puzzle's three yarns. */
 export type Yarn = 0 | 1 | 2;
@@ -47,31 +46,14 @@ export type YarnOnBoard = {
   isSolved: boolean;
 };
 
-/** What the household calls its puzzles, which have no title of their own. */
-export const puzzleName = "Daily puzzle";
-
-/** The colour of every member's puzzle, which nobody can change. */
-export const puzzleColour: SpaceColour = "plum";
-
 /** The fewest slides that solve a puzzle, which is the same for all. */
 export const fewestSlides = 3;
 
-/** What's explained once, the first time it's needed: how to play, and each twist. */
-export const explainedOnce = ["rules", ...twistNames] as const;
+/** A board as someone untangled it, and how many slides it took. */
+export type UntangledYarn = { squares: string; slides: number };
 
-/** A name of what's explained once. */
-export type ExplainedOnce = (typeof explainedOnce)[number];
-
-/** Whether a name is of something that's explained once. */
-export function isExplainedOnce(name: string): name is ExplainedOnce {
-  return explainedOnce.some((known) => known === name);
-}
-
-/** A board as someone solved it, and how many slides it took. */
-export type SolvedPuzzle = { squares: string; slides: number };
-
-/** Why a solved board can't be kept, or null when it can. */
-export function solvedProblem({ squares, slides }: SolvedPuzzle): string | null {
+/** Why an untangled board can't be kept, or null when it can. */
+export function untangledProblem({ squares, slides }: UntangledYarn): string | null {
   if (!/^(?:[012]{9}|[012]{16})$/.test(squares)) {
     return "The squares of a solved puzzle are 9 or 16 digits from 0 to 2.";
   }

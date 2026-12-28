@@ -1,8 +1,8 @@
 import { lineOf } from "@foyer/shared";
-import { holdMoving } from "../design/stillness";
-import { fingerHolds } from "../frame/finger";
-import { followPointers } from "../frame/page-pointers";
-import { takeFinger } from "../frame/taken-finger";
+import { holdMoving } from "../../design/stillness";
+import { fingerHolds } from "../../frame/finger";
+import { followPointers } from "../../frame/page-pointers";
+import { takeFinger } from "../../frame/taken-finger";
 import { type BoardLayout, squareUnder } from "./board-layout";
 import type { SlidingBoard } from "./sliding-board";
 

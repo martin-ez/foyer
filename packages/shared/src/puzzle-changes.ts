@@ -1,16 +1,17 @@
+import { create } from "@bufbuild/protobuf";
 import { type ChangeValue, change } from "./actions";
+import { PuzzleSolvedSchema } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
-import type { ExplainedOnce, SolvedPuzzle } from "./puzzle";
+import type { ExplainedOnce, SolvedGame } from "./puzzle-games";
 
-/** Ticks a member's daily puzzle for the day it's of, with the board as they solved it and how many
- *  slides that took. */
+/** Ticks a member's daily puzzle for the day it's of, with one game as they solved it. */
 export function solvePuzzle(
   itemId: string,
   day: string,
-  { squares, slides }: SolvedPuzzle,
+  game: SolvedGame,
   today: string,
 ): ChangeValue {
-  const solved = { squares, slides };
+  const solved = create(PuzzleSolvedSchema, game);
   const value = { tickId: newId(), itemId, occurrence: day, today, solved };
   return change({ case: "itemTick", value });
 }

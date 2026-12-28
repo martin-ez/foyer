@@ -269,6 +269,35 @@ export function Cat() {
   );
 }
 
+/** A ball of the three yarns, with its end hanging loose, in a drawing of 24 by 24. */
+export function BallOfYarn() {
+  const { colours } = useDesign();
+  const { berry, ochre, teal } = colours.hues;
+  const { ink } = colours;
+  return (
+    <>
+      <Circle cx={10.5} cy={10.5} r={8} fill={berry.own} />
+      <Path d="M9.300 2.700c4 1.500 7.700 5.300 9.100 9A8 8 0 0 0 9.300 2.700z" fill={ochre.own} />
+      <Path
+        d="M2.700 12.200c2.600.4 4.800 2.700 5.500 5.900A8 8 0 0 1 2.700 12.200z"
+        fill={teal.own}
+      />
+      <Path
+        d="M4.700 5.200c4.300.8 8.700 5.700 8.900 12.700M7 3.300c4.700 1.200 9.200 6 9.700 12.200M3 8c3.800.7 7.300 5 7.700 10.500"
+        stroke={colours.card}
+        strokeOpacity={0.55}
+        strokeWidth={0.9}
+      />
+      <Path
+        d="M15.300 16.900c1.200 2.900 3.200 4.200 6.200 4.100"
+        stroke={ink}
+        strokeWidth={1.15}
+      />
+      <Path d="M18.500 10.500a8 8 0 1 1-16 0a8 8 0 1 1 16 0" stroke={ink} strokeWidth={1.15} />
+    </>
+  );
+}
+
 function colourOf(colours: Colours, yarn: Yarn | null): string {
   return yarn === null ? colours.looseYarn : colours.hues[hues[yarn]].own;
 }

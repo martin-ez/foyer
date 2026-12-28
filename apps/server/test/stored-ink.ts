@@ -84,8 +84,7 @@ function dropWhatCameLater(sql: SqlStorage): void {
     INSERT INTO gone (kind, id, seq) SELECT ${RowKind.ITEM}, item_id, last_seq
       FROM habits JOIN household WHERE puzzle_of IS NOT NULL;
     DELETE FROM items WHERE id IN (SELECT item_id FROM habits WHERE puzzle_of IS NOT NULL);
-    ALTER TABLE ticks DROP COLUMN squares;
-    ALTER TABLE ticks DROP COLUMN slides;
+    ALTER TABLE ticks DROP COLUMN solved;
     DROP INDEX one_habits_each;
     DROP TABLE habits`);
   if (finds(sql, "SELECT 1 FROM sqlite_master WHERE name = 'connections'")) {

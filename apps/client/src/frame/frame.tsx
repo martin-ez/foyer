@@ -29,7 +29,7 @@ import { question } from "./questions";
 import { Search } from "./search";
 import { useStore } from "./store";
 import { type Swiped, useSwipes } from "./swipes";
-import { lastOf, takesWholeWidth } from "./trail";
+import { lastOf } from "./trail";
 import { nameTab } from "./whole-page";
 import { WideMenu } from "./wide-menu";
 
@@ -100,8 +100,6 @@ export function Frame({ library, places }: { library: Library; places: Places })
     () => (menu.shown || trail.length === 1 ? sizes.menu : width) / 3,
   );
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
-  const [root] = trail;
-  const adds = root.id !== "settings" && !takesWholeWidth(trail);
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
@@ -109,7 +107,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
         <View {...inertWhen(searching || asking || isCovered)} style={StyleSheet.absoluteFill}>
           {isWide ? (
             <View {...closesColumnCard} style={styles.beside}>
-              <WideMenu shows={wideLayout(trail, width, beside).menu} />
+              <WideMenu shows={wideLayout(trail, width, beside, library.isWhole).menu} />
             </View>
           ) : (
             <Menu open={menu.shown} seen={menu.inSight} onClose={menu.close} />
@@ -127,7 +125,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
               <Pages ref={pages}>
                 <OverPageInUse>
                   <AddButton
-                    shown={adds && !menu.inSight}
+                    shown={!menu.inSight}
                     onPress={() => library.add(places.inUse.get())}
                   />
                 </OverPageInUse>
@@ -163,7 +161,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
           />
         ) : null}
         <QuestionView />
-        <MessageView aboveAdd={adds} />
+        <MessageView />
         <SpokenWords />
       </View>
     </FrameContext>

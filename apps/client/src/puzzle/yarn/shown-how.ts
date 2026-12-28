@@ -1,8 +1,8 @@
 import type { Axis, Puzzle, Twist } from "@foyer/shared";
 import { twistWords } from "./board-words";
 
-/** Something the page explains: what it's called, what it says, and a small board that shows it. */
-export type Explained = { name: string; says: string; shows: ShownHow };
+/** Something Yarn explains: what it's called, what it says, and a small board that shows it. */
+export type ShownExplained = { name: string; says: string; shows: ShownHow };
 
 /** A small board that slides by itself: a puzzle, what slides on it, and whether that ends with what
  *  it's about, as the board shows when nothing moves. */
@@ -12,7 +12,7 @@ export type ShownHow = {
   endsRight: boolean;
 };
 
-const rules: readonly Explained[] = [
+const rules: readonly ShownExplained[] = [
   {
     name: "Slide a row or a column",
     says: "What goes off one side comes back on the other.",
@@ -105,18 +105,18 @@ const twists: Record<Twist["is"], ShownHow> = {
 };
 
 /** How to play, with the day's twist last when it has one. */
-export function rulesWith(twist: Twist["is"] | null): readonly Explained[] {
+export function rulesWith(twist: Twist["is"] | null): readonly ShownExplained[] {
   if (twist === null) return rules;
   const own = twist === "loose" ? rules.map(withoutLoose) : rules;
   return [...own, explainedTwist(twist)];
 }
 
 /** What a twist asks for. */
-export function explainedTwist(twist: Twist["is"]): Explained {
+export function explainedTwist(twist: Twist["is"]): ShownExplained {
   const { name, asks } = twistWords[twist];
   return { name, says: asks, shows: twists[twist] };
 }
 
-function withoutLoose(rule: Explained): Explained {
+function withoutLoose(rule: ShownExplained): ShownExplained {
   return rule.says.includes("grey") ? { ...rule, says: "A yarn can cross itself." } : rule;
 }
