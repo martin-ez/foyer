@@ -86,6 +86,8 @@ export const paces = {
    *  still. */
   shownSlide: { duration: 620, curve: curves.settle },
   nudge: { duration: 140, curve: curves.run },
+  /** A letter of the puzzle going to its place, and those beside it making room. */
+  letter: { duration: 240, curve: curves.settle },
   /** Once the puzzle is solved: its board going to its place, its loose yarn going pale, and then
    *  what the page says coming in. */
   glide: { duration: 520, curve: curves.settle },
@@ -101,6 +103,11 @@ export const running = { after: 400, each: 90 } as const;
  *  the small boards that show how to play wait before they start, from one to the next, and between
  *  their slides, in milliseconds. */
 export const puzzleWaits = { solved: 260, first: 900, next: 260, between: 1500 } as const;
+
+/** How long the last word of the puzzle is read before it counts as solved, and what the example of
+ *  how letters are handed on waits before it starts, between two letters and once it's done, in
+ *  milliseconds. */
+export const letterWaits = { read: 400, first: 1300, between: 1500, done: 3200 } as const;
 
 /** One part of a longer move: how long after the move starts it does, and its pace. */
 export type Part = { after: number; pace: Pace };
@@ -338,6 +345,8 @@ const kinds = {
   onPicture: { face: gabarito, size: 13, line: 18, weight: 500, colour: "ink" },
   /** What the small boards of the puzzle show, beside them. */
   shows: { face: gabarito, size: 16, line: 22, weight: 400, colour: "strong" },
+  /** A letter of the puzzle, which its tile sets as large as there's room for. */
+  letter: { face: gabarito, size: 27, line: 50, weight: 600, colour: "ink" },
   /** What a message says. */
   message: { face: gabarito, size: 15, line: 20, weight: 500, colour: "onInk" },
 } satisfies Record<string, Set>;
@@ -726,6 +735,27 @@ export const puzzleBoard = {
   under: 46,
   /** How much of the yarn left loose shows once it's solved. */
   looseYarn: 0.3,
+} as const;
+
+/** The words of the daily puzzle: how wide their board gets, and how far it stays from the edges of
+ *  the room on a phone. */
+export const puzzleWords = {
+  widest: 640,
+  aside: 6,
+  /** How tall a letter gets. */
+  letter: { onPhone: 60, onWide: 72 },
+  /** How much larger a letter is while it's held. */
+  held: 1.06,
+  /** How thick the arrows are, whatever the size of the text, and how much they show. */
+  arrows: { thick: 1.8, shows: 0.6 },
+  /** The example in how to play: its size, and the room around it and between its words. */
+  example: {
+    onPhone: { width: 330, letter: 44 },
+    onWide: { width: 420, letter: 56 },
+    above: 6,
+    under: 14,
+    row: 7,
+  },
 } as const;
 
 /** The two columns the page has once there's room for them beside the menu: what's said on the left,

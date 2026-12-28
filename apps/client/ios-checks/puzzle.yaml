@@ -1,5 +1,5 @@
 appId: io.github.martin-ez.foyer
-name: The daily puzzle is explained, slides under a finger, and goes on where it was
+name: Yarn is explained, slides under a finger, and goes on where it was
 ---
 - runFlow: steps/open-with-pages.yaml
 - tapOn: Habits
@@ -7,6 +7,7 @@ name: The daily puzzle is explained, slides under a finger, and goes on where it
     visible: Open Daily puzzle.*
     timeout: 10000
 - tapOn: Open Daily puzzle.*
+- tapOn: Yarn.*
 - extendedWaitUntil:
     visible: How to play
     timeout: 10000
@@ -42,10 +43,10 @@ name: The daily puzzle is explained, slides under a finger, and goes on where it
 - waitForAnimationToEnd
 - takeScreenshot: puzzle-slid-ipad
 - tapOn: How to play
-- tapOn: Back to the puzzle
+- tapOn: Back to the game
 - assertVisible: Undo
-- tapOn: Back to Habits
-- tapOn: Open Daily puzzle.*
+- tapOn: Back to Daily puzzle
+- tapOn: Yarn.*
 - assertVisible: Undo
 - waitForAnimationToEnd
 - tapOn: Start over

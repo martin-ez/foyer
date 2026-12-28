@@ -1,4 +1,4 @@
-import type { TextStyle, ViewProps, ViewStyle } from "react-native";
+import type { TextProps, TextStyle, ViewProps, ViewStyle } from "react-native";
 import { keepsTyping } from "../ipad/taps";
 
 /** Clips what's in a view to it. */
@@ -53,6 +53,11 @@ export function inertWhen(inert: boolean): ViewProps {
 /** Props that have screen readers say a view is a picture, and what it shows. */
 export function saidAsPicture(shows: string): ViewProps {
   return { accessible: true, role: "img", "aria-label": shows };
+}
+
+/** Props that have screen readers say words in the language they're in, such as "es". */
+export function saidIn(language: string): TextProps {
+  return { accessibilityLanguage: language };
 }
 
 /** Opens with a key what has the role of a link, which iPadOS does by itself. */

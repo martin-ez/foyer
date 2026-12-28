@@ -3,7 +3,7 @@ import { solvePuzzle } from "@foyer/shared";
 import { HandMeDownsSolvedSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { howFar, isAmong, rowWords, solvedOn } from "../src/puzzle/on-day";
-import { gameAt, gamePageId, puzzlePageId } from "../src/puzzle/puzzle-at";
+import { gameAt, puzzlePageId } from "../src/puzzle/puzzle-at";
 import { clock, PretendHousehold } from "./pretend-household";
 
 let household: PretendHousehold;
@@ -57,15 +57,9 @@ describe("the pages of the games", () => {
   const yarn = { id: "yarn" } as const;
   const another = { id: "hand-me-downs" } as const;
 
-  it("has the only game at the daily puzzle", () => {
-    expect(gamePageId([yarn], yarn)).toBe(puzzlePageId);
-    expect(gameAt([yarn], puzzlePageId)).toBe(yarn);
-    expect(gameAt([yarn], "yarn")).toBeNull();
-  });
-
-  it("has a page for each of several, and none at the daily puzzle, which lists them", () => {
+  it("has a page for each game, and none at the daily puzzle, which lists them", () => {
     const games = [yarn, another];
-    expect(games.map((game) => gameAt(games, gamePageId(games, game)))).toEqual(games);
+    expect(games.map(({ id }) => gameAt(games, id))).toEqual(games);
     expect(gameAt(games, puzzlePageId)).toBeNull();
     expect(gameAt(games, "today")).toBeNull();
   });

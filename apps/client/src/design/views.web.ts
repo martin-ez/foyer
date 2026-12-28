@@ -1,4 +1,10 @@
-import { StyleSheet, type TextStyle, type ViewProps, type ViewStyle } from "react-native";
+import {
+  StyleSheet,
+  type TextProps,
+  type TextStyle,
+  type ViewProps,
+  type ViewStyle,
+} from "react-native";
 
 /** Clips what's in a view to it. Unlike "hidden", nothing can scroll a view with it, not even the
  *  browser bringing something inside it into sight. */
@@ -67,6 +73,11 @@ export function inertWhen(inert: boolean): { inert?: true } {
 /** Props that have screen readers say a view is a picture, and what it shows. */
 export function saidAsPicture(shows: string): ViewProps {
   return { role: "img", "aria-label": shows };
+}
+
+/** Props that have screen readers say words in the language they're in, such as "es". */
+export function saidIn(language: string): TextProps {
+  return { lang: language } as TextProps;
 }
 
 /** Opens with Enter what has the role of a link. React Native for Web leaves the key to the
