@@ -65,6 +65,12 @@ export function turnsWithSpace(_: () => void): ViewProps {
   return {};
 }
 
+/** Has a screen reader's press on a view do what its key does. Fingers have something of their own do
+ *  that. */
+export function pressedByReader(press: () => void): ViewProps {
+  return { onAccessibilityTap: press };
+}
+
 /** Has the ring around what the keyboard is on go around this part of it instead, for browsers
  *  alone: iPadOS draws its own. */
 export function ringed(_: { close?: boolean } = {}): ViewProps {

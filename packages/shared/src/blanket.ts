@@ -1,4 +1,5 @@
-import type { BlanketSolved } from "./gen/foyer/documents/v1/item_pb";
+import { create } from "@bufbuild/protobuf";
+import { type BlanketSolved, BlanketSolvedSchema } from "./gen/foyer/documents/v1/item_pb";
 
 const shapes = {
   a: ["##", "##"],
@@ -32,8 +33,8 @@ type Shape = keyof typeof shapes;
 export type Cloth = `${Shape}${"-" | "|"}`;
 
 /** What makes a blanket different from a plain one: a cat asleep on two squares side by side, whose
- *  numbers nobody sees, a first cloth of two patches that a ribbon ties together, or a `long` cloth to
- *  cut in two. */
+ *  numbers nobody sees, one cloth of two patches that a ribbon ties together, or a `long` cloth to cut
+ *  in two besides the others. */
 export type BlanketTwist =
   | { is: "cat"; squares: readonly [left: number, right: number] }
   | { is: "ribbon" }
@@ -173,16 +174,13 @@ export function isBlanketFinished(blanket: Blanket, laid: LaidCloths): boolean {
 }
 
 /** What a day keeps of a finished blanket. */
-export function solvedBlanket(
-  blanket: Blanket,
-  { corners, cut }: LaidCloths,
-): Pick<BlanketSolved, "columns" | "rows" | "cut"> {
+export function solvedBlanket(blanket: Blanket, { corners, cut }: LaidCloths): BlanketSolved {
   const places = corners.map((corner) => placeOnBoard(blanket, corner ?? 0));
-  return {
+  return create(BlanketSolvedSchema, {
     columns: places.map(({ x }) => x).join(""),
     rows: places.map(({ y }) => y).join(""),
     cut,
-  };
+  });
 }
 
 /** Where the cloths of a finished blanket lie, as a day keeps them, or null when they don't finish

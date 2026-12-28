@@ -53,7 +53,8 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
   const twist = game.twistOn(day);
   const explaining = useExplaining(id, game, day);
   const box = useRef<HostInstance>(null);
-  const glide = useGlideToPlace(box);
+  const stays = useRef<HostInstance>(null);
+  const glide = useGlideToPlace(box, stays);
   const puzzle = usePuzzleOf(game, day);
   const { play, solved, isNew } = usePlayOf(id, {
     game,
@@ -139,6 +140,7 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
                   solved={solved}
                   room={room}
                   takesFocus={explaining.wasLeft}
+                  stays={stays}
                 />
               </View>
             ) : (
@@ -191,7 +193,10 @@ function useExplaining(id: string, game: Game, day: string) {
   };
 }
 
-function useGlideToPlace(box: RefObject<HostInstance | null>) {
+function useGlideToPlace(
+  box: RefObject<HostInstance | null>,
+  stays: RefObject<HostInstance | null>,
+) {
   const parts = use(PagePartsContext);
   const before = useRef<{ lay: DOMRect; hadFocus: boolean } | null>(null);
   return useMemo(
@@ -199,7 +204,8 @@ function useGlideToPlace(box: RefObject<HostInstance | null>) {
       from: () => {
         if (!box.current) return;
         const element = elementOf(box.current);
-        before.current = { lay: element.getBoundingClientRect(), hadFocus: hasFocusIn(element) };
+        const kept = elementOf(stays.current ?? box.current);
+        before.current = { lay: kept.getBoundingClientRect(), hadFocus: hasFocusIn(element) };
         keepStill(element);
       },
       to: (isSolved: boolean) => {
@@ -216,7 +222,7 @@ function useGlideToPlace(box: RefObject<HostInstance | null>) {
         });
       },
     }),
-    [box, parts],
+    [box, stays, parts],
   );
 }
 

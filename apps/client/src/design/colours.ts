@@ -89,6 +89,19 @@ const paperAndInk = {
   /** The groove of a button, and the light on a bead. */
   buttonGroove: ["rgba(255,255,255,.35)", "rgba(255,255,255,.35)"],
   shine: ["rgba(255,255,255,.6)", "rgba(255,255,255,.6)"],
+  /** What a cloth of the puzzle is woven with beside its colour, and the colour of its own that the
+   *  last of eight has. */
+  weft: ["#FFFFFF", "#000000"],
+  brownCloth: ["#8A7355", "#8A7355"],
+  /** Where the bands cross on the picture of a blanket. */
+  crossing: ["#4A3A42", "#C9C3D0"],
+  /** The thread of a hem and what a number lies on, the number, and one with too many cloths. */
+  thread: ["#FFFDF8", "#EFE8DA"],
+  number: ["#1F1D1A", "#1F1D1A"],
+  tooMany: ["#B0302A", "#B0302A"],
+  /** Around the puzzle's cats, and the fur of the black one. */
+  catEdge: ["#FBF8F1", "#75695A"],
+  blackFur: ["#2A2622", "#0F0D0B"],
   /** What needs someone's attention. */
   red: ["#B0302A", "#E67C70"],
   /** Around what the keyboard is on. */
@@ -158,6 +171,33 @@ export type HueColours = {
 };
 
 const levelShares = [0, 0.045, 0.07, 0.09];
+
+/** The colours of the puzzle's two cats, which are the same in the dark. */
+export const cats = {
+  pupil: "#1F1D1A",
+  glint: "#FFFFFF",
+  shade: "#000000",
+  black: {
+    eye: "#A9D184",
+    rim: "#1F1D1A",
+    nose: "#6B615A",
+    ear: "#8A5F58",
+    line: "#8F857A",
+    hair: "#A89E90",
+  },
+  orange: {
+    fur: "#E9AE6B",
+    dark: "#CE8742",
+    soft: "#DB9A55",
+    pale: "#FBE8CB",
+    eye: "#F5871F",
+    rim: "#6B3F18",
+    nose: "#DB8A80",
+    ear: "#E3A08C",
+    line: "#6B3F18",
+    hair: "#FFFAF0",
+  },
+} as const;
 
 /** Every colour, in the light or in the dark. */
 export type Colours = Record<keyof typeof paperAndInk, string> & {

@@ -149,7 +149,7 @@ describe("a finished blanket", () => {
     const laid = lay(withScissors, [0, 5], 3);
     const solved = solvedBlanket(withScissors, laid);
 
-    expect(solved).toEqual({ columns: "02", rows: "01", cut: 3 });
+    expect(solved).toMatchObject({ columns: "02", rows: "01", cut: 3 });
     expect(laidAsSolved(withScissors, solved)).toEqual(laid);
   });
 

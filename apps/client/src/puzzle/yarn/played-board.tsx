@@ -7,10 +7,10 @@ import {
   type ViewProps,
 } from "react-native";
 import { stylesFrom } from "../../design/design";
+import { squareCorner } from "../../design/drawn-square";
 import { focusOn } from "../../design/focus";
 import { elementOf } from "../../design/moved-view";
 import { leavesMoves, saidAsPicture } from "../../design/views";
-import { squareCorner } from "../../design/yarn";
 import type { Key } from "../../frame/key";
 import { useStore } from "../../frame/store";
 import { useBoardKeys } from "../board-keys";

@@ -20,11 +20,19 @@ export function useBoardRoom(): BoardRoom {
   const ownColumn = Math.min(inside, grow(puzzleColumns.widest)) - besideBoard(grow);
   const most = column ? puzzleBoard.onWide : puzzleBoard.onPhone;
   const above = grow(puzzleBoard.twist + puzzleBoard.underTwist + puzzleBoard.under);
-  const played = { width: Math.min(inside, most), height: height - above - edges.bottom };
+  const played = {
+    width: Math.min(inside, most),
+    height: height - above - edges.bottom,
+    across: inside,
+  };
   const alone = Math.min(inside, column ? puzzleBoard.solvedAlone : puzzleBoard.onPhone);
   const solved = isWide
-    ? { width: Math.min(ownColumn, puzzleBoard.onWide), height: height - beside.edge }
-    : { width: alone, height: alone };
+    ? {
+        width: Math.min(ownColumn, puzzleBoard.onWide),
+        height: height - beside.edge,
+        across: ownColumn,
+      }
+    : { width: alone, height: alone, across: alone };
   return { isWide, played, solved };
 }
 

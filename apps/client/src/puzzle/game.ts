@@ -1,5 +1,6 @@
 import type { ExplainedOnce, GameName, SolvedGame } from "@foyer/shared";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+import type { HostInstance } from "react-native";
 import type { Hue } from "../design/colours";
 import type { Icon } from "../design/icons";
 import type { Store } from "../frame/store";
@@ -82,10 +83,13 @@ export type BoardProps<Played extends Play = Play> = {
   room: Room;
   /** Whether the focus goes to the board as someone starts to play. */
   takesFocus: boolean;
+  /** The part of what someone plays that's all there is once it's solved, for a board that has more. */
+  stays: RefObject<HostInstance | null>;
 };
 
-/** The most room there is for a board, in points. */
-export type Room = { width: number; height: number };
+/** The most room there is for a board, in points, and how wide all of its page is, for one with
+ *  something beside it. */
+export type Room = { width: number; height: number; across: number };
 
 /** What's explained once, under its name, and all there is to say about it. */
 export type Explanation = { name: ExplainedOnce; says: readonly Explained[] };

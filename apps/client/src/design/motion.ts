@@ -132,6 +132,25 @@ export function moveOnce(element: MovedElement, pace: Pace, look: MovedLook) {
   setTimeout(holdMoving(), duration);
 }
 
+/** Moves an element as `look` says, over and over, until what it gives is called. The page counts as
+ *  still meanwhile, as this never ends. With reduced motion it doesn't move. */
+export function moveOnAndOn(element: MovedElement, pace: Pace, look: MovedLook): () => void {
+  if (movesAreInstant()) return () => {};
+  const { duration } = pace;
+  const keyframes = keyframesOf(look, { from: 0, to: 1, pace });
+  let animation: Animation;
+  let timer: ReturnType<typeof setTimeout>;
+  const again = () => {
+    animation = element.animate(keyframes, { duration, id: "on" });
+    timer = setTimeout(again, duration);
+  };
+  again();
+  return () => {
+    clearTimeout(timer);
+    animation.cancel();
+  };
+}
+
 function write(element: MovedElement, { transform, opacity }: MovedStyle) {
   if (transform !== undefined) element.style.transform = transform;
   if (opacity !== undefined) element.style.opacity = opacity;
