@@ -17,10 +17,11 @@ export type HabitCount = {
   reachesFurther: boolean;
 };
 
-/** A piece of a day's square in the quilt: which of the day's habits it's for, and its corners,
- *  within a square of 1 by 1 from its top left. */
+/** A piece of a day's square in the quilt: which of the day's habits it's for, whether it lies on top
+ *  of the others, and its corners, within a square of 1 by 1 from its top left. */
 export type QuiltPiece = {
   habit: number;
+  isOnTop: boolean;
   corners: readonly (readonly [x: number, y: number])[];
 };
 
@@ -76,11 +77,13 @@ export function quiltPieces(day: string, habits: number): QuiltPiece[] {
   const turned = ([x, y]: Corner): Corner => [isMirrored ? 1 - x : x, isUpsideDown ? 1 - y : y];
   const under = (squares[Math.min(habits, squares.length) - 1] ?? []).map((corners, habit) => ({
     habit,
+    isOnTop: false,
     corners: habits === 1 ? corners : corners.map(turned),
   }));
   const over = Math.min(habits, quiltPiecesLimit) - squares.length;
   const onTop = (diamonds[over - 1] ?? []).map((corners, index) => ({
     habit: squares.length + index,
+    isOnTop: true,
     corners,
   }));
   return [...under, ...onTop];

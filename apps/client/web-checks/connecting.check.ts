@@ -129,9 +129,17 @@ test("an AI app that Foyer turns away uses it with a key made in Connected apps,
   await saveScreenshot(page, testInfo, "key-used");
 
   await setInSight(page, false);
-  await connectProgram(page);
+  const programKey = await connectProgram(page);
   await setInSight(page, true);
-  await expect(page.getByRole("link", { name: /^A program/ })).toBeVisible();
+  await page.getByRole("link", { name: /^A program/ }).click();
+  await expect(page.getByText("Not used yet.")).toBeVisible();
+  await expect(page.getByText("It hasn’t changed anything.")).toBeVisible();
+
+  await setInSight(page, false);
+  await callWith(page, programKey, "ItemService/Add", { title: "Buy candles" });
+  await setInSight(page, true);
+  await expect(page.getByText("Last used just now.")).toBeVisible();
+  await expect(page.getByText("Added “Buy candles” to Inbox")).toBeVisible();
 });
 
 async function statusWith(page: Page, key: string): Promise<number> {

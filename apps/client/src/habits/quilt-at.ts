@@ -9,7 +9,8 @@ export function showQuiltDay(day?: string, today?: string) {
   quiltDay.set(day === undefined || day === today ? null : day);
 }
 
-/** How far the quilt is scrolled from its last week, in points, for as long as the app is open. */
+/** How far from its last week someone last scrolled a quilt, in points, for as long as the app is
+ *  open. */
 export const quiltScrolled = { fromEnd: 0 };
 
 /** How wide the last quilt drawn was, in points, as the next one most likely is. */

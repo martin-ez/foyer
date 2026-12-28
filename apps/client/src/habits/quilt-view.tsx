@@ -3,6 +3,8 @@ import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "r
 import {
   type GestureResponderEvent,
   type HostInstance,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   type ScrollViewInstance,
   View,
@@ -54,10 +56,21 @@ export function Quilt({ label, only = null }: { label: string; only?: string | n
   const layout = useMemo(() => (room > 0 ? layQuilt(room, top, today) : null), [room, top, today]);
   const scroller = useRef<ScrollViewInstance>(null);
   const lies = layout ? layout.width + 2 * spacing.page - wide : 0;
-  const starts = useMemo(() => ({ x: Math.max(0, lies - quiltScrolled.fromEnd), y: 0 }), [lies]);
+  const fromEnd = useRef(quiltScrolled.fromEnd);
+  const starts = useMemo(() => ({ x: Math.max(0, lies - fromEnd.current), y: 0 }), [lies]);
+  const at = useRef(starts.x);
   useLayoutEffect(() => {
+    at.current = starts.x;
     scroller.current?.scrollTo({ x: starts.x, animated: false });
   }, [starts]);
+  const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { x } = nativeEvent.contentOffset;
+    const isLaidOut = Math.abs(nativeEvent.layoutMeasurement.width - wide) < 1;
+    if (!isLaidOut || Math.abs(x - at.current) < 1) return;
+    at.current = x;
+    fromEnd.current = Math.max(0, lies - x);
+    quiltScrolled.fromEnd = fromEnd.current;
+  };
 
   const goBy = (days: number) => {
     if (!layout) return;
@@ -65,7 +78,7 @@ export function Quilt({ label, only = null }: { label: string; only?: string | n
     if (next < layout.first || next > today) return;
     showQuiltDay(next, today);
     const { left, side } = squareOf(layout, next);
-    const x = lies - quiltScrolled.fromEnd;
+    const x = at.current;
     const start = left + spacing.page;
     if (start >= x && start + side <= x + wide) return;
     scroller.current?.scrollTo({ x: start < x ? left : start + side - wide, animated: false });
@@ -105,9 +118,7 @@ export function Quilt({ label, only = null }: { label: string; only?: string | n
           contentOffset={starts}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
-          onScroll={({ nativeEvent }) => {
-            quiltScrolled.fromEnd = Math.max(0, lies - nativeEvent.contentOffset.x);
-          }}
+          onScroll={scrolled}
           contentContainerStyle={styles.inside}
         >
           <Days layout={layout} quilt={quilt} only={only} today={today} />
@@ -170,8 +181,8 @@ const Days = memo(function Days({
       ))}
       <View style={styles.squares}>
         <Drawing width={width} height={height} box={[width, height]}>
-          {outlines.map(({ colour, outline }) => (
-            <Path key={colour} d={outline} fill={colour} />
+          {outlines.map(({ colour, isOnTop, outline }) => (
+            <Path key={`${colour} ${isOnTop}`} d={outline} fill={colour} />
           ))}
         </Drawing>
       </View>

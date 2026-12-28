@@ -43,14 +43,14 @@ export class AppHistories {
     return known;
   }
 
+  /** Reads what an app did, and keeps what came of undoing it here. */
   async read(appId: string): Promise<void> {
     const known = this.of(appId);
     try {
       const did = await this.#calls.list(appId);
       const before = new Map(known.get().did?.map((each) => [each.id, each]));
-      const undoing = (id: string) => before.get(id)?.undoing ?? false;
       this.#set(appId, known, {
-        did: did.map((each) => ({ ...each, undoing: undoing(each.id), stays: null })),
+        did: did.map((each) => readAgain(each, before.get(each.id))),
         failed: false,
       });
     } catch {
@@ -87,6 +87,11 @@ export class AppHistories {
   #set(appId: string, known: Store<AppHistory>, history: AppHistory): void {
     if (this.#known.get(appId) === known) known.set(history);
   }
+}
+
+function readAgain(did: Did, before: ShownDid | undefined): ShownDid {
+  const { undone = false, undoing = false, stays = null } = before ?? {};
+  return { ...did, undone: did.undone || undone, undoing, stays: stays?.onlyForNow ? null : stays };
 }
 
 /** What an app did by day, newest first, each day with its name. */

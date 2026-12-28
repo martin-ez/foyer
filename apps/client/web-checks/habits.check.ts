@@ -211,6 +211,43 @@ test("the quilt stays where someone scrolled it, also when they leave at once", 
   expect((await month.boundingBox())?.x).toBeCloseTo(scrolledTo, 0);
 });
 
+test("the quilt stays where it is as a habit beside it opens and closes", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const quilt = quiltOf(page);
+  const staysPut = async () => {
+    const before = await placeOf(quilt);
+    await open(page, "Stretch");
+    await close(page, "Stretch");
+    expect(await placeOf(quilt)).toBeCloseTo(before, 0);
+  };
+  await untilNothingMoves(page);
+  await staysPut();
+  for (const back of [100, 5000]) {
+    await scrollBack(quilt, back);
+    await staysPut();
+  }
+  const atItsStart = await placeOf(quilt);
+  await quilt.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => placeOf(quilt), { intervals: [50] }).toBeLessThan(atItsStart - 50);
+  await staysPut();
+});
+
+test("a habit's own quilt opens where someone scrolled it, and leaves the one beside it alone", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await untilNothingMoves(page);
+  const before = await placeOf(quiltOf(page));
+  await open(page, "Read");
+  await scrollBack(quiltOfRead(page), 300);
+  const scrolledTo = await placeOf(quiltOfRead(page));
+  await close(page, "Read");
+  expect(await placeOf(quiltOf(page))).toBeCloseTo(before, 0);
+  await open(page, "Read");
+  expect(await placeOf(quiltOfRead(page))).toBeCloseTo(scrolledTo, 0);
+});
+
 test("a deleted habit leaves its days in the quilt, and starts again", async ({
   page,
 }, testInfo) => {
@@ -266,6 +303,19 @@ const untickOf = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^Untick ${name}`) }).first();
 const pageMenuOf = (page: Page) => page.getByRole("button", { name: "More for this page" });
 
+async function placeOf(quilt: Locator): Promise<number> {
+  const month = quilt.getByText(/^[A-Z][a-z]{2}$/).last();
+  return (await month.boundingBox())?.x ?? Number.NaN;
+}
+
+async function scrollBack(quilt: Locator, by: number) {
+  const before = await placeOf(quilt);
+  const { x, y } = await middleOf(quilt);
+  await quilt.page().mouse.move(x, y);
+  await quilt.page().mouse.wheel(-by, 0);
+  await expect.poll(() => placeOf(quilt), { intervals: [50] }).toBeGreaterThan(before + 50);
+}
+
 async function partOf(row: Locator, share: number) {
   const box = await row.boundingBox();
   if (!box) throw new Error("The habit has no row on the page.");
@@ -288,5 +338,11 @@ async function isUnder(page: Page, toolbar: string) {
 async function open(page: Page, name: string) {
   await page.getByRole("button", { name: `Open ${name}`, exact: true }).click();
   await expect(titleOf(page, name)).toBeVisible();
+  await untilNothingMoves(page);
+}
+
+async function close(page: Page, name: string) {
+  await wayBackFrom(page, name, "Habits").click();
+  await expect(titleOf(page, name)).toBeHidden();
   await untilNothingMoves(page);
 }

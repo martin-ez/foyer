@@ -137,7 +137,9 @@ describe("a day's square in the quilt", () => {
   it.each([5, 6, 7, 8])("has a diamond on top for %i habits", (habits) => {
     const pieces = quiltPieces(today, habits);
     expect(pieces.map(({ habit }) => habit)).toEqual(Array.from({ length: habits }, (_, n) => n));
-    const diamond = pieces.slice(4).reduce((sum, { corners }) => sum + areaOf(corners), 0);
+    const onTop = pieces.filter(({ isOnTop }) => isOnTop);
+    expect(onTop).toEqual(pieces.slice(4));
+    const diamond = onTop.reduce((sum, { corners }) => sum + areaOf(corners), 0);
     expect(diamond).toBeCloseTo(0.64 ** 2 / 2);
   });
 
