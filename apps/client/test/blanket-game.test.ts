@@ -106,6 +106,21 @@ describe("a blanket that someone makes", () => {
     expect(left).not.toHaveBeenCalled();
   });
 
+  it("puts a cloth beside the board when it's let go of off it, or over the edge back where it was", () => {
+    const { game, hands, lay, corners } = gameOf(plain);
+    lay(0, 0);
+    game.takeHold(0);
+    game.holdOver(null);
+    hands.letGo("back");
+    settle();
+    expect(corners()).toEqual([0, null]);
+    game.takeHold(0);
+    game.holdOver(null);
+    hands.letGo("beside");
+    settle();
+    expect(corners()).toEqual([null, null]);
+  });
+
   it("is over once every cloth lies and no number is left, and nothing moves any more", () => {
     const { game, hands, lay, solved, corners, shown } = gameOf(plain);
     lay(0, 0);

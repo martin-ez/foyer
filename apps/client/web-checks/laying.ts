@@ -81,6 +81,17 @@ export async function layWithFinger(
   await untilNothingMoves(page);
 }
 
+/** Drags a cloth off the board with a finger, to another that waits beside it. */
+export async function dragBeside(page: Page, index: number, another: number) {
+  const from = await middleOf(clothOf(page, index));
+  const to = await middleOf(clothOf(page, another));
+  const { down, slideTo, up } = await fingerOn(page);
+  await down(from.x, from.y);
+  await slideTo(to.x, to.y);
+  await up();
+  await untilNothingMoves(page);
+}
+
 /** Takes a cloth to a corner of the board with the mouse. */
 export async function layWithMouse(
   page: Page,

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
   changesWaiting,
@@ -14,6 +14,7 @@ import {
   blanketAnswerOf,
   blanketBoardOf,
   clothOf,
+  dragBeside,
   layWithFinger,
   layWithKeys,
   layWithMouse,
@@ -137,6 +138,11 @@ test("Blanket is explained once with the twist of its day, left halfway, and fin
   await untilNothingMoves(page);
   await expect(clothOf(page, 0)).toHaveAccessibleName(/, beside the board$/);
   await expect.poll(() => numbersOf(page)).toEqual(untouched);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => numbersOf(page)).toEqual(withOne);
+  await untilNothingMoves(page);
+  await dragBeside(page, 0, corners.length - 1);
+  await expect(clothOf(page, 0)).toHaveAccessibleName(/, beside the board$/);
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
   for (const index of corners.keys()) await lay(index);
   await expectFinished(page);
@@ -235,6 +241,9 @@ test(
     await expect(clothOf(next, 0)).toHaveAccessibleName(/held over row 1, column 1/);
     await next.keyboard.press("Escape");
     await expect(clothOf(next, 0)).toHaveAccessibleName(/, beside the board$/);
+    await pressAsReader(clothOf(next, 0));
+    await expect(clothOf(next, 0)).toHaveAccessibleName(/held over row 1, column 1/);
+    await next.keyboard.press("Escape");
     for (const [index, corner] of answer.corners.entries()) {
       await layWithKeys(next, { day: thursday, index, corner: corner as number });
     }
@@ -274,6 +283,12 @@ async function finishTwist(page: Page, day: string, explained: () => Promise<voi
     await cutLineAt(page, cut).click();
     await untilNothingMoves(page);
     await expect(cutLineAt(page, cut)).toBeHidden();
+    await clothOf(page, corners.length - 1).click();
+    await untilNothingMoves(page);
+    await expect(cutLineAt(page, cut)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await untilNothingMoves(page);
+    await expect(cutLineAt(page, cut)).toBeHidden();
     await page.getByRole("button", { name: "Undo" }).click();
     await untilNothingMoves(page);
     await cutLineAt(page, cut).click();
@@ -287,6 +302,10 @@ async function finishTwist(page: Page, day: string, explained: () => Promise<voi
 
 function explainedOn(page: Page) {
   return page.getByRole("listitem").getByRole("heading", { level: 2 });
+}
+
+function pressAsReader(button: Locator) {
+  return button.evaluate((element: HTMLElement) => element.click());
 }
 
 function cutLineAt(page: Page, along: number) {
