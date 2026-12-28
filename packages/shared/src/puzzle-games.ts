@@ -1,3 +1,4 @@
+import { blanketProblem, blanketTwists } from "./blanket";
 import type { HandMeDownsSolved, PuzzleSolved } from "./gen/foyer/documents/v1/item_pb";
 import { twistNames, untangledProblem } from "./puzzle";
 import type { SpaceColour } from "./space-colour";
@@ -8,8 +9,15 @@ export const puzzleName = "Daily puzzle";
 /** The colour of every member's daily puzzle, which nobody can change. */
 export const puzzleColour: SpaceColour = "plum";
 
-/** What's explained once, the first time it's needed: how to play each game, and Yarn's twists. */
-export const explainedOnce = ["rules", ...twistNames, "hand-me-downs"] as const;
+/** What's explained once, the first time it's needed: how to play each game, and the twists of Yarn and
+ *  of Blanket. */
+export const explainedOnce = [
+  "rules",
+  ...twistNames,
+  "hand-me-downs",
+  "blanket",
+  ...blanketTwists.map((twist) => `blanket-${twist}` as const),
+] as const;
 
 /** A name of what's explained once. */
 export type ExplainedOnce = (typeof explainedOnce)[number];
@@ -34,6 +42,10 @@ const games = {
   "hand-me-downs": {
     solvedIn: ({ handMeDowns }) => (handMeDowns ? { handMeDowns } : null),
     problem: ({ handMeDowns }) => (handMeDowns ? handedDownProblem(handMeDowns) : null),
+  },
+  blanket: {
+    solvedIn: ({ blanket }) => (blanket ? { blanket } : null),
+    problem: ({ blanket }) => (blanket ? blanketProblem(blanket) : null),
   },
 } satisfies Record<string, GameRules>;
 

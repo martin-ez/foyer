@@ -11,6 +11,7 @@ import {
   type Yarn,
 } from "./puzzle";
 import { boardOf, squareKinds } from "./puzzle-board";
+import { type Below, randomNumbersFrom } from "./random-numbers";
 
 /** Makes the puzzle of a day, such as "2026-12-28", in small steps, the last of which gives it. The day
  *  alone decides it, so it's the same everywhere. It needs exactly three slides, and one in so many
@@ -120,8 +121,6 @@ function waysToSlideAfter(puzzle: Puzzle, slides: number): number[][] {
   );
 }
 
-type Below = (count: number) => number;
-
 function randomPuzzle(size: number, twist: Twist["is"] | null, below: Below): Puzzle {
   const edge = randomEdge(size, below);
   const squares = Array.from({ length: size * size }, () => below(squareKinds)).join("");
@@ -169,17 +168,4 @@ function squaresOf(size: number): number[] {
 function shuffled<T>(values: readonly T[], below: Below): T[] {
   const left = [...values];
   return values.map(() => left.splice(below(left.length), 1)[0] as T);
-}
-
-function randomNumbersFrom(seed: string): Below {
-  let state = 2166136261;
-  for (let index = 0; index < seed.length; index++) {
-    state = Math.imul(state ^ seed.charCodeAt(index), 16777619);
-  }
-  return (count) => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) % count;
-  };
 }
