@@ -14,6 +14,7 @@ import { moveOnce, useMotionTo } from "../../design/motion";
 import { type MovedLook, type Track, track } from "../../design/moved-look";
 import { elementOf, MovedView } from "../../design/moved-view";
 import { paces, puzzleBoard, puzzleWords } from "../../design/tokens";
+import { onOwnLayer } from "../../design/views";
 import { Words } from "../../design/words";
 import { useStore } from "../../frame/store";
 import type { Room } from "../game";
@@ -165,16 +166,17 @@ const Tile = memo(function Tile({
   const done = useMotionTo(isDone ? 1 : 0, paces.fade);
   const box = { width, height: tall, borderRadius: Math.round(Math.min(width, tall) * 0.22) };
   const middle = { left: -width / 2, top: -tall / 2 };
+  const isOver = isHeld || isLast;
   return (
-    <MovedView
-      motion={moves.x}
-      look={across}
-      style={[styles.place, (isHeld || isLast) && styles.over]}
-    >
+    <MovedView motion={moves.x} look={across} style={[styles.place, isOver && styles.over]}>
       <MovedView motion={moves.y} look={down} style={styles.place}>
         <MovedView motion={lifted} look={lifts} style={[styles.place, middle, box]}>
           <Eased by={width} layout={layout} look={(share) => ({ widen: track(share, 1) })}>
-            <MovedView motion={lifted} look={shows} style={[styles.whole, box, styles.shadow]} />
+            <MovedView
+              motion={lifted}
+              look={shows}
+              style={[styles.whole, box, styles.shadow, isOver && onOwnLayer]}
+            />
             <View style={[styles.whole, box, styles.tile]} />
             <MovedView motion={done} look={shows} style={[styles.whole, box, styles.done]} />
             <MovedView motion={handed} look={shows} style={[styles.whole, box, styles.handed]} />
