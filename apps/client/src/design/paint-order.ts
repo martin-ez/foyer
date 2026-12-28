@@ -40,7 +40,7 @@ export function orderOf(
       uRims: 2 * mix.rims,
       uRough: rough,
       uReach: reach,
-      uStrength: (0.22 + 0.9 * mix.strength) * (dab?.boost ?? 1),
+      uStrength: thicknessOf(mix.strength) * (dab?.boost ?? 1),
       uGrain: 1.5 * mix.grain * (dark ? 0.45 : 1),
       uIsDab: Number(dab !== undefined),
       uIsDark: Number(dark),
@@ -49,6 +49,11 @@ export function orderOf(
     },
     coats: coats.flatMap(numbersOf),
   };
+}
+
+/** How thick paint is laid, for a `strength` from 0 to 1. */
+export function thicknessOf(strength: number): number {
+  return 0.22 + 0.9 * strength;
 }
 
 /** How many pixels wide and tall the tile of the paper is, with `density` of them for each point. */
