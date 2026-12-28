@@ -2,6 +2,7 @@ import type { Blanket, LaidCloths } from "@foyer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BlanketGame, leftOn } from "../src/puzzle/blanket/blanket-game";
 import { layBlanket, toLayOut } from "../src/puzzle/blanket/board-layout";
+import { clothAt } from "../src/puzzle/blanket/cloth-fingers";
 import { LayingHands } from "../src/puzzle/blanket/laying-hands";
 
 const plain: Blanket = { size: 3, numbers: "110121011", cloths: ["a-", "a|"], twist: null };
@@ -139,6 +140,16 @@ describe("a blanket that someone makes", () => {
     game.startOver();
     expect(corners()).toEqual([null, null]);
     expect(left).toHaveBeenLastCalledWith(null);
+  });
+
+  it("has a cloth that Undo laid again be under a finger there", () => {
+    const { game, hands, lay, corners } = gameOf(plain);
+    lay(0, 0);
+    hands.putAway(0);
+    settle();
+    game.undo();
+    expect(corners()).toEqual([0, null]);
+    expect(clothAt(game, hands.layout, { x: 100, y: 100 })).toBe(0);
   });
 
   it("puts a held cloth back before it takes the last change back", () => {

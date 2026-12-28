@@ -212,10 +212,12 @@ export class BlanketGame implements Play {
   #show(laid: LaidCloths, cameDown: number | null) {
     const now = this.shown.get();
     const [was, left] = [leftOn(this.blanket, now), stillToCome(this.blanket, laid)];
+    const onBoard = laidOn(laid);
+    const stayed = now.order.filter((index) => onBoard.includes(index));
     this.shown.set({
       ...now,
       laid,
-      order: now.order.filter((index) => (laid.corners[index] ?? null) !== null),
+      order: [...stayed, ...onBoard.filter((index) => !stayed.includes(index))],
       held: null,
       cutting: 0,
       change: { count: now.change.count + 1, was, now: left, laid: cameDown },
@@ -252,7 +254,7 @@ export function boardOf(blanket: Blanket, laid: LaidCloths): OnBoard {
   const left = stillToCome(blanket, laid);
   return {
     laid,
-    order: laid.corners.flatMap((corner, index) => (corner === null ? [] : [index])),
+    order: laidOn(laid),
     held: null,
     cutting: 0,
     change: { count: 0, was: left, now: left, laid: null },
@@ -266,6 +268,10 @@ export function boardOf(blanket: Blanket, laid: LaidCloths): OnBoard {
 export function leftOn(blanket: Blanket, { laid, held }: OnBoard): (number | null)[] {
   if (!held) return stillToCome(blanket, laid);
   return stillToCome(blanket, withCloth(laid, held.index, held.isLetGo ? null : held.over));
+}
+
+function laidOn({ corners }: LaidCloths): number[] {
+  return corners.flatMap((corner, index) => (corner === null ? [] : [index]));
 }
 
 function stepsTo(blanket: Blanket, left: LaidCloths | null): LaidCloths[] {
