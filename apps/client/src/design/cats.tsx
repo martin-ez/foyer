@@ -243,8 +243,6 @@ function Muzzle({ of: { nose, line, hair } }: { of: OfCat }) {
   );
 }
 
-/** An outline in tufts of fur, through points that say how tall the tuft after each stands, and how
- *  far along to the next one it leans. */
 function tufted(points: readonly Tuft[], leans: number): string {
   const at = (x: number, y: number) => `${x.toFixed(1)} ${y.toFixed(1)}`;
   const tufts = points.map(([x, y, tall], index) => {

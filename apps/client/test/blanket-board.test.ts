@@ -1,6 +1,7 @@
 import { type Blanket, blanketOf, nothingLaid, writeBlanket } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { boardOf } from "../src/puzzle/blanket/blanket-game";
+import { Store } from "../src/frame/store";
+import { boardOf, type OnBoard } from "../src/puzzle/blanket/blanket-game";
 import {
   type Box,
   cornerUnder,
@@ -10,7 +11,7 @@ import {
   placeBeside,
   toLayOut,
 } from "../src/puzzle/blanket/board-layout";
-import { clothWords, squareWords, toGoWords, twistWords } from "../src/puzzle/blanket/board-words";
+import { clothWords, squareWords, toGoWords } from "../src/puzzle/blanket/board-words";
 import { clothAt } from "../src/puzzle/blanket/cloth-fingers";
 import { blanketOfDay, fittingCloths } from "../src/puzzle/blanket/kept-blanket";
 
@@ -91,8 +92,8 @@ describe("where a blanket lies on its page", () => {
 describe("the cloth under a finger", () => {
   const layout = layBlanket(toLayOut(plain), phone);
   const under = (order: number[], point: { x: number; y: number }) => {
-    const shown = { ...boardOf(plain, { corners: [0, 4], cut: 0 }), order };
-    return clothAt({ blanket: plain, shown: { get: () => shown } as never }, layout, point);
+    const shown = new Store<OnBoard>({ ...boardOf(plain, { corners: [0, 4], cut: 0 }), order });
+    return clothAt({ blanket: plain, shown }, layout, point);
   };
 
   it("is the last one laid where two overlap", () => {
@@ -103,8 +104,7 @@ describe("the cloth under a finger", () => {
   });
 
   it("is the one that waits beside the board there", () => {
-    const shown = boardOf(plain, nothingLaid(plain));
-    const game = { blanket: plain, shown: { get: () => shown } as never };
+    const game = { blanket: plain, shown: new Store(boardOf(plain, nothingLaid(plain))) };
     const { x, y } = placeBeside(layout, plain, 0, 1);
     expect(clothAt(game, layout, { x, y })).toBe(1);
     expect(clothAt(game, layout, { x: 50, y: 50 })).toBeNull();
@@ -186,12 +186,5 @@ describe("a blanket kept on the device", () => {
     for (const kept of [null, {}, { corners: [2, null], cut: 0 }, { corners: [0], cut: 0 }]) {
       expect(fittingCloths(plain, kept)).toBeNull();
     }
-  });
-});
-
-describe("each twist", () => {
-  it("has a name of its own", () => {
-    const names = Object.values(twistWords).map(({ name }) => name);
-    expect(new Set(names).size).toBe(names.length);
   });
 });

@@ -11,8 +11,6 @@ export type Dye = number;
 
 const dyes: readonly Hue[] = ["berry", "teal", "ochre", "plum", "slate", "sage", "terracotta"];
 
-/** The bands across every half square of each weave. They line up from cloth to cloth, so where two
- *  overlap, they cross. */
 const weaves: readonly (readonly (readonly [from: number, tall: number])[])[] = [
   [
     [6, 13],

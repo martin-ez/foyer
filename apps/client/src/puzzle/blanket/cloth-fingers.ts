@@ -13,8 +13,7 @@ const aboveFinger = 64;
 
 type Handled = {
   moved: (point: Drawn) => void;
-  /** Told once the finger let go, or `null` when the device took it away. */
-  ended: (as: "tap" | "drag" | null) => void;
+  ended: (as: "tap" | "drag" | "taken away") => void;
 };
 
 /** Lets a finger or a mouse on `element` take, carry and lay the cloths of a blanket, and cut the long
@@ -61,7 +60,7 @@ export function followClothFingers(element: HTMLElement, hands: LayingHands): ()
       game.holdOver(under.corner);
     };
     const ended: Handled["ended"] = (as) => {
-      if (as === null) return hands.letGo("back");
+      if (as === "taken away") return hands.letGo("back");
       if (as === "tap") return hands.letGo("tapped");
       const isOver = game.shown.get().held?.over !== null;
       hands.letGo(isOff ? "beside" : isOver ? "here" : "back");
@@ -92,7 +91,7 @@ export function followClothFingers(element: HTMLElement, hands: LayingHands): ()
       stopHearing();
       for (const give of giveBack) give();
       fingerHolds.set(null);
-      ended(!isLetGo ? null : isTap ? "tap" : "drag");
+      ended(!isLetGo ? "taken away" : isTap ? "tap" : "drag");
     };
   };
 

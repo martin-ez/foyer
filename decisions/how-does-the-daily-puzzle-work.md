@@ -1,17 +1,20 @@
 # How does the daily puzzle work?
-Decided in #1512 and #1564
+Decided in #1512, #1564 and #1568
 
 **Applies when:** changing how the puzzle is played, made, explained, solved or shown, what the household keeps of it, or adding another game.
 
 **Answer:**
 - **It's a place to pick a small game,** each done in a few minutes. Each has its own picture, and one puzzle a day that's the same for everyone and changes at midnight where the household is. Only the day's own can be opened, but one still open at midnight stays, and solving it ticks the day it's from.
 - **Solving any one of them ticks the day,** and the others can still be solved after it. They add nothing to the count or the quilt, and no game counts its own days.
-- **Its page lists the games,** and says which are started on this device and which are solved. A past day picked in the quilt says which were solved then. While the app has only one game, the habit opens it directly, as it does until Hand-me-downs is built (#1565).
+- **Its page lists the games,** and says which are started on this device and which are solved. A past day picked in the quilt says which were solved then.
 - **It's the first of each member's habits** (`how-do-habits-work.md`), and solving a game is what ticks it. It counts and has its pieces in the quilt as any habit. Nobody ticks it by hand, and it can't be changed, moved, dated or deleted. It has no document, so Search, links, Today and the calendar leave it out. No other member receives it, or hears whether someone solved theirs.
 - **Yarn is a board of yarn to untangle** by sliding its rows and columns. It's solved once each yarn joins its two buttons and no two colours cross. Every puzzle can be solved in three slides, and in no fewer. A slide counts each time another row or column moves, so sliding the same one on doesn't count again, but for the cat, which walks each time.
 - **Yarn gets harder through the week:** a plain board of three by three on Monday and of four by four on Thursday, with the days after each adding a twist. The five twists take turns, each once a week and on another day the next week.
+- **Blanket is a board of numbered squares to cover with striped cloths.** A number says how many cloths go there, and counts down as they're laid. It's finished once every cloth lies and no number is left. Cloths never turn, and one let go of where it doesn't fit goes back. Each puzzle has one answer, though two cloths that look the same can swap places.
+- **Blanket gets harder through the week too:** from five cloths on four by four squares on Monday to eight on five by five on Sunday. Every day but Monday and Thursday has a twist, in turns: the cat hides two of the numbers, the ribbon ties two patches together, and the scissors cut a long cloth in two.
+- **A blanket is made by laying cloths at random and counting them.** It's kept if it has one answer and is as hard as its day asks. That's how many times someone who laid its cloths at random, wherever they still fit, would have to start to finish it once. It's never shown.
 - **While playing there's only the board,** in the middle of the page and with the whole width of a wide window. No time, count or score shows. How it went, such as how many slides it took, is said only at the end.
-- **How to play is explained once for each game,** the first time, and each twist of Yarn the first time it comes. A question mark shows it again. What a member had explained is kept by the household, so it isn't explained again on their next device.
+- **How to play is explained once for each game,** the first time, and each of its twists the first time it comes. A question mark shows it again. What a member had explained is kept by the household, so it isn't explained again on their next device.
 - **Each device makes the day's puzzle from the date,** which is the seed of its random numbers, by one rule in `@foyer/shared`. Nothing is asked of the household, and no puzzle is stored there or sent. The device makes those of the next seven days ahead, while nobody is touching it, and keeps them: today's of every game first, then tomorrow's.
 - **The same day gives the same puzzle, always.** The random numbers are Foyer's own, and only whole numbers decide. A new way of making puzzles starts from a day at least two weeks after its release, and the days before keep the old one.
 - **A solved day keeps the finished board of each game,** beside its one tick. The household checks only that it's a board, not that it's solved. Another game solved that day joins the tick, whichever arrives first. A second answer for the same game does nothing.
@@ -24,7 +27,7 @@ Decided in #1512 and #1564
 - Nothing can untick the daily puzzle, so a game solved on a device that was offline is never dropped for another that arrived first.
 - Made from the date, puzzles never run out, work offline, and cost the household nothing.
 - Apps can be a week older than the backend (`how-do-changes-reach-the-household.md`), so a change that started at once would give two people different puzzles on the same day.
-- A puzzle can have several answers, so a member's other devices can't work out which one they found.
+- Yarn can have several answers, so a member's other devices can't work out which one they found.
 - The answer isn't worth checking: only its member sees it, and there's nothing to win.
 
 **Rejected:**
@@ -38,4 +41,5 @@ Decided in #1512 and #1564
 - Syncing every slide, to go on with a puzzle on another device: many changes for a game of a few minutes.
 - Remembering on each device what was explained: every new one would explain it all again.
 - Working out what was explained from the days solved: a puzzle opened and never solved would be explained every time.
+- Keeping only that Blanket was finished, as it has one answer: once the way of making puzzles changes, no device could make that answer again.
 - Keeping every slide of the answer: nothing shows them, and there's no limit to how many there are.

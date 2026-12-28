@@ -13,9 +13,8 @@ import { daysBetween } from "./dates";
 import { type Below, randomNumbersFrom } from "./random-numbers";
 
 /** Makes the blanket of a day, such as "2027-01-11", in small steps, the last of which gives it. The day
- *  alone decides it, so it's the same everywhere. It has exactly one answer, not counting cloths that
- *  look the same changing places, and someone who laid its cloths at random wherever they still fit
- *  would have to start so many times to finish it once: its hardness, which its weekday sets. */
+ *  alone decides it. It has one answer, and as many starts as its weekday asks for would finish it once
+ *  when cloths are laid at random wherever they still fit. */
 export function* makeBlanketOf(day: string): Generator<undefined, Blanket> {
   const asks = asked(day);
   const below = randomNumbersFrom(`blanket${daysBetween(firstDay, day)}`);
@@ -49,7 +48,6 @@ export function blanketKindOf(day: string): {
 type Asked = {
   size: number;
   cloths: number;
-  /** How many squares long the cloth to cut is, or 0. */
   long: number;
   twist: BlanketTwist["is"] | null;
   hardness: readonly [least: number, most: number];
@@ -85,11 +83,9 @@ const weekdays: readonly WeekdayBlanket[] = [
 const plainShapes = [..."abcdefgijk"];
 const tiedShapes = [..."pqrstu"];
 const mostOnSquare = 4;
-/** The most of the board that can be gaps, in hundredths. */
-const mostGaps = 35;
+const mostGapsInHundred = 35;
 const fewestUnderCat = 3;
 
-/** The next blanket that the random numbers give, or null when its board isn't a good one. */
 function randomBlanket({ size, cloths: count, long, twist }: Asked, below: Below): Blanket | null {
   const cloths = randomCloths(count, twist === "ribbon", below);
   const stripes = long > 0 ? stripesFrom(below) : "-";
@@ -149,7 +145,9 @@ function placesOf(size: number, cloth: Cloth): number[][] {
 function isGoodBoard(size: number, numbers: readonly number[]): boolean {
   const gaps = numbers.filter((number) => number === 0).length;
   const isLowEnough = Math.max(...numbers) <= mostOnSquare;
-  return isLowEnough && gaps * 100 <= size * size * mostGaps && isInOnePiece(size, numbers);
+  return (
+    isLowEnough && gaps * 100 <= size * size * mostGapsInHundred && isInOnePiece(size, numbers)
+  );
 }
 
 function isInOnePiece(size: number, numbers: readonly number[]): boolean {
@@ -173,10 +171,7 @@ function canSleepOn(size: number, numbers: readonly number[], left: number): boo
   return isBesideAnother && one + other >= fewestUnderCat;
 }
 
-/** What's certain, as a whole number that chances are shares of. */
 const certain = 2 ** 40;
-
-/** How many times a cloth is tried somewhere before a blanket is given up. */
 const mostTries = 200_000;
 const triesInStep = 100;
 
@@ -196,20 +191,18 @@ function* hasOneAnswerAsHardAs(
   return hardness >= least && hardness <= most;
 }
 
-/** The cloths to lay for each place where the long one can be cut, and which share of all those places
- *  it is. Cutting it as far from its other end gives the same two parts. */
 function waysToCut(blanket: Blanket) {
   const { twist } = blanket;
   if (twist?.is !== "scissors") return [{ cloths: blanket.cloths, share: { of: 1, in: 1 } }];
   const long = lengthOfStrip(twist.long);
-  return Array.from({ length: Math.floor(long / 2) }, (_, index) => ({
-    cloths: clothsOf(blanket, index + 1),
-    share: { of: (index + 1) * 2 === long ? 1 : 2, in: long - 1 },
-  }));
+  return Array.from({ length: Math.floor(long / 2) }, (_, index) => {
+    const along = index + 1;
+    const isInTheMiddle = along * 2 === long;
+    const cutsWithTheseParts = isInTheMiddle ? 1 : 2;
+    return { cloths: clothsOf(blanket, along), share: { of: cutsWithTheseParts, in: long - 1 } };
+  });
 }
 
-/** How many answers there are with some cloths, up to two, and the chance of coming to one by laying
- *  them in their order, each at random wherever it still fits. */
 function* answersWith(
   blanket: Blanket,
   cloths: readonly Cloth[],

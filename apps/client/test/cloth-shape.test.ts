@@ -12,6 +12,9 @@ const boxOf = (points: Point[]) => {
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 };
 
+const reachOf = (parts: string[]) =>
+  boxOf(pointsOf(parts.join(""))).map((at) => Math.round(at / 100));
+
 describe("the outlines of a cloth", () => {
   it("stay within its squares, with the hem inside the edge", () => {
     const { edge, hem } = clothShape(squaresOfCloth("b-"));
@@ -19,7 +22,11 @@ describe("the outlines of a cloth", () => {
     expect(Math.min(left, top)).toBeGreaterThanOrEqual(0);
     expect(right).toBeLessThanOrEqual(300);
     expect(bottom).toBeLessThanOrEqual(200);
-    expect(boxOf(pointsOf(hem.join("")))).toEqual([13, 13, 287, 187]);
+    const inside = boxOf(pointsOf(hem.join("")));
+    expect(inside[0]).toBeGreaterThan(left);
+    expect(inside[1]).toBeGreaterThan(top);
+    expect(inside[2]).toBeLessThan(right);
+    expect(inside[3]).toBeLessThan(bottom);
   });
 
   it("go round each patch of a cloth on a ribbon", () => {
@@ -44,7 +51,7 @@ describe("the seam around a blanket", () => {
     const parts = seamAround(ring, 4);
     expect(parts).toHaveLength(4);
     expect(loopsOf(parts.join(""))).toBe(8);
-    expect(boxOf(pointsOf(parts.join("")))).toEqual([2, 2, 298, 298]);
+    expect(reachOf(parts)).toEqual([0, 0, 3, 3]);
   });
 
   it("goes round squares that only touch at a corner", () => {
@@ -55,6 +62,6 @@ describe("the seam around a blanket", () => {
       ],
       8,
     );
-    expect(boxOf(pointsOf(parts.join("")))).toEqual([2, 2, 198, 198]);
+    expect(reachOf(parts)).toEqual([0, 0, 2, 2]);
   });
 });

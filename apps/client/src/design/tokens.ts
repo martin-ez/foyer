@@ -124,9 +124,8 @@ export const running = { after: 400, each: 90 } as const;
 export const puzzleWaits = { solved: 260, first: 900, next: 260, between: 1500 } as const;
 
 /** When each part of the end of the blanket starts after its last cloth came down, and how long it
- *  takes, in milliseconds: the seam running round it, each thread of its fringe dropping, `each` some
- *  time after the one before, the light passing over it, by how far a square is from the first, and
- *  the cat waking up. */
+ *  takes, in milliseconds. Each thread of the fringe drops, and light reaches each square further on,
+ *  `each` some time after the one before. */
 export const blanketEnds = {
   seam: { after: 380, lasts: 1100 },
   fringe: { after: 780, each: 18, lasts: 300 },

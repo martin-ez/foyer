@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Motion, type MovedElement, moveOnce } from "../src/design/motion";
+import { Motion, type MovedElement, moveOnAndOn, moveOnce } from "../src/design/motion";
 import { track } from "../src/design/moved-look";
 import { whenStill } from "../src/design/stillness";
 import type { Pace } from "../src/design/tokens";
@@ -144,5 +144,37 @@ describe("moveOnce", () => {
     expect(work).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1000);
     expect(work).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("moveOnAndOn", () => {
+  const breathes = { heighten: track(1, 1.1) };
+
+  it("starts over each time it ends, until it's told to stop", () => {
+    const { element, animations } = moved();
+    const stop = moveOnAndOn(element, even, breathes);
+    vi.advanceTimersByTime(even.duration * 2.5);
+    expect(animations).toHaveLength(3);
+    stop();
+    expect(animations.at(-1)?.cancelled).toBe(true);
+    vi.advanceTimersByTime(even.duration * 2);
+    expect(animations).toHaveLength(3);
+  });
+
+  it("doesn't hold up work that waits until nothing moves", () => {
+    const work = vi.fn();
+    const stop = moveOnAndOn(moved().element, even, breathes);
+    whenStill(work);
+    vi.advanceTimersByTime(even.duration);
+    expect(work).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("stands still with reduced motion", () => {
+    lessMotion.matches = true;
+    const { element, animations } = moved();
+    moveOnAndOn(element, even, breathes);
+    vi.advanceTimersByTime(even.duration);
+    expect(animations).toHaveLength(0);
   });
 });
