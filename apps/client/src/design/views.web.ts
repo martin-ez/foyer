@@ -54,6 +54,10 @@ export const onlySpoken = {
  *  colour as solid, and can draw a black line under it while it changes size. */
 export const hardlyRounded: ViewStyle = { borderRadius: 0.5 };
 
+/** Keeps a view that fades on a layer of its own, never painted into the page. Without it, Safari can
+ *  leave a shadow behind on the page once what casts it moves away. */
+export const onOwnLayer = { willChange: "opacity" } as unknown as ViewStyle;
+
 /** Grows and shrinks a view from its top-left corner. */
 export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
 

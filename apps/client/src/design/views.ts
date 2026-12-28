@@ -35,6 +35,9 @@ export const onlySpoken: ViewStyle = {
 /** Rounds a view's corners by less than anyone can see, for browsers alone. */
 export const hardlyRounded: ViewStyle = {};
 
+/** Keeps a view that fades on a layer of its own, for browsers alone. */
+export const onOwnLayer: ViewStyle = {};
+
 /** Grows and shrinks a view from its top-left corner. */
 export const fromCorner: ViewStyle = { transformOrigin: "0 0" };
 
