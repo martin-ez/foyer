@@ -124,7 +124,6 @@ function shapesIn(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shapes {
   return { under: under.shapes, onTop: onTop.shapes };
 }
 
-/** Puts the outlines of the pieces of a habit that are as deep as each other in one shape. */
 function gatherShapes() {
   const shapes: Shape[] = [];
   const known = new Map<QuiltedHabit | null, Map<number, Shape>>();
