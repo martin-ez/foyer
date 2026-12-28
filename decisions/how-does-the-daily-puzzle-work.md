@@ -26,7 +26,7 @@ Decided in #1512, #1564 and #1565
 - A puzzle that ends in a few minutes, the same for everyone in the household, is something to do each day and to talk about. A clock or a score would make it a contest.
 - Several games give a choice, but it's one small moment of the day, so one of them is enough.
 - Nothing can untick the daily puzzle, so a game solved on a device that was offline is never dropped for another that arrived first.
-- With more than one answer among common words, someone could be stuck with a board that looks right and isn't the one. A rarer word that works is still a good find, so it counts.
+- With one answer among common words, a puzzle of words can be worked out rather than guessed, and people who compare theirs mostly found the same words. A rarer word that works is a good find, so it counts.
 - A day in Spanish now and then is a surprise. Choosing the language would give two people different puzzles on the same day.
 - Made from the date, puzzles never run out, work offline, and cost the household nothing.
 - Apps can be a week older than the backend (`how-do-changes-reach-the-household.md`), so a change that started at once would give two people different puzzles on the same day.
