@@ -5,6 +5,7 @@ import { ClothShadow, type Dye, Hem, Ribbon, Weave } from "../../design/cloth";
 import { drawnSquare } from "../../design/drawn-square";
 import type { MovedLook } from "../../design/moved-look";
 import { MovedView } from "../../design/moved-view";
+import { onOwnLayer } from "../../design/views";
 import type { Place } from "./board-layout";
 import { type CarriedCloth, lies } from "./carried-cloth";
 import { MovedPart } from "./drawn-part";
@@ -53,6 +54,7 @@ export function HeldCloth({
       },
     } satisfies Record<string, MovedLook>;
   }, [scale, at.width, at.height, beside.scale, beside.turned]);
+  const part = { at, scale, motion: carried.lifted, style: onOwnLayer };
   const { x, y } = carried.cameFrom;
   const reach: MovedLook = {
     translateX: { at: [0, 1], is: [0, x * scale] },
@@ -64,10 +66,10 @@ export function HeldCloth({
         <MovedView motion={carried.reach} look={reach} style={box}>
           <MovedView motion={carried.leans} look={looks.leans} style={box}>
             <MovedView motion={carried.lifted} look={looks.lifted} style={box}>
-              <MovedPart at={at} scale={scale} motion={carried.lifted} look={looks.shadow}>
+              <MovedPart {...part} look={looks.shadow}>
                 <ClothShadow cloth={cloth} />
               </MovedPart>
-              <MovedPart at={at} scale={scale} motion={carried.lifted} look={looks.cloth}>
+              <MovedPart {...part} look={looks.cloth}>
                 <Weave cloth={cloth} dye={dye} />
                 <Hem cloth={cloth} />
                 <Ribbon cloth={cloth} dye={dye} />
