@@ -24,8 +24,7 @@ export function hslOf(colour: string): [hue: number, saturation: number, lightne
   return [sixth * 60, spread / (1 - Math.abs(2 * lightness - 1)), lightness];
 }
 
-/** How far apart in brightness two colours are, from 1 to 21, as WCAG counts it. Words are easy to read
- *  from 4.5. */
+/** How far apart in brightness two colours are, from 1 to 21. Words are easy to read from 4.5. */
 export function contrast(one: Rgb, other: Rgb): number {
   const [light = 0, dark = 0] = [one, other].map(brightness).sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
