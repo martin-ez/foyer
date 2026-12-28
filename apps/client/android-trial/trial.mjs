@@ -36,12 +36,37 @@ console.log(shell("settings get secure default_input_method").trim());
 const browser = await chromium.connectOverCDP("http://localhost:9222");
 const [context] = browser.contexts();
 
+let shift = { scale: 1, top: 0 };
+
+async function measureShift(page) {
+  await page.evaluate(() => {
+    addEventListener("pointerdown", ({ clientX, clientY, pointerType }) => {
+      window.touched = { clientX, clientY, pointerType, scale: devicePixelRatio };
+    });
+  });
+  const [x, y] = [wide * 0.5, tall * 0.6];
+  touch(60, [[x, y]]);
+  await until("the touch arrives", () => page.evaluate(() => window.touched !== undefined), 10);
+  const at = await page.evaluate(() => window.touched);
+  shift = { scale: at.scale, top: y - at.clientY * at.scale };
+  console.log(JSON.stringify({ ...at, ...shift }));
+}
+
+async function tapOn(page, thing) {
+  await thing.waitFor();
+  await page.waitForTimeout(500);
+  const box = await thing.boundingBox();
+  const { scale, top } = shift;
+  touch(80, [[(box.x + box.width / 2) * scale, (box.y + box.height / 2) * scale + top]]);
+}
+
 async function findRows() {
   const page = await context.newPage();
   await page.setContent(
     `<meta name=viewport content="width=device-width"><textarea style="width:90%;height:80px" autocapitalize=none autocomplete=off spellcheck=false></textarea>`,
   );
-  await page.locator("textarea").tap();
+  await measureShift(page);
+  await tapOn(page, page.locator("textarea"));
   if (!(await until("the keyboard shows", keyboardShown, 20))) picture("no-keyboard");
   await wait(3000);
   picture("keyboard");
@@ -50,7 +75,7 @@ async function findRows() {
   let before = await value();
   for (let y = tall - 20; y > tall * 0.5; y -= 16) {
     touch(60, [[wide * 0.56, y]]);
-    await wait(60);
+    await wait(200);
     const now = await value();
     const letter = now.length > before.length ? now.at(-1).toLowerCase() : null;
     before = now;
@@ -113,20 +138,19 @@ async function run(app, name, { place, as, words }, every) {
     await page.goto(`${apps[app]}/auth/dev?${query}`);
     await page.getByRole("heading", { level: 1, name: "Today", exact: true }).waitFor();
     if (place) {
-      await page.getByRole("button", { name: "Open the menu" }).tap();
-      await page
-        .getByRole("navigation", { name: "Menu" })
-        .last()
-        .getByRole("button", { name: place })
-        .tap();
+      await tapOn(page, page.getByRole("button", { name: "Open the menu" }));
+      await tapOn(
+        page,
+        page.getByRole("navigation", { name: "Menu" }).last().getByRole("button", { name: place }),
+      );
       await page.getByRole("heading", { level: 1, name: place, exact: true }).waitFor();
     }
     await wait(1000);
-    await page.getByRole("button", { name: "Add something" }).tap();
+    await tapOn(page, page.getByRole("button", { name: "Add something" }));
     await page.getByRole("toolbar", { name: "Tools" }).waitFor();
     if (as) {
-      await page.getByRole("button", { name: /^Type: / }).tap();
-      await page.getByRole("radio", { name: as, exact: true }).tap();
+      await tapOn(page, page.getByRole("button", { name: /^Type: / }));
+      await tapOn(page, page.getByRole("radio", { name: as, exact: true }));
       await wait(800);
     }
     await until("the keyboard shows", keyboardShown, 20);
