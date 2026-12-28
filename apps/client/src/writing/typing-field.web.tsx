@@ -2,6 +2,7 @@ import {
   type ClipboardEvent,
   type CSSProperties,
   type FocusEvent,
+  type FormEvent,
   type KeyboardEvent,
   use,
   useEffect,
@@ -17,10 +18,9 @@ import { PagePartsContext } from "../frame/parts";
 import { useHousehold } from "../household/household-context";
 import type { At } from "./editor";
 import { useEditor, useOn, useWanted } from "./editor-context";
+import { bringFieldTo, fieldIn, isField, putFieldIn, sayIn } from "./field-places";
 import { useTitleAmongLines } from "./line-beside";
 import { pressedIn } from "./pressed";
-
-const ours = "data-writes";
 
 const touches = "--fields-take-touches";
 
@@ -61,23 +61,35 @@ export function TypingField({
   const editor = useEditor();
   const household = useHousehold();
   const { text, colours } = useDesign();
-  const field = useRef<HTMLTextAreaElement>(null);
+  const place = useRef<HTMLDivElement>(null);
   const parts = use(PagePartsContext);
   useTitleAmongLines(parts, at);
   const wanted = useWanted(at);
   const on = useOn(at);
   const hasPanel = on?.panel != null;
   const isOn = on !== null;
+  const { id } = at;
 
+  useLayoutEffect(() => (place.current ? putFieldIn(place.current) : undefined), []);
+  const says = useRef({ words: shown, label });
+  const sayShown = () => {
+    const field = fieldIn(place.current);
+    if (field) sayIn(field, says.current);
+  };
+  useLayoutEffect(() => {
+    says.current = { words: shown, label };
+    sayShown();
+  });
   useLayoutEffect(() => {
     if (!wanted) return;
     let frame = 0;
     const take = () => {
-      const element = field.current;
-      if (!element) return;
-      element.focus({ preventScroll: true });
-      if (document.activeElement === element) {
-        element.setSelectionRange(wanted.from, wanted.to);
+      if (!place.current) return;
+      bringFieldTo(place.current);
+      const field = fieldIn(place.current);
+      field?.focus({ preventScroll: true });
+      if (field && document.activeElement === field) {
+        field.setSelectionRange(wanted.from, wanted.to);
         editor.took(wanted);
       } else frame = requestAnimationFrame(take);
     };
@@ -85,11 +97,22 @@ export function TypingField({
     return () => cancelAnimationFrame(frame);
   }, [editor, wanted]);
   useLayoutEffect(() => {
-    if (hasPanel || (!isOn && editor.on.get() === null)) field.current?.blur();
+    if (hasPanel || (!isOn && editor.on.get() === null)) fieldIn(place.current)?.blur();
   }, [editor, hasPanel, isOn]);
+  useLayoutEffect(() => {
+    if (!isOn) return;
+    const chosen = () => {
+      const field = fieldIn(place.current);
+      if (field && document.activeElement === field) {
+        editor.choose(id, field.selectionStart, field.selectionEnd);
+      }
+    };
+    document.addEventListener("selectionchange", chosen);
+    return () => document.removeEventListener("selectionchange", chosen);
+  }, [editor, id, isOn]);
 
   useEffect(() => {
-    const element = field.current;
+    const element = place.current;
     const undo = (event: InputEvent) => {
       if (event.inputType !== "historyUndo") return;
       event.preventDefault();
@@ -99,47 +122,45 @@ export function TypingField({
     return () => element?.removeEventListener("beforeinput", undo);
   }, [editor]);
 
-  const pressed = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    const { selectionStart: from, selectionEnd: to } = event.currentTarget;
+  const typed = ({ target }: FormEvent) => {
+    if (!isField(target)) return;
+    editor.type(id, target.value, target.selectionEnd);
+    queueMicrotask(sayShown);
+  };
+  const pressed = (event: KeyboardEvent) => {
+    if (event.nativeEvent.isComposing || !isField(event.target)) return;
+    const { selectionStart: from, selectionEnd: to } = event.target;
     if (!pressedIn(editor, parts, at, event, { from, to })) return;
     event.preventDefault();
     event.stopPropagation();
   };
-  const pasted = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+  const pasted = (event: ClipboardEvent) => {
     const { files, types } = event.clipboardData;
     const spot = editor.spot();
     if (files.length === 0 || types.includes("text/plain") || !spot) return;
     event.preventDefault();
     editor.pictures.add(spot, [...files]);
   };
+  const entered = ({ target }: FocusEvent) => {
+    if (!isField(target)) return;
+    if (!editor.enter(at, target.selectionStart, target.selectionEnd)) target.blur();
+  };
   const left = ({ relatedTarget }: FocusEvent) => {
     const on = editor.on.get();
-    const goesOn = relatedTarget instanceof Element && relatedTarget.hasAttribute(ours);
-    if (on?.id !== at.id || on.panel || goesOn || editor.wanted.get() || !document.hasFocus()) {
+    const goesOn = isField(relatedTarget);
+    if (on?.id !== id || on.panel || goesOn || editor.wanted.get() || !document.hasFocus()) {
       return;
     }
     editor.stop();
   };
   return (
-    <textarea
-      ref={field}
-      {...{ [ours]: "" }}
-      aria-label={label}
-      rows={1}
-      spellCheck
-      autoCapitalize="sentences"
-      enterKeyHint="enter"
-      value={shown}
-      onChange={({ target }) => editor.type(at.id, target.value, target.selectionEnd)}
-      onFocus={({ target }) => {
-        if (!editor.enter(at, target.selectionStart, target.selectionEnd)) target.blur();
-      }}
-      onSelect={({ currentTarget: { selectionStart, selectionEnd } }) =>
-        editor.choose(at.id, selectionStart, selectionEnd)
-      }
+    // biome-ignore lint/a11y/noStaticElementInteractions: these come from the field that's in it.
+    <div
+      ref={place}
+      onInput={typed}
       onKeyDown={pressed}
       onPaste={pasted}
+      onFocus={entered}
       onBlur={left}
       style={{
         ...fieldOver(text[kind], colours.pens[household.penOf(household.memberId)]),
