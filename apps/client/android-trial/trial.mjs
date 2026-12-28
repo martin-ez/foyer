@@ -33,8 +33,18 @@ console.log(
 );
 console.log(shell("settings get secure default_input_method").trim());
 
-const browser = await chromium.connectOverCDP("http://localhost:9222");
-const [context] = browser.contexts();
+let browser;
+let context;
+
+async function openChrome() {
+  await browser?.close().catch(() => {});
+  shell("am start -n com.android.chrome/com.google.android.apps.chrome.Main -d about:blank");
+  await wait(6000);
+  adb("forward", "tcp:9222", "localabstract:chrome_devtools_remote");
+  browser = await chromium.connectOverCDP("http://localhost:9222");
+  [context] = browser.contexts();
+}
+await openChrome();
 
 let shift = { scale: 1, top: 0 };
 
@@ -60,41 +70,26 @@ async function tapOn(page, thing) {
   touch(80, [[(box.x + box.width / 2) * scale, (box.y + box.height / 2) * scale + top]]);
 }
 
-async function findRows() {
+async function tryKeys() {
   const page = await context.newPage();
   await page.setContent(
     `<meta name=viewport content="width=device-width"><textarea style="width:90%;height:80px" autocapitalize=none autocomplete=off spellcheck=false></textarea>`,
   );
   await measureShift(page);
   await tapOn(page, page.locator("textarea"));
-  if (!(await until("the keyboard shows", keyboardShown, 20))) picture("no-keyboard");
-  await wait(3000);
+  await until("the keyboard shows", keyboardShown, 20);
+  await wait(2000);
   picture("keyboard");
-  const rows = {};
-  const value = () => page.locator("textarea").inputValue();
-  let before = await value();
-  for (let y = tall - 20; y > tall * 0.5; y -= 16) {
-    touch(60, [[wide * 0.56, y]]);
-    await wait(200);
-    const now = await value();
-    const letter = now.length > before.length ? now.at(-1).toLowerCase() : null;
-    before = now;
-    if (letter && " bhy".includes(letter)) (rows[letter] ??= []).push(y);
-    else if (rows.y) break;
-  }
-  console.log(JSON.stringify(rows));
-  picture("keyboard-after");
+  touch(
+    200,
+    [..."helloy bhn"].map((letter) => places.get(letter)),
+  );
+  await wait(800);
+  console.log(`typed ${JSON.stringify(await page.locator("textarea").inputValue())}`);
   await page.close();
-  const middle = (all) => (all[0] + all.at(-1)) / 2;
-  return {
-    top: middle(rows.y),
-    home: middle(rows.h),
-    low: middle(rows.b),
-    space: middle(rows[" "]),
-  };
 }
 
-const rows = await findRows();
+const rows = { top: 1716, home: 1870, low: 2025, space: 2180 };
 const places = new Map();
 const lay = (letters, from, y) =>
   [...letters].forEach((letter, i) => places.set(letter, [wide * (from + 0.05 + i * 0.1), y]));
@@ -108,6 +103,16 @@ const type = (words, every) =>
     every,
     [...words].map((letter) => places.get(letter)),
   );
+
+for (let tries = 0; tries < 3; tries++) {
+  try {
+    await tryKeys();
+    break;
+  } catch (error) {
+    console.log(`again: ${error.message.split("\n")[0]}`);
+    await openChrome();
+  }
+}
 
 const apps = { main: "http://localhost:8788", branch: "http://localhost:8787" };
 const four = "water the pots\ncall mum today\nbuy some garlic\nfind the rake";
@@ -123,8 +128,10 @@ const scenes = {
 };
 
 let household = 0;
-async function run(app, name, { place, as, words }, every) {
+async function run(app, name, scene, every, triesLeft = 3) {
+  const { place, as, words } = scene;
   household += 1;
+  if (!browser.isConnected()) await openChrome();
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   const errors = [];
@@ -158,8 +165,8 @@ async function run(app, name, { place, as, words }, every) {
     const how = type(words, every);
     await wait(1500);
     const said = await page.evaluate(() =>
-      [...document.querySelectorAll("textarea")]
-        .map(({ value }) => value)
+      [...document.querySelectorAll("textarea, [role=link][aria-label]")]
+        .map((each) => each.value ?? each.getAttribute("aria-label"))
         .filter((value) => value !== ""),
     );
     picture(`${name}-${app}-${every}-${household}`.replaceAll(" ", "-"));
@@ -172,9 +179,10 @@ async function run(app, name, { place, as, words }, every) {
   } catch (error) {
     picture(`failed-${household}`);
     console.log(`ERROR ${app} ${name}, ${every} ms: ${error.message.split("\n")[0]}`);
+    if (triesLeft > 0) return run(app, name, scene, every, triesLeft - 1);
     return { app, name, every, right: null };
   } finally {
-    await page.close();
+    await page.close().catch(() => {});
   }
 }
 
