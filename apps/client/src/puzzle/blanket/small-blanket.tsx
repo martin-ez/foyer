@@ -73,13 +73,14 @@ export function SmallBlanket({
       <View style={[styles.over, whole, { left: -box.x * scale, top: -box.y * scale }]}>
         <View style={[styles.over, styles.isolated, whole]}>
           <Ground size={blanket.size} numbers={blanket.numbers} scale={scale} />
-          {goes.map((go, each) => {
+          {goes.map((_, each) => {
             const cloth = cloths[each] as Cloth;
             const comes = comesFrom(shows, each, scale);
             const at = boxOfCloth(cloth);
             const part = { at, scale, motion: made, look: comes };
             return (
-              <Fragment key={go.corner + go.from.y}>
+              // biome-ignore lint/suspicious/noArrayIndexKey: a cloth is its place.
+              <Fragment key={each}>
                 <MovedPart {...part} style={{ ...fromCorner, ...blend }}>
                   <Weave cloth={cloth} dye={dyeOf(blanket, each)} />
                 </MovedPart>
