@@ -95,11 +95,7 @@ export function Alone({ title, children }: { title: string; children?: ReactNode
   return (
     <View role="main" style={[styles.page, grain]}>
       <Grain />
-      {isWide ? (
-        <OpeningPaint hue="slate" top />
-      ) : (
-        <ItemDab seed="connect" hue="slate" done={false} />
-      )}
+      {isWide ? <OpeningPaint hue="slate" top /> : <ItemDab seed="connect" hue="slate" />}
       <OwnDesign design={own}>
         <ScrollView style={styles.scroll} contentContainerStyle={[styles.column, place]}>
           {title === "" ? null : (

@@ -193,23 +193,22 @@ test("another day of a habit shows its tick as it was, and only a tick of that d
 test("the quilt stays where someone scrolled it, also when they leave at once", {
   tag: onlyWide,
 }, async ({ page }) => {
-  const lastMonth = quiltOf(page)
-    .getByText(/^[A-Z][a-z]{2}$/)
-    .last();
   await untilNothingMoves(page);
-  const before = await lastMonth.boundingBox();
+  const month = quiltOf(page)
+    .getByText(/^[A-Z][a-z]{2}$/)
+    .nth(5);
   const today = await menuOf(page).getByRole("button", { name: "Today" }).elementHandle();
-  await quiltOf(page).evaluate(async (quilt, away) => {
-    const scrolls = [...quilt.children].find((part) => part.scrollWidth > part.clientWidth);
-    scrolls?.scrollBy({ left: -120 });
+  const scrolledTo = await month.evaluate(async (name, away) => {
+    name.scrollIntoView({ inline: "center", block: "nearest" });
+    const { x } = name.getBoundingClientRect();
     for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
     (away as HTMLElement | null)?.click();
+    return x;
   }, today);
   await expect(titleOf(page, "Today")).toBeVisible();
-  await untilNothingMoves(page);
   await goTo(page, "Habits");
   await untilNothingMoves(page);
-  expect((await lastMonth.boundingBox())?.x).toBeCloseTo((before?.x ?? 0) + 120, 0);
+  expect((await month.boundingBox())?.x).toBeCloseTo(scrolledTo, 0);
 });
 
 test("a deleted habit leaves its days in the quilt, and starts again", async ({
