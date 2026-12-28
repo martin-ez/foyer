@@ -1,0 +1,50 @@
+appId: io.github.martin-ez.foyer
+name: Blanket is explained, and its cloths are laid with a finger
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Habits
+- extendedWaitUntil:
+    visible: Open Daily puzzle.*
+    timeout: 10000
+- tapOn: Open Daily puzzle.*
+- extendedWaitUntil:
+    visible: Blanket.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: puzzle-games-ipad
+- tapOn: Blanket.*
+- extendedWaitUntil:
+    visible: How to play
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: blanket-how-to-play-ipad
+- runFlow:
+    when:
+      visible: Start
+    commands:
+      - tapOn: Start
+- extendedWaitUntil:
+    visible: Cloth 1,.*
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: blanket-ipad
+- evalScript: ${output.tries = 0}
+- repeat:
+    times: 16
+    while:
+      notVisible: Undo
+    commands:
+      - swipe:
+          label: Take the first cloth to the next place, until it fits
+          start: 25%,73%
+          end: ${[30, 45, 60, 76][output.tries % 4]}%,${[28, 39, 50, 60][Math.floor(output.tries / 4)]}%
+          duration: 1000
+      - evalScript: ${output.tries = output.tries + 1}
+      - waitForAnimationToEnd
+- assertVisible: Cloth 1,.*, on row.*
+- takeScreenshot: blanket-laid-ipad
+- tapOn: How to play
+- tapOn: Back to the game
+- assertVisible: Undo
+- tapOn: Undo
+- assertVisible: Cloth 1,.*, beside the board

@@ -21,6 +21,7 @@ const today = "2054-12-22";
 const stays = "The daily puzzle can't be changed. Solving it is what ticks it.";
 const solved = { squares: "012120201", slides: 3 };
 const handMeDowns = { letters: "102", places: "013" };
+const blanket = { columns: "01201", rows: "10021", cut: 2 };
 
 let alex: Device;
 let sam: Device;
@@ -81,6 +82,7 @@ describe("a member's daily puzzle", () => {
   it("is only ever sent to them, with how they solved it", async () => {
     await does(solve(today), explain("rules"));
     await does(solve(today, { handMeDowns }), explain("hand-me-downs"));
+    await does(solve(today, { blanket }), explain("blanket"), explain("blanket-cat"));
 
     await sam.sync();
 
@@ -163,6 +165,8 @@ describe("solving the daily puzzle", () => {
     const oneAtATime = "The daily puzzle is solved one game at a time.";
     const digits =
       "The letters of a solved Hand-me-downs and their places are 3 to 5 digits, as many of each.";
+    const cloths =
+      "The columns and the rows of a finished Blanket are 5 to 8 digits from 0 to 4, as many of each.";
     const plainTick = change("itemTick", {
       tickId: newId(),
       itemId: puzzle,
@@ -182,6 +186,11 @@ describe("solving the daily puzzle", () => {
         solve(today, { handMeDowns: { letters: "102345", places: "013567" } }),
         solve(today, { handMeDowns: { letters: "102", places: "0135" } }),
         solve(today, { handMeDowns: { letters: "one", places: "013" } }),
+        solve(today, { handMeDowns, blanket }),
+        solve(today, { blanket: { ...blanket, columns: "0120" } }),
+        solve(today, { blanket: { ...blanket, rows: "100210" } }),
+        solve(today, { blanket: { ...blanket, rows: "10025" } }),
+        solve(today, { blanket: { ...blanket, cut: 6 } }),
         solve("2054-12-23"),
         solve(today, solved, read),
         solve("", solved, unticked),
@@ -194,6 +203,9 @@ describe("solving the daily puzzle", () => {
       oneAtATime,
       oneAtATime,
       ...Array(4).fill(digits),
+      oneAtATime,
+      ...Array(3).fill(cloths),
+      "The long cloth of a Blanket is cut 5 squares along at most.",
       "A habit can't be ticked for a day that's still to come.",
       "Only the daily puzzle can be solved.",
       "Only the daily puzzle can be solved.",
@@ -221,15 +233,30 @@ describe("solving another game of the day's puzzle", () => {
     expect(alex.ticks.get(ticked?.id ?? "")?.solved).toMatchObject({ ...yarn, ...passedDown });
   });
 
+  it.each([
+    { first: { blanket }, second: solved },
+    { first: solved, second: { blanket } },
+    { first: { blanket }, second: { handMeDowns } },
+    { first: { handMeDowns }, second: { blanket } },
+  ])("adds Blanket in either order: $first, then $second", async ({ first, second }) => {
+    await does(solve(today, first), solve(today, second));
+
+    expect(alex.ticks.size).toBe(1);
+    expect([...alex.ticks.values()]).toMatchObject([{ solved: { ...first, ...second } }]);
+  });
+
   it("keeps the first answer to arrive to each", async () => {
-    await does(solve(today), solve(today, { handMeDowns }));
+    await does(solve(today), solve(today, { handMeDowns }), solve(today, { blanket }));
 
     await does(
       solve(today, { squares: "210210210", slides: 9 }),
       solve(today, { handMeDowns: { letters: "0000", places: "0000" } }),
+      solve(today, { blanket: { columns: "000000", rows: "000000", cut: 0 } }),
     );
 
-    expect([...alex.ticks.values()]).toMatchObject([{ solved: { ...solved, handMeDowns } }]);
+    expect([...alex.ticks.values()]).toMatchObject([
+      { solved: { ...solved, handMeDowns, blanket } },
+    ]);
   });
 
   it("leaves the other days as they were", async () => {
@@ -244,19 +271,24 @@ describe("solving another game of the day's puzzle", () => {
 
 describe("what's explained about the daily puzzle", () => {
   it("is remembered on every device, each once", async () => {
-    await does(explain("rules"), explain("cat"), explain("rules"), explain("hand-me-downs"));
+    const names = ["rules", "cat", "hand-me-downs", "blanket", "blanket-cat", "blanket-ribbon"];
+    await does(...names.map((name) => explain(name)), explain("rules"));
+    await does(explain("blanket-scissors"), explain("blanket"));
 
     const explained = alex.items.get(puzzle)?.habit?.puzzle?.explained;
-    expect(explained).toEqual(["rules", "cat", "hand-me-downs"]);
+    expect(explained).toEqual([...names, "blanket-scissors"]);
   });
 
   it("is only its games and their twists, and only the puzzle's", async () => {
     const read = newId();
     await does(itemCreate(read, alex.space(SpaceKind.HABITS), { habit: { colour: "moss" } }));
 
-    expect(await alex.make(explain("dog"), explain("rules", read))).toEqual([
-      "The daily puzzle has nothing by that name to explain.",
-      "That isn't the daily puzzle.",
-    ]);
+    expect(await alex.make(explain("dog"), explain("blanket-dog"), explain("rules", read))).toEqual(
+      [
+        "The daily puzzle has nothing by that name to explain.",
+        "The daily puzzle has nothing by that name to explain.",
+        "That isn't the daily puzzle.",
+      ],
+    );
   });
 });

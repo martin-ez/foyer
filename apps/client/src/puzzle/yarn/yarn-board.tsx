@@ -1,25 +1,22 @@
 import { heldSquare, isHeld, linesWith, type Puzzle, type Yarn, yarnOn } from "@foyer/shared";
 import { memo, type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
+import { BlackCat, blackCatInSquare } from "../../design/cats";
 import { Drawing, Group } from "../../design/drawing";
+import { type Drawn, drawnSquare } from "../../design/drawn-square";
 import { Motion, useMotionTo } from "../../design/motion";
 import { type MovedLook, track } from "../../design/moved-look";
 import { MovedView } from "../../design/moved-view";
+import { PuzzleSquare, type SquareKind } from "../../design/puzzle-square";
 import { type Pace, paces, puzzleBoard } from "../../design/tokens";
 import { clipped } from "../../design/views";
 import {
   Bead,
   Bow,
-  Cat,
   CrossingMark,
-  catInSquare,
-  type Drawn,
-  drawnSquare,
   PawPrints,
   type PieceOfYarn,
   Pin,
-  PuzzleSquare,
-  type SquareKind,
   YarnButton,
   YarnLoop,
   YarnPiece,
@@ -417,11 +414,11 @@ function WalkingCat({
   return (
     <MovedView motion={walked.current} look={look} style={styles.over}>
       <Drawing
-        width={catInSquare.width * scale}
-        height={catInSquare.height * scale}
-        box={[catInSquare.width, catInSquare.height]}
+        width={blackCatInSquare.width * scale}
+        height={blackCatInSquare.height * scale}
+        box={[blackCatInSquare.width, blackCatInSquare.height]}
       >
-        <Cat />
+        <BlackCat />
       </Drawing>
     </MovedView>
   );
@@ -437,8 +434,8 @@ function walkOf(layout: BoardLayout, walk: readonly number[], count: number): Mo
     const [from, to] = [squareAfter(Math.floor(steps)), squareAfter(Math.floor(steps) + 1)];
     const hop = Math.sin(Math.PI * share) * hopHeight * layout.side;
     return {
-      x: from.x + (to.x - from.x) * share + catInSquare.left * scale,
-      y: from.y + (to.y - from.y) * share + catInSquare.top * scale - hop,
+      x: from.x + (to.x - from.x) * share + blackCatInSquare.left * scale,
+      y: from.y + (to.y - from.y) * share + blackCatInSquare.top * scale - hop,
     };
   });
   return {
