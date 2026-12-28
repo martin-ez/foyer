@@ -21,9 +21,9 @@ export function solutionOf(day: string): Slide[] {
   }
 }
 
-/** The board of the puzzle someone plays. */
+/** The board of the yarn someone untangles. */
 export function boardOf(page: Page): Locator {
-  return page.getByRole("grid", { name: /^Daily puzzle/ });
+  return page.getByRole("grid", { name: /^Yarn/ });
 }
 
 /** Slides a row or a column of the puzzle with a finger, the shorter way. */

@@ -206,9 +206,6 @@ export function Ribbon({ cloth, dye }: { cloth: Cloth; dye: Dye }) {
   );
 }
 
-/** How far the seam around a finished blanket and its fringe reach past its squares. */
-export const pastBlanket = { sides: 16, top: 12, bottom: 32 } as const;
-
 /** One line of the seam around a finished blanket. */
 export function Seam({ line }: { line: string }) {
   const { colours } = useDesign();

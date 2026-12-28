@@ -19,6 +19,9 @@ export function clothShape(squares: readonly SquareOfCloth[]): ClothShape {
   };
 }
 
+/** How far the seam around a finished blanket and its fringe reach past its squares. */
+export const pastBlanket = { sides: 16, top: 12, bottom: 32 } as const;
+
 const seam = { in: 2, corner: 9 };
 
 /** The seam around a whole blanket in a drawing, in `parts` lines to sew one after another. Each hole

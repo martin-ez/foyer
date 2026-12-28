@@ -6,7 +6,7 @@ import {
   placeOnBoard,
   sizeOfCloth,
 } from "@foyer/shared";
-import { pastBlanket } from "../../design/cloth";
+import { pastBlanket } from "../../design/cloth-shape";
 import { type Drawn, drawnSquare } from "../../design/drawn-square";
 
 /** A part of a drawing. */
@@ -44,9 +44,16 @@ export type ToLayOut = Pick<Blanket, "size"> & {
 /** How small the long cloth lies beside the board. */
 export const longScale = 0.62;
 
-const lies = { across: 460, tall: 108, from: 19, between: 12, part: 92 };
-const underneath = { gap: 36, tall: 120, columns: 4 };
-const atTheRight = { gap: 80, width: 160, tall: 138, columns: 2, scale: 0.41, fromLong: 50 };
+const lies = {
+  across: 460,
+  tall: 108,
+  from: 19,
+  between: 12,
+  part: 92,
+  line: { above: 18, tall: 94 },
+};
+const underneath = { below: 36, tall: 120, columns: 4 };
+const atTheRight = { away: 80, width: 160, tall: 138, columns: 2, scale: 0.41, fromLong: 50 };
 const around = { sides: 12, top: 12, topOnPhone: 8 };
 
 /** What to lay out of a blanket. */
@@ -148,9 +155,9 @@ export function cutLines({ long }: BlanketLayout): (Box & { along: number })[] {
   return Array.from({ length: count }, (_, index) => ({
     along: index + 1,
     x: long.x + (index + 0.5) * each,
-    y: long.y - 18,
+    y: long.y - lies.line.above,
     width: each,
-    height: 98,
+    height: lies.line.tall,
   }));
 }
 
@@ -176,13 +183,13 @@ function boardWithoutGaps(size: number, numbers?: string): Box {
 type Laid = Pick<BlanketLayout, "whole" | "beside" | "long">;
 
 function underIt(board: Box, size: number, cloths: number, long: number): Laid {
-  const { gap, tall, columns } = underneath;
+  const { below, tall, columns } = underneath;
   const width = size * drawnSquare;
   const x = board.x + board.width / 2 - width / 2;
-  const y = board.y + board.height + gap;
+  const y = board.y + board.height + below;
   const rows = Math.ceil(cloths / columns) * tall;
   const isSmall = size < 5;
-  const height = board.height + gap + rows + (long > 0 ? lies.tall : 0);
+  const height = board.height + below + rows + (long > 0 ? lies.tall : 0);
   return {
     beside: {
       box: { x, y, width: width / columns, height: tall },
@@ -200,13 +207,13 @@ function underIt(board: Box, size: number, cloths: number, long: number): Laid {
 }
 
 function besideIt(board: Box, cloths: number, long: number): Laid {
-  const { gap, width, tall, columns, scale, fromLong } = atTheRight;
+  const { away, width, tall, columns, scale, fromLong } = atTheRight;
   const rows = Math.ceil(cloths / columns) * tall;
   const height = Math.max(board.height + (long > 0 ? lies.tall : 0), rows);
   const middle = board.x + board.width / 2;
   const across = Math.max(board.width, long > 0 ? lies.across : 0);
   const left = Math.min(board.x, middle - across / 2);
-  const right = board.x + board.width + gap;
+  const right = board.x + board.width + away;
   const x = long > 0 ? Math.max(right, middle + across / 2 + fromLong) : right;
   return {
     beside: { box: { x, y: board.y + (height - rows) / 2, width, height: tall }, columns, scale },

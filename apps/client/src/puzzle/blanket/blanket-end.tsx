@@ -1,6 +1,6 @@
 import { type Blanket, clothsOf, type LaidCloths, placeOnBoard, squaresUnder } from "@foyer/shared";
-import { type Dye, Fringe, fringe, pastBlanket, Seam } from "../../design/cloth";
-import { seamAround } from "../../design/cloth-shape";
+import { type Dye, Fringe, fringe, Seam } from "../../design/cloth";
+import { pastBlanket, seamAround } from "../../design/cloth-shape";
 import { useDesign } from "../../design/design";
 import { Rect } from "../../design/drawing";
 import { drawnSquare } from "../../design/drawn-square";
