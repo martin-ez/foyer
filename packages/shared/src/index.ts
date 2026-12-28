@@ -125,6 +125,38 @@ export {
   quiltPiecesLimit,
 } from "./habits";
 export {
+  type Arrow,
+  areAllNew,
+  type Handed,
+  type HandedDown,
+  type HandMeDowns,
+  handedDown,
+  handedFrom,
+  handOn,
+  handsOnTo,
+  isHanded,
+  isNewWord,
+  type LetterOf,
+  lettersBeside,
+  lettersOn,
+  moveAlong,
+  nothingHanded,
+  type PuzzleLanguage,
+  readHandMeDowns,
+  readWord,
+  takeHome,
+  type WordBoard,
+  type WordBoardName,
+  wordBoard,
+  writeHandMeDowns,
+} from "./hand-me-downs";
+export {
+  handMeDownsKindOf,
+  handMeDownsOf,
+  makeHandMeDownsOf,
+  type WordLists,
+} from "./hand-me-downs-days";
+export {
   defaultMemberColour,
   defaultPaint,
   type MemberColour,

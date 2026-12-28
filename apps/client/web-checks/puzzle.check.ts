@@ -5,10 +5,13 @@ import {
   connectionOf,
   goTo,
   openApp,
+  pageOf,
   titleOf,
   untilNothingMoves,
+  wayBackFrom,
 } from "./app";
 import { oneViewport } from "./browser";
+import { backToPuzzle, gameRowOf, openGame } from "./games";
 import { saveScreenshot } from "./screenshot";
 import { boardOf, slideWithFinger, slideWithKeys, slideWithMouse, solutionOf } from "./solving";
 
@@ -25,12 +28,12 @@ test.beforeEach(async ({ page }) => {
   await goTo(page, "Habits");
 });
 
-test("the puzzle is explained once, played, left halfway, and ticked by solving it", async ({
+test("Yarn is explained once, played, left halfway, and ticks the day once it's solved", async ({
   page,
 }, testInfo) => {
   const [first, second, third] = solutionOf(wednesday);
   if (!first || !second || !third) throw new Error("The puzzle needs three slides");
-  await openPuzzle(page);
+  await openGame(page, "Yarn");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "Slide a row or a column",
     "Join each yarn to its two buttons",
@@ -51,11 +54,11 @@ test("the puzzle is explained once, played, left halfway, and ticked by solving 
 
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(boardOf(page)).toBeHidden();
-  await page.getByRole("button", { name: "Back to the puzzle" }).click();
+  await page.getByRole("button", { name: "Back to the game" }).click();
   await expect.poll(() => saidOf(page)).toEqual(afterFirst);
 
-  await backToHabits(page);
-  await openPuzzle(page);
+  await backToPuzzle(page);
+  await openGame(page, "Yarn");
   await expect.poll(() => saidOf(page)).toEqual(afterFirst);
   await untilNothingMoves(page);
   await slideWithFinger(page, second);
@@ -63,18 +66,23 @@ test("the puzzle is explained once, played, left halfway, and ticked by solving 
   await expectSolved(page);
   await saveScreenshot(page, testInfo, "puzzle-solved");
 
-  await backToHabits(page);
+  await backToPuzzle(page);
+  await expect(gameRowOf(page, "Yarn")).toContainText("Solved");
+  await untilNothingMoves(page);
+  await openGame(page, "Yarn");
+  await expectSolved(page);
+  await backToPuzzle(page);
+
+  await page.getByRole("slider", { name: "The daily puzzle in the quilt" }).press("ArrowLeft");
+  await expect(gameRowOf(page, "Yarn")).toContainText("Not solved");
+  await pageOf(page, "Daily puzzle").getByRole("button", { name: "Back to today" }).click();
+  await expect(gameRowOf(page, "Yarn")).not.toContainText("Not solved");
+
+  await wayBackFrom(page, "Daily puzzle", "Habits").click();
   await expect(page.getByRole("button", { name: "Open Daily puzzle, solved" })).toBeVisible();
   await expect(quiltOf(page)).toHaveAttribute("aria-valuetext", /: Daily puzzle/);
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "puzzle-in-habits");
-  await openPuzzle(page);
-  await expectSolved(page);
-
-  await page.getByRole("slider", { name: "The puzzle in the quilt" }).press("ArrowLeft");
-  await expect(page.getByText("Not solved.")).toBeVisible();
-  await page.getByRole("button", { name: "Back to today" }).click();
-  await expect(page.getByText("Not solved.")).toBeHidden();
 });
 
 test(
@@ -85,7 +93,7 @@ test(
   async ({ page, context }, testInfo) => {
     const [first] = solutionOf(wednesday);
     if (!first) throw new Error("The puzzle needs slides");
-    await openPuzzle(page);
+    await openGame(page, "Yarn");
     await page.getByRole("button", { name: "Start" }).click();
     const untouched = await saidOf(page);
     await slideWithFinger(page, first);
@@ -102,13 +110,13 @@ test(
     await next.goto("/habits");
     await expect(titleOf(next, "Habits")).toBeVisible();
     await connection.goOffline();
-    await openPuzzle(next);
+    await openGame(next, "Yarn");
     await expect(boardOf(next)).toBeVisible();
     await expect(next.getByRole("button", { name: "Undo" })).toBeHidden();
     await boardOf(next).getByRole("gridcell").first().focus();
     for (const slide of solutionOf(thursday)) await slideWithKeys(next, slide);
     await expectSolved(next);
-    await expect(titleOf(next, "Daily puzzle")).toBeFocused();
+    await expect(titleOf(next, "Yarn")).toBeFocused();
     await connection.comeBack();
     await expect.poll(() => changesWaiting(next)).toBe(0);
     await next.close();
@@ -116,8 +124,8 @@ test(
     const later = await context.newPage();
     await later.setViewportSize(aComputers);
     await later.clock.install({ time: `${friday}T10:00:00` });
-    await later.goto("/puzzle");
-    await expect(titleOf(later, "Daily puzzle")).toBeVisible();
+    await later.goto("/yarn");
+    await expect(titleOf(later, "Yarn")).toBeVisible();
     await expect(later.getByRole("heading", { name: "Tied together" })).toBeVisible();
     await expect(later.getByRole("heading", { name: "Slide a row or a column" })).toBeHidden();
     await saveScreenshot(later, testInfo, "puzzle-new-twist");
@@ -131,22 +139,12 @@ test(
     expect(await saidOf(later)).toEqual(beforeMidnight);
     for (const slide of left) await slideWithMouse(later, slide);
     await expectSolved(later, "There’s a new one today.");
-    await backToHabits(later);
+    await goTo(later, "Habits");
     await expect(
       later.getByRole("button", { name: "Open Daily puzzle, not solved yet, 2 days in a row" }),
     ).toBeVisible();
   },
 );
-
-async function openPuzzle(page: Page) {
-  await page.getByRole("button", { name: /^Open Daily puzzle/ }).click();
-  await expect(titleOf(page, "Daily puzzle")).toBeVisible();
-  await untilNothingMoves(page);
-}
-
-function backToHabits(page: Page) {
-  return page.getByRole("button", { name: "Back to Habits" }).first().click();
-}
 
 function quiltOf(page: Page) {
   return page.getByRole("slider", { name: "Every habit, by day" });

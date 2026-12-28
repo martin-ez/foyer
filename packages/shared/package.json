@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./gen/*": "./src/gen/*.ts"
+    "./gen/*": "./src/gen/*.ts",
+    "./words/*": "./src/words/*.ts"
   },
   "scripts": {
     "generate": "node scripts/generate.mjs",

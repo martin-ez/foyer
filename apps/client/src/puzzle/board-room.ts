@@ -24,7 +24,7 @@ export function useBoardRoom(): BoardRoom {
   const alone = Math.min(inside, column ? puzzleBoard.solvedAlone : puzzleBoard.onPhone);
   const solved = isWide
     ? { width: Math.min(ownColumn, puzzleBoard.onWide), height: height - beside.edge }
-    : { width: alone, height: alone };
+    : { width: alone, height: Math.max(alone, played.height) };
   return { isWide, played, solved };
 }
 

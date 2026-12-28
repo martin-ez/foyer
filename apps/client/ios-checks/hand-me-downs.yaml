@@ -1,0 +1,67 @@
+appId: io.github.martin-ez.foyer
+name: Hand-me-downs is explained, and its letters go along with a tap and under a finger
+---
+- runFlow: steps/open-with-pages.yaml
+- tapOn: Habits
+- extendedWaitUntil:
+    visible: Open Daily puzzle.*
+    timeout: 10000
+- tapOn: Open Daily puzzle.*
+- extendedWaitUntil:
+    visible: Hand-me-downs.*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: puzzle-games-ipad
+- tapOn: Hand-me-downs.*
+- extendedWaitUntil:
+    visible: How to play
+    timeout: 10000
+- takeScreenshot: hand-me-downs-how-to-play-ipad
+- runFlow:
+    when:
+      visible: Start
+    commands:
+      - tapOn: Start
+- extendedWaitUntil:
+    visible: .*, in word .*
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn:
+    text: .*, in word .*
+    index: 0
+- extendedWaitUntil:
+    visible: .*, handed to word .*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: hand-me-downs-tapped-ipad
+- tapOn: .*, handed to word .*
+- extendedWaitUntil:
+    notVisible: .*, handed to word .*
+    timeout: 10000
+- swipe:
+    label: Drag a letter to the word below
+    from:
+      text: .*, in word .*
+      index: 1
+    direction: DOWN
+    duration: 1000
+- runFlow:
+    when:
+      notVisible: .*, handed to word .*
+    commands:
+      - swipe:
+          label: Drag it to the word above instead
+          from:
+            text: .*, in word .*
+            index: 1
+          direction: UP
+          duration: 1000
+- extendedWaitUntil:
+    visible: .*, handed to word .*
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: hand-me-downs-dragged-ipad
+- tapOn: Start over
+- extendedWaitUntil:
+    notVisible: Undo
+    timeout: 10000

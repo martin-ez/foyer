@@ -28,9 +28,11 @@ export const yarn: Game<Puzzle, readonly Slide[], PuzzleGame> = {
   makePuzzle: makePuzzleOf,
   writePuzzle,
   readPuzzle: yarnOfDay,
-  twistOn: (day) => {
+  apartOn: (day) => {
     const { twist } = puzzleKindOf(day);
-    return twist && twistWords[twist].name;
+    if (!twist) return null;
+    const { name } = twistWords[twist];
+    return { above: name, afterDay: ` · ${name}`, isExplained: true };
   },
   explains: (day) => {
     const { twist } = puzzleKindOf(day);
