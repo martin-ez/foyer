@@ -145,6 +145,8 @@ test(
     await expect(spanish.locator(":focus")).toHaveAccessibleName(`${first.name}, handed to word 2`);
     await spanish.keyboard.press("Tab");
     await expect(spanish.locator(":focus")).toHaveAccessibleName(/word [23]$/);
+    await spanish.keyboard.press("Shift+Tab");
+    await expect(spanish.locator(":focus")).toHaveAccessibleName(`${first.name}, handed to word 2`);
     for (const hands of left) await handWithKeys(spanish, hands);
     await expectSolved(spanish, "Five new words");
     await expect(titleOf(spanish, "Hand-me-downs")).toBeFocused();
