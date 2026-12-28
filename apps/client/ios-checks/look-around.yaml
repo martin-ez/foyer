@@ -46,6 +46,14 @@ name: The app opens, signs in and shows its pages
 - tapOn: .*Dinner menu.*
 - waitForAnimationToEnd
 - takeScreenshot: beside-ipad
+- assertVisible: More for this page
+- tapOn: Close Dinner menu
+- extendedWaitUntil:
+    notVisible: Close Dinner menu
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn: .*Dinner menu.*
+- waitForAnimationToEnd
 - tapOn: .*Roast goose.*
 - waitForAnimationToEnd
 - takeScreenshot: levels-ipad

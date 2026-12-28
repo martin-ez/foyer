@@ -300,7 +300,6 @@ export function Page({
     },
     [parts, isPainted, fadingPaint],
   );
-  const fadingBar = useFading();
   const scroller = useRef<ScrollViewInstance>(null);
   const titleGone = useRef(new Store(false)).current;
   const scroll = useCallback(
@@ -356,15 +355,13 @@ export function Page({
           {isStill ? null : <RoomForCover />}
         </View>
       </ScrollView>
-      <View ref={fadingBar} style={places.bar}>
-        <Bar
-          name={name}
-          paint={paint}
-          titleGone={titleGone}
-          end={end}
-          onTop={() => scroller.current?.scrollTo({ y: 0, animated: !movesAreInstant() })}
-        />
-      </View>
+      <Bar
+        name={name}
+        paint={paint}
+        titleGone={titleGone}
+        end={end}
+        onTop={() => scroller.current?.scrollTo({ y: 0, animated: !movesAreInstant() })}
+      />
     </View>
   );
 }
@@ -385,7 +382,6 @@ export function RoomForCover() {
 
 const places = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, pointerEvents: "none" },
-  bar: { position: "absolute", left: 0, right: 0, top: 0 },
   still: { flex: 1, minHeight: 0 },
 });
 
