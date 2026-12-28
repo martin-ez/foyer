@@ -38,7 +38,6 @@ const [context] = browser.contexts();
 
 async function findRows() {
   const page = await context.newPage();
-  await page.goto("http://localhost:8787/auth/dev/none").catch(() => {});
   await page.setContent(
     `<meta name=viewport content="width=device-width"><textarea style="width:90%;height:80px" autocapitalize=none autocomplete=off spellcheck=false></textarea>`,
   );
