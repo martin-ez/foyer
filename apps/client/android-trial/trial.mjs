@@ -1,4 +1,3 @@
-// Types on an Android emulator with its keyboard's own keys, in the web app of main and of this branch.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -23,20 +22,26 @@ const touch = (every, points) =>
     `CLASSPATH=/data/local/tmp/keys.dex app_process / Keys ${every} ${points.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ")}`,
   ).trim();
 
-const [wide, tall] = shell("wm size").match(/(\d+)x(\d+)/).slice(1).map(Number);
+const [wide, tall] = shell("wm size")
+  .match(/(\d+)x(\d+)/)
+  .slice(1)
+  .map(Number);
 console.log(`screen ${wide}x${tall}, Android ${shell("getprop ro.build.version.release").trim()}`);
 console.log(shell("dumpsys package com.android.chrome | grep versionName | head -1").trim());
-console.log(shell("dumpsys package com.google.android.inputmethod.latin | grep versionName | head -1").trim());
+console.log(
+  shell("dumpsys package com.google.android.inputmethod.latin | grep versionName | head -1").trim(),
+);
 console.log(shell("settings get secure default_input_method").trim());
 
 const browser = await chromium.connectOverCDP("http://localhost:9222");
 const [context] = browser.contexts();
 
-// Finds the rows of keys: up the screen at x = 0.56, where they are space, b, h and y.
 async function findRows() {
   const page = await context.newPage();
   await page.goto("http://localhost:8787/auth/dev/none").catch(() => {});
-  await page.setContent(`<meta name=viewport content="width=device-width"><textarea style="width:90%;height:80px" autocapitalize=none autocomplete=off spellcheck=false></textarea>`);
+  await page.setContent(
+    `<meta name=viewport content="width=device-width"><textarea style="width:90%;height:80px" autocapitalize=none autocomplete=off spellcheck=false></textarea>`,
+  );
   await page.locator("textarea").tap();
   if (!(await until("the keyboard shows", keyboardShown, 20))) picture("no-keyboard");
   await wait(3000);
@@ -57,7 +62,12 @@ async function findRows() {
   picture("keyboard-after");
   await page.close();
   const middle = (all) => (all[0] + all.at(-1)) / 2;
-  return { top: middle(rows.y), home: middle(rows.h), low: middle(rows.b), space: middle(rows[" "]) };
+  return {
+    top: middle(rows.y),
+    home: middle(rows.h),
+    low: middle(rows.b),
+    space: middle(rows[" "]),
+  };
 }
 
 const rows = await findRows();
@@ -69,16 +79,22 @@ lay("asdfghjkl", 0.05, rows.home);
 lay("zxcvbnm", 0.15, rows.low);
 places.set(" ", [wide * 0.5, rows.space]);
 places.set("\n", [wide * 0.93, rows.space]);
-const type = (words, every) => touch(every, [...words].map((letter) => places.get(letter)));
+const type = (words, every) =>
+  touch(
+    every,
+    [...words].map((letter) => places.get(letter)),
+  );
 
 const apps = { main: "http://localhost:8788", branch: "http://localhost:8787" };
 const four = "water the pots\ncall mum today\nbuy some garlic\nfind the rake";
 const scenes = {
-  // The lines of the issue, in the Inbox.
   lines: { place: "Inbox", words: four, speeds: [130, 130, 130, 200, 90, 90, 300] },
-  // Tasks, where a second Return ends the list and turns the row into another.
-  "after tasks": { place: "Inbox", as: "Task", words: "water the pots\n\ncall mum today\nbuy some garlic", speeds: [130, 130, 90] },
-  // Tasks for today, which get their rows another way.
+  "after tasks": {
+    place: "Inbox",
+    as: "Task",
+    words: "water the pots\n\ncall mum today\nbuy some garlic",
+    speeds: [130, 130, 90],
+  },
   today: { place: null, words: four, speeds: [130, 130, 90] },
 };
 
@@ -90,12 +106,20 @@ async function run(app, name, { place, as, words }, every) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   try {
-    const query = new URLSearchParams({ email: "you@example.com", household: `trial-${Date.now()}-${household}`, return: "/" });
+    const query = new URLSearchParams({
+      email: "you@example.com",
+      household: `trial-${Date.now()}-${household}`,
+      return: "/",
+    });
     await page.goto(`${apps[app]}/auth/dev?${query}`);
     await page.getByRole("heading", { level: 1, name: "Today", exact: true }).waitFor();
     if (place) {
       await page.getByRole("button", { name: "Open the menu" }).tap();
-      await page.getByRole("navigation", { name: "Menu" }).last().getByRole("button", { name: place }).tap();
+      await page
+        .getByRole("navigation", { name: "Menu" })
+        .last()
+        .getByRole("button", { name: place })
+        .tap();
       await page.getByRole("heading", { level: 1, name: place, exact: true }).waitFor();
     }
     await wait(1000);
@@ -111,12 +135,16 @@ async function run(app, name, { place, as, words }, every) {
     const how = type(words, every);
     await wait(1500);
     const said = await page.evaluate(() =>
-      [...document.querySelectorAll("textarea")].map(({ value }) => value).filter((value) => value !== ""),
+      [...document.querySelectorAll("textarea")]
+        .map(({ value }) => value)
+        .filter((value) => value !== ""),
     );
     picture(`${name}-${app}-${every}-${household}`.replaceAll(" ", "-"));
     const wanted = words.split("\n").filter(Boolean);
     const right = said.map((line) => line.trim().toLowerCase()).join("|") === wanted.join("|");
-    console.log(`${right ? "WHOLE" : "LOST "} ${app.padEnd(6)} ${name}, ${every} ms: ${JSON.stringify(said)} (${how})${errors.length ? ` errors: ${errors}` : ""}`);
+    console.log(
+      `${right ? "WHOLE" : "LOST "} ${app.padEnd(6)} ${name}, ${every} ms: ${JSON.stringify(said)} (${how})${errors.length ? ` errors: ${errors}` : ""}`,
+    );
     return { app, name, every, right };
   } catch (error) {
     picture(`failed-${household}`);
@@ -139,10 +167,12 @@ for (const name of Object.keys(scenes)) {
     const all = results.filter((result) => result.name === name && result.app === app);
     const speeds = [...new Set(all.map(({ every }) => every))];
     console.log(
-      `${app.padEnd(6)} ${name}: ${speeds.map((every) => {
-        const those = all.filter((result) => result.every === every);
-        return `${every} ms ${those.filter(({ right }) => right).length}/${those.length}`;
-      }).join(", ")}`,
+      `${app.padEnd(6)} ${name}: ${speeds
+        .map((every) => {
+          const those = all.filter((result) => result.every === every);
+          return `${every} ms ${those.filter(({ right }) => right).length}/${those.length}`;
+        })
+        .join(", ")}`,
     );
   }
 }
