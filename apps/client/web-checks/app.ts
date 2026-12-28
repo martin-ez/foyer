@@ -74,6 +74,20 @@ export type PageConnection = {
   comeBack(): Promise<void>;
 };
 
+/** Has the app go out of sight, as when someone goes to another tab or app, or come back. */
+export async function setInSight(page: Page, inSight: boolean) {
+  await page.evaluate(
+    (visibilityState) => {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: visibilityState,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    },
+    inSight ? "visible" : "hidden",
+  );
+}
+
 /** Takes hold of a page's connection to the household, before it opens the app. */
 export async function connectionOf(page: Page): Promise<PageConnection> {
   let online = true;

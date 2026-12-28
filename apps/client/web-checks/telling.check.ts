@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
   menuOf,
@@ -7,6 +7,7 @@ import {
   type PageConnection,
   pageOf,
   rowOf,
+  setInSight,
   titleOf,
   untilNothingMoves,
 } from "./app";
@@ -129,16 +130,3 @@ test("leaving the app closes its connection, and coming back opens it without th
   expect(await states.jsonValue()).not.toContain("lost");
   await expect(page.getByRole("button", { name: "Offline", exact: true })).toBeHidden();
 });
-
-async function setInSight(page: Page, inSight: boolean) {
-  await page.evaluate(
-    (visibilityState) => {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        value: visibilityState,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    },
-    inSight ? "visible" : "hidden",
-  );
-}

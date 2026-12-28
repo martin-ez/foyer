@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
-import { bundleBuildTimeout, titleOf, untilNothingMoves } from "./app";
-import { oneViewport } from "./browser";
-import { callWith, startLogin } from "./programs";
+import { bundleBuildTimeout, setInSight, titleOf, untilNothingMoves } from "./app";
+import { callWith, connectProgram, startLogin } from "./programs";
 import { saveScreenshot } from "./screenshot";
 import { member, signIn } from "./sign-in";
 
@@ -94,9 +93,9 @@ test("an app that signs in by itself gets its answer once someone signs in and s
   await page.waitForURL(`${callback}?no`);
 });
 
-test("an AI app that Foyer turns away uses it with a key made in Connected apps", {
-  tag: oneViewport,
-}, async ({ page }) => {
+test("an AI app that Foyer turns away uses it with a key made in Connected apps, which then says so", async ({
+  page,
+}, testInfo) => {
   const query = new URLSearchParams({
     response_type: "code",
     client_id: "https://assistant.example/client",
@@ -111,6 +110,7 @@ test("an AI app that Foyer turns away uses it with a key made in Connected apps"
   await page.goto("/connected-apps");
   const address = await page.getByRole("group", { name: "Address for AI apps" }).textContent();
   await page.getByRole("button", { name: "Make a key" }).click();
+  await untilNothingMoves(page);
   await page.getByRole("textbox", { name: "Name" }).fill("Kitchen assistant");
   await page.getByRole("button", { name: "Make the key" }).click();
   const key = await page.getByRole("group", { name: "Key", exact: true }).textContent();
@@ -124,7 +124,14 @@ test("an AI app that Foyer turns away uses it with a key made in Connected apps"
   });
   expect(await answer.text()).toContain('"name":"look"');
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("link", { name: /Kitchen assistant/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Kitchen assistant.*Used just now/ })).toBeVisible();
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "key-used");
+
+  await setInSight(page, false);
+  await connectProgram(page);
+  await setInSight(page, true);
+  await expect(page.getByRole("link", { name: /^A program/ })).toBeVisible();
 });
 
 async function statusWith(page: Page, key: string): Promise<number> {

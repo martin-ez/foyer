@@ -301,7 +301,9 @@ test("the arrow keys and Space pick a field, a day and a month of the date", {
   await page.keyboard.press("Space");
 
   const days = month.getByRole("gridcell");
-  await panel.getByRole("button", { name: "No date" }).focus();
+  const noDate = panel.getByRole("button", { name: "No date" });
+  await expect(noDate).toBeDisabled();
+  await noDate.focus();
   await page.keyboard.press("Tab");
   await expect(month.getByRole("gridcell", { name: dayFromNow(0).long })).toBeFocused();
   await days.nth(10).focus();
@@ -311,7 +313,8 @@ test("the arrow keys and Space pick a field, a day and a month of the date", {
   await page.keyboard.press("Space");
   await expect(days.nth(18)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Shift+Tab");
-  await expect(panel.getByRole("button", { name: "No date" })).toBeFocused();
+  await expect(noDate).toBeFocused();
+  await expect(noDate).toBeEnabled();
   await page.keyboard.press("Tab");
   await expect(days.nth(18)).toBeFocused();
 
@@ -323,6 +326,10 @@ test("the arrow keys and Space pick a field, a day and a month of the date", {
   await expect(months.nth(6)).toBeFocused();
   await page.keyboard.press("Space");
   await expect(month).toHaveAccessibleName(below);
+
+  await noDate.press("Enter");
+  await expect(noDate).toBeDisabled();
+  await expect(noDate).toBeFocused();
 });
 
 test("the keyboard stays on the days as their month turns, and goes to the name of one it picks", {

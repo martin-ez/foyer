@@ -20,7 +20,11 @@ export const connectorAddress = `${backendUrl()}/mcp`;
 
 /** The apps that use Foyer as whoever is signed in on this device. */
 export const connectedApps = new ConnectedApps({
-  list: async () => (await service.listConnections({})).connections.map(appOf),
+  list: async () => {
+    const { connections } = await service.listConnections({});
+    await movesEnd();
+    return connections.map(appOf);
+  },
   make: async (name, timeZone) => {
     const { key, connection } = await service.makeKey({ name, timeZone });
     if (!connection) throw new Error("The key came without its connection.");
@@ -38,7 +42,7 @@ export const connectedApps = new ConnectedApps({
 export const appHistories = new AppHistories({
   list: async (connectionId) => {
     const { actions } = await service.listActions({ connectionId });
-    await new Promise<void>((resolve) => afterMoves(resolve));
+    await movesEnd();
     return actions.map(({ id, at, what, undone }) => {
       return { id, at: at ? timestampMs(at) : 0, what, undone };
     });
@@ -48,6 +52,10 @@ export const appHistories = new AppHistories({
     return stays === "" ? null : { words: stays, onlyForNow };
   },
 });
+
+function movesEnd(): Promise<void> {
+  return new Promise((resolve) => afterMoves(resolve));
+}
 
 function appOf({ id, name, ...at }: Connection): ConnectedApp {
   return {

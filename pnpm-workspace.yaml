@@ -43,3 +43,5 @@ minimumReleaseAgeExclude:
   - expo-modules-core@58.2.4
   - expo@58.1.5
   - expo-sqlite@58.0.20
+patchedDependencies:
+  react-native-web@0.21.4: patches/react-native-web@0.21.4.patch

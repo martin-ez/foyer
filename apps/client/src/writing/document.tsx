@@ -1,3 +1,4 @@
+import { comingUp } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable } from "react-native";
@@ -36,7 +37,7 @@ export function Document({ paper }: { paper: Paper }) {
   const holding = useHolding();
   const parts = use(PagePartsContext);
   const styles = useStyles();
-  useClock();
+  const clock = useClock();
   useStore(paper.unfolded);
   useStore(paper.putAwayAt);
   useStore(paper.looksAtDone);
@@ -47,6 +48,7 @@ export function Document({ paper }: { paper: Paper }) {
   const rows = last.current;
   const isInbox = useView((view) => view.item(paper.id)?.space?.kind === SpaceKind.INBOX);
   const isAllDone = useView((view) => rows.length === 0 && view.rowsIn(paper.id).length > 0);
+  const waitsAbove = useView((view) => isInbox && comingUp(view, clock, paper.id).length > 0);
   const [count, setCount] = useState(atFirst);
   const wanted = useRead(editor.wanted, (caret) => caret?.id ?? null);
   const sorted = useSorts(paper, parts);
@@ -89,7 +91,7 @@ export function Document({ paper }: { paper: Paper }) {
         )}
       </RowList>
       <ComingSaid isComing={rows.some(({ isComing }) => isComing)} />
-      {isAllDone && isInbox ? <EmptyPlace place="inbox" /> : null}
+      {isAllDone && isInbox && !waitsAbove ? <EmptyPlace place="inbox" /> : null}
       {isAllDone && !isInbox ? (
         <Words kind="text" tone="label" style={styles.words}>
           All done
@@ -103,7 +105,7 @@ export function Document({ paper }: { paper: Paper }) {
         onPress={() => editor.add(paper)}
         style={styles.empty}
       >
-        {rows.length > 0 || isAllDone ? null : isInbox ? (
+        {rows.length > 0 || isAllDone || waitsAbove ? null : isInbox ? (
           <EmptyPlace place="inbox" />
         ) : (
           <Words kind="text" tone="faint" style={styles.words}>

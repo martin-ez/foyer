@@ -1,8 +1,8 @@
 import { GoogleConnectionState } from "@foyer/shared/gen/foyer/documents/v1/google_calendar_pb";
 import { useEffect } from "react";
-import { followSight, isInSight } from "../frame/sight";
+import { followComingBack } from "../frame/coming-back";
+import { isInSight } from "../frame/sight";
 import { useStore } from "../frame/store";
-import { wholePage } from "../frame/whole-page";
 import type { Household } from "../household/household";
 import { useRead } from "../household/household-context";
 import { googleStateOf } from "./google-calendar";
@@ -18,17 +18,8 @@ export function useSettingsNeeds(household: Household, open: boolean): string | 
   const google = useRead(household.view, ({ rows }) => googleStateOf(rows, household.memberId));
   useEffect(() => {
     if (!open) return;
-    const read = () => {
-      if (isInSight()) usageReading.read();
-    };
-    read();
-    const page = wholePage();
-    const stop = followSight(read);
-    page?.addEventListener("focus", read);
-    return () => {
-      stop();
-      page?.removeEventListener("focus", read);
-    };
+    if (isInSight()) usageReading.read();
+    return followComingBack(() => usageReading.read());
   }, [open]);
   return whatNeedsALook({
     isClose: syncingWords(usage, stopped, Date.now()) !== null,
