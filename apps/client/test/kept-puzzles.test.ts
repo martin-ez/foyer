@@ -184,6 +184,46 @@ describe("the puzzles a device makes", () => {
     expect(madeBy(puzzles)).not.toContain(wanted);
   });
 
+  it("waits for what a puzzle needs, then makes it and goes on with the others", async () => {
+    let arrive = () => {};
+    const words = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const waits = { ...guessTheDay, makePuzzle: afterWaiting(() => words) };
+    const other = { ...guessTheDay, id: yarn.id };
+    const puzzles = reopened([waits, other]);
+    puzzles.makeFrom(monday);
+    await goOn();
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([]);
+
+    puzzles.want(other, monday);
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([madeKey(other, monday)]);
+
+    arrive();
+    for (const _ of week) await goOn();
+    expect(madeBy(puzzles).toSorted()).toEqual(ofDays(week).toSorted());
+  });
+
+  it("tries again a while after what a puzzle needs couldn't be had", async () => {
+    let tries = 0;
+    const needs = () => {
+      tries += 1;
+      return tries < 3 ? Promise.reject(new Error("There's no connection")) : Promise.resolve();
+    };
+    const waits = { ...guessTheDay, makePuzzle: afterWaiting(needs) };
+    const puzzles = reopened([waits]);
+    puzzles.want(waits, monday);
+    await goOn();
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([]);
+    await goOn();
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([madeKey(guessTheDay, monday)]);
+    expect(tries).toBe(3);
+  });
+
   it("stops making them", () => {
     const puzzles = reopened();
     puzzles.makeFrom(monday);
@@ -209,3 +249,19 @@ describe("the puzzles a device makes", () => {
     expect(puzzles.made.get().get(madeKey(yarn, monday))).toEqual(puzzleOf(monday));
   });
 });
+
+async function goOn() {
+  await new Promise(setImmediate);
+  vi.runAllTimers();
+}
+
+function afterWaiting(needs: () => Promise<void>): MadeAhead["makePuzzle"] {
+  return function* (day) {
+    let isThere = false;
+    const loaded = needs().then(() => {
+      isThere = true;
+    });
+    while (!isThere) yield loaded;
+    return Number(day.slice(8));
+  };
+}

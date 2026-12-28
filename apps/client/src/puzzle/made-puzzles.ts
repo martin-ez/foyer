@@ -7,6 +7,7 @@ import type { Game } from "./game";
 
 const ahead = [0, 1, 2, 3, 4, 5, 6, 7];
 const sliceMilliseconds = 8;
+const againMilliseconds = 10_000;
 
 /** What a game needs for its puzzles to be made ahead. */
 export type MadeAhead = Pick<Game, "id" | "makePuzzle" | "writePuzzle" | "readPuzzle">;
@@ -23,7 +24,7 @@ export class MadePuzzles {
   readonly #games: readonly MadeAhead[];
   #today = "";
   #wanted: OneToMake | null = null;
-  #making: { key: string; work: Generator<void, unknown> } | null = null;
+  #making: { key: string; work: ReturnType<MadeAhead["makePuzzle"]> } | null = null;
   #drop: (() => void) | null = null;
 
   constructor(kept: Kept<Record<string, string>>, games: readonly MadeAhead[]) {
@@ -97,6 +98,7 @@ export class MadePuzzles {
     const until = performance.now() + sliceMilliseconds;
     while (performance.now() < until) {
       const step = work.next();
+      if (!step.done && step.value) return this.#waitFor(step.value);
       if (!step.done) continue;
       this.#making = null;
       this.#keep(key, step.value);
@@ -107,6 +109,25 @@ export class MadePuzzles {
     if (!isWanted && isMoving()) this.#goOn();
     else this.#soon();
   };
+
+  #waitFor(promise: Promise<unknown>) {
+    const making = this.#making;
+    let isDropped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    this.#drop = () => {
+      isDropped = true;
+      clearTimeout(timer);
+    };
+    promise.then(
+      () => {
+        if (!isDropped) this.#goOn();
+      },
+      () => {
+        if (this.#making === making) this.#making = null;
+        if (!isDropped) timer = setTimeout(() => this.#goOn(), againMilliseconds);
+      },
+    );
+  }
 
   #keep(key: string, puzzle: unknown) {
     const made = new Map(this.made.get()).set(key, puzzle);

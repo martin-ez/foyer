@@ -69,7 +69,7 @@ export function usePlayOf(
       left: (left) => halfway.keep(game, of, left),
       solved: (answer) => {
         setEnding({ day, isOver: false });
-        messages.speak(game.solvedWords(answer));
+        messages.speak(game.solvedWords(answer, day));
         const settled = movesAreInstant() ? 0 : started.settlesIn;
         const tick = () => {
           showQuiltDay();

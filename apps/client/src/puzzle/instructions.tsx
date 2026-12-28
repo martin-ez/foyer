@@ -1,19 +1,19 @@
 import { View, type ViewProps } from "react-native";
 import { Button } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
-import { puzzleHelp } from "../design/tokens";
+import { puzzleHelp, puzzleWords } from "../design/tokens";
 import { Words } from "../design/words";
-import type { Explained } from "./game";
+import type { Explained, Explanation } from "./game";
 
-/** What a game's page explains, each beside what shows it, and the button that goes on to the puzzle.
- *  What shows one alone is larger. */
+/** What a game's page explains, each beside what shows it or all under one example, and the button
+ *  that goes on to the puzzle. What shows one alone is larger. */
 export function Instructions({
-  explained,
+  explained: { says, Example },
   isWide,
   goesOn,
   onGoOn,
 }: {
-  explained: readonly Explained[];
+  explained: Explanation;
   isWide: boolean;
   goesOn: string;
   onGoOn: () => void;
@@ -21,22 +21,31 @@ export function Instructions({
   const { grow } = useDesign();
   const styles = useStyles();
   const help = isWide ? puzzleHelp.onWide : puzzleHelp.onPhone;
-  const isAlone = explained.length === 1;
-  const isMany = explained.length > 3;
+  const isAlone = says.length === 1;
+  const isMany = says.length > 3;
   const board = isMany ? help.ofFour : help.board;
   const paddingVertical = grow(isMany ? help.rowOfFour : help.row);
   return (
     <View style={[styles.explains, isWide && styles.onWide]}>
+      {Example ? (
+        <View style={[styles.example, isWide && styles.exampleOnWide]}>
+          <Example isWide={isWide} />
+        </View>
+      ) : null}
       <View role={"list" as ViewProps["role"]} style={styles.list}>
-        {explained.map((each, index) =>
-          isAlone ? (
+        {says.map((each, index) =>
+          Example ? (
+            <View key={each.name} role={"listitem" as ViewProps["role"]} style={styles.under}>
+              <Says {...each} isLarge={isWide} />
+            </View>
+          ) : isAlone ? (
             <View
               key={each.name}
               role={"listitem" as ViewProps["role"]}
               style={{ gap: grow(help.between) }}
             >
               <View style={{ marginLeft: -grow(help.past) }}>
-                {each.shows({ width: grow(help.alone), index })}
+                {each.shows?.({ width: grow(help.alone), index })}
               </View>
               <Says {...each} isLarge />
             </View>
@@ -46,7 +55,7 @@ export function Instructions({
               role={"listitem" as ViewProps["role"]}
               style={[styles.one, { gap: grow(help.between), paddingVertical }]}
             >
-              {each.shows({ width: grow(board), index })}
+              {each.shows?.({ width: grow(board), index })}
               <View style={styles.besideBoard}>
                 <Says {...each} isLarge={isWide} />
               </View>
@@ -77,6 +86,13 @@ const useStyles = stylesFrom(({ grow, spacing }) => ({
   explains: { paddingTop: spacing.heading, paddingHorizontal: spacing.page },
   onWide: { maxWidth: grow(puzzleHelp.widest), paddingTop: 0, paddingHorizontal: 0 },
   list: { alignItems: "stretch" },
+  example: {
+    alignItems: "center",
+    paddingTop: grow(puzzleWords.example.above),
+    paddingBottom: grow(puzzleWords.example.under),
+  },
+  exampleOnWide: { alignItems: "flex-start" },
+  under: { paddingVertical: grow(puzzleWords.example.row) },
   one: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   besideBoard: { flexGrow: 1, flexShrink: 1, flexBasis: grow(puzzleHelp.words) },
   says: { gap: grow(2) },

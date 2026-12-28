@@ -1,4 +1,3 @@
-import { daysBetween } from "./dates";
 import {
   comesFrom,
   isHeld,
@@ -11,7 +10,7 @@ import {
   type Yarn,
 } from "./puzzle";
 import { boardOf, squareKinds } from "./puzzle-board";
-import { type Below, randomNumbersFrom } from "./random-numbers";
+import { type Below, randomNumbersFrom, shuffled, weekOf } from "./puzzle-seed";
 
 /** Makes the puzzle of a day, such as "2026-12-28", in small steps, the last of which gives it. The day
  *  alone decides it, so it's the same everywhere. It needs exactly three slides, and one in so many
@@ -42,14 +41,11 @@ export function puzzleKindOf(day: string): { size: number; twist: Twist["is"] | 
 }
 
 function asked(day: string) {
-  const number = daysBetween(firstMonday, day);
-  const week = Math.floor(number / 7);
-  const { size, twistTurn, hardness } = weekdays[number - week * 7] as WeekdayPuzzle;
+  const { week, weekday } = weekOf(day);
+  const { size, twistTurn, hardness } = weekdays[weekday] as WeekdayPuzzle;
   const twist = twistTurn === null ? null : twistNames[(twistTurn + week * 2) % twistNames.length];
   return { size, twist: twist ?? null, hardness };
 }
-
-const firstMonday = "1970-01-05";
 
 type WeekdayPuzzle = {
   size: number;
@@ -163,9 +159,4 @@ function randomTwist(is: Twist["is"], size: number, below: Below): Twist {
 
 function squaresOf(size: number): number[] {
   return Array.from({ length: size * size }, (_, square) => square);
-}
-
-function shuffled<T>(values: readonly T[], below: Below): T[] {
-  const left = [...values];
-  return values.map(() => left.splice(below(left.length), 1)[0] as T);
 }

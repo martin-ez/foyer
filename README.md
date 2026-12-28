@@ -100,4 +100,4 @@ Open `http://localhost:8787/auth/dev?email=you@example.com`, which signs you in 
 
 ## Licence
 
-Foyer is under the [MIT licence](LICENSE).
+Foyer is under the [MIT licence](LICENSE), but for the lists of words in [`packages/shared/src/words/`](packages/shared/src/words/README.md#licence), which are under CC BY-SA 4.0.

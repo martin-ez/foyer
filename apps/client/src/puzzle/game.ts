@@ -19,14 +19,15 @@ export interface Game<Puzzle = unknown, Left = unknown, Played extends Play = Pl
   /** Its picture, where it's picked, in a drawing of 24 by 24. */
   Picture(): ReactNode;
 
-  /** Makes the puzzle of a day, a little with each step. */
-  makePuzzle(day: string): Generator<void, Puzzle>;
+  /** Makes the puzzle of a day, a little with each step. A step that gives a promise asks to wait for
+   *  it, as for the words a puzzle is made of. */
+  makePuzzle(day: string): Generator<Promise<unknown> | undefined, Puzzle>;
   /** Writes a puzzle down, for the device to keep. */
   writePuzzle(puzzle: Puzzle): string;
   /** Reads what `writePuzzle` wrote, or gives null when that isn't of the day. */
   readPuzzle(written: string, day: string): Puzzle | null;
-  /** What sets the puzzle of a day apart from a plain one, or null. */
-  twistOn(day: string): string | null;
+  /** How the page says what sets the puzzle of a day apart from a plain one, or null. */
+  apartOn(day: string): SetApart | null;
 
   /** What to explain before a day's puzzle, each once: how to play first, with everything there is to
    *  say about that day, and then what only some days have. */
@@ -37,12 +38,12 @@ export interface Game<Puzzle = unknown, Left = unknown, Played extends Play = Pl
   /** What the device kept of a puzzle left halfway, or null when it doesn't fit the puzzle. */
   leftOf(puzzle: Puzzle, kept: unknown): Left | null;
 
-  /** What the page says once it's solved, such as in how many moves. */
-  solvedWords(solved: SolvedGame): string;
+  /** What the page says once the puzzle of a day is solved, such as in how many moves. */
+  solvedWords(solved: SolvedGame, day: string): string;
   /** The board, as large as there's room for. */
   Board(props: BoardProps<Played>): ReactNode;
   /** The board of a day while its puzzle isn't made yet. */
-  EmptyBoard(props: { day: string; room: Room }): ReactNode;
+  EmptyBoard(props: { day: string; room: PageRoom }): ReactNode;
 }
 
 /** A puzzle someone plays, until it's solved. */
@@ -80,24 +81,36 @@ export type BoardProps<Played extends Play = Play> = {
   isPlayed: boolean;
   /** How it was solved, which may be on another device, once the page shows that. */
   solved: SolvedGame | null;
-  room: Room;
+  room: PageRoom;
   /** Whether the focus goes to the board as someone starts to play. */
   takesFocus: boolean;
   /** The part of what someone plays that's all there is once it's solved, for a board that has more. */
   stays: RefObject<HostInstance | null>;
 };
 
-/** The most room there is for a board, in points, and how wide all of its page is, for one with
- *  something beside it. */
-export type Room = { width: number; height: number; across: number };
+/** The most room there is for a board, in points. */
+export type Room = { width: number; height: number };
 
-/** What's explained once, under its name, and all there is to say about it. */
-export type Explanation = { name: ExplainedOnce; says: readonly Explained[] };
+/** The room there is for a board on its page, and how wide all of that is, for one with something
+ *  beside it. */
+export type PageRoom = Room & { across: number };
+
+/** What sets a day's puzzle apart: what stands above its board while someone plays, and what follows
+ *  the day in the line under the page's title, unless that's still to be explained. */
+export type SetApart = { above: string; afterDay: string; isExplained: boolean };
+
+/** What's explained once, under its name: all there is to say about it, each part beside what shows
+ *  it, or all of it under one example. */
+export type Explanation = {
+  name: ExplainedOnce;
+  says: readonly Explained[];
+  Example?: (at: { isWide: boolean }) => ReactNode;
+};
 
 /** Something a game explains: what it's called, what it says, and what shows it. */
 export type Explained = {
   name: string;
   says: string;
   /** Draws what shows it, `width` points wide, by its place among those beside it. */
-  shows: (at: { width: number; index: number }) => ReactNode;
+  shows?: (at: { width: number; index: number }) => ReactNode;
 };

@@ -2,11 +2,11 @@ import { useWindowDimensions } from "react-native";
 import { useDesign } from "../design/design";
 import { puzzleBoard, puzzleColumns } from "../design/tokens";
 import { useColumn } from "../frame/column";
-import type { Room } from "./game";
+import type { PageRoom } from "./game";
 
 /** How a game's page is laid out where it's shown: whether what it says stands beside the board, and
  *  the room there is for the board while someone plays and once it's solved. */
-export type BoardRoom = { isWide: boolean; played: Room; solved: Room };
+export type BoardRoom = { isWide: boolean; played: PageRoom; solved: PageRoom };
 
 /** The room there is for a board on the page that a view is on. */
 export function useBoardRoom(): BoardRoom {
@@ -32,7 +32,7 @@ export function useBoardRoom(): BoardRoom {
         height: height - beside.edge,
         across: ownColumn,
       }
-    : { width: alone, height: alone, across: alone };
+    : { width: alone, height: Math.max(alone, played.height), across: alone };
   return { isWide, played, solved };
 }
 

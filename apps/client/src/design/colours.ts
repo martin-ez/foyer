@@ -81,6 +81,17 @@ const paperAndInk = {
   square: ["#F0EBE1", "#312D26"],
   heldSquare: ["#E1D8C6", "#463F33"],
   tiedSquare: ["#EADFE4", "#3D3039"],
+  /** A letter of the puzzle that another word handed on, what's written on it, and a letter of a word
+   *  that's done. */
+  handedLetter: ["#E9CF9D", "#7A6033"],
+  onHandedLetter: ["#3A2C10", "#FFF3DA"],
+  doneLetter: ["#CFE2DD", "#2B4A46"],
+  /** Under a letter that's held over the board. */
+  letterShadow: ["rgba(60,48,30,.2)", "rgba(0,0,0,.34)"],
+  /** The letter handed down in the picture of the game, and what's written on the two tiles there. */
+  handedDown: ["#E9CF9D", "#D9B677"],
+  onHandedDown: ["#1F1D1A", "#1F1D1A"],
+  onHandedFrom: ["#FFFDF8", "#1F1D1A"],
   /** The puzzle's yarn that belongs to no button, and over any yarn, the shade of its twist and the
    *  light on it. */
   looseYarn: ["#D8CDBA", "#4C453A"],

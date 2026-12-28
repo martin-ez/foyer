@@ -25,9 +25,11 @@ export const blanket: Game<Blanket, LaidCloths, BlanketGame> = {
   makePuzzle: makeBlanketOf,
   writePuzzle: writeBlanket,
   readPuzzle: blanketOfDay,
-  twistOn: (day) => {
+  apartOn: (day) => {
     const { twist } = blanketKindOf(day);
-    return twist && twistWords[twist].name;
+    if (!twist) return null;
+    const { name } = twistWords[twist];
+    return { above: name, afterDay: ` · ${name}`, isExplained: true };
   },
   explains: (day) => {
     const { twist } = blanketKindOf(day);

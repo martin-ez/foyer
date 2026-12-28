@@ -10,7 +10,7 @@ import {
   squaresUnder,
 } from "./blanket";
 import { daysBetween } from "./dates";
-import { type Below, randomNumbersFrom } from "./random-numbers";
+import { type Below, randomNumbersFrom, weekOf } from "./puzzle-seed";
 
 /** Makes the blanket of a day, such as "2027-01-11", in small steps, the last of which gives it. The day
  *  alone decides it. It has one answer, and as many starts as its weekday asks for would finish it once
@@ -54,16 +54,14 @@ type Asked = {
 };
 
 function asked(day: string): Asked {
-  const number = daysBetween(firstMonday, day);
-  const week = Math.floor(number / 7);
-  const { twistTurn, withScissors, ...others } = weekdays[number - week * 7] as WeekdayBlanket;
+  const { week, weekday } = weekOf(day);
+  const { twistTurn, withScissors, ...others } = weekdays[weekday] as WeekdayBlanket;
   const twist = twistTurn === null ? null : blanketTwists[(twistTurn + week * 5) % 3];
   const cut = twist === "scissors" && withScissors ? withScissors : { long: 0 };
   return { ...others, ...cut, twist: twist ?? null };
 }
 
 const firstDay = "1970-01-01";
-const firstMonday = "1969-12-29";
 
 type WeekdayBlanket = Pick<Asked, "size" | "cloths" | "hardness"> & {
   twistTurn: number | null;
@@ -72,12 +70,12 @@ type WeekdayBlanket = Pick<Asked, "size" | "cloths" | "hardness"> & {
 
 const weekdays: readonly WeekdayBlanket[] = [
   { size: 4, cloths: 5, twistTurn: null, hardness: [4, 14] },
-  { size: 4, cloths: 5, twistTurn: 0, hardness: [8, 25], withScissors: { cloths: 3, long: 5 } },
-  { size: 5, cloths: 6, twistTurn: 1, hardness: [22, 50], withScissors: { cloths: 4, long: 6 } },
+  { size: 4, cloths: 5, twistTurn: 2, hardness: [8, 25], withScissors: { cloths: 3, long: 5 } },
+  { size: 5, cloths: 6, twistTurn: 3, hardness: [22, 50], withScissors: { cloths: 4, long: 6 } },
   { size: 5, cloths: 7, twistTurn: null, hardness: [45, 90] },
-  { size: 5, cloths: 7, twistTurn: 2, hardness: [60, 120], withScissors: { cloths: 4, long: 6 } },
-  { size: 5, cloths: 7, twistTurn: 3, hardness: [90, 170], withScissors: { cloths: 5, long: 6 } },
-  { size: 5, cloths: 8, twistTurn: 4, hardness: [140, 300], withScissors: { cloths: 5, long: 6 } },
+  { size: 5, cloths: 7, twistTurn: 4, hardness: [60, 120], withScissors: { cloths: 4, long: 6 } },
+  { size: 5, cloths: 7, twistTurn: 5, hardness: [90, 170], withScissors: { cloths: 5, long: 6 } },
+  { size: 5, cloths: 8, twistTurn: 6, hardness: [140, 300], withScissors: { cloths: 5, long: 6 } },
 ];
 
 const plainShapes = [..."abcdefgijk"];

@@ -1,4 +1,4 @@
-import { explainOnce, puzzleColour, puzzleName, type SolvedGame } from "@foyer/shared";
+import { explainOnce, puzzleColour, type SolvedGame } from "@foyer/shared";
 import { type RefObject, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type HostInstance, View } from "react-native";
 import { PictureButton } from "../design/button";
@@ -19,25 +19,20 @@ import { useOpenThing } from "../frame/open-things";
 import { ItemTitle, Page } from "../frame/paper-page";
 import { PagePartsContext } from "../frame/parts";
 import { useStore } from "../frame/store";
-import { DayOfQuilt } from "../habits/day-of-quilt";
 import { KeptUp } from "../habits/kept-up";
-import { quiltDay } from "../habits/quilt-at";
-import { Quilt } from "../habits/quilt-view";
 import { useClock } from "../household/clock";
 import { longDayWords } from "../household/date-words";
 import { useHousehold, useView } from "../household/household-context";
 import { useBoardRoom } from "./board-room";
-import type { Game, Play } from "./game";
+import type { Game, Play, SetApart } from "./game";
 import { GameRows } from "./game-rows";
 import { games } from "./games";
 import { Instructions } from "./instructions";
 import { isAmong, solvedOn } from "./on-day";
-import { puzzleMark } from "./puzzle-page";
 import { usePlayOf, usePuzzleOf } from "./use-play";
 
 /** The page of a game of the daily puzzle: how to play it, the first time, then only its board, and
- *  once it's solved also how it went, the days in a row and the other games, or the quilt when it's
- *  the only game there is. */
+ *  once it's solved also how it went, the days in a row and the other games. */
 export function GamePage({ game }: { game: Game }) {
   const id = useView((view) => view.puzzle?.id ?? null);
   return id === null ? null : <PageOfGame id={id} game={game} />;
@@ -50,7 +45,7 @@ const nothing: readonly string[] = [];
 function PageOfGame({ id, game }: { id: string; game: Game }) {
   const { today } = useClock();
   const [day, setDay] = useState(today);
-  const twist = game.twistOn(day);
+  const apart = game.apartOn(day);
   const explaining = useExplaining(id, game, day);
   const box = useRef<HostInstance>(null);
   const stays = useRef<HostInstance>(null);
@@ -79,7 +74,7 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
     if (isSolved) setDay(today);
   });
 
-  const { name, hue, mark, seed } = titleOf(id, game);
+  const { name, hue, icon } = game;
   const isBeside = isWide && !isPlayed;
   const room = isPlayed ? rooms.played : rooms.solved;
   const says = solved ? (
@@ -91,7 +86,7 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
       paint={null}
       isWhole
       isStill={isPlayed}
-      behind={isPlayed ? null : <ItemDab seed={seed} hue={hue} done={isSolved} />}
+      behind={isPlayed ? null : <ItemDab seed={game.id} hue={hue} done={isSolved} />}
       end={
         <PictureButton
           label="How to play"
@@ -109,13 +104,13 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
       <View style={isPlayed ? styles.played : [styles.atRest, isBeside && styles.beside]}>
         <View key="title" style={isBeside ? styles.said : null}>
           {isPlayed ? (
-            <TitleAsPlayed name={name} twist={twist} />
+            <TitleAsPlayed name={name} apart={apart} />
           ) : (
             <>
-              <ItemTitle name={name} hue={hue} mark={mark} />
+              <ItemTitle name={name} hue={hue} mark={{ kind: "game", icon }} />
               <Words kind="facts" style={styles.day}>
                 {longDayWords(day)}
-                {twist && shows !== "explained" ? ` · ${twist}` : ""}
+                {apart && !(apart.isExplained && shows === "explained") ? apart.afterDay : ""}
               </Words>
               {isBeside && shows === "solved" ? says : null}
             </>
@@ -126,7 +121,7 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
             key="instructions"
             explained={explaining.explained}
             isWide={isBeside}
-            goesOn={shows === "help" ? "Back to the puzzle" : "Start"}
+            goesOn={shows === "help" ? "Back to the game" : "Start"}
             onGoOn={shows === "help" ? explaining.leave : explaining.start}
           />
         ) : (
@@ -160,12 +155,6 @@ function PageOfGame({ id, game }: { id: string; game: Game }) {
   );
 }
 
-function titleOf(id: string, { name, hue, icon, id: seed }: Game) {
-  return games.length === 1
-    ? { name: puzzleName, hue: puzzleColour, mark: puzzleMark, seed: id }
-    : { name, hue, mark: { kind: "game", icon } as const, seed };
-}
-
 function useExplaining(id: string, game: Game, day: string) {
   const household = useHousehold();
   const [isAsked, setAsked] = useState(false);
@@ -181,7 +170,7 @@ function useExplaining(id: string, game: Game, day: string) {
   const [first] = isAsked ? all : wanted;
   return {
     /** What it explains now, or null when there's nothing left to. */
-    explained: first?.says ?? null,
+    explained: first ?? null,
     isAsked,
     wasLeft,
     ask: () => setAsked(true),
@@ -237,7 +226,7 @@ function useOnNewDay(today: string, changed: () => void) {
   }, [today]);
 }
 
-function TitleAsPlayed({ name, twist }: { name: string; twist: string | null }) {
+function TitleAsPlayed({ name, apart }: { name: string; apart: SetApart | null }) {
   const parts = use(PagePartsContext);
   const styles = useStyles();
   return (
@@ -253,7 +242,7 @@ function TitleAsPlayed({ name, twist }: { name: string; twist: string | null }) 
       >
         <Words kind="facts">{name}</Words>
       </View>
-      {twist ? <Words kind="facts">{twist}</Words> : null}
+      {apart ? <Words kind="facts">{apart.above}</Words> : null}
     </View>
   );
 }
@@ -296,13 +285,13 @@ function SaysSolved({
   const said = (
     <>
       <View style={styles.result}>
-        <Words kind="heading">{game.solvedWords(solved)}</Words>
+        <Words kind="heading">{game.solvedWords(solved, day)}</Words>
         <Words kind="facts">
           {day === today ? "There’s a new one tomorrow." : "There’s a new one today."}
         </Words>
       </View>
       <KeptUp id={id} hue={puzzleColour} />
-      {others.length > 0 ? <AlsoToday id={id} others={others} /> : <DaysSolved id={id} />}
+      <AlsoToday id={id} others={others} />
     </>
   );
   return isNew ? (
@@ -327,26 +316,6 @@ function AlsoToday({ id, others }: { id: string; others: readonly Game[] }) {
         {areSolved ? "Also solved today" : "Also today"}
       </Words>
       <GameRows id={id} games={others} day={today} />
-    </>
-  );
-}
-
-function DaysSolved({ id }: { id: string }) {
-  const { today } = useClock();
-  const styles = useStyles();
-  const outlined = useStore(quiltDay) ?? today;
-  const wasSolved = useView((view) => solvedOn(view, id, outlined) !== null);
-  return (
-    <>
-      <Quilt label="The puzzle in the quilt" only={id} />
-      {outlined === today ? null : (
-        <>
-          <DayOfQuilt day={outlined} />
-          <Words kind="item" style={styles.onDay}>
-            {wasSolved ? "Solved." : "Not solved."}
-          </Words>
-        </>
-      )}
     </>
   );
 }
@@ -390,5 +359,4 @@ const useStyles = stylesFrom(({ beside, edges, grow, spacing }) => ({
   board: { alignSelf: "center" },
   result: { gap: grow(2), paddingTop: spacing.heading, paddingHorizontal: spacing.page },
   also: { paddingTop: spacing.heading, paddingBottom: grow(4), paddingHorizontal: spacing.page },
-  onDay: { paddingHorizontal: spacing.page, paddingBottom: spacing.heading },
 }));

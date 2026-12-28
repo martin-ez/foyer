@@ -6,7 +6,7 @@ import { useMotionTo } from "../../design/motion";
 import { paces, puzzleBoard, puzzleColumns } from "../../design/tokens";
 import { leavesMoves, saidAsPicture } from "../../design/views";
 import { useStore } from "../../frame/store";
-import type { BoardProps, Room } from "../game";
+import type { BoardProps, PageRoom } from "../game";
 import { BlanketBoard } from "./blanket-board";
 import { type BlanketGame, boardOf, type OnBoard } from "./blanket-game";
 import { type BlanketLayout, layBlanket, type ToLayOut, toLayOut } from "./board-layout";
@@ -74,7 +74,7 @@ export function PlayedBlanket({
 }
 
 /** The room a blanket of a day takes while it isn't made yet. */
-export function EmptyBlanket({ lays, room }: { lays: ToLayOut; room: Room }) {
+export function EmptyBlanket({ lays, room }: { lays: ToLayOut; room: PageRoom }) {
   const { whole, scale } = useLayout(lays, room, false);
   return <View style={{ width: whole.width * scale, height: whole.height * scale }} />;
 }
@@ -89,12 +89,15 @@ function BareBoard({ blanket, layout }: { blanket: Blanket; layout: BlanketLayou
   );
 }
 
-function useLayout(lays: ToLayOut, { width, height, across }: Room, isFinished: boolean) {
+function useLayout(lays: ToLayOut, { width, height, across }: PageRoom, isFinished: boolean) {
   const { grow } = useDesign();
   const isWide = !isFinished && across >= grow(puzzleColumns.from);
   const { size, numbers, cloths, long } = lays;
   return useMemo(() => {
-    const room = { width: isWide ? Math.min(across, puzzleBoard.withBeside) : width, height };
+    const room = {
+      width: isWide ? Math.min(across, puzzleBoard.withBeside) : width,
+      height: isFinished ? Math.min(width, height) : height,
+    };
     return layBlanket({ size, numbers, cloths, long }, room, { isWide, isFinished });
   }, [size, numbers, cloths, long, width, height, across, isWide, isFinished]);
 }
