@@ -41,6 +41,7 @@ import {
   RowSchema,
 } from "@foyer/shared/gen/foyer/documents/v1/row_pb";
 import { type SpaceKind, SpacePositionSchema } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
+import { solvedFrom } from "./solved";
 
 /** The most rows one pull gives, unless one change alone touched more. */
 export const pullLimit = 500;
@@ -377,14 +378,13 @@ const sources: readonly Source[] = [
     occurrence: string;
     done_by: string;
     done_at: number;
-    squares: string | null;
-    slides: number;
+    solved: string | null;
   }>({
     table: "ticks",
     from: `ticks JOIN items ON items.id = ticks.item_id
       JOIN spaces AS home ON home.item_id = items.space_id`,
     columns: `ticks.id, ticks.item_id, ticks.occurrence, ticks.done_by, ticks.done_at,
-      ticks.squares, ticks.slides`,
+      ticks.solved`,
     seen: `${seenHome} AND items.deleted_at IS NULL`,
     inSpace: "items.space_id",
     live: "items.deleted_at IS NULL",
@@ -396,9 +396,7 @@ const sources: readonly Source[] = [
         occurrence: tick.occurrence,
         doneBy: tick.done_by,
         doneAt: timestampFromMs(tick.done_at),
-        ...(tick.squares === null
-          ? {}
-          : { solved: { squares: tick.squares, slides: tick.slides } }),
+        ...(tick.solved === null ? {} : { solved: solvedFrom(tick.solved) }),
       }),
     }),
   }),

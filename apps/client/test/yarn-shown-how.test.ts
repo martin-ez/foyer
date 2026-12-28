@@ -1,8 +1,8 @@
 import { type Slide, squaresAfter, twistNames, yarnOn } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { type Explained, explainedTwist, rulesWith } from "../src/puzzle/shown-how";
+import { explainedTwist, rulesWith, type ShownExplained } from "../src/puzzle/yarn/shown-how";
 
-const named = (explained: readonly Explained[]) => explained.map(({ name }) => name);
+const named = (explained: readonly ShownExplained[]) => explained.map(({ name }) => name);
 const plain = rulesWith(null);
 
 describe("how to play the puzzle", () => {
@@ -14,7 +14,7 @@ describe("how to play the puzzle", () => {
   });
 
   it("doesn't say that loose yarn is fine on a day that asks for none", () => {
-    const saysLoose = (rules: readonly Explained[]) =>
+    const saysLoose = (rules: readonly ShownExplained[]) =>
       rules.slice(0, 3).some(({ says }) => says.includes("loose"));
     expect(saysLoose(plain)).toBe(true);
     expect(saysLoose(rulesWith("pin"))).toBe(true);

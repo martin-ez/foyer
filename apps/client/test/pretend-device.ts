@@ -82,9 +82,12 @@ export class PretendDevice {
       uploadPicture: async () => null,
     });
     this.household = new Household(this.#sync, () => {});
-    this.places = new Places(new PretendBrowser(address).load(), new OpenThings(), (id) => [
-      { id, way: "place" },
-    ]);
+    this.places = new Places(
+      new PretendBrowser(address).load(),
+      new OpenThings(),
+      (id) => [{ id, way: "place" }],
+      { besideOf: () => null, isWhole: () => false },
+    );
     this.editor = new Editor(this.household, this.#sync, this.places, photos);
   }
 

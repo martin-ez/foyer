@@ -22,6 +22,6 @@ export const thisBrowser: Browser = {
   lastPlace: keptIn(() => window.localStorage, "foyer-last-place"),
   openedLately: keptIn(() => window.localStorage, "foyer-opened-lately"),
   madePuzzles: keptIn(() => window.localStorage, "foyer-puzzles"),
-  halfwayPuzzle: keptIn(() => window.localStorage, "foyer-puzzle-halfway"),
+  halfwayPuzzles: keptIn(() => window.localStorage, "foyer-puzzle-halfway"),
   now: () => Date.now(),
 };

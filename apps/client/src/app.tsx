@@ -24,7 +24,7 @@ import { followPages } from "./household/follow-pages";
 import { Household } from "./household/household";
 import { HouseholdContext } from "./household/household-context";
 import { useHouseholdsPaint } from "./household/households-paint";
-import { besideOf, type HouseholdLibrary, libraryOf } from "./household/library";
+import { besideOf, type HouseholdLibrary, isWhole, libraryOf } from "./household/library";
 import { OpenedLately } from "./household/opened-lately";
 import { running } from "./household/running";
 import { askToShare } from "./household/sharing";
@@ -220,7 +220,7 @@ function Ready({
   onSharingAsked: () => void;
 }) {
   wayTo = pages.wayTo;
-  places ??= new Places(thisBrowser, openThings, (id) => wayTo(id), besideOf);
+  places ??= new Places(thisBrowser, openThings, (id) => wayTo(id), { besideOf, isWhole });
   const at = places;
   const [editor] = useState(() => new Editor(household, sync, at, devicePhotos));
   const [holding] = useState(() => new Holding(editor, household));

@@ -47,7 +47,6 @@ import {
   type Step,
   sheetOf,
   type Trail,
-  takesWholeWidth,
   upTo,
 } from "./trail";
 
@@ -93,7 +92,10 @@ export function Pages({
     prepared: null,
   }));
   const columnsOf = useCallback(
-    (trail: Trail) => columnsIn(trail, library.besideOf, (each) => wideLayout(each, width, beside)),
+    (trail: Trail) =>
+      columnsIn(trail, library.besideOf, (each) =>
+        wideLayout(each, width, beside, library.isWhole),
+      ),
     [library, width, beside],
   );
   const cover = useRef<HostInstance>(null);
@@ -129,7 +131,7 @@ export function Pages({
         runningBeside.current?.finish();
         runningBeside.current = null;
         const isSame = sheetOf(from) === sheetOf(trail) || from[0].id !== trail[0].id;
-        const isWhole = takesWholeWidth(from) || takesWholeWidth(trail);
+        const isWhole = [from, trail].some((each) => library.isWhole(lastOf(each).id));
         const moves = !instant && !isSame && !isWhole && !movesAreInstant();
         const left = moves ? rowsLeft(from, trail, partsOf) : [];
         setDrawn({ trail, other: moves ? from : null, prepared: null, left });
@@ -149,7 +151,7 @@ export function Pages({
       const moves = move !== null && !instant && !movesAreInstant();
       setDrawn({ trail, other: moves ? from : null, prepared: null });
     },
-    [land, isWide, partsOf],
+    [land, isWide, partsOf, library],
   );
   useLayoutEffect(() => {
     const look = () => change(places.place.get());
@@ -320,7 +322,10 @@ export function Pages({
     <FrameContext value={parentFrame}>
       <ColumnsContext value={isWide ? columns : null}>
         {isWide ? (
-          <Blocks trail={drawn.trail} layout={wideLayout(drawn.trail, width, beside)} />
+          <Blocks
+            trail={drawn.trail}
+            layout={wideLayout(drawn.trail, width, beside, library.isWhole)}
+          />
         ) : null}
         {[...parts.current].map(([key, partsOfPage]) => {
           const layer = layers.get(key);

@@ -1,7 +1,7 @@
 import { type Puzzle, readPuzzle, squaresAfter, yarnOn } from "@foyer/shared";
 import { describe, expect, it } from "vitest";
-import { edgeAt, layBoard, placeOfSquare, squareUnder } from "../src/puzzle/board-layout";
-import { solvedWords, squareWords, twistWords } from "../src/puzzle/board-words";
+import { edgeAt, layBoard, placeOfSquare, squareUnder } from "../src/puzzle/yarn/board-layout";
+import { solvedWords, squareWords, twistWords } from "../src/puzzle/yarn/board-words";
 
 const plain = readPuzzle('{"n":3,"e":"><AB><BA><CC","s":"010011211"}');
 
@@ -90,14 +90,14 @@ describe("a board as it's laid out", () => {
     [4, 378],
     [4, 104],
   ])("has room for %d squares and the yarn around them within %d points", (size, width) => {
-    const layout = layBoard({ size }, width);
+    const layout = layBoard({ size }, { width, height: 2 * width });
     expect(layout.width).toBeLessThanOrEqual(width);
     expect(layout.width).toBe(size * layout.side + 2 * layout.around);
     expect(layout.around).toBeGreaterThan(layout.side / 2);
   });
 
   it("finds the square under a finger, and none beside the board", () => {
-    const layout = layBoard({ size: 3 }, 378);
+    const layout = layBoard({ size: 3 }, { width: 720, height: 378 });
     for (let square = 0; square < 9; square++) {
       const { x, y } = placeOfSquare(layout, square);
       expect(squareUnder(layout, { x, y })).toBe(square);

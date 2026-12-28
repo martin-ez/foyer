@@ -7,7 +7,8 @@ const place = (id: string): Step => ({ id, way: "place" });
 const rows = (...ids: string[]): Step[] => ids.map((id) => ({ id, way: "row" }));
 const besidePages = { ...beside, top: beside.edge, bottom: beside.edge };
 
-const layoutOf = (trail: Trail, width: number) => wideLayout(trail, width, besidePages);
+const isWhole = (id: string) => id === "yarn";
+const layoutOf = (trail: Trail, width: number) => wideLayout(trail, width, besidePages, isWhole);
 
 describe("wideLayout", () => {
   it.each([
@@ -20,11 +21,11 @@ describe("wideLayout", () => {
     expect(first).toBe(4 - count);
   });
 
-  it("gives the daily puzzle the whole width beside the menu, with no page above it in sight", () => {
-    const trail: Trail = [place("habits"), ...rows("puzzle")];
+  it("gives a page that is whole the width beside the menu, with no page above it in sight", () => {
+    const trail: Trail = [place("habits"), ...rows("puzzle", "yarn")];
     for (const width of [820, 1440]) {
       const { columns, blocks, first } = layoutOf(trail, width);
-      expect(first).toBe(1);
+      expect(first).toBe(2);
       expect(blocks).toEqual([]);
       expect(columns).toHaveLength(1);
       expect((columns[0]?.left ?? 0) + (columns[0]?.width ?? 0)).toBe(width - beside.edge);
@@ -97,7 +98,8 @@ describe("holdCards", () => {
   const holdsAt = (width: number, textScale: number, ...open: string[]) => {
     const grown = Object.entries(besidePages).map(([name, size]) => [name, size * textScale]);
     const inText = Object.fromEntries(grown) as typeof besidePages;
-    return holdCards(wideLayout([place("xmas"), ...rows(...open)], width, inText).columns, inText);
+    const trail: Trail = [place("xmas"), ...rows(...open)];
+    return holdCards(wideLayout(trail, width, inText, isWhole).columns, inText);
   };
 
   it("has room for a card in the narrowest columns there are, in text of the usual size", () => {

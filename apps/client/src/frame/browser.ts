@@ -1,4 +1,3 @@
-import type { Slide } from "@foyer/shared";
 import type { Entry } from "./browser-history";
 import type { LastPlace } from "./opening";
 
@@ -23,15 +22,15 @@ export type Browser = {
   lastPlace: Kept<LastPlace>;
   /** The pages someone opened lately on this device. */
   openedLately: Kept<string[]>;
-  /** The puzzles this device has made, as `writePuzzle` writes them, by the day each is of. */
+  /** The puzzles this device has made, as their game writes them, by their game and day. */
   madePuzzles: Kept<Record<string, string>>;
-  /** The puzzle someone left halfway on this device. */
-  halfwayPuzzle: Kept<HalfwayPuzzle>;
+  /** The puzzles someone left halfway on this device, by their game. */
+  halfwayPuzzles: Kept<Readonly<Record<string, LeftHalfway>>>;
   now(): number;
 };
 
-/** The slides a member has made of the puzzle of a day. */
-export type HalfwayPuzzle = { memberId: string; day: string; slides: readonly Slide[] } | null;
+/** What a member left of a game's puzzle of a day, as the game keeps it. */
+export type LeftHalfway = { memberId: string; day: string; left: unknown };
 
 /** Something the browser keeps, which it may refuse to, or lose. */
 export type Kept<Value> = { read(): Value | null; write(value: Value): void };

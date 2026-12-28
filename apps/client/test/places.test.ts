@@ -21,11 +21,14 @@ const ways: Record<string, Trail> = {
   ],
 };
 const wayTo = (id: string) => ways[id] ?? null;
-const besideOf = (id: string) => (id === "today" ? "hours" : null);
+const pages = {
+  besideOf: (id: string) => (id === "today" ? "hours" : null),
+  isWhole: (id: string) => id === "yarn",
+};
 
 function opened(address: string, browser = new PretendBrowser(address)) {
   const open = new OpenThings();
-  const places = new Places(browser.load(), open, wayTo, besideOf);
+  const places = new Places(browser.load(), open, wayTo, pages);
   const at = () => places.place.get().trail.map(({ id }) => id);
   return { browser, open, places, at };
 }
@@ -342,17 +345,33 @@ describe("Places on a screen that shows two pages side by side", () => {
     expect(at()).toEqual(["inbox"]);
   });
 
-  it("shows the daily puzzle alone, and goes back from it to the page above", () => {
+  it("shows a game alone, and goes back from it a page at a time", () => {
     const { places, at } = openedWide();
+    const shown = () => ["habits", "puzzle", "yarn"].map((id) => places.isShown(id));
     places.goToPlace("habits");
     places.open("puzzle", "row");
-    expect(places.isShown("puzzle")).toBe(true);
-    expect(places.isShown("habits")).toBe(false);
+    expect(shown()).toEqual([true, true, false]);
+    places.open("yarn", "row");
+    expect(shown()).toEqual([false, false, true]);
 
-    places.goUpTo(0);
-
+    places.goUpTo(1);
+    expect(at()).toEqual(["habits", "puzzle"]);
+    expect(shown()).toEqual([true, true, false]);
+    places.back();
     expect(at()).toEqual(["habits"]);
-    expect(places.isShown("habits")).toBe(true);
+  });
+
+  it("opens another game from the list both are in, so that Back leads there", async () => {
+    const { browser, places, at } = openedWide();
+    places.goToPlace("habits");
+    places.open("puzzle", "row");
+    places.open("yarn", "row");
+    places.open("another", "row", undefined, "puzzle");
+    await settled();
+
+    expect(at()).toEqual(["habits", "puzzle", "another"]);
+    browser.go(-1);
+    expect(at()).toEqual(["habits", "puzzle"]);
   });
 
   it("shows the last two pages, and none of those above", () => {

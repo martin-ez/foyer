@@ -121,7 +121,7 @@ function usePlaceOnWideScreen(under: number) {
   if (fitOf(width) === 1) return { beside: null, used: null };
   const companion = companionOf(trail, library.besideOf);
   const steps: Trail = [...trail, ...companion];
-  const { columns, first, blocksLeft } = wideLayout(steps, width, beside);
+  const { columns, first, blocksLeft } = wideLayout(steps, width, beside, library.isWhole);
   const columnOf = (page: string) =>
     columns[steps.slice(first).findIndex(({ id }) => id === page)] ?? null;
   const used = columnOf(inUse);

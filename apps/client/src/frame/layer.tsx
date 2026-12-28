@@ -11,7 +11,7 @@ import { joinsOf, type LeftJoin } from "./joins";
 import { type PageParts, PagePartsContext, usePart } from "./parts";
 import { Pieces } from "./pieces";
 import { leavesTaps } from "./taken-finger";
-import { lastOf, levelAt, type Step, type Trail, takesWholeWidth } from "./trail";
+import { lastOf, levelAt, type Step, type Trail } from "./trail";
 
 /** One of the pages on the way to the one someone is on, or beside it, of which only those in
  *  `front` take touches. */
@@ -41,7 +41,7 @@ export const Layer = memo(
     const index = trail.length - 1;
     const { id } = lastOf(trail);
     const { hue, name } = library.useFacts(id) ?? { hue: "inbox" as const, name: "" };
-    const isWhole = takesWholeWidth(trail);
+    const isWhole = library.isWhole(id);
     const level = isWhole ? 0 : Math.min(levelAt(trail, index), deepest);
     useLayoutEffect(() => parts.opened.set(opened), [parts, opened]);
     useLayoutEffect(() => parts.inSight.set(seen), [parts, seen]);

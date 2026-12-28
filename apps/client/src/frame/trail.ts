@@ -17,18 +17,10 @@ export function companionOf(
   return id === null ? [] : [{ id, way: "place" }];
 }
 
-/** The page that has the whole width beside the menu of a wide screen, as nothing should stand beside
- *  the puzzle that someone plays there. */
-export const wholeWidthPage = "puzzle";
-
-/** Whether the page a trail ends on takes the place of the others on a wide screen. */
-export function takesWholeWidth(trail: Trail): boolean {
-  return lastOf(trail).id === wholeWidthPage;
-}
-
-/** Which page of a `trail` is the first in sight, where `fit` of them stand side by side. */
-export function firstShown(trail: Trail, fit: number): number {
-  return takesWholeWidth(trail) ? trail.length - 1 : Math.max(0, trail.length - fit);
+/** Which page of a `trail` is the first in sight, where `fit` of them stand side by side, unless the
+ *  last one `isWhole`, and so stands alone. */
+export function firstShown(trail: Trail, fit: number, isWhole: boolean): number {
+  return isWhole ? trail.length - 1 : Math.max(0, trail.length - fit);
 }
 
 /** Where one trail leads from another: `deeper` is the page that comes or goes over the page

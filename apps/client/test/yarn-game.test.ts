@@ -1,7 +1,7 @@
 import { type Puzzle, readPuzzle, type Slide, squaresAfter } from "@foyer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PuzzleGame } from "../src/puzzle/puzzle-game";
-import { SlidingBoard } from "../src/puzzle/sliding-board";
+import { PuzzleGame } from "../src/puzzle/yarn/puzzle-game";
+import { SlidingBoard } from "../src/puzzle/yarn/sliding-board";
 
 const row = (line: number, by: number): Slide => ({ axis: "row", line, by });
 const column = (line: number, by: number): Slide => ({ axis: "column", line, by });
@@ -102,20 +102,20 @@ describe("a board of the puzzle under a finger", () => {
 
 describe("a game of the puzzle", () => {
   function gameOf(puzzle: Puzzle, slides: readonly Slide[] = []) {
-    const [slid, solved, say] = [vi.fn(), vi.fn(), vi.fn()];
-    const game = new PuzzleGame(puzzle, slides, { slid, solved, say });
+    const [left, solved, say] = [vi.fn(), vi.fn(), vi.fn()];
+    const game = new PuzzleGame(puzzle, slides, { left, solved, say });
     const shown = () => game.board.shown.get();
-    return { game, slid, solved, shown, said: () => say.mock.lastCall?.[0] };
+    return { game, left, solved, shown, said: () => say.mock.lastCall?.[0] };
   }
 
   it("counts a slide each time another row or column moves", () => {
-    const { game, slid, shown } = gameOf(plain);
+    const { game, left, shown } = gameOf(plain);
     game.slide("row", 0, 1);
     game.slide("row", 0, 1);
     expect(shown().slides).toEqual([row(0, 2)]);
     game.slide("column", 0, 1);
     expect(shown().count).toBe(2);
-    expect(slid).toHaveBeenLastCalledWith([row(0, 2), column(0, 1)]);
+    expect(left).toHaveBeenLastCalledWith([row(0, 2), column(0, 1)]);
     game.slide("column", 0, -1);
     expect(shown().count).toBe(1);
   });
@@ -155,7 +155,7 @@ describe("a game of the puzzle", () => {
   });
 
   it("takes slides back one by one, or all at once", () => {
-    const { game, slid, shown } = gameOf(plain);
+    const { game, left, shown } = gameOf(plain);
     game.slide("row", 0, 1);
     game.slide("column", 0, 1);
     game.undo();
@@ -164,7 +164,7 @@ describe("a game of the puzzle", () => {
     game.slide("column", 1, 1);
     game.startOver();
     expect(shown()).toMatchObject({ squares: plain.squares, slides: [], count: 0 });
-    expect(slid).toHaveBeenLastCalledWith([]);
+    expect(left).toHaveBeenLastCalledWith(null);
   });
 
   it("has the cat walk on with each slide, and back when one is taken back", () => {

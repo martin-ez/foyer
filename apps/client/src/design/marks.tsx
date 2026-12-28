@@ -67,7 +67,7 @@ export function ItemMark({
       {mark.kind === "day" ? (
         <Leaf day={mark.day} colour={colour} inside={colours.card} scale={scale} />
       ) : null}
-      {mark.kind === "icon" || mark.kind === "habit" ? (
+      {mark.kind === "icon" || mark.kind === "habit" || mark.kind === "game" ? (
         <Drawing width={21 * scale} height={21 * scale} box={[24, 24]}>
           <Path d={outlineOf(mark)} stroke={colour} strokeWidth={lines.itemIcon} />
         </Drawing>
@@ -77,7 +77,8 @@ export function ItemMark({
   );
 }
 
-function outlineOf(mark: Extract<Mark, { kind: "icon" | "habit" }>): string {
+function outlineOf(mark: Extract<Mark, { kind: "icon" | "habit" | "game" }>): string {
+  if (mark.kind === "game") return icons[mark.icon];
   return mark.kind === "icon" ? itemIcons[mark.icon].outline : icons.habitCheck;
 }
 

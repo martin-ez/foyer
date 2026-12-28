@@ -1,48 +1,77 @@
-import { isHeld, type Puzzle, type Slide } from "@foyer/shared";
-import type { HalfwayPuzzle, Kept } from "../frame/browser";
+import type { Kept, LeftHalfway } from "../frame/browser";
+import { Store } from "../frame/store";
+import type { Game } from "./game";
 
-/** The puzzle someone left halfway on this device, which goes on where it was for as long as its day
- *  lasts. Nothing else hears of it. */
+/** Whose puzzle something is about, and of which day. */
+export type PuzzleOfDay = { memberId: string; day: string };
+
+/** The boards left halfway, by their game. */
+export type BoardsLeft = Readonly<Record<string, LeftHalfway>>;
+
+/** The boards someone left halfway on this device, one for each game, which go on where they were for
+ *  as long as their day lasts. Nothing else hears of them. */
 export class Halfway {
-  readonly #kept: Kept<HalfwayPuzzle>;
+  /** The boards as this window knows them. */
+  readonly boards: Store<BoardsLeft>;
+  readonly #kept: Kept<BoardsLeft>;
 
-  constructor(kept: Kept<HalfwayPuzzle>) {
+  constructor(kept: Kept<BoardsLeft>) {
     this.#kept = kept;
+    this.boards = new Store(boardsIn(kept.read()));
   }
 
-  /** The slides that a member has made of the puzzle of a day. */
-  slidesOf(puzzle: Puzzle, day: string, memberId: string): readonly Slide[] {
-    const kept = this.#kept.read();
-    if (kept?.day !== day || kept.memberId !== memberId || !Array.isArray(kept.slides)) return [];
-    return kept.slides.every((slide, before) => canBeMade(puzzle, before, slide))
-      ? kept.slides
-      : [];
+  /** What a member left of a game's puzzle, or null when that's nothing, or doesn't fit it. */
+  leftOf<Puzzle, Left>(
+    game: Pick<Game<Puzzle, Left>, "id" | "leftOf">,
+    puzzle: Puzzle,
+    of: PuzzleOfDay,
+  ): Left | null {
+    const boards = this.#read();
+    return isLeft(boards, game.id, of) ? game.leftOf(puzzle, boards[game.id]?.left) : null;
   }
 
-  /** Keeps the slides that a member has made of the puzzle of a day, in place of any others. */
-  keep(day: string, memberId: string, slides: readonly Slide[]) {
-    this.#kept.write(slides.length > 0 ? { memberId, day, slides } : null);
+  /** Keeps what a member left of a game's puzzle, in place of any other of that game, or lets go of it
+   *  for null. */
+  keep(game: Pick<Game, "id">, { memberId, day }: PuzzleOfDay, left: unknown) {
+    const { [game.id]: _, ...others } = this.#read();
+    this.#write(left === null ? others : { ...others, [game.id]: { memberId, day, left } });
   }
 
-  /** Lets go of a puzzle of a day before `today`. */
+  /** Lets go of the puzzles of the days before `today`. */
   goOnTo(today: string) {
-    const kept = this.#kept.read();
-    if (kept && kept.day !== today) this.forget();
+    const all = Object.entries(this.#read());
+    const left = all.filter(([, { day }]) => day === today);
+    if (left.length < all.length) this.#write(Object.fromEntries(left));
   }
 
-  /** Forgets it, as when someone signs out. */
+  /** Forgets them all, as when someone signs out. */
   forget() {
-    this.#kept.write(null);
+    this.#write({});
+  }
+
+  #read(): BoardsLeft {
+    return boardsIn(this.#kept.read());
+  }
+
+  #write(boards: BoardsLeft) {
+    this.boards.set(boards);
+    this.#kept.write(boards);
   }
 }
 
-function canBeMade(puzzle: Puzzle, before: number, slide: Partial<Slide> | null): boolean {
-  const { axis, line, by } = slide ?? {};
-  if (axis !== "row" && axis !== "column") return false;
-  if (!isWithin(line, 0, puzzle.size) || !isWithin(by, 1, puzzle.size)) return false;
-  return !isHeld(puzzle, before, axis, line as number);
+/** Whether a member left a game's puzzle halfway. */
+export function isLeft(boards: BoardsLeft, id: string, { memberId, day }: PuzzleOfDay): boolean {
+  const board = boards[id];
+  return board?.day === day && board.memberId === memberId;
 }
 
-function isWithin(value: unknown, least: number, end: number): boolean {
-  return Number.isInteger(value) && (value as number) >= least && (value as number) < end;
+function boardsIn(kept: unknown): BoardsLeft {
+  if (typeof kept !== "object" || kept === null) return {};
+  const { slides, ...one } = kept as Partial<Omit<LeftHalfway, "left">> & { slides?: unknown };
+  const all = slides === undefined ? kept : { yarn: { ...one, left: slides } };
+  return Object.fromEntries(Object.entries(all).filter(([, board]) => isBoard(board)));
+}
+
+function isBoard(board: Partial<LeftHalfway> | null): board is LeftHalfway {
+  return typeof board?.memberId === "string" && typeof board.day === "string";
 }

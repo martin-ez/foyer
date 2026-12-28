@@ -1,8 +1,8 @@
 import { isHeld } from "@foyer/shared";
 import { useEffect, useMemo } from "react";
 import { View } from "react-native";
-import { movesAreInstant } from "../design/reduced-motion";
-import { paces, puzzleWaits } from "../design/tokens";
+import { movesAreInstant } from "../../design/reduced-motion";
+import { paces, puzzleWaits } from "../../design/tokens";
 import { layBoard } from "./board-layout";
 import type { ShownHow } from "./shown-how";
 import { SlidingBoard } from "./sliding-board";
@@ -21,7 +21,7 @@ export function SmallBoard({
   index: number;
 }) {
   const board = useMemo(() => new SlidingBoard(shows.puzzle), [shows]);
-  const layout = useMemo(() => layBoard(shows.puzzle, width), [shows, width]);
+  const layout = useMemo(() => layBoard(shows.puzzle, { width, height: width }), [shows, width]);
   useEffect(() => playByItself(board, shows, index), [board, shows, index]);
   return (
     <View aria-hidden style={{ width, alignItems: "center" }}>

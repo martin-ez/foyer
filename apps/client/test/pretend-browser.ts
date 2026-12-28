@@ -52,7 +52,7 @@ export class PretendBrowser {
       lastPlace: kept("device"),
       openedLately: kept("lately"),
       madePuzzles: kept("puzzles"),
-      halfwayPuzzle: kept("halfway"),
+      halfwayPuzzles: kept("halfway"),
       now: () => Date.now(),
     };
   }

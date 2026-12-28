@@ -10,8 +10,12 @@ export type OnSquares = { x: number; y: number };
 
 const aroundSquare = 0.6;
 
-/** Lays the squares of a puzzle on a board at most `width` points wide. */
-export function layBoard({ size }: Pick<Puzzle, "size">, width: number): BoardLayout {
+/** Lays the squares of a puzzle on the largest board there's room for. */
+export function layBoard(
+  { size }: Pick<Puzzle, "size">,
+  room: { width: number; height: number },
+): BoardLayout {
+  const width = Math.min(room.width, room.height);
   const side = Math.max(1, Math.floor(width / (size + 2 * aroundSquare)));
   const around = Math.round(side * aroundSquare);
   return { size, side, around, width: size * side + 2 * around };

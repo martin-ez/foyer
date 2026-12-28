@@ -3,11 +3,10 @@ import { Button } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { puzzleHelp } from "../design/tokens";
 import { Words } from "../design/words";
-import type { Explained } from "./shown-how";
-import { SmallBoard } from "./small-board";
+import type { Explained } from "./game";
 
-/** What the puzzle's page explains, each with a small board that shows it, and the button that goes
- *  on to the puzzle. One alone has a larger board. */
+/** What a game's page explains, each beside what shows it, and the button that goes on to the puzzle.
+ *  What shows one alone is larger. */
 export function Instructions({
   explained,
   isWide,
@@ -37,7 +36,7 @@ export function Instructions({
               style={{ gap: grow(help.between) }}
             >
               <View style={{ marginLeft: -grow(help.past) }}>
-                <SmallBoard shows={each.shows} width={grow(help.alone)} index={index} />
+                {each.shows({ width: grow(help.alone), index })}
               </View>
               <Says {...each} isLarge />
             </View>
@@ -47,7 +46,7 @@ export function Instructions({
               role={"listitem" as ViewProps["role"]}
               style={[styles.one, { gap: grow(help.between), paddingVertical }]}
             >
-              <SmallBoard shows={each.shows} width={grow(board)} index={index} />
+              {each.shows({ width: grow(board), index })}
               <View style={styles.besideBoard}>
                 <Says {...each} isLarge={isWide} />
               </View>

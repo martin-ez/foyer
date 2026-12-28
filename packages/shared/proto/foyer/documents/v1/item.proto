@@ -69,10 +69,12 @@ message Habit {
 }
 
 // A member's daily puzzle, which the household makes with their Habits, one for each member, and which
-// nobody can make, change, move or delete. Each device makes the day's puzzle from its date.
+// nobody can make, change, move or delete. It has several games, and solving any of them ticks the
+// day. Each device makes the day's puzzle of each game from its date.
 message Puzzle {
-  // What's been explained to the member, each once: "rules" for how to play, and "beads", "pin",
-  // "loose", "tied" or "cat" for a twist. In no particular order, and none is ever taken away.
+  // What's been explained to the member, each once. Of Yarn, "rules" for how to play it, and "beads",
+  // "pin", "loose", "tied" or "cat" for a twist. The names of every other game start with its own, as
+  // "hand-me-downs" does, for how to play it. In no particular order, and none is ever taken away.
   repeated string explained = 1;
 }
 
@@ -124,16 +126,29 @@ message Tick {
   // The member who ticked it, and when, by their device's clock.
   string done_by = 4;
   google.protobuf.Timestamp done_at = 5;
-  // Set on the ticks of the daily puzzle and on no other.
+  // Every game of the daily puzzle solved that day, at least one. Set on its ticks and on no other.
   PuzzleSolved solved = 6;
 }
 
-// How a day's puzzle was solved.
+// The games of a day's puzzle that were solved, each with its board at the end. Number 4 is set aside
+// for a game of numbers.
 message PuzzleSolved {
-  // The board at the end: each square, row by row, as a digit from 0 to 2 for the kind it is.
+  // Yarn's board: each square, row by row, as a digit from 0 to 2 for the kind it is. Empty when Yarn
+  // wasn't solved.
   string squares = 1;
-  // How many slides it took, at least 3.
+  // How many slides Yarn took, at least 3, or 0 when it wasn't solved.
   uint32 slides = 2;
+  // Set once Hand-me-downs was solved.
+  HandMeDownsSolved hand_me_downs = 3;
+}
+
+// How a day's Hand-me-downs was solved: which letter each word handed down to the next. It has from 3
+// to 5 arrows, each from one word to another, in the order of the day's board.
+message HandMeDownsSolved {
+  // A digit for each arrow: which letter of its word it carried, from 0.
+  string letters = 1;
+  // A digit for each arrow: where that letter ended up in the new word, from 0.
+  string places = 2;
 }
 
 // Makes an item. In the Budget, it makes a budget item, at the top.
@@ -228,7 +243,9 @@ message ItemSetIcon {
 
 // Ticks a task for an occurrence, unless it's ticked already, and moves a repeating one on to its
 // next date. Against an untick of the same occurrence, the change made last wins. Ticks a habit for a
-// day, up to today, without moving its date. The daily puzzle's day stays as it was solved first.
+// day, up to today, without moving its date. Ticking the daily puzzle again for a day adds the game
+// that was solved to the day's tick, which otherwise stays as it was, or does nothing when that game
+// was solved already. Either way, it doesn't matter which change was made last.
 message ItemTick {
   // A new UUID version 7, made by the device.
   string tick_id = 1;
@@ -238,8 +255,8 @@ message ItemTick {
   // The device's today, as a plain ISO 8601 date, which a repeating task's next date is after, and no
   // habit can be ticked after.
   string today = 4;
-  // Required for the daily puzzle, and refused for anything else. Whether the board is the day's own,
-  // or is solved, isn't checked.
+  // The one game that was solved. Required for the daily puzzle, and refused for anything else, or
+  // with several games. Whether its board is the day's own, or is solved, isn't checked.
   PuzzleSolved solved = 5;
 }
 

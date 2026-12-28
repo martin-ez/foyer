@@ -18,6 +18,7 @@ import {
   titleAndRest,
   turnsIntoText,
   wholePaint,
+  withSolved,
 } from "@foyer/shared";
 import {
   type BudgetItem,
@@ -168,7 +169,15 @@ class Foresight {
       case "itemTick": {
         const { tickId, itemId, occurrence, today, solved } = change.value;
         const item = this.#item(itemId);
-        if (!item || this.#tickOf(itemId, occurrence)) return;
+        if (!item) return;
+        const already = this.rows.tick.get(this.#tickOf(itemId, occurrence) ?? "");
+        if (already) {
+          if (already.solved && solved) {
+            const joined = { ...already, solved: withSolved(already.solved, solved) };
+            this.#editor.set("tick", already.id, joined);
+          }
+          return;
+        }
         const doneAt = timestampFromMs(at);
         const doneBy = this.#memberId;
         const done = { id: tickId, itemId, occurrence, doneBy, doneAt };

@@ -231,6 +231,9 @@ const kinds = {
   menuFold: { face: gabarito, size: 15, line: 22, weight: 400, colour: "label" },
   /** Under the name of a row that leads to a page. */
   underRow: { face: gabarito, size: 15, line: 21, weight: 400, colour: "label" },
+  /** The name of a game of the daily puzzle, in its row, and what that says once it's solved. */
+  gameName: { face: gabarito, size: 20, line: 26, weight: 600, colour: "ink" },
+  gameSolved: { face: gabarito, size: 15, line: 21, weight: 600, colour: "ink" },
   /** The page's title once it's in the bar. */
   barTitle: { face: gabarito, size: 18, line: 24, weight: 600, colour: "ink" },
   /** The names of the pages above, in the bar. */
@@ -653,6 +656,8 @@ export const lines = {
   /** A tick, and one beside the mark of a habit. */
   tick: 2.4,
   habitTick: 2.6,
+  /** The tick on the picture of a game that's solved. */
+  gameTick: 2.8,
   /** Around one of the coats of the dab behind the mark of a habit. */
   habitDab: 1.2,
   /** A bold letter, drawn around its outline. */
@@ -694,6 +699,15 @@ export const quilt = {
   betweenMonths: 30,
   /** How far its last weeks in sight fade on a wide page. */
   fades: 56,
+} as const;
+
+/** The row of a game of the daily puzzle: how tall it is, its picture, the tick on that once it's
+ *  solved, and how much of the row its paint reaches over then, with how rich it is. */
+export const gameRow = {
+  height: 88,
+  picture: 60,
+  tick: 32,
+  paint: { reach: 0.45, number: 3 },
 } as const;
 
 /** The board of the daily puzzle. */

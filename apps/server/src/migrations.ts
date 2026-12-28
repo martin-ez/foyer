@@ -622,6 +622,11 @@ export const migrations: readonly Migration[] = [
      event_id TEXT NOT NULL,
      PRIMARY KEY (member_id, event_id)
    );`,
+  `ALTER TABLE ticks ADD COLUMN solved TEXT;
+   UPDATE ticks SET solved = json_object('squares', squares, 'slides', slides)
+     WHERE squares IS NOT NULL;
+   ALTER TABLE ticks DROP COLUMN squares;
+   ALTER TABLE ticks DROP COLUMN slides;`,
 ];
 
 function zoneAtHome(sql: SqlStorage): string | null {

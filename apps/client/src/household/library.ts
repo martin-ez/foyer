@@ -5,7 +5,8 @@ import type { Library, PageFacts } from "../frame/library";
 import type { Step, Trail } from "../frame/trail";
 import { habitsPageId } from "../habits/habits-paper";
 import { OverAll, Tools } from "../moving/tools";
-import { puzzlePageId } from "../puzzle/puzzle-at";
+import { games } from "../puzzle/games";
+import { gameAt, puzzlePageId } from "../puzzle/puzzle-at";
 import type { KnownApps } from "../settings/connected-apps";
 import { connectedApps } from "../settings/connected-apps-of-household";
 import { connectionAt, settingsFacts, wayInSettings } from "../settings/pages";
@@ -52,6 +53,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     },
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     besideOf,
+    isWhole,
     useMenu: (open, seen) => {
       const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, menuContentsIn, seen ? view.follow : view.followOnceStill);
@@ -73,6 +75,12 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
 /** The page that stands beside a place on a wide screen while nothing is open from it, or null. */
 export function besideOf(id: string): string | null {
   return id === "today" ? hoursOfToday : null;
+}
+
+/** Whether a page has the whole width beside the menu of a wide screen, as nothing should stand
+ *  beside a puzzle that someone plays. */
+export function isWhole(id: string): boolean {
+  return gameAt(games, id) !== null;
 }
 
 function factsIn(view: HouseholdView, id: string, below?: string): PageFacts | null {
@@ -99,6 +107,8 @@ function calendarFacts(id: string, below = ""): PageFacts | null {
 
 function factsOf(view: HouseholdView, id: string): PageFacts | null {
   if (id in places) return places[id] ?? null;
+  const game = gameAt(games, id);
+  if (game) return { name: game.name, hue: game.hue, seed: id, kind: "item" };
   const kindOfBudget = kindAt(id);
   if (kindOfBudget) return { ...kindOfBudget, seed: id, kind: "item" };
   const line = view.rows.line.get(id);
@@ -117,6 +127,7 @@ function wayTo(view: HouseholdView, id: string): Trail | null {
   if (id === budgetPageId || kindAt(id)) return view.budget ? wayInBudget(view, id) : null;
   if (id === habitsPageId && !view.habits) return null;
   if (id === puzzlePageId) return view.puzzle ? wayToPuzzle : null;
+  if (gameAt(games, id)) return view.puzzle ? [...wayToPuzzle, { id, way: "row" }] : null;
   if (id in places || id === "calendar") return [{ id, way: "place" }];
   if (isIsoDate(id)) {
     return [

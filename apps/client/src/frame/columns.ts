@@ -1,6 +1,6 @@
 import type { Design } from "../design/design";
 import { calendarShares, widths } from "../design/tokens";
-import { firstShown, type Trail } from "./trail";
+import { firstShown, lastOf, type Trail } from "./trail";
 
 /** Where a column stands, in points from the window's left edge. */
 export type ColumnBox = { left: number; width: number };
@@ -22,16 +22,21 @@ export function fitOf(width: number): number {
   return width < widths.three ? 2 : 3;
 }
 
-/** Where everything stands in a window `width` points wide that has the pages of `trail` open. */
-export function wideLayout(trail: Trail, width: number, beside: Design["beside"]): WideLayout {
+/** Where everything stands in a window `width` points wide that has the pages of `trail` open. When
+ *  the last one `isWhole`, it has the whole width beside the menu. */
+export function wideLayout(
+  trail: Trail,
+  width: number,
+  beside: Design["beside"],
+  isWhole: (id: string) => boolean,
+): WideLayout {
   const fit = fitOf(width);
-  const first = firstShown(trail, fit);
+  const isAlone = isWhole(lastOf(trail).id);
+  const first = firstShown(trail, fit, isAlone);
   const shown = trail.slice(first);
   const menu = fit === 3 && shown.length < 3 ? "names" : "pictures";
-  const blocks = trail
-    .slice(0, first)
-    .map(({ id }, index) => ({ index, id }))
-    .slice(1);
+  const above = trail.slice(0, first).map(({ id }, index) => ({ index, id }));
+  const blocks = isAlone ? [] : above.slice(1);
   const blocksLeft = menu === "names" ? beside.sidebar : beside.icons;
   const from = blocksLeft + (blocks.length > 0 ? beside.block + beside.gap : 0);
   const shares = shown.map(({ id }) =>

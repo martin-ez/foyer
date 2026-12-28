@@ -5,13 +5,13 @@ import {
   linesWith,
   type Puzzle,
   type Slide,
-  type SolvedPuzzle,
   squaresAfter,
+  type UntangledYarn,
   withSlide,
 } from "@foyer/shared";
-import { Motion } from "../design/motion";
-import { type Pace, paces } from "../design/tokens";
-import { Store } from "../frame/store";
+import { Motion } from "../../design/motion";
+import { type Pace, paces } from "../../design/tokens";
+import { Store } from "../../frame/store";
 
 /** Rows or columns off their places: those that slide together, the squares of the whole board before
  *  they did, and how many squares away the place nearest to them is, to the right or down. */
@@ -48,10 +48,15 @@ export class SlidingBoard {
   }
 
   /** The board of a puzzle as someone solved it. */
-  static solved(puzzle: Puzzle, { squares, slides }: SolvedPuzzle): SlidingBoard {
+  static solved(puzzle: Puzzle, { squares, slides }: UntangledYarn): SlidingBoard {
     const board = new SlidingBoard(puzzle);
     board.shown.set({ squares, slides: [], count: slides, moving: null });
     return board;
+  }
+
+  /** How what's let go of settles, as fast as the cat walks with it. */
+  get pace(): Pace {
+    return this.puzzle.twist?.is === "cat" ? paces.catWalk : paces.slide;
   }
 
   /** Takes hold of a row or a column, with any other that slides with it. */
@@ -159,7 +164,7 @@ export class SlidingBoard {
     this.#rest();
   }
 
-  #settle(moving: Moving, by: number, slides: readonly Slide[], pace = this.#pace) {
+  #settle(moving: Moving, by: number, slides: readonly Slide[], pace = this.pace) {
     const squares = this.#slid(moving, by);
     this.shown.set({ squares, slides, count: slides.length, moving: { ...moving, by } });
     this.offset.to(by, pace, this.#rest);
@@ -169,10 +174,6 @@ export class SlidingBoard {
     const now = this.shown.get();
     if (now.moving) this.shown.set({ ...now, moving: null });
   };
-
-  get #pace(): Pace {
-    return this.puzzle.twist?.is === "cat" ? paces.catWalk : paces.slide;
-  }
 
   #slideOf({ axis, lines: [line = 0] }: Moving, by: number): Slide {
     const { size } = this.puzzle;

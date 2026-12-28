@@ -6,50 +6,58 @@ import {
   View,
   type ViewProps,
 } from "react-native";
-import { stylesFrom } from "../design/design";
-import { focusOn } from "../design/focus";
-import { elementOf } from "../design/moved-view";
-import { leavesMoves, saidAsPicture } from "../design/views";
-import { squareCorner } from "../design/yarn";
-import type { Key } from "../frame/key";
-import { useStore } from "../frame/store";
+import { stylesFrom } from "../../design/design";
+import { focusOn } from "../../design/focus";
+import { elementOf } from "../../design/moved-view";
+import { leavesMoves, saidAsPicture } from "../../design/views";
+import { squareCorner } from "../../design/yarn";
+import type { Key } from "../../frame/key";
+import { useStore } from "../../frame/store";
+import { useBoardKeys } from "../board-keys";
+import type { BoardProps } from "../game";
 import { followBoardFingers } from "./board-fingers";
-import { useBoardKeys } from "./board-keys";
-import type { BoardLayout } from "./board-layout";
+import { type BoardLayout, layBoard } from "./board-layout";
 import { squareWords } from "./board-words";
 import type { PuzzleGame } from "./puzzle-game";
-import type { SlidingBoard } from "./sliding-board";
+import { SlidingBoard } from "./sliding-board";
 import { YarnBoard } from "./yarn-board";
 
-/** The board on the puzzle's page, which someone plays while there's a `game`, and only looks at
- *  without one. */
+/** The board on Yarn's page, which someone plays, or only looks at. One that was solved on another
+ *  device looks as it did there. */
 export function PlayedBoard({
-  board,
-  layout,
-  game,
-  isSolved,
+  name,
+  play: game,
+  isPlayed,
+  solved,
+  room,
   takesFocus,
-}: {
-  board: SlidingBoard;
-  layout: BoardLayout;
-  game: PuzzleGame | null;
-  isSolved: boolean;
-  /** Whether the focus goes to the board as someone starts to play. */
-  takesFocus: boolean;
-}) {
+}: BoardProps<PuzzleGame>) {
   const around = useRef<HostInstance>(null);
+  const isSolved = !isPlayed;
+  const layout = layBoard(game.board.puzzle, room);
+  const board = useMemo(() => {
+    const { squares, slides = 0 } = solved ?? {};
+    const isSame = !squares || game.board.shown.get().squares === squares;
+    return isSame ? game.board : SlidingBoard.solved(game.board.puzzle, { squares, slides });
+  }, [game, solved]);
   const size = { width: layout.width, height: layout.width };
   return (
     <View
       ref={around}
       {...(isSolved ? saidAsPicture("The puzzle, untangled") : {})}
-      style={[size, game ? leavesMoves : null]}
+      style={[size, isPlayed ? leavesMoves : null]}
     >
       <View aria-hidden style={size}>
         <YarnBoard board={board} layout={layout} isSolved={isSolved} />
       </View>
-      {game ? (
-        <SquaresToSlide game={game} layout={layout} around={around} takesFocus={takesFocus} />
+      {isPlayed ? (
+        <SquaresToSlide
+          name={name}
+          game={game}
+          layout={layout}
+          around={around}
+          takesFocus={takesFocus}
+        />
       ) : null}
     </View>
   );
@@ -70,11 +78,13 @@ const slides = [
 ];
 
 function SquaresToSlide({
+  name,
   game,
   layout,
   around,
   takesFocus,
 }: {
+  name: string;
   game: PuzzleGame;
   layout: BoardLayout;
   around: RefObject<HostInstance | null>;
@@ -129,7 +139,7 @@ function SquaresToSlide({
   return (
     <View
       role={"grid" as ViewProps["role"]}
-      aria-label="Daily puzzle. Arrow keys move between squares, and Shift with an arrow slides"
+      aria-label={`${name}. Arrow keys move between squares, and Shift with an arrow slides`}
       style={[styles.grid, place]}
     >
       {each.map((row) => (

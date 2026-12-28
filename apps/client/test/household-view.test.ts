@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { change, explainOnce, itemMark, newId, solvePuzzle } from "@foyer/shared";
-import { HabitSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { HabitSchema, HandMeDownsSolvedSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { itemFacts } from "../src/household/item-facts";
@@ -46,6 +46,22 @@ describe("HouseholdView", () => {
     household.make(solvePuzzle(id, today, solved, today));
     expect(household.view.item(id)?.habit?.puzzle?.explained).toEqual(["rules", "cat"]);
     expect(household.view.ticksOf(id)).toMatchObject([{ occurrence: today, solved }]);
+  });
+
+  it("adds another game of the daily puzzle to the day's tick, whose first answer stays", () => {
+    const { today } = clock;
+    const id = household.puzzle();
+    const untangled = { squares: "012012012", slides: 4 };
+    const handedDown = {
+      handMeDowns: create(HandMeDownsSolvedSchema, { letters: "012", places: "210" }),
+    };
+    household.make(solvePuzzle(id, today, untangled, today));
+    const [first] = household.view.ticksOf(id);
+    household.make(solvePuzzle(id, today, handedDown, today));
+    household.make(solvePuzzle(id, today, { ...untangled, slides: 9 }, today));
+    const ticks = household.view.ticksOf(id);
+    expect(ticks).toMatchObject([{ id: first?.id, solved: { ...untangled, ...handedDown } }]);
+    expect(ticks[0]?.doneAt).toEqual(first?.doneAt);
   });
 
   it("gives the same rows for a document nothing changed in", () => {

@@ -5,6 +5,7 @@ import { widthOf } from "../design/measure";
 import { Picture } from "../design/picture";
 import { families } from "../design/tokens";
 import { Words } from "../design/words";
+import { useColumn } from "./column";
 import { PageTrailContext, useFrame } from "./frame-context";
 import { fitNames } from "./names";
 import { PageCard } from "./page-card";
@@ -15,17 +16,19 @@ type Above = { id: string; index: number; name: string };
 
 /** The names of the pages above the one someone is on, as plain words that go back to each. When
  *  they don't fit, the ones after the first fold into a "…" that lists them. There's less room in a
- *  bar that `hasEnd`. */
+ *  bar that `hasEnd`. On a wide screen, it's only the one right above. */
 export function NamesAbove({ hasEnd }: { hasEnd: boolean }) {
   const { places, library } = useFrame();
   const trail = use(PageTrailContext);
+  const isAlone = useColumn() !== null;
   const design = useDesign();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const online = useStore(library.connection.online);
   const [listing, setListing] = useState(false);
   const { grow, sizes } = design;
-  const named = namedAbove(trail).map((step): Above => {
+  const above = namedAbove(trail);
+  const named = (isAlone ? above.slice(-1) : above).map((step): Above => {
     return { ...step, name: library.factsOf(step.id, trail[step.index + 1]?.id)?.name ?? "" };
   });
   const { first, folded, last } = fitNames(named, {

@@ -6,8 +6,8 @@ import {
   type Puzzle,
   readPuzzle,
   type Slide,
-  solvedProblem,
   squaresAfter,
+  untangledProblem,
   withSlide,
   writePuzzle,
   yarnOn,
@@ -179,13 +179,13 @@ describe("the written form", () => {
   });
 });
 
-describe("a solved board", () => {
+describe("an untangled board", () => {
   it("has 9 or 16 squares, and at least three slides", () => {
-    expect(solvedProblem({ squares: "012012012", slides: 3 })).toBeNull();
-    expect(solvedProblem({ squares: "0120120120120120", slides: 40 })).toBeNull();
-    expect(solvedProblem({ squares: "012012012", slides: 2 })).not.toBeNull();
-    expect(solvedProblem({ squares: "0120120120", slides: 3 })).not.toBeNull();
-    expect(solvedProblem({ squares: "012012013", slides: 3 })).not.toBeNull();
-    expect(solvedProblem({ squares: "", slides: 3 })).not.toBeNull();
+    expect(untangledProblem({ squares: "012012012", slides: 3 })).toBeNull();
+    expect(untangledProblem({ squares: "0120120120120120", slides: 40 })).toBeNull();
+    expect(untangledProblem({ squares: "012012012", slides: 2 })).not.toBeNull();
+    expect(untangledProblem({ squares: "0120120120", slides: 3 })).not.toBeNull();
+    expect(untangledProblem({ squares: "012012013", slides: 3 })).not.toBeNull();
+    expect(untangledProblem({ squares: "", slides: 3 })).not.toBeNull();
   });
 });

@@ -1,12 +1,12 @@
 import { heldSquare, isHeld, linesWith, type Puzzle, type Yarn, yarnOn } from "@foyer/shared";
 import { memo, type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, View } from "react-native";
-import { Drawing, Group } from "../design/drawing";
-import { Motion, useMotionTo } from "../design/motion";
-import { type MovedLook, track } from "../design/moved-look";
-import { MovedView } from "../design/moved-view";
-import { type Pace, paces, puzzleBoard } from "../design/tokens";
-import { clipped } from "../design/views";
+import { Drawing, Group } from "../../design/drawing";
+import { Motion, useMotionTo } from "../../design/motion";
+import { type MovedLook, track } from "../../design/moved-look";
+import { MovedView } from "../../design/moved-view";
+import { type Pace, paces, puzzleBoard } from "../../design/tokens";
+import { clipped } from "../../design/views";
 import {
   Bead,
   Bow,
@@ -23,8 +23,8 @@ import {
   YarnButton,
   YarnLoop,
   YarnPiece,
-} from "../design/yarn";
-import { useStore } from "../frame/store";
+} from "../../design/yarn";
+import { useStore } from "../../frame/store";
 import { type BoardLayout, edgeAt, placeOfSquare } from "./board-layout";
 import type { Moving, SlidingBoard } from "./sliding-board";
 
@@ -136,9 +136,11 @@ export function EmptyBoard({ layout }: { layout: BoardLayout }) {
     .map(() => "square")
     .join();
   return (
-    <OverBoard layout={layout}>
-      <Squares puzzle={puzzle} layout={layout} kindsByComma={kinds} />
-    </OverBoard>
+    <View style={{ width: layout.width, height: layout.width }}>
+      <OverBoard layout={layout}>
+        <Squares puzzle={puzzle} layout={layout} kindsByComma={kinds} />
+      </OverBoard>
+    </View>
   );
 }
 
