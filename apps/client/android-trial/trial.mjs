@@ -117,23 +117,22 @@ for (let tries = 0; tries < 3; tries++) {
 const apps = { main: "http://localhost:8788", branch: "http://localhost:8787" };
 const four = "water the pots\ncall mum today\nbuy some garlic\nfind the rake";
 const scenes = {
-  lines: { place: "Inbox", words: four, speeds: [130, 130, 130, 200, 90, 90, 300] },
+  lines: { place: "Inbox", words: four, speeds: [130, 130, 130, 130, 130, 200, 90, 90] },
   "after tasks": {
     place: "Inbox",
-    as: "Task",
     words: "water the pots\n\ncall mum today\nbuy some garlic",
     speeds: [130, 130, 90],
   },
-  today: { place: null, words: four, speeds: [130, 130, 90] },
+  today: { place: "Today", words: four, speeds: [130, 130, 90] },
 };
 
 let household = 0;
-async function run(app, name, scene, every, triesLeft = 3) {
-  const { place, as, words } = scene;
+async function run(app, name, scene, every, triesLeft = 2) {
+  const { place, words } = scene;
   household += 1;
   if (!browser.isConnected()) await openChrome();
   const page = await context.newPage();
-  page.setDefaultTimeout(30_000);
+  page.setDefaultTimeout(15_000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   try {
@@ -143,23 +142,20 @@ async function run(app, name, scene, every, triesLeft = 3) {
       return: "/",
     });
     await page.goto(`${apps[app]}/auth/dev?${query}`);
-    await page.getByRole("heading", { level: 1, name: "Today", exact: true }).waitFor();
-    if (place) {
+    const heading = page.getByRole("heading", { level: 1, name: place, exact: true });
+    await page.getByRole("button", { name: "Open the menu" }).waitFor();
+    await wait(1500);
+    if (!(await heading.isVisible())) {
       await tapOn(page, page.getByRole("button", { name: "Open the menu" }));
       await tapOn(
         page,
         page.getByRole("navigation", { name: "Menu" }).last().getByRole("button", { name: place }),
       );
-      await page.getByRole("heading", { level: 1, name: place, exact: true }).waitFor();
+      await heading.waitFor();
     }
     await wait(1000);
     await tapOn(page, page.getByRole("button", { name: "Add something" }));
     await page.getByRole("toolbar", { name: "Tools" }).waitFor();
-    if (as) {
-      await tapOn(page, page.getByRole("button", { name: /^Type: / }));
-      await tapOn(page, page.getByRole("radio", { name: as, exact: true }));
-      await wait(800);
-    }
     await until("the keyboard shows", keyboardShown, 20);
     await wait(1500);
     const how = type(words, every);
