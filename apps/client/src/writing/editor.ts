@@ -2002,11 +2002,10 @@ export class Editor {
       if (next && words !== "") this.#type(next, words, words.length);
     }
     const end = this.on.get();
-    if (end && tail !== "" && before.endsWith(tail)) {
-      const words = shownIn(this.piecesOn(end));
-      this.#type(end, words + tail, words.length);
-      this.goTo(end, words.length);
-    }
+    if (!end) return;
+    const words = shownIn(this.piecesOn(end));
+    if (tail !== "" && before.endsWith(tail)) this.#type(end, words + tail, words.length);
+    this.goTo(end, words.length);
   }
 
   #leave(next: string | null) {

@@ -86,3 +86,19 @@ describe("a key pressed while someone types", () => {
     expect(press("c", { metaKey: true })).toBe(false);
   });
 });
+
+describe("several lines pasted while someone types", () => {
+  it.each([
+    ["the end of a line", "Oil the shears", "", "Flour"],
+    ["the middle of a line", "Oil", " the shears", "Flour the shears"],
+  ])("put the caret after them, at %s", (_, before, after, last) => {
+    const words = `${before} Eggs\nFlour`;
+    device.editor.type(on().id, words + after, words.length);
+    vi.advanceTimersByTime(2_000);
+
+    const caret = { from: "Flour".length, to: "Flour".length };
+    expect(names()).toEqual(["Rake", `${before} Eggs`, last]);
+    expect(on()).toMatchObject({ text: last, ...caret });
+    expect(device.editor.wanted.get()).toEqual({ id: on().id, ...caret });
+  });
+});
