@@ -2,19 +2,8 @@ import type { Yarn } from "@foyer/shared";
 import type { Colours, Hue } from "./colours";
 import { useDesign } from "./design";
 import { Circle, Group, Path, Rect } from "./drawing";
-
-/** How wide a square of the puzzle is in its drawings, which are drawn at any size. */
-export const drawnSquare = 100;
-
-/** How round the corners of a square are, for its width. */
-export const squareCorner = 0.21;
-
-/** Where something is in a drawing. */
-export type Drawn = { x: number; y: number };
-
-/** What a square of the puzzle lies on: one that slides, one that's held still, or one that slides
- *  with those beside it. */
-export type SquareKind = "square" | "heldSquare" | "tiedSquare";
+import type { Drawn } from "./drawn-square";
+import type { SquareKind } from "./puzzle-square";
 
 const hues: Record<Yarn, Hue> = { 0: "berry", 1: "ochre", 2: "teal" };
 const holes: Record<Yarn, readonly (readonly [x: number, y: number])[]> = {
@@ -136,12 +125,6 @@ export function YarnButton({ at, edge, yarn }: { at: Drawn; edge: Drawn; yarn: Y
   );
 }
 
-/** What a square of the puzzle lies on, with its top left corner `at`. */
-export function PuzzleSquare({ at, kind }: { at: Drawn; kind: SquareKind }) {
-  const { colours } = useDesign();
-  return <Rect x={at.x + 2.5} y={at.y + 2.5} width={95} height={95} rx={21} fill={colours[kind]} />;
-}
-
 /** The circle a pen draws where two colours cross. */
 export function CrossingMark() {
   const { colours } = useDesign();
@@ -237,36 +220,6 @@ export function PawPrints({ at }: { at: Drawn }) {
       <Path d={paw} fill={colours.ink} />
     </Group>
   ));
-}
-
-/** Where the cat is drawn from the top left corner of its square, and how large its drawing is. */
-export const catInSquare = { left: -4, top: -14, width: 76, height: 66 } as const;
-
-const catBody = "M8 58C6 40 12 33 13 26L10 5L21 13Q28 10 35 13L46 5L43 26C44 33 52 40 48 58Z";
-const catTail = "M47 50C66 52 68 34 58 30";
-
-/** The cat, sitting. */
-export function Cat() {
-  const { colours } = useDesign();
-  const { ink, paper } = colours;
-  return (
-    <>
-      <Path d={catTail} stroke={paper} strokeWidth={13} />
-      <Path d={catTail} stroke={ink} strokeWidth={8} />
-      <Path d={catBody} stroke={paper} strokeWidth={3} />
-      <Path d={catBody} fill={ink} />
-      <Circle cx={21.5} cy={23} r={2.7} fill={paper} />
-      <Circle cx={34.5} cy={23} r={2.7} fill={paper} />
-      <Path d="M26 28h4l-2 2.5z" fill={colours.hues.berry.own} />
-      <Path
-        d="M14 28L5 26M14 31L5 32M42 28L51 26M42 31L51 32"
-        stroke={paper}
-        strokeOpacity={0.55}
-        strokeWidth={1.3}
-      />
-      <Path d="M22 57v-9M34 57v-9" stroke={paper} strokeOpacity={0.4} strokeWidth={2} />
-    </>
-  );
 }
 
 /** A ball of the three yarns, with its end hanging loose, in a drawing of 24 by 24. */

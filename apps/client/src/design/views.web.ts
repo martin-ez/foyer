@@ -102,6 +102,16 @@ export function turnsWithSpace(turn: () => void): Pick<ViewProps, "onKeyDown"> {
   };
 }
 
+/** Has a screen reader's press on a view do what its key does. Fingers and the mouse have something
+ *  of their own do that. */
+export function pressedByReader(press: () => void): ViewProps {
+  return {
+    onClick: ({ detail }: { detail: unknown }) => {
+      if (detail === 0) press();
+    },
+  } as unknown as ViewProps;
+}
+
 /** Has the ring around what the keyboard is on go around this part of it instead, and touch it when
  *  it's `close` to others. It has to be right inside what takes the focus. */
 export function ringed({ close = false } = {}): ViewProps {

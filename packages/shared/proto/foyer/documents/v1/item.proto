@@ -73,8 +73,9 @@ message Habit {
 // day. Each device makes the day's puzzle of each game from its date.
 message Puzzle {
   // What's been explained to the member, each once. Of Yarn, "rules" for how to play it, and "beads",
-  // "pin", "loose", "tied" or "cat" for a twist. The names of every other game start with its own, as
-  // "hand-me-downs" does, for how to play it. In no particular order, and none is ever taken away.
+  // "pin", "loose", "tied" or "cat" for a twist. The names of every other game start with its own:
+  // "hand-me-downs" and "blanket" for how to play them, and "blanket-cat", "blanket-ribbon" or
+  // "blanket-scissors" for a twist. In no particular order, and none is ever taken away.
   repeated string explained = 1;
 }
 
@@ -130,8 +131,7 @@ message Tick {
   PuzzleSolved solved = 6;
 }
 
-// The games of a day's puzzle that were solved, each with its board at the end. Number 4 is set aside
-// for a game of numbers.
+// The games of a day's puzzle that were solved, each with its board at the end.
 message PuzzleSolved {
   // Yarn's board: each square, row by row, as a digit from 0 to 2 for the kind it is. Empty when Yarn
   // wasn't solved.
@@ -140,6 +140,8 @@ message PuzzleSolved {
   uint32 slides = 2;
   // Set once Hand-me-downs was solved.
   HandMeDownsSolved hand_me_downs = 3;
+  // Set once Blanket was solved.
+  BlanketSolved blanket = 4;
 }
 
 // How a day's Hand-me-downs was solved: which letter each word handed down to the next. It has from 3
@@ -149,6 +151,18 @@ message HandMeDownsSolved {
   string letters = 1;
   // A digit for each arrow: where that letter ended up in the new word, from 0.
   string places = 2;
+}
+
+// How a day's Blanket was solved: where each of its 5 to 8 cloths lies, in the order of the day's
+// puzzle. The two parts of a cloth that was cut come after the others, the first part first. A cloth's
+// corner is the top left one of the smallest rectangle around it, where the cloth may have no square.
+message BlanketSolved {
+  // A digit for each cloth: the column its corner is in, from 0 to 4.
+  string columns = 1;
+  // A digit for each cloth: the row its corner is in, from 0 to 4.
+  string rows = 2;
+  // How many squares long the first part of the cut cloth is, up to 5, or 0 on a day without one.
+  uint32 cut = 3;
 }
 
 // Makes an item. In the Budget, it makes a budget item, at the top.

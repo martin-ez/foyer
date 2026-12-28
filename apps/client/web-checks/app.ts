@@ -304,11 +304,13 @@ export async function middleOf(thing: Locator): Promise<Point> {
 
 const framesStill = 20;
 
-/** Waits until nothing on the page has moved for a while. What follows a move or a scroll, such as a
- *  title fading into the bar, begins some frames after it, and they take longer on a busy computer. */
+/** Waits until nothing on the page has moved for a while, but for what never stops. What follows a
+ *  move or a scroll, such as a title fading into the bar, begins some frames after it, and they take
+ *  longer on a busy computer. */
 export async function untilNothingMoves(page: Page) {
   await page.evaluate(async (frames) => {
-    const moves = () => document.getAnimations().some(({ playState }) => playState === "running");
+    const moves = () =>
+      document.getAnimations().some(({ playState, id }) => playState === "running" && id !== "on");
     for (let still = 0; still < frames; still = moves() ? 0 : still + 1) {
       await new Promise(requestAnimationFrame);
     }

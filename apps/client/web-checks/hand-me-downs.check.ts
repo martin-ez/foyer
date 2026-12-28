@@ -20,6 +20,7 @@ import {
   wordsOf,
   wordsOn,
 } from "./handing";
+import { blanketAnswerOf, layWithFinger } from "./laying";
 import { saveScreenshot } from "./screenshot";
 import { slideWithFinger, solutionOf } from "./solving";
 
@@ -87,7 +88,7 @@ test("Hand-me-downs is explained once, played with a finger, left halfway, and s
   await saveScreenshot(page, testInfo, "hand-me-downs-solved");
 });
 
-test("each game is there under the other once it's solved, and both make one day", async ({
+test("the other games are there under each one that's solved, and all make one day", async ({
   page,
 }, testInfo) => {
   await openGame(page, "Hand-me-downs");
@@ -101,18 +102,31 @@ test("each game is there under the other once it's solved, and both make one day
   await untilNothingMoves(page);
   await page.getByRole("button", { name: "Start" }).click();
   for (const slide of solutionOf(monday)) await slideWithFinger(page, slide);
+  await expect(page.getByRole("heading", { name: "Also today" })).toBeVisible();
+  await expect(gameRowOf(page, "Hand-me-downs")).toContainText("Solved");
+
+  await gameRowOf(page, "Blanket").click();
+  await expect(titleOf(page, "Blanket")).toBeVisible();
+  await untilNothingMoves(page);
+  await page.getByRole("button", { name: "Start" }).click();
+  const { corners, cut } = blanketAnswerOf(monday);
+  for (const [index, corner] of corners.entries()) {
+    await layWithFinger(page, { day: monday, index, cut, corner: corner as number });
+  }
   await expect(page.getByRole("heading", { name: "Also solved today" })).toBeVisible();
   await expect(gameRowOf(page, "Hand-me-downs")).toContainText("Solved");
   await gameRowOf(page, "Hand-me-downs").click();
   await expectSolved(page, "Four new words");
 
   await backToPuzzle(page);
-  for (const name of ["Yarn", "Hand-me-downs"]) {
-    await expect(gameRowOf(page, name)).toContainText("Solved");
-  }
+  await expect(page.getByRole("listitem").filter({ hasText: "Solved" })).toHaveText([
+    /^Yarn/,
+    /^Hand-me-downs/,
+    /^Blanket/,
+  ]);
   await saveScreenshot(page, testInfo, "puzzle-games");
   const quilt = page.getByRole("slider", { name: "The daily puzzle in the quilt" });
-  await expect(quilt).toHaveAttribute("aria-valuetext", /28 December: Daily puzzle/);
+  await expect(quilt).toHaveAttribute("aria-valuetext", /28 December: .*Daily puzzle/);
   await quilt.press("ArrowLeft");
   await expect(gameRowOf(page, "Hand-me-downs")).toContainText("Not solved");
 });

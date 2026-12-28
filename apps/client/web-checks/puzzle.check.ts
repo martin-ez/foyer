@@ -80,7 +80,7 @@ test("Yarn is explained once, played, left halfway, and ticks the day once it's 
 
   await wayBackFrom(page, "Daily puzzle", "Habits").click();
   await expect(page.getByRole("button", { name: "Open Daily puzzle, solved" })).toBeVisible();
-  await expect(quiltOf(page)).toHaveAttribute("aria-valuetext", /: Daily puzzle/);
+  await expect(quiltOf(page)).toHaveAttribute("aria-valuetext", /: .*Daily puzzle/);
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "puzzle-in-habits");
 });

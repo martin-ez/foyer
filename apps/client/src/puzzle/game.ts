@@ -1,5 +1,6 @@
 import type { ExplainedOnce, GameName, SolvedGame } from "@foyer/shared";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
+import type { HostInstance } from "react-native";
 import type { Hue } from "../design/colours";
 import type { Icon } from "../design/icons";
 import type { Store } from "../frame/store";
@@ -42,7 +43,7 @@ export interface Game<Puzzle = unknown, Left = unknown, Played extends Play = Pl
   /** The board, as large as there's room for. */
   Board(props: BoardProps<Played>): ReactNode;
   /** The board of a day while its puzzle isn't made yet. */
-  EmptyBoard(props: { day: string; room: Room }): ReactNode;
+  EmptyBoard(props: { day: string; room: PageRoom }): ReactNode;
 }
 
 /** A puzzle someone plays, until it's solved. */
@@ -80,13 +81,19 @@ export type BoardProps<Played extends Play = Play> = {
   isPlayed: boolean;
   /** How it was solved, which may be on another device, once the page shows that. */
   solved: SolvedGame | null;
-  room: Room;
+  room: PageRoom;
   /** Whether the focus goes to the board as someone starts to play. */
   takesFocus: boolean;
+  /** The part of what someone plays that's all there is once it's solved, for a board that has more. */
+  stays: RefObject<HostInstance | null>;
 };
 
 /** The most room there is for a board, in points. */
 export type Room = { width: number; height: number };
+
+/** The room there is for a board on its page, and how wide all of that is, for one with something
+ *  beside it. */
+export type PageRoom = Room & { across: number };
 
 /** What sets a day's puzzle apart: what stands above its board while someone plays, and what follows
  *  the day in the line under the page's title, unless that's still to be explained. */

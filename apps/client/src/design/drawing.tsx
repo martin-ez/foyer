@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import Svg, {
+  ClipPath,
   Circle as SvgCircle,
   G as SvgGroup,
   Path as SvgPath,
@@ -14,6 +15,19 @@ export const Circle = SvgCircle;
 export const Rect = SvgRect;
 export const Letters = SvgText;
 export const Group = SvgGroup;
+
+/** Shapes of which only what's inside the outline `to` shows. */
+export function Clipped({ to, children }: { to: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <ClipPath id={id}>
+        <SvgPath d={to} />
+      </ClipPath>
+      <SvgGroup clipPath={`url(#${id})`}>{children}</SvgGroup>
+    </>
+  );
+}
 
 /** A drawing made of outlines, `width` by `height`, that shows the part `box` of what's in it, as
  *  `[width, height]` from its top-left corner. It says nothing to screen readers, so what it marks

@@ -1,5 +1,5 @@
 # How does the daily puzzle work?
-Decided in #1512, #1564 and #1565
+Decided in #1512, #1564, #1565 and #1568
 
 **Applies when:** changing how the puzzle is played, made, explained, solved or shown, what the household keeps of it, or adding another game.
 
@@ -13,8 +13,11 @@ Decided in #1512, #1564 and #1565
 - **Hand-me-downs is a few words joined by arrows,** each carrying one letter from the word it leaves to the word it points at. A word's other letters keep their order, and the new one goes anywhere among them. A letter that was handed over can't be handed on. It's solved once every arrow carries a letter and every word is a real word other than the one it was.
 - **Its puzzles have one answer among common words,** and a rarer word counts too, if it's real and all the others still work. Ten boards arrange the words, each on its own day of the week, and they get harder from Monday to Sunday. They only change how the letters flow, never the rule.
 - **They're in English, and one day in ten, by chance, in Spanish,** without accents. The app's own words stay in English.
+- **Blanket is a board of numbered squares to cover with striped cloths.** A number says how many cloths go there, and counts down as they're laid. It's finished once every cloth lies and no number is left. Cloths never turn, and one let go of where it doesn't fit goes back. Each puzzle has one answer, though two cloths that look the same can swap places.
+- **Blanket gets harder through the week too:** from five cloths on four by four squares on Monday to eight on five by five on Sunday. Every day but Monday and Thursday has a twist, in turns: the cat hides two of the numbers, the ribbon ties two patches together, and the scissors cut a long cloth in two.
+- **A blanket is made by laying cloths at random and counting them.** It's kept if it has one answer and is as hard as its day asks. That's how many times someone who laid its cloths at random, wherever they still fit, would have to start to finish it once. It's never shown.
 - **While playing there's only the board,** in the middle of the page and with the whole width of a wide window. No time, count or score shows. How it went, such as how many slides it took, is said only at the end.
-- **How to play is explained once for each game,** the first time, and each twist of Yarn the first time it comes. A question mark shows it again. What a member had explained is kept by the household, so it isn't explained again on their next device.
+- **How to play is explained once for each game,** the first time, and each of its twists the first time it comes. A question mark shows it again. What a member had explained is kept by the household, so it isn't explained again on their next device.
 - **Each device makes the day's puzzle from the date,** which is the seed of its random numbers, by one rule in `@foyer/shared`. Nothing is asked of the household, and no puzzle is stored there or sent. The device makes those of the next seven days ahead, while nobody is touching it, and keeps them: today's of every game first, then tomorrow's.
 - **The same day gives the same puzzle, always.** The random numbers are Foyer's own, and only whole numbers decide. A new way of making puzzles, or a change to the words they're made of, starts from a day at least two weeks after its release, and the days before keep the old one.
 - **The words of Hand-me-downs come with the app,** and are only loaded to make its puzzles. They're the words of open dictionaries, sorted by how often people use them. Puzzles are made of the common ones, without names or rude and grim words. The lists have a licence of their own, which their sources ask for ([where they come from](../packages/shared/src/words/README.md)).
@@ -30,7 +33,7 @@ Decided in #1512, #1564 and #1565
 - A day in Spanish now and then is a surprise. Choosing the language would give two people different puzzles on the same day.
 - Made from the date, puzzles never run out, work offline, and cost the household nothing.
 - Apps can be a week older than the backend (`how-do-changes-reach-the-household.md`), so a change that started at once would give two people different puzzles on the same day.
-- A puzzle can have several answers, so a member's other devices can't work out which one they found.
+- Yarn and Hand-me-downs can have several answers, so a member's other devices can't work out which one they found.
 - The answer isn't worth checking: only its member sees it, and there's nothing to win.
 
 **Rejected:**
@@ -45,4 +48,5 @@ Decided in #1512, #1564 and #1565
 - Syncing every slide, to go on with a puzzle on another device: many changes for a game of a few minutes.
 - Remembering on each device what was explained: every new one would explain it all again.
 - Working out what was explained from the days solved: a puzzle opened and never solved would be explained every time.
+- Keeping only that Blanket was finished, as it has one answer: once the way of making puzzles changes, no device could make that answer again.
 - Keeping every slide of the answer: nothing shows them, and there's no limit to how many there are.

@@ -6,11 +6,13 @@ import type { Key } from "../frame/key";
 
 /** Has a board do what `press` does with the keys pressed while one of its squares has the focus.
  *  `press` gives the square to go to, or null when it did nothing with the key. Gives which square to
- *  draw a ring around, which is none in a browser: it rings what has the focus. */
+ *  draw a ring around, which is none in a browser: it rings what has the focus, and moves it with
+ *  Tab. */
 export function useBoardKeys(
   squares: RefObject<ReadonlyMap<number, HostInstance>>,
   board: RefObject<HostInstance | null>,
   press: (key: Key) => number | null,
+  _tab?: (by: 1 | -1) => number | null,
 ): number | null {
   const latest = useRef(press);
   latest.current = press;

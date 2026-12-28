@@ -93,6 +93,27 @@ export const paces = {
   glide: { duration: 520, curve: curves.settle },
   pale: { duration: 700, curve: curves.fade },
   told: { duration: 450, curve: curves.fade },
+  /** A cloth of the puzzle coming up as it's taken, and being laid, put back where it was as it doesn't
+   *  fit, and put beside the board. */
+  takeCloth: { duration: 160, curve: curves.settle },
+  layCloth: { duration: 150, curve: curves.settle },
+  returnCloth: { duration: 260, curve: curves.settle },
+  putBeside: { duration: 220, curve: curves.settle },
+  /** Its hem being sewn once it's laid, and the long one being cut. */
+  hem: { duration: 450, curve: curves.fade },
+  snip: { duration: 420, curve: curves.run },
+  /** A number on the board counting down, shrinking away, and shaking its head. */
+  counts: { duration: 260, curve: curves.fade },
+  shrinks: { duration: 240, curve: curves.retreat },
+  shakes: { duration: 300, curve: curves.even },
+  /** The cat breathing, lifting as a cloth goes under it, and all of the end of the blanket, whose
+   *  parts `blanketEnds` lists. */
+  breathes: { duration: 3600, curve: curves.even },
+  stirs: { duration: 450, curve: curves.even },
+  blanketEnds: { duration: 2300, curve: curves.even },
+  /** A cloth that lays itself, to show how to play, and scissors that cut one. */
+  shownCloth: { duration: 650, curve: curves.settle },
+  shownSnip: { duration: 700, curve: curves.run },
 } satisfies Record<string, Pace>;
 
 /** How long a button is held before it runs on by itself, and how long each step takes from then on,
@@ -103,6 +124,21 @@ export const running = { after: 400, each: 90 } as const;
  *  the small boards that show how to play wait before they start, from one to the next, and between
  *  their slides, in milliseconds. */
 export const puzzleWaits = { solved: 260, first: 900, next: 260, between: 1500 } as const;
+
+/** When each part of the end of the blanket starts after its last cloth came down, and how long it
+ *  takes, in milliseconds. Each thread of the fringe drops, and light reaches each square further on,
+ *  `each` some time after the one before. */
+export const blanketEnds = {
+  seam: { after: 380, lasts: 1100 },
+  fringe: { after: 780, each: 18, lasts: 300 },
+  light: { after: 1080, each: 70, lasts: 600 },
+  awake: { after: 1200, lasts: 500 },
+} as const;
+
+/** What the small boards that show how to play Blanket wait before their first cloth, between two, and
+ *  once it's finished, and how long after the ones nearest to where a cloth came down a number that's
+ *  done shrinks away, for each square between them, in milliseconds. */
+export const blanketWaits = { first: 700, between: 500, last: 2800, ripple: 50 } as const;
 
 /** How long the last word of the puzzle is read before it counts as solved, and what the example of
  *  how letters are handed on waits before it starts, between two letters and once it's done, in
@@ -727,6 +763,8 @@ export const puzzleBoard = {
   onPhone: 470,
   onWide: 720,
   solvedAlone: 640,
+  /** The widest one with what's played beside it gets. */
+  withBeside: 1080,
   /** How far it stays from the edges of a phone. */
   aside: 6,
   /** What's kept above it for the name of the twist, and under it for the buttons. */
