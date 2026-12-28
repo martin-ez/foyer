@@ -1,0 +1,132 @@
+name: Android typing trial
+
+on:
+  push:
+    branches: [claude/beautiful-cori-mtzvke]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-trial
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  type:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [inbox, others]
+    env:
+      EXPO_NO_TELEMETRY: 1
+      WRANGLER_SEND_METRICS: "false"
+      CLOUDFLARE_CF_FETCH_ENABLED: "false"
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: ./scripts/setup.sh
+      - name: Install the emulator, and start it
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" --list 2> /dev/null | grep -oE 'system-images;android-3[5-9][^ ]*;google_apis_playstore[^ ]*;x86_64' | sort -u
+          image=$("$tools/sdkmanager" --list 2> /dev/null | grep -oE 'system-images;android-3[5-9][0-9.]*;google_apis_playstore;x86_64' | sort -uV | tail -1)
+          echo "image: $image"
+          (yes || true) | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          "$tools/avdmanager" list device -c | grep -i pixel | tr '\n' ' '
+          echo no | "$tools/avdmanager" create avd -n trial -k "$image" -d pixel_7
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          env | grep ANDROID
+          mkdir -p "$HOME/.android"
+          test -f "$HOME/.android/adbkey" || "$ANDROID_HOME/platform-tools/adb" keygen "$HOME/.android/adbkey"
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          ls "$HOME/.android"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd trial -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -camera-back none -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          sleep 15
+          pgrep -f "avd trial" > /dev/null || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: Export the web app of this branch and of main
+        run: |
+          pnpm --filter @foyer/client export-web > "$RUNNER_TEMP/export.log" 2>&1 || { tail -50 "$RUNNER_TEMP/export.log"; exit 1; }
+          mv apps/client/dist "$RUNNER_TEMP/branch"
+          git worktree add --detach "$RUNNER_TEMP/main-code" origin/main
+          cd "$RUNNER_TEMP/main-code"
+          pnpm install --frozen-lockfile > /dev/null
+          pnpm --filter @foyer/client export-web > "$RUNNER_TEMP/export-main.log" 2>&1 || { tail -50 "$RUNNER_TEMP/export-main.log"; exit 1; }
+          mv apps/client/dist "$RUNNER_TEMP/main"
+      - name: Serve both
+        working-directory: apps/server
+        run: |
+          cp .dev.vars.example .dev.vars
+          pnpm --filter @foyer/shared generate
+          serve() {
+            nohup pnpm exec wrangler dev --local --port "$1" --inspector-port "$3" --persist-to "$RUNNER_TEMP/state-$1" --assets "$RUNNER_TEMP/$2" \
+              --var 'HOUSEHOLD_MEMBERS:["you@example.com"]' --var DEV_SIGN_IN:1 --var WEB_APP_DEV_SERVER: > "$RUNNER_TEMP/backend-$2.log" 2>&1 &
+            for _ in $(seq 60); do curl -sf -o /dev/null "http://localhost:$1/" && return; sleep 1; done
+            tail -40 "$RUNNER_TEMP/backend-$2.log"; exit 1
+          }
+          serve 8787 branch 9331
+          serve 8788 main 9332
+      - name: Wait for the emulator, and set up Chrome
+        run: |
+          for _ in $(seq 100); do
+            booted=$(timeout 10 adb shell getprop sys.boot_completed 2> /dev/null || true)
+            if [ "$booted" = 1 ]; then break; fi
+            pgrep -f "avd trial" > /dev/null || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            sleep 4
+          done
+          adb devices
+          [ "$booted" = 1 ]
+          adb shell pm disable-user --user 0 com.android.vending
+          sleep 20
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb shell settings put global window_animation_scale 1
+          adb shell 'echo "chrome --disable-fre --no-first-run --no-default-browser-check --disable-notifications" > /data/local/tmp/chrome-command-line'
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
+          adb reverse tcp:8787 tcp:8787
+          adb reverse tcp:8788 tcp:8788
+          adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main -d about:blank
+          sleep 15
+          adb forward tcp:9222 localabstract:chrome_devtools_remote
+          for _ in $(seq 30); do curl -sf http://localhost:9222/json/version && break; sleep 2; done
+          jar=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
+          mkdir -p "$RUNNER_TEMP/keys"
+          javac -source 8 -target 8 -cp "$jar" -d "$RUNNER_TEMP/keys" apps/client/android-trial/Keys.java
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/d8" --output "$RUNNER_TEMP/keys" "$RUNNER_TEMP/keys/Keys.class"
+          adb push "$RUNNER_TEMP/keys/classes.dex" /data/local/tmp/keys.dex
+      - name: Type
+        working-directory: apps/client
+        env:
+          TRIAL_OUT: ${{ runner.temp }}/out
+          TRIAL_PART: ${{ matrix.part }}
+        run: node android-trial/trial.mjs
+      - name: Keep what it saw
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP"/*.log "$RUNNER_TEMP/out/" || true
+          timeout 20 adb exec-out screencap -p > "$RUNNER_TEMP/out/last.png" || true
+          timeout 20 adb logcat -d -t 3000 > "$RUNNER_TEMP/out/logcat.txt" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-trial-${{ matrix.part }}
+          path: ${{ runner.temp }}/out
+          retention-days: 3
