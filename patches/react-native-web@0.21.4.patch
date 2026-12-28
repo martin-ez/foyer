@@ -1,0 +1,52 @@
+diff --git a/dist/cjs/exports/Pressable/index.js b/dist/cjs/exports/Pressable/index.js
+index 9736a6921921b6f754a9508de63ff4cf5bb835d1..70dcdb065e47b8669ccbe17f0bf31d73a14a522e 100644
+--- a/dist/cjs/exports/Pressable/index.js
++++ b/dist/cjs/exports/Pressable/index.js
+@@ -127,7 +127,7 @@ function Pressable(props, forwardedRef) {
+     _tabIndex = disabled ? -1 : 0;
+   }
+   return /*#__PURE__*/React.createElement(_View.default, (0, _extends2.default)({}, rest, pressEventHandlers, {
+-    "aria-disabled": disabled,
++    "aria-disabled": disabled || rest["aria-disabled"],
+     onBlur: blurHandler,
+     onContextMenu: contextMenuHandler,
+     onFocus: focusHandler,
+diff --git a/dist/cjs/modules/createDOMProps/index.js b/dist/cjs/modules/createDOMProps/index.js
+index 2b1a10e80361818f74eb026571a43adabf9cdd7e..e6f16547641743b05c19acfb6e781b27c07888bf 100644
+--- a/dist/cjs/modules/createDOMProps/index.js
++++ b/dist/cjs/modules/createDOMProps/index.js
+@@ -204,7 +204,7 @@ var createDOMProps = (elementType, props, options) => {
+   if (disabled === true) {
+     domProps['aria-disabled'] = true;
+     // Enhance with native semantics
+-    if (elementType === 'button' || elementType === 'form' || elementType === 'input' || elementType === 'select' || elementType === 'textarea') {
++    if (tabIndex !== 0 && (elementType === 'button' || elementType === 'form' || elementType === 'input' || elementType === 'select' || elementType === 'textarea')) {
+       domProps.disabled = true;
+     }
+   }
+diff --git a/dist/exports/Pressable/index.js b/dist/exports/Pressable/index.js
+index d3148da48808306b3e4d88f6b0a8e44cc6fe6b1d..a78bdf7f432c7dd869e2ff8502d0f76dbabb1a4f 100644
+--- a/dist/exports/Pressable/index.js
++++ b/dist/exports/Pressable/index.js
+@@ -122,7 +122,7 @@ function Pressable(props, forwardedRef) {
+     _tabIndex = disabled ? -1 : 0;
+   }
+   return /*#__PURE__*/React.createElement(View, _extends({}, rest, pressEventHandlers, {
+-    "aria-disabled": disabled,
++    "aria-disabled": disabled || rest["aria-disabled"],
+     onBlur: blurHandler,
+     onContextMenu: contextMenuHandler,
+     onFocus: focusHandler,
+diff --git a/dist/modules/createDOMProps/index.js b/dist/modules/createDOMProps/index.js
+index c64d29258efcf413276c26512b813c61533f20f6..ecdc057a8b53bd31ada30d1c27607b0a95d211c1 100644
+--- a/dist/modules/createDOMProps/index.js
++++ b/dist/modules/createDOMProps/index.js
+@@ -200,7 +200,7 @@ var createDOMProps = (elementType, props, options) => {
+   if (disabled === true) {
+     domProps['aria-disabled'] = true;
+     // Enhance with native semantics
+-    if (elementType === 'button' || elementType === 'form' || elementType === 'input' || elementType === 'select' || elementType === 'textarea') {
++    if (tabIndex !== 0 && (elementType === 'button' || elementType === 'form' || elementType === 'input' || elementType === 'select' || elementType === 'textarea')) {
+       domProps.disabled = true;
+     }
+   }

@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { View } from "react-native";
 import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
@@ -8,6 +7,7 @@ import { useFrame } from "../frame/frame-context";
 import { PageRow } from "../frame/page-row";
 import { PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
+import { useReadInSight } from "../frame/use-read-in-sight";
 import { rowWords } from "./connected-apps";
 import {
   connectCommand,
@@ -25,9 +25,7 @@ export function ConnectedAppsPage() {
   const { apps, failed } = useStore(connectedApps.known);
   const { open } = useFrame();
   const styles = useStyles();
-  useEffect(() => {
-    connectedApps.read();
-  }, []);
+  useReadInSight(() => connectedApps.read());
   const now = Date.now();
   return (
     <PlacePage seed="me_apps" name="Connected apps" hue="slate" wears="dab">

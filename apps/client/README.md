@@ -57,6 +57,8 @@ A package that needs React Native or Expo has to fit the app's Expo SDK, so `exp
 pnpm --filter @foyer/client exec expo install expo-crypto
 ```
 
+React Native for Web is [patched](../../patches), so that a button that turns faint can keep the keyboard's focus: with `aria-disabled` it says that it can't be used, and with `disabled` it also loses the focus. The patch is for one version, and an install of another fails until the patch is made again for it, or taken out if it's no longer needed.
+
 To update them all:
 
 ```bash
