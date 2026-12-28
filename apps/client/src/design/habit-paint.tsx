@@ -17,6 +17,7 @@ import { Motion } from "./motion";
 import { track } from "./moved-look";
 import { elementOf } from "./moved-view";
 import { usePaintMix } from "./paint";
+import { strongestUnderWords } from "./paint-under-words";
 import { PaintedView } from "./painted-view";
 import { Revealed } from "./revealed";
 import { paintRunIn, paintShows, RunningPaint } from "./running-paint";
@@ -103,6 +104,7 @@ function Band({
 }) {
   const { dark } = useDesign();
   const mix = usePaintMix();
+  const strongest = useStrongest(hue);
   const isThere = reach !== null;
   const arrived = useRef<Motion>(null);
   arrived.current ??= new Motion(isThere ? 1 : 0);
@@ -112,11 +114,10 @@ function Band({
   }, [isThere]);
 
   const wide = Math.round(exactlyWide);
-  const ownMix = useMemo(
-    () =>
-      mix && mixedAs(mix, mixed, strength.least + (strength.most - strength.least) * (reach ?? 0)),
-    [mix, reach],
-  );
+  const ownMix = useMemo(() => {
+    const strong = strength.least + (strength.most - strength.least) * (reach ?? 0);
+    return mix && mixedAs(mix, mixed, { strong, strongest });
+  }, [mix, reach, strongest]);
   const trim = useMemo(
     () => ({ sides: unevenSides(id, { across: tall, long: wide }) }),
     [id, tall, wide],
@@ -155,6 +156,7 @@ function Wash({
 }) {
   const { colours, dark, grow } = useDesign();
   const mix = usePaintMix();
+  const strongest = useStrongest(hue);
   const isDone = count !== null;
   const [wasDone, setWasDone] = useState(isDone);
   const [ticked, setTicked] = useState<PaintedCount | null>(null);
@@ -174,7 +176,10 @@ function Wash({
   }, [wet]);
 
   const strong = wet?.reachesFurther ? wash.strength.further : wash.strength.usual;
-  const ownMix = useMemo(() => mix && mixedAs(mix, wash.mixed, strong), [mix, strong]);
+  const ownMix = useMemo(
+    () => mix && mixedAs(mix, wash.mixed, { strong, strongest }),
+    [mix, strong, strongest],
+  );
   const above = wash.above * height;
   const place = { left: 0, top: -above, width, height: wash.tall * height };
   return (
@@ -234,8 +239,18 @@ function useRoom() {
   return { place, room, measure };
 }
 
-function mixedAs(mix: PaintValue, own: Partial<PaintValue>, strong: number): PaintValue {
-  return { ...mix, ...own, strength: Math.min(1, (strong * mix.strength) / defaultPaint.strength) };
+function useStrongest(hue: Hue): number {
+  const { colours, dark } = useDesign();
+  return useMemo(() => strongestUnderWords(hue, { colours, dark }), [hue, colours, dark]);
+}
+
+function mixedAs(
+  mix: PaintValue,
+  own: Partial<PaintValue>,
+  { strong, strongest }: { strong: number; strongest: number },
+): PaintValue {
+  const strength = Math.min(strongest, (strong * mix.strength) / defaultPaint.strength);
+  return { ...mix, ...own, strength };
 }
 
 function withDeepestAt(side: "left" | "right", wide: number, tall: number): ViewStyle {

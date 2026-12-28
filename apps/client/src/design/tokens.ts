@@ -362,9 +362,9 @@ const kinds = {
     colour: "ink",
     closerLetters: 0.02,
   },
-  habitUnit: { face: gabarito, size: 13, line: 15, weight: 400, colour: "strong" },
+  habitUnit: { face: gabarito, size: 13, line: 15, weight: 400, colour: "ink" },
   habitUnitLarge: { face: gabarito, size: 20, line: 26, weight: 600, colour: "ink" },
-  habitTotal: { face: gabarito, size: 15, line: 21, weight: 400, colour: "strong" },
+  habitTotal: { face: gabarito, size: 15, line: 21, weight: 400, colour: "ink" },
   /** The number a wheel is on, and those around it. */
   wheel: { face: gabarito, size: 19, line: 32, weight: 600, colour: "ink" },
   wheelBeside: { face: gabarito, size: 16, line: 32, weight: 400, colour: "label" },
@@ -822,9 +822,12 @@ export const watercolour = {
   /** How rich an item's dab is, and the second one over it once the item is ticked. */
   open: { boost: 0.5, core: 0, soft: 0 },
   ticked: { boost: 0.6, core: 0.2, soft: -0.28 },
+  /** Paint that words lie on: the least contrast that ink keeps with it, and how much of its pigment is
+   *  taken up where it's about its deepest, as measured on paint of every colour. */
+  underWords: { contrast: 4.5, deepest: 1.15 },
   /** A ticked habit's paint: how wide it is at `least`, what it `leaves` of its row at its furthest,
-   *  how much of it shows, and how faintly, as it starts to flow out, and how strong it is and how
-   *  it's mixed, in a household that left its paint as it was. */
+   *  how much of it shows, and how faintly, as it starts to flow out, and how strong it is, where the
+   *  words on it allow that, and how it's mixed, in a household that left its paint as it was. */
   habit: {
     row: { least: 150, leaves: 40, fades: 28 },
     count: { least: 0.55 },

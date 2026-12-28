@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Colours, coloursIn, type Hue, mixed } from "../src/design/colours";
+import { channelsOf, contrast as contrastOf } from "../src/design/hues";
 
 const looks: [string, Colours][] = [
   ["light", coloursIn(false)],
@@ -48,14 +49,5 @@ describe.each(looks)("the colours in the %s", (_, colours) => {
 });
 
 function contrast(one: string, other: string): number {
-  const [light = 0, dark = 0] = [one, other].map(brightness).sort((a, b) => b - a);
-  return (light + 0.05) / (dark + 0.05);
-}
-
-function brightness(colour: string): number {
-  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
-    const share = Number.parseInt(colour.slice(at, at + 2), 16) / 255;
-    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  return contrastOf(channelsOf(one), channelsOf(other));
 }

@@ -24,6 +24,13 @@ export function hslOf(colour: string): [hue: number, saturation: number, lightne
   return [sixth * 60, spread / (1 - Math.abs(2 * lightness - 1)), lightness];
 }
 
+/** How far apart in brightness two colours are, from 1 to 21, as WCAG counts it. Words are easy to read
+ *  from 4.5. */
+export function contrast(one: Rgb, other: Rgb): number {
+  const [light = 0, dark = 0] = [one, other].map(brightness).sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
 /** The colour of a hue, with any number of degrees, a saturation and a lightness. */
 export function rgbFrom(hue: number, saturation: number, lightness: number): Rgb {
   const channel = (from: number) => {
@@ -32,6 +39,13 @@ export function rgbFrom(hue: number, saturation: number, lightness: number): Rgb
     return lightness - depth * Math.max(-1, Math.min(at - 3, 9 - at, 1));
   };
   return [channel(0), channel(8), channel(4)];
+}
+
+function brightness(colour: Rgb): number {
+  const [red = 0, green = 0, blue = 0] = colour.map((share) =>
+    share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4,
+  );
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 /** The average colour, as `#RRGGBB`, of a row of `pixels` over `paper`. Their colours are already
