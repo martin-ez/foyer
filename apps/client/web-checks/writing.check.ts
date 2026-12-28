@@ -1,4 +1,4 @@
-import { newId } from "@foyer/shared";
+import { newId, spaceNameLimit } from "@foyer/shared";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   bundleBuildTimeout,
@@ -59,6 +59,70 @@ test("a tap puts the caret in the words, and what's typed goes there and on", as
   await expect(rowOf(page, "Oil the shears")).toBeVisible();
   await page.reload();
   await expect(rowOf(page, "Oil the shears")).toBeVisible();
+});
+
+test("the focus stays in one field from line to line, as Android's keyboard loses letters otherwise", async ({
+  page,
+}) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Nothing much");
+  await moveCaretTo(page, "end");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Rake the leaves");
+  await page.getByRole("button", { name: /^Type: / }).tap();
+  await page.getByRole("radio", { name: "Task", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Type" })).toBeHidden();
+  await moveCaretTo(page, "end");
+  const timesFocusMoved = await countFocusMoves(page);
+  const typedIn = page.locator("textarea:focus");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Oil the shears");
+  await expect(typedIn).toHaveValue("Oil the shears");
+  await expect(typedIn).toHaveAccessibleName("Task");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Buy string");
+  await expect(typedIn).toHaveValue("Buy string");
+  await expect(typedIn).toHaveAccessibleName("Text");
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(" and stakes");
+  await expect(typedIn).toHaveValue("Buy string and stakes");
+
+  await page.keyboard.press("ArrowUp");
+  await moveCaretTo(page, "end");
+  await page.keyboard.type(" too");
+  await expect(typedIn).toHaveValue("Oil the shears too");
+  expect(await timesFocusMoved()).toBe(0);
+
+  const said = await valuesOf(page.getByRole("textbox"));
+  const first = said.indexOf("Rake the leaves");
+  expect(said.slice(first, first + 3)).toEqual([
+    "Rake the leaves",
+    "Oil the shears too",
+    "Buy string and stakes",
+  ]);
+});
+
+test("letters that don't fit in a name aren't taken, and the caret stays where it was", {
+  tag: oneViewport,
+}, async ({ page }) => {
+  await goTo(page, "Garden");
+  await tapIn(page, "Garden");
+  await moveCaretTo(page, "end");
+  const typedIn = page.locator("textarea:focus");
+  const full = "Garden".padEnd(spaceNameLimit, "s");
+  await page.keyboard.type(full.slice("Garden".length));
+  await page.keyboard.type("too");
+  await expect(typedIn).toHaveValue(full);
+
+  await moveCaretTo(page, "start");
+  await page.keyboard.type("A");
+  await page.keyboard.press("Delete");
+  await expect(typedIn).toHaveValue(full.slice(1));
 });
 
 test("the line someone types stays between the bar and the toolbar, over the keyboard", async ({
@@ -880,6 +944,17 @@ async function makeOwnItem(page: Page, series: string, day: string, title: strin
 async function pickFrom(panel: Locator, choice: string, answer: string) {
   await panel.getByRole("button", { name: choice }).click();
   await panel.getByRole("option", { name: answer }).click();
+}
+
+async function countFocusMoves(page: Page): Promise<() => Promise<number>> {
+  const moves = await page.evaluateHandle(() => {
+    const seen = { count: 0 };
+    for (const moved of ["focusin", "focusout"]) {
+      document.addEventListener(moved, () => (seen.count += 1), true);
+    }
+    return seen;
+  });
+  return () => moves.evaluate(({ count }) => count);
 }
 
 async function writeEightLines(page: Page) {
