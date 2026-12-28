@@ -42,7 +42,7 @@ jobs:
           "$tools/sdkmanager" --list 2> /dev/null | grep -oE 'system-images;android-3[5-9][^ ]*;google_apis_playstore[^ ]*;x86_64' | sort -u
           image=$("$tools/sdkmanager" --list 2> /dev/null | grep -oE 'system-images;android-3[5-9][0-9.]*;google_apis_playstore;x86_64' | sort -uV | tail -1)
           echo "image: $image"
-          yes | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          (yes || true) | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
           "$tools/avdmanager" list device -c | grep -i pixel | tr '\n' ' '
           echo no | "$tools/avdmanager" create avd -n trial -k "$image" -d pixel_7
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
