@@ -35,10 +35,9 @@ import { isAmong, solvedOn } from "./on-day";
 import { puzzleMark } from "./puzzle-page";
 import { usePlayOf, usePuzzleOf } from "./use-play";
 
-/** The page of a game of the daily puzzle. While someone plays, only its board is there. Before that,
- *  it says how to play, once, and what the day's twist asks for the first time it comes. Once it's
- *  solved, it says how, and shows the days in a row and the other games, or the quilt when it's the
- *  only game there is. */
+/** The page of a game of the daily puzzle: how to play it, the first time, then only its board, and
+ *  once it's solved also how it went, the days in a row and the other games, or the quilt when it's
+ *  the only game there is. */
 export function GamePage({ game }: { game: Game }) {
   const id = useView((view) => view.puzzle?.id ?? null);
   return id === null ? null : <PageOfGame id={id} game={game} />;

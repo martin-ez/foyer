@@ -26,8 +26,7 @@ const yarn: MadeAhead & Pick<Game<Puzzle, readonly Slide[]>, "leftOf"> = {
   leftOf: fittingSlides,
 };
 
-/** A made-up game whose puzzle is the number of its day, and what's left of it a guess. */
-const numbers: MadeAhead & Pick<Game<number, number>, "leftOf"> = {
+const guessTheDay: MadeAhead & Pick<Game<number, number>, "leftOf"> = {
   id: "hand-me-downs",
   *makePuzzle(day) {
     yield;
@@ -59,31 +58,31 @@ describe("puzzles left halfway", () => {
   it("are kept for each game, and say which were started", () => {
     const halfway = reopened();
     const started = (of = mine) =>
-      [yarn, numbers].map(({ id }) => isLeft(halfway.boards.get(), id, of));
+      [yarn, guessTheDay].map(({ id }) => isLeft(halfway.boards.get(), id, of));
     halfway.keep(yarn, mine, slides);
     expect(started()).toEqual([true, false]);
-    halfway.keep(numbers, mine, 7);
+    halfway.keep(guessTheDay, mine, 7);
     expect(started()).toEqual([true, true]);
     expect(started({ ...mine, memberId: another })).toEqual([false, false]);
 
     halfway.keep(yarn, mine, null);
     expect(started()).toEqual([false, true]);
     expect(reopened().leftOf(yarn, plain, mine)).toBeNull();
-    expect(reopened().leftOf(numbers, 28, mine)).toBe(7);
+    expect(reopened().leftOf(guessTheDay, 28, mine)).toBe(7);
   });
 
   it("stay when another window leaves another game halfway", () => {
     const [one, other] = [reopened(), reopened()];
     one.keep(yarn, mine, slides);
-    other.keep(numbers, mine, 7);
+    other.keep(guessTheDay, mine, 7);
     expect(reopened().leftOf(yarn, plain, mine)).toEqual(slides);
-    expect(reopened().leftOf(numbers, 28, mine)).toBe(7);
+    expect(reopened().leftOf(guessTheDay, 28, mine)).toBe(7);
   });
 
   it("are gone once their day is over, or someone signs out", () => {
     const halfway = reopened();
     halfway.keep(yarn, mine, slides);
-    halfway.keep(numbers, mine, 7);
+    halfway.keep(guessTheDay, mine, 7);
     halfway.goOnTo(monday);
     expect(halfway.leftOf(yarn, plain, mine)).toEqual(slides);
     halfway.goOnTo(addDays(monday, 1));
@@ -126,16 +125,17 @@ describe("puzzles left halfway", () => {
 });
 
 describe("the puzzles a device makes", () => {
-  const reopened = (games = [yarn, numbers]) => new MadePuzzles(browser.load().madePuzzles, games);
+  const reopened = (games = [yarn, guessTheDay]) =>
+    new MadePuzzles(browser.load().madePuzzles, games);
   const madeBy = (puzzles: MadePuzzles) => [...puzzles.made.get().keys()];
   const week = Array.from({ length: 8 }, (_, after) => addDays(monday, after));
   const ofDays = (days: string[]) =>
-    days.flatMap((day) => [madeKey(yarn, day), madeKey(numbers, day)]);
+    days.flatMap((day) => [madeKey(yarn, day), madeKey(guessTheDay, day)]);
   const written = (days: string[]) =>
     Object.fromEntries(
       days.flatMap((day) => [
         [madeKey(yarn, day), writePuzzle(puzzleOf(day))],
-        [madeKey(numbers, day), String(Number(day.slice(8)))],
+        [madeKey(guessTheDay, day), String(Number(day.slice(8)))],
       ]),
     );
 
@@ -170,14 +170,14 @@ describe("the puzzles a device makes", () => {
   it("makes the one someone is waiting for first, and keeps it while they need it", () => {
     const puzzles = reopened();
     const [yesterday, tomorrow] = [addDays(monday, -1), addDays(monday, 1)];
-    const wanted = madeKey(numbers, yesterday);
+    const wanted = madeKey(guessTheDay, yesterday);
     puzzles.makeFrom(monday);
-    const stop = puzzles.want(numbers, yesterday);
+    const stop = puzzles.want(guessTheDay, yesterday);
     vi.runAllTimers();
     expect(madeBy(puzzles)).toEqual([wanted, ...ofDays(week)]);
     puzzles.makeFrom(tomorrow);
     expect(madeBy(puzzles)).toContain(wanted);
-    expect(madeBy(puzzles)).not.toContain(madeKey(numbers, monday));
+    expect(madeBy(puzzles)).not.toContain(madeKey(guessTheDay, monday));
     vi.runAllTimers();
     stop();
     puzzles.makeFrom(addDays(monday, 2));
@@ -199,7 +199,7 @@ describe("the puzzles a device makes", () => {
       [madeKey(yarn, monday)]: "{",
       [madeKey(yarn, addDays(monday, 1))]: 4,
       [madeKey(yarn, addDays(monday, 2))]: writePuzzle(puzzleOf(later)),
-      [madeKey(numbers, later)]: "1",
+      [madeKey(guessTheDay, later)]: "1",
       "a game that's gone/2026-12-28": "28",
     });
     const puzzles = reopened();

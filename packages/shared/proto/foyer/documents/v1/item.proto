@@ -243,9 +243,7 @@ message ItemSetIcon {
 
 // Ticks a task for an occurrence, unless it's ticked already, and moves a repeating one on to its
 // next date. Against an untick of the same occurrence, the change made last wins. Ticks a habit for a
-// day, up to today, without moving its date. Ticking the daily puzzle again for a day adds the game
-// that was solved to the day's tick, which otherwise stays as it was, or does nothing when that game
-// was solved already. Either way, it doesn't matter which change was made last.
+// day, up to today, without moving its date.
 message ItemTick {
   // A new UUID version 7, made by the device.
   string tick_id = 1;
@@ -255,8 +253,9 @@ message ItemTick {
   // The device's today, as a plain ISO 8601 date, which a repeating task's next date is after, and no
   // habit can be ticked after.
   string today = 4;
-  // The one game that was solved. Required for the daily puzzle, and refused for anything else, or
-  // with several games. Whether its board is the day's own, or is solved, isn't checked.
+  // The one game of the daily puzzle that was solved, required for that and refused for anything else.
+  // It joins the day's tick unless that has the game already, whichever change was made last. Whether
+  // its board is the day's own, or is solved, isn't checked.
   PuzzleSolved solved = 5;
 }
 
