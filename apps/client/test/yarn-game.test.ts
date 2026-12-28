@@ -1,5 +1,6 @@
-import { type Puzzle, readPuzzle, type Slide, squaresAfter } from "@foyer/shared";
+import { type Puzzle, readPuzzle, type Slide, squaresAfter, writePuzzle } from "@foyer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { yarnOfDay } from "../src/puzzle/yarn/kept-yarn";
 import { PuzzleGame } from "../src/puzzle/yarn/puzzle-game";
 import { SlidingBoard } from "../src/puzzle/yarn/sliding-board";
 
@@ -97,6 +98,16 @@ describe("a board of the puzzle under a finger", () => {
       squares: squaresAfter(plain, [row(0, 1)]),
       moving: { lines: [1], by: 0 },
     });
+  });
+});
+
+describe("a puzzle the device kept", () => {
+  it("is read again on its day, and never on a day of another size or twist", () => {
+    const [monday, tuesday, thursday] = ["2026-12-28", "2026-12-29", "2026-12-31"];
+    expect(yarnOfDay(writePuzzle(plain), monday)).toEqual(plain);
+    expect(yarnOfDay(writePuzzle(pinned), tuesday)).toEqual(pinned);
+    expect(yarnOfDay(writePuzzle(plain), tuesday)).toBeNull();
+    expect(yarnOfDay(writePuzzle(plain), thursday)).toBeNull();
   });
 });
 

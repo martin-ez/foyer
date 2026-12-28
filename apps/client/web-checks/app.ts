@@ -265,8 +265,9 @@ export async function dragByDots(
   const row = rowOf(page, name);
   await row.scrollIntoViewIfNeeded();
   await row.hover();
-  const dots = await middleOf(page.locator("[data-dots]").last());
-  await drag(page, dots, "x" in to ? to : await middleOf(to), whileHeld);
+  const dots = page.locator("[data-dots]").last();
+  await expect(dots).toBeVisible();
+  await drag(page, await middleOf(dots), "x" in to ? to : await middleOf(to), whileHeld);
 }
 
 /** A point of the window. */

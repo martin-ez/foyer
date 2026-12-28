@@ -1,28 +1,16 @@
-import {
-  addDays,
-  makePuzzleOf,
-  newId,
-  type Puzzle,
-  puzzleOf,
-  readPuzzle,
-  type Slide,
-  writePuzzle,
-} from "@foyer/shared";
+import { addDays, newId, type Puzzle, readPuzzle, type Slide } from "@foyer/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Game } from "../src/puzzle/game";
 import { Halfway, isLeft } from "../src/puzzle/halfway";
 import { type MadeAhead, MadePuzzles, madeKey } from "../src/puzzle/made-puzzles";
-import { fittingSlides, yarnOfDay } from "../src/puzzle/yarn/kept-yarn";
+import { fittingSlides } from "../src/puzzle/yarn/kept-yarn";
 import { PretendBrowser } from "./pretend-browser";
 
 const monday = "2026-12-28";
 const [me, another] = [newId(), newId()];
 
-const yarn: MadeAhead & Pick<Game<Puzzle, readonly Slide[]>, "leftOf"> = {
+const yarn: Pick<Game<Puzzle, readonly Slide[]>, "id" | "leftOf"> = {
   id: "yarn",
-  makePuzzle: makePuzzleOf,
-  writePuzzle: (puzzle) => writePuzzle(puzzle as Puzzle),
-  readPuzzle: yarnOfDay,
   leftOf: fittingSlides,
 };
 
@@ -35,6 +23,16 @@ const guessTheDay: MadeAhead & Pick<Game<number, number>, "leftOf"> = {
   writePuzzle: String,
   readPuzzle: (written, day) => (Number(written) === Number(day.slice(8)) ? Number(written) : null),
   leftOf: (puzzle, kept) => (typeof kept === "number" && kept !== puzzle ? kept : null),
+};
+
+const nameTheDay: MadeAhead = {
+  id: "yarn",
+  *makePuzzle(day) {
+    yield;
+    return day;
+  },
+  writePuzzle: (puzzle) => JSON.stringify(puzzle),
+  readPuzzle: (written, day) => (JSON.parse(written) === day ? day : null),
 };
 
 let browser: PretendBrowser;
@@ -125,16 +123,16 @@ describe("puzzles left halfway", () => {
 });
 
 describe("the puzzles a device makes", () => {
-  const reopened = (games = [yarn, guessTheDay]) =>
+  const reopened = (games: MadeAhead[] = [nameTheDay, guessTheDay]) =>
     new MadePuzzles(browser.load().madePuzzles, games);
   const madeBy = (puzzles: MadePuzzles) => [...puzzles.made.get().keys()];
   const week = Array.from({ length: 8 }, (_, after) => addDays(monday, after));
   const ofDays = (days: string[]) =>
-    days.flatMap((day) => [madeKey(yarn, day), madeKey(guessTheDay, day)]);
+    days.flatMap((day) => [madeKey(nameTheDay, day), madeKey(guessTheDay, day)]);
   const written = (days: string[]) =>
     Object.fromEntries(
       days.flatMap((day) => [
-        [madeKey(yarn, day), writePuzzle(puzzleOf(day))],
+        [madeKey(nameTheDay, day), JSON.stringify(day)],
         [madeKey(guessTheDay, day), String(Number(day.slice(8)))],
       ]),
     );
@@ -184,22 +182,43 @@ describe("the puzzles a device makes", () => {
     expect(madeBy(puzzles)).not.toContain(wanted);
   });
 
+  it("makes one that takes long a little at a time, going on from where it was", () => {
+    let time = 0;
+    vi.stubGlobal("performance", { now: () => time });
+    const takesLong: MadeAhead = {
+      ...nameTheDay,
+      *makePuzzle(day) {
+        for (let step = 0; step < 20; step++) {
+          time += 5;
+          yield;
+        }
+        return day;
+      },
+    };
+    const puzzles = reopened([takesLong]);
+    puzzles.want(takesLong, monday);
+    vi.runOnlyPendingTimers();
+    expect(madeBy(puzzles)).toEqual([]);
+    vi.runAllTimers();
+    expect(madeBy(puzzles)).toEqual([madeKey(takesLong, monday)]);
+    expect(time).toBe(100);
+  });
+
   it("waits for what a puzzle needs, then makes it and goes on with the others", async () => {
     let arrive = () => {};
     const words = new Promise<void>((resolve) => {
       arrive = resolve;
     });
     const waits = { ...guessTheDay, makePuzzle: afterWaiting(() => words) };
-    const other = { ...guessTheDay, id: yarn.id };
-    const puzzles = reopened([waits, other]);
+    const puzzles = reopened([waits, nameTheDay]);
     puzzles.makeFrom(monday);
     await goOn();
     await goOn();
     expect(madeBy(puzzles)).toEqual([]);
 
-    puzzles.want(other, monday);
+    puzzles.want(nameTheDay, monday);
     await goOn();
-    expect(madeBy(puzzles)).toEqual([madeKey(other, monday)]);
+    expect(madeBy(puzzles)).toEqual([madeKey(nameTheDay, monday)]);
 
     arrive();
     for (const _ of week) await goOn();
@@ -235,18 +254,18 @@ describe("the puzzles a device makes", () => {
   it("makes anew what it can't read, and what was kept when Yarn was the only game", () => {
     const later = addDays(monday, 3);
     browser.puzzles = JSON.stringify({
-      [monday]: writePuzzle(puzzleOf(monday)),
-      [madeKey(yarn, monday)]: "{",
-      [madeKey(yarn, addDays(monday, 1))]: 4,
-      [madeKey(yarn, addDays(monday, 2))]: writePuzzle(puzzleOf(later)),
+      [monday]: JSON.stringify(monday),
+      [madeKey(nameTheDay, monday)]: "{",
+      [madeKey(nameTheDay, addDays(monday, 1))]: 4,
+      [madeKey(nameTheDay, addDays(monday, 2))]: JSON.stringify(later),
       [madeKey(guessTheDay, later)]: "1",
       "a game that's gone/2026-12-28": "28",
     });
     const puzzles = reopened();
     expect(madeBy(puzzles)).toEqual([]);
-    puzzles.want(yarn, monday);
+    puzzles.want(nameTheDay, monday);
     vi.runAllTimers();
-    expect(puzzles.made.get().get(madeKey(yarn, monday))).toEqual(puzzleOf(monday));
+    expect(puzzles.made.get().get(madeKey(nameTheDay, monday))).toBe(monday);
   });
 });
 

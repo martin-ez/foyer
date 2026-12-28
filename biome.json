@@ -44,6 +44,9 @@
             }
           }
         }
+      },
+      "suspicious": {
+        "noImportCycles": "error"
       }
     }
   },
