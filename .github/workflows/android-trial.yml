@@ -23,6 +23,7 @@ jobs:
       EXPO_NO_TELEMETRY: 1
       WRANGLER_SEND_METRICS: "false"
       CLOUDFLARE_CF_FETCH_ENABLED: "false"
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,6 +39,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$tools/sdkmanager" --list 2> /dev/null | grep -oE 'system-images;android-3[5-9][^ ]*;google_apis_playstore[^ ]*;x86_64' | sort -u
           image=$("$tools/sdkmanager" --list 2> /dev/null | grep -oE 'system-images;android-3[5-9][0-9.]*;google_apis_playstore;x86_64' | sort -uV | tail -1)
@@ -48,6 +50,8 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd trial -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -camera-back none -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          sleep 15
+          pgrep -f "avd trial" > /dev/null || { cat "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: Export the web app of this branch and of main
         run: |
           pnpm --filter @foyer/client export-web > "$RUNNER_TEMP/export.log" 2>&1 || { tail -50 "$RUNNER_TEMP/export.log"; exit 1; }
@@ -72,7 +76,13 @@ jobs:
           serve 8788 main 9332
       - name: Wait for the emulator, and set up Chrome
         run: |
-          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          for _ in $(seq 100); do
+            booted=$(timeout 10 adb shell getprop sys.boot_completed 2> /dev/null || true)
+            if [ "$booted" = 1 ]; then break; fi
+            pgrep -f "avd trial" > /dev/null || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            sleep 4
+          done
+          [ "$booted" = 1 ]
           sleep 20
           adb shell settings put secure show_ime_with_hard_keyboard 1
           adb shell settings put global window_animation_scale 1
