@@ -2,7 +2,6 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import {
   type HostInstance,
-  ScrollView,
   type StyleProp,
   useWindowDimensions,
   View,
@@ -15,6 +14,7 @@ import { stylesFrom, useDesign } from "../design/design";
 import { useFocusWhile } from "../design/focus";
 import { lastKeyboardHeight, useHeightOverKeyboard, useKeyboardHeight } from "../design/keyboard";
 import { OnKeyboard, useUntilDown } from "../design/on-keyboard";
+import { ScrollView } from "../design/scroll-view";
 import { clipped } from "../design/views";
 import { fitOf } from "../frame/columns";
 import { useCovers } from "../frame/covered";

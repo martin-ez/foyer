@@ -3,6 +3,7 @@ import {
   bundleBuildTimeout,
   changesWaiting,
   goTo,
+  menuOf,
   middleOf,
   openApp,
   type PageConnection,
@@ -12,7 +13,7 @@ import {
   untilNothingMoves,
   wayBackFrom,
 } from "./app";
-import { oneViewport } from "./browser";
+import { oneViewport, onlyWide } from "./browser";
 import { dayFromNow } from "./days";
 import { apart, untilGrainIsSharp, visible } from "./painted";
 import { saveScreenshot } from "./screenshot";
@@ -111,19 +112,19 @@ test("a habit's row is painted over from its own page, but not when it's done al
 
 test("a habit gets another colour and icon from its menu", async ({ page }, testInfo) => {
   await open(page, "Read");
-  await menuOf(page).click();
+  await pageMenuOf(page).click();
   await page.getByRole("button", { name: "Colour: Slate" }).click();
   await page.getByRole("radio", { name: "Plum" }).click();
   await expect(page.getByRole("radio", { name: "Plum" })).toBeChecked();
   await saveScreenshot(page, testInfo, "habit-colour");
   await page.keyboard.press("Escape");
-  await menuOf(page).click();
+  await pageMenuOf(page).click();
   await expect(page.getByRole("button", { name: "Colour: Plum" })).toBeVisible();
   await page.getByRole("button", { name: "Icon", exact: true }).click();
   const icon = page.getByRole("dialog", { name: "Icon" }).getByRole("radio", { name: "Guitar" });
   await page.getByRole("textbox", { name: "Find an icon" }).fill("guitar");
   await icon.first().click();
-  await menuOf(page).click();
+  await pageMenuOf(page).click();
   await page.getByRole("button", { name: "Icon", exact: true }).click();
   await expect(icon.first()).toBeChecked();
 });
@@ -171,11 +172,51 @@ test("a day of the quilt shows what was done then, and takes what was forgotten"
   await expect(page.getByRole("button", { name: "Back to today" })).toBeVisible();
 });
 
+test("another day of a habit shows its tick as it was, and only a tick of that day draws one", async ({
+  page,
+}) => {
+  await open(page, "Read");
+  const habit = pageOf(page, "Read");
+  await expect(habit.getByText("Not yet", { exact: true })).toBeVisible();
+  await quiltOfRead(page).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(habit.getByText("Done", { exact: true })).toBeVisible();
+  expect(await movesOn(page)).toBe(0);
+
+  await untickOf(page, "Read. Done").click();
+  await expect(habit.getByText("Not ticked", { exact: true })).toBeVisible();
+  await untilNothingMoves(page);
+  await tickOf(page, "Read. Not ticked").click();
+  await expect.poll(() => movesOn(page), { intervals: [50] }).toBeGreaterThan(0);
+});
+
+test("the quilt stays where someone scrolled it, also when they leave at once", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const lastMonth = quiltOf(page)
+    .getByText(/^[A-Z][a-z]{2}$/)
+    .last();
+  await untilNothingMoves(page);
+  const before = await lastMonth.boundingBox();
+  const today = await menuOf(page).getByRole("button", { name: "Today" }).elementHandle();
+  await quiltOf(page).evaluate(async (quilt, away) => {
+    const scrolls = [...quilt.children].find((part) => part.scrollWidth > part.clientWidth);
+    scrolls?.scrollBy({ left: -120 });
+    for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+    (away as HTMLElement | null)?.click();
+  }, today);
+  await expect(titleOf(page, "Today")).toBeVisible();
+  await untilNothingMoves(page);
+  await goTo(page, "Habits");
+  await untilNothingMoves(page);
+  expect((await lastMonth.boundingBox())?.x).toBeCloseTo((before?.x ?? 0) + 120, 0);
+});
+
 test("a deleted habit leaves its days in the quilt, and starts again", async ({
   page,
 }, testInfo) => {
   await open(page, "Guitar");
-  await menuOf(page).click();
+  await pageMenuOf(page).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("status")).toContainText("Its days stay in the quilt");
   await expect(tickOf(page, "Guitar")).toBeHidden();
@@ -192,7 +233,7 @@ test("a deleted habit leaves its days in the quilt, and starts again", async ({
   await open(page, "Cold shower");
   const habit = pageOf(page, "Cold shower");
   await expect(habit.getByText(/^Deleted in /)).toBeVisible();
-  await menuOf(page).click();
+  await pageMenuOf(page).click();
   await saveScreenshot(page, testInfo, "habit-deleted");
   await page.getByRole("button", { name: "Start it again" }).click();
   await expect(habit.getByText("Not yet", { exact: true })).toBeVisible();
@@ -208,7 +249,7 @@ test("habits are added, ticked and deleted offline", { tag: oneViewport }, async
   await tickOf(page, "Water the herbs").click();
   await expect(untickOf(page, "Water the herbs")).toBeVisible();
   await open(page, "Guitar");
-  await menuOf(page).click();
+  await pageMenuOf(page).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(tickOf(page, "Guitar")).toBeHidden();
   await connection.comeBack();
@@ -219,17 +260,22 @@ test("habits are added, ticked and deleted offline", { tag: oneViewport }, async
 });
 
 const quiltOf = (page: Page) => page.getByRole("slider", { name: "Every habit, by day" });
+const quiltOfRead = (page: Page) => page.getByRole("slider", { name: "Read in the quilt" });
 const tickOf = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^Tick ${name}`) }).first();
 const untickOf = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(`^Untick ${name}`) }).first();
-const menuOf = (page: Page) => page.getByRole("button", { name: "More for this page" });
+const pageMenuOf = (page: Page) => page.getByRole("button", { name: "More for this page" });
 
 async function partOf(row: Locator, share: number) {
   const box = await row.boundingBox();
   if (!box) throw new Error("The habit has no row on the page.");
   const clip = { x: box.x + share * box.width, y: box.y + 10, width: 40, height: box.height - 20 };
   return async () => (await row.page().screenshot({ clip })).toString("base64");
+}
+
+function movesOn(page: Page): Promise<number> {
+  return page.evaluate(() => document.getAnimations().length);
 }
 
 async function isUnder(page: Page, toolbar: string) {

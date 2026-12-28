@@ -8,19 +8,14 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  ScrollView,
-  type ScrollViewInstance,
-  type StyleProp,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { type ScrollViewInstance, type StyleProp, View, type ViewStyle } from "react-native";
 import { stylesFrom } from "./design";
 import { iconsFor, suggestedIcons } from "./finding-icons";
 import { type ItemIcon, iconGroups, itemIcons } from "./item-icons";
 import { useKeyboardHeight } from "./keyboard";
 import { ItemPicture } from "./picture";
 import { Radio, RadioGroup } from "./radio";
+import { ScrollView } from "./scroll-view";
 import { SearchField } from "./search-field";
 import { keepsCaret, ringed } from "./views";
 import { Words } from "./words";

@@ -4,7 +4,6 @@ import {
   type GestureResponderEvent,
   type HostInstance,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   View,
 } from "react-native";
@@ -13,7 +12,9 @@ import { stylesFrom, useDesign } from "../design/design";
 import { Drawing, Path } from "../design/drawing";
 import { FadedEdge } from "../design/faded-edge";
 import { elementOf } from "../design/moved-view";
+import { ScrollView } from "../design/scroll-view";
 import { quilt as sizes } from "../design/tokens";
+import { ringedWithin } from "../design/views";
 import { Words } from "../design/words";
 import { pressPoint } from "../frame/press-point";
 import { useStore } from "../frame/store";
@@ -21,7 +22,7 @@ import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
 import { useGoesOnAside } from "./goes-on-aside";
 import { type QuiltedHabit, quiltDayWords, quiltOf } from "./quilt";
-import { quiltDay, quiltScrolled, showQuiltDay } from "./quilt-at";
+import { quiltDay, quiltDrawn, quiltScrolled, showQuiltDay } from "./quilt-at";
 import {
   dayUnder,
   layQuilt,
@@ -41,9 +42,11 @@ export function Quilt({ label, only = null }: { label: string; only?: string | n
   const day = useStore(quiltDay) ?? today;
   const quilt = useView((view) => quiltOf(view, today));
   const place = useRef<HostInstance>(null);
-  const [wide, setWide] = useState(0);
+  const [wide, setWide] = useState(quiltDrawn.wide);
   const measure = useCallback(() => {
-    if (place.current) setWide(elementOf(place.current).offsetWidth);
+    if (!place.current) return;
+    quiltDrawn.wide = elementOf(place.current).offsetWidth;
+    setWide(quiltDrawn.wide);
   }, []);
   useLayoutEffect(measure, [measure]);
   const room = wide - 2 * spacing.page;
@@ -112,6 +115,7 @@ export function Quilt({ label, only = null }: { label: string; only?: string | n
         </ScrollView>
       ) : null}
       <FadedAtStart />
+      <View {...ringedWithin()} style={styles.ring} />
     </View>
   );
 }
@@ -199,8 +203,17 @@ function FadedAtStart() {
   return useGoesOnAside() ? <FadedEdge colour={colours.paper} width={grow(sizes.fades)} /> : null;
 }
 
-const useStyles = stylesFrom(({ colours, lines, spacing }) => ({
+const useStyles = stylesFrom(({ colours, lines, radii, spacing }) => ({
   quilt: { marginTop: spacing.beside, marginBottom: spacing.mark },
+  ring: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: -spacing.close,
+    bottom: -spacing.close,
+    borderRadius: radii.ringedRow,
+    pointerEvents: "none",
+  },
   inside: { paddingHorizontal: spacing.page, paddingBottom: lines.strong },
   month: { position: "absolute", top: 0 },
   squares: { position: "absolute", left: 0, top: 0, pointerEvents: "none" },

@@ -1,11 +1,12 @@
 import { memo, type ReactNode, useRef, useState } from "react";
-import { type HostInstance, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import { designInSidebar, OwnDesign, stylesFrom, useDesign } from "../design/design";
 import { Entering } from "../design/entering";
 import { useFocusWhile } from "../design/focus";
 import { SpaceMark } from "../design/marks";
 import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
+import { ScrollView } from "../design/scroll-view";
 import { paces } from "../design/tokens";
 import { inertWhen } from "../design/views";
 import { Words } from "../design/words";

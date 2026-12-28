@@ -4,7 +4,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   View,
@@ -17,6 +16,7 @@ import { ItemMark } from "../design/marks";
 import { elementOf, scrollerOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
+import { ScrollView } from "../design/scroll-view";
 import { useTicking } from "../design/ticking";
 import { fromCorner, keepsCaret, scrollsDown } from "../design/views";
 import { WholeWords } from "../design/whole-words";

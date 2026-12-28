@@ -118,8 +118,9 @@ export function ringed({ close = false } = {}): ViewProps {
   return { dataSet: { ringed: close ? "close" : "" } } as ViewProps;
 }
 
-/** Has the ring around what the keyboard is on stay within it, for a row that reaches the edges of
- *  its page, which would cut the ring off. */
+/** Has the ring around what the keyboard is on stay within it, for one that reaches the edges of its
+ *  page, which would cut the ring off. When something in it would cover the ring, it goes on a part
+ *  over that, right inside what takes the focus. */
 export function ringedWithin(): ViewProps {
   return { dataSet: { ringed: "within" } } as ViewProps;
 }

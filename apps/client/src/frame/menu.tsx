@@ -1,7 +1,8 @@
 import { memo, useRef } from "react";
-import { type HostInstance, ScrollView, View } from "react-native";
+import { type HostInstance, View } from "react-native";
 import { stylesFrom } from "../design/design";
 import { useFocusWhile } from "../design/focus";
+import { ScrollView } from "../design/scroll-view";
 import { inertWhen, unseen } from "../design/views";
 import { useFrame } from "./frame-context";
 import { MenuList } from "./menu-list";

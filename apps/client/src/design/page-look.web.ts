@@ -53,7 +53,9 @@ export function lookOfPage({ colours, dark, lines }: Pick<Design, "colours" | "d
       outline: ${lines.focus}px solid ${colours.focus}; outline-offset: ${lines.focus}px;
     }
     :focus-visible > [data-ringed="close"] { outline-offset: 0; }
-    :focus-visible[data-ringed="within"] { outline-offset: -${lines.focus + 1}px; }
+    :focus-visible[data-ringed="within"], :focus-visible > [data-ringed="within"] {
+      outline-offset: -${lines.focus + 1}px;
+    }
     :focus-visible:has(> [data-ringed]) { outline: none; }
     ${sliders}
     input[type="range"]:focus-visible::-webkit-slider-thumb {

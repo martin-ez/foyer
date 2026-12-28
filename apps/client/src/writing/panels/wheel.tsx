@@ -1,11 +1,5 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  type HostInstance,
-  Pressable,
-  ScrollView,
-  type ScrollViewInstance,
-  View,
-} from "react-native";
+import { memo, useLayoutEffect, useRef, useState } from "react";
+import { type HostInstance, Pressable, type ScrollViewInstance, View } from "react-native";
 import {
   type Design,
   designWithNames,
@@ -13,6 +7,7 @@ import {
   stylesFrom,
   useDesign,
 } from "../../design/design";
+import { ScrollView } from "../../design/scroll-view";
 import { wheelLook, wheelStops } from "../../design/wheel-look";
 import { useFitOnLine } from "../../design/whole-words";
 import { Words } from "../../design/words";
@@ -56,14 +51,13 @@ export function Wheel({
   latest.current = onPick;
   useLayoutEffect(() => {
     turned.current = false;
-    clearTimeout(stopping.current);
     scroller.current?.scrollTo({ y: (middle + chosen) * height, animated: false });
     setAt(middle + chosen);
+    return () => clearTimeout(stopping.current);
   }, [middle, chosen, height]);
-  useEffect(() => () => clearTimeout(stopping.current), []);
   const stop = (row: number) => {
     const picked = values[row % values.length];
-    if (picked === undefined || !scroller.current) return;
+    if (picked === undefined) return;
     if (picked !== value || !isSet) latest.current(picked);
     const back = middle + (row % values.length);
     if (back !== row) scroller.current?.scrollTo({ y: back * height, animated: false });

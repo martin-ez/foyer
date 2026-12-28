@@ -140,6 +140,7 @@ function OnDay({ habit, day }: { habit: HabitFacts; day: string }) {
         <HabitRowPaint id={id} hue={hue} count={painted} band={!hasNumber} fades={fades} />
       ) : null}
       <HabitMark
+        key={day}
         id={id}
         icon={icon}
         hue={hue}

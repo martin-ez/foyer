@@ -3,12 +3,12 @@ import { memo, use, useCallback, useLayoutEffect, useMemo, useRef } from "react"
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  ScrollView,
   type ScrollViewInstance,
   View,
 } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
 import { scrollerOf } from "../design/moved-view";
+import { ScrollView } from "../design/scroll-view";
 import { scrollsDown } from "../design/views";
 import { useColumn } from "../frame/column";
 import { RoomForCover } from "../frame/paper-page";

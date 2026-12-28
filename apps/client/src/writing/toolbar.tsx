@@ -1,5 +1,5 @@
 import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { BudgetTools, type OnBudget } from "../budget/budget-tools";
 import { Card } from "../design/card";
 import type { Hue } from "../design/colours";
@@ -8,6 +8,7 @@ import { Circle, Drawing, Path } from "../design/drawing";
 import { icons } from "../design/icons";
 import { ItemOutline, SpaceTab } from "../design/marks";
 import { Picture } from "../design/picture";
+import { ScrollView } from "../design/scroll-view";
 import { lines, type TextKind } from "../design/tokens";
 import { styleOfRun } from "../design/typed";
 import { Words } from "../design/words";

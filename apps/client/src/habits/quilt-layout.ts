@@ -1,6 +1,7 @@
 import { addDays, daysBetween, mondayOf, quiltPieces, quiltPiecesLimit } from "@foyer/shared";
 import { quilt as sizes } from "../design/tokens";
 import { monthName } from "../household/date-words";
+import { isSame } from "../household/household-context";
 import { doneOn, type QuiltedHabit } from "./quilt";
 
 /** Where the days of a quilt lie, in points from its top left: weeks side by side, each from its
@@ -14,9 +15,11 @@ export type QuiltLayout = {
   height: number;
 };
 
+type Piece = { habit: QuiltedHabit; depth: number };
+
 /** The colour of a habit's pieces when they're as deep as `depth`, or of a day without any for
  *  null. */
-export type ColourOf = (piece: { habit: QuiltedHabit; depth: number } | null) => string;
+export type ColourOf = (piece: Piece | null) => string;
 
 /** Where the days up to `today` lie when `room` points of them are in sight, under months `top`
  *  tall. */
@@ -80,24 +83,52 @@ export function quiltOutlines(
   quilt: readonly QuiltedHabit[],
   colourOf: ColourOf,
 ): { colour: string; outline: string }[] {
-  const outlines = new Map<string, string[]>();
-  const add = (colour: string, outline: string) => {
-    const known = outlines.get(colour);
-    if (known) known.push(outline);
-    else outlines.set(colour, [outline]);
+  const outlines = new Map<string, string>();
+  for (const { piece, outline } of shapesOf(layout, quilt)) {
+    const colour = colourOf(piece);
+    outlines.set(colour, (outlines.get(colour) ?? "") + outline);
+  }
+  return [...outlines].map(([colour, outline]) => ({ colour, outline }));
+}
+
+type Shape = { piece: Piece | null; outline: string };
+
+let last: { layout: QuiltLayout; quilt: readonly QuiltedHabit[]; shapes: Shape[] } | null = null;
+
+function shapesOf(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shape[] {
+  if (!last || !isSame(last.layout, layout) || !isSame(last.quilt, quilt)) {
+    last = { layout, quilt, shapes: shapesIn(layout, quilt) };
+  }
+  return last.shapes;
+}
+
+function shapesIn(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shape[] {
+  const shapes: Shape[] = [];
+  const known = new Map<QuiltedHabit | null, Map<number, Shape>>();
+  const add = (piece: Piece | null, outline: string) => {
+    const { habit, depth } = piece ?? { habit: null, depth: 0 };
+    const byDepth = known.get(habit) ?? new Map<number, Shape>();
+    known.set(habit, byDepth);
+    const same = byDepth.get(depth);
+    if (same) {
+      same.outline += outline;
+      return;
+    }
+    const shape = { piece, outline };
+    byDepth.set(depth, shape);
+    shapes.push(shape);
   };
   for (let day = layout.first; day <= layout.last; day = addDays(day, 1)) {
     const square = squareOf(layout, day);
     const done = doneOn(quilt, day).slice(0, quiltPiecesLimit);
-    if (done.length === 0) add(colourOf(null), outlineOf(wholeSquare, square));
+    if (done.length === 0) add(null, outlineOf(wholeSquare, square));
     for (const { habit: index, corners } of quiltPieces(day, done.length)) {
       const habit = done[index];
       if (!habit) continue;
-      const depth = habit.depths.get(day) ?? 0;
-      add(colourOf({ habit, depth }), outlineOf(corners, square));
+      add({ habit, depth: habit.depths.get(day) ?? 0 }, outlineOf(corners, square));
     }
   }
-  return [...outlines].map(([colour, all]) => ({ colour, outline: all.join("") }));
+  return shapes;
 }
 
 type Corner = readonly [x: number, y: number];

@@ -2,7 +2,6 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type HostInstance,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   View,
@@ -10,6 +9,7 @@ import {
 import { stylesFrom, useDesign } from "../design/design";
 import { OutsideArrow, SpaceTab } from "../design/marks";
 import { elementOf, scrollerOf } from "../design/moved-view";
+import { ScrollView } from "../design/scroll-view";
 import { opensWithEnter, scrollsDown } from "../design/views";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";

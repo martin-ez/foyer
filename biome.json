@@ -38,8 +38,8 @@
           "options": {
             "paths": {
               "react-native": {
-                "importNames": ["Button"],
-                "message": "Use the buttons in apps/client/src/design/button.tsx, which follow the design."
+                "importNames": ["Button", "ScrollView"],
+                "message": "Use the app's own, in apps/client/src/design/button.tsx and scroll-view.tsx."
               }
             }
           }
