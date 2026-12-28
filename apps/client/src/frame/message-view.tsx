@@ -8,6 +8,7 @@ import { paces } from "../design/tokens";
 import { keepsCaret, onlySpoken } from "../design/views";
 import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
+import { useAdds } from "./add-button";
 import { fitOf, wideLayout } from "./columns";
 import { covered, coveredByMessage, coveredPage } from "./covered";
 import { useFrame } from "./frame-context";
@@ -22,7 +23,8 @@ const fading = { opacity: track(0, 1) };
 /** Shows the message there is over everything else, just above the button that adds, or near the
  *  bottom on a page without one, or over the tools of someone who's writing. It rises into place and
  *  leaves by fading. */
-export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
+export function MessageView() {
+  const adds = useAdds();
   const message = useStore(messages.shown);
   const [drawn, setDrawn] = useState<Message | null>(message);
   const said = useSaidAsItChanges(useMemo(() => message && { words: allOf(message) }, [message]));
@@ -51,7 +53,7 @@ export function MessageView({ aboveAdd }: { aboveAdd: boolean }) {
       {...said}
       style={[
         styles.place,
-        aboveAdd && styles.aboveAdd,
+        adds && styles.aboveAdd,
         under > 0 && { bottom: under + spacing.beside },
         beside,
       ]}

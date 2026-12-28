@@ -599,6 +599,8 @@ export const radii = {
   onlyShown: 3,
   /** Messages. */
   message: 14,
+  /** The ring around a row that reaches the edges of its page, while the keyboard is on it. */
+  ringedRow: 14,
   /** A picture on a page, one that's opened, and a small one that search found. */
   picture: 12,
   openedPicture: 10,

@@ -54,6 +54,7 @@ export function libraryOf(household: Household, opened: OpenedLately): Household
     wayTo: (id) => wayInSettings(id) ?? wayTo(view.get(), id),
     besideOf,
     isWhole,
+    takesMore: (id) => id !== puzzlePageId && !isWhole(id),
     useMenu: (open, seen) => {
       const settingsNeeds = useSettingsNeeds(household, open);
       const contents = useRead(view, menuContentsIn, seen ? view.follow : view.followOnceStill);

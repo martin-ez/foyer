@@ -4,6 +4,8 @@ import { GameMark } from "../design/game-mark";
 import { HabitRowPaint } from "../design/habit-paint";
 import { Picture } from "../design/picture";
 import { gameRow } from "../design/tokens";
+import { ringedWithin } from "../design/views";
+import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { useGoesOnAside } from "../habits/goes-on-aside";
@@ -43,7 +45,8 @@ function GameRow({ id, game, day }: { id: string; game: Game; day: string }) {
   const isSolved = useView((view) => isAmong(solvedOn(view, id, day), game.id));
   const isStarted = useRead(halfway.boards, (boards) => isLeft(boards, game.id, { memberId, day }));
   const isOver = day !== today;
-  const far = howFar({ isSolved, isOver, isLeft: isStarted });
+  const says = rowWords(game, howFar({ isSolved, isOver, isLeft: isStarted }));
+  const kind = isSolved ? "gameSolved" : "underRow";
   return (
     <View ref={parts.row} role={"listitem" as ViewProps["role"]}>
       <HabitRowPaint
@@ -54,6 +57,7 @@ function GameRow({ id, game, day }: { id: string; game: Game; day: string }) {
         fades={fades}
       />
       <Pressable
+        {...ringedWithin()}
         ref={parts.opens}
         role="button"
         disabled={isOver}
@@ -69,10 +73,16 @@ function GameRow({ id, game, day }: { id: string; game: Game; day: string }) {
           solvedBy={isSolved ? household.penOf(memberId) : null}
         />
         <View style={styles.words}>
-          <Words ref={parts.name} kind="gameName">
-            {game.name}
-          </Words>
-          <Words kind={isSolved ? "gameSolved" : "underRow"}>{rowWords(game, far)}</Words>
+          <WholeWords words={game.name} kind="gameName">
+            {(shown) => (
+              <Words ref={parts.name} kind="gameName">
+                {shown}
+              </Words>
+            )}
+          </WholeWords>
+          <WholeWords words={says} kind={kind}>
+            {(shown) => <Words kind={kind}>{shown}</Words>}
+          </WholeWords>
         </View>
         {isOver ? null : <Picture icon="open" size={20} line="icon" tone="strong" />}
       </Pressable>
@@ -80,13 +90,15 @@ function GameRow({ id, game, day }: { id: string; game: Game; day: string }) {
   );
 }
 
-const useStyles = stylesFrom(({ grow, spacing }) => ({
+const useStyles = stylesFrom(({ grow, radii, spacing }) => ({
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.heading,
     minHeight: grow(gameRow.height),
+    paddingVertical: spacing.row,
     paddingHorizontal: spacing.page,
+    borderRadius: radii.ringedRow,
   },
   words: { flex: 1, minWidth: 0 },
 }));

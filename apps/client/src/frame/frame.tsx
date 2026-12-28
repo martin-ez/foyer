@@ -100,8 +100,6 @@ export function Frame({ library, places }: { library: Library; places: Places })
     () => (menu.shown || trail.length === 1 ? sizes.menu : width) / 3,
   );
   const aside = useMemo(() => ({ translateX: track(0, sizes.menu) }), [sizes.menu]);
-  const [root] = trail;
-  const adds = root.id !== "settings" && !library.isWhole(lastOf(trail).id);
   return (
     <FrameContext value={shared}>
       <View {...swipes} style={[styles.desk, grain, clipped]}>
@@ -127,7 +125,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
               <Pages ref={pages}>
                 <OverPageInUse>
                   <AddButton
-                    shown={adds && !menu.inSight}
+                    shown={!menu.inSight}
                     onPress={() => library.add(places.inUse.get())}
                   />
                 </OverPageInUse>
@@ -163,7 +161,7 @@ export function Frame({ library, places }: { library: Library; places: Places })
           />
         ) : null}
         <QuestionView />
-        <MessageView aboveAdd={adds} />
+        <MessageView />
         <SpokenWords />
       </View>
     </FrameContext>

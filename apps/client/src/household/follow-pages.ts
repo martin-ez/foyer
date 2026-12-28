@@ -1,4 +1,4 @@
-import { isIsoDate, plainText } from "@foyer/shared";
+import { isId, plainText } from "@foyer/shared";
 import { messages, named } from "../frame/messages";
 import type { Places } from "../frame/places";
 import { lastOf } from "../frame/trail";
@@ -28,7 +28,7 @@ export function followPages(
     return true;
   };
   const isThere = (id: string) =>
-    !isOwnId(id) || settingsFacts(id) !== null || view.get().wayTo(id) !== null;
+    !isId(id) || settingsFacts(id) !== null || view.get().wayTo(id) !== null;
   const nameOf = (id: string) => {
     const line = view.get().rows.line.get(id);
     return view.get().item(id)?.title ?? (line && plainText(line.text));
@@ -41,7 +41,7 @@ export function followPages(
     const { id } = trail[gone] ?? {};
     if (id === undefined) {
       const at = lastOf(trail).id;
-      if (isOwnId(at)) opened.note(at);
+      if (isId(at)) opened.note(at);
       return;
     }
     const by = household.goneBy(id);
@@ -60,8 +60,4 @@ export function followPages(
   return () => {
     for (const stop of stops) stop();
   };
-}
-
-function isOwnId(id: string): boolean {
-  return id.includes("-") && !isIsoDate(id);
 }

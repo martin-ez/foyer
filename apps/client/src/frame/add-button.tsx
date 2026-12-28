@@ -5,13 +5,24 @@ import { Picture } from "../design/picture";
 import { inertWhen, unseen } from "../design/views";
 import { covered } from "./covered";
 import { fingerHolds } from "./finger";
+import { useFrame } from "./frame-context";
+import { useStore } from "./store";
+
+/** Whether someone can add to the page they're on. */
+export function useAdds(): boolean {
+  const { library, places } = useFrame();
+  const { trail } = useStore(places.place);
+  const inUse = useStore(places.inUse);
+  return trail[0].id !== "settings" && library.takesMore(inUse);
+}
 
 /** The button that adds something, which stays where it is as pages move under it. It's out of the
  *  way while a finger holds a row, or something covers the screen's bottom, such as the keyboard. */
 export function AddButton({ shown, onPress }: { shown: boolean; onPress: () => void }) {
   const holdsRow = useSyncExternalStore(fingerHolds.follow, () => fingerHolds.get() === "row");
   const isCovered = useSyncExternalStore(covered.follow, () => covered.get() > 0);
-  const isShown = shown && !holdsRow && !isCovered;
+  const adds = useAdds();
+  const isShown = shown && adds && !holdsRow && !isCovered;
   const styles = useStyles();
   return (
     <Pressable

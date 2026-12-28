@@ -71,6 +71,8 @@ export type Library = {
   /** Whether the page `id` has the whole width beside the menu of a wide screen, as nothing should
    *  stand beside a puzzle that someone plays there. */
   isWhole: (id: string) => boolean;
+  /** Whether someone can add to the page `id`. */
+  takesMore: (id: string) => boolean;
   /** What the menu lists, as a hook, so the menu follows it as it changes. `open` says whether it
    *  takes touches, and `seen` whether any of it is in sight: until then it can follow later. */
   useMenu: (open: boolean, seen: boolean) => MenuContents;

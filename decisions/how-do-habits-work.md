@@ -1,12 +1,12 @@
 # How do habits work?
-Decided in #1511, #1512 and #1513
+Decided in #1511, #1512, #1513 and #1564
 
 **Applies when:** storing, ticking, dating, deleting or showing a habit, counting how long one was kept up, changing the quilt, or giving Habits something else to hold.
 
 **Answer:**
 - **A habit is something a person would like to do often,** such as reading. It's an item like any other (`what-is-an-item.md`), with a document, an icon and dates, and with a colour of its own, one of the eight that spaces have.
 - **It lives in its person's Habits,** a private space that each member has one of, made as they join (`what-is-a-space-and-who-can-see-it.md`). Everything directly in Habits is a habit, never a task, and nothing else is one. No habit can move out, nor another item in. What's written on a habit's page moves freely.
-- **The first is the same for everyone:** the daily puzzle, which solving it ticks (`how-does-the-daily-puzzle-work.md`). Unlike the others, it can't be changed, ticked by hand or deleted.
+- **The first is the same for everyone:** the daily puzzle, which solving any of its games ticks (`how-does-the-daily-puzzle-work.md`). Unlike the others, it can't be changed, ticked by hand or deleted.
 - **A day it was done is a tick** (`how-do-tasks-work.md`), with that day as its `occurrence`, whether or not the habit has a date. Any day up to today can be ticked or unticked, and nothing about a missed day is stored.
 - **What's kept up is worked out from the ticks alone,** by one rule in `@foyer/shared` for the app and for programs, and never stored:
   - **Days in a row, and weeks in a row** with at least one day done. One missed day, or week, is let go, and two in a row end the count. Today and this week never count as missed.

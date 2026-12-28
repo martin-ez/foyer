@@ -71,6 +71,11 @@ export function ringed(_: { close?: boolean } = {}): ViewProps {
   return {};
 }
 
+/** Has the ring around what the keyboard is on stay within it, for browsers alone. */
+export function ringedWithin(): ViewProps {
+  return {};
+}
+
 /** Takes a finger from what it pressed once a swipe `holds` it, so that nothing is tapped as it's
  *  lifted. */
 export function takesFinger(holds: () => boolean): ViewProps {

@@ -97,6 +97,12 @@ export function ringed({ close = false } = {}): ViewProps {
   return { dataSet: { ringed: close ? "close" : "" } } as ViewProps;
 }
 
+/** Has the ring around what the keyboard is on stay within it, for a row that reaches the edges of
+ *  its page, which would cut the ring off. */
+export function ringedWithin(): ViewProps {
+  return { dataSet: { ringed: "within" } } as ViewProps;
+}
+
 /** Takes a finger from what it pressed once a swipe holds it, which a browser does by the swipe's
  *  own handlers. */
 export function takesFinger(_: () => boolean): ViewProps {
