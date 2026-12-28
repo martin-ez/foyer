@@ -48,6 +48,11 @@ jobs:
           "$tools/avdmanager" list device -c | grep -i pixel | tr '\n' ' '
           echo no | "$tools/avdmanager" create avd -n trial -k "$image" -d pixel_7
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          env | grep ANDROID
+          mkdir -p "$HOME/.android"
+          test -f "$HOME/.android/adbkey" || "$ANDROID_HOME/platform-tools/adb" keygen "$HOME/.android/adbkey"
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          ls "$HOME/.android"
           nohup "$ANDROID_HOME/emulator/emulator" -avd trial -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -camera-back none -memory 4096 -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           sleep 15
@@ -82,6 +87,7 @@ jobs:
             pgrep -f "avd trial" > /dev/null || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
             sleep 4
           done
+          adb devices
           [ "$booted" = 1 ]
           sleep 20
           adb shell settings put secure show_ime_with_hard_keyboard 1
