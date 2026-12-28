@@ -85,6 +85,35 @@ describe("what an app did", () => {
     expect(stays()).toEqual([null, null, "It has a later action"]);
   });
 
+  it("has what it did since when it's read again, and keeps what was undone meanwhile", async () => {
+    let answer = (_: Did[]) => {};
+    const list = vi.fn(() => new Promise<Did[]>((resolve) => (answer = resolve)));
+    list.mockResolvedValueOnce([did("milk")]);
+    const histories = historiesWith({ list });
+    await histories.read("laptop");
+
+    const reading = histories.read("laptop");
+    await histories.undo("laptop", "milk");
+    answer([did("bread"), did("milk")]);
+    await reading;
+    expect(histories.of("laptop").get().did).toEqual([
+      shown(did("bread")),
+      shown(did("milk", 0, true)),
+    ]);
+  });
+
+  it("says why something stays when it's read again, unless that was only for now", async () => {
+    const undo = async (_: string, id: string) => ({ words: "Why", onlyForNow: id === "bread" });
+    const histories = historiesWith({ undo });
+    await histories.read("laptop");
+    await histories.undo("laptop", "milk");
+    await histories.undo("laptop", "bread");
+    await histories.read("laptop");
+    const known = histories.of("laptop").get().did;
+    expect(known?.map(({ stays }) => stays?.words ?? null)).toEqual(["Why", null]);
+    expect(known?.map(canUndo)).toEqual([false, true]);
+  });
+
   it("is as it was when undoing it didn't work", async () => {
     const histories = historiesWith({ undo: fails });
     await histories.read("laptop");

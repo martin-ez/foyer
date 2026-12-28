@@ -77,32 +77,55 @@ export function monthsOver({ first, side, last }: QuiltLayout, between: number) 
   return months;
 }
 
-/** The outlines of a quilt's pieces, one for each of the colours that `colourOf` gives them. */
+/** The outlines of a quilt's pieces, in the order to paint them: one for each of the colours that
+ *  `colourOf` gives them, and then one for each colour of those that lie on top. */
 export function quiltOutlines(
   layout: QuiltLayout,
   quilt: readonly QuiltedHabit[],
   colourOf: ColourOf,
-): { colour: string; outline: string }[] {
-  const outlines = new Map<string, string>();
-  for (const { piece, outline } of shapesOf(layout, quilt)) {
-    const colour = colourOf(piece);
-    outlines.set(colour, (outlines.get(colour) ?? "") + outline);
-  }
-  return [...outlines].map(([colour, outline]) => ({ colour, outline }));
+): { colour: string; isOnTop: boolean; outline: string }[] {
+  const { under, onTop } = shapesOf(layout, quilt);
+  return [under, onTop].flatMap((shapes) => {
+    const outlines = new Map<string, string>();
+    for (const { piece, outline } of shapes) {
+      const colour = colourOf(piece);
+      outlines.set(colour, (outlines.get(colour) ?? "") + outline);
+    }
+    const isOnTop = shapes === onTop;
+    return [...outlines].map(([colour, outline]) => ({ colour, isOnTop, outline }));
+  });
 }
 
 type Shape = { piece: Piece | null; outline: string };
+type Shapes = { under: Shape[]; onTop: Shape[] };
 
-let last: { layout: QuiltLayout; quilt: readonly QuiltedHabit[]; shapes: Shape[] } | null = null;
+let last: { layout: QuiltLayout; quilt: readonly QuiltedHabit[]; shapes: Shapes } | null = null;
 
-function shapesOf(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shape[] {
+function shapesOf(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shapes {
   if (!last || !isSame(last.layout, layout) || !isSame(last.quilt, quilt)) {
     last = { layout, quilt, shapes: shapesIn(layout, quilt) };
   }
   return last.shapes;
 }
 
-function shapesIn(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shape[] {
+function shapesIn(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shapes {
+  const [under, onTop] = [gatherShapes(), gatherShapes()];
+  for (let day = layout.first; day <= layout.last; day = addDays(day, 1)) {
+    const square = squareOf(layout, day);
+    const done = doneOn(quilt, day).slice(0, quiltPiecesLimit);
+    if (done.length === 0) under.add(null, outlineOf(wholeSquare, square));
+    for (const { habit: index, isOnTop, corners } of quiltPieces(day, done.length)) {
+      const habit = done[index];
+      if (!habit) continue;
+      const piece = { habit, depth: habit.depths.get(day) ?? 0 };
+      (isOnTop ? onTop : under).add(piece, outlineOf(corners, square));
+    }
+  }
+  return { under: under.shapes, onTop: onTop.shapes };
+}
+
+/** Puts the outlines of the pieces of a habit that are as deep as each other in one shape. */
+function gatherShapes() {
   const shapes: Shape[] = [];
   const known = new Map<QuiltedHabit | null, Map<number, Shape>>();
   const add = (piece: Piece | null, outline: string) => {
@@ -118,17 +141,7 @@ function shapesIn(layout: QuiltLayout, quilt: readonly QuiltedHabit[]): Shape[] 
     byDepth.set(depth, shape);
     shapes.push(shape);
   };
-  for (let day = layout.first; day <= layout.last; day = addDays(day, 1)) {
-    const square = squareOf(layout, day);
-    const done = doneOn(quilt, day).slice(0, quiltPiecesLimit);
-    if (done.length === 0) add(null, outlineOf(wholeSquare, square));
-    for (const { habit: index, corners } of quiltPieces(day, done.length)) {
-      const habit = done[index];
-      if (!habit) continue;
-      add({ habit, depth: habit.depths.get(day) ?? 0 }, outlineOf(corners, square));
-    }
-  }
-  return shapes;
+  return { shapes, add };
 }
 
 type Corner = readonly [x: number, y: number];

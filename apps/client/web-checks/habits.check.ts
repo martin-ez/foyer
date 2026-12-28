@@ -211,6 +211,28 @@ test("the quilt stays where someone scrolled it, also when they leave at once", 
   expect((await month.boundingBox())?.x).toBeCloseTo(scrolledTo, 0);
 });
 
+test("the quilt stays where it is as a habit beside it opens and closes", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  const quilt = quiltOf(page);
+  const month = quilt.getByText(/^[A-Z][a-z]{2}$/).last();
+  const lies = async () => (await month.boundingBox())?.x ?? Number.NaN;
+  await untilNothingMoves(page);
+  for (const back of [0, 100, 5000]) {
+    const { x, y } = await middleOf(quilt);
+    await page.mouse.move(x, y);
+    const before = await lies();
+    await page.mouse.wheel(-back, 0);
+    if (back > 0) await expect.poll(lies, { intervals: [50] }).toBeGreaterThan(before + 50);
+    const scrolledTo = await lies();
+    await open(page, "Read");
+    await wayBackFrom(page, "Read", "Habits").click();
+    await expect(titleOf(page, "Read")).toBeHidden();
+    await untilNothingMoves(page);
+    expect(await lies(), `scrolled back by ${back}`).toBeCloseTo(scrolledTo, 0);
+  }
+});
+
 test("a deleted habit leaves its days in the quilt, and starts again", async ({
   page,
 }, testInfo) => {

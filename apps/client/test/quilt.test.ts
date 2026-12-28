@@ -209,6 +209,21 @@ describe("where the days of the quilt lie", () => {
     expect(pieces).toEqual({ bare: 364, Read: 2, Run: 1 });
   });
 
+  it.each([
+    ["a colour of its own", "Fifth"],
+    ["the first one's colour", "First"],
+  ])("draws a fifth habit's piece over the others, in %s", (_, colour) => {
+    for (const name of ["First", "Second", "Third", "Fourth"]) habit(name, [0]);
+    habit("Fifth", [0, 1]);
+    const drawn = quiltOutlines(layout, quiltOf(household.view, today), (piece) => {
+      if (!piece) return "bare";
+      return piece.habit.name === "Fifth" ? colour : piece.habit.name;
+    });
+    const last = drawn.at(-1);
+    expect(last?.colour).toBe(colour);
+    expect(last?.outline.split("Z")).toHaveLength(2);
+  });
+
   describe("drawn again", () => {
     const pieces = (on = layout, colour = "slate") =>
       quiltOutlines(on, quiltOf(household.view, today), (piece) => (piece ? colour : "bare")).find(

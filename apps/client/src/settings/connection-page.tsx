@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { View } from "react-native";
 import { Button } from "../design/button";
 import { stylesFrom } from "../design/design";
@@ -6,9 +5,10 @@ import { Words } from "../design/words";
 import { messages, named } from "../frame/messages";
 import { PlacePage } from "../frame/paper-page";
 import { useStore } from "../frame/store";
+import { useReadInSight } from "../frame/use-read-in-sight";
 import { AppHistoryPart } from "./app-history-part";
 import { appWords, type ConnectedApp, isWorking } from "./connected-apps";
-import { connectedApps } from "./connected-apps-of-household";
+import { appHistories, connectedApps } from "./connected-apps-of-household";
 import { connectionPageId } from "./pages";
 import { useClosePage } from "./use-close-page";
 
@@ -18,9 +18,10 @@ export function ConnectionPage({ connectionId }: { connectionId: string }) {
   const { apps, failed } = useStore(connectedApps.known);
   const close = useClosePage(connectionPageId(connectionId));
   const styles = useStyles();
-  useEffect(() => {
+  useReadInSight(() => {
     connectedApps.read();
-  }, []);
+    appHistories.read(connectionId);
+  });
   const app = apps?.find(({ id }) => id === connectionId);
   const seed = connectionPageId(connectionId);
   return (

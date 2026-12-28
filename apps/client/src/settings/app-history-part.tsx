@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { View } from "react-native";
 import { UnderlinedButton } from "../design/button";
 import { stylesFrom } from "../design/design";
@@ -9,13 +8,11 @@ import { byDay, canUndo, type ShownDid, underDid } from "./app-history";
 import { appHistories } from "./connected-apps-of-household";
 import { Problem } from "./google-calendar-part";
 
-/** What an app did in the last 30 days, by day, newest first, each thing with a way to undo it. */
+/** What an app did in the last 30 days, by day, newest first, each thing with a way to undo it. The
+ *  page it's on reads it. */
 export function AppHistoryPart({ appId }: { appId: string }) {
   const { did, failed } = useStore(appHistories.of(appId));
   const styles = useStyles();
-  useEffect(() => {
-    appHistories.read(appId);
-  }, [appId]);
   return (
     <>
       <View role="heading" aria-level={2} style={styles.heading}>
