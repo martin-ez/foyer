@@ -1,5 +1,13 @@
 import { execFile, execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -89,6 +97,29 @@ function foyer(typed: string[], environment: Record<string, string> = {}): Promi
     );
   });
 }
+
+describe("packing into a folder that has the command already", () => {
+  const longAgo = new Date("2026-01-01T00:00:00Z");
+
+  function packedOver(change: (tar: Buffer) => Buffer) {
+    const tar = path.join(folder, "cli", "package.tar");
+    const whole = readFileSync(tar);
+    writeFileSync(tar, change(whole));
+    utimesSync(tar, longAgo, longAgo);
+    execFileSync(process.execPath, [packer, folder]);
+    return { isWhole: readFileSync(tar).equals(whole), writtenAt: statSync(tar).mtime };
+  }
+
+  it("leaves it untouched when it's the same", () => {
+    expect(packedOver((tar) => tar)).toEqual({ isWhole: true, writtenAt: longAgo });
+  });
+
+  it("replaces another version", () => {
+    const { isWhole, writtenAt } = packedOver((tar) => tar.subarray(512));
+    expect(isWhole).toBe(true);
+    expect(writtenAt).not.toEqual(longAgo);
+  });
+});
 
 describe("the command that npm installs", () => {
   it("shows its help", async () => {

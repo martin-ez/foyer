@@ -1,10 +1,18 @@
-// Writes the command into a folder of static files, as `cli/package.tar`: a tar without its end, to
-// which the Worker adds the household's address and compresses, for npm to install. Run it after the
-// web app's export: `node scripts/pack.mjs <folder>`.
+// Writes the command into a folder of static files, after the web app's export: `cli/package.tar`, a
+// tar without its end, which the Worker completes with the household's address, for npm to install.
+// Leaves one that's the same untouched, since a local backend restarts when a file it serves changes.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,11 +39,14 @@ const hash = createHash("sha256")
 const manifest = { ...about, version: `0.0.0-${hash.slice(0, 12)}` };
 const files = [["package.json", `${JSON.stringify(manifest, null, 2)}\n`], ...code];
 
-mkdirSync(path.join(folder, "cli"), { recursive: true });
-writeFileSync(
-  path.join(folder, "cli", "package.tar"),
-  Buffer.concat(files.map(([name, text]) => tarEntry(`package/${name}`, Buffer.from(text)))),
+const packed = path.join(folder, "cli", "package.tar");
+const tar = Buffer.concat(
+  files.map(([name, text]) => tarEntry(`package/${name}`, Buffer.from(text))),
 );
+if (!existsSync(packed) || !tar.equals(readFileSync(packed))) {
+  mkdirSync(path.dirname(packed), { recursive: true });
+  writeFileSync(packed, tar);
+}
 
 function compiled() {
   const out = mkdtempSync(path.join(tmpdir(), "foyer-cli-"));
