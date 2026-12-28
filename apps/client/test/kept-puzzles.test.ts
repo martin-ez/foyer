@@ -190,22 +190,20 @@ describe("the puzzles a device makes", () => {
       arrive = resolve;
     });
     const waits = { ...guessTheDay, makePuzzle: afterWaiting(() => words) };
-    const puzzles = reopened([waits, yarn]);
+    const other = { ...guessTheDay, id: yarn.id };
+    const puzzles = reopened([waits, other]);
     puzzles.makeFrom(monday);
-    vi.runAllTimers();
-    await Promise.resolve();
-    vi.runAllTimers();
+    await goOn();
+    await goOn();
     expect(madeBy(puzzles)).toEqual([]);
 
-    puzzles.want(yarn, monday);
-    vi.runAllTimers();
-    expect(madeBy(puzzles)).toEqual([madeKey(yarn, monday)]);
+    puzzles.want(other, monday);
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([madeKey(other, monday)]);
 
     arrive();
-    await vi.waitFor(() => {
-      vi.runAllTimers();
-      expect(madeBy(puzzles).toSorted()).toEqual(ofDays(week).toSorted());
-    });
+    for (const _ of week) await goOn();
+    expect(madeBy(puzzles).toSorted()).toEqual(ofDays(week).toSorted());
   });
 
   it("tries again a while after what a puzzle needs couldn't be had", async () => {
@@ -217,10 +215,12 @@ describe("the puzzles a device makes", () => {
     const waits = { ...guessTheDay, makePuzzle: afterWaiting(needs) };
     const puzzles = reopened([waits]);
     puzzles.want(waits, monday);
-    await vi.waitFor(() => {
-      vi.runAllTimers();
-      expect(madeBy(puzzles)).toEqual([madeKey(guessTheDay, monday)]);
-    });
+    await goOn();
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([]);
+    await goOn();
+    await goOn();
+    expect(madeBy(puzzles)).toEqual([madeKey(guessTheDay, monday)]);
     expect(tries).toBe(3);
   });
 
@@ -249,6 +249,11 @@ describe("the puzzles a device makes", () => {
     expect(puzzles.made.get().get(madeKey(yarn, monday))).toEqual(puzzleOf(monday));
   });
 });
+
+async function goOn() {
+  await new Promise(setImmediate);
+  vi.runAllTimers();
+}
 
 function afterWaiting(needs: () => Promise<void>): MadeAhead["makePuzzle"] {
   return function* (day) {
