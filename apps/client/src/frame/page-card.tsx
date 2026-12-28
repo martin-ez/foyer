@@ -3,7 +3,6 @@ import {
   type HostInstance,
   Pressable,
   type Role,
-  ScrollView,
   type StyleProp,
   StyleSheet,
   View,
@@ -16,6 +15,7 @@ import { Entering } from "../design/entering";
 import { useFocusWhile } from "../design/focus";
 import { useKeyboardHeight } from "../design/keyboard";
 import { track } from "../design/moved-look";
+import { ScrollView } from "../design/scroll-view";
 import { paces } from "../design/tokens";
 import { useColumn } from "./column";
 import { PageTrailContext } from "./frame-context";

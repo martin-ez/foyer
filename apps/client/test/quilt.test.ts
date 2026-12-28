@@ -208,4 +208,30 @@ describe("where the days of the quilt lie", () => {
     );
     expect(pieces).toEqual({ bare: 364, Read: 2, Run: 1 });
   });
+
+  describe("drawn again", () => {
+    const pieces = (on = layout, colour = "slate") =>
+      quiltOutlines(on, quiltOf(household.view, today), (piece) => (piece ? colour : "bare")).find(
+        (drawn) => drawn.colour === colour,
+      )?.outline;
+
+    it("has the same pieces in other colours", () => {
+      habit("Read", [1]);
+      expect(pieces()?.split("Z")).toHaveLength(2);
+      expect(pieces(layout, "plum")).toBe(pieces());
+    });
+
+    it("has a piece more once a day is ticked", () => {
+      const read = habit("Read", [1]);
+      expect(pieces()?.split("Z")).toHaveLength(2);
+      household.make(changeTick(read, today, true, today));
+      expect(pieces()?.split("Z")).toHaveLength(3);
+    });
+
+    it("moves its pieces where there's another room for it", () => {
+      habit("Read", [1]);
+      const before = pieces();
+      expect(pieces(layQuilt(640, 21, today))).not.toBe(before);
+    });
+  });
 });

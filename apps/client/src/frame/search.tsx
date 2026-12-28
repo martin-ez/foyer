@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import {
   type HostInstance,
   Pressable,
-  ScrollView,
   StyleSheet,
   type TextInputInstance,
   useWindowDimensions,
@@ -19,6 +18,7 @@ import { track } from "../design/moved-look";
 import { elementOf } from "../design/moved-view";
 import { useTopColour } from "../design/page-look";
 import { Picture } from "../design/picture";
+import { ScrollView } from "../design/scroll-view";
 import { SearchField } from "../design/search-field";
 import { paces } from "../design/tokens";
 import { clipped, opensWithEnter } from "../design/views";

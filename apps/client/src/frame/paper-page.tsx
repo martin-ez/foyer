@@ -4,7 +4,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
-  ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   View,
@@ -17,6 +16,7 @@ import { ItemMark } from "../design/marks";
 import { elementOf, scrollerOf } from "../design/moved-view";
 import { ItemDab, PlacePaint } from "../design/paint";
 import { movesAreInstant } from "../design/reduced-motion";
+import { ScrollView } from "../design/scroll-view";
 import { useTicking } from "../design/ticking";
 import { fromCorner, keepsCaret, scrollsDown } from "../design/views";
 import { WholeWords } from "../design/whole-words";
@@ -68,7 +68,7 @@ export function PlacePage({
         wears === "band" ? (
           <PlacePaint {...paint} />
         ) : wears === "dab" ? (
-          <ItemDab {...paint} done={false} />
+          <ItemDab {...paint} />
         ) : null
       }
     >
@@ -149,13 +149,20 @@ export function ItemPage({
 }) {
   const fading = useFading();
   const styles = useStyles();
-  const { name, hue, tickedBy } = title;
+  const { name, hue, tickedBy, onTick } = title;
+  const canBeDone = tickedBy !== undefined || onTick !== undefined;
   return (
     <Page
       name={name}
       paint={null}
       end={end}
-      behind={<ItemDab seed={id} hue={dab ?? hue} done={tickedBy !== undefined} />}
+      behind={
+        <ItemDab
+          seed={id}
+          hue={dab ?? hue}
+          {...(canBeDone ? { done: tickedBy !== undefined } : {})}
+        />
+      }
     >
       <ItemTitle {...title} />
       <View ref={fading} style={styles.rest}>

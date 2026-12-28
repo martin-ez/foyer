@@ -69,6 +69,7 @@ function GameRow({ id, game, day }: { id: string; game: Game; day: string }) {
         style={styles.row}
       >
         <GameMark
+          key={day}
           picture={<game.Picture />}
           solvedBy={isSolved ? household.penOf(memberId) : null}
         />

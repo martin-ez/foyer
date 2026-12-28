@@ -96,10 +96,10 @@ export function OpeningPaint({ hue = "today", top = false }: { hue?: Hue; top?: 
   );
 }
 
-/** The pale dab in the corner of an item's page, richer once it's ticked but never bigger. Where the
- *  device draws a plain colour above the page, it starts at the page's top, so that more of it shows
- *  than its faint edge. */
-export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boolean }) {
+/** The pale dab in the corner of a page. An item's gets richer once it's `done` but never bigger, and
+ *  what can't be ticked leaves that out. Where the device draws a plain colour above the page, it
+ *  starts at the page's top, so that more of it shows than its faint edge. */
+export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done?: boolean }) {
   const { colours, dark, edges, grow } = useDesign();
   const mix = use(MixContext);
   const rich = useRef<Motion>(null);
@@ -112,9 +112,11 @@ export function ItemDab({ seed, hue, done }: { seed: string; hue: Hue; done: boo
   return (
     <>
       <PaintedView painting={{ ...of, dab: open }} mix={mix} style={style} />
-      <MovedView motion={rich.current} look={richer} style={styles.over}>
-        <PaintedView painting={{ ...of, dab: ticked }} mix={mix} soaks={done} style={style} />
-      </MovedView>
+      {done === undefined ? null : (
+        <MovedView motion={rich.current} look={richer} style={styles.over}>
+          <PaintedView painting={{ ...of, dab: ticked }} mix={mix} soaks={done} style={style} />
+        </MovedView>
+      )}
       <MeetsAbove colour={colours.paper} />
     </>
   );

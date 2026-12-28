@@ -1,9 +1,10 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
 import type { Icon } from "../design/icons";
 import { Picture } from "../design/picture";
+import { ScrollView } from "../design/scroll-view";
 import { Words } from "../design/words";
 import { MonthPicker } from "../writing/panels/month-picker";
 import { Bar } from "./along-bottom";

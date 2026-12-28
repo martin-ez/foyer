@@ -1,11 +1,12 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
-import { type HostInstance, ScrollView, useWindowDimensions, View } from "react-native";
+import { type HostInstance, useWindowDimensions, View } from "react-native";
 import { Button } from "../design/button";
 import { OwnDesign, stylesFrom, useDesign } from "../design/design";
 import { focusOn } from "../design/focus";
 import { Grain, grain } from "../design/grain";
 import { elementOf } from "../design/moved-view";
 import { ItemDab, OpeningPaint } from "../design/paint";
+import { ScrollView } from "../design/scroll-view";
 import { textIn, widths } from "../design/tokens";
 import { WholeWords } from "../design/whole-words";
 import { Words } from "../design/words";
@@ -94,11 +95,7 @@ export function Alone({ title, children }: { title: string; children?: ReactNode
   return (
     <View role="main" style={[styles.page, grain]}>
       <Grain />
-      {isWide ? (
-        <OpeningPaint hue="slate" top />
-      ) : (
-        <ItemDab seed="connect" hue="slate" done={false} />
-      )}
+      {isWide ? <OpeningPaint hue="slate" top /> : <ItemDab seed="connect" hue="slate" />}
       <OwnDesign design={own}>
         <ScrollView style={styles.scroll} contentContainerStyle={[styles.column, place]}>
           {title === "" ? null : (
