@@ -10,9 +10,8 @@ import { stylesFrom, useDesign } from "../design/design";
 import { scrollerOf } from "../design/moved-view";
 import { ScrollView } from "../design/scroll-view";
 import { scrollsDown } from "../design/views";
-import { useColumn } from "../frame/column";
 import { RoomForCover } from "../frame/paper-page";
-import { PagePartsContext } from "../frame/parts";
+import { type PageParts, PagePartsContext } from "../frame/parts";
 import { useClock } from "../household/clock";
 import { useViewInSight } from "../household/view-in-sight";
 import { CaretInSight } from "../writing/caret-in-sight";
@@ -60,7 +59,6 @@ export const Week = memo(function Week({
 }: WeekProps) {
   const clock = useClock();
   const { sizes } = useDesign();
-  const parts = use(PagePartsContext);
   const styles = useStyles();
   const facts = useViewInSight(
     useCallback(
@@ -75,6 +73,7 @@ export const Week = memo(function Week({
   );
   const firstHour = showsBefore ? 0 : Math.min(...facts.days.map((day) => day.firstHour));
   const scroller = useRef<HTMLElement | null>(null);
+  const parts = usePartsIn(scroller);
   const hourTall = sizes.hour;
   useLayoutEffect(() => {
     const goThere = () => {
@@ -88,30 +87,12 @@ export const Week = memo(function Week({
       scrolled.weeks.delete(goThere);
     };
   }, [scrolled, firstHour, hourTall]);
-  const fillsScreen = useColumn() === null;
-  useLayoutEffect(() => {
-    if (!fillsScreen) return;
-    const ofPage = parts.scroll;
-    parts.scroll = scroller.current;
-    return () => {
-      parts.scroll = ofPage;
-    };
-  }, [parts, fillsScreen]);
   const scroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!isShown) return;
     const { y } = nativeEvent.contentOffset;
     scrolled.at = y <= 0 ? null : y / hourTall + firstHour;
     for (const goThere of scrolled.weeks) goThere();
   };
-  const inSight = useMemo(
-    () => ({
-      ...parts,
-      get scroll() {
-        return scroller.current;
-      },
-    }),
-    [parts],
-  );
   return (
     <View style={styles.week}>
       <WeekHeadings
@@ -147,10 +128,24 @@ export const Week = memo(function Week({
         />
         <RoomForCover />
       </ScrollView>
-      {isShown ? <CaretInSight paper={paper} parts={inSight} /> : null}
+      {isShown ? <CaretInSight paper={paper} parts={parts} /> : null}
     </View>
   );
 });
+
+/** The parts of a page, with `scroller` as what scrolls. */
+export function usePartsIn(scroller: { readonly current: HTMLElement | null }): PageParts {
+  const parts = use(PagePartsContext);
+  return useMemo(
+    () => ({
+      ...parts,
+      get scroll() {
+        return scroller.current;
+      },
+    }),
+    [parts, scroller],
+  );
+}
 
 const useStyles = stylesFrom(({ edges, spacing }) => ({
   week: { flex: 1, minHeight: 0 },

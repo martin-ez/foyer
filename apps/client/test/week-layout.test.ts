@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acrossDay, shownDays } from "../src/calendar/week-layout";
+import { acrossDay, dayAt, placeOfDay, shownDays } from "../src/calendar/week-layout";
 
 describe("the days a week shows", () => {
   it("are from Monday to Sunday", () => {
@@ -19,6 +19,20 @@ describe("the days a week shows", () => {
     expect(shownDays("2026-12-25", "2026-12-23", true)).toEqual(three);
     expect(shownDays("2026-12-26", "2026-12-23", true)[0]).toBe("2026-12-25");
     expect(shownDays("2026-12-22", "2026-12-23", true)[0]).toBe("2026-12-21");
+  });
+});
+
+describe("where a day lies among all days", () => {
+  it("is one further for each day, across months and years", () => {
+    const [last, first] = ["2026-12-31", "2027-01-01"].map(placeOfDay);
+
+    expect((first ?? 0) - (last ?? 0)).toBe(1);
+  });
+
+  it("finds the day again, also before the first it counts from", () => {
+    for (const day of ["1999-12-31", "2000-01-01", "2028-02-29"]) {
+      expect(dayAt(placeOfDay(day))).toBe(day);
+    }
   });
 });
 

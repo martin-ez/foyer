@@ -1,5 +1,5 @@
-import { memo, useMemo } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { memo, type Ref, useMemo } from "react";
+import { type HostInstance, useWindowDimensions, View } from "react-native";
 import { PictureButton } from "../design/button";
 import { stylesFrom, useDesign } from "../design/design";
 import { Picture } from "../design/picture";
@@ -13,8 +13,20 @@ import { isSame } from "../household/household-context";
 import type { Paper } from "../writing/paper";
 import type { Carrying } from "./carrying";
 import type { DaysFacts } from "./day-facts";
+import type { Within } from "./day-grounds";
 import { type DayNames, dayNamesIn, numberOf, toDoIn } from "./day-names";
 import { EventInDay, OpensDay, OwnInDay, useDayPlace } from "./day-parts";
+import {
+  afterDay,
+  barTall,
+  beforeDay,
+  besideDays,
+  besideNumber,
+  dayWide,
+  lanesTall,
+  shortestHeading,
+  topOfLane,
+} from "./heading-room";
 import { LongBar } from "./long-bar";
 import { useLongLanes } from "./long-lanes";
 import { lanesOver } from "./month-layout";
@@ -40,14 +52,13 @@ export const WeekHeadings = memo(function WeekHeadings({
   /** Shows the hours before the first one, or null when they show already. */
   onShowBefore: (() => void) | null;
 }) {
-  const { grow } = useDesign();
+  const design = useDesign();
   const styles = useStyles();
   const lanes = useLongLanes(
     days.map(({ day }) => day),
     lasting,
   );
   const { names, toDo } = useDayWords(days);
-  const from = barsFrom + (names.isAbove ? nameTall : 0);
   return (
     <View style={styles.headings}>
       <View style={styles.beside}>
@@ -71,8 +82,8 @@ export const WeekHeadings = memo(function WeekHeadings({
             paper={paper}
             lane={lane}
             count={days.length}
-            top={grow(from + lane.lane * laneTall)}
-            height={grow(barTall)}
+            top={topOfLane(design, lane.lane, names.isAbove)}
+            height={design.grow(barTall)}
             {...rest}
           />
         ))}
@@ -81,19 +92,24 @@ export const WeekHeadings = memo(function WeekHeadings({
   );
 }, isSame);
 
-function useDayWords(days: DaysFacts["days"]): { names: DayNames; toDo: string[] } {
+/** What each of `days` says of which one it is and how much there is to do, with room for `inSight`
+ *  of them side by side. */
+export function useDayWords(
+  days: DaysFacts["days"],
+  inSight = days.length,
+): { names: DayNames; toDo: string[] } {
   const { width: window } = useWindowDimensions();
   const width = useColumn()?.width ?? window;
-  const { grow, spacing, text } = useDesign();
+  const design = useDesign();
   return useMemo(() => {
-    const across = width - spacing.close - spacing.edge - grow(besideDays);
-    const room = across / days.length - grow(beforeDay + afterDay);
+    const { grow, text } = design;
+    const room = dayWide(design, width, inSight) - grow(beforeDay + afterDay);
     const counts = days.map(({ toDo }) => toDo);
     return {
       names: dayNamesIn(days[0]?.day ?? "", room, grow(besideNumber), text),
       toDo: toDoIn(counts, room, text),
     };
-  }, [days, width, grow, spacing, text]);
+  }, [days, inSight, width, design]);
 }
 
 /** Opens the hours of a day before the first one that shows. */
@@ -106,7 +122,8 @@ export function ShowBefore({ onPress }: { onPress: () => void }) {
   );
 }
 
-const Heading = memo(function Heading({
+/** A day above its hours: which one it is, how much there is to do, and what has no hour there. */
+export const Heading = memo(function Heading({
   facts: { day, names, hours, toDo: tasks },
   names: { letters, isAbove },
   toDo,
@@ -115,16 +132,22 @@ const Heading = memo(function Heading({
   carrying,
   openEvent,
   onOpenEvent,
+  within,
+  underBars,
 }: HeadingProps & {
   facts: DaysFacts["days"][number];
   names: DayNames;
   toDo: string;
+  /** How many lanes of bars are over it. */
   lanes: number;
+  within?: Within;
+  /** The `ref` of what's under those bars. */
+  underBars?: Ref<HostInstance>;
 }) {
   const { today } = useClock();
-  const { grow } = useDesign();
+  const design = useDesign();
   const styles = useStyles();
-  const { view, isOpened, isHot } = useDayPlace(day, "heading", isShown);
+  const { view, isOpened, isHot } = useDayPlace(day, "heading", isShown, { within });
   return (
     <View
       ref={view}
@@ -149,37 +172,30 @@ const Heading = memo(function Heading({
             {weekdayOf(day).slice(0, letters)}
           </Words>
         </View>
-        <View style={{ height: grow(lanes * laneTall) }} />
-        {toDo ? (
-          <Words kind="inWeek" aria-hidden numberOfLines={1} style={styles.toDo}>
-            {toDo}
-          </Words>
-        ) : null}
-        {names.map((name) =>
-          "calendar" in name ? (
-            <EventInDay
-              key={name.place}
-              event={name}
-              isOpen={name.place === openEvent}
-              onOpen={onOpenEvent}
-            />
-          ) : (
-            <OwnInDay key={name.place} thing={name} carrying={carrying} />
-          ),
-        )}
+        <View style={{ height: lanesTall(design, lanes) }} />
+        <View ref={underBars ?? null} style={styles.underBars}>
+          {toDo ? (
+            <Words kind="inWeek" aria-hidden numberOfLines={1} style={styles.toDo}>
+              {toDo}
+            </Words>
+          ) : null}
+          {names.map((name) =>
+            "calendar" in name ? (
+              <EventInDay
+                key={name.place}
+                event={name}
+                isOpen={name.place === openEvent}
+                onOpen={onOpenEvent}
+              />
+            ) : (
+              <OwnInDay key={name.place} thing={name} carrying={carrying} />
+            ),
+          )}
+        </View>
       </OnSpot>
     </View>
   );
 }, isSame);
-
-const besideDays = 46;
-const beforeDay = 8;
-const afterDay = 4;
-const besideNumber = 7;
-const nameTall = 18;
-const barsFrom = 36;
-const laneTall = 25;
-const barTall = 22;
 
 const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
   headings: {
@@ -196,7 +212,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
   heading: {
     flex: 1,
     minWidth: 0,
-    minHeight: grow(74),
+    minHeight: grow(shortestHeading),
     paddingTop: spacing.close,
     paddingBottom: spacing.close,
     paddingLeft: grow(beforeDay),
@@ -213,6 +229,7 @@ const useStyles = stylesFrom(({ colours, grow, lines, spacing }) => ({
     pointerEvents: "none",
   },
   underName: { flexDirection: "column-reverse", alignItems: "flex-start", gap: 0 },
+  underBars: { pointerEvents: "box-none" },
   toDo: { pointerEvents: "none" },
   bars: {
     position: "absolute",

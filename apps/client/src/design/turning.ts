@@ -9,19 +9,18 @@ import {
   useState,
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
-import { fingerHolds } from "../frame/finger";
+import { fingerHolds, swipeTakesHold } from "../frame/finger";
 import { Store } from "../frame/store";
 import { useFingerOn } from "./finger-on";
 import { leftEdge } from "./left-edge";
 import { Motion } from "./motion";
 import type { MovedLook } from "./moved-look";
 import { elementOf } from "./moved-view";
+import { followSwiped, turnByTrackpad } from "./swiped-view";
 import { paces } from "./tokens";
 import { takesFinger } from "./views";
 
-const takesHold = 10;
 const flick = { points: 24, speed: 0.3 };
-const wheel = { turns: 30, restsAfter: 160 };
 const givesPastEnd = 0.2;
 
 /** What turns something such as a month to the one before or after it. */
@@ -85,7 +84,6 @@ export function useTurning(
     let going: number | null = null;
     let isLanding = false;
     const waiting: number[] = [];
-    let rolled = { by: 0, at: 0, hasTurned: false };
     let swiped = false;
     const takeHold = () => {
       finger.landed();
@@ -141,7 +139,7 @@ export function useTurning(
         if (!pull) return;
         pull.last = pageX;
         const moved = pageX - pull.x;
-        if (!pull.holds && Math.abs(moved) < takesHold) return;
+        if (!pull.holds && Math.abs(moved) < swipeTakesHold) return;
         if (!pull.holds && fingerHolds.get() !== null) {
           pull = null;
           return;
@@ -164,36 +162,17 @@ export function useTurning(
         if (swiped) event.stopPropagation();
       },
     } as ViewProps;
-    const roll = (event: WheelEvent) => {
-      const { deltaX, deltaY, ctrlKey: pinches, timeStamp } = event;
-      if (pinches) return;
-      const isAside = Math.abs(deltaX) >= Math.abs(deltaY);
-      const by = isAside ? deltaX : latest.current.byWheel ? deltaY : 0;
-      if (by !== 0) event.preventDefault();
-      const isRested = timeStamp - rolled.at > wheel.restsAfter;
-      const { by: before, hasTurned } = isRested ? { by: 0, hasTurned: false } : rolled;
-      rolled = { by: before + by, at: timeStamp, hasTurned };
-      if (hasTurned || Math.abs(rolled.by) < wheel.turns) return;
-      rolled.hasTurned = true;
-      turn(rolled.by > 0 ? 1 : -1);
-    };
-    let letGoOfView = () => {};
-    const follow = (shown: HostInstance | null) => {
-      letGoOfView();
-      letGoOfView = () => {};
-      view.current = shown;
-      if (!shown) return;
-      const element = elementOf(shown);
+    const follow = followSwiped(view, (element) => {
       const look = () => setWidth(element.offsetWidth);
       look();
       const sizes = new ResizeObserver(look);
       sizes.observe(element);
-      element.addEventListener("wheel", roll, { passive: false });
-      letGoOfView = () => {
+      const stop = turnByTrackpad(element, turn, () => latest.current.byWheel);
+      return () => {
         sizes.disconnect();
-        element.removeEventListener("wheel", roll);
+        stop();
       };
-    };
+    });
     const drop = () => {
       pull = null;
       lifted();

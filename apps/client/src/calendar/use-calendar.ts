@@ -8,19 +8,23 @@ import {
   useRef,
   useState,
 } from "react";
+import { useWindowDimensions } from "react-native";
+import { useDesign } from "../design/design";
 import { type Turning, useAround, useTurning } from "../design/turning";
+import { type Stepping, useSteps } from "../design/use-steps";
 import { useFrame } from "../frame/frame-context";
-import { useStore } from "../frame/store";
+import { Store, useStore } from "../frame/store";
 import { lastOf } from "../frame/trail";
 import { calendarAt, firstOf, showCalendarAt } from "../household/calendar-at";
 import { useClock } from "../household/clock";
 import { useRead, useView } from "../household/household-context";
 import { useEditor } from "../writing/editor-context";
 import { Paper } from "../writing/paper";
+import { dayWide } from "./heading-room";
 import { useCalendarShows } from "./shows-what";
 import { useCarrying } from "./use-carrying";
 import type { ScrolledHours, WeekProps } from "./week";
-import { daysInWeek, fewDays, shownDays } from "./week-layout";
+import { dayAt, daysInWeek, fewDays, placeOfDay, shownDays } from "./week-layout";
 
 /** What the calendar shows, a sheet for each week or month, and what someone does on them. */
 export type Calendar = {
@@ -31,13 +35,18 @@ export type Calendar = {
   /** The day whose month names a sheet. */
   middleOf: (sheet: string) => string;
   turning: Turning;
+  /** The month it's on its way to, from when that's clear until it shows, or null while it stays. */
+  goingTo: Store<string | null>;
+  /** What moves a phone's week, which goes by days in place of sheets. */
+  stepping: Stepping;
   /** Turns to the sheet after, or to the one before for -1, and stops what someone types. */
   turn: (by: number) => void;
   /** Goes to today, or null while it shows. */
   goToday: (() => void) | null;
-  /** What every sheet takes, and what only a week's does. */
+  /** What every sheet takes, what only a week's does, and what a phone's week does. */
   ofSheet: Pick<WeekProps, "paper" | "carrying" | "openEvent" | "onOpenEvent">;
   ofWeek: Pick<WeekProps, "count" | "showsBefore" | "onShowBefore" | "scrolled">;
+  ofPhoneWeek: Pick<WeekProps, "showsBefore" | "onShowBefore" | "scrolled">;
   /** The event from another Google calendar whose card is open, by its place. */
   openEvent: string | null;
   closeEvent: () => void;
@@ -46,13 +55,10 @@ export type Calendar = {
 /** Follows what the calendar shows, and turns it to what's before and after. */
 export function useCalendar({
   isFew,
-  weekTurnsBy = daysInWeek,
   isPhone = false,
 }: {
   /** Whether a week shows only a few of its days. */
   isFew: boolean;
-  /** How many days a week turns by. */
-  weekTurnsBy?: number;
   /** Whether it fills a phone, where something held at the screen's edge goes on past it. */
   isPhone?: boolean;
 }): Calendar {
@@ -73,10 +79,25 @@ export function useCalendar({
   const count = isFew ? fewDays : daysInWeek;
   const turned = useCallback(
     (sheet: string, by: number) =>
-      isWeek ? addDays(sheet, weekTurnsBy * by) : addMonths(sheet, by),
-    [isWeek, weekTurnsBy],
+      isWeek ? addDays(sheet, daysInWeek * by) : addMonths(sheet, by),
+    [isWeek],
   );
+  const middleOf = (sheet: string) => (isWeek ? addDays(sheet, Math.floor(count / 2)) : sheet);
+  const goesByDays = isPhone && isWeek;
+  const { width } = useWindowDimensions();
+  const stepping = useSteps(
+    placeOfDay(first),
+    (place) => {
+      const settled = dayAt(place);
+      showCalendarAt(middleOf(settled), today, settled);
+    },
+    { wide: dayWide(useDesign(), width, fewDays), most: fewDays },
+  );
+  const [goingTo] = useState(() => new Store<string | null>(null));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it got there once another one shows.
+  useLayoutEffect(() => goingTo.set(null), [goingTo, at]);
   const goesToday = useRef(false);
+  const nextOf = (by: number) => (goesToday.current ? today : turned(isWeek ? day : at, by));
   const show = (to: string, by: number) => {
     showCalendarAt(to, today, isWeek && isFew ? turned(first, by) : null);
     const opened = lastOf(places.place.get().trail).id;
@@ -85,15 +106,22 @@ export function useCalendar({
   const turning = useTurning(
     at,
     (by) => {
-      const next = goesToday.current ? today : turned(isWeek ? day : at, by);
+      const next = nextOf(by);
       goesToday.current = false;
       show(!isWeek && next === firstOf(today) ? today : next, by);
     },
-    { byTouch: isWeek || !isPhone },
+    {
+      byTouch: isWeek || !isPhone,
+      onTurning: (by) => {
+        if (!isWeek) goingTo.set(firstOf(nextOf(by)));
+      },
+    },
   );
+  const moving = goesByDays ? stepping : turning;
   const hasToday = (sheet: string) =>
     isWeek ? sheet <= today && today < addDays(sheet, count) : sheet === firstOf(today);
   const goToday = () => {
+    if (goesByDays) return stepping.steps.goTo(placeOfDay(today) - Math.floor(fewDays / 2));
     const by = [-1, 1].find((each) => hasToday(turned(at, each)));
     goesToday.current = by !== undefined;
     if (by) turning.turn(by);
@@ -101,7 +129,7 @@ export function useCalendar({
   };
   const turn = (by: number) => {
     editor.stop();
-    turning.turn(by);
+    moving.turn(by);
   };
   const paper = useMemo(
     () => new Paper("calendar", "calendar", { day: today, around: shows }),
@@ -109,9 +137,9 @@ export function useCalendar({
   );
   useEffect(() => () => editor.left(paper), [editor, paper]);
   useFollowsNamed(paper, today);
-  const carrying = useCarrying(paper, turning.view, {
-    lifted: turning.drop,
-    ...(isPhone ? { turn: turning.turn } : {}),
+  const carrying = useCarrying(paper, moving.view, {
+    lifted: moving.drop,
+    ...(isPhone ? { turn: moving.turn } : {}),
   });
   const [showsBefore, setShowsBefore] = useState(false);
   const showBefore = useCallback(() => setShowsBefore(true), []);
@@ -124,12 +152,15 @@ export function useCalendar({
     isWeek,
     at,
     sheets: useAround(at, turned),
-    middleOf: (sheet: string) => (isWeek ? addDays(sheet, Math.floor(count / 2)) : sheet),
+    middleOf,
     turning,
+    goingTo,
+    stepping,
     turn,
     goToday: hasToday(at) ? null : goToday,
     ofSheet: { paper, carrying, openEvent, onOpenEvent: toggleEvent },
     ofWeek: { count, showsBefore, onShowBefore: showBefore, scrolled },
+    ofPhoneWeek: { showsBefore, onShowBefore: showBefore, scrolled },
     openEvent,
     closeEvent: () => setOpenEvent(null),
   };

@@ -1,6 +1,6 @@
 import { usualLength } from "@foyer/shared";
-import { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { memo, type Ref } from "react";
+import { type HostInstance, Pressable, StyleSheet, View } from "react-native";
 import type { Hue } from "../design/colours";
 import { stylesFrom, useDesign } from "../design/design";
 import { OutsideArrow } from "../design/marks";
@@ -34,6 +34,10 @@ type BarProps = {
   count: number;
   top: number;
   height: number;
+  /** Whether the day it starts is in sight, for it to say when. */
+  showsStart?: boolean;
+  /** The `ref` of what it says. */
+  words?: Ref<HostInstance>;
 };
 
 /** Something that lasts several days, as a bar across them. A tap opens its page, or for an event
@@ -78,7 +82,7 @@ function OwnBar({
   const on = useOn({ paper, id, isTitle: false });
   const isNamed = on !== null && editor.isAtHour(id);
   const isHeld = useRead(heldOnDays, (held) => held?.thing?.place === place && isOverDays(held));
-  const { lane } = at;
+  const { lane, showsStart = !lane.goesOn.before } = at;
   const { own, block, blockEdge, toCome } = colours.hues[hue];
   const hasEnd = !isToCome && !lane.goesOn.after && !isNamed;
   const open = () => openPage(id, "listed", place);
@@ -117,34 +121,36 @@ function OwnBar({
           style={StyleSheet.absoluteFill}
         />
       )}
-      <View style={[styles.words, isNamed && styles.typed]}>
-        <Words
-          ref={parts.name}
-          kind="overDays"
-          tone={says === "" ? "faint" : isToCome || tickedBy !== null ? "label" : "ink"}
-          numberOfLines={1}
-          style={tickedBy !== null && styles.done}
-        >
-          {says || (isNamed ? "What is it?" : "No name")}
-        </Words>
-        {isNamed ? (
-          <TypingField
-            at={{ paper, id, parentId, isTitle: false }}
-            shown={says}
+      <View ref={at.words ?? null} style={styles.inside}>
+        <View style={[styles.words, isNamed && styles.typed]}>
+          <Words
+            ref={parts.name}
             kind="overDays"
-            label="Name"
-          />
+            tone={says === "" ? "faint" : isToCome || tickedBy !== null ? "label" : "ink"}
+            numberOfLines={1}
+            style={tickedBy !== null && styles.done}
+          >
+            {says || (isNamed ? "What is it?" : "No name")}
+          </Words>
+          {isNamed ? (
+            <TypingField
+              at={{ paper, id, parentId, isTitle: false }}
+              shown={says}
+              kind="overDays"
+              label="Name"
+            />
+          ) : null}
+        </View>
+        {isHeld ? (
+          <Words kind="hours" numberOfLines={1} style={styles.starts}>
+            {dayInWeek(long.last)}
+          </Words>
+        ) : starts && showsStart && !isNamed ? (
+          <Words kind="hours" numberOfLines={1} style={styles.starts}>
+            {starts}
+          </Words>
         ) : null}
       </View>
-      {isHeld ? (
-        <Words kind="hours" numberOfLines={1} style={styles.starts}>
-          {dayInWeek(long.last)}
-        </Words>
-      ) : starts && !lane.goesOn.before && !isNamed ? (
-        <Words kind="hours" numberOfLines={1} style={styles.starts}>
-          {starts}
-        </Words>
-      ) : null}
       {hasEnd ? <View aria-hidden style={styles.end} /> : null}
     </View>
   );
@@ -156,6 +162,7 @@ function EventBar({
   onOpen,
   ...at
 }: BarProps & { long: EventLongFacts; isOpen: boolean; onOpen: (place: string) => void }) {
+  const { showsStart = !at.lane.goesOn.before } = at;
   const styles = useStyles();
   return (
     <Pressable
@@ -166,13 +173,15 @@ function EventBar({
       style={[useBarStyle(at, true), isOpen && [styles.open, styles.openElsewhere]]}
     >
       <Hatching />
-      <OutsideArrow tone="label" />
-      <Words kind="onlyShown" numberOfLines={1} style={styles.elsewhere}>
-        {name || "No name"}
-      </Words>
-      <Words kind="hours" tone="label" numberOfLines={1} style={styles.starts}>
-        {[at.lane.goesOn.before ? "" : starts, from].filter(Boolean).join(" · ")}
-      </Words>
+      <View ref={at.words ?? null} style={styles.inside}>
+        <OutsideArrow tone="label" />
+        <Words kind="onlyShown" numberOfLines={1} style={styles.elsewhere}>
+          {name || "No name"}
+        </Words>
+        <Words kind="hours" tone="label" numberOfLines={1} style={styles.starts}>
+          {[showsStart ? starts : "", from].filter(Boolean).join(" · ")}
+        </Words>
+      </View>
     </Pressable>
   );
 }
@@ -200,7 +209,8 @@ function NewBar({ long: { hue, last }, ...at }: BarProps & { long: NewLong }) {
   );
 }
 
-const fromEnds = 3;
+/** How far a bar starts and ends from the edges of its days, in points at the usual size of text. */
+export const fromEnds = 3;
 const endWide = 11;
 const endForFinger = 18;
 
@@ -248,6 +258,14 @@ const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   held: {
     zIndex: 1,
     boxShadow: `0 ${grow(8)}px ${grow(16)}px ${grow(-6)}px ${colours.heldShadow}`,
+  },
+  inside: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.close,
+    pointerEvents: "box-none",
   },
   words: { flexShrink: 1, minWidth: 0, pointerEvents: "none" },
   typed: { flex: 1, userSelect: "auto", pointerEvents: "auto" },

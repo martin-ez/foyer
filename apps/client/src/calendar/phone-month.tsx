@@ -20,7 +20,23 @@ const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
 const largeText = 1.2;
 
-/** A month that fills a phone's screen, with what's on each of its days. A tap on a day opens it. */
+/** The first letters of the weekdays, above each of the days of a phone's month. */
+export function Weekdays() {
+  const styles = useStyles();
+  return (
+    <View aria-hidden style={styles.weekdays}>
+      {weekdays.map((name, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: weekdays never move.
+        <Words key={index} kind="fieldName" style={styles.weekday}>
+          {name}
+        </Words>
+      ))}
+    </View>
+  );
+}
+
+/** A month that fills a phone's screen under the `Weekdays`, with what's on each of its days. A tap on
+ *  a day opens it. */
 export const PhoneMonth = memo(function PhoneMonth({
   month,
   isShown,
@@ -29,7 +45,7 @@ export const PhoneMonth = memo(function PhoneMonth({
   month: string;
   /** Whether it's the month shown, rather than one beside it. */
   isShown: boolean;
-  /** How much room there is between the title and it. */
+  /** How much room there is between the title and the weekdays. */
   underTitle: number;
 }) {
   const clock = useClock();
@@ -47,14 +63,6 @@ export const PhoneMonth = memo(function PhoneMonth({
   const tall = Math.max(grow(shortestWeek), Math.floor(room / weeks.length));
   return (
     <View style={styles.month}>
-      <View aria-hidden style={styles.weekdays}>
-        {weekdays.map((name, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: weekdays never move.
-          <Words key={index} kind="fieldName" style={styles.weekday}>
-            {name}
-          </Words>
-        ))}
-      </View>
       {weeks.slice(0, drawn).map((week) => (
         <Week
           key={week.days[0]?.day}
@@ -250,11 +258,15 @@ const countTall = 16;
 
 const useStyles = stylesFrom(({ colours, grow, lines, radii, spacing }) => ({
   month: {
-    marginTop: -grow(aboveWeekdays),
     marginHorizontal: spacing.close,
     marginBottom: grow(underMonth) - spacing.pageEnd,
   },
-  weekdays: { flexDirection: "row", height: grow(weekdaysTall) },
+  weekdays: {
+    flexDirection: "row",
+    height: grow(weekdaysTall),
+    marginTop: -grow(aboveWeekdays),
+    marginHorizontal: spacing.close,
+  },
   weekday: { flex: 1, textAlign: "center" },
   week: { flexDirection: "row" },
   day: { flex: 1, minWidth: 0, borderTopWidth: lines.hair, borderTopColor: colours.rule },

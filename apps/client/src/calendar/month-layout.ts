@@ -11,6 +11,8 @@ export function weeksOf(month: string): string[][] {
   return weeks;
 }
 
+type Days = Pick<DatedItem, "first" | "last">;
+
 /** Where a bar lies among the days of a week: the first and the last it's over, counted from 0, and
  *  how many bars are above it. It `goesOn` before or after when the week doesn't have all of it. */
 export type Lane = {
@@ -22,30 +24,34 @@ export type Lane = {
 
 /** The bars of `dates` that last several days in a week, or in fewer days, each as high as the ones
  *  before it let it, the first to start on top, and the longest of those. Those on the same days are
- *  as `dates` has them. */
-export function lanesIn<Dated extends Pick<DatedItem, "first" | "last">>(
+ *  as `dates` has them. When only some of the days are `inSight`, the bars over those go first. */
+export function lanesIn<Dated extends Days>(
   week: readonly string[],
   dates: readonly Dated[],
+  inSight: readonly string[] = week,
 ): (Lane & { date: Dated })[] {
   const [monday = "", sunday = ""] = [week[0], week.at(-1)];
+  const isOver = ({ first, last }: Dated, days: readonly string[]) =>
+    first <= (days.at(-1) ?? "") && last >= (days[0] ?? "");
   const lasting = dates
-    .filter(({ first, last }) => first <= sunday && last >= monday)
+    .filter((date) => isOver(date, week))
     .sort((one, other) => compare(one.first, other.first) || compare(other.last, one.last));
-  const ends: number[] = [];
-  return lasting.map((date) => {
-    const from = Math.max(0, week.indexOf(date.first));
-    const to = date.last > sunday ? week.length - 1 : week.indexOf(date.last);
-    const free = ends.findIndex((end) => end < from);
-    const lane = free < 0 ? ends.length : free;
-    ends[lane] = to;
-    return {
-      date,
-      from,
-      to,
-      lane,
-      goesOn: { before: date.first < monday, after: date.last > sunday },
-    };
-  });
+  const isSeen = (date: Dated) => isOver(date, inSight);
+  const lanes: Dated[][] = [];
+  const laneOf = new Map<Dated, number>();
+  for (const date of [...lasting.filter(isSeen), ...lasting.filter((each) => !isSeen(each))]) {
+    const free = lanes.findIndex((lane) => lane.every((other) => !isTogether(date, other)));
+    const lane = free < 0 ? lanes.length : free;
+    lanes[lane] = [...(lanes[lane] ?? []), date];
+    laneOf.set(date, lane);
+  }
+  return lasting.map((date) => ({
+    date,
+    from: Math.max(0, week.indexOf(date.first)),
+    to: date.last > sunday ? week.length - 1 : week.indexOf(date.last),
+    lane: laneOf.get(date) ?? 0,
+    goesOn: { before: date.first < monday, after: date.last > sunday },
+  }));
 }
 
 /** How many lanes of bars reach over a day of a week, counted from 0. */
@@ -65,6 +71,10 @@ export function namesThatFit(count: number, room: number): number {
 /** Orders what's at an hour of the same day by when it starts. */
 export function byTime(one: Pick<DatedItem, "shown">, other: Pick<DatedItem, "shown">): number {
   return compare(timeOf(one.shown.starts), timeOf(other.shown.starts));
+}
+
+function isTogether(one: Days, other: Days): boolean {
+  return one.first <= other.last && other.first <= one.last;
 }
 
 function compare(one: string, other: string): number {

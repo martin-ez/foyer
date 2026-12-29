@@ -237,6 +237,8 @@ export type Finger = {
   down(x: number, y: number): Promise<void>;
   /** Moves in as many steps as a slow finger would, and rests at the end. */
   slideTo(x: number, y: number): Promise<void>;
+  /** Moves there quickly, without a rest at the end. */
+  flickTo(x: number, y: number): Promise<void>;
   moveTo(x: number, y: number): Promise<void>;
   up(): Promise<void>;
 };
@@ -264,6 +266,13 @@ export async function fingerOn(page: Page): Promise<Finger> {
       }
       await page.waitForTimeout(150);
       await touch("touchMove", x, y);
+    },
+    async flickTo(x, y) {
+      const from = at;
+      for (const part of [0.25, 0.5, 0.75, 1]) {
+        await touch("touchMove", from.x + (x - from.x) * part, from.y + (y - from.y) * part);
+        await page.waitForTimeout(10);
+      }
     },
   };
 }

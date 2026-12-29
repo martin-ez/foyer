@@ -82,74 +82,102 @@ export function TurningPage({
   );
 }
 
-/** What turns to the side: the sheet `at` that's shown, and those beside it, which `children` draws.
- *  Sheets that aren't `isStill` are as tall as what's on them, and scroll with the page. */
-export function Sheets({
-  turning,
-  ids,
-  at,
-  over,
-  isStill = false,
-  apart = null,
-  children,
-}: {
+type SheetsProps = {
   turning: Turning;
   /** The sheets drawn, in order. */
   ids: readonly string[];
   at: string;
-  over?: ReactNode;
   isStill?: boolean;
   /** What each of them needs to keep a place of its own down the page. */
   apart?: SheetsApart | null;
   children: (id: string, isShown: boolean) => ReactNode;
-}) {
+};
+
+/** What turns to the side: the sheet `at` that's shown, and those beside it, which `children` draws.
+ *  Sheets that aren't `isStill` are as tall as what's on them, and scroll with the page. */
+export function Sheets({ over, ...sheets }: SheetsProps & { over?: ReactNode }) {
+  const { turning, isStill = false, apart } = sheets;
   const styles = useStyles();
-  const grows = isStill ? styles.still : styles.window;
-  const shownAt = ids.indexOf(at);
   return (
-    <View ref={turning.follow} {...turning.swipes} style={[grows, sidesClipped, scrollsDown]}>
+    <Swiped turning={turning} isStill={isStill}>
       {apart ? (
         <View ref={apart.over} style={styles.over}>
           {over}
         </View>
       ) : null}
-      <MovedView motion={turning.shift.motion} look={turning.shift.look} style={grows}>
-        {ids.map((id, index) => {
-          const isShown = id === at;
-          const sheet = <SheetParts isShown={isShown}>{children(id, isShown)}</SheetParts>;
-          return (
-            <View
-              key={id}
-              {...inertWhen(!isShown)}
-              aria-hidden={!isShown}
-              style={[
-                grows,
-                !isShown && [
-                  StyleSheet.absoluteFill,
-                  index < shownAt ? styles.before : styles.after,
-                  apart && [styles.wholePage, clipped],
-                ],
-              ]}
-            >
-              {apart ? (
-                <View
-                  ref={(view) => {
-                    if (view) apart.sheets.set(id, elementOf(view));
-                    else apart.sheets.delete(id);
-                  }}
-                  style={isShown && grows}
-                >
-                  {sheet}
-                </View>
-              ) : (
-                sheet
-              )}
-            </View>
-          );
-        })}
-      </MovedView>
+      <SheetsInRow {...sheets} />
       {apart ? null : over}
+    </Swiped>
+  );
+}
+
+/** What a swipe moves something on, with what stays there as it moves. */
+export function Swiped({
+  turning: { follow, swipes },
+  isStill = false,
+  children,
+}: {
+  turning: Pick<Turning, "follow" | "swipes">;
+  isStill?: boolean;
+  children: ReactNode;
+}) {
+  const styles = useStyles();
+  const grows = isStill ? styles.still : styles.window;
+  return (
+    <View ref={follow} {...swipes} style={[grows, sidesClipped, scrollsDown]}>
+      {children}
     </View>
+  );
+}
+
+/** The sheets of `Sheets` alone, for a page that has more in what's swiped. */
+export function SheetsInRow({
+  turning,
+  ids,
+  at,
+  isStill = false,
+  apart = null,
+  children,
+}: SheetsProps) {
+  const styles = useStyles();
+  const grows = isStill ? styles.still : styles.window;
+  const shownAt = ids.indexOf(at);
+  return (
+    <MovedView motion={turning.shift.motion} look={turning.shift.look} style={grows}>
+      {ids.map((id, index) => {
+        const isShown = id === at;
+        const sheet = <SheetParts isShown={isShown}>{children(id, isShown)}</SheetParts>;
+        return (
+          <View
+            key={id}
+            {...inertWhen(!isShown)}
+            aria-hidden={!isShown}
+            style={[
+              grows,
+              !isShown && [
+                StyleSheet.absoluteFill,
+                index < shownAt ? styles.before : styles.after,
+                apart && [styles.wholePage, clipped],
+              ],
+            ]}
+          >
+            {apart ? (
+              <View
+                ref={(view) => {
+                  if (view) apart.sheets.set(id, elementOf(view));
+                  else apart.sheets.delete(id);
+                }}
+                style={isShown && grows}
+              >
+                {sheet}
+              </View>
+            ) : (
+              sheet
+            )}
+          </View>
+        );
+      })}
+    </MovedView>
   );
 }
 
@@ -160,7 +188,8 @@ function SheetParts({ isShown, children }: { isShown: boolean; children: ReactNo
   return <PagePartsContext value={isShown ? ofPage : own}>{children}</PagePartsContext>;
 }
 
-function Rest({ isStill, children }: { isStill: boolean; children: ReactNode }) {
+/** What's on a page under its title, which fades in as the page opens. */
+export function Rest({ isStill, children }: { isStill: boolean; children: ReactNode }) {
   const fading = useFading();
   const styles = useStyles();
   return (
