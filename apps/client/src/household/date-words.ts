@@ -30,6 +30,11 @@ export function dayWords(day: string, today: string): string {
   return `${weekdayOf(day)} ${dateWords(day, today)}`;
 }
 
+/** A day with its weekday in short, such as "Mon 21 Dec", also when it's today. */
+export function weekdayAndDate(day: string): string {
+  return `${weekdayOf(day)} ${shortDay(day)}`;
+}
+
 /** A day as a date alone, such as "26 Dec", with its year when it's far from today. */
 export function dateWords(day: string, today: string): string {
   return `${shortDay(day)}${yearIfFar(day, today)}`;

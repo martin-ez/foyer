@@ -5,7 +5,7 @@ const looksEvery = 10_000;
 
 /** How many minutes of the day have gone by here, following the clock. */
 export function useMinuteOfDay(): number {
-  return useSyncExternalStore(follow, look);
+  return useSyncExternalStore(follow, minuteOfDay);
 }
 
 function follow(changed: () => void): () => void {
@@ -17,7 +17,8 @@ function follow(changed: () => void): () => void {
   };
 }
 
-function look(): number {
+/** How many minutes of the day have gone by here. */
+export function minuteOfDay(): number {
   const now = new Date();
   return now.getHours() * 60 + now.getMinutes();
 }

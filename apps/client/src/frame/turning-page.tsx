@@ -3,17 +3,17 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { PictureButton } from "../design/button";
 import type { Hue } from "../design/colours";
 import { stylesFrom } from "../design/design";
-import { MovedView } from "../design/moved-view";
+import { elementOf, MovedView } from "../design/moved-view";
 import { PlacePaint } from "../design/paint";
 import { Picture } from "../design/picture";
 import type { Turning } from "../design/turning";
-import { inertWhen, scrollsDown, sidesClipped } from "../design/views";
+import { clipped, inertWhen, scrollsDown, sidesClipped } from "../design/views";
 import { Words } from "../design/words";
 import { Page, PlaceTitle } from "./paper-page";
 import { emptyParts, PagePartsContext, useFading } from "./parts";
+import { type OpensAt, type SheetsApart, useSheetsApart } from "./sheets-apart";
 
-/** One of the sheets a page turns between, such as a month: its title, and what's beside that. Their
- *  ids sort as the sheets do. */
+/** One of the sheets a page turns between, such as a month: its title, and what's beside that. */
 export type Sheet = { id: string; name: string; beside?: string | undefined };
 
 /** The page of a place that turns to the side, as a month does into the next one. The title goes
@@ -29,6 +29,7 @@ export function TurningPage({
   underTitle = 0,
   isWhole = false,
   isStill = false,
+  opensAt,
   children,
 }: {
   seed: string;
@@ -47,9 +48,14 @@ export function TurningPage({
   isWhole?: boolean;
   /** Whether its sheets are as tall as the screen, for what's on them to scroll by itself. */
   isStill?: boolean;
+  /** How far down the page each sheet opens, in points, when they don't all lie as far down as the
+   *  page is. */
+  opensAt?: OpensAt;
   children: (id: string, isShown: boolean) => ReactNode;
 }) {
   const shown = sheets.find(({ id }) => id === at);
+  const ids = sheets.map(({ id }) => id);
+  const apart = useSheetsApart(turning, { at, ids, opensAt });
   const paint = { seed, hue };
   return (
     <Page
@@ -60,13 +66,7 @@ export function TurningPage({
       isWhole={isWhole}
       isStill={isStill}
     >
-      <Sheets
-        turning={turning}
-        ids={sheets.map(({ id }) => id)}
-        at={at}
-        over={over}
-        isStill={isStill}
-      >
+      <Sheets turning={turning} ids={ids} at={at} over={over} isStill={isStill} apart={apart}>
         {(id, isShown) => {
           const { name = "", beside } = sheets.find((sheet) => sheet.id === id) ?? {};
           return (
@@ -90,6 +90,7 @@ export function Sheets({
   at,
   over,
   isStill = false,
+  apart = null,
   children,
 }: {
   turning: Turning;
@@ -98,28 +99,56 @@ export function Sheets({
   at: string;
   over?: ReactNode;
   isStill?: boolean;
+  /** What each of them needs to keep a place of its own down the page. */
+  apart?: SheetsApart | null;
   children: (id: string, isShown: boolean) => ReactNode;
 }) {
   const styles = useStyles();
   const grows = isStill ? styles.still : styles.window;
+  const shownAt = ids.indexOf(at);
   return (
     <View ref={turning.follow} {...turning.swipes} style={[grows, sidesClipped, scrollsDown]}>
+      {apart ? (
+        <View ref={apart.over} style={styles.over}>
+          {over}
+        </View>
+      ) : null}
       <MovedView motion={turning.shift.motion} look={turning.shift.look} style={grows}>
-        {ids.map((id) => (
-          <View
-            key={id}
-            {...inertWhen(id !== at)}
-            aria-hidden={id !== at}
-            style={[
-              grows,
-              id !== at && [StyleSheet.absoluteFill, id < at ? styles.before : styles.after],
-            ]}
-          >
-            <SheetParts isShown={id === at}>{children(id, id === at)}</SheetParts>
-          </View>
-        ))}
+        {ids.map((id, index) => {
+          const isShown = id === at;
+          const sheet = <SheetParts isShown={isShown}>{children(id, isShown)}</SheetParts>;
+          return (
+            <View
+              key={id}
+              {...inertWhen(!isShown)}
+              aria-hidden={!isShown}
+              style={[
+                grows,
+                !isShown && [
+                  StyleSheet.absoluteFill,
+                  index < shownAt ? styles.before : styles.after,
+                  apart && [styles.wholePage, clipped],
+                ],
+              ]}
+            >
+              {apart ? (
+                <View
+                  ref={(view) => {
+                    if (view) apart.sheets.set(id, elementOf(view));
+                    else apart.sheets.delete(id);
+                  }}
+                  style={isShown && grows}
+                >
+                  {sheet}
+                </View>
+              ) : (
+                sheet
+              )}
+            </View>
+          );
+        })}
       </MovedView>
-      {over}
+      {apart ? null : over}
     </View>
   );
 }
@@ -184,11 +213,17 @@ export function TurnButtons({
   );
 }
 
-const useStyles = stylesFrom(({ grow, sizes, spacing }) => ({
+const useStyles = stylesFrom(({ edges, grow, sizes, spacing }) => ({
   window: { flexGrow: 1 },
   still: { flex: 1, minHeight: 0 },
   before: { left: "-100%", right: "100%" },
   after: { left: "100%", right: "-100%" },
+  wholePage: {
+    top: -(edges.top + sizes.bar + sizes.underBar),
+    paddingTop: edges.top + sizes.bar + sizes.underBar,
+    bottom: -(edges.bottom + spacing.pageEnd),
+  },
+  over: { ...StyleSheet.absoluteFill, zIndex: 1, pointerEvents: "box-none" },
   buttons: { flexDirection: "row", alignItems: "center", marginRight: grow(-4) },
   today: { height: sizes.touch, justifyContent: "center", paddingHorizontal: spacing.beside },
   arrow: { minWidth: grow(40) },

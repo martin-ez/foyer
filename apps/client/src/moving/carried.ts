@@ -1,11 +1,12 @@
 import { Dimensions } from "react-native";
-import { placeAt } from "../calendar/day-grounds";
+import { type Box, boxOf, isIn, placeAt } from "../calendar/day-grounds";
+import { tapFinger } from "../design/haptics";
 import { clearOfSides } from "../frame/clear-of-sides";
 import { spotOf } from "../frame/drop-spots";
 import { elementUnder } from "../frame/page-pointers";
 import { cardHeight } from "./card-height";
 import type { HoldHost } from "./hold";
-import type { Over } from "./holding";
+import type { Opener, Over } from "./holding";
 import { type PageRows, placeUnder } from "./place-under";
 
 /** A point of the window. */
@@ -22,12 +23,30 @@ export type Carried = {
 const leans = -1.2;
 
 const onPage = { above: 62, left: -20, right: 46, follows: 0.6, inside: 34, clear: 66, edge: 70 };
+const aroundOpener = { sides: 12, above: 16, below: 12 };
 
-/** Rows carried over the one page of a phone, with the spaces along the bottom. */
+/** Rows carried over the one page of a phone, with the spaces along the bottom, or over the hours
+ *  that open in place of its list. */
 export function carriedOnPage(host: HoldHost, from: Point): Carried {
-  const { holding, scale, top, parts } = host;
-  const { views } = holding;
+  const { holding, scale, top, parts, hours } = host;
+  const { views, isOnHours } = holding;
   const spacesTop = () => windowHeight() - (views.spaces?.offsetHeight ?? 0);
+  const opens: Opener = {
+    open: () => {
+      tapFinger();
+      hours?.open();
+    },
+  };
+  let opener: Box | null = null;
+  const isAtOpener = (point: Point): boolean => {
+    if (!isOnHours.get()) {
+      const element = hours?.opener();
+      opener = element ? around(boxOf(element), scale) : null;
+    }
+    if (opener && isIn(opener, point)) return true;
+    opener = null;
+    return false;
+  };
   return {
     placeCard: (card, { x, y }) => {
       const wereInside = holding.held.get()?.wereInside ?? false;
@@ -36,17 +55,35 @@ export function carriedOnPage(host: HoldHost, from: Point): Carried {
       const down = Math.min(y - onPage.above * scale, spacesTop() - onPage.clear * scale);
       show(card, left, down);
     },
-    scrolls: ({ y }) => {
+    scrolls: (point) => {
+      if (isAtOpener(point)) return { page: parts.scroll, way: 0 };
+      const { y } = point;
       const [high, low] = [top + onPage.edge * scale, spacesTop() - onPage.edge * scale];
       return { page: parts.scroll, way: y < high ? -1 : y > low && y < spacesTop() ? 1 : 0 };
     },
     over: (point) => {
+      if (isAtOpener(point)) return isOnHours.get() ? null : { opens };
+      if (isOnHours.get()) {
+        const place = point.y < top ? null : hours?.placeAt(point);
+        const on = place ? holding.goesOn(place) : null;
+        return on && { on };
+      }
       if (point.y > spacesTop()) return spaceUnder(views.tiles, point);
       const held = holding.held.get();
       if (!held || !holding.canLandOn(host.paper)) return null;
       const place = placeUnder(host, held, { y: point.y, across: point.x - from.x });
       return place && { paper: host.paper, place };
     },
+  };
+}
+
+function around({ left, right, top, bottom }: Box, scale: number): Box {
+  const { sides, above, below } = aroundOpener;
+  return {
+    left: left - sides * scale,
+    right: right + sides * scale,
+    top: top - above * scale,
+    bottom: bottom + below * scale,
   };
 }
 

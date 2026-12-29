@@ -8,7 +8,7 @@ import { useHousehold } from "../household/household-context";
 import { useEditor } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { followDrops } from "./drops";
-import { followHolds } from "./hold";
+import { followHolds, type HoursForList } from "./hold";
 import { useHolding } from "./holding-context";
 import type { PageRows } from "./place-under";
 import { useSorting } from "./sorting-context";
@@ -19,8 +19,8 @@ export const heldNotPicked = { userSelect: "none", WebkitTouchCallout: "none" } 
 
 /** Lets someone take hold of the rows of a page while nothing else is open: a row they rest on
  *  lifts, and letting go of it where it is chooses it. Pictures dragged from outside Foyer drop
- *  between them. */
-export function useHolds(paper: Paper, parts: PageParts) {
+ *  between them. A list whose `hours` can show in its place has its rows go there too. */
+export function useHolds(paper: Paper, parts: PageParts, hours: HoursForList | null = null) {
   const holding = useHolding();
   const editor = useEditor();
   const household = useHousehold();
@@ -44,15 +44,18 @@ export function useHolds(paper: Paper, parts: PageParts) {
         return rows.findLast(({ id }) => !isHeld(id))?.id ?? null;
       },
     };
+    const isInSight = () => hours?.areShown() !== true;
     const stops = [
       followHolds({
         ...page,
         holding,
         top,
         isBeside,
-        canTake: () => question.get() === null && sorting.lit.get() === null,
+        hours,
+        canTake: () => isInSight() && question.get() === null && sorting.lit.get() === null,
         stopTyping: () => editor.stop(),
         isFree: () =>
+          isInSight() &&
           editor.on.get() === null &&
           question.get() === null &&
           (holding.chosen.get() !== null || openThings.open.get().length === 0),
@@ -64,5 +67,5 @@ export function useHolds(paper: Paper, parts: PageParts) {
     return () => {
       for (const stop of stops) stop();
     };
-  }, [paper, parts, holding, sorting, editor, household, scale, top, isBeside]);
+  }, [paper, parts, hours, holding, sorting, editor, household, scale, top, isBeside]);
 }

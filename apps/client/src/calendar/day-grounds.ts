@@ -1,7 +1,8 @@
 import type { Point } from "./grip";
 import type { DayPlace } from "./held-on-days";
 
-type HoursGround = {
+/** The hours of a day on the screen. */
+export type HoursGround = {
   over: "hours";
   day: string;
   element: HTMLElement;
@@ -43,10 +44,16 @@ export function placeAt(point: Point, isNear = false): DayPlace | null {
   const { ground, far } = found;
   const box = inSight(ground);
   if (!isNear && (far > 0 || point.y < box.top || point.y > box.bottom)) return null;
-  const y = Math.min(box.bottom, Math.max(box.top, point.y));
-  const { top } = ground.element.getBoundingClientRect();
-  const at = ((y - top) / ground.hourTall + ground.firstHour) * 60;
-  return { over: "hours", day: ground.day, at: Math.min(lastMinute, Math.max(0, at)) };
+  return hourAt(ground, Math.min(box.bottom, Math.max(box.top, point.y)));
+}
+
+/** The place of the hours of a day that's this far down the window. */
+export function hourAt(
+  { day, element, firstHour, hourTall }: Omit<HoursGround, "over" | "scroll">,
+  y: number,
+): DayPlace {
+  const at = ((y - element.getBoundingClientRect().top) / hourTall + firstHour) * 60;
+  return { over: "hours", day, at: Math.min(lastMinute, Math.max(0, at)) };
 }
 
 /** Scrolls the hours under a point near their ends, once it's gone that way `from` where it was. */
@@ -59,13 +66,16 @@ export function scrollHours(point: Point, from: Point) {
   else if (point.y > bottom - nearEnds && point.y > from.y) scroll.scrollTop += scrollsBy;
 }
 
-type Box = { left: number; right: number; top: number; bottom: number };
+/** A part of the window. */
+export type Box = { left: number; right: number; top: number; bottom: number };
 
-function boxOf(element: HTMLElement): Box {
+/** Where an element is in the window. */
+export function boxOf(element: HTMLElement): Box {
   return element.getBoundingClientRect();
 }
 
-function isIn({ left, right, top, bottom }: Box, { x, y }: Point): boolean {
+/** Whether a point is in a part of the window. */
+export function isIn({ left, right, top, bottom }: Box, { x, y }: Point): boolean {
   return left <= x && x <= right && top <= y && y <= bottom;
 }
 

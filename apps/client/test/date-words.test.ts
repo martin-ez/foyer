@@ -20,6 +20,7 @@ import {
   movedWords,
   shortWhenWords,
   timeWords,
+  weekdayAndDate,
   whenInSentence,
   whenWords,
 } from "../src/household/date-words";
@@ -55,6 +56,10 @@ describe("a day in words", () => {
 
   it("says a day among others near it", () => {
     expect(dayInWeek("2026-12-25")).toBe("Fri 25");
+  });
+
+  it("says a weekday with its date in short", () => {
+    expect(weekdayAndDate("2026-09-21")).toBe("Mon 21 Sep");
   });
 
   it("says a date alone, with its year when it's far, or whenever it's another", () => {
