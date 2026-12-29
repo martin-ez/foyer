@@ -338,3 +338,63 @@ describe("rows chosen on a day's list and put on another day", () => {
     expect(holding.dating.get()).toBe(false);
   });
 });
+
+describe("a row of Today held over what opens its hours", () => {
+  const rests = 400;
+  const opener = () => {
+    const opens = { open: vi.fn() };
+    return { ...opens, over: { opens } };
+  };
+
+  it("opens them once it rests there, still held, and gets the hour it's let go at", () => {
+    const { over, open } = opener();
+    const bread = add("Bake bread", { when: on(today) });
+    holding.lift(list, bread);
+
+    holding.hover(over);
+    expect(open).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(rests);
+    expect(open).toHaveBeenCalledOnce();
+    expect(holding.held.get()?.id).toBe(bread);
+    expect(holding.isOnHours.get()).toBe(true);
+
+    holding.hover({ on: { over: "hours", day: today, at: 870 } });
+    holding.letGo(true);
+    expect(whenOf(bread)).toMatchObject(on(`${today}T14:30`, `${today}T15:30`));
+    expect(holding.isOnHours.get()).toBe(false);
+  });
+
+  it("doesn't when it only passes over it, or is let go there", () => {
+    const { over, open } = opener();
+    const bread = add("Bake bread", { when: on(today) });
+    holding.lift(list, bread);
+    holding.hover(over);
+    vi.advanceTimersByTime(rests / 4);
+    holding.hover(null);
+    vi.advanceTimersByTime(rests);
+
+    holding.hover(over);
+    holding.letGo(true);
+    vi.advanceTimersByTime(rests);
+
+    expect(open).not.toHaveBeenCalled();
+    expect(whenOf(bread)).toMatchObject(on(today));
+  });
+
+  it("changes nothing when it's let go beside the hours, and has nothing to say", () => {
+    const { over } = opener();
+    const { habits } = device.view;
+    const run = newId();
+    const value = { itemId: run, parentId: habits?.id ?? "", position: "a0", title: "Run" };
+    device.make(change({ case: "itemCreate", value: { ...value, task: true, when: on(today) } }));
+    holding.lift(list, run);
+    holding.hover(over);
+    vi.advanceTimersByTime(rests);
+
+    holding.letGo(true);
+
+    expect(whenOf(run)).toMatchObject(on(today));
+    expect(said()).toBeUndefined();
+    expect(holding.isOnHours.get()).toBe(false);
+  });
+});

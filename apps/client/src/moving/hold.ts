@@ -1,3 +1,4 @@
+import type { DayPlace } from "../calendar/held-on-days";
 import { tapFinger } from "../design/haptics";
 import { holdMoving } from "../design/stillness";
 import { fingerHolds, holdTakes, staysWithin } from "../frame/finger";
@@ -6,8 +7,19 @@ import { leaveTaps, takeFinger } from "../frame/taken-finger";
 import { usesMouse } from "../writing/desk";
 import { isDots } from "../writing/row-pieces";
 import { carriedAcross, carriedOnPage, type Point } from "./carried";
-import type { Holding } from "./holding";
+import type { Holding, Opener } from "./holding";
 import type { PageRows } from "./place-under";
+
+/** The hours that a phone shows in place of the list of the same day, once what's held rests on what
+ *  opens them. */
+export type HoursForList = Opener & {
+  /** Whether they show now, so that the rows of the list can't be held. */
+  areShown: () => boolean;
+  /** What opens them, on the screen. */
+  opener: () => HTMLElement | null;
+  /** The hour at a point of the window, or null where there's none. */
+  placeAt: (point: Point) => DayPlace | null;
+};
 
 /** What a hold needs of the page it's on, and of what shows over it while something is held. */
 export type HoldHost = PageRows & {
@@ -22,6 +34,8 @@ export type HoldHost = PageRows & {
   /** Whether the page is a column, so that what's held can go to the others and to what's beside
    *  them, and a mouse takes hold of rows by their dots alone. */
   isBeside: boolean;
+  /** The hours that show in place of its list, on a page that has them. */
+  hours: HoursForList | null;
 };
 
 const scrollsPerSecond = 360;

@@ -45,7 +45,7 @@ export class Holding implements Holds {
   /** How far from the top of what turns the held thing is, in points. */
   readonly top = new Motion(0);
   readonly #ground: () => Ground | null;
-  readonly #turn: (by: number) => void;
+  readonly #turn: ((by: number) => void) | null;
   readonly #lifted: () => void;
   readonly #dropped: (held: Held) => void;
   readonly #grip = new Grip();
@@ -57,8 +57,8 @@ export class Holding implements Holds {
     dropped,
   }: {
     ground: () => Ground | null;
-    /** Turns to the day after, or to the one before for -1. */
-    turn: (by: number) => void;
+    /** Turns to the day after, or to the one before for -1. Null where there's only one day. */
+    turn: ((by: number) => void) | null;
     lifted: () => void;
     dropped: (held: Held) => void;
   }) {
@@ -91,11 +91,11 @@ export class Holding implements Holds {
         const [ground, held] = [this.#ground(), this.held.get()];
         if (!ground || !held) return;
         scrollNear(ground, from.y, y);
-        const by = sized ? 0 : edges.past(x);
+        const by = sized || !this.#turn ? 0 : edges.past(x);
         this.#follow(ground, held, y, grab);
         if (by !== 0 && ground.day === held.day) {
           this.held.set({ ...(this.held.get() ?? held), day: addDays(held.day, by) });
-          this.#turn(by);
+          this.#turn?.(by);
         }
       },
       letGo: (dropped) => {
