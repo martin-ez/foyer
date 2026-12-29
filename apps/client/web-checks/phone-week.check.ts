@@ -91,6 +91,30 @@ test("a finger moves a phone's days by as many as it goes, and by three with a f
   await expectDays(page, [5, 6, 7].map(dayFromNow));
 });
 
+test("a tap right after a hard flick over a phone's calendar still counts", {
+  tag: onlyPhone,
+}, async ({ page }) => {
+  const { width = 0, height = 0 } = page.viewportSize() ?? {};
+  const finger = await fingerOn(page);
+  const flickThenTap = async (name: string) => {
+    await untilNothingMoves(page);
+    const { x, y } = await middleOf(page.getByRole("button", { name }));
+    await finger.down(width - 40, height / 2);
+    await finger.flickTo(40, height / 2);
+    await finger.up();
+    await page.touchscreen.tap(x, y);
+  };
+  await flickThenTap("The month after");
+  await expect(titleOf(page, monthFromNow(2))).toBeVisible();
+  await untilNothingMoves(page);
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(titleOf(page, today.month)).toBeVisible();
+
+  await show(page, "Week");
+  await flickThenTap("The days after");
+  await expectDays(page, [5, 6, 7].map(dayFromNow));
+});
+
 test("a swipe on a trackpad turns a narrow week by three days", { tag: onlyPhone }, async ({
   page,
 }) => {
