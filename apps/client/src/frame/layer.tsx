@@ -45,6 +45,14 @@ export const Layer = memo(
     const level = isWhole ? 0 : Math.min(levelAt(trail, index), deepest);
     useLayoutEffect(() => parts.opened.set(opened), [parts, opened]);
     useLayoutEffect(() => parts.inSight.set(seen), [parts, seen]);
+    const isColumn = box !== null;
+    useLayoutEffect(() => {
+      const { page } = parts;
+      if (!page || !isColumn) return;
+      const pressed = () => places.use(id);
+      page.addEventListener("pointerdown", pressed, true);
+      return () => page.removeEventListener("pointerdown", pressed, true);
+    }, [parts, isColumn, places, id]);
     const width = box?.width ?? 0;
     const column = useMemo(() => {
       if (width === 0) return null;
@@ -88,7 +96,6 @@ export const Layer = memo(
             : clipped,
           !seen && unseen,
         ]}
-        onPointerDownCapture={box ? () => places.use(id) : undefined}
         onFocus={box ? () => places.use(id) : undefined}
       >
         <View

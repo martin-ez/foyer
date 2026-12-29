@@ -32,6 +32,7 @@ The [README](README.md) has the commands to run, check and update the app. Run `
 - **What shared code asks of a browser** reaches the iPad through a few parts:
   - `src/ipad/elements.ts` gives the iPad's views what the shared code asks of a browser's elements: to use more of them, add it there.
   - Shared code reaches the window only through `wholePage()` from `frame/whole-page`, which is null on the iPad, and follows a finger across it with `followPointers` from `frame/page-pointers`.
+  - It hears a press before what's pressed does by listening on the element, with `capture`, never through `onPointerDownCapture` or `onClickCapture`: React Native for Web leaves both out without a word.
   - It hears the device lose its network and get it back through `followNetwork` from `frame/network`, never through the window's `online` and `offline`.
   - It hears a keyboard's keys through `followKeys` from `frame/page-keys`, never through the window. iPadOS only tells the app of the shortcuts in `ipad/shortcuts.ts`, so add there each one that shared code hears.
 - **On the iPad, what React draws and what's written on a view can show a frame apart.** Call `keepStill` from `design/still-screen` before a change that does both at once, such as the start of a move that also draws a page, or the iPad flashes.

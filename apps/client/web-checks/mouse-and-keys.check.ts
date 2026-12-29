@@ -217,6 +217,21 @@ test("the date's month still turns by a swipe, and not by a short drag, after it
   await expect(month).not.toHaveAccessibleName(name);
 });
 
+test("a swipe too short to turn the date's month picks no day", { tag: onlyWide }, async ({
+  page,
+}) => {
+  const { month, name } = await openMonthOfDate(page);
+  const { x = 0, y = 0, width = 0 } = (await month.boundingBox()) ?? {};
+  const finger = await fingerOn(page);
+  await finger.down(x + width / 2, y + 100);
+  await finger.moveTo(x + width / 2 + 6, y + 100);
+  await finger.moveTo(x + width / 2 + 12, y + 100);
+  await finger.up();
+  await untilNothingMoves(page);
+  await expect(month).toHaveAccessibleName(name);
+  await expect(month.getByRole("gridcell", { selected: true })).toHaveCount(0);
+});
+
 test("a trackpad's swipe turns the week either way, and the browser still scrolls its hours", {
   tag: onlyWide,
 }, async ({ page }) => {

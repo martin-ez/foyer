@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
-import { fingerHolds, swipeTakesHold } from "../frame/finger";
+import { fingerHolds, pressTakes, swipeTakesHold } from "../frame/finger";
 import { Store } from "../frame/store";
 import { useFingerOn } from "./finger-on";
 import { leftEdge } from "./left-edge";
@@ -84,7 +84,7 @@ export function useTurning(
     let going: number | null = null;
     let isLanding = false;
     const waiting: number[] = [];
-    let swiped = false;
+    let swipedAt = Number.NEGATIVE_INFINITY;
     const takeHold = () => {
       finger.landed();
       fingerHolds.set("sheet");
@@ -117,6 +117,7 @@ export function useTurning(
       const from = pull;
       pull = null;
       if (!from?.holds) return;
+      swipedAt = now;
       const moved = x - from.x;
       const isFlick =
         Math.abs(moved) > flick.points && Math.abs(moved) / (now - from.at) > flick.speed;
@@ -129,7 +130,6 @@ export function useTurning(
       ...takesFinger(() => pull?.holds === true),
       onPointerDown: ({ nativeEvent: { pageX, pointerType }, timeStamp }) => {
         if (pull?.holds) return;
-        swiped = false;
         const isElsewhere = pageX < leftEdge || !latest.current.canSwipe();
         const isMouse = latest.current.byTouch && pointerType === "mouse";
         pull =
@@ -146,7 +146,6 @@ export function useTurning(
         }
         if (!pull.holds) {
           pull.holds = true;
-          swiped = true;
           takeHold();
           land();
           if (view.current) elementOf(view.current).setPointerCapture(pointerId);
@@ -158,19 +157,23 @@ export function useTurning(
       },
       onPointerUp: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
       onPointerCancel: ({ timeStamp }) => letGo(pull?.last ?? 0, timeStamp),
-      onClickCapture: (event: { stopPropagation: () => void }) => {
-        if (swiped) event.stopPropagation();
-      },
     } as ViewProps;
+    const stopsPress = (event: Event) => {
+      if (event.timeStamp - swipedAt > pressTakes) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     const follow = followSwiped(view, (element) => {
       const look = () => setWidth(element.offsetWidth);
       look();
       const sizes = new ResizeObserver(look);
       sizes.observe(element);
       const stop = turnByTrackpad(element, turn, () => latest.current.byWheel);
+      element.addEventListener("click", stopsPress, true);
       return () => {
         sizes.disconnect();
         stop();
+        element.removeEventListener("click", stopsPress, true);
       };
     });
     const drop = () => {

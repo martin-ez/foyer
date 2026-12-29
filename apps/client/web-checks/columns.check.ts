@@ -95,6 +95,18 @@ test("a click with a mouse writes in a line and opens it beside, and Escape undo
   await expect.poll(() => columnsOf(page)).toEqual(["Garden"]);
 });
 
+test("something is added to the page pressed last, also where there's nothing to press", {
+  tag: onlyWide,
+}, async ({ page }) => {
+  await goTo(page, "Christmas");
+  await openFrom(page, "Christmas", "Dinner menu");
+  const { x = 0, y = 0, width = 0 } = (await pageOf(page, "Christmas").boundingBox()) ?? {};
+  await page.touchscreen.tap(x + width / 2, y + 26);
+  await page.getByRole("button", { name: "Add something" }).tap();
+  const field = pageOf(page, "Christmas").getByRole("textbox").and(page.locator(":focus"));
+  await expect(field).toBeVisible();
+});
+
 test("a message on the page beside leaves the line someone types where it is", {
   tag: onlyWide,
 }, async ({ page }) => {
