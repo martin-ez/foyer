@@ -65,10 +65,23 @@ test("goes from the month to three days, and turns them", async ({ page, measure
     },
     act: async () => {
       await finger.down(width - 60, height / 2);
-      await finger.slideTo(width / 3, height / 2);
+      await finger.flickTo(width / 3, height / 2);
       await finger.up();
     },
     arrived: () => expect(headingOf(3)).toBeInViewport(),
+  });
+  await measure("moves the three days by one with a slow swipe", {
+    prepare: async () => {
+      await page.getByRole("button", { name: "The days after" }).tap();
+      await toToday.tap();
+      await expect(headingOf(-1)).toBeInViewport();
+    },
+    act: async () => {
+      await finger.down(width - 60, height / 2);
+      await finger.slideTo(width * 0.55, height / 2);
+      await finger.up();
+    },
+    arrived: () => expect(headingOf(2)).toBeInViewport(),
   });
 });
 

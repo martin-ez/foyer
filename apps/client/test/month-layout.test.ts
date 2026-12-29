@@ -49,6 +49,19 @@ describe("the bars of a week", () => {
     ).toEqual(["b", "a"]);
   });
 
+  it("give those in sight the first lanes when only some of the days are", () => {
+    const dates = [
+      lasting("trip", "2026-12-21", "2026-12-23"),
+      lasting("visit", "2026-12-23", "2026-12-26"),
+    ];
+    const lanes = lanesIn(week, dates, ["2026-12-24", "2026-12-25", "2026-12-26"]);
+
+    expect(lanes.map(({ date, lane }) => [date.item.id, lane])).toEqual([
+      ["trip", 1],
+      ["visit", 0],
+    ]);
+  });
+
   it("keep the order they're given in when they're on the same days", () => {
     const [first, last] = ["2026-12-22", "2026-12-23"];
 

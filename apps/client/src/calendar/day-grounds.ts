@@ -1,6 +1,9 @@
 import type { Point } from "./grip";
 import type { DayPlace } from "./held-on-days";
 
+/** The view that days side by side are seen within, when it doesn't show all of those drawn. */
+export type Within = { readonly current: HTMLElement | null };
+
 /** The hours of a day on the screen. */
 export type HoursGround = {
   over: "hours";
@@ -11,13 +14,19 @@ export type HoursGround = {
   hourTall: number;
   /** What scrolls the hours. */
   scroll: () => HTMLElement | null;
+  within?: Within | undefined;
 };
 
 /** Something on the screen that's a place of the days: the hours of a day, its heading, a day of the
  *  month, or the list beside the hours of today. */
 export type DayGround =
   | HoursGround
-  | { over: "heading" | "month" | "list"; day: string; element: HTMLElement };
+  | {
+      over: "heading" | "month" | "list";
+      day: string;
+      element: HTMLElement;
+      within?: Within | undefined;
+    };
 
 const grounds = new Set<DayGround>();
 
@@ -34,10 +43,10 @@ export function addGround(ground: DayGround): () => void {
 /** The place of the days at a point of the window, or with `isNear`, the closest one: beside the
  *  list, the hours at the same height. Null where there's none. */
 export function placeAt(point: Point, isNear = false): DayPlace | null {
-  for (const { over, day, element } of grounds) {
-    if (over !== "hours" && (over !== "list" || isNear) && isIn(boxOf(element), point)) {
-      return { over, day };
-    }
+  for (const ground of grounds) {
+    const { over, day, element } = ground;
+    if (over === "hours" || (over === "list" && !isNear)) continue;
+    if (isIn(boxOf(element), point) && isSeen(ground)) return { over, day };
   }
   const found = nearestHours(point.x);
   if (!found) return null;
@@ -49,7 +58,7 @@ export function placeAt(point: Point, isNear = false): DayPlace | null {
 
 /** The place of the hours of a day that's this far down the window. */
 export function hourAt(
-  { day, element, firstHour, hourTall }: Omit<HoursGround, "over" | "scroll">,
+  { day, element, firstHour, hourTall }: Omit<HoursGround, "over" | "scroll" | "within">,
   y: number,
 ): DayPlace {
   const at = ((y - element.getBoundingClientRect().top) / hourTall + firstHour) * 60;
@@ -82,7 +91,7 @@ export function isIn({ left, right, top, bottom }: Box, { x, y }: Point): boolea
 function nearestHours(x: number): { ground: HoursGround; far: number } | null {
   let nearest: { ground: HoursGround; far: number } | null = null;
   for (const ground of grounds) {
-    if (ground.over !== "hours") continue;
+    if (ground.over !== "hours" || !isSeen(ground)) continue;
     const { left, right } = boxOf(ground.element);
     const far = Math.max(left - x, x - right, 0);
     if (!nearest || far < nearest.far) nearest = { ground, far };
@@ -90,14 +99,19 @@ function nearestHours(x: number): { ground: HoursGround; far: number } | null {
   return nearest;
 }
 
-function inSight({ element, scroll }: HoursGround): Box {
+function isSeen({ element, within }: DayGround): boolean {
+  if (!within?.current) return true;
+  const [box, around] = [boxOf(element), boxOf(within.current)];
+  const middle = (box.left + box.right) / 2;
+  return around.left <= middle && middle <= around.right;
+}
+
+function inSight({ element, scroll, within }: HoursGround): Box {
   const box = boxOf(element);
-  const window = scroll();
-  if (!window) return box;
-  const around = boxOf(window);
+  const around = [scroll(), within?.current].flatMap((window) => (window ? [boxOf(window)] : []));
   return {
     ...box,
-    top: Math.max(box.top, around.top),
-    bottom: Math.min(box.bottom, around.bottom),
+    top: Math.max(box.top, ...around.map(({ top }) => top)),
+    bottom: Math.min(box.bottom, ...around.map(({ bottom }) => bottom)),
   };
 }

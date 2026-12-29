@@ -1,4 +1,4 @@
-import { addDays } from "@foyer/shared";
+import { addDays, daysBetween } from "@foyer/shared";
 import { type Block, endOf, togetherIn } from "./day-layout";
 
 export const daysInWeek = 7;
@@ -7,6 +7,7 @@ export const daysInWeek = 7;
  *  window. */
 export const fewDays = 3;
 
+const start = "2000-01-01";
 const most = 3;
 const mostInTight = 2;
 const apart = 30;
@@ -19,6 +20,16 @@ export function shownDays(day: string, from: string | null, isFew: boolean): str
   if (!isFew) return daysFrom(addDays(day, -weekday), daysInWeek);
   const stays = from !== null && from <= day && day <= addDays(from, fewDays - 1);
   return daysFrom(stays ? from : addDays(day, -1), fewDays);
+}
+
+/** Where a day lies among all days side by side, as a number that grows by one each day. */
+export function placeOfDay(day: string): number {
+  return daysBetween(start, day);
+}
+
+/** The day that lies at a place among all days. */
+export function dayAt(place: number): string {
+  return addDays(start, place);
 }
 
 function daysFrom(first: string, count: number): string[] {

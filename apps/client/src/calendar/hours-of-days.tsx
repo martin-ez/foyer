@@ -22,8 +22,9 @@ import type { Paper } from "../writing/paper";
 import { BlockOf, EventBlock, HeldBlock, liesOn } from "./block";
 import type { Carrying } from "./carrying";
 import { type DaysFacts, hoursWords } from "./day-facts";
-import { addGround } from "./day-grounds";
+import { addGround, type Within } from "./day-grounds";
 import { startAt } from "./day-layout";
+import { besideDays } from "./heading-room";
 import { heldAtHour, heldOnDays, lookOfHeld } from "./held-on-days";
 import { NowLine } from "./now-line";
 import { acrossDay } from "./week-layout";
@@ -46,7 +47,8 @@ type HoursProps = {
   onOpenEvent: (place: string) => void;
 };
 
-const hoursInDay = 24;
+/** How many hours a day has. */
+export const hoursInDay = 24;
 
 /** The hours of days side by side, from `firstHour` on, with what's at each of them. What's there
  *  can be held, and pressing where there's nothing, or drawing over it, starts something new. */
@@ -56,22 +58,13 @@ export const HoursOfDays = memo(function HoursOfDays({
 }: HoursProps & { days: readonly Day[] }) {
   const { firstHour } = rest;
   const styles = useStyles();
-  const hours = Array.from({ length: hoursInDay - firstHour }, (_, index) => firstHour + index);
   return (
     <View style={styles.hours}>
-      <View aria-hidden style={styles.labels}>
-        {hours.map((hour) => (
-          <Words key={hour} kind="hour" style={styles.label}>
-            {`${hour}:00`}
-          </Words>
-        ))}
+      <View style={styles.labels}>
+        <HourLabels firstHour={firstHour} />
       </View>
       <View style={styles.days}>
-        <View aria-hidden style={StyleSheet.absoluteFill}>
-          {hours.map((hour) => (
-            <View key={hour} style={styles.hour} />
-          ))}
-        </View>
+        <HourLines firstHour={firstHour} />
         {days.map((day) => (
           <HoursOfDay key={day.day} {...rest} facts={day} />
         ))}
@@ -80,7 +73,38 @@ export const HoursOfDays = memo(function HoursOfDays({
   );
 }, isSame);
 
-const HoursOfDay = memo(function HoursOfDay({
+/** Which hours lie beside those of days, from `firstHour` on. */
+export const HourLabels = memo(function HourLabels({ firstHour }: { firstHour: number }) {
+  const styles = useStyles();
+  return (
+    <View aria-hidden>
+      {hoursFrom(firstHour).map((hour) => (
+        <Words key={hour} kind="hour" style={styles.label}>
+          {`${hour}:00`}
+        </Words>
+      ))}
+    </View>
+  );
+});
+
+/** The lines across days that say where each hour starts, from `firstHour` on. */
+export const HourLines = memo(function HourLines({ firstHour }: { firstHour: number }) {
+  const styles = useStyles();
+  return (
+    <View aria-hidden style={StyleSheet.absoluteFill}>
+      {hoursFrom(firstHour).map((hour) => (
+        <View key={hour} style={styles.hour} />
+      ))}
+    </View>
+  );
+});
+
+function hoursFrom(first: number): number[] {
+  return Array.from({ length: hoursInDay - first }, (_, index) => first + index);
+}
+
+/** The hours of one day, which has its view's whole height. */
+export const HoursOfDay = memo(function HoursOfDay({
   paper,
   facts: { day, hours },
   firstHour,
@@ -91,7 +115,8 @@ const HoursOfDay = memo(function HoursOfDay({
   scroller,
   openEvent,
   onOpenEvent,
-}: HoursProps & { facts: Day }) {
+  within,
+}: HoursProps & { facts: Day; within?: Within }) {
   const editor = useEditor();
   const { today } = useClock();
   const { sizes } = useDesign();
@@ -103,15 +128,15 @@ const HoursOfDay = memo(function HoursOfDay({
     if (!isShown || !view.current) return;
     const element = elementOf(view.current);
     const scroll = () => scroller.current;
-    return addGround({ over: "hours", day, element, firstHour, hourTall, scroll });
-  }, [isShown, day, firstHour, hourTall, scroller]);
+    return addGround({ over: "hours", day, element, firstHour, hourTall, scroll, within });
+  }, [isShown, day, firstHour, hourTall, scroller, within]);
   const { shown, more } = acrossDay(hours, isTight);
   const topOf = (at: number) => (at / 60 - firstHour) * hourTall + 1;
   const add = (event: GestureResponderEvent) => {
     if (carrying.onlyStopped || !view.current) return;
     const pressed = pressedAt(event);
     const { top } = elementOf(view.current).getBoundingClientRect();
-    const isPlace = pressed > top;
+    const isPlace = pressed > Math.max(0, top);
     const minutes = isPlace ? ((pressed - top) / hourTall + firstHour) * 60 : usualStart;
     editor.startAt(paper, startAt(minutes), usualLength, day);
   };
@@ -193,13 +218,14 @@ const moreWide = 24;
 
 const useStyles = stylesFrom(({ colours, grow, lines, sizes, spacing }) => ({
   hours: { flexDirection: "row", marginTop: spacing.row },
-  labels: { width: grow(46), userSelect: "none" },
+  labels: { width: grow(besideDays) },
   label: {
     height: sizes.hour,
     marginTop: grow(-6),
     marginBottom: grow(6),
     paddingRight: spacing.row,
     textAlign: "right",
+    userSelect: "none",
   },
   days: { flex: 1, minWidth: 0, flexDirection: "row" },
   hour: { height: sizes.hour, borderTopWidth: lines.hair, borderTopColor: colours.rule },

@@ -17,6 +17,9 @@ export const pressTakes = 100;
 /** How far a finger can stray, in points, before it no longer rests where it is. */
 export const staysWithin = 8;
 
+/** How far a finger goes across, in points, before a swipe takes hold of what's under it. */
+export const swipeTakesHold = 10;
+
 /** What hears of the fingers and the mouse on the screen, wherever on it they are. */
 export type PointerFollower = {
   moved: (event: PointerEvent) => void;
