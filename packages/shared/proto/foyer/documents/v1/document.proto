@@ -13,8 +13,7 @@ message Move {
   string id = 1;
   // As ItemCreate.parent_id describes.
   string parent_id = 2;
-  // As Item.position describes. Empty for the end, or for something that isn't a row of its
-  // document, to stay so.
+  // As Item.position describes, or empty for the end.
   string position = 3;
 }
 

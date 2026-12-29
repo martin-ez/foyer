@@ -229,7 +229,9 @@ message Document {
   Item item = 1;
   // What it holds, in order.
   repeated Row rows = 2;
-  // What was put on the calendar for it without being among its rows, the next first.
+  // For a space that people made, the next thing in it with a date, when that's at most seven days
+  // away: one item, which is also among its rows, or those of something it holds. None for anything
+  // else.
   repeated Item coming_up = 3;
   // What the event says in Google Calendar under its title, as plain text, or empty.
   string google_description = 4;

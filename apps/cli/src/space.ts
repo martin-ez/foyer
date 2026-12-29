@@ -41,7 +41,7 @@ const list: Command = {
 const show: Command = {
   name: "show",
   kind: "look",
-  does: "Opens a space, with what's in it and what's coming up.",
+  does: "Opens a space, with what's in it and what's next there within a week.",
   takes: {
     name: "space",
     does: "The space's name, whatever its capitals, accents and quotes, or its id. inbox is your own Inbox.",
@@ -59,10 +59,11 @@ Colour: moss
 01a221a3-e983-7d28-a4b1-58e37c0f9d12  - [ ] Take the bins out · Tue 2026-12-08 · repeats every Tuesday
 01a221a3-e985-7a90-9e27-3b6df8c1504a  - [ ] Return the library books · Mon 2026-11-30 · late
 01a221a3-e984-7639-8c5d-e07b14f6a93e  ▸ Birthday party · Sat 2026-12-05, 19:00–23:00 · holds more
+01a221a3-e986-7e4c-b07a-92f51d3e8c67  ▸ Dentist · Wed 2026-12-02, 16:30
+01a221a3-e987-7517-8d9f-c4a80b2e76f3  ▸ Skiing · Sat 2026-12-26 to Tue 2026-12-29
 
 Coming up
-01a221a3-e986-7e4c-b07a-92f51d3e8c67  ▸ Dentist · Wed 2026-12-02, 16:30
-01a221a3-e987-7517-8d9f-c4a80b2e76f3  ▸ Skiing · Sat 2026-12-26 to Tue 2026-12-29`,
+01a221a3-e986-7e4c-b07a-92f51d3e8c67  ▸ Dentist · Wed 2026-12-02, 16:30`,
     },
     {
       run: "foyer space show inbox --done",

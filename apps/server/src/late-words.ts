@@ -75,16 +75,16 @@ function startOf(act: Act, item: StoredItem): Place | null {
 function under(act: Act, thing: StoredItem | StoredLine): Place | null {
   const document = storedItem(act.sql, thing.parent_id ?? "");
   if (!document || !isOpen(act, document)) return null;
-  const position =
-    thing.position === ""
-      ? positionIn(act.sql, document.id, "")
-      : positionAfter(act.sql, document.id, thing.position);
-  const place = { ...textIn(document), position };
+  if (isHabits(document)) return null;
+  const place = {
+    ...textIn(document),
+    position: positionAfter(act.sql, document.id, thing.position),
+  };
   if ("budget_kind" in thing && thing.kind !== LineKind.PICTURE) {
     return { ...place, kind: thing.kind, budget_kind: thing.budget_kind };
   }
   const isPlan = document.parent_id === null && document.space_kind === SpaceKind.BUDGET;
-  return isPlan || isHabits(document) ? null : place;
+  return isPlan ? null : place;
 }
 
 function textIn(item: StoredItem) {

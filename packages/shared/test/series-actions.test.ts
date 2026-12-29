@@ -20,7 +20,13 @@ const home = "home";
 const at = (starts: string, ends = "", timeZone = ""): WhenValue => ({ starts, ends, timeZone });
 
 const series = (when: WhenValue, repeat: string, values: Partial<Item> = {}): Item => {
-  const { task = false, repeatFrom = SCHEDULE, position = "", title = "Class", icon = "" } = values;
+  const {
+    task = false,
+    repeatFrom = SCHEDULE,
+    position = "B",
+    title = "Class",
+    icon = "",
+  } = values;
   const of = { id: "class", parentId: home, title, icon, task, position, when, repeat, repeatFrom };
   return create(ItemSchema, of);
 };
@@ -106,7 +112,6 @@ describe("changing one date of something that repeats and all later ones", () =>
         value: {
           itemId: id,
           parentId: home,
-          position: "",
           title: "Yoga",
           icon: "bell",
           when: at("2026-12-16T20:00"),
@@ -117,7 +122,7 @@ describe("changing one date of something that repeats and all later ones", () =>
     ]);
   });
 
-  it("puts the new one below it when it's in the document's rows", () => {
+  it("puts the new one below it", () => {
     const first = series(when, "FREQ=WEEKLY", { position: "B" });
     const after = create(ItemSchema, { id: "z", parentId: home, position: "M" });
     const rows = documentRows(home, [first, after], []);
@@ -193,7 +198,6 @@ describe("making one date an item of its own", () => {
         value: {
           itemId: id,
           parentId: home,
-          position: "",
           title: "Yoga",
           task: true,
           icon: "bell",

@@ -44,10 +44,9 @@ export function move(act: Act, change: Move): void {
 
   const setAt = setAtOf(row);
   if (!wins(act, setAt, "place")) return;
-  const staysOffTheRows = row.position === "" && change.position === "";
   write(act, table, row.id, setAt, {
     parent_id: parent.id,
-    position: staysOffTheRows ? "" : positionIn(act.sql, parent.id, change.position),
+    position: positionIn(act.sql, parent.id, change.position),
   });
   if (parent.space_id !== row.space_id) changeSpace(act, thing, parent);
 }

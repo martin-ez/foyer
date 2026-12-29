@@ -123,8 +123,7 @@ function beside(
 ): { id: string; changes: ChangeValue[] } {
   const id = newId();
   const { parentId, title, task, icon } = item;
-  const { position, changes } =
-    item.position === "" ? { position: "", changes: [] } : placeAfter(parentId, rows, id, item.id);
+  const { position, changes } = placeAfter(parentId, rows, id, item.id);
   const value = { itemId: id, parentId, position, title, task, icon, ...values };
   changes.push(change({ case: "itemCreate", value }));
   return { id, changes };

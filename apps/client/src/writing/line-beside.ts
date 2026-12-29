@@ -25,7 +25,9 @@ export function lineBeside(
 ): { id: string | null; caret: number } | null {
   const titled = title.isWritten ? title.name : null;
   const lines = [...rows.values()]
-    .flatMap(({ id, name }) => (name && canWrite(id) ? [{ id, name }] : []))
+    .flatMap(({ id, name, isShownAgain }) =>
+      name && !isShownAgain && canWrite(id) ? [{ id, name }] : [],
+    )
     .sort((one, other) => (isBefore(one.name, other.name) ? -1 : 1));
   const all = [...(titled ? [{ id: null, name: titled }] : []), ...lines];
   const at = all.findIndex(({ id }) => id === from.id);

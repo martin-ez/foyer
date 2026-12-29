@@ -25,6 +25,7 @@ import { TickButton } from "./tick-button";
 export function ItemRow({
   id,
   place = id,
+  isShownAgain = false,
   name,
   hue,
   mark,
@@ -39,6 +40,8 @@ export function ItemRow({
 }: {
   id: string;
   place?: string;
+  /** Whether the item's own row on the page is another. */
+  isShownAgain?: boolean;
   name: string;
   hue: Hue;
   mark: Mark;
@@ -71,11 +74,12 @@ export function ItemRow({
       opens: element(opens.current),
       mark: element(markView.current),
       name: element(nameView.current),
+      isShownAgain,
     });
     return () => {
       rows.delete(place);
     };
-  }, [rows, place, id]);
+  }, [rows, place, id, isShownAgain]);
   const ticked = tickedBy ? { tickedBy } : {};
   const open = onOpen ?? (() => openPage(id, way, place));
   return (

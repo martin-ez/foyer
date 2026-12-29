@@ -797,20 +797,16 @@ describe("a change in Google", () => {
       expect(bens.dates("Pilates", "2055-01-12")).toHaveLength(3);
     });
 
-    it.each([
-      ["on its page", "a5", 2],
-      ["off the rows of its page", "", 0],
-    ])("puts what comes after “this and all later ones” beside a series %s", async (...given) => {
-      const [, position, rows] = given;
+    it("puts what comes after “this and all later ones” on the page of its series", async () => {
       const when = at("2054-12-28T18:00");
-      const bins = { task: true, icon: "trash-can", when, position, ...weekly("MO") };
+      const bins = { task: true, icon: "trash-can", when, ...weekly("MO") };
       await add(home, "Bins", bins);
 
       await anas.changeFrom("Bins", "2055-01-11", { summary: "Bins and glass" });
 
       const item = await called(ben, "Bins and glass");
       expect([item.parentId, item.task, item.icon]).toEqual([home, true, "trash-can"]);
-      expect(ben.rowsOf(home)).toHaveLength(rows);
+      expect(ben.rowsOf(home)).toHaveLength(2);
     });
 
     it("puts what comes after “this and all later ones” beside the last it goes on from", async () => {

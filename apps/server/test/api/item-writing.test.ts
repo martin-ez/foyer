@@ -71,7 +71,7 @@ describe("adding an item", () => {
     expect(await wordsIn(sams, party)).toEqual(["Guests", "Cake", "Candles", "Clean up"]);
   });
 
-  it("puts an event on the calendar for a space without a row, and a dated task on one", async () => {
+  it("adds an event or a dated task as a row, and says which comes up next", async () => {
     const { program, sams, home } = household;
     const dating = { date: "2054-12-26", time: "19:00", endTime: "01:00" };
 
@@ -88,9 +88,23 @@ describe("adding an item", () => {
       task: false,
       when: { starts: "2054-12-26T19:00", ends: "2054-12-27T01:00", timeZone: "" },
     });
-    expect(idsOf(document?.rows ?? [])).toEqual([goose?.id]);
+    expect(idsOf(document?.rows ?? [])).toEqual([dinner?.id, goose?.id]);
     expect(document?.comingUp.map(({ title }) => title)).toEqual(["Dinner"]);
-    expect(await wordsIn(sams, home)).toEqual(["Goose"]);
+    expect(await wordsIn(sams, home)).toEqual(["Dinner", "Goose"]);
+  });
+
+  it("goes beside an event as beside any other row", async () => {
+    const { program, sams, home } = household;
+    const [dentist, bins] = [newId(), newId()];
+    await make(
+      sams,
+      itemCreate(dentist, home, { title: "Dentist", when: { starts: "2054-12-23" } }),
+      itemCreate(bins, home, { title: "Bins" }),
+    );
+
+    await program.items.add({ title: "Card", beside: { case: "after", value: dentist } });
+
+    expect(await wordsIn(sams, home)).toEqual(["Dentist", "Card", "Bins"]);
   });
 
   it("starts repeating today, or on its rule's first date from the one given", async () => {
@@ -137,13 +151,9 @@ describe("adding an item", () => {
 
   it("refuses a time without a day, and places it can't go", async () => {
     const { program, alexes, sams, home } = household;
-    const [secret, line, event] = [newId(), newId(), newId()];
+    const [secret, line] = [newId(), newId()];
     await make(alexes, itemCreate(secret, alexes.space(SpaceKind.INBOX), { title: "Surprise" }));
-    await make(
-      sams,
-      lineCreate(line, home, "Food"),
-      itemCreate(event, home, { title: "Dentist", when: { starts: "2054-12-23" } }),
-    );
+    await make(sams, lineCreate(line, home, "Food"));
     const refused = (asked: Parameters<typeof program.items.add>[0]) =>
       refusalOf(program.items.add({ title: "Milk", ...asked }));
 
@@ -155,9 +165,6 @@ describe("adding an item", () => {
     expect((await refused({ in: line }))?.message).toContain("“Food” is a line");
     expect((await refused({ in: "Budget" }))?.message).toContain("The Budget is a plan");
     expect((await refused({ beside: { case: "after", value: secret } }))?.code).toBe(Code.NotFound);
-    expect((await refused({ beside: { case: "after", value: event } }))?.message).toContain(
-      "“Dentist” is on the calendar",
-    );
     expect(
       (await refused({ in: "Presents", beside: { case: "after", value: line } }))?.message,
     ).toBe("“Food” is in “Home”, not in “Presents”.");
@@ -554,16 +561,17 @@ describe("moving and deleting items", () => {
     expect((await refusalOf(program.items.move({ ids: [food] })))?.message).toContain("where");
   });
 
-  it("keeps an event off the rows of the space it moves to", async () => {
+  it("moves an event to the end of the space it goes to", async () => {
     const { program, sams, home, presents } = household;
-    const dentist = newId();
+    const [scarf, dentist] = [newId(), newId()];
     await make(
       sams,
       itemCreate(dentist, home, { title: "Dentist", when: { starts: "2054-12-23" } }),
+      itemCreate(scarf, presents, { title: "Scarf" }),
     );
     await program.items.move({ ids: [dentist], in: presents });
     await sams.sync();
-    expect(sams.items.get(dentist)).toMatchObject({ parentId: presents, position: "" });
+    expect(sams.rowsOf(presents)).toEqual([scarf, dentist]);
   });
 
   it("deletes with everything inside, and nothing from an archived space", async () => {

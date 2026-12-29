@@ -108,13 +108,11 @@ class Foresight {
         const { itemId, position, repeatFrom, ...values } = change.value;
         const parent = this.#item(change.value.parentId);
         if (!parent || this.#has(itemId)) return;
-        const isOfPlace = Boolean(values.budget || values.habit);
-        const offTheRows = position === "" && values.when !== undefined && !isOfPlace;
         const item = create(ItemSchema, {
           id: itemId,
           parentId: parent.id,
           spaceId: parent.spaceId,
-          position: offTheRows ? "" : this.#position(parent.id, position),
+          position: this.#position(parent.id, position),
           title: values.title.trim(),
           task: values.task,
           repeat: values.repeat,
@@ -151,9 +149,7 @@ class Foresight {
         const { itemId, when } = change.value;
         const item = this.#item(itemId);
         if (!item || item.habit?.endedAt) return;
-        const joinsTheRows = !when && item.position === "" && !item.space;
-        const position = joinsTheRows ? this.#position(item.parentId, "") : item.position;
-        this.#setItem(itemId, { when, position });
+        this.#setItem(itemId, { when });
         return;
       }
       case "itemSetRepeat": {
@@ -567,11 +563,7 @@ class Foresight {
     const { spaceId } = parent;
     for (const each of inside.items) this.#setItem(each, { spaceId });
     for (const each of inside.lines) this.#setLine(each, { spaceId });
-    const staysOffTheRows = moved.position === "" && position === "";
-    const place = {
-      parentId: parent.id,
-      position: staysOffTheRows ? "" : this.#position(parent.id, position),
-    };
+    const place = { parentId: parent.id, position: this.#position(parent.id, position) };
     if (this.rows.item.has(id)) this.#setItem(id, place);
     else this.#setLine(id, place);
   }

@@ -15,6 +15,7 @@ import {
   changeTimes,
   changeWhen,
   type DocumentRow,
+  type DocumentRows,
   dayOf,
   hasOnlyWhatTheyGave,
   holdsOf,
@@ -28,7 +29,7 @@ import {
   linkChoices,
   makeTask,
   moveAll,
-  moveToSpace,
+  moveRowsToEnd,
   newId,
   newRow,
   type OccurrenceValue,
@@ -36,7 +37,6 @@ import {
   openLine,
   placeAfter,
   plainText,
-  putOnPage,
   type Repeating,
   type RowKind,
   type SpaceColour,
@@ -643,9 +643,8 @@ export class Editor {
     }
     const { today, timeZone } = clock.get();
     const { changed = [] } = this.#view.historyOf(item.id);
-    const page = { id: item.parentId, rows: this.#rowsIn(item.parentId) };
     const changes = task
-      ? [...makeTask(item, changed, today, timeZone), ...putOnPage(item, page)]
+      ? makeTask(item, changed, today, timeZone)
       : on.isTitle
         ? stopTask(item, { ...this.#holds(item.id), rows: true })
         : stopTask(item, this.#holds(item.id));
@@ -720,7 +719,7 @@ export class Editor {
     if (!item || item.spaceId === spaceId) return;
     const moved =
       item.title === ""
-        ? this.#make(...moveToSpace(item, { id: spaceId, rows: this.#rowsIn(spaceId) }))
+        ? this.#make(...moveRowsToEnd({ id: spaceId, rows: this.#rowsIn(spaceId) }, [item.id]))
         : this.moves.send([item.id], spaceId, { from: on.paper });
     if (moved) this.closePanel();
   }
@@ -912,12 +911,12 @@ export class Editor {
    *  minutes long, for someone to name there. */
   startAt(paper: Paper, at: number, minutes: number, day = paper.day) {
     if (day === null) return;
-    this.#startNamed(paper, (spaceId) => addAt(spaceId, { day, at, minutes }));
+    this.#startNamed(paper, (inbox) => addAt(inbox, { day, at, minutes }));
   }
 
   /** Starts something new that lasts from a day to another, for someone to name there. */
   startOver(paper: Paper, first: string, last: string) {
-    this.#startNamed(paper, (spaceId) => addOver(spaceId, first, last));
+    this.#startNamed(paper, (inbox) => addOver(inbox, first, last));
   }
 
   /** Starts a new row at the end of a page, or goes to the empty one there. Where a page lists what's
@@ -1183,11 +1182,11 @@ export class Editor {
     if (on) this.wanted.set({ id: on.id, from: on.from, to: on.to });
   }
 
-  #startNamed(paper: Paper, start: (spaceId: string) => Written) {
+  #startNamed(paper: Paper, start: (inbox: DocumentRows) => Written) {
     const { inbox } = this.#view;
     if (!inbox) return;
     this.stop();
-    const made = start(inbox.id);
+    const made = start({ id: inbox.id, rows: this.#rowsIn(inbox.id) });
     this.#madeAtHours.add(made.id);
     this.#startRow(paper, inbox.id, made);
   }

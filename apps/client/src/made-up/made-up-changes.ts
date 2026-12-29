@@ -20,7 +20,7 @@ import { LineKind } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import type { Clock } from "../household/view";
 import { madeUpBudget } from "./budget";
 import { madeUpHabits } from "./habits";
-import { contents, done, type Item, items, type Line, onCalendar, spaces, today } from "./pages";
+import { contents, done, type Item, items, type Line, spaces, today } from "./pages";
 
 /** The changes that add the made-up spaces, pages, plan and habits to a household, as groups to
  *  make one after another. The pages' days are as far from today as on the pages they're from. */
@@ -60,10 +60,6 @@ export function madeUpChanges(
   return [
     ...spacesMade.flat().map((made) => [made]),
     ...[...spaces.map(({ id }) => id), "inbox"].map(pageOf),
-    onCalendar.map((item) => {
-      const place = { parentId: idOf(item.in), position: "" };
-      return itemOf(item, newId(), place, clock);
-    }),
     ...ticks.map((tick) => [tick]),
     ...(budgetId === null ? [] : [madeUpBudget(budgetId, clock.today)]),
     ...(habitsId === null ? [] : madeUpHabits(habitsId, clock.today)),

@@ -15,6 +15,9 @@ export type RowParts = MarkAndName & {
   row: HTMLElement | null;
   opens: HTMLElement | null;
   standsApart?: boolean;
+  /** Whether the item's own row is another, so that this one can't be held, and the caret doesn't stop
+   *  at it. */
+  isShownAgain?: boolean;
 };
 
 /** What a move between pages takes hold of on one page. */

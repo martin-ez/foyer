@@ -130,7 +130,7 @@ describe("adding on a day", () => {
 });
 
 describe("starting something at an hour", () => {
-  it("names it there, without a line on any page", () => {
+  it("names it there, as the last line of the Inbox", () => {
     const page = OpenEditor.onDay(phone, "2026-12-23");
     page.startAt(15 * 60 + 30, 60);
     page.type("Sofa delivery");
@@ -142,18 +142,7 @@ describe("starting something at an hour", () => {
       names: [],
       tasks: [],
     });
-    expect(rowsIn(page, inboxOf(page))).toEqual([]);
-  });
-
-  it("gives it a line on its page once it's a task", () => {
-    const page = OpenEditor.onDay(phone, "2026-12-23");
-    page.startAt(600, 60);
-    page.type("Ring the bank");
-
-    page.editor.makeTask(true);
-
-    expect(rowsIn(page, inboxOf(page))).toEqual(["Ring the bank"]);
-    expect(titlesOn(page, "2026-12-23").hours).toEqual(["Ring the bank"]);
+    expect(rowsIn(page, inboxOf(page))).toEqual(["Sofa delivery"]);
   });
 });
 
@@ -237,7 +226,7 @@ describe("moving something on the calendar", () => {
     expect(titlesOn(page, today).tasks).toEqual([]);
   });
 
-  it("goes to another space without a line on its page, and back", async () => {
+  it("goes to the end of another space's page, and back", async () => {
     const plans = phone.makeSpace("Plans");
     const sofa = dated("Sofa delivery", today);
     await phone.sent();
@@ -248,9 +237,9 @@ describe("moving something on the calendar", () => {
     const spaceOf = () => page.household.view.get().item(sofa.id)?.spaceId;
     expect(page.said).toBeNull();
     expect(page.spoken).toBe("“Sofa delivery” is in Plans");
-    expect([spaceOf(), rowsIn(page, plans)]).toEqual([plans, []]);
+    expect([spaceOf(), rowsIn(page, plans)]).toEqual([plans, ["Sofa delivery"]]);
     page.editor.takeBack();
-    expect([spaceOf(), rowsIn(page, home)]).toEqual([home, []]);
+    expect([spaceOf(), rowsIn(page, home)]).toEqual([home, ["Sofa delivery"]]);
   });
 });
 

@@ -106,10 +106,6 @@ export const items: Item[] = [
   { id: "lamp", name: "Lamp for the hallway", in: "inbox", task: true },
   { id: "tickets", name: "Print the train tickets", in: "inbox", task: true, day: 24 },
   { id: "unnamed", name: "", in: "inbox", task: true },
-];
-
-/** What was made on the calendar, which isn't on its space's page. */
-export const onCalendar: Item[] = [
   { id: "school", name: "Meeting at the school", in: "home", day: 17, time: "09:00", lasts: 45 },
   {
     id: "swim",
@@ -157,6 +153,8 @@ export const contents: Record<string, Line[]> = {
     ...["library-books", "boiler", "bins", "plumber", "electricity", "insurance"].map(item),
     heading("Sometime"),
     ...["shelf", "manual"].map(item),
+    heading("Visits and appointments"),
+    ...["school", "swim", "parents", "sofa", "haircut", "birthday", "cabin", "tuner"].map(item),
   ],
   xmas: [
     text(

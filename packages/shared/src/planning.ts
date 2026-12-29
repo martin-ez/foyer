@@ -4,7 +4,6 @@ import { changeWhen } from "./dating";
 import type { Item } from "./gen/foyer/documents/v1/item_pb";
 import { newId } from "./id";
 import { dayOf, movedTo, type WhenValue } from "./item";
-import { moveRowsToEnd } from "./moving";
 import type { ChangedDate, OccurrenceValue } from "./series";
 import { timeOfDay } from "./time";
 import { shownIn, writtenAs } from "./time-zone";
@@ -12,35 +11,34 @@ import { endingOn, lasting, startingAt, withoutTime } from "./when";
 import type { DocumentRows, Written } from "./writing";
 
 /** Starts a task for a day, the last line of a space such as the Inbox. */
-export function addTaskOn({ id: parentId, rows }: DocumentRows, day: string): Written {
-  const id = newId();
-  const { position, changes } = placeAfter(parentId, rows, id, rows.at(-1)?.id ?? null);
-  const value = { itemId: id, parentId, position, task: true, when: onlyOn(day) };
-  return { id, changes: [...changes, change({ case: "itemCreate", value })] };
+export function addTaskOn(space: DocumentRows, day: string): Written {
+  return addDated(space, { task: true, when: onlyOn(day) });
 }
 
-/** Starts something on the calendar, `at` some minutes into a day and that many minutes long. It
- *  belongs to a space without being a line on its page. */
+/** Starts something on the calendar, `at` some minutes into a day and that many minutes long, the
+ *  last line of a space such as the Inbox. */
 export function addAt(
-  spaceId: string,
+  space: DocumentRows,
   { day, at, minutes }: { day: string; at: number; minutes: number },
 ): Written {
-  return addDated(
-    spaceId,
-    lasting({ starts: `${day}T${timeOfDay(at)}`, ends: "", timeZone: "" }, minutes),
-  );
+  const starts = `${day}T${timeOfDay(at)}`;
+  return addDated(space, { when: lasting({ starts, ends: "", timeZone: "" }, minutes) });
 }
 
-/** Starts something on the calendar that lasts from a day to another. It belongs to a space without
- *  being a line on its page. */
-export function addOver(spaceId: string, first: string, last: string): Written {
-  return addDated(spaceId, endingOn(onlyOn(first), last));
+/** Starts something on the calendar that lasts from a day to another, the last line of a space such
+ *  as the Inbox. */
+export function addOver(space: DocumentRows, first: string, last: string): Written {
+  return addDated(space, { when: endingOn(onlyOn(first), last) });
 }
 
-function addDated(spaceId: string, when: WhenValue): Written {
+function addDated(
+  { id: parentId, rows }: DocumentRows,
+  values: { when: WhenValue; task?: boolean },
+): Written {
   const id = newId();
-  const value = { itemId: id, parentId: spaceId, when };
-  return { id, changes: [change({ case: "itemCreate", value })] };
+  const { position, changes } = placeAfter(parentId, rows, id, rows.at(-1)?.id ?? null);
+  const value = { itemId: id, parentId, position, ...values };
+  return { id, changes: [...changes, change({ case: "itemCreate", value })] };
 }
 
 /** When something is once it's put on a day of the calendar, as a clock in `timeZone` shows it: `at`
@@ -66,19 +64,6 @@ export function moveDate(
   if (item.budget) return moveDue(item, date.occurrence, dayOf(when.starts));
   const row = { is: "item", id: item.id, position: item.position, item } as const;
   return changeWhen(row, when, date, changed);
-}
-
-/** Moves an item to a space: to the end of its page, or, when it was made on the calendar and isn't
- *  a task, to where it belongs without being a line. */
-export function moveToSpace(item: Item, space: DocumentRows): ChangeValue[] {
-  if (item.position !== "" || item.task || !item.when) return moveRowsToEnd(space, [item.id]);
-  return [change({ case: "move", value: { id: item.id, parentId: space.id, position: "" } })];
-}
-
-/** Makes an item that was made on the calendar a line, the last on the page it belongs to, as a task
- *  is, for good. One that's a line already stays where it is. */
-export function putOnPage(item: Item, page: DocumentRows): ChangeValue[] {
-  return item.position === "" ? moveRowsToEnd(page, [item.id]) : [];
 }
 
 function onlyOn(day: string): WhenValue {

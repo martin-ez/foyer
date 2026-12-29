@@ -1,5 +1,6 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { showsOnDays } from "./budget";
+import { addDays } from "./dates";
 import type { Item, Tick } from "./gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "./gen/foyer/documents/v1/space_pb";
 import { dayOf, lastDayOf, movedTo, timeOf, type WhenValue } from "./item";
@@ -10,7 +11,7 @@ import {
   occurrencesBetween,
   type SeriesHistory,
 } from "./series";
-import { minutesIntoDay } from "./time";
+import { minutesIntoDay, minutesOf } from "./time";
 import { shownIn } from "./time-zone";
 
 /** The day it is somewhere, and its time zone, an IANA name such as "Europe/Madrid". */
@@ -120,21 +121,34 @@ export function occurrenceNow(
   return occurrenceOf(outwardsFrom(household, item), today, timeZone);
 }
 
-/** What's coming up of what was made on the calendar for a space, the next first. Something that
- *  repeats is there once, on its next date. What's past isn't, unless it's a task still to do. */
-export function comingUp(household: DatedHousehold, clock: Clock, spaceId: string): DatedItem[] {
-  const next: DatedItem[] = [];
-  for (const item of household.items) {
-    if (item.parentId !== spaceId || item.position !== "" || !item.when) continue;
-    const current = currentOf(household, clock, item);
-    if (!current) continue;
-    const date = dateOf(household, clock, item, current, current);
-    if (date.tick === null && (item.task || date.last >= clock.today)) next.push(date);
-  }
-  return next.sort(
-    (one, other) =>
-      compare(one.shown.starts, other.shown.starts) || compare(one.item.id, other.item.id),
-  );
+/** The next thing in a space that people made, wherever in it that is, when it's at most seven days
+ *  away, or null. A late task isn't, nor what started by `minute`, the minutes of today that have gone
+ *  by. On one day, what has a time is before what hasn't, and that's tasks first, as on Today. */
+export function comingUp(
+  household: DatedHousehold,
+  clock: Clock & { minute: number },
+  spaceId: string,
+): DatedItem | null {
+  if (household.item(spaceId)?.space?.kind !== SpaceKind.ORDINARY) return null;
+  const { today, minute } = clock;
+  const isAhead = ({ first, shown }: DatedItem) => {
+    const time = timeOf(shown.starts);
+    return first > today || (first === today && (time === "" || minutesOf(time) > minute));
+  };
+  const part = ({ item, shown }: DatedItem) =>
+    timeOf(shown.starts) !== "" ? 0 : canBeTicked(item) ? 1 : 2;
+  const [next = null] = datedItems(household)
+    .filter((item) => item.spaceId === spaceId)
+    .flatMap((item) => datesOfItem(household, clock, item, today, addDays(today, comingDays)))
+    .filter((date) => date.tick === null && isAhead(date) && !(date.item.task && date.isToCome))
+    .sort(
+      (one, other) =>
+        compare(one.first, other.first) ||
+        part(one) - part(other) ||
+        compare(one.shown.starts, other.shown.starts) ||
+        compare(one.item.id, other.item.id),
+    );
+  return next;
 }
 
 function* outwardsFrom(
@@ -274,6 +288,7 @@ export function canBeTicked({ task, habit }: Pick<Item, "task"> & Partial<Item>)
 }
 
 const wholeDay = 24 * 60;
+const comingDays = 7;
 
 function compare(one: string, other: string): number {
   return one < other ? -1 : one > other ? 1 : 0;

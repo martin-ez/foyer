@@ -1,4 +1,4 @@
-import { defaultPaint, newId } from "@foyer/shared";
+import { currentOccurrence, dayIn, defaultPaint, newId, positionAtEnd } from "@foyer/shared";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { sameZone } from "./time-zone";
 
@@ -627,7 +627,77 @@ export const migrations: readonly Migration[] = [
      WHERE squares IS NOT NULL;
    ALTER TABLE ticks DROP COLUMN squares;
    ALTER TABLE ticks DROP COLUMN slides;`,
+
+  (sql) => {
+    const found = datedWithoutPlace(sql);
+    if (found.length === 0) return;
+    sql.exec("UPDATE household SET last_seq = last_seq + 1");
+    for (const { id, parentId } of found) {
+      const taken = sql
+        .exec<{ position: string }>(
+          `SELECT position FROM items WHERE parent_id = ?1
+           UNION ALL SELECT position FROM lines WHERE parent_id = ?1`,
+          parentId,
+        )
+        .toArray();
+      sql.exec(
+        "UPDATE items SET position = ?, seq = (SELECT last_seq FROM household) WHERE id = ?",
+        positionAtEnd(taken.map(({ position }) => position)),
+        id,
+      );
+    }
+  },
 ];
+
+type StoredTimes = { starts: string; ends: string; time_zone: string };
+
+function datedWithoutPlace(sql: SqlStorage): { id: string; parentId: string }[] {
+  const { last_made_at } = sql
+    .exec<{ last_made_at: number }>("SELECT max(created_at) AS last_made_at FROM items")
+    .one();
+  const whenOf = ({ starts, ends, time_zone }: StoredTimes) => ({
+    when: { starts, ends, timeZone: time_zone },
+  });
+  const changedOf = (id: string) =>
+    sql
+      .exec<StoredTimes & { occurrence: string; skipped: number }>(
+        "SELECT occurrence, starts, ends, time_zone, skipped FROM occurrences WHERE item_id = ?",
+        id,
+      )
+      .toArray()
+      .map(({ occurrence, skipped, ...times }) => ({
+        occurrence,
+        skipped: skipped !== 0,
+        ...(times.starts === "" ? {} : whenOf(times)),
+      }));
+  return sql
+    .exec<
+      StoredTimes & {
+        id: string;
+        parent_id: string;
+        task: number;
+        repeat: string;
+        repeat_from: number;
+      }
+    >(
+      `SELECT id, parent_id, starts, ends, time_zone, task, repeat, repeat_from FROM items
+       WHERE position = '' AND parent_id IS NOT NULL
+         AND id NOT IN (SELECT item_id FROM habits WHERE puzzle_of IS NOT NULL)
+       ORDER BY id`,
+    )
+    .toArray()
+    .map(({ id, parent_id, task, repeat, repeat_from, ...times }) => {
+      const item = { task: task !== 0, repeat, repeatFrom: repeat_from, ...whenOf(times) };
+      const on = currentOccurrence(
+        item,
+        { changed: changedOf(id) },
+        dayIn(last_made_at, "UTC"),
+        "UTC",
+      );
+      return { id, parentId: parent_id, starts: on?.when.starts ?? times.starts };
+    })
+    .sort((one, other) => (one.starts < other.starts ? -1 : one.starts > other.starts ? 1 : 0));
+}
 
 function zoneAtHome(sql: SqlStorage): string | null {
   const saved = zonesOfTimes(sql);

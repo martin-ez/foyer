@@ -8,6 +8,7 @@ import {
   type DatedItem,
   datesBetween,
   holdsOn,
+  minutesOf,
   onToday,
   type WhenValue,
 } from "@foyer/shared";
@@ -301,32 +302,68 @@ describe("what's on the days of a calendar", () => {
   });
 });
 
-describe("what's coming up for a space", () => {
-  const made = { position: "", task: false };
-  const next = (spaceId = "home") => titles(comingUp(household, clock, spaceId));
+describe("what's coming up in a space", () => {
+  const event = { task: false };
+  const next = (time = "10:00", spaceId = "home") =>
+    comingUp(household, { ...clock, minute: minutesOf(time) }, spaceId)?.item.title ?? null;
 
-  it("is what was made on the calendar for it, the next first, until its day is over", () => {
-    household.add("Walk", at("2026-12-26T11:00", "2026-12-26T12:00"), made);
-    household.add("This morning", at("2026-12-22T08:00", "2026-12-22T09:00"), made);
-    household.add("Yesterday", at("2026-12-21"), made);
-    household.add("A line", at("2026-12-23"), { task: false });
-    household.add("Planting", at("2026-12-24"), { ...made, spaceId: "garden" });
+  it("is the next thing there, a task or not, wherever in the space it is", () => {
+    household.add("Walk", at("2026-12-26T11:00", "2026-12-26T12:00"), event);
+    expect(next()).toBe("Walk");
 
-    expect(next()).toEqual(["This morning", "Walk"]);
-    expect(next("garden")).toEqual(["Planting"]);
+    household.add("Trip", null, event);
+    household.add("Pack", at("2026-12-25"), { parentId: "Trip" });
+    expect(next()).toBe("Pack");
+
+    household.add("Planting", at("2026-12-24"), { ...event, spaceId: "garden" });
+    expect(next()).toBe("Pack");
+    expect(next("10:00", "garden")).toBe("Planting");
   });
 
-  it("has what repeats once, on its next date", () => {
-    household.add("Swimming", at("2026-12-01T17:00", "2026-12-01T18:00"), { ...made, ...weekly });
+  it("is only something at most a week away", () => {
+    household.add("Concert", at("2026-12-30"), event);
+    expect(next()).toBeNull();
 
-    expect(comingUp(household, clock, "home")).toMatchObject([{ first: "2026-12-22" }]);
+    household.add("Dentist", at("2026-12-29T18:00"), event);
+    expect(next()).toBe("Dentist");
   });
 
-  it("keeps a task until it's ticked, however late", () => {
-    household.add("Late", at("2026-12-20"), { position: "" });
-    household.add("Done", at("2026-12-24"), { position: "" });
-    household.tick("Done");
+  it("has a time until it starts, and is before what's only on that day, tasks first", () => {
+    household.add("Birthday", at("2026-12-22"), event);
+    household.add("Bins", at("2026-12-22"));
+    household.add("Swimming", at("2026-12-22T17:00", "2026-12-22T18:00"), event);
 
-    expect(next()).toEqual(["Late"]);
+    expect(next("16:59")).toBe("Swimming");
+    expect(next("17:00")).toBe("Bins");
+    household.tick("Bins");
+    expect(next("23:59")).toBe("Birthday");
+  });
+
+  it("isn't something that started on an earlier day, nor a late task", () => {
+    household.add("Visit", at("2026-12-21", "2026-12-24"), event);
+    household.add("Late", at("2026-12-20"));
+    household.add("Bins", at("2026-12-15"), weekly);
+
+    expect(next()).toBeNull();
+  });
+
+  it("is the next date of something that repeats, or for a task, the one it's on now", () => {
+    household.add("Swimming", at("2026-12-01T17:00", "2026-12-01T18:00"), { ...event, ...weekly });
+    const swimming = (time: string) =>
+      comingUp(household, { ...clock, minute: minutesOf(time) }, "home");
+    expect(swimming("16:00")).toMatchObject({ first: "2026-12-22", occurrence: "2026-12-22" });
+    expect(swimming("17:30")).toMatchObject({ first: "2026-12-29", occurrence: "2026-12-29" });
+
+    household.add("Plants", at("2026-12-23"), daily);
+    expect(swimming("17:30")).toMatchObject({ first: "2026-12-23", ticksFor: "2026-12-23" });
+    household.change("Plants", "2026-12-23", at("2026-12-28"));
+    expect(swimming("17:30")).toMatchObject({ first: "2026-12-28", occurrence: "2026-12-23" });
+  });
+
+  it("is only of spaces people made that aren't archived", () => {
+    for (const spaceId of ["inbox", "old", "habits"]) {
+      household.add(`In ${spaceId}`, at("2026-12-23"), { ...event, spaceId });
+      expect(next("10:00", spaceId)).toBeNull();
+    }
   });
 });

@@ -344,17 +344,26 @@ test(
   },
 );
 
-test("a space's page says what's coming up, and unfolds to all of it", async ({ page }) => {
-  await openAddressOf(page, "Home");
-  const staying = rowOf(page, "Marta’s parents are staying");
-  await expect(rowOf(page, "Leo’s swimming")).toBeVisible();
-  await expect(staying).toBeHidden();
+test("a space's page says what's next in it, which is a line of it too", async ({
+  page,
+}, testInfo) => {
+  await openAddressOf(page, "Garden");
+  const comingUp = page.getByRole("heading", { name: "Coming up" });
+  const pots = page.getByRole("link", { name: /^Bring the lemon pots inside/ });
+  await expect(comingUp).toBeVisible();
+  await expect(pots).toHaveCount(2);
+  await untilNothingMoves(page);
+  await saveScreenshot(page, testInfo, "coming-up");
 
-  await page.getByRole("button", { name: "Show everything coming up" }).click();
-  await expect(staying).toBeVisible();
+  await pots.first().click();
+  await expect(titleOf(page, "Bring the lemon pots inside")).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, "Bring the lemon pots inside")).toBeHidden();
+  await expect(pots.first()).toBeFocused();
 
-  await page.getByRole("button", { name: "Hide everything coming up" }).click();
-  await expect(staying).toBeHidden();
+  await page.getByRole("button", { name: "Tick Bring the lemon pots inside" }).first().click();
+  await expect(comingUp).toBeHidden();
+  await expect(pots).toHaveCount(1);
 });
 
 async function goToCalendar(page: Page, month: string) {

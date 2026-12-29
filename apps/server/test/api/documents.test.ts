@@ -119,14 +119,10 @@ describe("opening an item", () => {
       occurrence: "2054-12-20",
       repeat: { words: expect.stringContaining("until 2055-03-01"), afterTick: true },
     });
+    const when = { starts: "2054-12-23T23:00", timeZone: "America/New_York" };
     const opened = await open(alex, party);
-    expect(opened?.rows).toEqual([]);
-    expect(opened?.comingUp).toMatchObject([
-      {
-        title: "Order the cake",
-        when: { starts: "2054-12-23T23:00", timeZone: "America/New_York" },
-      },
-    ]);
+    expect(opened?.rows).toMatchObject([{ row: { value: { title: "Order the cake", when } } }]);
+    expect(opened?.comingUp).toEqual([]);
   });
 
   it("names what it links to and what links to it, but for what the member can't see", async () => {
