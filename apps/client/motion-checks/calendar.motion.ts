@@ -60,7 +60,7 @@ test("goes from the month to three days, and turns them", async ({ page, measure
   });
   await measure("turns the three days with a swipe", {
     prepare: async () => {
-      if (await toToday.isVisible()) await toToday.tap();
+      if (await toToday.isVisible()) await toToday.click();
       await expect(headingOf(0)).toBeInViewport();
     },
     act: async () => {
@@ -73,7 +73,7 @@ test("goes from the month to three days, and turns them", async ({ page, measure
   await measure("moves the three days by one with a slow swipe", {
     prepare: async () => {
       await page.getByRole("button", { name: "The days after" }).tap();
-      await toToday.tap();
+      await toToday.click();
       await expect(headingOf(-1)).toBeInViewport();
     },
     act: async () => {
