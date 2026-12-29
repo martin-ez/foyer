@@ -1,11 +1,13 @@
 import type { RefObject } from "react";
 import type { HostInstance } from "react-native";
+import { keepFromFlinging } from "./keep-from-flinging";
 import { elementOf } from "./moved-view";
 
 const wheel = { turns: 30, restsAfter: 160 };
 
 /** A `ref` that keeps the view shown now in `view`, as others take its place. `starts` hears of each
- *  one, and what it gives is called once that one is gone. */
+ *  one, and what it gives is called once that one is gone. A browser never takes a swipe on it as a
+ *  scroll. */
 export function followSwiped(
   view: RefObject<HostInstance | null>,
   starts: (element: HTMLElement) => () => void,
@@ -15,7 +17,12 @@ export function followSwiped(
     stops();
     stops = () => {};
     view.current = shown;
-    if (shown) stops = starts(elementOf(shown));
+    if (!shown) return;
+    const element = elementOf(shown);
+    const ends = [starts(element), keepFromFlinging(element)];
+    stops = () => {
+      for (const end of ends) end();
+    };
   };
 }
 
