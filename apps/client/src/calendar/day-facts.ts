@@ -3,6 +3,7 @@ import {
   type DatedItem,
   datesBetween,
   holdsOn,
+  onToday,
   timeOf,
   timeOfDay,
 } from "@foyer/shared";
@@ -67,6 +68,19 @@ export type DaysFacts = {
 export function dayFacts(view: HouseholdView, clock: Clock, day: string): DayFacts {
   const dates = datesBetween(view, clock, day, day);
   return factsOn(view, clock, day, dates, otherEventsBetween(view, clock, day, day));
+}
+
+/** What today shows on its own page: what a day of the calendar does, with the late tasks counted
+ *  among those to do. */
+export function todayFacts(view: HouseholdView, clock: Clock): DayFacts {
+  const tasks = tasksOfToday(view, clock);
+  return { ...dayFacts(view, clock, clock.today), ...countsOf(tasks) };
+}
+
+/** The tasks that wait above the hours of today: the late ones, the oldest first, whether they had a
+ *  time or not, and those of today without one. */
+export function tasksOfToday(view: HouseholdView, clock: Clock): DatedItem[] {
+  return onToday(view, clock).filter(({ last, place }) => last < clock.today || place === "task");
 }
 
 /** What days one after another show. What lasts several isn't among the names of each. */
@@ -164,9 +178,12 @@ function factsOn(
         : { ...eventFacts(date, hours, clock), ...block, hours, starts };
     }),
     firstHour: firstHourOf(blocks),
-    tasks: holds.tasks.length,
-    toDo: holds.tasks.filter(({ tick }) => tick === null).length,
+    ...countsOf(holds.tasks),
   };
+}
+
+function countsOf(tasks: readonly DatedItem[]): Pick<DayFacts, "tasks" | "toDo"> {
+  return { tasks: tasks.length, toDo: tasks.filter(({ tick }) => tick === null).length };
 }
 
 function onDay(

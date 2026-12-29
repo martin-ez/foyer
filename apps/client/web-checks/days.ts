@@ -8,6 +8,12 @@ export function dayFromNow(days: number): DayWords {
   return wordsOf(day);
 }
 
+/** A time zone where it's this hour of the day now, for a check of what depends on the time. */
+export function timeZoneAt(hour: number): string {
+  const ahead = ((hour - new Date().getUTCHours() + 36) % 24) - 12;
+  return `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}`;
+}
+
 /** A day in words. */
 export function wordsOf(day: Date): DayWords {
   const words = (options: Intl.DateTimeFormatOptions) =>

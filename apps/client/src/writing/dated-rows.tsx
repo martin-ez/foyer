@@ -22,6 +22,12 @@ export function useAddsHere(paper: Paper) {
   }, [editor, paper]);
 }
 
+/** Takes what someone adds, as `useAddsHere` does, for as long as this is drawn. */
+export function AddsHere({ paper }: { paper: Paper }) {
+  useAddsHere(paper);
+  return null;
+}
+
 /** What a list of the day a page shows has: what `read` gives, with the row someone is adding at its
  *  end. A row they type in stays where it is until they stop, even when it's for another day by
  *  then. */

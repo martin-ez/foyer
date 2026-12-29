@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { dayFacts, daysFacts, daysOfMonthFacts, eventsOfDay } from "../src/calendar/day-facts";
+import {
+  dayFacts,
+  daysFacts,
+  daysOfMonthFacts,
+  eventsOfDay,
+  tasksOfToday,
+  todayFacts,
+} from "../src/calendar/day-facts";
 import { eventCardOf } from "../src/calendar/other-events";
 import { clock, lasting, on, PretendHousehold } from "./pretend-household";
 
@@ -243,5 +250,31 @@ describe("the card of an event", () => {
       from: "Ana’s work",
     });
     expect(eventCardOf(household.view, clock, "gone")).toBeNull();
+  });
+});
+
+describe("the hours of Today", () => {
+  const waiting = () => tasksOfToday(household.view, clock).map(({ item }) => item.title);
+
+  it("count the late tasks among those to do, even with a time, the oldest first", () => {
+    household.item("Buy bread", { when: on(clock.today) });
+    household.item("Call the plumber", { when: on("2026-12-21", "10:00") });
+    const books = household.item("Take back the books", { when: on("2026-12-19") });
+
+    expect(waiting()).toEqual(["Take back the books", "Call the plumber", "Buy bread"]);
+    expect(todayFacts(household.view, clock)).toMatchObject({ tasks: 3, toDo: 3, hours: [] });
+    expect(facts(clock.today)).toMatchObject({ tasks: 1, toDo: 1 });
+
+    household.tick(books);
+    expect(todayFacts(household.view, clock)).toMatchObject({ tasks: 3, toDo: 2 });
+  });
+
+  it("have what's at a time today, or named on it, where the calendar's day does", () => {
+    household.item("Dentist", { when: on(clock.today, "09:00") });
+    household.item("Grandma visiting", { ...event, when: lasting("2026-12-21", "2026-12-24") });
+    household.item("Clara’s birthday", { ...event, when: on(clock.today) });
+
+    expect(waiting()).toEqual([]);
+    expect(todayFacts(household.view, clock)).toEqual(facts(clock.today));
   });
 });

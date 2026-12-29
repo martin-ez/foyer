@@ -23,13 +23,20 @@ export type Held = {
   hasHeading: boolean;
 };
 
-/** What held rows are over: a place on a page, a space along the bottom of a phone, or on a wide
- *  screen, a spot beside the columns or a place of the calendar's days. */
+/** Something that opens once held rows rest on it for a moment. */
+export type Opener = { open: () => void };
+
+/** What held rows are over: a place on a page, a space along the bottom of a phone, a place of the
+ *  calendar's days, what opens the hours in place of a list, or on a wide screen, a spot beside the
+ *  columns. */
 export type Over =
   | { paper: Paper; place: Place }
   | { spaceId: string }
   | { spot: DropSpot }
-  | { on: DayPlace };
+  | { on: DayPlace }
+  | { opens: Opener };
+
+const opensAfter = 340;
 
 /** Rows of a page someone chose, in the order they lie. */
 export type Chosen = { paper: Paper; ids: readonly string[] };
@@ -47,6 +54,8 @@ export type HeldViews = {
 export class Holding {
   readonly held = new Store<Held | null>(null);
   readonly over = new Store<Over | null>(null);
+  /** Whether what's held opened the hours in place of the list it's from, and is over them now. */
+  readonly isOnHours = new Store(false);
   readonly chosen = new Store<Chosen | null>(null);
   /** The page that files are dragged over, from outside Foyer. */
   readonly dropping = new Store<Paper | null>(null);
@@ -59,6 +68,7 @@ export class Holding {
   readonly views: HeldViews = { card: null, spaces: null, tiles: new Map() };
   readonly #editor: Editor;
   readonly #household: Household;
+  #opening: ReturnType<typeof setTimeout> | undefined;
 
   constructor(editor: Editor, household: Household) {
     this.#editor = editor;
@@ -116,7 +126,7 @@ export class Holding {
     const ids = chosen?.ids.includes(id) ? chosen.ids : moves.heldWith(paper, id);
     if (ids.length === 0) return;
     messages.shown.set(null);
-    this.hover(null);
+    this.#leave();
     this.held.set({
       paper,
       id,
@@ -127,9 +137,18 @@ export class Holding {
     this.#choose(null);
   }
 
-  /** Notes what the held rows are over. */
+  /** Notes what the held rows are over, which opens once they rest on it, when it's something that
+   *  does. */
   hover(over: Over | null) {
     if (isSame(over, this.over.get())) return;
+    clearTimeout(this.#opening);
+    if (over && "opens" in over) {
+      this.#opening = setTimeout(() => {
+        this.hover(null);
+        this.isOnHours.set(true);
+        over.opens.open();
+      }, opensAfter);
+    }
     this.over.set(over);
     droppingOn.set(over && "spot" in over ? over.spot : null);
     const held = this.held.get();
@@ -141,13 +160,15 @@ export class Holding {
   /** Lets go of the held rows: where they are when they were moved, and otherwise they're chosen. */
   letGo(wereMoved: boolean) {
     const [held, over] = [this.held.get(), this.over.get()];
+    const isOnHours = this.isOnHours.get();
     if (held && !wereMoved) this.#choose(held);
     this.held.set(null);
-    this.hover(null);
-    if (!held || !wereMoved) return;
+    this.#leave();
+    if (!held || !wereMoved || (!over && isOnHours)) return;
     const { paper, ids } = held;
     const { moves } = this.#editor;
     if (!over) moves.sayWhyTheyStay(ids);
+    else if ("opens" in over) return;
     else if ("spaceId" in over) moves.send(ids, over.spaceId, { from: paper });
     else if ("spot" in over) this.#dropOn(over.spot, held);
     else if ("on" in over) moves.putOnDay(paper, ids, over.on);
@@ -157,7 +178,7 @@ export class Holding {
   /** Puts back what's held, and chooses nothing. */
   stop() {
     this.held.set(null);
-    this.hover(null);
+    this.#leave();
     this.#choose(null);
   }
 
@@ -245,6 +266,11 @@ export class Holding {
     this.#editor.moves.delete(ids, { from: paper, deleted: () => this.#choose(null) });
   }
 
+  #leave() {
+    this.hover(null);
+    this.isOnHours.set(false);
+  }
+
   get #view(): HouseholdView {
     return this.#household.view.get();
   }
@@ -294,6 +320,7 @@ function isSame(one: Over | null, other: Over | null): boolean {
   if ("on" in one) {
     return "on" in other && isSamePlace(one.on, other.on);
   }
+  if ("opens" in one) return "opens" in other && one.opens === other.opens;
   if (!("place" in other) || one.paper !== other.paper) return false;
   const [here, there] = [one.place, other.place];
   return here.parentId === there.parentId && here.after === there.after && here.y === there.y;

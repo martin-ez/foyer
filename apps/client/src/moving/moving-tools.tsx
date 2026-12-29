@@ -12,6 +12,7 @@ import { SpacesRow } from "./spaces-row";
 export function MovingTools() {
   const holding = useHolding();
   const held = useStore(holding.held);
+  const isOnHours = useStore(holding.isOnHours);
   const chosen = useStore(holding.chosen);
   const sending = useStore(holding.sending);
   const dating = useStore(holding.dating);
@@ -22,7 +23,7 @@ export function MovingTools() {
   const isBeside = use(ColumnsContext) !== null;
   const paper = (held ?? chosen)?.paper;
   if (!paper) return null;
-  const showsSpaces = held ? !isBeside && moves.canSend(held.ids) : sending;
+  const showsSpaces = held ? !isBeside && !isOnHours && moves.canSend(held.ids) : sending;
   return (
     <>
       {showsSpaces ? (

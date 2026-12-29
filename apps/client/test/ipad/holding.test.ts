@@ -29,7 +29,7 @@ const finger = (name: string, x: number, y: number) =>
     nativeEvent: { pointerId: 1, clientX: x, clientY: y, button: 0, pointerType: "touch" },
   }) as unknown as PointerEvent;
 
-function timeline() {
+function timeline({ isAlone = false } = {}) {
   const view = () =>
     asElement(
       Object.assign(new PretendView(), {
@@ -43,7 +43,7 @@ function timeline() {
   const ground = { day, firstHour, hourTall, hours: view(), window: view(), scroll: view(), under };
   const holding = new Holding({
     ground: () => ground,
-    turn: (by) => turned.push(by),
+    turn: isAlone ? null : (by) => turned.push(by),
     lifted: () => {},
     dropped: (held) => dropped.push(held),
   });
@@ -127,6 +127,16 @@ describe("something held on the iPad's calendar", () => {
     expect(turned).toEqual([by]);
     expect(holding.held.get()?.day).toBe(goesTo);
     letGo();
+  });
+
+  it("stays on its day at the window's edges where there's no other", () => {
+    const { holding, dropped } = timeline({ isAlone: true });
+    holding.press(finger("pointerdown", 400, yAt(10.5)), swimming, false);
+    rest();
+    moveTo(830, yAt(12.5));
+    vi.advanceTimersByTime(700);
+    letGo();
+    expect(dropped).toMatchObject([{ day, at: 720 }]);
   });
 
   it("stays where it was when the iPad takes the finger away", () => {

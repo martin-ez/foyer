@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { HostInstance, ViewProps } from "react-native";
 import { fingerHolds } from "../frame/finger";
+import { Store } from "../frame/store";
 import { useFingerOn } from "./finger-on";
 import { leftEdge } from "./left-edge";
 import { Motion } from "./motion";
@@ -21,6 +22,7 @@ import { takesFinger } from "./views";
 const takesHold = 10;
 const flick = { points: 24, speed: 0.3 };
 const wheel = { turns: 30, restsAfter: 160 };
+const givesPastEnd = 0.2;
 
 /** What turns something such as a month to the one before or after it. */
 export type Turning = {
@@ -31,6 +33,8 @@ export type Turning = {
   follow: (view: HostInstance | null) => void;
   /** What moves the months in it, and how they lie as it does. */
   shift: { motion: Motion; look: MovedLook };
+  /** Whether it's on its way between two of them, by a finger or by itself. */
+  isOnWay: Store<boolean>;
   swipes: ViewProps;
   /** Turns to the one after, or to the one before for -1. */
   turn: (by: number) => void;
@@ -38,20 +42,40 @@ export type Turning = {
   drop: () => void;
 };
 
+const always = () => true;
+
 /** Turns something by a swipe on it or on a trackpad, or `byWheel`, by a mouse's wheel: `at` says
  *  which one is shown, and `onTurned` shows the one after, or the one before for -1. A swipe, `byTouch`
- *  alone or by a mouse too, turns it `past` that share of the width, or once it's quick enough. */
+ *  alone or by a mouse too, turns it `past` that share of the width, or once it's quick enough. Where
+ *  there's nothing to turn to, which `hasMore` says, it only gives a little. `onTurning` hears of a
+ *  turn as it starts, and `canSwipe` says whether a swipe may start one now. */
 export function useTurning(
   at: string,
   onTurned: (by: number) => void,
-  { past = 0.3, byWheel = false, byTouch = false } = {},
+  {
+    past = 0.3,
+    byWheel = false,
+    byTouch = false,
+    hasMore = always as (by: number) => boolean,
+    canSwipe = always,
+    onTurning,
+  }: {
+    past?: number;
+    byWheel?: boolean;
+    byTouch?: boolean;
+    hasMore?: (by: number) => boolean;
+    canSwipe?: () => boolean;
+    onTurning?: (by: number) => void;
+  } = {},
 ): Turning {
   const view = useRef<HostInstance>(null);
   const [motion] = useState(() => new Motion(0));
+  const [isOnWay] = useState(() => new Store(false));
   const finger = useFingerOn();
   const [width, setWidth] = useState(0);
-  const latest = useRef({ onTurned, width, past, byWheel, byTouch });
-  latest.current = { onTurned, width, past, byWheel, byTouch };
+  const now = { onTurned, width, past, byWheel, byTouch, hasMore, canSwipe, onTurning };
+  const latest = useRef(now);
+  latest.current = now;
 
   const acts = useMemo(() => {
     let pull: { x: number; last: number; at: number; holds: boolean } | null = null;
@@ -75,13 +99,17 @@ export function useTurning(
       isLanding = true;
       latest.current.onTurned(by);
     };
+    const goBack = () => motion.to(0, paces.turn, () => isOnWay.set(false));
     const turn = (by: number) => {
       if (going !== null || isLanding) {
         waiting.push(by);
         land();
         return;
       }
+      if (!latest.current.hasMore(by)) return goBack();
       going = by;
+      isOnWay.set(true);
+      latest.current.onTurning?.(by);
       motion.to(-by, paces.turn, land);
     };
     const letGo = (x: number, now: number) => {
@@ -93,7 +121,7 @@ export function useTurning(
         Math.abs(moved) > flick.points && Math.abs(moved) / (now - from.at) > flick.speed;
       const { width, past } = latest.current;
       if (isFlick || Math.abs(moved) > width * past) turn(moved < 0 ? 1 : -1);
-      else motion.to(0, paces.turn);
+      else goBack();
       lifted();
     };
     const swipes = {
@@ -101,7 +129,7 @@ export function useTurning(
       onPointerDown: ({ nativeEvent: { pageX, pointerType }, timeStamp }) => {
         if (pull?.holds) return;
         swiped = false;
-        const isElsewhere = pageX < leftEdge;
+        const isElsewhere = pageX < leftEdge || !latest.current.canSwipe();
         const isMouse = latest.current.byTouch && pointerType === "mouse";
         pull =
           isElsewhere || isMouse ? null : { x: pageX, last: pageX, at: timeStamp, holds: false };
@@ -111,6 +139,10 @@ export function useTurning(
         pull.last = pageX;
         const moved = pageX - pull.x;
         if (!pull.holds && Math.abs(moved) < takesHold) return;
+        if (!pull.holds && fingerHolds.get() !== null) {
+          pull = null;
+          return;
+        }
         if (!pull.holds) {
           pull.holds = true;
           swiped = true;
@@ -118,7 +150,10 @@ export function useTurning(
           land();
           if (view.current) elementOf(view.current).setPointerCapture(pointerId);
         }
-        motion.set(Math.max(-1, Math.min(1, moved / (latest.current.width || 1))));
+        const { width, hasMore } = latest.current;
+        const share = Math.max(-1, Math.min(1, moved / (width || 1)));
+        isOnWay.set(true);
+        motion.set(hasMore(-Math.sign(moved)) ? share : share * givesPastEnd);
       },
       onPointerUp: ({ nativeEvent: { pageX }, timeStamp }) => letGo(pageX, timeStamp),
       onPointerCancel: ({ timeStamp }) => letGo(pull?.last ?? 0, timeStamp),
@@ -159,16 +194,19 @@ export function useTurning(
     const drop = () => {
       pull = null;
       lifted();
-      if (going === null) motion.set(0);
+      if (going !== null) return;
+      motion.set(0);
+      isOnWay.set(false);
     };
     const landed = () => {
       isLanding = false;
       motion.set(0);
+      isOnWay.set(false);
       const by = waiting.shift();
       if (by !== undefined) turn(by);
     };
     return { follow, swipes, turn, drop, landed, lifted };
-  }, [motion, finger]);
+  }, [motion, isOnWay, finger]);
   useEffect(() => acts.lifted, [acts]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another one starts in its place.
   useLayoutEffect(() => acts.landed(), [acts, at]);
@@ -177,6 +215,7 @@ export function useTurning(
     view,
     follow: acts.follow,
     shift: { motion, look },
+    isOnWay,
     swipes: acts.swipes,
     turn: acts.turn,
     drop: acts.drop,

@@ -169,7 +169,8 @@ const HoursOfDay = memo(function HoursOfDay({
   );
 }, isSame);
 
-function HeldHere({ day, topOf }: { day: string; topOf: (at: number) => number }) {
+/** What someone holds over the hours of a day, at the place it would go to. */
+export function HeldHere({ day, topOf }: { day: string; topOf: (at: number) => number }) {
   const held = useRead(heldOnDays, (now) => heldAtHour(now, day));
   const newHue = useView((view) => hueOf(view, view.inbox?.id ?? ""));
   if (!held) return null;
