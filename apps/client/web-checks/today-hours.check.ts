@@ -5,6 +5,7 @@ import {
   goTo,
   middleOf,
   openApp,
+  reopenWithTextOf,
   rowOf,
   titleOf,
   untilNothingMoves,
@@ -37,7 +38,7 @@ test.describe("in the morning", () => {
       await expect(titleOf(page, "Today")).toBeInViewport();
       await saveScreenshot(page, testInfo, "today-hours");
 
-      const free = await pointAt(page, 14.2);
+      const free = await pointAtHour(page, 14.2);
       await page.touchscreen.tap(free.x, free.y);
       await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
       await page.keyboard.type("Dentist");
@@ -99,7 +100,7 @@ test.describe("in the morning", () => {
       };
 
       await carryToHours(plumber);
-      await finger.slideTo(await pointAt(page, 14.5));
+      await finger.slideTo(await pointAtHour(page, 14.5));
       await saveScreenshot(page, testInfo, "today-held-over-hours");
       await finger.lift();
       await expect(rowOf(page, `${plumber}, 14:30 to 15:30`)).toBeVisible();
@@ -107,7 +108,7 @@ test.describe("in the morning", () => {
       await page.getByRole("button", { name: /^\d+ to do$/ }).tap();
       await saveScreenshot(page, testInfo, "today-hours-to-do");
       await finger.hold(await middleOf(rowOf(page, books)), books);
-      await finger.slideTo(await pointAt(page, 12.5));
+      await finger.slideTo(await pointAtHour(page, 12.5));
       await finger.lift();
       await expect(rowOf(page, `${books}, 12:30 to 13:30`)).toBeVisible();
 
@@ -125,6 +126,19 @@ test.describe("in the morning", () => {
   );
 });
 
+test("large text leaves room on a phone's Today for its switch", { tag: onlyPhone }, async ({
+  page,
+}) => {
+  await reopenWithTextOf(page, 32, "Today");
+  for (const name of ["List", "Hours"] as const) {
+    await expect(choiceOf(page, name)).toBeInViewport({ ratio: 1 });
+  }
+  await show(page, "Hours");
+  await expect(hoursOf(page)).toBeVisible();
+  await show(page, "List");
+  await expect(rowOf(page, "Take back the library books")).toBeVisible();
+});
+
 test.describe("in the evening", () => {
   test.use({ timezoneId: timeZoneAt(evening) });
 
@@ -132,7 +146,7 @@ test.describe("in the evening", () => {
     tag: onlyPhone,
   }, async ({ page }) => {
     await show(page, "Hours");
-    const now = await pointAt(page, evening + 0.5);
+    const now = await pointAtHour(page, evening + 0.5);
     expect(now.y).toBeLessThan(page.viewportSize()?.height ?? 0);
     await expect(titleOf(page, "Today")).not.toBeInViewport();
     await page.getByRole("button", { name: "List", exact: true }).scrollIntoViewIfNeeded();
@@ -156,8 +170,7 @@ async function show(page: Page, name: Shows) {
   await untilNothingMoves(page);
 }
 
-/** A point of the hours of Today that start at 7:00. */
-async function pointAt(page: Page, hour: number): Promise<Place> {
+async function pointAtHour(page: Page, hour: number): Promise<Place> {
   const box = await hoursOf(page).boundingBox();
   if (!box) throw new Error("The hours of Today aren't on the screen.");
   return { x: box.x + box.width * 0.6, y: box.y + (hour - firstHour) * hourTall + 1 };

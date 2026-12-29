@@ -44,11 +44,8 @@ export type Turning = {
 
 const always = () => true;
 
-/** Turns something by a swipe on it or on a trackpad, or `byWheel`, by a mouse's wheel: `at` says
- *  which one is shown, and `onTurned` shows the one after, or the one before for -1. A swipe, `byTouch`
- *  alone or by a mouse too, turns it `past` that share of the width, or once it's quick enough. Where
- *  there's nothing to turn to, which `hasMore` says, it only gives a little. `onTurning` hears of a
- *  turn as it starts, and `canSwipe` says whether a swipe may start one now. */
+/** Turns something by a swipe on it or on a trackpad: `at` says which one is shown, and `onTurned`
+ *  shows the one after, or the one before for -1. */
 export function useTurning(
   at: string,
   onTurned: (by: number) => void,
@@ -60,11 +57,17 @@ export function useTurning(
     canSwipe = always,
     onTurning,
   }: {
+    /** The share of the width past which a swipe turns it. A quick one always does. */
     past?: number;
+    /** Whether a mouse's wheel turns it too. */
     byWheel?: boolean;
+    /** Whether only a finger can swipe it, and not a mouse. */
     byTouch?: boolean;
+    /** Whether there's one to turn to that way. Where there's none, it only gives a little. */
     hasMore?: (by: number) => boolean;
+    /** Whether a swipe may start now. */
     canSwipe?: () => boolean;
+    /** Hears of a turn as it starts. */
     onTurning?: (by: number) => void;
   } = {},
 ): Turning {
