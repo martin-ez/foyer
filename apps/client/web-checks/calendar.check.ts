@@ -355,6 +355,12 @@ test("a space's page says what's next in it, which is a line of it too", async (
   await untilNothingMoves(page);
   await saveScreenshot(page, testInfo, "coming-up");
 
+  await pots.first().click();
+  await expect(titleOf(page, "Bring the lemon pots inside")).toBeVisible();
+  await page.goBack();
+  await expect(titleOf(page, "Bring the lemon pots inside")).toBeHidden();
+  await expect(pots.first()).toBeFocused();
+
   await page.getByRole("button", { name: "Tick Bring the lemon pots inside" }).first().click();
   await expect(comingUp).toBeHidden();
   await expect(pots).toHaveCount(1);

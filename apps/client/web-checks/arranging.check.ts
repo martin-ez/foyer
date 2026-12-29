@@ -79,6 +79,18 @@ test("lines held and let go are chosen, and are deleted together", async ({ page
   await expect.poll(() => itemsInOrder(page)).toEqual([pots, seeds, beds]);
 });
 
+test("holding the row that says what's coming up doesn't take its line", async ({ page }) => {
+  const finger = await holdingFingerOn(page);
+  const box = await rowOf(page, pots).boundingBox();
+  const at = { x: (box?.x ?? 0) + 120, y: (box?.y ?? 0) + 20 };
+  await finger.press(at);
+  await finger.drag(at, 640);
+  await finger.lift();
+
+  await expect(titleOf(page, pots)).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Chosen lines" })).toBeHidden();
+});
+
 test("a line held on Today stays when it's dropped on the list, and goes to another day from the bar", async ({
   page,
 }, testInfo) => {

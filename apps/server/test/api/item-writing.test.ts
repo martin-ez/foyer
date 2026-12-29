@@ -93,6 +93,20 @@ describe("adding an item", () => {
     expect(await wordsIn(sams, home)).toEqual(["Dinner", "Goose"]);
   });
 
+  it("goes beside an event as beside any other row", async () => {
+    const { program, sams, home } = household;
+    const [dentist, bins] = [newId(), newId()];
+    await make(
+      sams,
+      itemCreate(dentist, home, { title: "Dentist", when: { starts: "2054-12-23" } }),
+      itemCreate(bins, home, { title: "Bins" }),
+    );
+
+    await program.items.add({ title: "Card", beside: { case: "after", value: dentist } });
+
+    expect(await wordsIn(sams, home)).toEqual(["Dentist", "Card", "Bins"]);
+  });
+
   it("starts repeating today, or on its rule's first date from the one given", async () => {
     const { items } = household.program;
     const daily = await items.add({ title: "Water", dating: { repeat: "FREQ=DAILY" } });
