@@ -138,15 +138,17 @@ export function takeOut(
 }
 
 /** Starts a row at the end of a document, which copies the last one that's `shown`, or gives that
- *  one when it's still without words. The first row of an Inbox is a task. */
+ *  one when it's still without words. In an Inbox, the first row is a task, and so is one after an
+ *  event. */
 export function addRow({ id, rows }: DocumentRows, isInbox: boolean, shown = rows): Written {
   const last = shown.at(-1);
   if (last && !hasWords(last)) return { id: last.id, changes: [] };
-  if (last || !isInbox) return newRow(id, rows, last?.id ?? null, "");
+  const isAfterEvent = last?.is === "item" && !last.item.task && last.item.when !== undefined;
+  if (!isInbox || (last && !isAfterEvent)) return newRow(id, rows, last?.id ?? null, "");
   const itemId = newId();
-  const { position } = placeAfter(id, rows, itemId, null);
+  const { position, changes } = placeAfter(id, rows, itemId, last?.id ?? null);
   const value = { itemId, parentId: id, position, task: true };
-  return { id: itemId, changes: [change({ case: "itemCreate", value })] };
+  return { id: itemId, changes: [...changes, change({ case: "itemCreate", value })] };
 }
 
 /** Adds a task with a title at the end of a document, before the line without words that may be its

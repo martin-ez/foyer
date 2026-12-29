@@ -18,7 +18,7 @@ import {
   turnRow,
   typedStart,
 } from "@foyer/shared";
-import { type Item, ItemSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
+import { type Item, ItemSchema, WhenSchema } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { type Line, LineKind, LineSchema } from "@foyer/shared/gen/foyer/documents/v1/line_pb";
 import { describe, expect, it } from "vitest";
 
@@ -263,6 +263,18 @@ describe("adding a row", () => {
     expect(addRow({ id: home, rows: rowsOf(line("a")) }, true).changes).toMatchObject([
       { case: "lineCreate" },
     ]);
+  });
+
+  it("goes on with a task after an event in the Inbox, and only there", () => {
+    const when = create(WhenSchema, { starts: "2026-12-29T15:30" });
+    const rows = rowsOf(item("a", { when }));
+    const { changes } = addRow({ id: home, rows }, true);
+    expect(changes).toMatchObject([{ case: "itemCreate", value: { parentId: home, task: true } }]);
+    expect(positionIn(changes[0]) > (rows[0]?.position ?? "")).toBe(true);
+
+    expect(addRow({ id: home, rows }, false).changes).toMatchObject([{ case: "lineCreate" }]);
+    const page = rowsOf(item("a"));
+    expect(addRow({ id: home, rows: page }, true).changes).toMatchObject([{ case: "lineCreate" }]);
   });
 });
 
