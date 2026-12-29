@@ -159,12 +159,15 @@ test("an item is linked by its name, and says where it's mentioned", async ({ pa
   await expect(titleOf(page, "Garden")).toBeVisible();
 });
 
+/** Where the line of an item is, which is below the row that says it's coming up. */
 async function middleOf(page: Page, name: string): Promise<Place> {
-  const box = await rowOf(page, name).boundingBox();
+  const line = page.getByRole("link", { name: new RegExp(`^${name}`) }).last();
+  const box = await line.boundingBox();
   if (!box) throw new Error(`“${name}” isn't on the page.`);
   return { x: box.x + Math.min(box.width / 2, 120), y: box.y + box.height / 2 };
 }
 
+/** The names of the lines in order, without the row that says what's coming up, which is above. */
 function itemsInOrder(page: Page): Promise<string[]> {
   const rows = page.getByRole("link", { name: new RegExp(`^(${[seeds, pots, beds].join("|")})`) });
   return rows.evaluateAll(
@@ -172,7 +175,9 @@ function itemsInOrder(page: Page): Promise<string[]> {
       const top = (row: Element) => row.getBoundingClientRect().top;
       return all
         .toSorted((a, b) => top(a) - top(b))
-        .map((row) => names.find((name) => row.ariaLabel?.startsWith(name)) ?? "");
+        .map((row) => row.ariaLabel ?? row.textContent)
+        .map((says) => names.find((name) => says.startsWith(name)) ?? "")
+        .filter((name, index, shown) => shown.lastIndexOf(name) === index);
     },
     [seeds, pots, beds],
   );

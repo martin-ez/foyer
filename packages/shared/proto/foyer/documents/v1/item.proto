@@ -18,8 +18,8 @@ message Item {
   // The space it's in, at the top of the items it's under. A space's is its own id.
   string space_id = 3;
   // Where it is among the lines and items beside it, by position, then by id: 0-9, A-Z and a-z, never
-  // ending in 0, compared character by character. Empty for a space, for what has a date and is no row
-  // in its document, and for the daily puzzle, which is always first.
+  // ending in 0, compared character by character. Empty for a space, and for the daily puzzle, which is
+  // always first.
   string position = 4;
   // Plain text, trimmed, and at most 500 Unicode code points. It can be empty. An Inbox, Habits,
   // the Budget and the daily puzzle have none, and devices name them.
@@ -171,8 +171,7 @@ message ItemCreate {
   string item_id = 1;
   // The item it goes in, which can be a space. A line of text it names becomes an item to hold it.
   string parent_id = 2;
-  // As Item.position describes. Empty puts something with a date off the rows of its document, and
-  // anything else at the end.
+  // As Item.position describes, or empty for the end.
   string position = 3;
   // Trimmed, then refused if over 500 Unicode code points.
   string title = 4;
@@ -216,8 +215,7 @@ message ItemSetTask {
   bool task = 2;
 }
 
-// Changes when an item is, as one value. The change made last wins. Something off the rows of its
-// document goes to their end when it loses its date.
+// Changes when an item is, as one value. The change made last wins.
 message ItemSetWhen {
   string item_id = 1;
   // Unset to clear it, which is refused while it repeats.

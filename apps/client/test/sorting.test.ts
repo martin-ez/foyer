@@ -70,14 +70,14 @@ const said = () => messages.shown.get()?.words;
 const spoken = () => messages.spoken.get()?.words;
 
 describe("what waits in the Inbox", () => {
-  it("is what was made on the calendar and then its rows, tasks or not", () => {
+  it("is its rows, tasks or not, what was made on the calendar among them", () => {
     add("Jumper");
     write("Marta’s sister is allergic to nuts");
     const itemId = newId();
     const made = { itemId, parentId: device.inbox, title: "Dentist", when: whole("2026-12-29") };
     device.make(change({ case: "itemCreate", value: made }));
 
-    expect(waiting()).toEqual(["Dentist", "Jumper", "Marta’s sister is allergic to nuts"]);
+    expect(waiting()).toEqual(["Jumper", "Marta’s sister is allergic to nuts", "Dentist"]);
   });
 
   it("leaves out what says nothing, what's ticked and what's inside something", () => {

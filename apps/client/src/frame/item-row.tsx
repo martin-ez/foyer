@@ -20,11 +20,13 @@ import { PagePartsContext } from "./parts";
 import { TickButton } from "./tick-button";
 
 /** An item in a list. A tap on it opens its page, which grows from here, and a tap on a task's ring
- *  ticks it. `place` tells it apart when the same item is on a page twice, and `way` says how its
- *  page is above this one: as one it holds, or as one that a list of a day only shows. */
+ *  ticks it. `place` tells it apart when the same item is on a page twice, `isShownAgain` says that
+ *  its own row is another, and `way` says how its page is above this one: as one it holds, or as one
+ *  that a list of a day only shows. */
 export function ItemRow({
   id,
   place = id,
+  isShownAgain = false,
   name,
   hue,
   mark,
@@ -39,6 +41,7 @@ export function ItemRow({
 }: {
   id: string;
   place?: string;
+  isShownAgain?: boolean;
   name: string;
   hue: Hue;
   mark: Mark;
@@ -71,11 +74,12 @@ export function ItemRow({
       opens: element(opens.current),
       mark: element(markView.current),
       name: element(nameView.current),
+      isShownAgain,
     });
     return () => {
       rows.delete(place);
     };
-  }, [rows, place, id]);
+  }, [rows, place, id, isShownAgain]);
   const ticked = tickedBy ? { tickedBy } : {};
   const open = onOpen ?? (() => openPage(id, way, place));
   return (

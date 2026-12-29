@@ -100,9 +100,5 @@ function rowWith(view: MemberView, id: string): Item | Line {
     );
   }
   refusePuzzle(row);
-  if (row.position !== "") return row;
-  throw new CallRefusal(
-    Code.FailedPrecondition,
-    `${nameOf(view, row)} is on the calendar and not a row of a document, so nothing goes beside it.`,
-  );
+  return row;
 }

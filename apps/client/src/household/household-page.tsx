@@ -140,8 +140,7 @@ function SpacePage({ paper }: { paper: Paper }) {
         ) : undefined
       }
     >
-      {space.isInbox ? <SortAll paper={paper} /> : null}
-      <ComingUp paper={paper} asRows={space.isInbox} />
+      {space.isInbox ? <SortAll paper={paper} /> : <ComingUp spaceId={id} />}
       <Document paper={paper} />
     </PlacePage>
   );

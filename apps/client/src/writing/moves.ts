@@ -14,7 +14,6 @@ import {
   moveRows,
   moveRowsToEnd,
   movesAlong,
-  moveToSpace,
   type OccurrenceValue,
   onToday,
   putInside,
@@ -282,9 +281,8 @@ export class Moves {
     const rows = this.#outermost(ids).filter((id) => this.#row(id)?.parentId !== spaceId);
     const { words, changesWhoSees } = this.#nowIn(rows, spaceId);
     const space = { id: spaceId, rows: view.rowsIn(spaceId) };
-    const only = rows.length === 1 ? view.item(rows[0] ?? "") : undefined;
     const all = from ? this.#withLeftOut(from, rows) : rows;
-    const changes = only ? moveToSpace(only, space) : moveRowsToEnd(space, all);
+    const changes = moveRowsToEnd(space, all);
     const stays = from !== undefined && (from.day !== null || rows.includes(from.id));
     return this.#do(changes, `${this.#namesOf(rows)} ${words}`, {
       isInSight: () => stays && !changesWhoSees,

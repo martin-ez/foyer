@@ -105,8 +105,7 @@ message ItemServiceAddRequest {
     string after = 4;
     string before = 5;
   }
-  // Whether it's something other than a task. One with a date and no row to go beside goes on the
-  // calendar for what it's in, without being one of its rows, as an event does.
+  // Whether it's something other than a task.
   bool page = 6;
   // The name of its icon, such as "bicycle".
   string icon = 7;

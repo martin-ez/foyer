@@ -73,7 +73,7 @@ describe("making an item", () => {
     expect(await sam.make(itemCreate(newId(), inbox))).toEqual([noThing]);
   });
 
-  it("puts one at the end without a place, or off the rows when it has a date", async () => {
+  it("puts one at the end without a place, whether or not it has a date", async () => {
     const [first, last, dinner] = [newId(), newId(), newId()];
 
     await alex.make(
@@ -83,8 +83,7 @@ describe("making an item", () => {
     );
 
     await alex.sync();
-    expect(alex.rowsOf(home)).toEqual([first, last]);
-    expect(alex.items.get(dinner)).toMatchObject({ parentId: home, position: "" });
+    expect(alex.rowsOf(home)).toEqual([first, dinner, last]);
   });
 
   it("turns the line it goes in into an item, keeping what its title can't hold", async () => {
@@ -208,19 +207,6 @@ describe("changing an item", () => {
 
     await alex.sync();
     expect(alex.items.get(id)?.title).toBe("From now");
-  });
-
-  it("puts something off the rows at their end when it loses its date", async () => {
-    const [line, dinner] = [newId(), newId()];
-    await alex.make(
-      itemCreate(dinner, home, { when: { starts: "2026-12-22" } }),
-      lineCreate(line, home, "Keys"),
-    );
-
-    await alex.make(change("itemSetWhen", { itemId: dinner }));
-
-    await alex.sync();
-    expect(alex.rowsOf(home)).toEqual([line, dinner]);
   });
 
   it("refuses values an item can't have, and any on one the member can't see", async () => {

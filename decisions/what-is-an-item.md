@@ -1,5 +1,5 @@
 # What is an item?
-Decided in #753, #1032, #1033, #1036, #1037, #1043 and #1511
+Decided in #753, #1032, #1033, #1036, #1037, #1043, #1511 and #1591
 
 **Applies when:** storing or changing anything people make, adding a field to it, putting one thing in another, moving or deleting something that holds others, or turning text into an item or back.
 
@@ -9,7 +9,7 @@ Decided in #753, #1032, #1033, #1036, #1037, #1043 and #1511
 - **Its document** is the lines and items in it, in one order. Any item can hold both, at any depth. Its words are its lines (`how-is-typed-text-stored.md`), and only Google gives it a description, which can't be changed in Foyer (`how-does-foyer-keep-google-calendar-in-step.md`).
 - **The order is stored** as the `position` of each line and item, a fractional index, so moving one changes only its own. Equal positions sort by id.
 - **A heading owns what's under it,** up to the next heading of its size or bigger, by their order alone. Sections are never stored.
-- **Something made on the calendar has no `position`.** It belongs to its space without being a line of the page, which shows it above its lines, under "Coming up", until it's past. The Inbox lists it with its lines. Once it's a task, it's a line like any other.
+- **Everything made is a line of a page,** what's made on the calendar too: it goes at the end of the Inbox, or of the space or item it's put in, and stays there once it's past. Only a space and the daily puzzle have no `position`.
 - **What's in an item is in its space,** so whoever sees an item sees everything in it.
 - **Moving an item takes everything in it along,** ticks included. The household refuses putting an item inside itself or anything it holds, which two offline devices could otherwise do.
 - **Deleting an item takes everything in it too,** hidden at once and kept for 30 days. Undo brings back exactly what that deletion took, with the same ids, so links to it work again. After 30 days the household erases it, and nothing can take its id. A habit is only ended, so that its days stay (`how-do-habits-work.md`).
@@ -21,12 +21,14 @@ Decided in #753, #1032, #1033, #1036, #1037, #1043 and #1511
 - People plan the way they write a page: a heading, a few notes, the tasks under them. One order lets them move any of it the same way.
 - Phones come first, and a document fits any screen.
 - What an item holds staying in its space keeps one rule for who sees what.
+- An event is found where it was put, among what else is written there, and can be moved, sorted under a heading or deleted there like any other line.
 
 **Rejected:**
 - Pages of paper with things placed on them, which Foyer had until December 2026: a page has one size, and doesn't fit a phone.
 - A kind or a table for each kind of thing: turning one into another would copy it under a new id and move what it holds.
 - A description beside the document: the same words would have two places.
 - What an item holds living in other spaces: people would see an item with something in it they can't open.
+- Events kept off the page they belong to, without a `position`, and shown above its lines until they're past, which Foyer did until December 2026: a space full of dates looked almost empty, nothing said why some were lines and others weren't, and once past they were only on the calendar.
 - Sections stored with their lines: more to keep in step when two people move lines offline.
 - Titles without a limit: a very long one fails to save, with an unclear reason.
 - Bold and italic in titles: every place that shows a title would have to draw them.

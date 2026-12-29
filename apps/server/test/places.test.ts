@@ -166,19 +166,16 @@ describe("moving something", () => {
     expect(alex.lines.has(id)).toBe(true);
   });
 
-  it("keeps something off the rows of a document off them, until it's dropped in one", async () => {
-    const [dinner, trip] = [newId(), newId()];
+  it("goes to the end of a document without a place, whether or not it has a date", async () => {
+    const [dinner, trip, tickets] = [newId(), newId(), newId()];
     await alex.make(
       itemCreate(dinner, home, { when: { starts: "2026-12-22" } }),
       itemCreate(trip, home),
+      itemCreate(tickets, trip),
       move(dinner, trip),
     );
     await alex.sync();
-    expect(alex.items.get(dinner)).toMatchObject({ parentId: trip, position: "" });
-
-    await alex.make(move(dinner, trip, "V"));
-    await alex.sync();
-    expect(alex.rowsOf(trip)).toEqual([dinner]);
+    expect(alex.rowsOf(trip)).toEqual([tickets, dinner]);
   });
 
   it("refuses what can't move, and where something can't go", async () => {

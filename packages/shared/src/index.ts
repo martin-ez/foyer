@@ -250,9 +250,7 @@ export {
   addOver,
   addTaskOn,
   moveDate,
-  moveToSpace,
   putOn,
-  putOnPage,
 } from "./planning";
 export {
   type Axis,

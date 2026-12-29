@@ -110,6 +110,22 @@ export function datedFacts(
   };
 }
 
+/** What the page of a space shows of the next thing coming up in it, which has a row of its own
+ *  there too. */
+export function comingFacts(view: HouseholdView, date: DatedItem, clock: Clock): DatedFacts {
+  const { item, when, first } = date;
+  return {
+    ...datedFacts(view, date, { clock, day: first }),
+    place: `${item.id} coming up`,
+    details: detailsOf(view, item, {
+      when: whenWords(when, clock),
+      late: false,
+      list: "own",
+      today: clock.today,
+    }),
+  };
+}
+
 /** What tells one date of an item from its others in a list. */
 export function placeOf(itemId: string, occurrence: string): string {
   return occurrence === "" ? itemId : `${itemId} ${occurrence}`;

@@ -143,7 +143,7 @@ describe("rows dropped beside the pages", () => {
       holding.letGo(true);
       return page.said;
     };
-    expect(drop(page, ids[0] ?? "")).toBeNull();
+    expect(drop(page, ids.at(-1) ?? "")).toBeNull();
     expect(page.spoken).toBe("“Milk” is on Today");
     expect(drop(OpenEditor.onDay(phone, "2026-12-24", page), call)).toBe("“Call” is on Today");
     drop(OpenEditor.onDay(phone, "2026-12-23", page), bins);

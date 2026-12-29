@@ -224,7 +224,7 @@ export function Pages({
     const isOnPage = pagesOf(drawn.trail).some(
       (page) => places.isShown(lastOf(page).id) && hasFocusIn(partsOf(sheetOf(page)).page),
     );
-    if (!isOnPage) focusOnRowOfOrTitle(lastOf(from).id, partsOf(sheetOf(drawn.trail)));
+    if (!isOnPage) focusOnRowOfOrTitle(lastOf(from), partsOf(sheetOf(drawn.trail)));
   }, [drawn.trail, partsOf, places]);
 
   useImperativeHandle(
@@ -463,10 +463,9 @@ function sameMove(one: Move, other: Move): boolean {
   );
 }
 
-function focusOnRowOfOrTitle(left: string, { page, rows, heading }: PageParts) {
-  if (hasFocusIn(page)) return;
-  const row = [...rows.values()].find(({ id }) => id === left);
-  focusOn(row?.opens ?? heading);
+function focusOnRowOfOrTitle({ id, row }: Step, parts: PageParts) {
+  if (hasFocusIn(parts.page)) return;
+  focusOn(rowOf(parts, id, row)?.opens ?? parts.heading);
 }
 
 const styles = StyleSheet.create({

@@ -18,7 +18,6 @@ import {
   moveRowsToEnd,
   onceRepeating,
   ownItem,
-  putOnPage,
   shownIn,
   stopTask,
   textOf,
@@ -55,7 +54,6 @@ export const itemWriting: Writing = {
     const { action, about, view } = actions.do(actionIdOf(asked.actionId), (doing) => {
       const place = placeFor(doing.view, asked);
       const values = valuesOf(doing.view, asked);
-      const isRow = !asked.page || !values.when || asked.beside.case !== undefined;
       const kind = asked.page ? "page" : "task";
       const { ids, changes } = addRows(
         place.document,
@@ -63,9 +61,9 @@ export const itemWriting: Writing = {
         place.after,
       );
       const makes = (each: ChangeValue): ChangeValue[] => {
-        if (each.case !== "itemCreate") return isRow ? [each] : [];
+        if (each.case !== "itemCreate") return [each];
         const { itemId, parentId, position, title, task } = each.value;
-        const value = { itemId, parentId, title, task, position: isRow ? position : "", ...values };
+        const value = { itemId, parentId, position, title, task, ...values };
         return [change({ case: "itemCreate", value })];
       };
       doing.make(changes.flatMap(makes));
@@ -143,17 +141,10 @@ export const itemWriting: Writing = {
       const items = ids.map((id) => changeable(doing.view, id));
       const place = placeFor(doing.view, asked, ids);
       const { document, parent, after } = place;
-      const isOffTheRows = ({ position, task, when }: Item) =>
-        asked.beside.case === undefined && position === "" && !task && when !== undefined;
-      const rows = items.filter((item) => !isOffTheRows(item)).map(({ id }) => id);
-      doing.make([
-        ...items
-          .filter((item) => isOffTheRows(item) && item.parentId !== parent.id)
-          .map(({ id }) =>
-            change({ case: "move", value: { id, parentId: parent.id, position: "" } }),
-          ),
-        ...(after === undefined ? moveRowsToEnd(document, rows) : moveRows(document, rows, after)),
-      ]);
+      const rows = items.map(({ id }) => id);
+      doing.make(
+        after === undefined ? moveRowsToEnd(document, rows) : moveRows(document, rows, after),
+      );
       const stayed = items.every(({ parentId }) => parentId === parent.id);
       const what = `Moved ${named(doing.view, items)} ${stayed ? "in" : "to"} ${placeName(place)}`;
       return { what, about: ids };
@@ -290,9 +281,8 @@ function setItem(doing: Doing, itemId: string, asked: ItemServiceSetRequest): st
     const { view } = doing;
     const { today, timeZone } = view.clock;
     if (!item.task) {
-      const page = { id: item.parentId, rows: view.rowsIn(item.parentId) };
       const changed = view.historyOf(id).changed ?? [];
-      doing.make([...makeTask(item, changed, today, timeZone), ...putOnPage(item, page)]);
+      doing.make(makeTask(item, changed, today, timeZone));
     }
   }
   if (icon !== undefined && itemNow(id).icon !== icon) doing.make([changeIcon(id, icon)]);

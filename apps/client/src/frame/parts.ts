@@ -9,12 +9,14 @@ export type MarkAndName = { mark: HTMLElement | null; name: HTMLElement | null }
 
 /** An item's row on a page: all of it, with its mark and name, and the part that `opens` its
  *  page. One that `standsApart` isn't a row of a list, but something like a day of a month, so
- *  it's never joined to the column beside. */
+ *  it's never joined to the column beside. One that `isShownAgain` isn't the item's own row, so it
+ *  can't be held, and the caret doesn't stop at it. */
 export type RowParts = MarkAndName & {
   id: string;
   row: HTMLElement | null;
   opens: HTMLElement | null;
   standsApart?: boolean;
+  isShownAgain?: boolean;
 };
 
 /** What a move between pages takes hold of on one page. */

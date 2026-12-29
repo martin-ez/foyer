@@ -367,6 +367,10 @@ test(
   async ({ page }, testInfo) => {
     await signIn(page, member);
     await expect(titleOf(page, "Today")).toBeVisible({ timeout: bundleBuildTimeout });
+    await goTo(page, "Inbox");
+    await page.getByRole("button", { name: "Write at the end" }).click();
+    await page.keyboard.type("Post the parcel");
+    await page.keyboard.press("Escape");
     await openCalendar(page);
     const { x, y } = await pointAt(page, dayFromNow(0), 10);
     await page.mouse.click(x, y);
@@ -376,19 +380,13 @@ test(
 
     await goTo(page, "Inbox");
     const allSorted = page.getByText(/^All sorted/);
-    await expect(page.getByRole("button", { name: "Sort it" })).toBeVisible();
-    await expect(allSorted).toBeHidden();
-    await untilNothingMoves(page);
-    await saveScreenshot(page, testInfo, "inbox-with-an-event");
-
-    await page.getByRole("button", { name: "Write at the end" }).click();
-    await page.keyboard.type("Post the parcel");
-    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Tick Post the parcel" }).click();
     await expect(page.getByRole("button", { name: "1 done, hidden · Show" })).toBeVisible({
       timeout: 10_000,
     });
     await expect(allSorted).toBeHidden();
+    await untilNothingMoves(page);
+    await saveScreenshot(page, testInfo, "inbox-with-an-event");
 
     await page.getByRole("button", { name: "Sort it" }).click();
     const bar = page.getByRole("toolbar", { name: "Sort this line" });

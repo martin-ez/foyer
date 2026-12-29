@@ -84,12 +84,11 @@ export function createItem(act: Act, change: ItemCreate): void {
   } else if (change.occurrence !== "") {
     refuse("Only one date of something that repeats has an occurrence.");
   }
-  const offTheRows = change.position === "" && when !== null && !inBudget && !inHabits;
   insert(act.sql, "items", {
     id: change.itemId,
     parent_id: parent.id,
     space_id: parent.space_id,
-    position: offTheRows ? "" : positionIn(act.sql, parent.id, change.position),
+    position: positionIn(act.sql, parent.id, change.position),
     title,
     task: change.task ? 1 : 0,
     ...whenColumns(when),
@@ -147,19 +146,14 @@ export function setTask(act: Act, change: ItemSetTask): void {
   setValue(act, item, "task", { task: change.task ? 1 : 0 });
 }
 
-/** Changes when an item is, but for a habit that was deleted. One off the rows of its document that
- *  loses its date goes to their end. */
+/** Changes when an item is, but for a habit that was deleted. */
 export function setWhen(act: Act, change: ItemSetWhen): void {
   const when = whenIn(change.when);
   const item = notSpace(itemFor(act, change.itemId));
   if (!item || hasEnded(act.sql, item)) return;
   if (!when && item.repeat !== "") refuse("Something that repeats needs a date.");
   refuseInBudget(act, item, { when });
-  const offTheRows = !when && item.position === "" && item.parent_id !== null;
-  setValue(act, item, "when", {
-    ...whenColumns(when),
-    ...(offTheRows ? { position: positionIn(act.sql, item.parent_id ?? "", "") } : {}),
-  });
+  setValue(act, item, "when", whenColumns(when));
 }
 
 /** Changes how an item repeats, or stops it, but for a habit that was deleted. */

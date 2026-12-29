@@ -16,6 +16,7 @@ import {
   lastDayOf,
   latestStatements,
   linkedItem,
+  minutesIntoDay,
   monthlyAmount,
   oftenWords,
   puzzleName,
@@ -154,16 +155,21 @@ export function describeDocument(
   const isDone = (row: DocumentRow) =>
     row.is === "item" && isDoneBy(view, row.item, clock, Date.now());
   const shown = hidesDone(item) && !withDone ? rows.filter((row) => !isDone(row)) : rows;
+  const next = item.space && nextIn(view, item.id);
   return {
     item: describeItem(view, item),
     rows: shown.map((row) => describeRow(view, row)),
-    comingUp: comingUp(view.inside(item.id), clock, item.id).map((date) =>
-      describeDated(view, date),
-    ),
+    comingUp: next ? [describeDated(view, next)] : [],
     googleDescription: descriptionOver(item.googleDescription, rows),
     mentionedIn: view.mentionsOf(item.id).map((each) => describeItem(view, each)),
     doneLeftOut: rows.length - shown.length,
   };
+}
+
+function nextIn(view: MemberView, spaceId: string): DatedItem | null {
+  const { today, timeZone } = view.clock;
+  const minute = minutesIntoDay(Date.now(), today, timeZone);
+  return comingUp(view.datedIn(spaceId), { today, timeZone, minute }, spaceId);
 }
 
 /** A habit, with its tick of a day. */

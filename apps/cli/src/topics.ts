@@ -39,7 +39,7 @@ After an item come its details, with “·” between them. “Holds more” mea
 
 In a line, [words](item:id) links to the item with that id, and [words](https://foyer.example) to a page on the web. A link to something you can't see, or that's gone, reads “Something private”.
 
-“Coming up” lists what was put on the calendar from a document without being one of its rows. “Mentioned in” lists what links to it, and is left out when nothing does.
+“Coming up” names the next event or task in a space, when it's at most a week away. It's among the space's rows too, or inside something there. “Mentioned in” lists what links to a document, and is left out when nothing does.
 
 You write the same Markdown that you read, without the ids: foyer line add takes one line or a whole text. Each line of the text is a line of its own, blank lines are left out, and a “- [ ]” line becomes a task, or a “- [x]” one that's done. In a line, **bold**, *italic* and links are kept. Tables, code and quotes aren't anything here, so write them as plain lines. Nor are dates: what answers show after a “·” isn't part of the text. Give the tasks theirs afterwards, with foyer item set and the ids of all those on the same day.
 

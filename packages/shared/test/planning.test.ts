@@ -8,9 +8,7 @@ import {
   isPosition,
   moveAll,
   moveDate,
-  moveToSpace,
   putOn,
-  putOnPage,
   type WhenValue,
 } from "@foyer/shared";
 import { BudgetKind } from "@foyer/shared/gen/foyer/documents/v1/budget_pb";
@@ -52,42 +50,26 @@ describe("adding something to a day", () => {
     expect(isPosition(position) && position > "m").toBe(true);
   });
 
-  it("makes something at an hour that isn't a task or a line", () => {
-    const { id, changes } = addAt("inbox", {
-      day: "2026-12-24",
-      at: 23.5 * 60,
-      minutes: 60,
-    });
-
-    expect(changes).toMatchObject([
+  it("makes something at an hour, or over several days, that isn't a task, at the end too", () => {
+    const inbox = { id: "inbox", rows: [row("b", "m")] };
+    const made = [
       {
-        case: "itemCreate",
-        value: {
-          itemId: id,
-          parentId: "inbox",
-          position: "",
-          task: false,
-          when: at("2026-12-24T23:30", "2026-12-25T00:30", ""),
-        },
+        ...addAt(inbox, { day: "2026-12-24", at: 23.5 * 60, minutes: 60 }),
+        when: at("2026-12-24T23:30", "2026-12-25T00:30", ""),
       },
-    ]);
-  });
-
-  it("makes something that lasts several days, which isn't a task or a line either", () => {
-    const { id, changes } = addOver("inbox", "2026-12-24", "2026-12-27");
-
-    expect(changes).toMatchObject([
       {
-        case: "itemCreate",
-        value: {
-          itemId: id,
-          parentId: "inbox",
-          position: "",
-          task: false,
-          when: days("2026-12-24", "2026-12-27"),
-        },
+        ...addOver(inbox, "2026-12-24", "2026-12-27"),
+        when: days("2026-12-24", "2026-12-27"),
       },
-    ]);
+    ];
+
+    for (const { id, changes, when } of made) {
+      expect(changes).toMatchObject([
+        { case: "itemCreate", value: { itemId: id, parentId: "inbox", task: false, when } },
+      ]);
+      const position = positionIn(changes) ?? "";
+      expect(isPosition(position) && position > "m").toBe(true);
+    }
   });
 });
 
@@ -135,38 +117,6 @@ describe("putting something on a day of the calendar", () => {
   });
 });
 
-describe("moving something to a space", () => {
-  const space = { id: "home", rows: [row("b", "m")] };
-  const when = days("2026-12-24");
-
-  it("keeps what was made on the calendar off the lines of its page", () => {
-    const changes = moveToSpace(itemOf({ position: "", when }), space);
-
-    expect(changes).toMatchObject([
-      { case: "move", value: { id: "a", parentId: "home", position: "" } },
-    ]);
-  });
-
-  it("puts a task, and what was a line already, at the end of its page", () => {
-    for (const item of [
-      itemOf({ position: "", task: true, when }),
-      itemOf({ position: "c", when }),
-    ]) {
-      expect((positionIn(moveToSpace(item, space)) ?? "") > "m").toBe(true);
-    }
-  });
-});
-
-describe("a line on a page for something made on the calendar", () => {
-  const page = { id: "inbox", rows: [row("b", "m")] };
-  const when = days("2026-12-24");
-
-  it("is its last one, and only when it had none", () => {
-    expect((positionIn(putOnPage(itemOf({ position: "", when }), page)) ?? "") > "m").toBe(true);
-    expect(putOnPage(itemOf({ position: "c", when }), page)).toEqual([]);
-  });
-});
-
 describe("moving a date", () => {
   const usual = at("2026-12-01T18:00", "2026-12-01T19:00");
   const swimming = create(ItemSchema, {
@@ -180,7 +130,7 @@ describe("moving a date", () => {
   const later = at("2026-12-24T10:00", "2026-12-24T11:00");
 
   it("moves something that doesn't repeat", () => {
-    const item = itemOf({ position: "", when: usual });
+    const item = itemOf({ when: usual });
 
     expect(moveDate(item, { occurrence: "", when: usual }, later)).toMatchObject([
       { case: "itemSetWhen", value: { itemId: "a", when: later } },

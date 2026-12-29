@@ -1,10 +1,11 @@
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { newId } from "@foyer/shared";
+import { RepeatFrom } from "@foyer/shared/gen/foyer/documents/v1/item_pb";
 import { SpaceKind } from "@foyer/shared/gen/foyer/documents/v1/space_pb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { insert } from "../src/act";
 import { migrate } from "../src/migrations";
-import { Device, itemCreate, join, theStore } from "./device";
+import { change, Device, itemCreate, join, lineCreate, makeSpace, theStore } from "./device";
 
 afterEach(() => reset());
 
@@ -133,5 +134,55 @@ describe("a household from before the daily puzzle had several games", () => {
       expect(ticked?.solved).toMatchObject(board);
     }
     expect(ticks.find(({ itemId }) => itemId === read)?.solved).toBeUndefined();
+  });
+});
+
+describe("a household from when something made on the calendar had no place on its page", () => {
+  const lastStorageChangeWithoutPlaces = 20;
+
+  it("puts it at the end of its page, by when it's on next, and leaves the daily puzzle be", async () => {
+    const first = new Device(alexId);
+    await first.sync();
+    const [home, old] = [await makeSpace(first, "Home"), await makeSpace(first, "Old")];
+    const [line, trip, cake, dinner, walk, birthday, visit, deleted] = Array.from(
+      { length: 8 },
+      () => newId(),
+    ) as [string, string, string, string, string, string, string, string];
+    const yearly = { repeat: "FREQ=YEARLY", repeatFrom: RepeatFrom.SCHEDULE };
+    const dated = (id: string, parentId: string, starts: string, values = {}) =>
+      itemCreate(id, parentId, { title: starts, when: { starts }, ...values });
+    await first.make(
+      dated(walk, home, "2099-12-26T11:00"),
+      dated(birthday, home, "1990-03-01", yearly),
+      dated(dinner, home, "2020-12-20"),
+      dated(deleted, home, "2099-12-24"),
+      itemCreate(trip, home, { title: "Trip" }),
+      lineCreate(line, home, "Keys"),
+      dated(cake, trip, "2099-12-24"),
+      dated(visit, old, "2099-12-24"),
+      change("delete", { id: deleted }),
+      change("spaceSetArchived", { spaceId: old, archived: true }),
+    );
+    const offTheRows = [walk, birthday, dinner, deleted, cake, visit];
+
+    await runInDurableObject(theStore(), (_, { storage: { sql } }) => {
+      sql.exec("DELETE FROM migrations WHERE number > ?", lastStorageChangeWithoutPlaces);
+      sql.exec(
+        "UPDATE items SET position = '' WHERE id IN (SELECT value FROM json_each(?))",
+        JSON.stringify(offTheRows),
+      );
+    });
+    await evictDurableObject(theStore());
+
+    await first.sync();
+    expect(first.rowsOf(home)).toEqual([trip, line, dinner, birthday, walk]);
+    expect(first.rowsOf(trip)).toEqual([cake]);
+    expect(first.rowsOf(old)).toEqual([visit]);
+    const puzzle = [...first.items.values()].find(({ habit }) => habit?.puzzle);
+    expect(puzzle?.position).toBe("");
+
+    await first.make(change("restore", { id: deleted }));
+    await first.sync();
+    expect(first.rowsOf(home)).toEqual([trip, line, dinner, birthday, deleted, walk]);
   });
 });

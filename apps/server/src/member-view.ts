@@ -167,6 +167,12 @@ export class MemberView implements Omit<DatedHousehold, "items">, TickedHousehol
     return this.#among(this.#itemsIn(itemId));
   }
 
+  /** Everything with a date in a space, however deep in it. */
+  datedIn(spaceId: string): DatedHousehold {
+    const dated = this.read("item", "items.space_id = ?2 AND items.starts != ''", spaceId);
+    return this.#among(this.#noted(dated));
+  }
+
   /** The rows of an item's document, in order. */
   rowsIn(itemId: string): readonly DocumentRow[] {
     const known = this.#rows.get(itemId);

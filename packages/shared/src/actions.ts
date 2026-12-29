@@ -15,8 +15,8 @@ export type DocumentRow =
   | { is: "item"; id: string; position: string; item: Item }
   | { is: "line"; id: string; position: string; line: Line };
 
-/** The rows of an item's document, in order. Things that belong to it without being rows, such as
- *  an event made on the calendar, are left out. */
+/** The rows of an item's document, in order, without the daily puzzle, which is in Habits and has no
+ *  place among them. */
 export function documentRows(
   parentId: string,
   items: Iterable<Item>,
