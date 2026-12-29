@@ -226,7 +226,7 @@ function TypedRow({ paper, id }: Row) {
     return { ...itemFacts(view, item, { clock, since: paper.since }), ...ring };
   });
   if (!facts) return null;
-  const inList = { place: id, parentId: paper.id, isToCome: false };
+  const inList = { place: id, parentId: paper.id, isToCome: false, overAt: null };
   return <DatedRow paper={paper} item={{ ...facts, ...inList }} />;
 }
 

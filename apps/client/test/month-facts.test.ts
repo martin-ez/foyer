@@ -50,6 +50,21 @@ describe("a day of the month", () => {
     });
   });
 
+  it("knows when each date of an event is over, and that a task only is once it's ticked", () => {
+    household.item("Swimming", {
+      ...event,
+      when: on("2026-12-15", "17:00"),
+      repeat: "FREQ=WEEKLY;BYDAY=TU",
+    });
+    household.item("Take the cat to the vet", { when: on("2026-12-14", "10:00") });
+
+    const overAt = (day: string) => dayOf(day)?.names.map((named) => named.overAt);
+
+    expect(overAt("2026-12-15")).toEqual(["2026-12-15T18:00"]);
+    expect(overAt("2026-12-22")).toEqual(["2026-12-22T18:00"]);
+    expect(overAt("2026-12-14")).toEqual([null]);
+  });
+
   it("shows every date of what repeats, each leading to its own", () => {
     const swimming = household.item("Swimming", {
       ...event,
@@ -89,6 +104,19 @@ describe("the events of a person's other Google calendars", () => {
     expect(shown()).toEqual(["Dinner"]);
     household.showOthersInMonth(true);
     expect(shown()).toEqual(["Team lunch", "Dinner", "Office closed", "Office closed"]);
+  });
+
+  it("are over once they end, or once their day is", () => {
+    household.showOthersInMonth(true);
+    household.otherCalendar("Ana’s work", {
+      "Team lunch": on("2026-12-24", "14:00"),
+      "Office closed": on("2026-12-24"),
+    });
+
+    expect(dayOf("2026-12-24")?.names.map(({ name, overAt }) => [name, overAt])).toEqual([
+      ["Office closed", "2026-12-25T00:00"],
+      ["Team lunch", "2026-12-24T15:00"],
+    ]);
   });
 
   it("are among a day's names by their time, in no space's colour", () => {

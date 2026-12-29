@@ -9,6 +9,7 @@ import {
   isSpaceColour,
   movedTo,
   oftenWords,
+  overAt,
   shownIn,
   timeOf,
   type WhenValue,
@@ -49,9 +50,14 @@ export type ItemFacts = {
   inside: "nothing" | "something" | "tasks";
 };
 
-/** What a list shows of one of an item's dates, with what tells it from the item's others there, and
- *  whether it's a later one than the item is on now. */
-export type DatedFacts = ItemFacts & { place: string; parentId: string; isToCome: boolean };
+/** What a list shows of one of an item's dates, with what tells it from the item's others there,
+ *  whether it's a later one than the item is on now, and the moment it's over. */
+export type DatedFacts = ItemFacts & {
+  place: string;
+  parentId: string;
+  isToCome: boolean;
+  overAt: string | null;
+};
 
 /** What a list or a page shows of an item, `since` it opened, in milliseconds since 1970: a task
  *  that repeats stays ticked there, on the day it was ticked for, until someone leaves. */
@@ -96,6 +102,7 @@ export function datedFacts(
     place: placeOf(item.id, occurrence),
     parentId: item.parentId,
     isToCome,
+    overAt: whenOver(date),
     task: takesTick(item, "mixed"),
     mark: markOf(item, when, clock, "mixed"),
     tickedBy: tick?.doneBy ?? null,
@@ -124,6 +131,12 @@ export function comingFacts(view: HouseholdView, date: DatedItem, clock: Clock):
       today: clock.today,
     }),
   };
+}
+
+/** The moment one date of an item is over, as the clock here shows it, or null for what takes ticks,
+ *  which is only done once it's ticked. */
+export function whenOver({ item, shown }: Pick<DatedItem, "item" | "shown">): string | null {
+  return canBeTicked(item) ? null : overAt(shown);
 }
 
 /** What tells one date of an item from its others in a list. */

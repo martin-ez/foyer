@@ -7,8 +7,8 @@ import { ItemRow } from "../frame/item-row";
 import { useClock } from "../household/clock";
 import { useView } from "../household/household-context";
 import { comingFacts } from "../household/item-facts";
+import { useMinuteOfDay } from "../household/minute-of-day";
 import { useEditor } from "../writing/editor-context";
-import { useMinuteOfDay } from "./minute-of-day";
 
 /** What's next in a space within a week, above the lines of its page, where it has its own place
  *  too. */

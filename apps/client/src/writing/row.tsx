@@ -25,6 +25,7 @@ import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { isSame, useHousehold, useRead, useView } from "../household/household-context";
 import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-facts";
+import { useIsOver } from "../household/use-is-over";
 import { pictureOf } from "../pictures/picture-of";
 import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
@@ -108,10 +109,11 @@ export const DatedRow = memo(function DatedRow({
   paper: Paper;
   item: DatedFacts;
 }) {
-  const { id, parentId, place } = item;
+  const { id, parentId, place, overAt } = item;
+  const isOver = useIsOver(overAt);
   const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
   const at = { paper, id, parentId, isTitle: false };
-  return <ItemOf at={at} item={item} writer={writer} place={place} isInner={false} unfolds />;
+  return <ItemOf {...{ at, item, writer, place, isOver }} isInner={false} unfolds />;
 }, isSame);
 
 function ItemOf({
@@ -121,6 +123,7 @@ function ItemOf({
   place,
   isInner,
   unfolds,
+  isOver = false,
 }: {
   at: At;
   item: ItemFacts;
@@ -128,6 +131,7 @@ function ItemOf({
   place: string;
   isInner: boolean;
   unfolds: boolean;
+  isOver?: boolean;
 }) {
   const { paper, id } = at;
   const editor = useEditor();
@@ -200,6 +204,7 @@ function ItemOf({
                     name={shown}
                     kind="item"
                     ticking={ticking}
+                    pale={isOver && on === null}
                     {...(on ? { nameless: hint } : {})}
                     {...(pen ? { tickedBy: pen } : {})}
                   />

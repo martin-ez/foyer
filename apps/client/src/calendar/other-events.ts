@@ -3,6 +3,7 @@ import {
   dayOf,
   otherEventsBetween as eventsBetween,
   lastDayOf,
+  overAt,
   timeOf,
 } from "@foyer/shared";
 import { whenWords } from "../household/date-words";
@@ -20,6 +21,8 @@ export type EventFacts = {
   from: string;
   /** The address that opens Google Calendar on the day it starts. */
   address: string;
+  /** The moment it's over, as the clock here shows it. */
+  overAt: string;
 };
 
 /** The events from the member's other Google calendars from a day to another, in the order they
@@ -65,6 +68,7 @@ export function eventFacts(event: DatedEvent, says: string, clock: Clock): Event
     calendar,
     from: event.calendar,
     address: `${googleCalendar}/r/day/${first.split("-").map(Number).join("/")}`,
+    overAt: overAt(shown),
   };
 }
 

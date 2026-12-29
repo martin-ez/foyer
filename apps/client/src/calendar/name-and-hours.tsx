@@ -3,7 +3,7 @@ import { type HostInstance, View } from "react-native";
 import { designWithNames, OwnDesign, stylesFrom, useDesign } from "../design/design";
 import { widthLaidOut } from "../design/laid-out";
 import { elementOf } from "../design/moved-view";
-import { Words } from "../design/words";
+import { type Tone, Words } from "../design/words";
 import { isSame } from "../household/household-context";
 import { type InBlock, shownInBlock } from "./block-room";
 
@@ -17,6 +17,7 @@ export function NameAndHours({
   name,
   kind,
   hours,
+  hoursTone,
   height,
   mark = null,
   most = Number.POSITIVE_INFINITY,
@@ -25,6 +26,7 @@ export function NameAndHours({
   name: string;
   kind: "atHour" | "onlyShown";
   hours: string;
+  hoursTone?: Tone;
   /** How tall the block is, or null while it grows with a name someone types. */
   height: number | null;
   mark?: BlockMark | null;
@@ -85,7 +87,13 @@ export function NameAndHours({
         </View>
       </View>
       {shown.hasHours ? (
-        <Words kind="hours" aria-hidden numberOfLines={1} style={styles.hours}>
+        <Words
+          kind="hours"
+          aria-hidden
+          numberOfLines={1}
+          {...(hoursTone ? { tone: hoursTone } : {})}
+          style={styles.hours}
+        >
           {hours}
         </Words>
       ) : null}

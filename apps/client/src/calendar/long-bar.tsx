@@ -20,6 +20,7 @@ import type { Carrying } from "./carrying";
 import type { EventLongFacts, LongFacts } from "./day-facts";
 import { heldOnDays, isOverDays } from "./held-on-days";
 import type { Lane } from "./month-layout";
+import { useToneUntilOver } from "./tone-until-over";
 import { holdableOf } from "./use-carrying";
 
 /** Something new that someone draws over several days. */
@@ -71,7 +72,7 @@ function OwnBar({
   carrying,
   ...at
 }: BarProps & { long: LongFacts; paper: Paper; carrying: Carrying }) {
-  const { id, place, name, hue, parentId, starts, isToCome, tickedBy, spoken } = long;
+  const { id, place, name, hue, parentId, starts, isToCome, overAt, tickedBy, spoken } = long;
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
@@ -94,6 +95,9 @@ function OwnBar({
     if (thing) carrying.press(event, thing, isEnd);
   };
   const says = isNamed ? on.text : name;
+  const isGrey = isToCome || tickedBy !== null;
+  const tone = useToneUntilOver(isNamed ? null : overAt, isGrey ? "label" : "ink");
+  const startsTone = useToneUntilOver(overAt, tickedBy !== null ? "label" : "strong");
   return (
     <View
       ref={parts.row}
@@ -126,7 +130,7 @@ function OwnBar({
           <Words
             ref={parts.name}
             kind="overDays"
-            tone={says === "" ? "faint" : isToCome || tickedBy !== null ? "label" : "ink"}
+            tone={says === "" ? "faint" : tone}
             numberOfLines={1}
             style={tickedBy !== null && styles.done}
           >
@@ -146,7 +150,7 @@ function OwnBar({
             {dayInWeek(long.last)}
           </Words>
         ) : starts && showsStart && !isNamed ? (
-          <Words kind="hours" numberOfLines={1} style={styles.starts}>
+          <Words kind="hours" tone={startsTone} numberOfLines={1} style={styles.starts}>
             {starts}
           </Words>
         ) : null}
@@ -157,13 +161,14 @@ function OwnBar({
 }
 
 function EventBar({
-  long: { place, name, spoken, starts, from },
+  long: { place, name, spoken, starts, from, overAt },
   isOpen,
   onOpen,
   ...at
 }: BarProps & { long: EventLongFacts; isOpen: boolean; onOpen: (place: string) => void }) {
   const { showsStart = !at.lane.goesOn.before } = at;
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "label");
   return (
     <Pressable
       role="button"
@@ -175,7 +180,7 @@ function EventBar({
       <Hatching />
       <View ref={at.words ?? null} style={styles.inside}>
         <OutsideArrow tone="label" />
-        <Words kind="onlyShown" numberOfLines={1} style={styles.elsewhere}>
+        <Words kind="onlyShown" tone={tone} numberOfLines={1} style={styles.elsewhere}>
           {name || "No name"}
         </Words>
         <Words kind="hours" tone="label" numberOfLines={1} style={styles.starts}>

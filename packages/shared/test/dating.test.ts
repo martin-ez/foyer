@@ -9,6 +9,7 @@ import {
   isId,
   lasting,
   lengthOf,
+  overAt,
   parseRepeat,
   skipDate,
   startingAt,
@@ -71,6 +72,23 @@ describe("whether a time for one date goes to all of them", () => {
   it("doesn't when it has no other dates of its own to give it to", () => {
     expect(goesToAll({ repeat: "", repeatFrom: RepeatFrom.UNSPECIFIED })).toBe(false);
     expect(goesToAll({ task: true, repeatFrom: RepeatFrom.TICK })).toBe(false);
+  });
+});
+
+describe("when something is over", () => {
+  it.each([
+    ["when it ends", at("2026-12-22T17:00", "2026-12-22T18:30"), "2026-12-22T18:30"],
+    ["past midnight", at("2026-12-22T23:00", "2026-12-23T01:00"), "2026-12-23T01:00"],
+    ["an hour after it starts without an end", at("2026-12-22T23:30"), "2026-12-23T00:30"],
+    ["as its day is, without a time", at("2026-12-31"), "2027-01-01T00:00"],
+    ["as its last day is, of several", at("2026-12-22", "2026-12-24"), "2026-12-25T00:00"],
+    [
+      "as its last day is, though it starts at a time",
+      at("2026-12-22T17:00", "2026-12-24"),
+      "2026-12-25T00:00",
+    ],
+  ])("is %s", (_, when, over) => {
+    expect(overAt(when)).toBe(over);
   });
 });
 

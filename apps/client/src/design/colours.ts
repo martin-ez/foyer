@@ -46,13 +46,13 @@ const paperAndInk = {
   onInk: ["#FFFDF8", "#2D2924"],
   /** Longer text. */
   strong: ["#3D3830", "#D2C9B9"],
-  /** Details, and items that are done. */
+  /** Details, and items that are done or over. */
   label: ["#625B50", "#ADA392"],
   /** What's barely there, such as the name of something without one. */
   faint: ["#8C8477", "#958B7B"],
   /** Under words that open something. */
   underline: ["#B9B1A3", "#625A4D"],
-  /** The number of a day that went by. */
+  /** The number of a day that went by, and what was already grey before it was over. */
   past: ["#7A7266", "#9E9484"],
   /** Behind the hours of today. */
   today: ["rgba(200,150,60,.05)", "rgba(200,150,60,.05)"],

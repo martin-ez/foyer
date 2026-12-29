@@ -71,6 +71,7 @@ import { type Ground, type Held, Holding } from "./holding";
 import { HeldHere } from "./hours-of-days";
 import { isOnlyCounted } from "./named-on-days";
 import { NowLine } from "./now-line";
+import { useToneUntilOver } from "./tone-until-over";
 
 /** A day of the calendar: how many tasks it has, what's named above its hours, and what's at each of
  *  them. A swipe or an arrow turns to the day before or after. */
@@ -425,13 +426,14 @@ function Tasks({
 }
 
 function Name({
-  name: { id, place, name, hue, which, isToCome, spoken, tickedBy },
+  name: { id, place, name, hue, which, isToCome, overAt, spoken, tickedBy },
 }: {
   name: NameFacts;
 }) {
   const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
   const parts = useBlockParts(id, place);
+  const tone = useToneUntilOver(overAt, isToCome || tickedBy !== null ? "label" : "strong");
   const open = () => openPage(id, "listed", place);
   return (
     <View ref={parts.row}>
@@ -449,7 +451,7 @@ function Name({
           ref={parts.name}
           kind="aboveHours"
           numberOfLines={1}
-          {...(name && !isToCome && !tickedBy ? {} : { tone: name ? "label" : "faint" })}
+          tone={name === "" ? "faint" : tone}
           style={[styles.words, tickedBy !== null && styles.done]}
         >
           {[name || "No name", which].filter(Boolean).join(", ")}
@@ -460,7 +462,7 @@ function Name({
 }
 
 function EventName({
-  name: { place, name, which, spoken },
+  name: { place, name, which, spoken, overAt },
   isOpen,
   onOpen,
 }: {
@@ -469,6 +471,7 @@ function EventName({
   onOpen: (place: string) => void;
 }) {
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "strong");
   return (
     <Pressable
       role="button"
@@ -478,7 +481,7 @@ function EventName({
       style={styles.name}
     >
       <OutsideArrow tone="strong" />
-      <Words kind="aboveHours" numberOfLines={1} style={styles.words}>
+      <Words kind="aboveHours" tone={tone} numberOfLines={1} style={styles.words}>
         {[name || "No name", which].filter(Boolean).join(", ")}
       </Words>
     </Pressable>

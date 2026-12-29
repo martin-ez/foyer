@@ -412,6 +412,7 @@ export {
   endingOn,
   lasting,
   lengthOf,
+  overAt,
   startingAt,
   startingOn,
   usualLength,

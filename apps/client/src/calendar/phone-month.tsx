@@ -15,6 +15,7 @@ import { useViewInSight } from "../household/view-in-sight";
 import { type Bar, type MonthDay, type MonthWeek, monthFacts } from "./month-facts";
 import { namesThatFit } from "./month-layout";
 import { TodayCircle } from "./today-circle";
+import { useToneUntilOver } from "./tone-until-over";
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -182,13 +183,15 @@ function Day({
 }
 
 function NameIn({
-  named: { name, hue, hasTime, isDone, isToCome },
+  named: { name, hue, hasTime, isDone, isToCome, overAt },
 }: {
   named: MonthDay["names"][number];
 }) {
   const { colours } = useDesign();
   const styles = useStyles();
   const own = hue && colours.hues[hue];
+  const isGrey = isDone || (hasTime && !own);
+  const tone = useToneUntilOver(overAt, isGrey ? "label" : "ink");
   const timed = own ? { borderLeftColor: own.own } : styles.timedElsewhere;
   const alone = own ? [styles.alone, { backgroundColor: own.block }] : styles.aloneElsewhere;
   return (
@@ -196,7 +199,7 @@ function NameIn({
       {own || hasTime ? null : <Hatching />}
       <Words
         kind="inDay"
-        tone={!name ? "faint" : hasTime && !own ? "label" : "ink"}
+        tone={name === "" ? "faint" : tone}
         numberOfLines={1}
         ellipsizeMode="clip"
         style={[styles.unbroken, isDone && styles.done]}
@@ -211,6 +214,8 @@ function BarOf({ bar }: { bar: Bar }) {
   const { colours, grow } = useDesign();
   const styles = useStyles();
   const own = bar.hue && colours.hues[bar.hue];
+  const isGrey = !own || bar.isToCome || bar.isDone;
+  const tone = useToneUntilOver(bar.overAt, isGrey ? "label" : "ink");
   const { before, after } = bar.goesOn;
   const [left, right] = [before ? 0 : grow(3), after ? 0 : grow(3)];
   return (
@@ -235,7 +240,7 @@ function BarOf({ bar }: { bar: Bar }) {
       {own ? null : <Hatching />}
       <Words
         kind="overDays"
-        tone={!own || bar.isToCome || bar.isDone ? "label" : bar.name ? "ink" : "faint"}
+        tone={own && bar.name === "" ? "faint" : tone}
         numberOfLines={1}
         ellipsizeMode="clip"
         style={[styles.unbroken, bar.isDone && styles.done]}

@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { stylesFrom, useDesign } from "../design/design";
-import { useMinuteOfDay } from "./minute-of-day";
+import { useMinuteOfDay } from "../household/minute-of-day";
 
 /** The line across the hours of today that says when it is now. */
 export function NowLine({ firstHour }: { firstHour: number }) {
