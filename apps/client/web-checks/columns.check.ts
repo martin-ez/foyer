@@ -103,7 +103,8 @@ test("something is added to the page pressed last, also where there's nothing to
   const { x = 0, y = 0, width = 0 } = (await pageOf(page, "Christmas").boundingBox()) ?? {};
   await page.touchscreen.tap(x + width / 2, y + 26);
   await page.getByRole("button", { name: "Add something" }).tap();
-  await expect(pageOf(page, "Christmas").locator("textarea:focus")).toBeVisible();
+  const field = pageOf(page, "Christmas").getByRole("textbox").and(page.locator(":focus"));
+  await expect(field).toBeVisible();
 });
 
 test("a message on the page beside leaves the line someone types where it is", {
