@@ -91,6 +91,18 @@ test("a finger moves a phone's days by as many as it goes, and by three with a f
   await expectDays(page, [5, 6, 7].map(dayFromNow));
 });
 
+test("a swipe on a trackpad turns a narrow week by three days", { tag: onlyPhone }, async ({
+  page,
+}) => {
+  await show(page, "Week");
+  const { x, y } = await pointAt(page, today, 12, 0);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(300, 0);
+  await expectDays(page, [after, third, dayFromNow(4)]);
+  await page.mouse.wheel(-300, 0);
+  await expectDays(page, [yesterday, today, tomorrow]);
+});
+
 test("a phone's week keeps the hours in sight as other days come in", { tag: onlyPhone }, async ({
   page,
 }) => {
