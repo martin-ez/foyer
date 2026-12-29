@@ -83,7 +83,7 @@ export const BlockOf = memo(function BlockOf({
   const isOver = useIsOver(block.overAt) && !isNamed;
   const height = useTall(minutes);
   const says = isNamed ? on.text : name;
-  const { own, block: fill, blockEdge, toCome } = colours.hues[hue];
+  const { own, block: fill, blockEdge, paleBlock } = colours.hues[hue];
   const open = () => openPage(id, "listed", place);
   return (
     <View
@@ -115,7 +115,7 @@ export const BlockOf = memo(function BlockOf({
           minHeight: height,
           ...lies,
           borderColor: blockEdge,
-          backgroundColor: isToCome ? toCome : fill,
+          backgroundColor: isToCome || isOver ? paleBlock : fill,
         },
         overlaps && styles.over,
         isOpened && [styles.open, { outlineColor: own }],
@@ -139,7 +139,7 @@ export const BlockOf = memo(function BlockOf({
         name={says}
         kind="atHour"
         hours={isNamed ? hoursWords(block.at, minutes) : block.hours}
-        hoursTone={pen || isOver ? "label" : "strong"}
+        hoursTone={pen ? "label" : isOver ? "past" : "strong"}
         height={isNamed ? null : height}
         mark={
           task
@@ -174,7 +174,8 @@ export const BlockOf = memo(function BlockOf({
                 kind="atHour"
                 most={most}
                 ticking={ticking}
-                pale={isToCome || isOver}
+                pale={isToCome}
+                isOver={isOver}
                 {...(isNamed ? { nameless: "What is it?" } : {})}
                 {...(pen ? { tickedBy: pen } : {})}
               />

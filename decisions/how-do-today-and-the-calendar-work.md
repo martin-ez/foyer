@@ -6,7 +6,7 @@ Decided in #1033, #1043, #1252, #1392, #1400, #1426, #1489, #1511, #1592, #1593 
 **Answer:**
 - **Today lists** late tasks first, with their date in red, then what starts today at a time, then the rest by space, tasks before what isn't one. A habit with a date is among the tasks on each of its days, and is never late (`how-do-habits-work.md`). Something that lasts several days is there on each of them, and says which it is, such as "Day 2 of 5".
 - **A task done today stays in its place on Today,** crossed out, until the day ends, on every device.
-- **What's over and isn't a task or a habit turns as grey as a ticked task,** on Today and everywhere on the calendar, and isn't crossed out. It's over when it ends, or an hour after it starts when nothing says, and without a time, once its last day is. A task never does so by the clock, only once it's ticked. What's grey from the start, such as an event from another Google calendar, turns paler.
+- **What's over and isn't a task or a habit turns grey,** on Today and everywhere on the calendar: paler than a ticked task, and not crossed out. It's over when it ends, or an hour after it starts when nothing says, and without a time, once its last day is. A task never does so by the clock, only once it's ticked.
 - **On a phone, Today switches between its list and its hours,** beside its title, as the calendar does between a week and a month, or by a swipe. It opens on the list, and what someone picks stays until the next day or until Foyer closes. The hours are only today's, with what's still to do folded above them, late tasks too. Holding a task over the switch opens them, still held, to give it a time. On a wide screen, the hours are beside the list.
 - **The calendar shows a month or a week,** and a day once it's tapped, on every screen. Until someone chooses, it opens on a month on a phone and a week on a wide screen.
 - **On a phone, the week is three days** by their hours, as on an upright iPad while something is open beside the calendar. That iPad turns by a whole week.
@@ -23,7 +23,7 @@ Decided in #1033, #1043, #1252, #1392, #1400, #1426, #1489, #1511, #1592, #1593 
 **Why:**
 - Without its hours, seeing how the day is laid out on a phone, or giving a task a time by dragging it, means opening today in the calendar.
 - Timed things first puts the next fixed one, such as bins out at 19:00, near the top.
-- With what's over in grey, what's left of a day stands out. A task whose time went by is still to do, so grey would hide it.
+- With what's over in grey, what's left of a day stands out. A task whose time went by is still to do, so grey would hide it. What's over has no tick to say so, so it's paler than what has one.
 - A done task staying all day shows what got done, and nothing moves under someone's finger.
 - People look for the week on a phone too. Seven days by their hours are too narrow there to read a name, three aren't, and turning by a week would leave the other four out of reach.
 - Seeing tomorrow with the two days after it takes moving by one day, and three at a time is the quickest way through a week.

@@ -149,6 +149,7 @@ function ItemOf({
   const pen = item.tickedBy === null ? null : household.penOf(item.tickedBy);
   const ticking = useTicking(pen !== null);
   const parts = useRowParts(id, place);
+  const isGrey = isOver && on === null;
   const name = typed ?? writer?.typed?.text ?? item.name;
   const spoken = name || "No name";
   const way = isListed ? "listed" : "row";
@@ -183,6 +184,7 @@ function ItemOf({
           ref={parts.mark}
           mark={item.mark}
           hue={item.hue}
+          isOver={isGrey}
           ticking={ticking.motion}
           {...(pen ? { tickedBy: pen } : {})}
         />
@@ -204,7 +206,7 @@ function ItemOf({
                     name={shown}
                     kind="item"
                     ticking={ticking}
-                    pale={isOver && on === null}
+                    isOver={isGrey}
                     {...(on ? { nameless: hint } : {})}
                     {...(pen ? { tickedBy: pen } : {})}
                   />
@@ -220,7 +222,7 @@ function ItemOf({
               </>
             )}
           </WholeWords>
-          <DetailsLine {...item.details} />
+          <DetailsLine {...item.details} isOver={isGrey} />
         </View>
         {item.amount ? <Money two={{ now: item.amount, was: null }} kind="amount" /> : null}
         {folds ? (

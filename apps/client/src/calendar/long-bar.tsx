@@ -12,6 +12,7 @@ import { useFrame } from "../frame/frame-context";
 import { useIsOpened } from "../frame/parts";
 import { dayInWeek } from "../household/date-words";
 import { isSame, useHousehold, useRead } from "../household/household-context";
+import { useIsOver } from "../household/use-is-over";
 import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
@@ -84,7 +85,7 @@ function OwnBar({
   const isNamed = on !== null && editor.isAtHour(id);
   const isHeld = useRead(heldOnDays, (held) => held?.thing?.place === place && isOverDays(held));
   const { lane, showsStart = !lane.goesOn.before } = at;
-  const { own, block, blockEdge, toCome } = colours.hues[hue];
+  const { own, block, blockEdge, paleBlock } = colours.hues[hue];
   const hasEnd = !isToCome && !lane.goesOn.after && !isNamed;
   const open = () => openPage(id, "listed", place);
   const press = (event: PointerEvent) => {
@@ -95,9 +96,9 @@ function OwnBar({
     if (thing) carrying.press(event, thing, isEnd);
   };
   const says = isNamed ? on.text : name;
-  const isGrey = isToCome || tickedBy !== null;
-  const tone = useToneUntilOver(isNamed ? null : overAt, isGrey ? "label" : "ink");
-  const startsTone = useToneUntilOver(overAt, tickedBy !== null ? "label" : "strong");
+  const isOver = useIsOver(overAt) && !isNamed;
+  const tone = isOver ? "past" : isToCome || tickedBy !== null ? "label" : "ink";
+  const startsTone = isOver ? "past" : tickedBy !== null ? "label" : "strong";
   return (
     <View
       ref={parts.row}
@@ -109,7 +110,7 @@ function OwnBar({
           })}
       style={[
         useBarStyle(at),
-        { borderColor: blockEdge, backgroundColor: isToCome ? toCome : block },
+        { borderColor: blockEdge, backgroundColor: isToCome || isOver ? paleBlock : block },
         (isOpened || isNamed) && [styles.open, { outlineColor: own }],
         isHeld && styles.held,
       ]}

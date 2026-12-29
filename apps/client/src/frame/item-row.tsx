@@ -212,9 +212,16 @@ function SaidLine({ words, at }: Said) {
   );
 }
 
-/** The line under an item's name, or nothing when there's nothing to say. When it is and where it
- *  lives each break only between words, in letters small enough for that. */
-export function DetailsLine({ when, often, late = false, space, spaceFirst = false }: Details) {
+/** The line under an item's name, paler once it `isOver`, or nothing when there's nothing to say.
+ *  When it is and where it lives each break only between words, in letters small enough for that. */
+export function DetailsLine({
+  when,
+  often,
+  late = false,
+  space,
+  spaceFirst = false,
+  isOver = false,
+}: Details & { isOver?: boolean }) {
   const { grow, spacing } = useDesign();
   const styles = useStyles();
   const line = useRef<HostInstance>(null);
@@ -226,7 +233,8 @@ export function DetailsLine({ when, often, late = false, space, spaceFirst = fal
     ofDates.look();
     ofSpace.look();
   };
-  const tone = late ? "red" : "label";
+  const usual = isOver ? "past" : "label";
+  const tone = late ? "red" : usual;
   const date =
     dates.length > 0 ? (
       <Dotted kind="detail" tone={tone}>
@@ -246,7 +254,7 @@ export function DetailsLine({ when, often, late = false, space, spaceFirst = fal
       <SpaceTab hue={space.hue} />
       <SetToFit words={space.name} kind="detail" fit={ofSpace.fit}>
         {(shown) => (
-          <Words kind="detail" numberOfLines={1} style={styles.spaceName}>
+          <Words kind="detail" tone={usual} numberOfLines={1} style={styles.spaceName}>
             {shown}
           </Words>
         )}
