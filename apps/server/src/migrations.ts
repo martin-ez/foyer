@@ -629,7 +629,7 @@ export const migrations: readonly Migration[] = [
    ALTER TABLE ticks DROP COLUMN slides;`,
 
   (sql) => {
-    const found = withoutPlace(sql);
+    const found = datedWithoutPlace(sql);
     if (found.length === 0) return;
     sql.exec("UPDATE household SET last_seq = last_seq + 1");
     for (const { id, parentId } of found) {
@@ -651,10 +651,10 @@ export const migrations: readonly Migration[] = [
 
 type StoredTimes = { starts: string; ends: string; time_zone: string };
 
-/** What was made on the calendar without a place in its document, by the date each was on when
- *  something was last made in the household. */
-function withoutPlace(sql: SqlStorage): { id: string; parentId: string }[] {
-  const { now } = sql.exec<{ now: number }>("SELECT max(created_at) AS now FROM items").one();
+function datedWithoutPlace(sql: SqlStorage): { id: string; parentId: string }[] {
+  const { last_made_at } = sql
+    .exec<{ last_made_at: number }>("SELECT max(created_at) AS last_made_at FROM items")
+    .one();
   const whenOf = ({ starts, ends, time_zone }: StoredTimes) => ({
     when: { starts, ends, timeZone: time_zone },
   });
@@ -688,7 +688,12 @@ function withoutPlace(sql: SqlStorage): { id: string; parentId: string }[] {
     .toArray()
     .map(({ id, parent_id, task, repeat, repeat_from, ...times }) => {
       const item = { task: task !== 0, repeat, repeatFrom: repeat_from, ...whenOf(times) };
-      const on = currentOccurrence(item, { changed: changedOf(id) }, dayIn(now, "UTC"), "UTC");
+      const on = currentOccurrence(
+        item,
+        { changed: changedOf(id) },
+        dayIn(last_made_at, "UTC"),
+        "UTC",
+      );
       return { id, parentId: parent_id, starts: on?.when.starts ?? times.starts };
     })
     .sort((one, other) => (one.starts < other.starts ? -1 : one.starts > other.starts ? 1 : 0));

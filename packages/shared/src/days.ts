@@ -122,9 +122,8 @@ export function occurrenceNow(
 }
 
 /** The next thing in a space that people made, wherever in it that is, when it's at most seven days
- *  away, or null. What has a time counts until it starts, which `minute` tells, the minutes of today
- *  that have gone by. It goes before what's only on that day, tasks first, as on Today. A task counts
- *  just on the date it's on now, so not while it's late. */
+ *  away, or null. A late task isn't, nor what started by `minute`, the minutes of today that have gone
+ *  by. On one day, what has a time is before what hasn't, and that's tasks first, as on Today. */
 export function comingUp(
   household: DatedHousehold,
   clock: Clock & { minute: number },
