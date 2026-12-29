@@ -1,12 +1,19 @@
-import { type DatedEvent, type DatedItem, datesBetween, holdsOn } from "@foyer/shared";
+import { type DatedEvent, type DatedItem, datesBetween, holdsOn, overAt } from "@foyer/shared";
 import type { Hue } from "../design/colours";
-import { hueOf, placeOf } from "../household/item-facts";
+import { hueOf, placeOf, whenOver } from "../household/item-facts";
 import type { Clock, HouseholdView } from "../household/view";
 import { byTime, type Lane, lanesIn, lanesOver, weeksOf } from "./month-layout";
 import { otherEventsInMonth } from "./other-events";
 
 /** What the calendar shows of something: its name in the colour of its space. */
-type Named = { place: string; name: string; hue: Hue | null; isDone: boolean; isToCome: boolean };
+type Named = {
+  place: string;
+  name: string;
+  hue: Hue | null;
+  isDone: boolean;
+  isToCome: boolean;
+  overAt: string | null;
+};
 
 /** Something that lasts several days, as a bar across a week. */
 export type Bar = Named & Lane;
@@ -34,7 +41,14 @@ export function monthFacts(view: HouseholdView, clock: Clock, month: string): Mo
   const long = [...dates, ...events].filter(({ place }) => place === "days");
   const named = (date: DatedItem | DatedEvent): Named => {
     if (!("item" in date)) {
-      return { place: date.id, name: date.title, hue: null, isDone: false, isToCome: false };
+      return {
+        place: date.id,
+        name: date.title,
+        hue: null,
+        isDone: false,
+        isToCome: false,
+        overAt: overAt(date.shown),
+      };
     }
     const { item, occurrence, tick, isToCome } = date;
     return {
@@ -43,6 +57,7 @@ export function monthFacts(view: HouseholdView, clock: Clock, month: string): Mo
       hue: hueOf(view, item.spaceId),
       isDone: tick !== null,
       isToCome,
+      overAt: whenOver(date),
     };
   };
   return weeks.map((week) => {

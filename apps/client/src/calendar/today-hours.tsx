@@ -24,6 +24,7 @@ import { OpenedEvent } from "./calendar-page";
 import { daysFacts, type EventNameFacts, type NameFacts } from "./day-facts";
 import { HoursOfDays } from "./hours-of-days";
 import { hoursOfToday } from "./today-hours-at";
+import { useToneUntilOver } from "./tone-until-over";
 import { useCarrying } from "./use-carrying";
 import { ShowBefore } from "./week-headings";
 
@@ -108,12 +109,13 @@ export function TodayHours() {
 }
 
 function Name({
-  thing: { id, place, name, hue, spoken, tickedBy },
+  thing: { id, place, name, hue, overAt, spoken, tickedBy },
 }: {
   thing: Omit<NameFacts, "which">;
 }) {
   const { open: openPage, prepare } = useFrame();
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "label");
   const open = () => openPage(id, "listed", place);
   return (
     <Pressable
@@ -127,7 +129,7 @@ function Name({
       <SpaceTab hue={hue} />
       <Words
         kind="inDay"
-        tone={name ? "label" : "faint"}
+        tone={name === "" ? "faint" : tone}
         numberOfLines={1}
         style={[styles.words, tickedBy !== null && styles.done]}
       >
@@ -138,7 +140,7 @@ function Name({
 }
 
 function EventName({
-  event: { place, name, spoken },
+  event: { place, name, spoken, overAt },
   isOpen,
   onOpen,
 }: {
@@ -147,6 +149,7 @@ function EventName({
   onOpen: (place: string) => void;
 }) {
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "label");
   return (
     <Pressable
       role="button"
@@ -156,7 +159,7 @@ function EventName({
       style={styles.name}
     >
       <OutsideArrow tone="label" />
-      <Words kind="onlyShownInDay" numberOfLines={1} style={styles.words}>
+      <Words kind="onlyShownInDay" tone={tone} numberOfLines={1} style={styles.words}>
         {name || "No name"}
       </Words>
     </Pressable>

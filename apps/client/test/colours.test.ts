@@ -41,6 +41,14 @@ describe.each(looks)("the colours in the %s", (_, colours) => {
     }
   });
 
+  it("keep what's over readable on paper and in a block, though paler than what's done", () => {
+    const blocks = Object.values(colours.hues).map(({ paleBlock }) => paleBlock);
+    for (const under of [colours.paper, ...blocks]) {
+      expect(contrast(colours.past, under)).toBeGreaterThan(4);
+      expect(contrast(colours.past, under)).toBeLessThan(contrast(colours.label, under));
+    }
+  });
+
   it("make what's open in a panel stronger than the panel", () => {
     for (const { own, panel, open } of Object.values(colours.hues)) {
       expect(contrast(own, open)).toBeLessThan(contrast(own, panel));

@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "./dates";
-import { dayOf, movedTo, timeOf, type WhenValue } from "./item";
+import { dayOf, lastDayOf, movedTo, timeOf, type WhenValue } from "./item";
 import { minutesOf, timeOfDay } from "./time";
 
 /** How long something lasts when it's given a time and nothing more, in minutes. */
@@ -30,6 +30,15 @@ export function lengthOf({ starts, ends }: WhenValue): number | null {
   if (timeOf(starts) === "" || timeOf(ends) === "") return null;
   const minutes = minutesOf(timeOf(ends)) - minutesOf(timeOf(starts));
   return daysBetween(dayOf(starts), dayOf(ends)) * wholeDay + minutes;
+}
+
+/** The moment something is over: when it ends, or `usualLength` after it starts when nothing says.
+ *  What has no time to end at is over once its last day is. */
+export function overAt(when: WhenValue): string {
+  const { starts, ends } = when;
+  if (timeOf(ends) !== "") return ends;
+  if (timeOf(starts) !== "" && ends === "") return lasting(when, usualLength).ends;
+  return `${addDays(lastDayOf(when), 1)}T00:00`;
 }
 
 /** The same thing, which starts at a time, ending this many minutes later. */

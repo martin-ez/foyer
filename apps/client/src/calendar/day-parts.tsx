@@ -16,6 +16,7 @@ import type { EventNameFacts, HourFacts, NameFacts } from "./day-facts";
 import { addGround, type Within } from "./day-grounds";
 import { goesToDay, heldOnDays, lookOfHeld } from "./held-on-days";
 import { addRoom, type Room } from "./named-on-days";
+import { useToneUntilOver } from "./tone-until-over";
 import { holdableOf } from "./use-carrying";
 
 /** Makes a view the place of a whole day, `over` which something can be held, and whose page opens
@@ -93,7 +94,7 @@ export function OwnInDay({
   isTimed?: boolean;
   carrying: Carrying;
 }) {
-  const { id, place, name, hue, isToCome, tickedBy, spoken } = thing;
+  const { id, place, name, hue, isToCome, overAt, tickedBy, spoken } = thing;
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
   const { colours } = useDesign();
@@ -109,7 +110,7 @@ export function OwnInDay({
     if (held) carrying.press(event, held, false);
   };
   const isDone = tickedBy !== null;
-  const tone = name === "" ? "faint" : isDone || !isTimed ? "label" : "ink";
+  const tone = useToneUntilOver(overAt, isTimed && !isDone ? "ink" : "label");
   return (
     <View
       ref={parts.row}
@@ -135,7 +136,7 @@ export function OwnInDay({
       <Words
         ref={parts.name}
         kind="inDay"
-        tone={tone}
+        tone={name === "" ? "faint" : tone}
         numberOfLines={1}
         style={[styles.name, isDone && styles.done]}
       >
@@ -147,16 +148,17 @@ export function OwnInDay({
 
 /** An event from another Google calendar in the place of a whole day. A tap opens its card. */
 export function EventInDay({
-  event: { place, name, spoken },
+  event: { place, name, spoken, overAt },
   isOpen,
   onOpen,
 }: {
-  event: Pick<EventNameFacts, "place" | "name" | "spoken">;
+  event: Pick<EventNameFacts, "place" | "name" | "spoken" | "overAt">;
   isOpen: boolean;
   onOpen: (place: string) => void;
 }) {
   const { colours } = useDesign();
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "label");
   return (
     <Pressable
       role="button"
@@ -166,7 +168,7 @@ export function EventInDay({
       style={[styles.thing, clipped, isOpen && { backgroundColor: colours.selected }]}
     >
       <OutsideArrow tone="label" />
-      <Words kind="onlyShownInDay" numberOfLines={1} style={styles.name}>
+      <Words kind="onlyShownInDay" tone={tone} numberOfLines={1} style={styles.name}>
         {name || "No name"}
       </Words>
     </Pressable>

@@ -11,6 +11,7 @@ import { PagePartsContext } from "../frame/parts";
 import { useClock } from "../household/clock";
 import { countWords, longDayWords } from "../household/date-words";
 import { isSame } from "../household/household-context";
+import { useIsOver } from "../household/use-is-over";
 import { useViewInSight } from "../household/view-in-sight";
 import { type Bar, type MonthDay, type MonthWeek, monthFacts } from "./month-facts";
 import { namesThatFit } from "./month-layout";
@@ -182,21 +183,25 @@ function Day({
 }
 
 function NameIn({
-  named: { name, hue, hasTime, isDone, isToCome },
+  named: { name, hue, hasTime, isDone, isToCome, overAt },
 }: {
   named: MonthDay["names"][number];
 }) {
   const { colours } = useDesign();
   const styles = useStyles();
   const own = hue && colours.hues[hue];
+  const isOver = useIsOver(overAt);
+  const tone = isOver ? "past" : isDone || (hasTime && !own) ? "label" : "ink";
   const timed = own ? { borderLeftColor: own.own } : styles.timedElsewhere;
-  const alone = own ? [styles.alone, { backgroundColor: own.block }] : styles.aloneElsewhere;
+  const alone = own
+    ? [styles.alone, { backgroundColor: isOver ? own.paleBlock : own.block }]
+    : styles.aloneElsewhere;
   return (
     <View style={[styles.name, clipped, hasTime ? timed : alone, isToCome && styles.toCome]}>
       {own || hasTime ? null : <Hatching />}
       <Words
         kind="inDay"
-        tone={!name ? "faint" : hasTime && !own ? "label" : "ink"}
+        tone={name === "" ? "faint" : tone}
         numberOfLines={1}
         ellipsizeMode="clip"
         style={[styles.unbroken, isDone && styles.done]}
@@ -211,6 +216,9 @@ function BarOf({ bar }: { bar: Bar }) {
   const { colours, grow } = useDesign();
   const styles = useStyles();
   const own = bar.hue && colours.hues[bar.hue];
+  const isOver = useIsOver(bar.overAt);
+  const isPale = bar.isToCome || isOver;
+  const tone = isOver ? "past" : !own || bar.isToCome || bar.isDone ? "label" : "ink";
   const { before, after } = bar.goesOn;
   const [left, right] = [before ? 0 : grow(3), after ? 0 : grow(3)];
   return (
@@ -226,7 +234,7 @@ function BarOf({ bar }: { bar: Bar }) {
           top: grow(barsFrom + bar.lane * laneTall),
         },
         own
-          ? { borderColor: own.blockEdge, backgroundColor: bar.isToCome ? own.toCome : own.block }
+          ? { borderColor: own.blockEdge, backgroundColor: isPale ? own.paleBlock : own.block }
           : styles.barElsewhere,
         before && styles.goesOnBefore,
         after && styles.goesOnAfter,
@@ -235,7 +243,7 @@ function BarOf({ bar }: { bar: Bar }) {
       {own ? null : <Hatching />}
       <Words
         kind="overDays"
-        tone={!own || bar.isToCome || bar.isDone ? "label" : bar.name ? "ink" : "faint"}
+        tone={own && bar.name === "" ? "faint" : tone}
         numberOfLines={1}
         ellipsizeMode="clip"
         style={[styles.unbroken, bar.isDone && styles.done]}

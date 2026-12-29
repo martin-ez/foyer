@@ -25,6 +25,7 @@ import { TickButton } from "../frame/tick-button";
 import { useClock } from "../household/clock";
 import { isSame, useHousehold, useRead, useView } from "../household/household-context";
 import { type DatedFacts, type ItemFacts, itemFacts } from "../household/item-facts";
+import { useIsOver } from "../household/use-is-over";
 import { pictureOf } from "../pictures/picture-of";
 import { PictureRow } from "../pictures/picture-row";
 import type { Writer } from "../sync/sync";
@@ -108,10 +109,11 @@ export const DatedRow = memo(function DatedRow({
   paper: Paper;
   item: DatedFacts;
 }) {
-  const { id, parentId, place } = item;
+  const { id, parentId, place, overAt } = item;
+  const isOver = useIsOver(overAt);
   const writer = useRead(useHousehold().writers, (writers) => writers.get(id) ?? null);
   const at = { paper, id, parentId, isTitle: false };
-  return <ItemOf at={at} item={item} writer={writer} place={place} isInner={false} unfolds />;
+  return <ItemOf {...{ at, item, writer, place, isOver }} isInner={false} unfolds />;
 }, isSame);
 
 function ItemOf({
@@ -121,6 +123,7 @@ function ItemOf({
   place,
   isInner,
   unfolds,
+  isOver = false,
 }: {
   at: At;
   item: ItemFacts;
@@ -128,6 +131,7 @@ function ItemOf({
   place: string;
   isInner: boolean;
   unfolds: boolean;
+  isOver?: boolean;
 }) {
   const { paper, id } = at;
   const editor = useEditor();
@@ -145,6 +149,7 @@ function ItemOf({
   const pen = item.tickedBy === null ? null : household.penOf(item.tickedBy);
   const ticking = useTicking(pen !== null);
   const parts = useRowParts(id, place);
+  const isGrey = isOver && on === null;
   const name = typed ?? writer?.typed?.text ?? item.name;
   const spoken = name || "No name";
   const way = isListed ? "listed" : "row";
@@ -179,6 +184,7 @@ function ItemOf({
           ref={parts.mark}
           mark={item.mark}
           hue={item.hue}
+          isOver={isGrey}
           ticking={ticking.motion}
           {...(pen ? { tickedBy: pen } : {})}
         />
@@ -200,6 +206,7 @@ function ItemOf({
                     name={shown}
                     kind="item"
                     ticking={ticking}
+                    isOver={isGrey}
                     {...(on ? { nameless: hint } : {})}
                     {...(pen ? { tickedBy: pen } : {})}
                   />
@@ -215,7 +222,7 @@ function ItemOf({
               </>
             )}
           </WholeWords>
-          <DetailsLine {...item.details} />
+          <DetailsLine {...item.details} isOver={isGrey} />
         </View>
         {item.amount ? <Money two={{ now: item.amount, was: null }} kind="amount" /> : null}
         {folds ? (

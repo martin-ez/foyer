@@ -20,6 +20,7 @@ import { DatedRows, useAddsHere, useDatedRows } from "../writing/dated-rows";
 import { Paper } from "../writing/paper";
 import { OpenedEvent } from "./calendar-page";
 import { type EventOfDay, eventsOfDay } from "./day-facts";
+import { useToneUntilOver } from "./tone-until-over";
 
 /** A day of the calendar as a list, beside the week or the month it was opened from: what's at an
  *  hour first, and at the end what other Google calendars have that day. */
@@ -71,7 +72,7 @@ export function DayListPage({ day }: { day: string }) {
 }
 
 function EventRow({
-  event: { place, name, spoken, says },
+  event: { place, name, spoken, says, overAt },
   isOpen,
   onOpen,
 }: {
@@ -81,6 +82,7 @@ function EventRow({
 }) {
   const { grow, lines, spacing } = useDesign();
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "label");
   const around = 2 * (spacing.beside + lines.hair);
   return (
     <WholeWords
@@ -102,7 +104,9 @@ function EventRow({
             <OutsideArrow tone="label" />
           </View>
           <View style={styles.words}>
-            <Words kind="tool">{shown}</Words>
+            <Words kind="tool" tone={tone}>
+              {shown}
+            </Words>
             <Dotted kind="detail">{says}</Dotted>
           </View>
         </Pressable>

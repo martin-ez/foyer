@@ -25,6 +25,7 @@ export function ItemName({
   underline,
   tint,
   pale = false,
+  isOver = false,
   pencilled = false,
   marked,
   most,
@@ -39,6 +40,8 @@ export function ItemName({
   /** The colour behind it while it's open beside. */
   tint?: string | undefined;
   pale?: boolean;
+  /** Whether it's paler still, as what's over is. */
+  isOver?: boolean;
   pencilled?: boolean;
   /** The part of it someone searched for. */
   marked?: { from: number; to: number } | undefined;
@@ -52,14 +55,15 @@ export function ItemName({
   const { lines: rows, words } = useLinesOf(name, tickedBy !== undefined);
   if (rows.length > 0) ticking.lines.current = rows.length;
   const greyAfter = tickedBy ? tickingTakes(ticking.lines.current) : 0;
-  const { isGrey, turns } = useTurnsGrey(tickedBy !== undefined || pale, greyAfter);
+  const { isGrey, turns } = useTurnsGrey(tickedBy !== undefined || pale || isOver, greyAfter);
+  const grey = isOver && !tickedBy ? "past" : "label";
   return (
     <View ref={ref} style={styles.name}>
       <Words
         {...words}
         kind={kind}
         numberOfLines={most}
-        tone={name ? (isGrey ? "label" : pencilled ? "pencil" : "ink") : "faint"}
+        tone={name ? (isGrey ? grey : pencilled ? "pencil" : "ink") : "faint"}
         style={[
           turns,
           underline !== undefined && underlined(underline),

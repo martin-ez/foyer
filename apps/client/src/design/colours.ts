@@ -52,7 +52,7 @@ const paperAndInk = {
   faint: ["#8C8477", "#958B7B"],
   /** Under words that open something. */
   underline: ["#B9B1A3", "#625A4D"],
-  /** The number of a day that went by. */
+  /** The number of a day that went by, and what's over. */
   past: ["#7A7266", "#9E9484"],
   /** Behind the hours of today. */
   today: ["rgba(200,150,60,.05)", "rgba(200,150,60,.05)"],
@@ -169,8 +169,8 @@ export type HueColours = {
   panelEdge: string;
   block: string;
   blockEdge: string;
-  /** A block of the calendar that's only to come. */
-  toCome: string;
+  /** A block of the calendar that's only to come, or over. */
+  paleBlock: string;
   part: string;
   partEdge: string;
   /** The shade inside a painted part. */
@@ -243,7 +243,7 @@ export function coloursIn(dark: boolean): Colours {
       panelEdge: mixed(under, own, dark ? 0.28 : 0.4),
       block: mixed(plain.card, own, 0.17),
       blockEdge: mixed(plain.card, own, 0.34),
-      toCome: mixed(plain.card, own, 0.07),
+      paleBlock: mixed(plain.card, own, 0.07),
       part: mixed(plain.paper, own, 0.46),
       partEdge: mixed(plain.paper, own, 0.7),
       partShade: mixed(plain.paper, own, 0.62),

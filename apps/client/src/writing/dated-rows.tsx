@@ -56,7 +56,7 @@ export function useDatedRows(
     const place = isAdded ? item.id : (last.current[wasAt]?.place ?? item.id);
     const others = shown.filter(({ id }) => id !== item.id);
     const at = isAdded ? others.length : wasAt;
-    const typedIn = { isToCome: false, ...facts, place, parentId: item.parentId };
+    const typedIn = { isToCome: false, overAt: null, ...facts, place, parentId: item.parentId };
     return [...others.slice(0, at), typedIn, ...others.slice(at)];
   });
   useLayoutEffect(() => {

@@ -12,6 +12,7 @@ import { useFrame } from "../frame/frame-context";
 import { useIsOpened } from "../frame/parts";
 import { dayInWeek } from "../household/date-words";
 import { isSame, useHousehold, useRead } from "../household/household-context";
+import { useIsOver } from "../household/use-is-over";
 import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
 import { TypingField } from "../writing/typing-field";
@@ -20,6 +21,7 @@ import type { Carrying } from "./carrying";
 import type { EventLongFacts, LongFacts } from "./day-facts";
 import { heldOnDays, isOverDays } from "./held-on-days";
 import type { Lane } from "./month-layout";
+import { useToneUntilOver } from "./tone-until-over";
 import { holdableOf } from "./use-carrying";
 
 /** Something new that someone draws over several days. */
@@ -71,7 +73,7 @@ function OwnBar({
   carrying,
   ...at
 }: BarProps & { long: LongFacts; paper: Paper; carrying: Carrying }) {
-  const { id, place, name, hue, parentId, starts, isToCome, tickedBy, spoken } = long;
+  const { id, place, name, hue, parentId, starts, isToCome, overAt, tickedBy, spoken } = long;
   const editor = useEditor();
   const household = useHousehold();
   const { open: openPage, prepare } = useFrame();
@@ -83,7 +85,7 @@ function OwnBar({
   const isNamed = on !== null && editor.isAtHour(id);
   const isHeld = useRead(heldOnDays, (held) => held?.thing?.place === place && isOverDays(held));
   const { lane, showsStart = !lane.goesOn.before } = at;
-  const { own, block, blockEdge, toCome } = colours.hues[hue];
+  const { own, block, blockEdge, paleBlock } = colours.hues[hue];
   const hasEnd = !isToCome && !lane.goesOn.after && !isNamed;
   const open = () => openPage(id, "listed", place);
   const press = (event: PointerEvent) => {
@@ -94,6 +96,9 @@ function OwnBar({
     if (thing) carrying.press(event, thing, isEnd);
   };
   const says = isNamed ? on.text : name;
+  const isOver = useIsOver(overAt) && !isNamed;
+  const tone = isOver ? "past" : isToCome || tickedBy !== null ? "label" : "ink";
+  const startsTone = isOver ? "past" : tickedBy !== null ? "label" : "strong";
   return (
     <View
       ref={parts.row}
@@ -105,7 +110,7 @@ function OwnBar({
           })}
       style={[
         useBarStyle(at),
-        { borderColor: blockEdge, backgroundColor: isToCome ? toCome : block },
+        { borderColor: blockEdge, backgroundColor: isToCome || isOver ? paleBlock : block },
         (isOpened || isNamed) && [styles.open, { outlineColor: own }],
         isHeld && styles.held,
       ]}
@@ -126,7 +131,7 @@ function OwnBar({
           <Words
             ref={parts.name}
             kind="overDays"
-            tone={says === "" ? "faint" : isToCome || tickedBy !== null ? "label" : "ink"}
+            tone={says === "" ? "faint" : tone}
             numberOfLines={1}
             style={tickedBy !== null && styles.done}
           >
@@ -146,7 +151,7 @@ function OwnBar({
             {dayInWeek(long.last)}
           </Words>
         ) : starts && showsStart && !isNamed ? (
-          <Words kind="hours" numberOfLines={1} style={styles.starts}>
+          <Words kind="hours" tone={startsTone} numberOfLines={1} style={styles.starts}>
             {starts}
           </Words>
         ) : null}
@@ -157,13 +162,14 @@ function OwnBar({
 }
 
 function EventBar({
-  long: { place, name, spoken, starts, from },
+  long: { place, name, spoken, starts, from, overAt },
   isOpen,
   onOpen,
   ...at
 }: BarProps & { long: EventLongFacts; isOpen: boolean; onOpen: (place: string) => void }) {
   const { showsStart = !at.lane.goesOn.before } = at;
   const styles = useStyles();
+  const tone = useToneUntilOver(overAt, "label");
   return (
     <Pressable
       role="button"
@@ -175,7 +181,7 @@ function EventBar({
       <Hatching />
       <View ref={at.words ?? null} style={styles.inside}>
         <OutsideArrow tone="label" />
-        <Words kind="onlyShown" numberOfLines={1} style={styles.elsewhere}>
+        <Words kind="onlyShown" tone={tone} numberOfLines={1} style={styles.elsewhere}>
           {name || "No name"}
         </Words>
         <Words kind="hours" tone="label" numberOfLines={1} style={styles.starts}>

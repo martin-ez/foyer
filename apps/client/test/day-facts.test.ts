@@ -76,6 +76,29 @@ describe("a day of the calendar", () => {
     expect(facts("2026-12-22").hours).toMatchObject([{ isToCome: false }]);
     expect(facts("2026-12-23").hours).toMatchObject([{ isToCome: true }]);
   });
+
+  it("knows when what isn't ticked is over", () => {
+    household.item("Dentist", { ...event, when: on("2026-12-22", "09:00") });
+    household.item("Bins", { when: on("2026-12-22", "19:00") });
+    household.item("Clara’s birthday", { ...event, when: on("2026-12-22") });
+    household.otherCalendar("Ana’s work", { Standup: on("2026-12-22", "08:00") });
+
+    const { names, hours } = facts("2026-12-22");
+
+    expect([...names, ...hours].map(({ name, overAt }) => [name, overAt])).toEqual([
+      ["Clara’s birthday", "2026-12-23T00:00"],
+      ["Standup", "2026-12-22T09:00"],
+      ["Dentist", "2026-12-22T10:00"],
+      ["Bins", null],
+    ]);
+  });
+
+  it("knows when something is over by the clock here", () => {
+    const when = { ...on("2026-12-22", "09:00"), timeZone: "Europe/London" };
+    household.item("Call with London", { ...event, when });
+
+    expect(facts("2026-12-22").hours).toMatchObject([{ overAt: "2026-12-22T11:00" }]);
+  });
 });
 
 describe("the events of a person's other Google calendars", () => {

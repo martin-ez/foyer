@@ -12,6 +12,7 @@ import { Words } from "../design/words";
 import { useFrame } from "../frame/frame-context";
 import { PagePartsContext, useIsOpened } from "../frame/parts";
 import { isSame, useHousehold } from "../household/household-context";
+import { useIsOver } from "../household/use-is-over";
 import type { At } from "../writing/editor";
 import { useEditor, useOn } from "../writing/editor-context";
 import type { Paper } from "../writing/paper";
@@ -20,6 +21,7 @@ import { type EventHourFacts, type HourFacts, hoursWords } from "./day-facts";
 import type { Lies } from "./holdable";
 import type { Holds } from "./holding";
 import { NameAndHours } from "./name-and-hours";
+import { useToneUntilOver } from "./tone-until-over";
 
 const shortestBlock = 24;
 const edgeTall = 9;
@@ -78,9 +80,10 @@ export const BlockOf = memo(function BlockOf({
   const parts = useBlockParts(id, place);
   const pen = block.tickedBy === null ? null : household.penOf(block.tickedBy);
   const ticking = useTicking(pen !== null);
+  const isOver = useIsOver(block.overAt) && !isNamed;
   const height = useTall(minutes);
   const says = isNamed ? on.text : name;
-  const { own, block: fill, blockEdge, toCome } = colours.hues[hue];
+  const { own, block: fill, blockEdge, paleBlock } = colours.hues[hue];
   const open = () => openPage(id, "listed", place);
   return (
     <View
@@ -112,7 +115,7 @@ export const BlockOf = memo(function BlockOf({
           minHeight: height,
           ...lies,
           borderColor: blockEdge,
-          backgroundColor: isToCome ? toCome : fill,
+          backgroundColor: isToCome || isOver ? paleBlock : fill,
         },
         overlaps && styles.over,
         isOpened && [styles.open, { outlineColor: own }],
@@ -136,6 +139,7 @@ export const BlockOf = memo(function BlockOf({
         name={says}
         kind="atHour"
         hours={isNamed ? hoursWords(block.at, minutes) : block.hours}
+        hoursTone={pen ? "label" : isOver ? "past" : "strong"}
         height={isNamed ? null : height}
         mark={
           task
@@ -171,6 +175,7 @@ export const BlockOf = memo(function BlockOf({
                 most={most}
                 ticking={ticking}
                 pale={isToCome}
+                isOver={isOver}
                 {...(isNamed ? { nameless: "What is it?" } : {})}
                 {...(pen ? { tickedBy: pen } : {})}
               />
@@ -189,7 +194,7 @@ export const BlockOf = memo(function BlockOf({
 /** An event from another Google calendar at an hour of a day, as tall as it lasts, which Foyer only
  *  shows. A tap opens its card. */
 export const EventBlock = memo(function EventBlock({
-  block: { place, name, spoken, hours, minutes },
+  block: { place, name, spoken, hours, minutes, overAt },
   top,
   lies,
   overlaps = false,
@@ -211,6 +216,8 @@ export const EventBlock = memo(function EventBlock({
   const { grow, sizes, spacing } = useDesign();
   const styles = useStyles();
   const height = useTall(minutes);
+  const tone = useToneUntilOver(overAt, "label");
+  const hoursTone = useToneUntilOver(overAt, "strong");
   return (
     <Pressable
       role="button"
@@ -231,6 +238,7 @@ export const EventBlock = memo(function EventBlock({
         name={name || "No name"}
         kind="onlyShown"
         hours={from && height >= sizes.shortBlock ? `${hours} · ${from}` : hours}
+        hoursTone={hoursTone}
         height={height}
         mark={{
           wide: grow(outsideArrow),
@@ -243,7 +251,7 @@ export const EventBlock = memo(function EventBlock({
         }}
       >
         {(shown, most) => (
-          <Words kind="onlyShown" numberOfLines={most}>
+          <Words kind="onlyShown" tone={tone} numberOfLines={most}>
             {shown}
           </Words>
         )}

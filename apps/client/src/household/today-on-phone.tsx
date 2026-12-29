@@ -11,7 +11,6 @@ import {
 import { type HostInstance, useWindowDimensions } from "react-native";
 import { boxOf, hourAt } from "../calendar/day-grounds";
 import { Day, type GroundOfDay, HeldOverDay, useHoldingOverDay } from "../calendar/day-page";
-import { minuteOfDay } from "../calendar/minute-of-day";
 import { Chooser } from "../design/chooser";
 import { type Design, useDesign } from "../design/design";
 import { elementOf } from "../design/moved-view";
@@ -35,6 +34,7 @@ import { Paper } from "../writing/paper";
 import { useClock } from "./clock";
 import { dayInWeek, weekdayAndDate } from "./date-words";
 import { useRead } from "./household-context";
+import { minuteOfDay } from "./minute-of-day";
 import { TodayList } from "./today-list";
 import { type TodayShows, todayShows } from "./today-shows";
 

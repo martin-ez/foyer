@@ -30,12 +30,13 @@ export function MoreInside() {
 }
 
 /** An item's mark, in the colour of the space it's in, as large as in a list or as in front of
- *  its title. A ring takes the tick of whoever `tickedBy` says, in the colour of their pen, as
- *  `ticking` draws it. */
+ *  its title, or grey once it `isOver`. A ring takes the tick of whoever `tickedBy` says, in the
+ *  colour of their pen, as `ticking` draws it. */
 export function ItemMark({
   mark,
   hue,
   large = false,
+  isOver = false,
   ticking,
   tickedBy,
   ref,
@@ -43,13 +44,14 @@ export function ItemMark({
   mark: Mark;
   hue: Hue;
   large?: boolean;
+  isOver?: boolean;
   ticking?: Motion;
   tickedBy?: Pen;
   ref?: Ref<HostInstance>;
 }) {
   const { colours, grow } = useDesign();
   const styles = useStyles();
-  const colour = colours.hues[hue].mark;
+  const colour = isOver ? colours.past : colours.hues[hue].mark;
   const scale = grow(large ? largePictures : 1);
   return (
     <View ref={ref} style={large ? styles.large : styles.box}>
