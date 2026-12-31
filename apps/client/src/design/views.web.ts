@@ -23,22 +23,10 @@ export const unseen = { visibility: "hidden" } as unknown as ViewStyle;
 /** Leaves out what a field says, where words drawn under it say it in its place. */
 export const wordless: TextStyle = { color: "transparent" };
 
-/** Lays a field of many lines exactly over the same words, laid out under it. Apple's browsers keep a
- *  little room at the sides of a field's words, so it reaches out by as much. */
+/** Lays a field of many lines exactly over the same words, laid out under it. */
 export function overWords(): ViewStyle {
-  const sides = CSS.supports("-webkit-touch-callout", "none") ? -sidesOnApple : 0;
-  return {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: sides,
-    right: sides,
-    width: `calc(100% + ${-2 * sides}px)`,
-    height: "100%",
-  } as unknown as ViewStyle;
+  return { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" };
 }
-
-const sidesOnApple = 3;
 
 /** Leaves a view to screen readers alone. */
 export const onlySpoken = {
